@@ -948,6 +948,42 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(otherContextExtensions));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ExtensionMatchingPreservesMetadataIdentityAndOrdinalCase(bool nested)
+        {
+            CSharpType Receiver(string ns, CSharpType argument) => new(
+                "Context", ns, false, false,
+                nested ? CreateNamedType("Outer", ns, argument) : null,
+                [argument], true, false);
+            var client = new ClientTestTypeProvider("SampleClient", "Sample");
+            client.Update(methods:
+            [
+                new MethodProvider(
+                    new MethodSignature("Process", $"", MethodSignatureModifiers.Public, typeof(void), $"", []),
+                    new InvokeMethodExpression(new VariableExpression(Receiver("Azure", typeof(string)), "context"), "Parse", []),
+                    client)
+            ]);
+            // Distinct objects/closed arguments, but the same metadata name/arity.
+            var match = new ExtensionMethodTestTypeProvider("MatchExtensions", "Parse", "Sample", Receiver("Azure", typeof(int)));
+            var wrongNamespace = new ExtensionMethodTestTypeProvider("OtherExtensions", "Parse", "Sample", Receiver("azure", typeof(int)));
+            var wrongMethodCase = new ExtensionMethodTestTypeProvider("CaseExtensions", "parse", "Sample", Receiver("Azure", typeof(int)));
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => new TestOutputLibrary(client, match, wrongNamespace, wrongMethodCase));
+            CodeModelGenerator.Instance.AddTypeToKeep(client.Type.FullyQualifiedName);
+
+            ProviderReferenceMapAnalyzer.Analyze([client, match, wrongNamespace, wrongMethodCase]);
+
+            Assert.IsTrue(ProviderReferenceMapAnalyzer.ShouldWriteProvider(match));
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(wrongNamespace));
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(wrongMethodCase));
+
+            // Repeated analysis must not reuse a stale signature/provider index.
+            match.Update(methods: []);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+            ProviderReferenceMapAnalyzer.Analyze([client, match, wrongNamespace, wrongMethodCase]);
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(match));
+        }
+
         [Test]
         public async Task CustomCodeTypeDoesNotRootGeneratedExtensionsTypeByNamingConvention()
         {
