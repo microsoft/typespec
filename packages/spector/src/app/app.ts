@@ -78,11 +78,7 @@ export class MockApiApp {
       if (!endpoint.handler) {
         endpoint.handler = createHandler(endpoint, this.resolverConfig);
       }
-      const route =
-        endpoint.uriMode === "literal"
-          ? new RegExp(`^${endpoint.uri.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)
-          : endpoint.uri;
-      this.router.route(route)[endpoint.method]((req: RequestExt, res: Response) => {
+      this.router.route(endpoint.uri)[endpoint.method]((req: RequestExt, res: Response) => {
         processRequest(
           this.coverageTracker,
           name,

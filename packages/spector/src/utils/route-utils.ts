@@ -18,6 +18,17 @@
  * - Trailing slashes and query strings are ignored.
  */
 
+/** Find mid-segment Express parameters without explicit test values that may be literal colons. */
+export function findUnescapedMidSegmentParams(
+  uri: string,
+  pathParams?: Record<string, unknown>,
+): string[] {
+  const params = uri.split("?")[0].matchAll(/(?<![\\/]):([A-Za-z_$][\w$]*)/g);
+  return Array.from(params, (match) => match[1]).filter(
+    (name) => !pathParams || !Object.hasOwn(pathParams, name),
+  );
+}
+
 /**
  * Normalize a mock API `uri` so it can be compared against a spec route.
  *

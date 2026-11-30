@@ -40,7 +40,6 @@ class ServerTestsGenerator {
       {
         method: this.mockApiDefinition.method,
         url: `${this.serverBasePath}${this.mockApiDefinition.uri}`,
-        uriMode: this.mockApiDefinition.uriMode,
         body: this.mockApiDefinition.request?.body,
         headers: this.mockApiDefinition.request?.headers,
         query: this.mockApiDefinition.request?.query,

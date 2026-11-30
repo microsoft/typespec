@@ -4,7 +4,7 @@ import { json, passOnSuccess } from "@typespec/spec-api";
 export const Scenarios: Record<string, ScenarioMockApi> = {};
 
 Scenarios.Versioning_RenamedFrom_newOp = passOnSuccess({
-  uri: `/versioning/renamed-from/api-version:v2/test`,
+  uri: `/versioning/renamed-from/api-version\\:v2/test`,
   method: `post`,
   request: {
     body: json({
@@ -24,7 +24,7 @@ Scenarios.Versioning_RenamedFrom_newOp = passOnSuccess({
 });
 
 Scenarios.Versioning_RenamedFrom_NewInterface = passOnSuccess({
-  uri: `/versioning/renamed-from/api-version:v2/interface/test`,
+  uri: `/versioning/renamed-from/api-version\\:v2/interface/test`,
   method: `post`,
   request: {
     body: json({

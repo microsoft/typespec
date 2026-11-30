@@ -6,6 +6,7 @@ import { compileScenario } from "../spec-utils/compile-scenario.js";
 import { importSpecExpect, importTypeSpec, importTypeSpecHttp } from "../spec-utils/import-spec.js";
 import { createDiagnosticReporter } from "../utils/diagnostic-reporter.js";
 import {
+  findUnescapedMidSegmentParams,
   getServerPathPrefixSegmentCount,
   isMockApiUriConsistentWithRoute,
   normalizeMockApiUri,
@@ -103,19 +104,26 @@ export async function validateMockApis({
         continue;
       }
 
-      // Ensure every route defined in the spec is served by at least one mock api `uri`. Otherwise
-      // a generated client (which calls the spec route) would get a 404 from the mock server.
-      //
-      // The check is done per spec route (rather than per mock api uri) on purpose: a scenario may
-      // legitimately register extra mock handlers that are not declared operations in the spec
-      // (e.g. long-running-operation status-polling urls or server-driven pagination continuation
-      // pages), and those should not be flagged.
-      if (scenario.endpoints.length > 0 && Array.isArray(mockApiScenario.apis)) {
-        const mockUris = mockApiScenario.apis
-          .filter((api) => api.kind === "MockApiDefinition")
-          .map((api) => api.uri);
+      if (Array.isArray(mockApiScenario.apis)) {
+        const mockApis = mockApiScenario.apis.filter((api) => api.kind === "MockApiDefinition");
+        for (const api of mockApis) {
+          if (findUnescapedMidSegmentParams(api.uri, api.request?.pathParams).length > 0) {
+            foundFailure = true;
+            diagnostics.reportDiagnostic({
+              message: `Mock api uri "${api.uri}" in scenario ${scenario.name} contains an unescaped ":" inside a path segment, which Express treats as a route parameter and matches any value. If the colon is literal (e.g. an action like ":start"), escape it as "\\:" in the route pattern ("\\\\:" in a TypeScript string).`,
+            });
+          }
+        }
+        const mockUris = mockApis.map((api) => api.uri);
 
-        if (mockUris.length > 0) {
+        // Ensure every route defined in the spec is served by at least one mock api `uri`. Otherwise
+        // a generated client (which calls the spec route) would get a 404 from the mock server.
+        //
+        // The check is done per spec route (rather than per mock api uri) on purpose: a scenario may
+        // legitimately register extra mock handlers that are not declared operations in the spec
+        // (e.g. long-running-operation status-polling urls or server-driven pagination continuation
+        // pages), and those should not be flagged.
+        if (scenario.endpoints.length > 0 && mockUris.length > 0) {
           for (const endpoint of scenario.endpoints) {
             const routeInfos = routeInfoByOperation.get(endpoint.target);
             // Only validate when the route could be resolved. If it could not (e.g. an operation

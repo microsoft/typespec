@@ -82,15 +82,13 @@ describe("mock API routing", () => {
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations:start",
-        uriMode: "literal",
+        uri: "/translations\\:start",
         response: { status: 202, headers: { "operation-location": "/translations/status" } },
       },
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations:start-with-path",
-        uriMode: "literal",
+        uri: "/translations\\:start-with-path",
         response: {
           status: 202,
           headers: { "operation-location": "/translations/operations/translation-456" },
@@ -99,30 +97,14 @@ describe("mock API routing", () => {
     ]);
 
     const first = await fetch(`${baseUrl}/translations:start`, { method: "POST" });
+    expect(first.status).toBe(202);
     expect(first.headers.get("operation-location")).toBe("/translations/status");
     const second = await fetch(`${baseUrl}/translations:start-with-path`, { method: "POST" });
+    expect(second.status).toBe(202);
     expect(second.headers.get("operation-location")).toBe(
       "/translations/operations/translation-456",
     );
     expect((await fetch(`${baseUrl}/translations:other`, { method: "POST" })).status).toBe(404);
-    expect((await fetch(`${baseUrl}/Translations:start`, { method: "POST" })).status).toBe(404);
-    expect((await fetch(`${baseUrl}/translations:start/`, { method: "POST" })).status).toBe(404);
-  });
-
-  it("treats pattern metacharacters as literal characters when opted in", async () => {
-    await start([
-      {
-        kind: "MockApiDefinition",
-        method: "get",
-        uri: "/actions/run(foo)+bar.$",
-        uriMode: "literal",
-        response: { status: 204 },
-      },
-    ]);
-
-    expect((await fetch(`${baseUrl}/actions/run(foo)+bar.$?query=value`)).status).toBe(204);
-    expect((await fetch(`${baseUrl}/actions/runfoooooobarX`)).status).toBe(404);
-    expect((await fetch(`${baseUrl}/actions/run(foo)+bar.$/extra`)).status).toBe(404);
   });
 
   it.each([
@@ -150,15 +132,13 @@ describe("mock API routing", () => {
 });
 
 describe("server-test routing", () => {
-  it("keeps literal URLs unchanged while still substituting Express test values", async () => {
+  it("unescapes colons while still substituting Express test values", async () => {
     await start([
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations:start",
-        uriMode: "literal",
+        uri: "/translations\\:start",
         request: {
-          pathParams: { start: "not-a-parameter" },
           query: { mode: "fast" },
         },
         response: { status: 202 },
@@ -166,8 +146,7 @@ describe("server-test routing", () => {
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations:start-with-path",
-        uriMode: "literal",
+        uri: "/translations\\:start-with-path",
         response: { status: 204 },
       },
       {

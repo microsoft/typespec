@@ -1,9 +1,39 @@
 import { describe, expect, it } from "vitest";
 import {
+  findUnescapedMidSegmentParams,
   getServerPathPrefixSegmentCount,
   isMockApiUriConsistentWithRoute,
   normalizeMockApiUri,
 } from "./route-utils.js";
+
+describe("findUnescapedMidSegmentParams", () => {
+  it.each([
+    ["/translations:start", ["start"]],
+    ["/translations:start-with-path", ["start"]],
+    ["/files:ext/items:action", ["ext", "action"]],
+    ["/items/:id", []],
+    ["/translations\\:start", []],
+    ["/items?redirect=translations:start", []],
+    ["/translations:start?redirect=files:ext", ["start"]],
+  ])("detects unescaped mid-segment params in %s", (uri, expected) => {
+    expect(findUnescapedMidSegmentParams(uri)).toEqual(expected);
+  });
+
+  it("allows intentional parameters with supplied test values", () => {
+    expect(findUnescapedMidSegmentParams("/files:ext", { ext: ".json" })).toEqual([]);
+    expect(findUnescapedMidSegmentParams("/files:ext/items:action", { ext: ".json" })).toEqual([
+      "action",
+    ]);
+  });
+
+  it("requires an exact own key, even when its value is undefined", () => {
+    expect(findUnescapedMidSegmentParams("/files:extension", { ext: ".json" })).toEqual([
+      "extension",
+    ]);
+    expect(findUnescapedMidSegmentParams("/files:ext", { ext: undefined })).toEqual([]);
+    expect(findUnescapedMidSegmentParams("/files:toString", {})).toEqual(["toString"]);
+  });
+});
 
 describe("normalizeMockApiUri", () => {
   it("drops the query string", () => {

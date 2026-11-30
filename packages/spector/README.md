@@ -16,21 +16,18 @@ Configuration errors are reported alongside TypeSpec diagnostics. Spector contin
 
 ## Mock API routing
 
-Mock API `uri` values are Express route patterns by default. Named parameters, including mid-segment parameters such as `/files:extension`, work whether or not `request.pathParams` is supplied. `request.pathParams` only provides values for outgoing server-test calls; it does not declare route parameters.
-
-Set `uriMode: "literal"` to match an exact path instead. This prevents a colon action such as `/translations:start` from capturing `/translations:start-with-path`:
+Mock API `uri` values are Express 5 route patterns. `:name` starts a parameter even in the middle of a path segment, so `/translations:start` also matches `/translations:start-with-path`. Escape literal colons with `\:` in the route pattern, written as `\\:` in a TypeScript string:
 
 ```ts
 {
   kind: "MockApiDefinition",
   method: "post",
-  uri: "/translations:start",
-  uriMode: "literal",
+  uri: "/translations\\:start",
   response: { status: 202 },
 }
 ```
 
-Opt in on each affected endpoint. In literal mode, all route pattern characters are literal, matching is case-sensitive, and trailing slashes must match exactly. Server-test calls use the `uri` unchanged, without Express unescaping or `request.pathParams` substitution. Query values from `request.query` are still appended normally. Existing Express patterns and escaped colons continue to work without opting in.
+Server-test calls remove the colon escape, sending `/translations:start` unchanged. `validate-mock-apis` reports unescaped mid-segment parameters unless their names have entries in `request.pathParams`, indicating intentional parameters. That field supplies server-test values; it does not declare Express parameters or change routing.
 
 ## Commands
 
