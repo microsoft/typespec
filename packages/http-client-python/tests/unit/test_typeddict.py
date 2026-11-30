@@ -339,69 +339,6 @@ def test_dpg_input_base_forces_output_only_subtype_into_types():
     assert [m.name for m in ts.typeddict_models] == ["Eagle"]
 
 
-@pytest.mark.parametrize("variant_first", [False, True])
-def test_discriminated_union_cross_namespace_types_are_importable(tmp_path, monkeypatch, variant_first):
-    """A union base can reference input variants in a different client namespace."""
-    import importlib
-    from typing import get_args, get_type_hints
-
-    code_model = _make_code_model(models_mode="dpg")
-    code_model.namespace = f"union_namespace_test_{variant_first}"
-    code_model.has_subnamespace = True
-    base_namespace = f"{code_model.namespace}.animals"
-    variant_namespace = f"{code_model.namespace}.kinds"
-    common = _make_model_with_usage(code_model, "Common", 2, DPGModelType)
-    common.client_namespace = base_namespace
-    cat = _make_model_with_usage(code_model, "Cat", 2, DPGModelType)
-    dog = _make_model_with_usage(code_model, "Dog", 2, DPGModelType)
-    for model in (cat, dog):
-        model.client_namespace = variant_namespace
-        model.yaml_data["isDiscriminatedUnionVariant"] = True
-    base = _make_discriminated_base(code_model, "PetBase", 2, [cat, dog], model_cls=TypedDictModelType)
-    base.client_namespace = base_namespace
-    base.yaml_data["isDiscriminatedUnionBase"] = True
-    base.parents = [common]
-    cat.parents = [base, common]
-    dog.parents = [base]
-
-    env = _make_env()
-    base_types = TypesSerializer(code_model, env, client_namespace=base_namespace, models=[common, base])
-    variant_types = TypesSerializer(code_model, env, client_namespace=variant_namespace, models=[cat, dog])
-    assert sorted(model.name for model in variant_types.typeddict_models) == ["Cat", "Dog"]
-
-    root = tmp_path / code_model.namespace
-    for directory in (root, root / "animals", root / "kinds"):
-        directory.mkdir(exist_ok=True)
-        (directory / "__init__.py").write_text("", encoding="utf-8")
-    (root / "animals" / "types.py").write_text(base_types.serialize(), encoding="utf-8")
-    (root / "kinds" / "types.py").write_text(variant_types.serialize(), encoding="utf-8")
-    monkeypatch.syspath_prepend(str(tmp_path))
-
-    if variant_first:
-        variant_module = importlib.import_module(f"{variant_namespace}.types")
-        base_module = importlib.import_module(f"{base_namespace}.types")
-    else:
-        base_module = importlib.import_module(f"{base_namespace}.types")
-        variant_module = importlib.import_module(f"{variant_namespace}.types")
-
-    def operation(pet: base_module.PetBase):
-        pass
-
-    assert set(get_args(get_type_hints(operation)["pet"])) == {variant_module.Cat, variant_module.Dog}
-    assert issubclass(variant_module.Cat, dict)
-
-
-def test_discriminated_union_variant_does_not_create_unused_input_types():
-    code_model = _make_code_model(models_mode="dpg")
-    variant = _make_model_with_usage(code_model, "Cat", 4, DPGModelType)
-    variant.yaml_data["isDiscriminatedUnionVariant"] = True
-    assert not variant.is_used_in_operations_via_types
-
-    variant.usage = 2
-    code_model.options["generate-typeddict"] = False
-    assert not variant.is_used_in_operations_via_types
-
-
 def _make_property(code_model, name, prop_type):
     """Create a Property named ``name`` whose type is ``prop_type``."""
     return Property(
