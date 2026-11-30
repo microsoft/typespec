@@ -104,14 +104,24 @@ def test_sample_parameter_preserves_string_literal(code_model, value):
     assert ast.literal_eval(ast.parse(source).body[0].value) == value
 
 
-@pytest.mark.parametrize("value", ['"1"', 'W/"1"', '"one", "two"'])
+@pytest.mark.parametrize(
+    "wire_name, client_name, location, value",
+    [
+        ("If-Match", "if_match", "header", '"1"'),
+        ("If-Match", "if_match", "header", 'W/"1"'),
+        ("If-Match", "if_match", "header", '"one", "two"'),
+        ("runbookContent", "runbook_content", "body", 'Write-Output "Hello"\r\nWrite-Output "world"\r\n'),
+    ],
+)
 @pytest.mark.parametrize("positional", [False, True])
-def test_sample_preserves_required_if_match(code_model, env, value, positional):
+def test_sample_preserves_required_string_parameter(
+    code_model, env, wire_name, client_name, location, value, positional
+):
     parameter = Parameter(
         {
-            "wireName": "If-Match",
-            "clientName": "if_match",
-            "location": "header",
+            "wireName": wire_name,
+            "clientName": client_name,
+            "location": location,
             "implementation": "Method",
             "optional": False,
         },
@@ -129,14 +139,14 @@ def test_sample_preserves_required_if_match(code_model, env, value, positional):
     )
     group = SimpleNamespace(client=code_model.clients[0], is_mixin=True)
     serializer = SampleSerializer(
-        code_model, env, group, operation, {"parameters": {"If-Match": value}}, "add_binding.py"
+        code_model, env, group, operation, {"parameters": {wire_name: value}}, "add_binding.py"
     )
     source = black.format_str(serializer.serialize(), mode=black.Mode(line_length=120))
     function = next(node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef))
     call = function.body[1].value
     assert call.func.attr == "add_binding"
     assert len(call.keywords) == 1
-    assert call.keywords[0].arg == "if_match"
+    assert call.keywords[0].arg == client_name
     assert ast.literal_eval(call.keywords[0].value) == value
 
 
