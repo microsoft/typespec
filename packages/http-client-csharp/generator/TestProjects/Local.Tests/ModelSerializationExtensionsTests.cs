@@ -48,6 +48,36 @@ namespace TestProjects.Local.Tests
             Assert.That(bytesConsumed, Is.Zero);
         }
 
+        [TestCase("a", "$['a']")]
+        [TestCase("a.b", "$['a.b']")]
+        [TestCase("$.a", "$['$.a']")]
+        [TestCase("a'.b", "$['a'.b']")]
+        [TestCase("こんにちは", "$['こんにちは']")]
+        public void TryGetJsonPatchPathQuotesPropertyName(string name, string expectedPath)
+        {
+            using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
+            var property = document.RootElement.EnumerateObject().Single();
+
+            Assert.That(property.TryGetJsonPatchPath(out byte[] jsonPath), Is.True);
+            Assert.That(Encoding.UTF8.GetString(jsonPath), Is.EqualTo(expectedPath));
+        }
+
+        [TestCase("")]
+        [TestCase("a[0]")]
+        [TestCase("a[foo]")]
+        [TestCase("a]")]
+        [TestCase("[0]")]
+        [TestCase("$")]
+        [TestCase("$schema")]
+        public void TryGetJsonPatchPathRejectsUnaddressablePropertyName(string name)
+        {
+            using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
+            var property = document.RootElement.EnumerateObject().Single();
+
+            Assert.That(property.TryGetJsonPatchPath(out byte[] jsonPath), Is.False);
+            Assert.That(jsonPath, Is.Null);
+        }
+
         [TestCase(short.MinValue, "-32768")]
         [TestCase(short.MaxValue, "32767")]
         [TestCase(ushort.MinValue, "0")]
@@ -748,6 +778,49 @@ namespace TestProjects.Local.Tests
             model.Patch.Remove("$.modelValue"u8);
             AssertModelJson(model, "{}", format);
 #pragma warning restore SCME0001
+        }
+
+        [TestCase("""{"bar":"value","a.b":1}""")]
+        [TestCase("""{"bar":"value","$.a":1}""")]
+        [TestCase("""{"bar":"value","a.":{"b.c":[1,2]}}""")]
+        [TestCase("""{"bar":"value","bar.baz":true}""")]
+        [TestCase("""{"bar":"value","a":{"b":1},"a.b":2}""")]
+        [TestCase("""{"bar":"value","unknown":"text"}""")]
+        public void DynamicModel_RoundTripsLiteralUnknownPropertyNames(string json)
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            AssertModelJson(model, json, "J");
+            AssertModelJson(model, json, "W");
+        }
+
+        [Test]
+        public void DynamicModel_UnknownPropertyNameWithPeriodIsNotTreatedAsPath()
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","a.b":1}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+#pragma warning disable SCME0001
+            Assert.That(model.Patch.GetJson("$['a.b']"u8).ToString(), Is.EqualTo("1"));
+            Assert.That(model.Patch.Contains("$.a"u8), Is.False);
+#pragma warning restore SCME0001
+        }
+
+        [TestCase("""{"bar":"value","a[0]":1}""", """{"bar":"value"}""")]
+        [TestCase("""{"bar":"value","a[foo]":1}""", """{"bar":"value"}""")]
+        [TestCase("""{"bar":"value","a]":1}""", """{"bar":"value"}""")]
+        [TestCase("""{"bar":"value","":1}""", """{"bar":"value"}""")]
+        [TestCase("""{"bar":"value","$":1}""", """{"bar":"value"}""")]
+        [TestCase("""{"bar":"value","$schema":1}""", """{"bar":"value"}""")]
+        [TestCase("""{"bar":"value","a.b":1,"a[0]":2}""", """{"bar":"value","a.b":1}""")]
+        public void DynamicModel_SkipsUnknownPropertyNamesThatCannotBeAddressed(string json, string expectedJson)
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            AssertModelJson(model, expectedJson, "J");
+            AssertModelJson(model, expectedJson, "W");
         }
 
         private static string OptionalNullableJson(string propertyName, string value) =>

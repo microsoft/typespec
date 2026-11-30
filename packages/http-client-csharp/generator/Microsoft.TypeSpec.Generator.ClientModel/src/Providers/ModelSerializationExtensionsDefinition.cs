@@ -835,8 +835,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildSliceToStartOfPropertyNameMethodProvider(),
                 BuildGetFirstPropertyNameMethodProvider(),
                 BuildTryGetIndexMethodProvider(),
-                BuildGetRemainderMethodProvider()
+                BuildGetRemainderMethodProvider(),
+                BuildTryGetJsonPatchPathMethodProvider()
             ];
+        }
+
+        // Builds a JsonPatch path for a JSON property name so that the name is treated literally rather than as path syntax.
+        // The quoted-bracket form ($['name']) preserves names containing '.', but JsonPatch cannot address names that are empty,
+        // contain '[' or ']', or start with '$' without containing '.', so those names are rejected.
+        private MethodProvider BuildTryGetJsonPatchPathMethodProvider()
+        {
+            var jsonPathParameter = new ParameterProvider("jsonPath", FormattableStringHelpers.Empty, typeof(byte[]), isOut: true);
+            var signature = new MethodSignature(
+                Name: JsonPropertySnippets.TryGetJsonPatchPathMethodName,
+                Modifiers: _methodModifiers,
+                Parameters: [_propertyParameter, jsonPathParameter],
+                ReturnType: typeof(bool),
+                Description: null,
+                ReturnDescription: null);
+
+            var jsonPath = jsonPathParameter.AsVariable();
+            var declareName = Declare("name", _propertyParameter.As<JsonProperty>().Name(), out var nameVariable);
+            var name = nameVariable.As<string>();
+            var body = new MethodBodyStatement[]
+            {
+                declareName,
+                new IfStatement(name.Length().Equal(Int(0))
+                    .Or(name.Invoke("IndexOf", Literal('[')).GreaterThanOrEqual(Int(0)))
+                    .Or(name.Invoke("IndexOf", Literal(']')).GreaterThanOrEqual(Int(0)))
+                    .Or(name.Index(Int(0)).Equal(Literal('$'))
+                        .And(name.Invoke("IndexOf", Literal('.')).LessThan(Int(0)))))
+                {
+                    jsonPath.Assign(Null).Terminate(),
+                    Return(False)
+                },
+                MethodBodyStatement.EmptyLine,
+                jsonPath.Assign(IndexerExpression.FromCollection(
+                    Spread(LiteralU8("$['")),
+                    Spread(Utf8Snippets.GetBytes(name)),
+                    Spread(LiteralU8("']")))).Terminate(),
+                Return(True)
+            };
+
+            return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
         }
 
         private MethodProvider BuildSliceToStartOfPropertyNameMethodProvider()

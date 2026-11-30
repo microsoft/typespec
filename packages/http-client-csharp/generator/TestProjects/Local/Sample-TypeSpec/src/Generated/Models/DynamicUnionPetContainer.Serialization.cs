@@ -402,7 +402,10 @@ namespace SampleTypeSpec
                     nestedLookup = unionValue;
                     continue;
                 }
-                patch.Set([.. "$."u8, .. Encoding.UTF8.GetBytes(prop.Name)], prop.Value.GetUtf8Bytes());
+                if (prop.TryGetJsonPatchPath(out byte[] jsonPath))
+                {
+                    patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
+                }
             }
             return new DynamicUnionPetContainer(pets ?? new ChangeTrackingList<UnionPet>(), lookup ?? new ChangeTrackingDictionary<string, UnionPet>(), nested ?? new ChangeTrackingList<IList<UnionPet>>(), nestedLookup ?? new ChangeTrackingList<IDictionary<string, UnionPet>>(), patch);
         }

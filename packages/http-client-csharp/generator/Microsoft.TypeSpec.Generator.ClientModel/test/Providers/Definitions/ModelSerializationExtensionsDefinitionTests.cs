@@ -438,6 +438,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
         }
 
         [Test]
+        public void ValidateTryGetJsonPatchPath()
+        {
+            MockHelpers.LoadMockGenerator(inputModels: () => [InputFactory.Model("dynamicModel", isDynamicModel: true)]);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var methods = definition.Methods;
+
+            Assert.IsNotNull(methods);
+            var method = methods.SingleOrDefault(m => m.Signature.Name == "TryGetJsonPatchPath");
+            Assert.IsNotNull(method);
+
+            var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == method!.Signature.Name));
+            var file = writer.Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
+        [Test]
+        public void ValidateTryGetJsonPatchPathIsNotGeneratedWithoutDynamicModels()
+        {
+            MockHelpers.LoadMockGenerator(inputModels: () => [InputFactory.Model("model")]);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var methods = definition.Methods;
+
+            Assert.IsNotNull(methods);
+            Assert.IsFalse(methods.Any(m => m.Signature.Name == "TryGetJsonPatchPath"));
+        }
+
+        [Test]
         public void ValidateGetRemainder()
         {
             MockHelpers.LoadMockGenerator(inputModels: () => [InputFactory.Model("dynamicModel", isDynamicModel: true)]);
