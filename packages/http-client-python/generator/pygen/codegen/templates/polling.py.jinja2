@@ -102,7 +102,12 @@ class _LroMetadata:
 
     @property
     def details(self) -> Mapping[str, Any]:
-        return self._snapshot[0].copy()
+        values, body_id = self._snapshot
+        details = values.copy()
+        operation_id = body_id if body_id is not None else self._uri_id
+        if operation_id is not None and "operation_id" not in self._status_metadata:
+            details["operation_id"] = operation_id
+        return details
 
 
 {% for async_mode in ([false] if code_model.options.get("no-async") else [false, true]) %}
@@ -149,7 +154,7 @@ class {{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         repopulates metadata; it is not stored separately in continuation tokens.
 
         :rtype: Mapping[str, Any]
-        :return: The latest received selected status metadata.
+        :return: The latest received selected metadata and operation ID, when available.
         """
         return self._lro_metadata.details
 
