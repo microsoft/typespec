@@ -807,20 +807,31 @@ namespace TestProjects.Local.Tests
 #pragma warning restore SCME0001
         }
 
-        [TestCase("""{"bar":"value","a[0]":1}""", """{"bar":"value"}""")]
-        [TestCase("""{"bar":"value","a[foo]":1}""", """{"bar":"value"}""")]
-        [TestCase("""{"bar":"value","a]":1}""", """{"bar":"value"}""")]
-        [TestCase("""{"bar":"value","":1}""", """{"bar":"value"}""")]
-        [TestCase("""{"bar":"value","$":1}""", """{"bar":"value"}""")]
-        [TestCase("""{"bar":"value","$schema":1}""", """{"bar":"value"}""")]
-        [TestCase("""{"bar":"value","a.b":1,"a[0]":2}""", """{"bar":"value","a.b":1}""")]
-        public void DynamicModel_SkipsUnknownPropertyNamesThatCannotBeAddressed(string json, string expectedJson)
+        [TestCase("""{"bar":"value","a[0]":1}""", """{"bar":"value","a":[1]}""")]
+        [TestCase("""{"bar":"value","a.b":1,"a[0]":2}""", """{"bar":"value","a.b":1,"a":[2]}""")]
+        public void DynamicModel_UsesPreviousPathHandlingForUnaddressableNames(string json, string expectedJson)
         {
             var model = ModelReaderWriter.Read<AnotherDynamicModel>(
                 BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
 
             AssertModelJson(model, expectedJson, "J");
             AssertModelJson(model, expectedJson, "W");
+        }
+
+        [Test]
+        public void DynamicModel_InvalidIndexStillThrowsOnRead()
+        {
+            Assert.Throws<FormatException>(() => ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","a[foo]":1}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default));
+        }
+
+        [Test]
+        public void DynamicModel_EmptyPropertyNameStillThrowsOnWrite()
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","":1}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            Assert.Throws<InvalidOperationException>(() => ModelReaderWriter.Write(model, ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default));
         }
 
         private static string OptionalNullableJson(string propertyName, string value) =>

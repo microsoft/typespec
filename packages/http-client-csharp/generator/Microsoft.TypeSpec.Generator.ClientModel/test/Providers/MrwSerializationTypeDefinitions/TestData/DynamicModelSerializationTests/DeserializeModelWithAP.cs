@@ -5,6 +5,7 @@
 using System;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using Sample.Models;
 
@@ -40,10 +41,11 @@ namespace Sample
                         additionalProperties[prop.Name] = prop.Value.GetString();
                         continue;
                 }
-                if (prop.TryGetJsonPatchPath(out byte[] jsonPath))
+                if (!prop.TryGetJsonPatchPath(out byte[] jsonPath))
                 {
-                    patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
+                    jsonPath = [.. "$."u8, .. global::System.Text.Encoding.UTF8.GetBytes(prop.Name)];
                 }
+                patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
             }
             return new global::Sample.Models.DynamicModel(cats, additionalProperties, patch);
         }

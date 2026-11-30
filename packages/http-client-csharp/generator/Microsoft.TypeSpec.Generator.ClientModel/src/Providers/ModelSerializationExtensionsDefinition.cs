@@ -861,10 +861,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 declareName,
                 new IfStatement(name.Length().Equal(Int(0))
-                    .Or(name.Invoke("IndexOf", Literal('[')).GreaterThanOrEqual(Int(0)))
-                    .Or(name.Invoke("IndexOf", Literal(']')).GreaterThanOrEqual(Int(0)))
+                    .Or(name.IndexOf(Literal('[')).GreaterThanOrEqual(Int(0)))
+                    .Or(name.IndexOf(Literal(']')).GreaterThanOrEqual(Int(0)))
                     .Or(name.Index(Int(0)).Equal(Literal('$'))
-                        .And(name.Invoke("IndexOf", Literal('.')).LessThan(Int(0)))))
+                        .And(name.IndexOf(Literal('.')).LessThan(Int(0)))))
                 {
                     jsonPath.Assign(Null).Terminate(),
                     Return(False)

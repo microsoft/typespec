@@ -7,6 +7,7 @@
 
 using System;
 using System.ClientModel.Primitives;
+using System.Text;
 using System.Text.Json;
 
 namespace SampleTypeSpec
@@ -142,10 +143,11 @@ namespace SampleTypeSpec
                     inheritedNullable = prop.Value.GetString();
                     continue;
                 }
-                if (prop.TryGetJsonPatchPath(out byte[] jsonPath))
+                if (!prop.TryGetJsonPatchPath(out byte[] jsonPath))
                 {
-                    patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
+                    jsonPath = [.. "$."u8, .. Encoding.UTF8.GetBytes(prop.Name)];
                 }
+                patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
             }
             return new OptionalNullableDynamicProperties(inheritedNullable, patch)
             {

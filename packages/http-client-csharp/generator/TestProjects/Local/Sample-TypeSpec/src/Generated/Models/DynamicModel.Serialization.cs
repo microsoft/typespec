@@ -880,10 +880,11 @@ namespace SampleTypeSpec
                     listOfDictionaryFoo = array;
                     continue;
                 }
-                if (prop.TryGetJsonPatchPath(out byte[] jsonPath))
+                if (!prop.TryGetJsonPatchPath(out byte[] jsonPath))
                 {
-                    patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
+                    jsonPath = [.. "$."u8, .. Encoding.UTF8.GetBytes(prop.Name)];
                 }
+                patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
             }
             return new DynamicModel(
                 name,

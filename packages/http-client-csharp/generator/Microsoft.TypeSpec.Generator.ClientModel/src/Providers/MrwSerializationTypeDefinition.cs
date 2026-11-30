@@ -1467,13 +1467,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             else if (_jsonPatchProperty != null)
             {
                 // If we have a JsonPatch property, we want to add any unknown properties to the patch.
-                // The property name is converted to a JsonPatch path that treats it as a literal name; names that cannot be represented are skipped.
+                // Use the previous path handling for names that cannot be represented literally.
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                var jsonPatchSet = new IfStatement(jsonProperty.TryGetJsonPatchPath(out var jsonPath))
+                propertyDeserializationStatements.Add(new IfStatement(Not(jsonProperty.TryGetJsonPatchPath(out var jsonPath)))
                 {
-                    _jsonPatchProperty.AsVariableExpression.As<JsonPatch>().Set(jsonPath, jsonProperty.Value().GetUtf8Bytes())
-                };
-                propertyDeserializationStatements.Add(jsonPatchSet);
+                    jsonPath.Assign(IndexerExpression.FromCollection(Spread(LiteralU8("$.")), Spread(Utf8Snippets.GetBytes(jsonProperty.Name())))).Terminate()
+                });
+                propertyDeserializationStatements.Add(_jsonPatchProperty.AsVariableExpression.As<JsonPatch>().Set(jsonPath, jsonProperty.Value().GetUtf8Bytes()));
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             }
             else if (rawBinaryData != null)
