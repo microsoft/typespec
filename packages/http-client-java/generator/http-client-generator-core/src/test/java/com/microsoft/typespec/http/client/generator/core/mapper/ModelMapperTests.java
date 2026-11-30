@@ -12,6 +12,7 @@ import com.azure.xml.XmlSerializable;
 import com.azure.xml.XmlToken;
 import com.azure.xml.XmlWriter;
 import com.microsoft.typespec.http.client.generator.core.MockUnitJavagen;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.BooleanSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ChoiceValue;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ConstantSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ConstantValue;
@@ -106,6 +107,53 @@ public class ModelMapperTests {
         Assertions.assertTrue(generated.contains("setState(String state)"), generated);
         Assertions.assertEquals(expectedRequiredForCreate, generated.contains("Required when create the resource."),
             generated);
+    }
+
+    @org.junit.jupiter.api.Test
+    public void encodedBooleanPropertiesUseStringsWithoutChangingOrdinaryBooleans() throws Exception {
+        ObjectSchema schema = object("BooleanValues", null);
+        BooleanSchema encodedBoolean = new BooleanSchema();
+        encodedBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        encodedBoolean.setEncode("string");
+        Property encoded = property("encoded", encodedBoolean);
+        encoded.setRequired(true);
+        BooleanSchema ordinaryBoolean = new BooleanSchema();
+        ordinaryBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        Property ordinary = property("ordinary", ordinaryBoolean);
+        ordinary.setRequired(true);
+        schema.getProperties().add(encoded);
+        schema.getProperties().add(ordinary);
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        JavaFile file = new JavaFile("BooleanValues.java");
+        StreamSerializationModelTemplate.getInstance().write(model, file);
+        String generated = file.getContents().toString();
+
+        Assertions.assertTrue(generated.contains("writeStringField(\"encoded\", Objects.toString(this.encoded, null))"),
+            generated);
+        Assertions.assertTrue(generated.contains("writeBooleanField(\"ordinary\", this.ordinary)"), generated);
+        Assertions.assertTrue(generated.contains("Boolean.parseBoolean(nonNullReader.getString())"), generated);
+        Assertions.assertTrue(generated.contains("reader.getBoolean()"), generated);
+        Assertions.assertTrue(generated.contains("public boolean isEncoded()"), generated);
+
+        compileModels(model);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            Object value;
+            try (JsonReader reader = JsonProviders.createReader("{\"encoded\":\"FaLsE\",\"ordinary\":false}")) {
+                value = modelClass.getMethod("fromJson", JsonReader.class).invoke(null, reader);
+            }
+            Assertions.assertFalse((boolean) modelClass.getMethod("isEncoded").invoke(value));
+            Assertions.assertFalse((boolean) modelClass.getMethod("isOrdinary").invoke(value));
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try (JsonWriter writer = JsonProviders.createWriter(output)) {
+                writer.writeJson((JsonSerializable<?>) value);
+            }
+            Assertions.assertEquals("{\"encoded\":\"false\",\"ordinary\":false}",
+                output.toString(StandardCharsets.UTF_8));
+        }
     }
 
     @ParameterizedTest

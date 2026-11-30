@@ -26,6 +26,19 @@ public class PrimitiveType implements IType, ConvertToJsonTypeTrait, ConvertFrom
         .xmlElementDeserializationMethod("getBooleanElement()")
         .build();
 
+    // JSON type is STRING
+    public static final PrimitiveType BOOLEAN_AS_STRING = new Builder().name("boolean")
+        .nullableType(ClassType.BOOLEAN_AS_STRING)
+        .defaultValueExpressionConverter(String::toLowerCase)
+        .defaultValue("false")
+        .jsonToken("JsonToken.STRING")
+        .serializationMethodBase("writeString")
+        .wrapSerializationWithObjectsToString(true)
+        .jsonDeserializationMethod("getNullable(nonNullReader -> Boolean.parseBoolean(nonNullReader.getString()))")
+        .xmlAttributeDeserializationTemplate("%s.getNullableAttribute(%s, %s, Boolean::parseBoolean)")
+        .xmlElementDeserializationMethod("getNullableElement(Boolean::parseBoolean)")
+        .build();
+
     public static final PrimitiveType BYTE = new Builder().name("byte")
         .nullableType(ClassType.BYTE)
         .defaultValueExpressionConverter(Function.identity())
@@ -332,7 +345,9 @@ public class PrimitiveType implements IType, ConvertToJsonTypeTrait, ConvertFrom
 
     @Override
     public String convertFromJsonType(String variableName) {
-        if (this == PrimitiveType.INT_AS_STRING) {
+        if (this == PrimitiveType.BOOLEAN_AS_STRING) {
+            return "Boolean.parseBoolean(" + variableName + ")";
+        } else if (this == PrimitiveType.INT_AS_STRING) {
             return variableName + " == null ? null : Integer.parseInt(" + variableName + ")";
         } else if (this == PrimitiveType.LONG_AS_STRING) {
             return variableName + " == null ? null : Long.parseInt(" + variableName + ")";

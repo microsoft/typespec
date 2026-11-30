@@ -153,6 +153,40 @@ describe("ARM internal access", () => {
   });
 });
 
+describe("boolean string encoding", () => {
+  it("preserves string encoding without changing ordinary booleans", async () => {
+    const entrypoint = fileURLToPath(
+      new URL("./fixtures/boolean-string-encoding.tsp", import.meta.url),
+    );
+    const program = await compile(NodeHost, entrypoint, { noEmit: true });
+    expectDiagnosticEmpty(program.diagnostics);
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure", "dev-options": {} },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+    const booleanValues = model.schemas.objects!.find(
+      (schema) => schema.language.default.name === "BooleanValues",
+    )!;
+    const encoded = booleanValues.properties!.find(
+      (property) => property.language.default.name === "encoded",
+    )!;
+    const ordinary = booleanValues.properties!.find(
+      (property) => property.language.default.name === "ordinary",
+    )!;
+
+    expect(encoded.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+    expect(ordinary.schema).toMatchObject({ type: SchemaType.Boolean });
+    expect(ordinary.schema).not.toHaveProperty("encode");
+  });
+});
+
 describe("LRO operation ID metadata", () => {
   it("uses the selected polling link and preserves both operation ID sources", async () => {
     const program = await compile(
