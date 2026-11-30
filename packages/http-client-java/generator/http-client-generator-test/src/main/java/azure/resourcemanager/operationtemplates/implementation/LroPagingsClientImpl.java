@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.operationtemplates.implementation;
 
+import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.createPagedResponse;
+import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
 import azure.resourcemanager.operationtemplates.fluent.LroPagingsClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ProductInner;
 import azure.resourcemanager.operationtemplates.implementation.models.ProductListResult;
@@ -25,13 +27,11 @@ import com.azure.core.annotation.UnexpectedResponseExceptionType;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import java.nio.ByteBuffer;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -137,6 +137,8 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
             @HeaderParam("Accept") String accept, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The postPagingLro operation.
      * 
@@ -151,24 +153,21 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ProductInner>> postPagingLroSinglePageAsync(String resourceGroupName,
         String productName) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> {
+        return withContext(context -> {
             Mono<Response<Flux<ByteBuffer>>> mono
                 = service
                     .postPagingLro(this.client.getEndpoint(), this.client.getApiVersion(),
-                        this.client.getSubscriptionId(), resourceGroupName, productName, accept, context)
+                        this.client.getSubscriptionId(), resourceGroupName, productName, APPLICATION_JSON, context)
                     .cache();
-            return Mono.zip(mono,
-                this.client
-                    .<ProductListResult, ProductListResult>getLroResult(mono, this.client.getHttpPipeline(),
-                        ProductListResult.class, ProductListResult.class, this.client.getContext())
-                    .last()
-                    .flatMap(this.client::getLroFinalResultOrError));
-        })
-            .<PagedResponse<ProductInner>>map(
-                res -> new PagedResponseBase<>(res.getT1().getRequest(), res.getT1().getStatusCode(),
-                    res.getT1().getHeaders(), res.getT2().value(), res.getT2().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+            return Mono
+                .zip(mono,
+                    this.client
+                        .<ProductListResult, ProductListResult>getLroResult(mono, this.client.getHttpPipeline(),
+                            ProductListResult.class, ProductListResult.class, this.client.getContext())
+                        .last()
+                        .flatMap(this.client::getLroFinalResultOrError))
+                .map(res -> createPagedResponse(res.getT1(), res.getT2().value(), res.getT2().nextLink(), null));
+        }, () -> this.client.getContext());
     }
 
     /**
@@ -192,21 +191,6 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
      * 
      * @param resourceGroupName The name of the resource group. The name is case insensitive.
      * @param productName The name of the Product.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return paged collection of Product items along with {@link PagedResponse}.
-     */
-    @ServiceMethod(returns = ReturnType.SINGLE)
-    private PagedResponse<ProductInner> postPagingLroSinglePage(String resourceGroupName, String productName) {
-        return postPagingLroSinglePage(resourceGroupName, productName, Context.NONE);
-    }
-
-    /**
-     * The postPagingLro operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param productName The name of the Product.
      * @param context The context to associate with this operation.
      * @throws IllegalArgumentException thrown if parameters fail the validation.
      * @throws ManagementException thrown if the request is rejected by server.
@@ -216,14 +200,12 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ProductInner> postPagingLroSinglePage(String resourceGroupName, String productName,
         Context context) {
-        final String accept = "application/json";
         Response<BinaryData> res = service.postPagingLroSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, productName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, productName, APPLICATION_JSON, context);
         ProductListResult lroPageableResult
             = this.client.getLroFinalResultOrError(this.client.<ProductListResult, ProductListResult>getLroResult(res,
                 ProductListResult.class, ProductListResult.class, context));
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            lroPageableResult.value(), lroPageableResult.nextLink(), null);
+        return createPagedResponse(res, lroPageableResult.value(), lroPageableResult.nextLink(), null);
     }
 
     @Override
@@ -254,24 +236,20 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ProductInner>> postPagingLroWithBodySinglePageAsync(String resourceGroupName,
         String productName, VnetProfile body) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> {
-            Mono<Response<Flux<ByteBuffer>>> mono
-                = service
-                    .postPagingLroWithBody(this.client.getEndpoint(), this.client.getApiVersion(),
-                        this.client.getSubscriptionId(), resourceGroupName, productName, accept, body, context)
-                    .cache();
-            return Mono.zip(mono,
-                this.client
-                    .<ProductListResult, ProductListResult>getLroResult(mono, this.client.getHttpPipeline(),
-                        ProductListResult.class, ProductListResult.class, this.client.getContext())
-                    .last()
-                    .flatMap(this.client::getLroFinalResultOrError));
-        })
-            .<PagedResponse<ProductInner>>map(
-                res -> new PagedResponseBase<>(res.getT1().getRequest(), res.getT1().getStatusCode(),
-                    res.getT1().getHeaders(), res.getT2().value(), res.getT2().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> {
+            Mono<Response<Flux<ByteBuffer>>> mono = service
+                .postPagingLroWithBody(this.client.getEndpoint(), this.client.getApiVersion(),
+                    this.client.getSubscriptionId(), resourceGroupName, productName, APPLICATION_JSON, body, context)
+                .cache();
+            return Mono
+                .zip(mono,
+                    this.client
+                        .<ProductListResult, ProductListResult>getLroResult(mono, this.client.getHttpPipeline(),
+                            ProductListResult.class, ProductListResult.class, this.client.getContext())
+                        .last()
+                        .flatMap(this.client::getLroFinalResultOrError))
+                .map(res -> createPagedResponse(res.getT1(), res.getT2().value(), res.getT2().nextLink(), null));
+        }, () -> this.client.getContext());
     }
 
     /**
@@ -298,23 +276,6 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
      * @param resourceGroupName The name of the resource group. The name is case insensitive.
      * @param productName The name of the Product.
      * @param body The content of the action request.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return paged collection of Product items along with {@link PagedResponse}.
-     */
-    @ServiceMethod(returns = ReturnType.SINGLE)
-    private PagedResponse<ProductInner> postPagingLroWithBodySinglePage(String resourceGroupName, String productName,
-        VnetProfile body) {
-        return postPagingLroWithBodySinglePage(resourceGroupName, productName, body, Context.NONE);
-    }
-
-    /**
-     * A long-running resource action.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param productName The name of the Product.
-     * @param body The content of the action request.
      * @param context The context to associate with this operation.
      * @throws IllegalArgumentException thrown if parameters fail the validation.
      * @throws ManagementException thrown if the request is rejected by server.
@@ -324,15 +285,13 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ProductInner> postPagingLroWithBodySinglePage(String resourceGroupName, String productName,
         VnetProfile body, Context context) {
-        final String accept = "application/json";
         Response<BinaryData> res
             = service.postPagingLroWithBodySync(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, productName, accept, body, context);
+                this.client.getSubscriptionId(), resourceGroupName, productName, APPLICATION_JSON, body, context);
         ProductListResult lroPageableResult
             = this.client.getLroFinalResultOrError(this.client.<ProductListResult, ProductListResult>getLroResult(res,
                 ProductListResult.class, ProductListResult.class, context));
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            lroPageableResult.value(), lroPageableResult.nextLink(), null);
+        return createPagedResponse(res, lroPageableResult.value(), lroPageableResult.nextLink(), null);
     }
 
     @Override
@@ -362,12 +321,10 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ProductInner>> postPagingLroNextSinglePageAsync(String nextLink) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.postPagingLroNext(nextLink, this.client.getEndpoint(), accept, context))
-            .<PagedResponse<ProductInner>>map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(),
-                res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.postPagingLroNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -396,11 +353,9 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ProductInner> postPagingLroNextSinglePage(String nextLink, Context context) {
-        final String accept = "application/json";
         Response<ProductListResult> res
-            = service.postPagingLroNextSync(nextLink, this.client.getEndpoint(), accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            = service.postPagingLroNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 
     /**
@@ -415,13 +370,10 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ProductInner>> postPagingLroWithBodyNextSinglePageAsync(String nextLink) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.postPagingLroWithBodyNext(nextLink, this.client.getEndpoint(), accept, context))
-            .<PagedResponse<ProductInner>>map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(),
-                res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.postPagingLroWithBodyNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -450,10 +402,8 @@ public final class LroPagingsClientImpl implements LroPagingsClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ProductInner> postPagingLroWithBodyNextSinglePage(String nextLink, Context context) {
-        final String accept = "application/json";
         Response<ProductListResult> res
-            = service.postPagingLroWithBodyNextSync(nextLink, this.client.getEndpoint(), accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            = service.postPagingLroWithBodyNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 }

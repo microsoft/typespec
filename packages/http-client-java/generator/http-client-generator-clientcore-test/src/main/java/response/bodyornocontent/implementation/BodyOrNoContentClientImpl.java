@@ -168,6 +168,8 @@ public final class BodyOrNoContentClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getBody operation.
      * 
@@ -181,8 +183,7 @@ public final class BodyOrNoContentClientImpl {
     public Response<BlobLayout> getBodyWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Response.BodyOrNoContent.getBody", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getBody(this.getEndpoint(), accept, updatedContext);
+                return service.getBody(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -199,8 +200,7 @@ public final class BodyOrNoContentClientImpl {
     public Response<BlobLayout> getNoContentWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Response.BodyOrNoContent.getNoContent", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getNoContent(this.getEndpoint(), accept, updatedContext);
+                return service.getNoContent(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

@@ -4,6 +4,7 @@
 
 package tsptest.protocolandconvenient.implementation;
 
+import static tsptest.protocolandconvenient.implementation.ClientUtils.createPagedResponse;
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
@@ -25,7 +26,6 @@ import com.azure.core.exception.ResourceNotFoundException;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -230,6 +230,8 @@ public final class ProtocolAndConvenienceOpsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * When set protocol false and convenient true, then the protocol method should be package private.
      * <p><strong>Request Body Schema</strong></p>
@@ -265,10 +267,8 @@ public final class ProtocolAndConvenienceOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> onlyConvenientWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.onlyConvenient(this.client.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.onlyConvenient(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -305,10 +305,8 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> onlyConvenientWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.onlyConvenientSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.onlyConvenientSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -346,10 +344,8 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> onlyProtocolWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.onlyProtocol(this.client.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.onlyProtocol(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -387,10 +383,8 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> onlyProtocolWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.onlyProtocolSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.onlyProtocolSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -428,10 +422,8 @@ public final class ProtocolAndConvenienceOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> bothConvenientAndProtocolWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.bothConvenientAndProtocol(this.client.getEndpoint(), contentType,
-            accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.bothConvenientAndProtocol(this.client.getEndpoint(),
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -468,10 +460,8 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> bothConvenientAndProtocolWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.bothConvenientAndProtocolSync(this.client.getEndpoint(), contentType, accept, body,
-            requestOptions, Context.NONE);
+        return service.bothConvenientAndProtocolSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+            body, requestOptions, Context.NONE);
     }
 
     /**
@@ -509,10 +499,8 @@ public final class ProtocolAndConvenienceOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> errorSettingWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.errorSetting(this.client.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.errorSetting(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -549,10 +537,8 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> errorSettingWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.errorSettingSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.errorSettingSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -593,11 +579,9 @@ public final class ProtocolAndConvenienceOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> createOrReplaceWithResponseAsync(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return FluxUtil.withContext(
             context -> service.createOrReplace(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
-                name, contentType, accept, resource, requestOptions, context));
+                name, APPLICATION_JSON, APPLICATION_JSON, resource, requestOptions, context));
     }
 
     /**
@@ -638,10 +622,8 @@ public final class ProtocolAndConvenienceOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrReplaceWithResponse(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createOrReplaceSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
-            name, contentType, accept, resource, requestOptions, Context.NONE);
+            name, APPLICATION_JSON, APPLICATION_JSON, resource, requestOptions, Context.NONE);
     }
 
     /**
@@ -875,12 +857,11 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
             .withContext(context -> service.list(this.client.getEndpoint(),
-                this.client.getServiceVersion().getVersion(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null));
+                this.client.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "value"),
+                getNextLink(res.getValue(), "nextLink"), null));
     }
 
     /**
@@ -970,11 +951,10 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res = service.listSync(this.client.getEndpoint(),
-            this.client.getServiceVersion().getVersion(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null);
+            this.client.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"),
+            null);
     }
 
     /**
@@ -1059,12 +1039,10 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listNextSinglePageAsync(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.listNext(nextLink, this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null));
+        return FluxUtil.withContext(
+            context -> service.listNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "value"),
+                getNextLink(res.getValue(), "nextLink"), null));
     }
 
     /**
@@ -1091,11 +1069,10 @@ public final class ProtocolAndConvenienceOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.listNextSync(nextLink, this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null);
+            = service.listNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"),
+            null);
     }
 
     private List<BinaryData> getValues(BinaryData binaryData, String... path) {

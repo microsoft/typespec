@@ -183,6 +183,8 @@ public final class RenamedFromClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The newOp operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -221,10 +223,8 @@ public final class RenamedFromClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> newOpWithResponseAsync(String newQuery, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.newOp(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            newQuery, contentType, accept, body, requestOptions, context));
+            newQuery, APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -264,9 +264,7 @@ public final class RenamedFromClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> newOpWithResponse(String newQuery, BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.newOpSync(this.getEndpoint(), this.getServiceVersion().getVersion(), newQuery, contentType,
-            accept, body, requestOptions, Context.NONE);
+        return service.newOpSync(this.getEndpoint(), this.getServiceVersion().getVersion(), newQuery, APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

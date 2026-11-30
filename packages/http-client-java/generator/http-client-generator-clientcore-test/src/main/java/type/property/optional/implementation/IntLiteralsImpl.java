@@ -189,6 +189,8 @@ public final class IntLiteralsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * 
@@ -202,8 +204,7 @@ public final class IntLiteralsImpl {
     public Response<IntLiteralProperty> getAllWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.IntLiteral.getAll", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getAll(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAll(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -220,8 +221,7 @@ public final class IntLiteralsImpl {
     public Response<IntLiteralProperty> getDefaultWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.IntLiteral.getDefault",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getDefault(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDefault(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -239,8 +239,7 @@ public final class IntLiteralsImpl {
     public Response<Void> putAllWithResponse(IntLiteralProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.IntLiteral.putAll", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putAll(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -258,8 +257,7 @@ public final class IntLiteralsImpl {
     public Response<Void> putDefaultWithResponse(IntLiteralProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.IntLiteral.putDefault",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDefault(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putDefault(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

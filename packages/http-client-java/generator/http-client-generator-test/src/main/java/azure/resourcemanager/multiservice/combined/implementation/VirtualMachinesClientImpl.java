@@ -4,6 +4,7 @@
 
 package azure.resourcemanager.multiservice.combined.implementation;
 
+import static azure.resourcemanager.multiservice.combined.implementation.ResourceManagerUtils.withContext;
 import azure.resourcemanager.multiservice.combined.fluent.VirtualMachinesClient;
 import azure.resourcemanager.multiservice.combined.fluent.models.VirtualMachineInner;
 import com.azure.core.annotation.BodyParam;
@@ -26,7 +27,6 @@ import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -102,6 +102,10 @@ public final class VirtualMachinesClientImpl implements VirtualMachinesClient {
             @BodyParam("application/json") VirtualMachineInner resource, Context context);
     }
 
+    private static final String TWO_ZERO_TWO_FIVE_ZERO_FOUR_ZERO_ONE = "2025-04-01";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Retrieves information about the model view or the instance view of a virtual machine.
      * 
@@ -115,12 +119,10 @@ public final class VirtualMachinesClientImpl implements VirtualMachinesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<VirtualMachineInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String vmName) {
-        final String apiVersion = "2025-04-01";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), apiVersion,
-                this.client.getSubscriptionId(), resourceGroupName, vmName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getByResourceGroup(this.client.getEndpoint(), TWO_ZERO_TWO_FIVE_ZERO_FOUR_ZERO_ONE,
+                this.client.getSubscriptionId(), resourceGroupName, vmName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -143,10 +145,8 @@ public final class VirtualMachinesClientImpl implements VirtualMachinesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<VirtualMachineInner> getByResourceGroupWithResponse(String resourceGroupName, String vmName,
         Context context) {
-        final String apiVersion = "2025-04-01";
-        final String accept = "application/json";
-        return service.getByResourceGroupSync(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-            resourceGroupName, vmName, accept, context);
+        return service.getByResourceGroupSync(this.client.getEndpoint(), TWO_ZERO_TWO_FIVE_ZERO_FOUR_ZERO_ONE,
+            this.client.getSubscriptionId(), resourceGroupName, vmName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -170,13 +170,9 @@ public final class VirtualMachinesClientImpl implements VirtualMachinesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Flux<ByteBuffer>>> createOrUpdateWithResponseAsync(String resourceGroupName, String vmName,
         VirtualMachineInner resource) {
-        final String apiVersion = "2025-04-01";
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrUpdate(this.client.getEndpoint(), apiVersion,
-                this.client.getSubscriptionId(), resourceGroupName, vmName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrUpdate(this.client.getEndpoint(),
+            TWO_ZERO_TWO_FIVE_ZERO_FOUR_ZERO_ONE, this.client.getSubscriptionId(), resourceGroupName, vmName,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -213,11 +209,9 @@ public final class VirtualMachinesClientImpl implements VirtualMachinesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String resourceGroupName, String vmName,
         VirtualMachineInner resource, Context context) {
-        final String apiVersion = "2025-04-01";
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createOrUpdateSync(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-            resourceGroupName, vmName, contentType, accept, resource, context);
+        return service.createOrUpdateSync(this.client.getEndpoint(), TWO_ZERO_TWO_FIVE_ZERO_FOUR_ZERO_ONE,
+            this.client.getSubscriptionId(), resourceGroupName, vmName, APPLICATION_JSON, APPLICATION_JSON, resource,
+            context);
     }
 
     /**

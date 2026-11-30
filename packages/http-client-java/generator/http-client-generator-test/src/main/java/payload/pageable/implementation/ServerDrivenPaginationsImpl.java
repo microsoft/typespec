@@ -4,6 +4,7 @@
 
 package payload.pageable.implementation;
 
+import static payload.pageable.implementation.ClientUtils.createPagedResponse;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;
@@ -21,7 +22,6 @@ import com.azure.core.exception.ResourceNotFoundException;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -180,6 +180,8 @@ public final class ServerDrivenPaginationsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The link operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -202,10 +204,10 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> linkSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.link(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null));
+        return FluxUtil
+            .withContext(context -> service.link(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"),
+                null));
     }
 
     /**
@@ -259,10 +261,9 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> linkSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res = service.linkSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
+        Response<BinaryData> res
+            = service.linkSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
     }
 
     /**
@@ -316,11 +317,11 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> linkStringSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.linkString(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null));
+            .withContext(
+                context -> service.linkString(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"),
+                null));
     }
 
     /**
@@ -374,11 +375,9 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> linkStringSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.linkStringSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
+            = service.linkStringSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
     }
 
     /**
@@ -432,12 +431,11 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> nestedLinkSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.nestedLink(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "nestedItems", "pets"), getNextLink(res.getValue(), "nestedNext", "next"),
-                null));
+            .withContext(
+                context -> service.nestedLink(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
+                getNextLink(res.getValue(), "nestedNext", "next"), null));
     }
 
     /**
@@ -491,11 +489,10 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> nestedLinkSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.nestedLinkSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "nestedItems", "pets"), getNextLink(res.getValue(), "nestedNext", "next"), null);
+            = service.nestedLinkSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
+            getNextLink(res.getValue(), "nestedNext", "next"), null);
     }
 
     /**
@@ -550,12 +547,10 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> linkNextSinglePageAsync(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.linkNext(nextLink, this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null));
+        return FluxUtil.withContext(
+            context -> service.linkNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"),
+                null));
     }
 
     /**
@@ -581,11 +576,9 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> linkNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.linkNextSync(nextLink, this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
+            = service.linkNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
     }
 
     /**
@@ -612,12 +605,11 @@ public final class ServerDrivenPaginationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> linkStringNextSinglePageAsync(String nextLink,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(
-                context -> service.linkStringNext(nextLink, this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null));
+            .withContext(context -> service.linkStringNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"),
+                null));
     }
 
     /**
@@ -643,11 +635,9 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> linkStringNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res
-            = service.linkStringNextSync(nextLink, this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
+        Response<BinaryData> res = service.linkStringNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
     }
 
     /**
@@ -674,13 +664,11 @@ public final class ServerDrivenPaginationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> nestedLinkNextSinglePageAsync(String nextLink,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(
-                context -> service.nestedLinkNext(nextLink, this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "nestedItems", "pets"), getNextLink(res.getValue(), "nestedNext", "next"),
-                null));
+            .withContext(context -> service.nestedLinkNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
+                getNextLink(res.getValue(), "nestedNext", "next"), null));
     }
 
     /**
@@ -706,11 +694,10 @@ public final class ServerDrivenPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> nestedLinkNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res
-            = service.nestedLinkNextSync(nextLink, this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "nestedItems", "pets"), getNextLink(res.getValue(), "nestedNext", "next"), null);
+        Response<BinaryData> res = service.nestedLinkNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
+            getNextLink(res.getValue(), "nestedNext", "next"), null);
     }
 
     private List<BinaryData> getValues(BinaryData binaryData, String... path) {

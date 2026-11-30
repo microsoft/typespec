@@ -7,7 +7,6 @@ package tsptest.armcreateonly.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -66,20 +65,13 @@ public final class AssessmentProperties implements JsonSerializable<AssessmentPr
      * @throws IOException If an error occurs while reading the AssessmentProperties.
      */
     public static AssessmentProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            AssessmentProperties deserializedAssessmentProperties = new AssessmentProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.armcreateonly.implementation.ResourceManagerUtils.readObject(jsonReader,
+            AssessmentProperties::new, (deserializedAssessmentProperties, fieldName, reader) -> {
                 if ("description".equals(fieldName)) {
                     deserializedAssessmentProperties.description = reader.getString();
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedAssessmentProperties;
-        });
+            });
     }
 }

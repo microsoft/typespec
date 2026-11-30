@@ -174,6 +174,8 @@ public final class ProtocolsImpl {
         }
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The id operation.
      * 
@@ -187,8 +189,7 @@ public final class ProtocolsImpl {
     public Response<BinaryData> idWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.id", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.id(this.client.getEndpoint(), accept, updatedContext);
+                return service.id(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 
@@ -205,8 +206,7 @@ public final class ProtocolsImpl {
     public Response<BinaryData> invalidIdWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.invalidId", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.invalidId(this.client.getEndpoint(), accept, updatedContext);
+                return service.invalidId(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 
@@ -223,8 +223,7 @@ public final class ProtocolsImpl {
     public Response<BinaryData> retryWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.retry", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.retry(this.client.getEndpoint(), accept, updatedContext);
+                return service.retry(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 
@@ -241,8 +240,7 @@ public final class ProtocolsImpl {
     public Response<BinaryData> invalidRetryWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.invalidRetry", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.invalidRetry(this.client.getEndpoint(), accept, updatedContext);
+                return service.invalidRetry(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 
@@ -259,8 +257,7 @@ public final class ProtocolsImpl {
     public Response<BinaryData> reconnectWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.reconnect", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.reconnect(this.client.getEndpoint(), accept, updatedContext);
+                return service.reconnect(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 }

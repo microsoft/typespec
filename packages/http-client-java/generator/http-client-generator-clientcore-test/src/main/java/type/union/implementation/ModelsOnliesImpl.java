@@ -137,6 +137,8 @@ public final class ModelsOnliesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -150,8 +152,7 @@ public final class ModelsOnliesImpl {
     public Response<GetResponse5> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.ModelsOnly.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -169,9 +170,8 @@ public final class ModelsOnliesImpl {
     public Response<Void> sendWithResponse(BinaryData prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.ModelsOnly.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest5 sendRequest5 = new SendRequest5(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest5, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest5, updatedContext);
             });
     }
 }

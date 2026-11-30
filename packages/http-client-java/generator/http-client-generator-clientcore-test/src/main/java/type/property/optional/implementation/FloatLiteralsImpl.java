@@ -190,6 +190,8 @@ public final class FloatLiteralsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * 
@@ -203,8 +205,7 @@ public final class FloatLiteralsImpl {
     public Response<FloatLiteralProperty> getAllWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.FloatLiteral.getAll", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getAll(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAll(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -221,8 +222,7 @@ public final class FloatLiteralsImpl {
     public Response<FloatLiteralProperty> getDefaultWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.FloatLiteral.getDefault",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getDefault(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDefault(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -240,8 +240,7 @@ public final class FloatLiteralsImpl {
     public Response<Void> putAllWithResponse(FloatLiteralProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.FloatLiteral.putAll", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putAll(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -259,8 +258,7 @@ public final class FloatLiteralsImpl {
     public Response<Void> putDefaultWithResponse(FloatLiteralProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.FloatLiteral.putDefault",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDefault(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putDefault(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

@@ -298,7 +298,7 @@ public class TemplateUtil {
                     if (last && property.getValue() == null) {
                         block.methodReturn(check);
                     } else {
-                        block.line("%serror = %s;", index == 0 ? "IllegalArgumentException " : "", check);
+                        block.line("%s = %s;", index == 0 ? "IllegalArgumentException error" : "error", check);
                         block.ifBlock("error != null", invalid -> invalid.methodReturn("error"));
                         if (property.getValue() != null) {
                             block.line(property.getValue() + ";");

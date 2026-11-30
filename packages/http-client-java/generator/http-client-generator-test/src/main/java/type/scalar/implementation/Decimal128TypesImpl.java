@@ -118,6 +118,8 @@ public final class Decimal128TypesImpl {
             @QueryParam("value") BigDecimal value, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The responseBody operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -137,9 +139,8 @@ public final class Decimal128TypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> responseBodyWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.responseBody(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.responseBody(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -161,8 +162,7 @@ public final class Decimal128TypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> responseBodyWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.responseBodySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.responseBodySync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -185,9 +185,8 @@ public final class Decimal128TypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> requestBodyWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.requestBody(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.requestBody(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -210,8 +209,7 @@ public final class Decimal128TypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> requestBodyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.requestBodySync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.requestBodySync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**

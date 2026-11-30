@@ -4,6 +4,7 @@
 
 package payload.pageable.implementation;
 
+import static payload.pageable.implementation.ClientUtils.createPagedResponse;
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
@@ -23,7 +24,6 @@ import com.azure.core.exception.ResourceNotFoundException;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -107,6 +107,8 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The post operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -140,11 +142,11 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> postSinglePageAsync(BinaryData body, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.post(this.client.getEndpoint(), accept, body, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null));
+            .withContext(
+                context -> service.post(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"),
+                null));
     }
 
     /**
@@ -220,11 +222,9 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> postSinglePage(BinaryData body, RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.postSync(this.client.getEndpoint(), accept, body, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
+            = service.postSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
     }
 
     /**
@@ -290,12 +290,10 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> postNextSinglePageAsync(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.postNext(nextLink, this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null));
+        return FluxUtil.withContext(
+            context -> service.postNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"),
+                null));
     }
 
     /**
@@ -321,11 +319,9 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> postNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.postNextSync(nextLink, this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
+            = service.postNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "next"), null);
     }
 
     private List<BinaryData> getValues(BinaryData binaryData, String... path) {

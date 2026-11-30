@@ -4,6 +4,7 @@
 
 package tsptest.armapiversionoverride.implementation;
 
+import static tsptest.armapiversionoverride.implementation.ResourceManagerUtils.withContext;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;
@@ -20,7 +21,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armapiversionoverride.fluent.NetworkInterfacesClient;
 import tsptest.armapiversionoverride.fluent.models.NetworkInterfaceInner;
@@ -78,6 +78,10 @@ public final class NetworkInterfacesClientImpl implements NetworkInterfacesClien
             Context context);
     }
 
+    private static final String TWO_ZERO_TWO_SIX_ZERO_THREE_ZERO_ONE = "2026-03-01";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a NetworkInterface.
      * 
@@ -91,12 +95,10 @@ public final class NetworkInterfacesClientImpl implements NetworkInterfacesClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<NetworkInterfaceInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String networkInterfaceName) {
-        final String apiVersion = "2026-03-01";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), apiVersion,
-                this.client.getSubscriptionId(), resourceGroupName, networkInterfaceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getByResourceGroup(this.client.getEndpoint(), TWO_ZERO_TWO_SIX_ZERO_THREE_ZERO_ONE,
+                this.client.getSubscriptionId(), resourceGroupName, networkInterfaceName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -119,10 +121,8 @@ public final class NetworkInterfacesClientImpl implements NetworkInterfacesClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<NetworkInterfaceInner> getByResourceGroupWithResponse(String resourceGroupName,
         String networkInterfaceName, Context context) {
-        final String apiVersion = "2026-03-01";
-        final String accept = "application/json";
-        return service.getByResourceGroupSync(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-            resourceGroupName, networkInterfaceName, accept, context);
+        return service.getByResourceGroupSync(this.client.getEndpoint(), TWO_ZERO_TWO_SIX_ZERO_THREE_ZERO_ONE,
+            this.client.getSubscriptionId(), resourceGroupName, networkInterfaceName, APPLICATION_JSON, context);
     }
 
     @Override

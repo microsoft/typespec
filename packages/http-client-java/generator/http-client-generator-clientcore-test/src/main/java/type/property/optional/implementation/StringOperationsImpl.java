@@ -188,6 +188,8 @@ public final class StringOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * 
@@ -201,8 +203,7 @@ public final class StringOperationsImpl {
     public Response<StringProperty> getAllWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.String.getAll", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getAll(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAll(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -219,8 +220,7 @@ public final class StringOperationsImpl {
     public Response<StringProperty> getDefaultWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.String.getDefault", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getDefault(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDefault(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -238,8 +238,7 @@ public final class StringOperationsImpl {
     public Response<Void> putAllWithResponse(StringProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.String.putAll", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putAll(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -257,8 +256,7 @@ public final class StringOperationsImpl {
     public Response<Void> putDefaultWithResponse(StringProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.String.putDefault", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDefault(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putDefault(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

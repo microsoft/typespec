@@ -7,7 +7,6 @@ package tsptest.armstreamstyleserialization.implementation;
 import static tsptest.armstreamstyleserialization.implementation.ResourceManagerUtils.createPagedResponse;
 import static tsptest.armstreamstyleserialization.implementation.ResourceManagerUtils.validateNotNull;
 import static tsptest.armstreamstyleserialization.implementation.ResourceManagerUtils.withContext;
-
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;

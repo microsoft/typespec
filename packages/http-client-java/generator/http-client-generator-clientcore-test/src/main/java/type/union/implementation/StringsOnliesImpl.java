@@ -138,6 +138,8 @@ public final class StringsOnliesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class StringsOnliesImpl {
     public Response<GetResponse> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.StringsOnly.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class StringsOnliesImpl {
     public Response<Void> sendWithResponse(GetResponseProp prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.StringsOnly.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest sendRequest = new SendRequest(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest, updatedContext);
             });
     }
 }

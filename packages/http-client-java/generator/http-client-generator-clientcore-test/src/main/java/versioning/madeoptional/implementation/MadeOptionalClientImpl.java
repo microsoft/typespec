@@ -174,6 +174,8 @@ public final class MadeOptionalClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The test operation.
      * 
@@ -189,10 +191,8 @@ public final class MadeOptionalClientImpl {
     public Response<TestModel> testWithResponse(TestModel body, String param, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.MadeOptional.test", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), param, contentType,
-                    accept, body, updatedContext);
+                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), param, APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }

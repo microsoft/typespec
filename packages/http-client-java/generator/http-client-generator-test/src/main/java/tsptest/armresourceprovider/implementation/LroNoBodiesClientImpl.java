@@ -4,6 +4,7 @@
 
 package tsptest.armresourceprovider.implementation;
 
+import static tsptest.armresourceprovider.implementation.ResourceManagerUtils.withContext;
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.HeaderParam;
@@ -24,7 +25,6 @@ import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -109,16 +109,15 @@ public final class LroNoBodiesClientImpl implements LroNoBodiesClient {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Flux<ByteBuffer>>> createOrUpdateWithResponseAsync(String resourceGroupName,
         String resourceLroNoBodyName, ResourceLroNoBody resource) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, contentType, resource,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, APPLICATION_JSON, resource,
+            context), () -> this.client.getContext());
     }
 
     /**
@@ -153,9 +152,9 @@ public final class LroNoBodiesClientImpl implements LroNoBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String resourceGroupName, String resourceLroNoBodyName,
         ResourceLroNoBody resource, Context context) {
-        final String contentType = "application/json";
         return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, contentType, resource, context);
+            this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, APPLICATION_JSON, resource,
+            context);
     }
 
     @Override
@@ -212,11 +211,10 @@ public final class LroNoBodiesClientImpl implements LroNoBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Flux<ByteBuffer>>> actionWithResponseAsync(String resourceGroupName,
         String resourceLroNoBodyName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.action(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.action(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -248,9 +246,8 @@ public final class LroNoBodiesClientImpl implements LroNoBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> actionWithResponse(String resourceGroupName, String resourceLroNoBodyName,
         Context context) {
-        final String accept = "application/json";
         return service.actionSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, resourceLroNoBodyName, APPLICATION_JSON, context);
     }
 
     @Override

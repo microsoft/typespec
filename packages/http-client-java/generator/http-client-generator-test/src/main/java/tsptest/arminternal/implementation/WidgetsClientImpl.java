@@ -4,6 +4,7 @@
 
 package tsptest.arminternal.implementation;
 
+import static tsptest.arminternal.implementation.ResourceManagerUtils.withContext;
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
@@ -22,7 +23,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.arminternal.fluent.WidgetsClient;
 import tsptest.arminternal.fluent.models.SharedResultInner;
@@ -134,15 +134,16 @@ public final class WidgetsClientImpl implements WidgetsClient {
             @HeaderParam("Accept") String accept, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<WidgetInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String widgetName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     @Override
@@ -156,9 +157,8 @@ public final class WidgetsClientImpl implements WidgetsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<WidgetInner> getByResourceGroupWithResponse(String resourceGroupName, String widgetName,
         Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -182,11 +182,9 @@ public final class WidgetsClientImpl implements WidgetsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     Mono<Response<InternalResult>> inspectWithResponseAsync(String resourceGroupName, String widgetName,
         InternalRequest body, String detail) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.inspect(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, contentType, accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.inspect(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, APPLICATION_JSON, APPLICATION_JSON,
+            body, context), () -> this.client.getContext());
     }
 
     /**
@@ -204,11 +202,9 @@ public final class WidgetsClientImpl implements WidgetsClient {
     Mono<Response<InternalResult>> inspectWithResponseAsync(String resourceGroupName, String widgetName,
         InternalRequest body) {
         final String detail = null;
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.inspect(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, contentType, accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.inspect(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, APPLICATION_JSON, APPLICATION_JSON,
+            body, context), () -> this.client.getContext());
     }
 
     /**
@@ -245,10 +241,9 @@ public final class WidgetsClientImpl implements WidgetsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     Response<InternalResult> inspectWithResponse(String resourceGroupName, String widgetName, InternalRequest body,
         String detail, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.inspectSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, contentType, accept, body, context);
+            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, APPLICATION_JSON, APPLICATION_JSON,
+            body, context);
     }
 
     /**
@@ -267,10 +262,9 @@ public final class WidgetsClientImpl implements WidgetsClient {
     Response<InternalResult> inspectWithResponse(String resourceGroupName, String widgetName, InternalRequest body,
         Context context) {
         final String detail = null;
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.inspectSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, contentType, accept, body, context);
+            this.client.getSubscriptionId(), resourceGroupName, detail, widgetName, APPLICATION_JSON, APPLICATION_JSON,
+            body, context);
     }
 
     /**
@@ -302,11 +296,10 @@ public final class WidgetsClientImpl implements WidgetsClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     Mono<Response<SharedResultInner>> inspectSharedWithResponseAsync(String resourceGroupName, String widgetName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.inspectShared(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.inspectShared(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -339,9 +332,8 @@ public final class WidgetsClientImpl implements WidgetsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     Response<SharedResultInner> inspectSharedWithResponse(String resourceGroupName, String widgetName,
         Context context) {
-        final String accept = "application/json";
         return service.inspectSharedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context);
     }
 
     /**
@@ -362,11 +354,10 @@ public final class WidgetsClientImpl implements WidgetsClient {
     @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<SharedResultInner>> readSharedWithResponseAsync(String resourceGroupName, String widgetName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.readShared(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.readShared(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     @Override
@@ -380,9 +371,8 @@ public final class WidgetsClientImpl implements WidgetsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SharedResultInner> readSharedWithResponse(String resourceGroupName, String widgetName,
         Context context) {
-        final String accept = "application/json";
         return service.readSharedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context);
     }
 
     @Override

@@ -89,6 +89,8 @@ public final class ConstantsImpl {
         }
     }
 
+    private static final String CONSTANT_VALUE = "constantValue";
+
     /**
      * post constant query value.
      * 
@@ -102,8 +104,7 @@ public final class ConstantsImpl {
     public Response<Void> postWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Query.Constant.post", requestContext,
             updatedContext -> {
-                final String queryParam = "constantValue";
-                return service.post(this.client.getEndpoint(), queryParam, updatedContext);
+                return service.post(this.client.getEndpoint(), CONSTANT_VALUE, updatedContext);
             });
     }
 }

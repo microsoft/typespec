@@ -273,6 +273,8 @@ public final class OperationIdClientImpl {
             @QueryParam("api-version") String apiVersion, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getDocumentAnalysisStatus operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -300,9 +302,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getDocumentAnalysisStatusWithResponseAsync(String modelId, String resultId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getDocumentAnalysisStatus(this.getEndpoint(), modelId, resultId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -332,9 +333,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getDocumentAnalysisStatusWithResponse(String modelId, String resultId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return service.getDocumentAnalysisStatusSync(this.getEndpoint(), modelId, resultId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, Context.NONE);
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -500,9 +500,8 @@ public final class OperationIdClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getTranslationStatusWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getTranslationStatus(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -530,9 +529,8 @@ public final class OperationIdClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getTranslationStatusWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getTranslationStatusSync(this.getEndpoint(), this.getServiceVersion().getVersion(), accept,
-            requestOptions, Context.NONE);
+        return service.getTranslationStatusSync(this.getEndpoint(), this.getServiceVersion().getVersion(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -694,9 +692,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getTranslationWithPathStatusWithResponseAsync(String operationId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getTranslationWithPathStatus(this.getEndpoint(), operationId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -726,9 +723,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getTranslationWithPathStatusWithResponse(String operationId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return service.getTranslationWithPathStatusSync(this.getEndpoint(), operationId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, Context.NONE);
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**

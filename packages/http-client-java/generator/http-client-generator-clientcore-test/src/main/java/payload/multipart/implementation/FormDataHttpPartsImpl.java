@@ -100,6 +100,8 @@ public final class FormDataHttpPartsImpl {
         }
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data for mixed scenarios.
      * 
@@ -115,8 +117,8 @@ public final class FormDataHttpPartsImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.HttpParts.jsonArrayAndFileArray",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.jsonArrayAndFileArray(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.jsonArrayAndFileArray(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+                    updatedContext);
             });
     }
 }
