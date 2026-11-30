@@ -7,8 +7,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
+using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using Microsoft.TypeSpec.Generator.Utilities;
 using Moq;
@@ -308,6 +310,70 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
                 Assert.That(typespecType, Is.Not.Null);
                 Assert.That(typespecType?.IsFrameworkType, Is.True);
                 Assert.That(typespecType?.IsEnum, Is.True);
+            }
+            finally
+            {
+                ExternalTypeReferenceResolver.Reset();
+                Directory.Delete(tempDir, true);
+            }
+        }
+
+        [Test]
+        public void CreateCSharpType_ExternalNonExtensibleEnumNotInFramework()
+        {
+            // Create a temporary directory for project and cache
+            string tempDir = Path.Combine(Path.GetTempPath(), "TestArtifacts", Guid.NewGuid().ToString());
+            string nugetCacheDir = Path.Combine(tempDir, "NuGetCache");
+            Directory.CreateDirectory(nugetCacheDir);
+            // Create an external test package.
+            const string pkgName = "Test.ModelProvider.External";
+            string typeName = $"{pkgName}.MyNonExtensibleEnumType";
+            const string pkgVersion = "1.0.0";
+            Version assemblyVersion = Version.Parse(pkgVersion);
+            FakeNuGetPackage.Create(
+                nugetCacheDir: nugetCacheDir,
+                packageName: pkgName,
+                version: pkgVersion,
+                sourceCode: File.ReadAllText(Helpers.GetAssetFileOrDirectoryPath(true)),
+                assemblyVersion: assemblyVersion);
+            InputExternalTypeMetadata external = new(typeName, pkgName, null);
+            InputModelType model = InputFactory.Model(
+                "ModelWithResolvableExternal",
+                external: external
+            );
+            // Make sure we are reading the temporary NuGetCache.
+            string ns = "TestProject";
+            try
+            {
+                MockHelpers.LoadMockGenerator(
+                    inputNamespaceName: ns,
+                    outputPath: Path.Combine(tempDir, "ProjectDir"),
+                    inputModelTypes: [model],
+                    configuration: $"{{\"package-name\": \"{ns}\"}}");
+                string dllPath = Path.Combine(nugetCacheDir, pkgName.ToLowerInvariant(), pkgVersion, "lib", "netstandard2.0", $"{pkgName}.dll");
+                CodeModelGenerator.Instance.AddMetadataReference(
+                        MetadataReference.CreateFromFile(dllPath));
+                MetadataReference myExternalRef = MetadataReference.CreateFromFile(dllPath);
+                CSharpCompilation compilation = CSharpCompilation.Create(
+                    assemblyName: pkgName,
+                    references: [myExternalRef]
+                );
+                // Load the assembly.
+                IAssemblySymbol? testAssembly = (IAssemblySymbol?)compilation.GetAssemblyOrModuleSymbol(myExternalRef);
+                Assert.That(testAssembly, Is.Not.Null);
+                Version correctedVersion = new(pkgVersion + ".0");
+                Assert.That(testAssembly?.Identity.Version, Is.EqualTo(correctedVersion));
+                // Sanity check that we do have a symbol.
+                INamedTypeSymbol? typeReflection = testAssembly?.GetTypeByMetadataName(typeName);
+                Assert.That(typeReflection, Is.Not.Null);
+                // The actual test.
+                CSharpType? typespecType = typeReflection?.GetCSharpType();
+                Assert.That(typespecType, Is.Not.Null);
+                Assert.That(typespecType?.IsFrameworkType, Is.False);
+                Assert.That(typespecType?.IsEnum, Is.True);
+                ValueExpression? expr = typespecType?.ToEnum(ValueExpression.Empty);
+                Assert.That(expr, Is.Not.Null);
+                Assert.That(expr, Is.TypeOf<InvokeMethodExpression>());
             }
             finally
             {

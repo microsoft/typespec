@@ -18,6 +18,7 @@ namespace Microsoft.TypeSpec.Generator
         private const string GlobalPrefix = "global::";
         private const string NullableTypeName = "System.Nullable";
         private const string TupleTypeName = "System.ValueTuple";
+        private const string GeneratedCode = "GeneratedCode";
 
         public static bool IsSameType(this INamedTypeSymbol symbol, CSharpType type)
         {
@@ -61,7 +62,7 @@ namespace Microsoft.TypeSpec.Generator
 
             Type? type = CodeModelGenerator.Instance.TypeFactory.CreateFrameworkType(fullyQualifiedName);
             if (typeSymbol.ContainingAssembly is { } assembly
-                && assembly.Name != "GeneratedCode"
+                && !string.Equals(assembly.Name, GeneratedCode, StringComparison.InvariantCultureIgnoreCase)
                 && assembly.Identity.Version != null
                 && type == null)
             {
@@ -104,6 +105,21 @@ namespace Microsoft.TypeSpec.Generator
                             return (new CSharpType(type)).WithUnderlyingEnumType(underlyingType);
                         }
                     }
+                }
+                else if (type?.IsEnum == true)
+                {
+                    CSharpType enumType = new(type);
+                    return new CSharpType(
+                        name: type.Name,
+                        ns: enumType.Namespace,
+                        isValueType: type.IsValueType,
+                        isNullable: enumType.IsNullable,
+                        declaringType: enumType.DeclaringType,
+                        args: enumType.Arguments,
+                        isPublic: type.IsPublic,
+                        isStruct: false,
+                        baseType: enumType.BaseType,
+                        underlyingEnumType: Enum.GetUnderlyingType(type));
                 }
             }
 
