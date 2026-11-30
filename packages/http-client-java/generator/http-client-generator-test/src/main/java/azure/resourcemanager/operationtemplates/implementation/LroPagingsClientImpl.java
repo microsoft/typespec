@@ -6,6 +6,7 @@ package azure.resourcemanager.operationtemplates.implementation;
 
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.createPagedResponse;
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.LroPagingsClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ProductInner;
 import azure.resourcemanager.operationtemplates.implementation.models.ProductListResult;

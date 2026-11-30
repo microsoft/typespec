@@ -6,6 +6,7 @@ package azure.resourcemanager.operationtemplates.implementation;
 
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.createPagedResponse;
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.PagingsClient;
 import azure.resourcemanager.operationtemplates.fluent.models.CollectionInner;
 import azure.resourcemanager.operationtemplates.fluent.models.MonitorInner;

@@ -5,6 +5,7 @@
 package azure.resourcemanager.operationtemplates.implementation;
 
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.LegaciesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ConfigurationInner;
 import azure.resourcemanager.operationtemplates.fluent.models.DiagnosticInfoInner;

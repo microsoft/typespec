@@ -5,6 +5,7 @@
 package azure.clientgenerator.core.nextlinkverb.implementation;
 
 import static azure.clientgenerator.core.nextlinkverb.implementation.ClientUtils.createPagedResponse;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.HeaderParam;
 import com.azure.core.annotation.Host;

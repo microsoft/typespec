@@ -5,6 +5,7 @@
 package azure.resourcemanager.commonproperties.implementation;
 
 import static azure.resourcemanager.commonproperties.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.commonproperties.fluent.ErrorsClient;
 import azure.resourcemanager.commonproperties.fluent.models.ConfidentialResourceInner;
 import azure.resourcemanager.commonproperties.models.ApiErrorException;

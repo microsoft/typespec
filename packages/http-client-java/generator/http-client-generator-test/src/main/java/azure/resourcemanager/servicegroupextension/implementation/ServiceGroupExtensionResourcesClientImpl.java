@@ -6,6 +6,7 @@ package azure.resourcemanager.servicegroupextension.implementation;
 
 import static azure.resourcemanager.servicegroupextension.implementation.ResourceManagerUtils.createPagedResponse;
 import static azure.resourcemanager.servicegroupextension.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.servicegroupextension.fluent.ServiceGroupExtensionResourcesClient;
 import azure.resourcemanager.servicegroupextension.fluent.models.ServiceGroupExtensionResourceInner;
 import azure.resourcemanager.servicegroupextension.implementation.models.ServiceGroupExtensionResourceListResult;

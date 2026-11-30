@@ -5,6 +5,7 @@
 package azure.resourcemanager.operationtemplates.implementation;
 
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.LroesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.CostReportInner;
 import azure.resourcemanager.operationtemplates.fluent.models.ExportResultInner;

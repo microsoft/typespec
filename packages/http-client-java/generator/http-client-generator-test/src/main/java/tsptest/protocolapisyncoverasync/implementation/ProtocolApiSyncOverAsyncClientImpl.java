@@ -5,6 +5,7 @@
 package tsptest.protocolapisyncoverasync.implementation;
 
 import static tsptest.protocolapisyncoverasync.implementation.ClientUtils.createPagedResponse;
+
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;

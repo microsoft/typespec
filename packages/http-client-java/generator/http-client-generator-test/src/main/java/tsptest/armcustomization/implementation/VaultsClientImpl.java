@@ -5,6 +5,7 @@
 package tsptest.armcustomization.implementation;
 
 import static tsptest.armcustomization.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;

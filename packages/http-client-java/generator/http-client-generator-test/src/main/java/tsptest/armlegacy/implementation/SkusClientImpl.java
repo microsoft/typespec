@@ -5,6 +5,7 @@
 package tsptest.armlegacy.implementation;
 
 import static tsptest.armlegacy.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.Delete;
 import com.azure.core.annotation.ExpectedResponses;

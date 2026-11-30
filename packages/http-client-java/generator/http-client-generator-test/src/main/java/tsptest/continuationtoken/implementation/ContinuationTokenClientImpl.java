@@ -5,6 +5,7 @@
 package tsptest.continuationtoken.implementation;
 
 import static tsptest.continuationtoken.implementation.ClientUtils.createPagedResponse;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;

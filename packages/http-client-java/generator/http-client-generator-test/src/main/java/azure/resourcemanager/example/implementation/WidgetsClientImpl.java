@@ -6,6 +6,7 @@ package azure.resourcemanager.example.implementation;
 
 import static azure.resourcemanager.example.implementation.ResourceManagerUtils.createPagedResponse;
 import static azure.resourcemanager.example.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.example.fluent.WidgetsClient;
 import azure.resourcemanager.example.fluent.models.WidgetInner;
 import azure.resourcemanager.example.implementation.models.WidgetListResult;

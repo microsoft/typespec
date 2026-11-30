@@ -5,6 +5,7 @@
 package azure.resourcemanager.operationtemplates.implementation;
 
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.CheckNameAvailabilitiesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.CheckNameAvailabilityResponseInner;
 import azure.resourcemanager.operationtemplates.models.CheckNameAvailabilityRequest;

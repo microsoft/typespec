@@ -6,6 +6,7 @@ package azure.resourcemanager.operationtemplates.implementation;
 
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.createPagedResponse;
 import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.OperationsClient;
 import azure.resourcemanager.operationtemplates.fluent.models.OperationInner;
 import azure.resourcemanager.operationtemplates.implementation.models.OperationListResult;
