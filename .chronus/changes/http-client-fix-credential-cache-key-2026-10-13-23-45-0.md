@@ -4,4 +4,4 @@ packages:
   - "@typespec/http-client"
 ---
 
-Fix the synthetic `credential` parameter being reused across different `http` auth schemes (for example `BearerAuth` and `BasicAuth`) because it was cached by scheme type only.
+Fix the synthetic `credential` parameter mixing up auth schemes of the same type. `@useAuth(BearerAuth | BasicAuth)` now reports both schemes, clients using `BearerAuth` and `BasicAuth` no longer share a constructor, and the parameter is no longer reused across programs or different `OAuth2Auth` and `ApiKeyAuth` configurations.

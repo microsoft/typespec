@@ -23,23 +23,28 @@ export function getCredentialParameter(
 
   const schemes = resolveAuthentication(httpService).schemes;
   if (!schemes.length) return;
-  const credTypes: StringLiteral[] = schemes.map((scheme) => {
-    const schemeLiteral = $.literal.createString(scheme.type);
-    schemeLiteral[authSchemeSymbol] = scheme;
-    return schemeLiteral;
-  });
 
-  const cacheKey = getCredRefkey(schemes);
+  const cacheKey = getCredRefkey($, schemes);
 
   if (credentialCache.has(cacheKey)) {
     return credentialCache.get(cacheKey)!;
   }
 
+  // String literals are interned per value, so schemes of the same type (e.g. `BearerAuth` and
+  // `BasicAuth` are both "http") would share one literal. Clone it so each scheme keeps its own.
+  const credTypes: StringLiteral[] = schemes.map((scheme) => {
+    const schemeLiteral = $.type.clone($.literal.createString(scheme.type));
+    schemeLiteral[authSchemeSymbol] = scheme;
+    return schemeLiteral;
+  });
+
   let credType: Type;
   if (credTypes.length === 1) {
     credType = credTypes[0];
   } else {
-    const variants = credTypes.map((v) => $.unionVariant.create({ name: v.value, type: v }));
+    const variants = credTypes.map((v, i) =>
+      $.unionVariant.create({ name: schemes[i].id, type: v }),
+    );
     credType = $.union.create({ variants });
   }
   const credentialParameter = $.modelProperty.create({
@@ -54,8 +59,8 @@ export function getCredentialParameter(
   return credentialParameter;
 }
 
-function getCredRefkey(schemes: HttpAuth[]): Refkey {
-  return refkey(schemes.map((s) => (s.type === "http" ? `http:${s.scheme}` : s.type)).join());
+function getCredRefkey($: Typekit, schemes: HttpAuth[]): Refkey {
+  return refkey($.program, ...schemes.map((s) => s.model));
 }
 
 /**
