@@ -56,7 +56,7 @@ function buildClientParameterDescriptor(
   const authSchemes = $.modelProperty.getCredentialAuth(modelProperty);
 
   if (authSchemes) {
-    if (authSchemes.length === 1 && authSchemes[0].type === "noAuth") {
+    if (authSchemes.every((s) => s.type === "noAuth")) {
       return undefined;
     }
 

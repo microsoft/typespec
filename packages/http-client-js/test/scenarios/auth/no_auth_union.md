@@ -359,3 +359,74 @@ export class SubClient {
   constructor(endpoint: string, credential: BearerTokenCredential, options?: SubClientOptions) {}
 }
 ```
+
+# Omits the credential when every scheme is a no-auth scheme
+
+This test validates that the emitter does not add a credential parameter when the service uses more than one no-auth scheme, such as `NoAuth` on the namespace and a custom no-auth model on an operation.
+
+## Typespec
+
+```tsp
+@service(#{ title: "Test Service" })
+@useAuth(NoAuth)
+namespace Test;
+
+model AnonymousAuth {
+  type: AuthType.noAuth;
+}
+
+@route("/valid")
+@get
+op valid(): NoContentResponse;
+
+@route("/anonymous")
+@get
+@useAuth(AnonymousAuth)
+op anonymous(): NoContentResponse;
+```
+
+## TypeScript
+
+### Client
+
+The client signature should not include a credential parameter
+
+```ts src/testClient.ts class TestClient
+export class TestClient {
+  #context: TestClientContext;
+  constructor(endpoint: string, options?: TestClientOptions) {
+    this.#context = createTestClientContext(endpoint, options);
+  }
+  async valid(options?: ValidOptions) {
+    return valid(this.#context, options);
+  }
+  async anonymous(options?: AnonymousOptions) {
+    return anonymous(this.#context, options);
+  }
+}
+```
+
+### ClientContext
+
+The client context should not accept or forward a credential
+
+```ts src/api/testClientContext.ts function createTestClientContext
+export function createTestClientContext(
+  endpoint: string,
+  options?: TestClientOptions,
+): TestClientContext {
+  const params: Record<string, any> = {
+    endpoint: endpoint,
+  };
+  const resolvedEndpoint = "{endpoint}".replace(/{([^}]+)}/g, (_, key) =>
+    key in params
+      ? String(params[key])
+      : (() => {
+          throw new Error(`Missing parameter: ${key}`);
+        })(),
+  );
+  return getClient(resolvedEndpoint, {
+    ...options,
+  });
+}
+```
