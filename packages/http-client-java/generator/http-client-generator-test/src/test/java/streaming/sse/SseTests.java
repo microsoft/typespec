@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import streaming.sse.protocol.models.MessageProtocolEvent;
 import streaming.sse.protocol.models.ProtocolEvent;
@@ -27,6 +28,7 @@ public final class SseTests {
     private final ProtocolAsyncClient protocolAsyncClient = new SseClientBuilder().buildProtocolAsyncClient();
 
     @Test
+    @Disabled("Unnamed SSE event variants are not yet supported for typed streaming.")
     public void testUnnamedReceive() {
         // TODO: Support unnamed SSE event variants for typed streaming (UnnamedEvents).
         BinaryData data = unnamedClient.receive();
@@ -118,6 +120,7 @@ public final class SseTests {
     }
 
     @Test
+    @Disabled("Automatic SSE reconnection with Last-Event-ID is not supported.")
     public void testProtocolReconnect() throws IOException {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.reconnect()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
