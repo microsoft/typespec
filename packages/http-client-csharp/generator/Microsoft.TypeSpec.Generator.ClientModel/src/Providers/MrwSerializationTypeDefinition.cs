@@ -2982,15 +2982,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private MethodBodyStatement CreateWriteAdditionalPropertiesStatement()
         {
-            if (_inputModel.AdditionalProperties == null || AdditionalProperties.Length == 0)
+            if (_inputModel.AdditionalProperties == null)
             {
                 return MethodBodyStatement.Empty;
             }
 
-            var statements = new MethodBodyStatement[AdditionalProperties.Length];
-            for (int i = 0; i < AdditionalProperties.Length; i++)
+            var properties = AdditionalProperties.ToList();
+            var binaryProperty = _additionalBinaryDataProperty.Value;
+            if (binaryProperty?.EnclosingType == _model && !properties.Contains(binaryProperty) &&
+                GetCustomizedAdditionalProperty(binaryProperty) is { } customProperty)
             {
-                var additionalPropertiesProperty = AdditionalProperties[i];
+                properties.Add(customProperty);
+            }
+
+            var statements = new MethodBodyStatement[properties.Count];
+            for (int i = 0; i < properties.Count; i++)
+            {
+                var additionalPropertiesProperty = properties[i];
                 var tKey = additionalPropertiesProperty.Type.Arguments[0];
                 var tValue = additionalPropertiesProperty.Type.Arguments[1];
                 var serializedName = additionalPropertiesProperty.WireInfo?.SerializedName ?? additionalPropertiesProperty.Name;
@@ -3029,11 +3037,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             PropertyProvider? property = _model.Properties.FirstOrDefault(
                 p => p.BackingField?.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName);
-            // search in the base model if the property is not found in the current model
-            return property ?? EnumerateBaseModelProviders()
+            // Search in the base model if the property is not found in the current model.
+            property ??= EnumerateBaseModelProviders()
                 .SelectMany(m => m.Properties)
                 .FirstOrDefault(p => p.BackingField?.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName);
+            // A custom property removes the generated property from the emitted view, but the
+            // serialization constructor still uses the generated provider for its local variable.
+            return property ?? SerializationConstructor.Signature.Parameters
+                .Select(p => p.Property)
+                .FirstOrDefault(p => p is { IsAdditionalProperties: true } &&
+                    p.BackingField?.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName &&
+                    GetCustomizedAdditionalProperty(p) != null);
         }
+
+        private static PropertyProvider? GetCustomizedAdditionalProperty(PropertyProvider property)
+            => property.EnclosingType.CustomCodeView?.Properties.FirstOrDefault(p =>
+                p.OriginalName == property.Name || (p.OriginalName == null && p.Name == property.Name));
 
         private MethodProvider? FindCustomHookMethod(string hookName)
         {
