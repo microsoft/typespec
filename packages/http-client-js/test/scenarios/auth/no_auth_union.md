@@ -260,3 +260,102 @@ export class SubClient {
   }
 }
 ```
+
+# Keeps the credential required when an attached sub client requires it
+
+This test validates that the operations of an attached sub client also decide whether the parent's credential is optional. Both namespaces accept `BearerAuth | NoAuth`, so the sub client shares the parent's constructor, but its only operation overrides the auth with `BearerAuth`.
+
+## Typespec
+
+```tsp
+@service(#{ title: "Test Service" })
+@useAuth(BearerAuth | NoAuth)
+namespace Test;
+
+@route("/valid")
+@get
+op valid(): NoContentResponse;
+
+@useAuth(BearerAuth | NoAuth)
+@route("/sub")
+namespace Sub {
+  @get
+  @useAuth(BearerAuth)
+  op put(): NoContentResponse;
+}
+```
+
+## TypeScript
+
+### Client
+
+The parent client signature should include a required positional parameter for credential
+
+```ts src/testClient.ts class TestClient
+export class TestClient {
+  #context: TestClientContext;
+  subClient: SubClient;
+  constructor(endpoint: string, credential: BearerTokenCredential, options?: TestClientOptions) {
+    this.#context = createTestClientContext(endpoint, credential, options);
+    this.subClient = new SubClient(endpoint, credential, options);
+  }
+  async valid(options?: ValidOptions) {
+    return valid(this.#context, options);
+  }
+}
+```
+
+# Keeps the credential required when an attached sub client without operations requires it
+
+This test validates that an attached sub client without operations of its own falls back to its namespace auth, and that the parent's credential stays required when that sub client requires one. The parent's operation accepts anonymous requests. `Sub` requires a Bearer token but has no operations, and its nested `Inner` namespace only accepts anonymous requests, so `Inner` gets its own constructor while `Sub` shares the parent's. The parent passes its credential to `Sub`, so the credential must not be optional there.
+
+## Typespec
+
+```tsp
+@service(#{ title: "Test Service" })
+@useAuth(BearerAuth | NoAuth)
+namespace Test;
+
+@route("/valid")
+@get
+op valid(): NoContentResponse;
+
+@useAuth(BearerAuth)
+@route("/sub")
+namespace Sub {
+  @useAuth(NoAuth)
+  @route("/inner")
+  namespace Inner {
+    @get
+    op get(): NoContentResponse;
+  }
+}
+```
+
+## TypeScript
+
+### Client
+
+The parent client signature should include a required positional parameter for credential
+
+```ts src/testClient.ts class TestClient
+export class TestClient {
+  #context: TestClientContext;
+  subClient: SubClient;
+  constructor(endpoint: string, credential: BearerTokenCredential, options?: TestClientOptions) {
+    this.#context = createTestClientContext(endpoint, credential, options);
+    this.subClient = new SubClient(endpoint, credential, options);
+  }
+  async valid(options?: ValidOptions) {
+    return valid(this.#context, options);
+  }
+}
+```
+
+The sub client signature should include a required positional parameter for credential
+
+```ts src/testClient.ts class SubClient
+export class SubClient {
+  constructor(endpoint: string, credential: BearerTokenCredential, options?: SubClientOptions) {}
+}
+```
