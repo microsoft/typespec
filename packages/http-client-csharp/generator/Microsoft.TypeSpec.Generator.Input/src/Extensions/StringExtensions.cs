@@ -3,24 +3,66 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace Microsoft.TypeSpec.Generator.Input.Extensions
 {
     public static class StringExtensions
     {
-        private static readonly Regex _uppercaseWords = new("""
-            (?<![\p{L}\p{M}\p{N}])                  # Start of a whole word
-            (?!IPV[46](?![\p{L}\p{M}\p{N}]))        # Preserve IPV4 and IPV6
-            (?:\p{Lu}{3,}|\p{Lu}{2})\p{N}*          # Uppercase words such as HTTP2, VM2, or OR
-            (?![\p{L}\p{M}\p{N}])                   # End of a whole word
-            """, RegexOptions.IgnorePatternWhitespace);
+        private static readonly string[] _preservedUppercaseWords = ["IPV4", "IPV6"];
 
-        public static string ToPascalCaseIdentifierName(this string name) =>
-            _uppercaseWords.Replace(name, static match => match.Value[..1] + match.Value[1..].ToLowerInvariant())
-                .ToIdentifierName();
+        public static string ToPascalCaseIdentifierName(this string name)
+        {
+            var result = new StringBuilder(name.Length);
+            int position = 0;
+            while (position < name.Length)
+            {
+                if (!IsWordCharacter(name[position]))
+                {
+                    result.Append(name[position++]);
+                    continue;
+                }
+
+                int start = position;
+                while (position < name.Length && IsWordCharacter(name[position]))
+                {
+                    position++;
+                }
+
+                var word = name[start..position];
+                int uppercaseLength = 0;
+                while (uppercaseLength < word.Length && char.IsUpper(word[uppercaseLength]))
+                {
+                    uppercaseLength++;
+                }
+
+                int numberEnd = uppercaseLength;
+                while (numberEnd < word.Length && char.IsNumber(word[numberEnd]))
+                {
+                    numberEnd++;
+                }
+
+                if (uppercaseLength >= 2 && numberEnd == word.Length &&
+                    Array.IndexOf(_preservedUppercaseWords, word) < 0)
+                {
+                    result.Append(word[0]);
+                    result.Append(word[1..].ToLowerInvariant());
+                }
+                else
+                {
+                    result.Append(word);
+                }
+            }
+
+            return result.ToString().ToIdentifierName();
+        }
+
+        private static bool IsWordCharacter(char c) =>
+            char.IsLetter(c) || char.IsNumber(c) ||
+            char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or
+                UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
 
         private static bool IsWordSeparator(char c, bool preserveUnderscores = false)
             => !SyntaxFacts.IsIdentifierPartCharacter(c) || (!preserveUnderscores && c == '_');

@@ -8,6 +8,25 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
 {
     public class StringExtensionsTests
     {
+        [TestCase("AND", "And")]
+        [TestCase("NOT_FOUND", "NotFound")]
+        [TestCase("Foo_OR", "FooOr")]
+        [TestCase("ORfoo", "ORfoo")]
+        [TestCase("FooOR", "FooOR")]
+        [TestCase("HTTP2", "Http2")]
+        [TestCase("VM2", "Vm2")]
+        [TestCase("IPV4", "IPV4")]
+        [TestCase("IPV6_ADDRESS", "IPV6Address")]
+        [TestCase("IPV40", "Ipv40")]
+        [TestCase("HTTP2foo", "HTTP2foo")]
+        [TestCase("ÉTÉ_FIN", "ÉtéFin")]
+        [TestCase("A\u0301ND", "A\u0301ND")]
+        [TestCase("", "")]
+        public void TestToPascalCaseIdentifierName(string name, string expected)
+        {
+            Assert.AreEqual(expected, name.ToPascalCaseIdentifierName());
+        }
+
         // Existing behavior without preserveUnderscores (default)
         [TestCase("Tls_1_0", false, "Tls10")]
         [TestCase("hello_world", false, "HelloWorld")]
