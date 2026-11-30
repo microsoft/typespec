@@ -8,6 +8,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using Microsoft.Extensions.Configuration;
+using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
+using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -15,7 +17,6 @@ using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Statements;
-using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
 using Microsoft.TypeSpec.Generator.Utilities;
 using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
 
@@ -388,12 +389,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string? fallbackConfigKey)
         {
-            body.Add(Declare((propName + "Section").ToVariableName(), IConfigurationSectionType, sectionParam.Invoke("GetSection", Literal(propName)), out var sectionVar));
+            var section = sectionParam.As<IConfigurationSection>();
+            body.Add(Declare((propName + "Section").ToVariableName(), IConfigurationSectionType, section.GetSection(propName), out var sectionVar));
 
             if (fallbackConfigKey is not null && fallbackConfigKey != propName)
             {
-                var ifNotExistsStatement = new IfStatement(Not(sectionVar.Invoke("Exists")));
-                ifNotExistsStatement.Add(sectionVar.Assign(sectionParam.Invoke("GetSection", Literal(fallbackConfigKey))).Terminate());
+                var ifNotExistsStatement = new IfStatement(Not(sectionVar.As<IConfigurationSection>().Exists()));
+                ifNotExistsStatement.Add(sectionVar.Assign(section.GetSection(fallbackConfigKey)).Terminate());
                 body.Add(ifNotExistsStatement);
             }
 
@@ -484,17 +486,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var sectionVar = DeclareConfigurationSection(body, sectionParam, propName, fallbackConfigKey);
 
             // if (listSection.Exists())
-            var ifExistsStatement = new IfStatement(sectionVar.Invoke("Exists"));
+            var ifExistsStatement = new IfStatement(sectionVar.As<IConfigurationSection>().Exists());
 
             // listSection.GetChildren().Where(c => c.Value is not null).Select(c => c.Value!).ToList()
             var cWhereVar = new VariableExpression(IConfigurationSectionType, "c");
-            var whereCondition = cWhereVar.Property("Value").IsNot(Null);
+            var whereCondition = cWhereVar.As<IConfigurationSection>().Value().IsNot(Null);
             var whereLambda = new FuncExpression([cWhereVar.Declaration], whereCondition);
-            var whereResult = sectionVar.Invoke("GetChildren")
+            var whereResult = sectionVar.As<IConfigurationSection>().GetChildren()
                 .Invoke("Where", [whereLambda], null, false, extensionType: typeof(Enumerable));
 
             var cSelectVar = new VariableExpression(IConfigurationSectionType, "c");
-            var selectBody = new UnaryOperatorExpression("!", cSelectVar.Property("Value"), true);
+            var selectBody = new UnaryOperatorExpression("!", cSelectVar.As<IConfigurationSection>().Value(), true);
             var selectLambda = new FuncExpression([cSelectVar.Declaration], selectBody);
             var selectResult = whereResult
                 .Invoke("Select", [selectLambda], null, false, extensionType: typeof(Enumerable));
@@ -560,7 +562,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var sectionVar = DeclareConfigurationSection(body, sectionParam, propName, fallbackConfigKey);
 
             // if ({name}Section.Exists()) { PropName = new TypeName({name}Section); }
-            var ifExistsStatement = new IfStatement(sectionVar.Invoke("Exists"));
+            var ifExistsStatement = new IfStatement(sectionVar.As<IConfigurationSection>().Exists());
             ifExistsStatement.Add(This.Property(propName).Assign(New.Instance(type, sectionVar)).Terminate());
             body.Add(ifExistsStatement);
         }
