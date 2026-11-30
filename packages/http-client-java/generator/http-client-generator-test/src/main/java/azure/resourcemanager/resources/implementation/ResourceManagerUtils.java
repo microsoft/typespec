@@ -99,6 +99,11 @@ final class ResourceManagerUtils {
         }
 
         @Override
+        public <U> PagedIterable<U> mapPage(Function<S, U> mapper) {
+            return new PagedIterableImpl<>(this, mapper);
+        }
+
+        @Override
         public Stream<PagedResponse<S>> streamByPage() {
             return pagedIterable.streamByPage().map(pageMapper);
         }
