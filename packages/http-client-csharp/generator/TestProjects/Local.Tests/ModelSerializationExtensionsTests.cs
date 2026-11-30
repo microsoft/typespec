@@ -809,7 +809,7 @@ namespace TestProjects.Local.Tests
 
         [TestCase("""{"bar":"value","a[0]":1}""", """{"bar":"value","a":[1]}""")]
         [TestCase("""{"bar":"value","a.b":1,"a[0]":2}""", """{"bar":"value","a.b":1,"a":[2]}""")]
-        public void DynamicModel_UsesPreviousPathHandlingForUnaddressableNames(string json, string expectedJson)
+        public void DynamicModel_UsesPreviousPathHandlingForUnsupportedNames(string json, string expectedJson)
         {
             var model = ModelReaderWriter.Read<AnotherDynamicModel>(
                 BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
