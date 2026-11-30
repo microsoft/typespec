@@ -40,6 +40,7 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Imple
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.SseModelMetadata;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFile;
 import com.microsoft.typespec.http.client.generator.core.template.EnumTemplate;
+import com.microsoft.typespec.http.client.generator.core.template.ModelTestTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.StreamSerializationModelTemplate;
 import io.clientcore.core.utils.IOExceptionCheckedFunction;
 import java.io.ByteArrayOutputStream;
@@ -153,6 +154,54 @@ public class ModelMapperTests {
             }
             Assertions.assertEquals("{\"encoded\":\"false\",\"ordinary\":false}",
                 output.toString(StandardCharsets.UTF_8));
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void generatedModelTestsIncludeRequiredEncodedBooleans() throws Exception {
+        new MockUnitJavagen() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T getValue(String key, IOExceptionCheckedFunction<String, T> converter) {
+                return "required-fields-as-ctor-args".equals(key) ? (T) Boolean.TRUE : super.getValue(key, converter);
+            }
+        };
+        JavaSettings.clear();
+        ObjectSchema schema = object("EncodedValues", null);
+        BooleanSchema encodedBoolean = new BooleanSchema();
+        encodedBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        encodedBoolean.setEncode("string");
+        Property encoded = property("enabled", encodedBoolean);
+        encoded.setRequired(true);
+        schema.getProperties().add(encoded);
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        String modelSource = compileModels(model);
+        Assertions.assertTrue(modelSource.contains("Missing required property: enabled"), modelSource);
+
+        JavaFile test = new JavaFile("EncodedValuesTests.java");
+        String testPackage = model.getPackage() + ".generated";
+        test.declarePackage(testPackage);
+        ModelTestTemplate.getInstance()
+            .write(new ModelTestTemplate.ModelUnitTestInfo("EncodedValuesTests", model), test);
+        String source = test.getContents().toString();
+        Assertions.assertTrue(source.contains("\\\"enabled\\\":\\\""), source);
+        Assertions.assertTrue(source.contains("model.isEnabled()"), source);
+        Path testPath = compilationDirectory.resolve("EncodedValuesTests.java");
+        Files.writeString(testPath, source);
+        ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
+        String classpath
+            = System.getProperty("java.class.path") + System.getProperty("path.separator") + compilationDirectory;
+        Assertions.assertEquals(0,
+            ToolProvider.getSystemJavaCompiler()
+                .run(null, diagnostics, diagnostics, "-classpath", classpath, "-d", compilationDirectory.toString(),
+                    testPath.toString()),
+            diagnostics.toString(StandardCharsets.UTF_8));
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> generatedTest = loader.loadClass(testPackage + ".EncodedValuesTests");
+            Object instance = generatedTest.getConstructor().newInstance();
+            generatedTest.getMethod("testDeserialize").invoke(instance);
+            generatedTest.getMethod("testSerialize").invoke(instance);
         }
     }
 

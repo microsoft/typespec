@@ -184,6 +184,26 @@ describe("boolean string encoding", () => {
     expect(encoded.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
     expect(ordinary.schema).toMatchObject({ type: SchemaType.Boolean });
     expect(ordinary.schema).not.toHaveProperty("encode");
+
+    const operations = model.clients.flatMap((client) =>
+      client.operationGroups.flatMap((group) => group.operations ?? []),
+    );
+    for (const name of ["roundTrip", "scalarRoundTrip"]) {
+      const operation = operations.find((operation) => operation.language.default.name === name)!;
+      const body = operation.parameters!.find(
+        (parameter) => parameter.language.default.name === "body",
+      )!;
+      expect(body.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+      expect(operation.responses!.find(isSchemaResponse)!.schema).toMatchObject({
+        type: SchemaType.Boolean,
+        encode: "string",
+      });
+    }
+    const optionalBody = operations
+      .find((operation) => operation.language.default.name === "optionalBody")!
+      .parameters!.find((parameter) => parameter.language.default.name === "body")!;
+    expect(optionalBody.required).toBe(false);
+    expect(optionalBody.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
   });
 });
 
