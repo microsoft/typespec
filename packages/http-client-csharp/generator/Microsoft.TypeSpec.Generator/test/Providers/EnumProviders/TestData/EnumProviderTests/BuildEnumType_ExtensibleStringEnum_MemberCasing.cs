@@ -23,6 +23,10 @@ namespace Sample.Models
         private const string HTTPStatusValue = "HTTPStatus";
         private const string Http2Value = "HTTP2";
         private const string Utf8Value = "UTF8";
+        private const string Utf16leValue = "UTF16LE";
+        private const string Utf16beValue = "UTF16BE";
+        private const string UTF16LEValue = "UTF16LE";
+        private const string UTF16LeValue = "UTF16Le";
         private const string Vm2Value = "VM2";
         private const string Io2Value = "IO2";
         private const string IPV4Value = "IPV4";
@@ -65,6 +69,14 @@ namespace Sample.Models
         public static global::Sample.Models.MockInputEnum Http2 { get; } = new global::Sample.Models.MockInputEnum(Http2Value);
 
         public static global::Sample.Models.MockInputEnum Utf8 { get; } = new global::Sample.Models.MockInputEnum(Utf8Value);
+
+        public static global::Sample.Models.MockInputEnum Utf16le { get; } = new global::Sample.Models.MockInputEnum(Utf16leValue);
+
+        public static global::Sample.Models.MockInputEnum Utf16be { get; } = new global::Sample.Models.MockInputEnum(Utf16beValue);
+
+        public static global::Sample.Models.MockInputEnum UTF16LE { get; } = new global::Sample.Models.MockInputEnum(UTF16LEValue);
+
+        public static global::Sample.Models.MockInputEnum UTF16Le { get; } = new global::Sample.Models.MockInputEnum(UTF16LeValue);
 
         public static global::Sample.Models.MockInputEnum Vm2 { get; } = new global::Sample.Models.MockInputEnum(Vm2Value);
 

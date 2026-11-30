@@ -38,13 +38,13 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                     uppercaseLength++;
                 }
 
-                int numberEnd = uppercaseLength;
-                while (numberEnd < word.Length && char.IsNumber(word[numberEnd]))
+                int wordEnd = uppercaseLength;
+                while (wordEnd < word.Length && (char.IsUpper(word[wordEnd]) || char.IsNumber(word[wordEnd])))
                 {
-                    numberEnd++;
+                    wordEnd++;
                 }
 
-                if (uppercaseLength >= 2 && numberEnd == word.Length &&
+                if (uppercaseLength >= 2 && wordEnd == word.Length &&
                     Array.IndexOf(_preservedUppercaseWords, word) < 0)
                 {
                     result.Append(word[0]);
