@@ -363,6 +363,66 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         }
 
         [Test]
+        public async Task ExplicitlyMappedAdditionalPropertiesTakePrecedenceOverSameName()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("TestModel.cs", """
+                    using System;
+                    using System.Collections.Generic;
+                    using Microsoft.TypeSpec.Generator.Customizations;
+                    namespace Sample.Models
+                    {
+                        public partial class TestModel
+                        {
+                            public string AdditionalProperties { get; set; }
+                            [CodeGenMember("AdditionalProperties")]
+                            public IDictionary<string, BinaryData> CustomProperties => _additionalBinaryDataProperties;
+                        }
+                    }
+                    """)]));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var customProperties = model.CustomCodeView!.Properties;
+            Assert.That(customProperties.Select(p => p.Name), Is.EqualTo(new[] { "AdditionalProperties", "CustomProperties" }));
+            Assert.That(customProperties[0].OriginalName, Is.Null);
+            Assert.That(customProperties[1].OriginalName, Is.EqualTo("AdditionalProperties"));
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write, Does.Contain("foreach (var item in CustomProperties)"));
+        }
+
+        [Test]
+        public async Task SameNameAdditionalPropertiesWithoutAttributeIsRecognized()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("TestModel.cs", """
+                    using System;
+                    using System.Collections.Generic;
+                    namespace Sample.Models
+                    {
+                        public partial class TestModel
+                        {
+                            public IDictionary<string, BinaryData> AdditionalProperties => _additionalBinaryDataProperties;
+                        }
+                    }
+                    """)]));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(write, Does.Contain("foreach (var item in AdditionalProperties)"));
+            });
+        }
+
+        [Test]
         public async Task InheritedCustomizedAdditionalPropertiesUseConstructorLocal()
         {
             var baseModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);

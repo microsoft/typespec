@@ -3051,8 +3051,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         private static PropertyProvider? GetCustomizedAdditionalProperty(PropertyProvider property)
-            => property.EnclosingType.CustomCodeView?.Properties.FirstOrDefault(p =>
-                p.OriginalName == property.Name || (p.OriginalName == null && p.Name == property.Name));
+        {
+            var customProperties = property.EnclosingType.CustomCodeView?.Properties;
+            return customProperties?.FirstOrDefault(p => p.OriginalName == property.Name)
+                ?? customProperties?.FirstOrDefault(p => p.OriginalName == null && p.Name == property.Name);
+        }
 
         private MethodProvider? FindCustomHookMethod(string hookName)
         {
