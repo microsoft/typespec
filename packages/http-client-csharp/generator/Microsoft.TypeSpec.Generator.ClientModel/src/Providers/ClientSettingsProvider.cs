@@ -168,15 +168,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (EndpointProperty != null)
             {
-                AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(EndpointProperty.Name), EndpointProperty.Name.ToVariableName(), EndpointProperty.Type, EndpointProperty.Name,
-                    EndpointProperty.Suppressions);
+                AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(EndpointProperty.Name), EndpointProperty.Name.ToVariableName(), EndpointProperty.Type,
+                    fallbackConfigKey: EndpointProperty.Name, suppressions: EndpointProperty.Suppressions);
             }
 
             foreach (var param in OtherRequiredParams)
             {
                 var propName = param.Name.ToIdentifierName();
-                AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(propName), param.Name.ToVariableName(), param.Type, propName,
-                    ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter?.Type));
+                AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(propName), param.Name.ToVariableName(), param.Type,
+                    fallbackConfigKey: propName, suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter?.Type));
             }
 
             // Bind custom constructor parameters from custom code.
@@ -209,7 +209,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         var propName = param.Name.ToIdentifierName();
                         if (ShouldIncludeCustomParameter(param, propName, knownProps))
                         {
-                            AppendBindingForProperty(body, sectionParam, propName, param.Name.ToVariableName(), param.Type);
+                            AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(propName), param.Name.ToVariableName(), param.Type,
+                                fallbackConfigKey: propName);
                             knownProps.Add(propName);
                         }
                     }
@@ -219,7 +220,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var clientOptions = _clientProvider.EffectiveClientOptions;
             if (clientOptions != null)
             {
-                AppendComplexObjectBinding(body, sectionParam, GetSettingPropertyName("Options"), "options", clientOptions.Type, "Options");
+                AppendComplexObjectBinding(body, sectionParam, GetSettingPropertyName("Options"), "options", clientOptions.Type, fallbackConfigKey: "Options");
             }
 
             var bindCoreMethod = new MethodProvider(
@@ -237,11 +238,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         /// <summary>
-        /// Resolves the effective property name to assign to during binding, honoring custom code
-        /// replacements (e.g., a property renamed via <c>[CodeGenMember("OriginalName")]</c>).
-        /// The configuration key used to read the value remains the original generated name.
+        /// Resolves the effective settings property name, honoring custom code replacements
+        /// (e.g., a property renamed via <c>[CodeGenMember("OriginalName")]</c>). The effective name
+        /// is used both as the property to assign during binding and as the configuration key.
         /// </summary>
-        private string GetSettingPropertyName(string generatedName)
+        internal string GetSettingPropertyName(string generatedName)
         {
             foreach (var property in CanonicalView.Properties)
             {
@@ -256,6 +257,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         /// <summary>
         /// Dispatches to the appropriate binding method based on the property type.
+        /// The configuration key is <paramref name="propName"/>. When <paramref name="fallbackConfigKey"/>
+        /// is provided and differs from <paramref name="propName"/>, it is read when the primary key is not present.
         /// </summary>
         internal static void AppendBindingForProperty(
             List<MethodBodyStatement> body,
@@ -263,18 +266,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string varName,
             CSharpType type,
-            string? configKey = null,
+            string? fallbackConfigKey = null,
             IReadOnlyList<SuppressionStatement>? suppressions = null)
         {
             if (suppressions is { Count: > 0 })
             {
                 var statements = new List<MethodBodyStatement>();
-                AppendBindingForProperty(statements, sectionParam, propName, varName, type, configKey);
+                AppendBindingForProperty(statements, sectionParam, propName, varName, type, fallbackConfigKey);
                 body.Add(ExperimentalApiHelpers.Suppress(statements, suppressions));
                 return;
             }
-
-            configKey ??= propName;
 
             // Handle non-framework types (enums, complex objects)
             if (!type.IsFrameworkType)
@@ -283,11 +284,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     if (type.IsStruct)
                     {
-                        AppendEnumBinding(body, sectionParam, propName, varName, type, configKey);
+                        AppendEnumBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
                     }
                     else
                     {
-                        AppendFixedEnumBinding(body, sectionParam, propName, varName, type, configKey);
+                        AppendFixedEnumBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
                     }
                 }
                 else if (type.IsStruct && TryGetStructUnderlyingType(type) is { } underlyingType)
@@ -296,24 +297,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     // Use the constructor's parameter type to pick the correct binding.
                     if (underlyingType.FrameworkType == typeof(string))
                     {
-                        AppendEnumBinding(body, sectionParam, propName, varName, type, configKey);
+                        AppendEnumBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
                     }
                     else if (underlyingType.FrameworkType == typeof(int) || underlyingType.FrameworkType == typeof(long))
                     {
-                        AppendTryParseBinding(body, sectionParam, propName, varName, typeof(int), configKey);
+                        AppendTryParseBinding(body, sectionParam, propName, varName, typeof(int), fallbackConfigKey);
                     }
                     else if (underlyingType.FrameworkType == typeof(float) || underlyingType.FrameworkType == typeof(double))
                     {
-                        AppendTryParseBinding(body, sectionParam, propName, varName, typeof(double), configKey);
+                        AppendTryParseBinding(body, sectionParam, propName, varName, typeof(double), fallbackConfigKey);
                     }
                     else
                     {
-                        AppendComplexObjectBinding(body, sectionParam, propName, varName, type, configKey);
+                        AppendComplexObjectBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
                     }
                 }
                 else
                 {
-                    AppendComplexObjectBinding(body, sectionParam, propName, varName, type, configKey);
+                    AppendComplexObjectBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
                 }
                 return;
             }
@@ -321,7 +322,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // Handle collection types (string[]/List<string>)
             if (type.IsList)
             {
-                AppendStringListBinding(body, sectionParam, propName, varName, type, configKey);
+                AppendStringListBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
                 return;
             }
 
@@ -329,40 +330,74 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (frameworkType == typeof(string))
             {
-                AppendStringBinding(body, sectionParam, propName, varName, configKey);
+                AppendStringBinding(body, sectionParam, propName, varName, fallbackConfigKey);
             }
             else if (frameworkType == typeof(bool))
             {
-                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(bool), configKey);
+                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(bool), fallbackConfigKey);
             }
             else if (frameworkType == typeof(int))
             {
-                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(int), configKey);
+                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(int), fallbackConfigKey);
             }
             else if (frameworkType == typeof(long))
             {
-                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(long), configKey);
+                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(long), fallbackConfigKey);
             }
             else if (frameworkType == typeof(float))
             {
-                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(float), configKey);
+                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(float), fallbackConfigKey);
             }
             else if (frameworkType == typeof(double))
             {
-                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(double), configKey);
+                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(double), fallbackConfigKey);
             }
             else if (frameworkType == typeof(TimeSpan))
             {
-                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(TimeSpan), configKey);
+                AppendTryParseBinding(body, sectionParam, propName, varName, typeof(TimeSpan), fallbackConfigKey);
             }
             else if (frameworkType == typeof(Uri))
             {
-                AppendUriTryCreateBinding(body, sectionParam, propName, varName, configKey);
+                AppendUriTryCreateBinding(body, sectionParam, propName, varName, fallbackConfigKey);
             }
             else
             {
-                AppendComplexObjectBinding(body, sectionParam, propName, varName, type, configKey);
+                AppendComplexObjectBinding(body, sectionParam, propName, varName, type, fallbackConfigKey);
             }
+        }
+
+        /// <summary>
+        /// Builds the expression that reads a configuration value: section[name], or
+        /// section[name] ?? section[fallbackName] when a different fallback key is provided.
+        /// </summary>
+        private static ValueExpression GetConfigurationValue(ParameterProvider sectionParam, string configKey, string? fallbackConfigKey)
+        {
+            ValueExpression value = new IndexerExpression(sectionParam, Literal(configKey));
+            return fallbackConfigKey is null || fallbackConfigKey == configKey
+                ? value
+                : value.NullCoalesce(new IndexerExpression(sectionParam, Literal(fallbackConfigKey)));
+        }
+
+        /// <summary>
+        /// Declares a configuration section variable: IConfigurationSection s = section.GetSection(name);
+        /// When a different fallback key is provided, also appends: if (!s.Exists()) { s = section.GetSection(fallbackName); }
+        /// </summary>
+        private static VariableExpression DeclareConfigurationSection(
+            List<MethodBodyStatement> body,
+            ParameterProvider sectionParam,
+            string propName,
+            string? fallbackConfigKey)
+        {
+            body.Add(Declare((propName + "Section").ToVariableName(), IConfigurationSectionType, sectionParam.Invoke("GetSection", Literal(propName)), out var sectionVar));
+
+            if (fallbackConfigKey is not null && fallbackConfigKey != propName)
+            {
+                var ifNotExistsStatement = new IfStatement(Not(sectionVar.Invoke("Exists")));
+                ifNotExistsStatement.Add(sectionVar.Assign(sectionParam.Invoke("GetSection", Literal(fallbackConfigKey))).Terminate());
+                body.Add(ifNotExistsStatement);
+            }
+
+            return sectionVar;
         }
 
         /// <summary>
@@ -373,9 +408,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             ParameterProvider sectionParam,
             string propName,
             string varName,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
-            body.Add(Declare(varName, new CSharpType(typeof(string), isNullable: true), new IndexerExpression(sectionParam, Literal(configKey ?? propName)), out var valVar));
+            body.Add(Declare(varName, new CSharpType(typeof(string), isNullable: true), GetConfigurationValue(sectionParam, propName, fallbackConfigKey), out var valVar));
             var ifStatement = new IfStatement(Not(StringSnippets.IsNullOrEmpty(valVar.As<string>())));
             ifStatement.Add(This.Property(propName).Assign(valVar).Terminate());
             body.Add(ifStatement);
@@ -390,13 +425,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string varName,
             Type parseType,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
             var outDecl = new DeclarationExpression(parseType, varName, out var parsedVar, isOut: true);
             var ifStatement = new IfStatement(Static(parseType).Invoke("TryParse",
                 new ValueExpression[]
                 {
-                    new IndexerExpression(sectionParam, Literal(configKey ?? propName)),
+                    GetConfigurationValue(sectionParam, propName, fallbackConfigKey),
                     outDecl
                 }));
             ifStatement.Add(This.Property(propName).Assign(parsedVar).Terminate());
@@ -411,13 +446,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             ParameterProvider sectionParam,
             string propName,
             string varName,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
             var outUriDecl = new DeclarationExpression(typeof(Uri), varName, out var uriVar, isOut: true);
             var ifStatement = new IfStatement(Static(typeof(Uri)).Invoke("TryCreate",
                 new ValueExpression[]
                 {
-                    new IndexerExpression(sectionParam, Literal(configKey ?? propName)),
+                    GetConfigurationValue(sectionParam, propName, fallbackConfigKey),
                     new MemberExpression(typeof(UriKind), nameof(UriKind.Absolute)),
                     outUriDecl
                 }));
@@ -435,7 +470,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string varName,
             CSharpType type,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
             // Only handle List<string> for now
             if (type.Arguments.Count == 0 ||
@@ -446,7 +481,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // IConfigurationSection listSection = section.GetSection("PropName");
-            body.Add(Declare((propName + "Section").ToVariableName(), IConfigurationSectionType, sectionParam.Invoke("GetSection", Literal(configKey ?? propName)), out var sectionVar));
+            var sectionVar = DeclareConfigurationSection(body, sectionParam, propName, fallbackConfigKey);
 
             // if (listSection.Exists())
             var ifExistsStatement = new IfStatement(sectionVar.Invoke("Exists"));
@@ -479,10 +514,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string varName,
             CSharpType type,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
             var decl = Declare(varName, new CSharpType(typeof(string)), out var declVar);
-            var ifStatement = new IfStatement(new IndexerExpression(sectionParam, Literal(configKey ?? propName)).Is(decl));
+            var ifStatement = new IfStatement(GetConfigurationValue(sectionParam, propName, fallbackConfigKey).Is(decl));
             ifStatement.Add(This.Property(propName).Assign(New.Instance(type, declVar)).Terminate());
             body.Add(ifStatement);
         }
@@ -496,13 +531,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string varName,
             CSharpType type,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
             var outDecl = new DeclarationExpression(type, varName, out var parsedVar, isOut: true);
             var ifStatement = new IfStatement(Static(typeof(Enum)).Invoke("TryParse",
                 new ValueExpression[]
                 {
-                    new IndexerExpression(sectionParam, Literal(configKey ?? propName)),
+                    GetConfigurationValue(sectionParam, propName, fallbackConfigKey),
                     outDecl
                 }));
             ifStatement.Add(This.Property(propName).Assign(parsedVar).Terminate());
@@ -519,10 +554,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propName,
             string varName,
             CSharpType type,
-            string? configKey = null)
+            string? fallbackConfigKey = null)
         {
             // IConfigurationSection {name}Section = section.GetSection("PropName");
-            body.Add(Declare((propName + "Section").ToVariableName(), IConfigurationSectionType, sectionParam.Invoke("GetSection", Literal(configKey ?? propName)), out var sectionVar));
+            var sectionVar = DeclareConfigurationSection(body, sectionParam, propName, fallbackConfigKey);
 
             // if ({name}Section.Exists()) { PropName = new TypeName({name}Section); }
             var ifExistsStatement = new IfStatement(sectionVar.Invoke("Exists"));
