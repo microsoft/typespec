@@ -23,6 +23,7 @@ export function findUnescapedMidSegmentParams(
   uri: string,
   pathParams?: Record<string, unknown>,
 ): string[] {
+  // Intentionally recognize only ASCII identifier characters, not Unicode or quoted names.
   const params = uri.split("?")[0].matchAll(/(?<![\\/]):([A-Za-z_$][\w$]*)/g);
   return Array.from(params, (match) => match[1]).filter(
     (name) => !pathParams || !Object.hasOwn(pathParams, name),

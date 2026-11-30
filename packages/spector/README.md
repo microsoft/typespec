@@ -27,7 +27,7 @@ Mock API `uri` values are Express 5 route patterns. `:name` starts a parameter e
 }
 ```
 
-Server-test calls remove the colon escape, sending `/translations:start` unchanged. `validate-mock-apis` reports unescaped mid-segment parameters unless their names have entries in `request.pathParams`, indicating intentional parameters. That field supplies server-test values; it does not declare Express parameters or change routing.
+Server-test calls remove the colon escape, sending `/translations:start` unchanged. `validate-mock-apis` reports unescaped mid-segment parameters unless `request.pathParams` has a value for that name, which marks the parameter as intentional. That field supplies server-test values; it does not declare Express parameters or change routing.
 
 ## Commands
 
