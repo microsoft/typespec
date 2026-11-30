@@ -1,7 +1,7 @@
 import type { Refkey } from "@alloy-js/core";
 import { code, mapJoin, refkey } from "@alloy-js/core";
 import type * as ts from "@alloy-js/typescript";
-import type { ModelProperty, Value } from "@typespec/compiler";
+import type { ModelProperty, Operation, Value } from "@typespec/compiler";
 import { useTsp } from "@typespec/emitter-framework";
 import { buildParameterDescriptor } from "@typespec/emitter-framework/typescript";
 import type {
@@ -85,6 +85,10 @@ function buildClientParameterDescriptor(
  * collected service-wide, so a `noAuth` scheme alone is not enough: an operation in a nested
  * namespace using `@useAuth(NoAuth)` must not make the credential optional for the other operations.
  *
+ * Only the operations this client can reach are checked: its own and those of the sub clients it
+ * instantiates. A nested sub client with a different constructor is created on its own, so its
+ * operations must not affect this client's credential.
+ *
  * Each operation's auth already falls back to its interface or namespace auth, so the service default
  * only applies when no operation resolved any auth. Checking it otherwise would keep the credential
  * required when every operation overrides the service auth with a union that includes `NoAuth`.
@@ -96,9 +100,28 @@ function clientAllowsAnonymousAccess(client: cl.Client, authSchemes: HttpAuth[])
   }
 
   const auth = $.client.getAuth(client);
-  const effectiveAuth =
-    auth.operationsAuth.size > 0 ? [...auth.operationsAuth.values()] : [auth.defaultAuth];
+  const effectiveAuth = getReachableOperations(client).flatMap((op) => {
+    const opAuth = auth.operationsAuth.get(op);
+    return opAuth ? [opAuth] : [];
+  });
+  if (effectiveAuth.length === 0) {
+    effectiveAuth.push(auth.defaultAuth);
+  }
   return effectiveAuth.every(allowsAnonymousAccess);
+}
+
+/**
+ * Operations of the client and of the sub clients it instantiates. Like the client constructor, a
+ * sub client is only instantiated when it has the same constructor as its parent.
+ */
+function getReachableOperations(client: cl.Client): Operation[] {
+  const { $ } = useTsp();
+  return [
+    ...client.operations.map((o) => o.httpOperation.operation),
+    ...client.subClients
+      .filter((subClient) => $.client.haveSameConstructor(subClient, client))
+      .flatMap(getReachableOperations),
+  ];
 }
 
 function allowsAnonymousAccess(reference: AuthenticationReference): boolean {

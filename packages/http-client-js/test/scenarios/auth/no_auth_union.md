@@ -205,3 +205,58 @@ export function createTestClientContext(options?: TestClientOptions): TestClient
   });
 }
 ```
+
+# Ignores nested sub clients that are not attached to the parent client
+
+This test validates that only the operations a client can reach decide whether its credential is optional. The nested namespace overrides the auth with `BearerAuth`, so its client has a different constructor and is not attached to the parent client. Its operation must not make the parent's credential required.
+
+## Typespec
+
+```tsp
+@service(#{ title: "Test Service" })
+@useAuth(BearerAuth | NoAuth)
+namespace Test;
+
+@route("/valid")
+@get
+op valid(): NoContentResponse;
+
+@useAuth(BearerAuth)
+@route("/sub")
+namespace Sub {
+  @get
+  op put(): NoContentResponse;
+}
+```
+
+## TypeScript
+
+### Client
+
+The parent client signature should include an optional positional parameter for credential
+
+```ts src/testClient.ts class TestClient
+export class TestClient {
+  #context: TestClientContext;
+  constructor(endpoint: string, credential?: BearerTokenCredential, options?: TestClientOptions) {
+    this.#context = createTestClientContext(endpoint, credential, options);
+  }
+  async valid(options?: ValidOptions) {
+    return valid(this.#context, options);
+  }
+}
+```
+
+The sub client signature should include a required positional parameter for credential
+
+```ts src/testClient.ts class SubClient
+export class SubClient {
+  #context: SubClientContext;
+  constructor(endpoint: string, credential: BearerTokenCredential, options?: SubClientOptions) {
+    this.#context = createSubClientContext(endpoint, credential, options);
+  }
+  async put(options?: PutOptions) {
+    return put(this.#context, options);
+  }
+}
+```
