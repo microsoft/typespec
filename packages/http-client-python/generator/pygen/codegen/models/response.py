@@ -390,15 +390,14 @@ class PagingResponse(Response):
 class LROResponse(Response):
     has_lro_metadata: bool = False
 
+    def _get_metadata_package(self) -> str:
+        subdir = self.code_model.options.get("generation-subdir")
+        return f"{self.code_model.namespace}.{subdir}" if subdir else self.code_model.namespace
+
     def get_poller_path(self, async_mode: bool) -> str:
         if self.has_lro_metadata:
-            subdir = (
-                f".{self.code_model.options['generation-subdir']}"
-                if self.code_model.options.get("generation-subdir")
-                else ""
-            )
             return (
-                f"{self.code_model.namespace}{subdir}"
+                f"{self._get_metadata_package()}"
                 f"{'.aio' if async_mode else ''}.{'Async' if async_mode else ''}MetadataLROPoller"
             )
         return self.yaml_data["pollerAsync"] if async_mode else self.yaml_data["pollerSync"]
@@ -410,12 +409,7 @@ class LROResponse(Response):
     def get_polling_method_path(self, async_mode: bool) -> str:
         """Get the full name of the poller path. Default are the azure core pollers"""
         if self.has_lro_metadata:
-            subdir = (
-                f".{self.code_model.options['generation-subdir']}"
-                if self.code_model.options.get("generation-subdir")
-                else ""
-            )
-            return f"{self.code_model.namespace}{subdir}._polling._{'Async' if async_mode else ''}MetadataPolling"
+            return f"{self._get_metadata_package()}._polling._{'Async' if async_mode else ''}MetadataPolling"
         return self.yaml_data["pollingMethodAsync"] if async_mode else self.yaml_data["pollingMethodSync"]
 
     def get_polling_method(self, async_mode: bool) -> str:

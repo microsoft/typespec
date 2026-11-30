@@ -1106,12 +1106,7 @@ class _OperationSerializer(_BuilderBaseSerializer[OperationType]):
                 deserialize_code.append("deserialized = self._deserialize(")
                 serialization_type = response.serialization_type(serialize_namespace=self.serialize_namespace)
                 deserialize_code.append(f"    '{serialization_type}',{pylint_disable}")
-                deserialize_input = (
-                    f"response.json(){response.result_property}"
-                    if response.result_property
-                    else "pipeline_response.http_response"
-                )
-                deserialize_code.append(f"    {deserialize_input}")
+                deserialize_code.append(" pipeline_response.http_response")
                 deserialize_code.append(")")
             elif self.code_model.options["models-mode"] == "dpg":
                 if builder.has_stream_response:

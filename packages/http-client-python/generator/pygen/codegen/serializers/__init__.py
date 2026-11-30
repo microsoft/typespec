@@ -196,18 +196,10 @@ class JinjaSerializer(ReaderAndWriter):
                     )
             else:
                 # add pkgutil init file if no clients in this namespace
-                export_lro_metadata = (
-                    self.code_model.is_top_namespace(client_namespace) and self.code_model.has_lro_metadata
-                )
                 self.write_file(
                     generation_path / Path("__init__.py"),
-                    general_serializer.serialize_pkgutil_init_file(export_lro_metadata=export_lro_metadata),
+                    general_serializer.serialize_pkgutil_init_file(),
                 )
-                if export_lro_metadata and self.has_aio_folder:
-                    self.write_file(
-                        generation_path / Path("aio/__init__.py"),
-                        general_serializer.serialize_pkgutil_init_file(export_lro_metadata=True, async_mode=True),
-                    )
 
             # _utils/py.typed/_unions.py/types.py/_validation.py
             # is always put in top level namespace
@@ -263,11 +255,7 @@ class JinjaSerializer(ReaderAndWriter):
             if not client_namespace_type.clients and client_namespace_type.operation_groups and self.has_aio_folder:
                 self.write_file(
                     generation_path / Path("aio/__init__.py"),
-                    general_serializer.serialize_pkgutil_init_file(
-                        export_lro_metadata=self.code_model.is_top_namespace(client_namespace)
-                        and self.code_model.has_lro_metadata,
-                        async_mode=True,
-                    ),
+                    general_serializer.serialize_pkgutil_init_file(),
                 )
 
     # path where README.md is

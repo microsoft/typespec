@@ -322,6 +322,7 @@ function emitLroMetadata(
           .join("") + "/?$";
       operationIdUri = {
         location: pathId.source.location,
+        // TODO: TCGC SdkOperationLink.property has no header serializedName for ResponseHeader links; drop __raw once TCGC provides it.
         property:
           pathId.source.location === "ResponseHeader" && pathId.source.property.__raw
             ? getHeaderFieldName(context.program, pathId.source.property.__raw)
