@@ -1,6 +1,6 @@
 import { expectDiagnostics, t } from "@typespec/compiler/testing";
 import { expect, it } from "vitest";
-import { EmitterTester, emitCodeModel } from "./test-host.js";
+import { EmitterTester, emitCodeModel, type CodeModel } from "./test-host.js";
 
 it("preserves numeric property names while fixing numeric enum members", async () => {
   const { codeModel, diagnostics } = await emitCodeModel(`
@@ -130,4 +130,46 @@ it("generates models when no service exists", async () => {
   expect(codeModel.types.some((type) => type.type === "model" && type.name === "Widget")).toBe(
     true,
   );
+});
+
+/** Collect every operation's `bodyParameter` in the emitted code model, keyed by operation name. */
+function bodyParametersByOperation(codeModel: CodeModel): Record<string, Record<string, unknown>> {
+  const result: Record<string, Record<string, unknown>> = {};
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+    } else if (node && typeof node === "object") {
+      const record = node as Record<string, unknown>;
+      if (typeof record.name === "string" && record.bodyParameter) {
+        result[record.name] = record.bodyParameter as Record<string, unknown>;
+      }
+      Object.values(record).forEach(visit);
+    }
+  };
+  visit(codeModel.clients);
+  return result;
+}
+
+it("keeps the REST name as the body wire name when the body is renamed only for the client", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(`
+    import "@typespec/http";
+    import "@azure-tools/typespec-client-generator-core";
+    using TypeSpec.Http;
+    using Azure.ClientGenerator.Core;
+
+    @service namespace Test;
+    model Topic {
+      title: string;
+    }
+    @route("/renamed") @put op renamed(@body @clientName("topic") resource: Topic): void;
+    @route("/explicit") @put op explicit(@body resource: Topic): void;
+    @route("/spread") @put op spread(...Topic): void;
+  `);
+
+  expectDiagnostics(diagnostics, []);
+  const bodies = bodyParametersByOperation(codeModel);
+  // Samples look up REST example values by wire name, so it must stay the REST name.
+  expect(bodies["renamed"]).toMatchObject({ clientName: "topic", wireName: "resource" });
+  expect(bodies["explicit"]).toMatchObject({ clientName: "resource", wireName: "resource" });
+  expect(bodies["spread"]).toMatchObject({ clientName: "body", wireName: "body" });
 });
