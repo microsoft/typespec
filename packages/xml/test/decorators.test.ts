@@ -246,4 +246,19 @@ describe("xml name validation", () => {
     );
     expectDiagnostics(diagnostics, []);
   });
+
+  it("rejects an enum member whose name is not a valid prefix", async () => {
+    const [{ id }, diagnostics] = await runner.compileAndDiagnose(t.code`
+      @Xml.nsDeclarations
+      enum Namespaces {
+        \`1bad\`: "https://example.com/ns1",
+      }
+
+      model Blob {
+        @Xml.ns(Namespaces.\`1bad\`) ${t.modelProperty("id")}: string;
+      }
+    `);
+    expectDiagnostics(diagnostics, { code: "@typespec/xml/invalid-xml-prefix" });
+    expect(getNs(runner.program, id)).toBeUndefined();
+  });
 });
