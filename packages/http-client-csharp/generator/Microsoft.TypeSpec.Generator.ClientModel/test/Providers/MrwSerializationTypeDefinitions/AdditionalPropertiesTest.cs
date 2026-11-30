@@ -368,20 +368,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
             await MockHelpers.LoadMockGeneratorAsync(
                 inputModels: () => [inputModel],
-                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("TestModel.cs", """
-                    using System;
-                    using System.Collections.Generic;
-                    using Microsoft.TypeSpec.Generator.Customizations;
-                    namespace Sample.Models
-                    {
-                        public partial class TestModel
-                        {
-                            public string AdditionalProperties { get; set; }
-                            [CodeGenMember("AdditionalProperties")]
-                            public IDictionary<string, BinaryData> CustomProperties => _additionalBinaryDataProperties;
-                        }
-                    }
-                    """)]));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
 
             var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
             var customProperties = model.CustomCodeView!.Properties;
@@ -399,17 +386,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
             await MockHelpers.LoadMockGeneratorAsync(
                 inputModels: () => [inputModel],
-                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("TestModel.cs", """
-                    using System;
-                    using System.Collections.Generic;
-                    namespace Sample.Models
-                    {
-                        public partial class TestModel
-                        {
-                            public IDictionary<string, BinaryData> AdditionalProperties => _additionalBinaryDataProperties;
-                        }
-                    }
-                    """)]));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
 
             var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
             var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();

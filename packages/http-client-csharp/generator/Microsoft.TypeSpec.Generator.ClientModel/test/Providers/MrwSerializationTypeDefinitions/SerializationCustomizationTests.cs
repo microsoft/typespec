@@ -41,19 +41,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 .Append(typeof(BinaryData).Assembly.Location)
                 .Distinct().Select(path => MetadataReference.CreateFromFile(path)).ToArray();
             var propertyName = renamed ? "CustomProperties" : "AdditionalProperties";
-            var custom = (await Helpers.GetCompilationFromSourceFilesAsync([("TestModel.cs", $$"""
-                using System;
-                using System.Collections.Generic;
-                using Microsoft.TypeSpec.Generator.Customizations;
-                namespace Sample.Models
-                {
-                    public partial class TestModel
-                    {
-                        [CodeGenMember("AdditionalProperties")]
-                        public IDictionary<string, BinaryData> {{propertyName}} => _additionalBinaryDataProperties;
-                    }
-                }
-                """)])).AddReferences(references);
+            var custom = (await Helpers.GetCompilationFromDirectoryAsync(parameters: renamed ? "Renamed" : "SameName"))
+                .AddReferences(references);
             generator.SetupProperty(plugin => plugin.SourceInputModel, new SourceInputModel(custom, null));
             var model = generator.Object.TypeFactory.CreateModel(input)!;
             var runtimeModel = leaf is null ? model : generator.Object.TypeFactory.CreateModel(leaf)!;
