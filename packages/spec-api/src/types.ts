@@ -70,8 +70,14 @@ export type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "head" | 
 
 /** An endpoint's route, declarative request expectations and default response or custom handler. */
 export interface MockApiDefinition {
-  /** Express route pattern, which can contain named path parameters such as `:id`. */
+  /** Express route pattern by default, or a literal path when {@link uriMode} is `"literal"`. */
   uri: string;
+  /**
+   * How the mock server interprets {@link uri}. Defaults to `"express"`, preserving
+   * Express patterns and named parameters even without request.pathParams.
+   * `"literal"` matches the exact path and does not substitute service-call path parameters.
+   */
+  uriMode?: "express" | "literal";
   /** HTTP method registered for this route. */
   method: HttpMethod;
   /**

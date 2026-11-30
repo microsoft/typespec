@@ -14,6 +14,24 @@ features:
 
 Configuration errors are reported alongside TypeSpec diagnostics. Spector continues to compile without emitting code and treats compiler warnings as errors; emitter and linter settings do not change its validation behavior.
 
+## Mock API routing
+
+Mock API `uri` values are Express route patterns by default. Named parameters, including mid-segment parameters such as `/files:extension`, work whether or not `request.pathParams` is supplied. `request.pathParams` only provides values for outgoing server-test calls; it does not declare route parameters.
+
+Set `uriMode: "literal"` to match an exact path instead. This prevents a colon action such as `/translations:start` from capturing `/translations:start-with-path`:
+
+```ts
+{
+  kind: "MockApiDefinition",
+  method: "post",
+  uri: "/translations:start",
+  uriMode: "literal",
+  response: { status: 202 },
+}
+```
+
+Opt in on each affected endpoint. In literal mode, all route pattern characters are literal, matching is case-sensitive, and trailing slashes must match exactly. Server-test calls use the `uri` unchanged, without Express unescaping or `request.pathParams` substitution. Query values from `request.query` are still appended normally. Existing Express patterns and escaped colons continue to work without opting in.
+
 ## Commands
 
 ### `serve`
