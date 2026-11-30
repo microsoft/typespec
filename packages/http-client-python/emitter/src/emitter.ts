@@ -62,14 +62,43 @@ async function createPythonSdkContext(
   const sdkContext = await createSdkContext<PythonEmitterOptions>(
     context,
     "@azure-tools/typespec-python",
+    { convertDiscriminatedUnionsToModels: false },
   );
-  context.program.reportDiagnostics(sdkContext.diagnostics);
+  context.program.reportDiagnostics(
+    sdkContext.diagnostics.filter((diagnostic) => {
+      if (diagnostic.code !== "@azure-tools/typespec-azure-core/union-enums-invalid-kind")
+        return true;
+      const union = [...sdkContext.__referencedTypeCache].find(
+        ([raw]) => raw === diagnostic.target,
+      )?.[1];
+      if (
+        union?.kind !== "union" ||
+        union.discriminatedOptions?.envelope !== "none" ||
+        union.baseType?.kind !== "model"
+      ) {
+        return true;
+      }
+      const base = union.baseType;
+      return ![...union.variants.values()].every((variant) => {
+        if (variant.kind !== "model") return false;
+        for (let current = variant.baseModel; current; current = current.baseModel) {
+          if (current === base) return true;
+        }
+        return false;
+      });
+    }),
+  );
   return {
     ...sdkContext,
     __endpointPathParameters: [],
     __typesMap: new Map(),
     __simpleTypesMap: new Map(),
     __disableGenerationMap: new Set(),
+    __discriminatedUnionBases: new Map(),
+    __discriminatedUnionRoots: new Map(),
+    __extraDiscriminatedUnionModels: [],
+    __discriminatedUnionConflicts: new Set(),
+    __discriminatedUnionConversionFailed: false,
   };
 }
 
@@ -188,6 +217,9 @@ async function onEmitMain(context: EmitContext<PythonEmitterOptions>) {
 
   addDefaultOptions(sdkContext);
   const yamlMap = emitCodeModel(sdkContext);
+  if (sdkContext.__discriminatedUnionConversionFailed) {
+    return;
+  }
   const parsedYamlMap = walkThroughNodes(yamlMap);
 
   // Warn when no SDK clients are present, while still allowing model-only generation.

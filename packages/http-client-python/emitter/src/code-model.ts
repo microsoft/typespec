@@ -27,7 +27,7 @@ import {
   emitPagingHttpMethod,
 } from "./http.js";
 import type { PythonSdkContext } from "./lib.js";
-import { KnownTypes, emitEndpointType, getType } from "./types.js";
+import { KnownTypes, emitEndpointType, finalizeDiscriminatedUnions, getType } from "./types.js";
 import { emitParamBase, getClientNamespace, getImplementation, getRootNamespace } from "./utils.js";
 
 function emitBasicMethod<TServiceOperation extends SdkServiceOperation>(
@@ -384,6 +384,9 @@ export function emitCodeModel(sdkContext: PythonSdkContext) {
     getType(sdkContext, sdkEnum);
   }
 
+  // Recursive properties can reference a union while its models are still being emitted.
+  finalizeDiscriminatedUnions(sdkContext, codeModel.clients);
+
   // clear usage when a model is only used by paging
   for (const type of sdkContext.__typesMap.values()) {
     if (
@@ -397,6 +400,7 @@ export function emitCodeModel(sdkContext: PythonSdkContext) {
 
   codeModel["types"] = [
     ...sdkContext.__typesMap.values(),
+    ...sdkContext.__extraDiscriminatedUnionModels,
     ...Object.values(KnownTypes),
     ...sdkContext.__simpleTypesMap.values(),
   ];

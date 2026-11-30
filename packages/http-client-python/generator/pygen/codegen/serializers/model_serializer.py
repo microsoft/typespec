@@ -332,6 +332,8 @@ class DpgModelSerializer(_ModelSerializer):
 
     def imports(self) -> FileImport:
         file_import = FileImport(self.code_model)
+        if any(self.cross_namespace_discriminator_imports(model) for model in self.models):
+            file_import.add_submodule_import("importlib", "import_module", ImportType.STDLIB, alias="_import_module")
         if any(not m.parents for m in self.models):
             file_import.add_submodule_import(
                 self.code_model.get_relative_import_path(self.serialize_namespace, module_name="_utils.model_base"),
@@ -429,6 +431,43 @@ class DpgModelSerializer(_ModelSerializer):
             discriminator_value = python_string_literal(model.discriminator_value, quote="'")
             basename += f", discriminator={discriminator_value}"
         return f"class {model.name}({basename}):{self.class_pylint_disable(model)}"
+
+    @staticmethod
+    def transitive_discriminator_registrations(model: ModelType) -> list[str]:
+        registrations: list[str] = []
+        visited = set(model.parents)
+
+        def visit(base: ModelType, expression: str) -> None:
+            for index, ancestor in enumerate(base.parents):
+                if ancestor in visited:
+                    continue
+                visited.add(ancestor)
+                ancestor_expression = f"{expression}.__bases__[{index}]"
+                if ancestor.yaml_data.get("isDiscriminatedUnionBase"):
+                    for value, subtype in ancestor.discriminated_subtypes.items():
+                        if subtype is model:
+                            key = python_string_literal(value)
+                            registrations.append(f'getattr({ancestor_expression}, "__mapping__")[{key}] = {model.name}')
+                visit(ancestor, ancestor_expression)
+
+        for parent in model.parents:
+            visit(parent, parent.name)
+        return registrations
+
+    def cross_namespace_discriminator_imports(self, model: ModelType) -> list[str]:
+        if not model.yaml_data.get("isDiscriminatedUnionBase"):
+            return []
+        namespaces = {
+            subtype.client_namespace
+            for subtype in model.discriminated_subtypes.values()
+            if subtype.client_namespace != model.client_namespace
+        }
+        imports = []
+        for namespace in sorted(namespaces):
+            target = self.code_model.get_imported_namespace_for_model(namespace)
+            path = self.code_model.get_relative_import_path(self.serialize_namespace, target)
+            imports.append(f"_import_module({python_string_literal(path)}, __package__)")
+        return imports
 
     def class_pylint_disable(self, model: ModelType) -> str:
         retval = super().class_pylint_disable(model)

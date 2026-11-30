@@ -37,6 +37,16 @@
     _xml = {{model.xml_metadata}}
     {% endif %}
 
+    {% set discriminator_imports = serializer.cross_namespace_discriminator_imports(model) %}
+    {% if discriminator_imports %}
+    @classmethod
+    def _deserialize(cls, data, exist_discriminators):
+        {% for import in discriminator_imports %}
+        {{ import }}
+        {% endfor %}
+        return super()._deserialize(data, exist_discriminators)
+    {% endif %}
+
 
     {% if serializer.need_init(model) %}
     @overload
@@ -83,3 +93,7 @@
             super().__setattr__(key, value)
         {% endif %}
     {% endif %}
+
+{% for registration in serializer.transitive_discriminator_registrations(model) %}
+{{ registration }}
+{% endfor %}

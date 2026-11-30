@@ -16,11 +16,13 @@ import type {
 } from "@azure-tools/typespec-client-generator-core";
 import { isHttpMetadata, UsageFlags } from "@azure-tools/typespec-client-generator-core";
 import type { Type } from "@typespec/compiler";
-import { getEncode } from "@typespec/compiler";
+import { getDiscriminator, getEncode, NoTarget } from "@typespec/compiler";
+import { isEvents } from "@typespec/events";
 import type { HttpAuth } from "@typespec/http";
 import { Visibility } from "@typespec/http";
 import { dump } from "js-yaml";
 import type { PythonSdkContext } from "./lib.js";
+import { reportDiagnostic } from "./lib.js";
 import {
   camelToSnakeCase,
   emitParamBase,
@@ -289,6 +291,9 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
       externalTypeInfo: type.external,
     });
   }
+  const isDiscriminatedUnionBase = [...(context.__discriminatedUnionModels?.values() ?? [])].some(
+    (base) => base === type.__raw,
+  );
   const parents: Record<string, any>[] = [];
   const newValue = {
     type: type.kind,
@@ -306,6 +311,7 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
     isXml: type.usage & UsageFlags.Xml ? true : false,
     xmlMetadata: getXmlMetadata(type),
     clientNamespace: getClientNamespace(context, type.namespace),
+    ...(isDiscriminatedUnionBase ? { isDiscriminatedUnionBase: true } : {}),
   };
 
   context.__typesMap.set(type, newValue);
@@ -325,7 +331,11 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
   }
   if (type.discriminatedSubtypes) {
     for (const key in type.discriminatedSubtypes) {
-      newValue.discriminatedSubtypes[key] = getType(context, type.discriminatedSubtypes[key]);
+      const subtype = getType(context, type.discriminatedSubtypes[key]);
+      if (isDiscriminatedUnionBase) {
+        subtype.isDiscriminatedUnionVariant = true;
+      }
+      newValue.discriminatedSubtypes[key] = subtype;
     }
   }
   return newValue;
@@ -539,6 +549,10 @@ function emitBuiltInType(
 }
 
 function emitUnion(context: PythonSdkContext, type: SdkUnionType): Record<string, any> {
+  const discriminatedModel = emitConstrainedDiscriminatedUnion(context, type);
+  if (discriminatedModel) {
+    return discriminatedModel;
+  }
   return getSimpleTypeResult(context, {
     name: type.isGeneratedName ? undefined : type.name,
     snakeCaseName: type.isGeneratedName ? undefined : camelToSnakeCase(type.name),
@@ -549,6 +563,356 @@ function emitUnion(context: PythonSdkContext, type: SdkUnionType): Record<string
     xmlMetadata: {},
     clientNamespace: getClientNamespace(context, type.namespace),
   });
+}
+
+function emitConstrainedDiscriminatedUnion(
+  context: PythonSdkContext,
+  type: SdkUnionType,
+): Record<string, any> | undefined {
+  const cachedRoot = context.__discriminatedUnionRoots.get(type);
+  if (cachedRoot) {
+    return cachedRoot;
+  }
+
+  const base = type.baseType;
+  const discriminator = type.discriminatedOptions;
+  if (
+    !base ||
+    base.kind !== "model" ||
+    discriminator?.envelope !== "none" ||
+    type.__raw?.kind !== "Union" ||
+    isEvents(context.program, type.__raw)
+  ) {
+    return undefined;
+  }
+
+  const variants = getConstrainedUnionVariants(type);
+  if (!variants) {
+    return undefined;
+  }
+
+  const fail = (reason: string): undefined => reportUnionModelConflict(context, type, reason);
+  const propertyName = discriminator.discriminatorPropertyName;
+  if (
+    base.external ||
+    variants.some(([, variant]) => variant.external || variant === base) ||
+    new Set(variants.map(([, variant]) => variant)).size !== variants.length
+  ) {
+    return fail("the base and variants must be distinct, generated models");
+  }
+  for (const model of [base, ...variants.map(([, variant]) => variant)]) {
+    let foundProperty = false;
+    for (let current: SdkModelType | undefined = model; current; current = current.baseModel) {
+      if (current.__raw && getDiscriminator(context.program, current.__raw)) {
+        return fail(`model '${current.name}' already uses @discriminator`);
+      }
+      const property = !foundProperty
+        ? current.properties.find((item) => (item.__raw?.name ?? item.name) === propertyName)
+        : undefined;
+      if (property !== undefined) {
+        if (
+          (property.serializationOptions?.json?.name ?? property.__raw?.name ?? property.name) !==
+          propertyName
+        ) {
+          return fail(`the discriminator property '${propertyName}' has a different encoded name`);
+        }
+        foundProperty = true;
+      }
+    }
+  }
+  for (const [otherUnion, otherBase] of context.__discriminatedUnionBases) {
+    if (
+      otherUnion !== type &&
+      otherBase !== base &&
+      variants.some(([, variant]) => [...otherUnion.variants.values()].includes(variant))
+    ) {
+      return fail("a variant is already used by a discriminated union with another base");
+    }
+  }
+
+  // TCGC leaves structurally assignable variants as a union; represent only the
+  // discriminated form as a polymorphic model for the Python generator.
+  context.__discriminatedUnionBases.set(type, base);
+  const unionRoot: Record<string, any> = {};
+  context.__discriminatedUnionRoots.set(type, unionRoot);
+  const root = getType(context, base);
+  Object.assign(unionRoot, root);
+  for (const [, variant] of variants) {
+    getType(context, variant);
+  }
+  return unionRoot;
+}
+
+function getConstrainedUnionVariants(type: SdkUnionType): [string, SdkModelType][] | undefined {
+  const variants: [string, SdkModelType][] = [];
+  for (const [tag, variant] of type.variants) {
+    if (typeof tag !== "string" || variant.kind !== "model") {
+      return undefined;
+    }
+    variants.push([tag, variant]);
+  }
+  return variants.length > 0 ? variants : undefined;
+}
+
+function reportUnionModelConflict(
+  context: PythonSdkContext,
+  type: SdkUnionType,
+  reason: string,
+): undefined {
+  context.__discriminatedUnionBases.delete(type);
+  context.__discriminatedUnionRoots.delete(type);
+  context.__discriminatedUnionConversionFailed = true;
+  if (!context.__discriminatedUnionConflicts.has(type)) {
+    context.__discriminatedUnionConflicts.add(type);
+    reportDiagnostic(context.program, {
+      code: "discriminated-union-model-conflict",
+      target: type.__raw ?? NoTarget,
+      format: { unionName: type.name, reason },
+    });
+  }
+  return undefined;
+}
+
+export function finalizeDiscriminatedUnions(
+  context: PythonSdkContext,
+  clients: Record<string, any>[],
+): void {
+  const models = [...context.__typesMap.values()].filter((item) => item.type === "model");
+  const modelSet = new Set(models);
+  const unionRoots = new Set(context.__discriminatedUnionRoots.values());
+  const directlyUsed = new Set<Record<string, any>>();
+  const visited = new Set<object>();
+  const visit = (value: unknown): void => {
+    if (!value || typeof value !== "object" || visited.has(value)) return;
+    visited.add(value);
+    if (modelSet.has(value as Record<string, any>)) {
+      directlyUsed.add(value as Record<string, any>);
+      for (const parent of (value as Record<string, any>).parents ?? []) visit(parent);
+      return;
+    }
+    if (unionRoots.has(value as Record<string, any>)) return;
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(clients);
+  if (clients.length === 0) {
+    for (const model of models) visit(model);
+  }
+  for (const model of models) {
+    for (const property of model.properties) visit(property.type);
+  }
+
+  const names = new Set(models.map((model) => `${model.clientNamespace}:${model.name}`));
+  const uniqueName = (namespace: string, preferred: string): string => {
+    let name = preferred;
+    let index = 2;
+    while (names.has(`${namespace}:${name}`)) name = `${preferred}${index++}`;
+    names.add(`${namespace}:${name}`);
+    return name;
+  };
+  const replacements = new Map<Record<string, any>, Record<string, any>>();
+  const unions = [...context.__discriminatedUnionBases];
+  for (const [type, base] of unions) {
+    const variants = getConstrainedUnionVariants(type)!;
+    const originalRoot = getType(context, base);
+    const originalVariants = variants.map(
+      ([tag, variant]) => [tag, getType(context, variant)] as const,
+    );
+    const hasDifferentUnion = unions.some(([other, otherBase]) => {
+      if (other === type || otherBase !== base) return false;
+      const otherVariants = getConstrainedUnionVariants(other)!;
+      return (
+        variants.length !== otherVariants.length ||
+        variants.some(
+          ([tag, variant]) => !otherVariants.some(([t, v]) => t === tag && v === variant),
+        )
+      );
+    });
+    const isolate =
+      hasDifferentUnion ||
+      directlyUsed.has(originalRoot) ||
+      originalVariants.some(([, variant]) => directlyUsed.has(variant));
+    const unionRoot = context.__discriminatedUnionRoots.get(type)!;
+    if (!isolate) {
+      replacements.set(unionRoot, originalRoot);
+      finalizeDiscriminatedUnion(context, type, originalRoot, originalVariants);
+      continue;
+    }
+
+    const rootName = uniqueName(
+      originalRoot.clientNamespace,
+      type.name || `${originalRoot.name}Union`,
+    );
+    Object.assign(unionRoot, originalRoot, {
+      name: rootName,
+      snakeCaseName: camelToSnakeCase(rootName),
+      crossLanguageDefinitionId: undefined,
+      parents: [...originalRoot.parents],
+      properties: originalRoot.properties.map((property: Record<string, any>) => ({ ...property })),
+      discriminatedSubtypes: {},
+    });
+    const isolatedVariants = originalVariants.map(([tag, original]) => {
+      const name = uniqueName(original.clientNamespace, `${original.name}For${rootName}`);
+      const variant = {
+        ...original,
+        name,
+        snakeCaseName: camelToSnakeCase(name),
+        crossLanguageDefinitionId: undefined,
+        parents: [unionRoot, original],
+        properties: original.properties.map((property: Record<string, any>) => ({ ...property })),
+        discriminatedSubtypes: {},
+      };
+      context.__extraDiscriminatedUnionModels.push(variant);
+      return [tag, variant] as const;
+    });
+    context.__extraDiscriminatedUnionModels.push(unionRoot);
+    finalizeDiscriminatedUnion(context, type, unionRoot, isolatedVariants);
+  }
+
+  const rewritten = new Set<object>();
+  const replace = (value: unknown): void => {
+    if (!value || typeof value !== "object" || rewritten.has(value)) return;
+    rewritten.add(value);
+    for (const [key, child] of Object.entries(value)) {
+      const replacement = replacements.get(child as Record<string, any>);
+      if (replacement) {
+        (value as Record<string, any>)[key] = replacement;
+        replace(replacement);
+      } else {
+        replace(child);
+      }
+    }
+  };
+  replace(clients);
+  for (const model of [
+    ...context.__typesMap.values(),
+    ...context.__extraDiscriminatedUnionModels,
+  ]) {
+    replace(model);
+  }
+}
+
+function finalizeDiscriminatedUnion(
+  context: PythonSdkContext,
+  type: SdkUnionType,
+  root: Record<string, any>,
+  emittedVariants: readonly (readonly [string, Record<string, any>])[],
+): void {
+  const variants = getConstrainedUnionVariants(type);
+  const discriminator = type.discriminatedOptions;
+  if (!variants || !discriminator) {
+    reportUnionModelConflict(context, type, "the union no longer has valid model variants");
+    return;
+  }
+
+  const fail = (reason: string): undefined => reportUnionModelConflict(context, type, reason);
+  const propertyName = discriminator.discriminatorPropertyName;
+  if (root.type !== "model" || emittedVariants.some(([, variant]) => variant.type !== "model")) {
+    return fail("the base and variants must be generated models");
+  }
+
+  const existingDiscriminator = root.properties.find(
+    (property: Record<string, any>) => property.isDiscriminator && property.isPolymorphic,
+  );
+  if (existingDiscriminator && existingDiscriminator.wireName !== propertyName) {
+    return fail("the base already has a different discriminator property");
+  }
+  for (const [tag, variant] of emittedVariants) {
+    if (
+      (variant.discriminatorValue !== undefined && variant.discriminatorValue !== tag) ||
+      (Object.hasOwn(root.discriminatedSubtypes, tag) &&
+        root.discriminatedSubtypes[tag] !== variant) ||
+      Object.entries(root.discriminatedSubtypes).some(
+        ([existingTag, existingVariant]) => existingTag !== tag && existingVariant === variant,
+      )
+    ) {
+      return fail("the variants have conflicting discriminator tags");
+    }
+    if (hasEmittedAncestor(root, variant)) {
+      return fail("the generated model inheritance would be circular");
+    }
+  }
+
+  root.isDiscriminatedUnionBase = true;
+  root.discriminatedSubtypes = Object.assign(Object.create(null), root.discriminatedSubtypes);
+  const rootDiscriminator = setUnionDiscriminator(context, root, propertyName);
+  for (const [tag, variant] of emittedVariants) {
+    if (!hasEmittedAncestor(variant, root)) {
+      variant.parents.unshift(root);
+    }
+    variant.discriminatorValue = tag;
+    variant.isDiscriminatedUnionVariant = true;
+    setUnionDiscriminator(context, variant, propertyName, tag, rootDiscriminator.type);
+    root.discriminatedSubtypes[tag] = variant;
+  }
+}
+
+function hasEmittedAncestor(model: Record<string, any>, ancestor: Record<string, any>): boolean {
+  const seen = new Set<Record<string, any>>();
+  const pending = [...model.parents];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (current === ancestor) return true;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    pending.push(...(current.parents ?? []));
+  }
+  return false;
+}
+
+function setUnionDiscriminator(
+  context: PythonSdkContext,
+  model: Record<string, any>,
+  name: string,
+  tag?: string,
+  discriminatorType?: Record<string, any>,
+): Record<string, any> {
+  let property = model.properties.find((item: Record<string, any>) => item.wireName === name);
+  if (!property) {
+    const inherited = findInheritedProperty(model, name);
+    property = inherited
+      ? { ...inherited }
+      : { clientName: camelToSnakeCase(name), wireName: name, optional: false };
+    model.properties.unshift(property);
+  }
+  property.optional = false;
+  property.isDiscriminator = true;
+  if (tag === undefined) {
+    property.isPolymorphic = true;
+    if (!property.type || property.type.type === "string") {
+      property.type = getConstantType(context, null);
+    }
+  } else {
+    property.isPolymorphic = false;
+    const enumValue =
+      discriminatorType?.type === "enum"
+        ? discriminatorType.values.find((value: Record<string, any>) => value.value === tag)
+        : undefined;
+    if (enumValue) {
+      property.type = enumValue;
+    } else if (property.type?.type !== "enumvalue" || property.type.value !== tag) {
+      property.type = getConstantType(context, tag);
+    }
+  }
+  return property;
+}
+
+function findInheritedProperty(
+  model: Record<string, any>,
+  name: string,
+): Record<string, any> | undefined {
+  const seen = new Set<Record<string, any>>();
+  const pending = [...model.parents].reverse();
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    const property = current.properties?.find(
+      (item: Record<string, any>) => item.wireName === name,
+    );
+    if (property) return property;
+    pending.push(...[...(current.parents ?? [])].reverse());
+  }
+  return undefined;
 }
 
 export function getConstantType(

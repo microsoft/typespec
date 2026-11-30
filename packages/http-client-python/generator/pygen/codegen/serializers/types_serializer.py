@@ -235,7 +235,31 @@ class TypesSerializer(BaseSerializer):
     def discriminated_subtypes_union(self, model: ModelType) -> str:
         """Generate a Union alias for a discriminated base using TypedDict subtype names."""
         subtypes = list(model.discriminated_subtypes.values())
-        subtype_names = [s.name for s in subtypes]
+        imports: set[str] = set()
+        subtype_names = []
+        runtime_subtype_names = []
+        for subtype in subtypes:
+            if model.yaml_data.get("isDiscriminatedUnionBase") and subtype.client_namespace != model.client_namespace:
+                alias = self.code_model.get_unique_types_alias(self.serialize_namespace, subtype.client_namespace)
+                relative_path = self.code_model.get_relative_import_path(
+                    self.serialize_namespace, subtype.client_namespace
+                )
+                imports.add(f"from {relative_path} import types as {alias}  # pylint: disable=wrong-import-position")
+                subtype_names.append(f"{alias}.{subtype.name}")
+                runtime_subtype_names.append(f'ForwardRef("{alias}.{subtype.name}", module=__name__)')
+            else:
+                subtype_names.append(subtype.name)
+                runtime_subtype_names.append(subtype.name)
+        if imports:
+            return "\n".join(
+                [
+                    *sorted(imports),
+                    "if TYPE_CHECKING:",
+                    f"    {model.name} = Union[{', '.join(subtype_names)}]",
+                    "else:",
+                    f"    {model.name} = Union[{', '.join(runtime_subtype_names)}]",
+                ]
+            )
         return f"{model.name} = Union[{', '.join(subtype_names)}]"
 
     @staticmethod
@@ -313,6 +337,16 @@ class TypesSerializer(BaseSerializer):
                 file_import.add_submodule_import("typing_extensions", "TypedDict", ImportType.STDLIB)
             if self.discriminated_base_models:
                 file_import.add_submodule_import("typing", "Union", ImportType.STDLIB)
+                if any(
+                    model.yaml_data.get("isDiscriminatedUnionBase")
+                    and any(
+                        subtype.client_namespace != model.client_namespace
+                        for subtype in model.discriminated_subtypes.values()
+                    )
+                    for model in self.discriminated_base_models
+                ):
+                    file_import.add_submodule_import("typing", "ForwardRef", ImportType.STDLIB)
+                    file_import.add_submodule_import("typing", "TYPE_CHECKING", ImportType.STDLIB)
             has_required = False
             needs_builtins = False
             for model in td_models:
