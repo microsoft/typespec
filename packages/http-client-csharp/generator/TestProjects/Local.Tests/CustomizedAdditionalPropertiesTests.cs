@@ -69,6 +69,29 @@ namespace TestProjects.Local.Tests
         }
 
         [Test]
+        public void PatternOnlyStructAndNullableClassGettersAreHonored([Values("J", "W")] string format)
+        {
+            var options = new ModelReaderWriterOptions(format);
+            var json = BinaryData.FromString("""{"name":"model","extra":42,"hidden":7}""");
+            var value = ModelReaderWriter.Read<PlainPatternBag>(json, options)!;
+            var nullable = ModelReaderWriter.Read<NullablePatternBag>(json, options)!;
+            using var valueOutput = JsonDocument.Parse(ModelReaderWriter.Write(value, options));
+            using var nullableOutput = JsonDocument.Parse(ModelReaderWriter.Write(nullable, options));
+            Assert.Multiple(() =>
+            {
+                Assert.That(valueOutput.RootElement.TryGetProperty("hidden", out _), Is.False);
+                Assert.That(nullableOutput.RootElement.TryGetProperty("hidden", out _), Is.False);
+                Assert.That(nullable.GetterCalls, Is.EqualTo(1));
+            });
+
+            var fallback = ModelReaderWriter.Read<NullablePatternBag>(
+                BinaryData.FromString("""{"name":"model","extra":42,"hidden":7,"fallback":true}"""), options)!;
+            using var fallbackOutput = JsonDocument.Parse(ModelReaderWriter.Write(fallback, options));
+            Assert.That(fallbackOutput.RootElement.GetProperty("hidden").GetInt32(), Is.EqualTo(7));
+            Assert.That(fallback.GetterCalls, Is.EqualTo(1));
+        }
+
+        [Test]
         public void NullableStructAndInheritedEnumeratorGettersAreHonored([Values("J", "W")] string format)
         {
             var options = new ModelReaderWriterOptions(format);
@@ -137,6 +160,16 @@ namespace TestProjects.Local.Tests
             Assert.That(model.AdditionalProperties, Is.EqualTo("mapped"));
             using var output = JsonDocument.Parse(ModelReaderWriter.Write(model, options));
             Assert.That(output.RootElement.GetProperty("other").GetString(), Is.EqualTo("mapped"));
+            Assert.That(output.RootElement.GetProperty("extra").GetInt32(), Is.EqualTo(42));
+        }
+
+        [Test]
+        public void ExperimentalGetterRoundTrips([Values("J", "W")] string format)
+        {
+            var options = new ModelReaderWriterOptions(format);
+            var model = ModelReaderWriter.Read<ExperimentalBag>(
+                BinaryData.FromString("""{"name":"model","extra":42}"""), options)!;
+            using var output = JsonDocument.Parse(ModelReaderWriter.Write(model, options));
             Assert.That(output.RootElement.GetProperty("extra").GetInt32(), Is.EqualTo(42));
         }
 

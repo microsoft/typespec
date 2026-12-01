@@ -450,6 +450,58 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             });
         }
 
+        [Test]
+        public async Task ExperimentalEnumeratorSuppressesOnlySelectedMembers()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(write, Does.Contain("#pragma warning disable ENUM001"));
+                Assert.That(write, Does.Contain("#pragma warning disable MOVE001"));
+                Assert.That(write, Does.Contain("#pragma warning disable CURRENT001"));
+                Assert.That(write, Does.Not.Contain("UNUSED001"));
+            });
+        }
+
+        [Test]
+        public async Task ExperimentalIncompatibleEnumeratorIsNotReferencedOrSuppressed()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(CustomizedAdditionalPropertiesUseCompatibleGetterOrBackingField), parameters: "RefIncompatible"));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write, Does.Contain("foreach (var item in _additionalBinaryDataProperties)"));
+            Assert.That(write, Does.Not.Contain("SKIP001"));
+        }
+
+        [TestCase("Compatible", true)]
+        [TestCase("Incompatible", false)]
+        public async Task ExperimentalCustomizedGetterIsSuppressedOnlyWhenUsed(string kind, bool usesGetter)
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(parameters: kind));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write.Contains("#pragma warning disable BAG001"), Is.EqualTo(usesGetter));
+            Assert.That(write.Contains("this.CustomProperties"), Is.EqualTo(usesGetter));
+        }
+
         [TestCase("Compatible", "CustomProperties")]
         [TestCase("Nullable", "CustomProperties")]
         [TestCase("Incompatible", "_additionalBinaryDataProperties")]

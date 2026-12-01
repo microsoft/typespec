@@ -13,7 +13,9 @@ model CustomBag {
 
 @usage(Usage.input | Usage.output | Usage.json)
 @access(Access.public)
-model CustomBagLeaf extends CustomBag { leaf: string; }
+model CustomBagLeaf extends CustomBag {
+  leaf: string;
+}
 
 @usage(Usage.input | Usage.output | Usage.json)
 @access(Access.public)
@@ -24,7 +26,9 @@ model RenamedBag {
 
 @usage(Usage.input | Usage.output | Usage.json)
 @access(Access.public)
-model RenamedBagLeaf extends RenamedBag { leaf: string; }
+model RenamedBagLeaf extends RenamedBag {
+  leaf: string;
+}
 
 @usage(Usage.output | Usage.json)
 @access(Access.public)
@@ -35,7 +39,9 @@ model OutputCustomBag {
 
 @usage(Usage.output | Usage.json)
 @access(Access.public)
-model OutputCustomBagLeaf extends OutputCustomBag { leaf: string; }
+model OutputCustomBagLeaf extends OutputCustomBag {
+  leaf: string;
+}
 
 @usage(Usage.output | Usage.json)
 @access(Access.public)
@@ -46,7 +52,9 @@ model OutputRenamedBag {
 
 @usage(Usage.output | Usage.json)
 @access(Access.public)
-model OutputRenamedBagLeaf extends OutputRenamedBag { leaf: string; }
+model OutputRenamedBagLeaf extends OutputRenamedBag {
+  leaf: string;
+}
 
 @usage(Usage.input | Usage.output | Usage.json)
 @access(Access.public)
@@ -122,6 +130,27 @@ model PatternOnlyBag {
 @access(Access.internal)
 model MappedElsewhereBag {
   other: string;
+  ...Record<unknown>;
+}
+
+@usage(Usage.input | Usage.output | Usage.json)
+@access(Access.public)
+model ExperimentalBag {
+  name: string;
+  ...Record<unknown>;
+}
+
+@usage(Usage.input | Usage.output | Usage.json)
+@access(Access.public)
+model PlainPatternBag {
+  name: string;
+  ...Record<unknown>;
+}
+
+@usage(Usage.input | Usage.output | Usage.json)
+@access(Access.public)
+model NullablePatternBag {
+  name: string;
   ...Record<unknown>;
 }
 

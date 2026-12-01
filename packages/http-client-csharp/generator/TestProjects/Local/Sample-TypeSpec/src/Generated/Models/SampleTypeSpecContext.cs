@@ -51,6 +51,7 @@ namespace SampleTypeSpec
     [ModelReaderWriterBuildable(typeof(Dog))]
     [ModelReaderWriterBuildable(typeof(DynamicModel))]
     [ModelReaderWriterBuildable(typeof(DynamicUnionPetContainer))]
+    [ModelReaderWriterBuildable(typeof(ExperimentalBag))]
 #pragma warning disable UNION001 // global::SampleTypeSpec.ExperimentalUnionCat is experimental and may change in future versions.
     [ModelReaderWriterBuildable(typeof(ExperimentalUnionCat))]
 #pragma warning restore UNION001 // global::SampleTypeSpec.ExperimentalUnionCat is experimental and may change in future versions.
@@ -70,6 +71,7 @@ namespace SampleTypeSpec
     [ModelReaderWriterBuildable(typeof(NestedMammal))]
     [ModelReaderWriterBuildable(typeof(NullableBag))]
     [ModelReaderWriterBuildable(typeof(NullableDynamicModel))]
+    [ModelReaderWriterBuildable(typeof(NullablePatternBag))]
     [ModelReaderWriterBuildable(typeof(NullableStructBag))]
     [ModelReaderWriterBuildable(typeof(ObliviousBag))]
     [ModelReaderWriterBuildable(typeof(OptionalNullableBase))]
@@ -85,6 +87,7 @@ namespace SampleTypeSpec
     [ModelReaderWriterBuildable(typeof(PatternOnlyBag))]
     [ModelReaderWriterBuildable(typeof(Pet))]
     [ModelReaderWriterBuildable(typeof(PetsUnion))]
+    [ModelReaderWriterBuildable(typeof(PlainPatternBag))]
     [ModelReaderWriterBuildable(typeof(Plant))]
 #pragma warning disable SAMPLE0003 // global::SampleTypeSpec.PreviewDetails is experimental and may change in future versions.
     [ModelReaderWriterBuildable(typeof(PreviewDetails))]

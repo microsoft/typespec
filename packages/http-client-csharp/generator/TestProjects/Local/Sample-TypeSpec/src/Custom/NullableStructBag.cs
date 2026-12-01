@@ -3,6 +3,7 @@
 
 using Microsoft.TypeSpec.Generator.Customizations;
 
+#pragma warning disable VIEW001
 namespace SampleTypeSpec
 {
     public partial class NullableStructBag
@@ -12,3 +13,4 @@ namespace SampleTypeSpec
             ? null : new BagValueView(_additionalBinaryDataProperties);
     }
 }
+#pragma warning restore VIEW001

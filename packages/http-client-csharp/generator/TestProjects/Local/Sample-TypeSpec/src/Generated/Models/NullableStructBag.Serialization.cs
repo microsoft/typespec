@@ -80,7 +80,7 @@ namespace SampleTypeSpec
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
-            foreach (var item in CustomProperties is BagValueView additionalPropertiesView ? (IEnumerable<KeyValuePair<string, BinaryData>>)additionalPropertiesView : _additionalBinaryDataProperties)
+            foreach (var item in CustomProperties is { } additionalPropertiesView ? (IEnumerable<KeyValuePair<string, BinaryData>>)additionalPropertiesView : _additionalBinaryDataProperties)
             {
                 writer.WritePropertyName(item.Key);
 #if NET6_0_OR_GREATER

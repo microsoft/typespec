@@ -1397,6 +1397,39 @@ namespace SampleTypeSpec
             return new PatternOnlyBag(name, additionalProperties);
         }
 
+        /// <summary> The ExperimentalBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ExperimentalBag"/> instance for mocking. </returns>
+        public static ExperimentalBag ExperimentalBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new ExperimentalBag(name, additionalProperties);
+        }
+
+        /// <summary> The PlainPatternBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.PlainPatternBag"/> instance for mocking. </returns>
+        public static PlainPatternBag PlainPatternBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new PlainPatternBag(name, additionalProperties);
+        }
+
+        /// <summary> The NullablePatternBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullablePatternBag"/> instance for mocking. </returns>
+        public static NullablePatternBag NullablePatternBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new NullablePatternBag(name, additionalProperties);
+        }
+
         /// <summary> The ScalarBag. </summary>
         /// <param name="name"></param>
         /// <param name="additionalProperties"></param>

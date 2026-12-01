@@ -80,6 +80,8 @@ namespace SampleTypeSpec
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
+#pragma warning disable MOVE001 // This generated code depends on experimental functionality.
+#pragma warning disable CURRENT001 // This generated code depends on experimental functionality.
             foreach (var item in CustomProperties)
             {
                 writer.WritePropertyName(item.Key);
@@ -92,6 +94,8 @@ namespace SampleTypeSpec
                 }
 #endif
             }
+#pragma warning restore CURRENT001 // This generated code depends on experimental functionality.
+#pragma warning restore MOVE001 // This generated code depends on experimental functionality.
         }
 
         /// <param name="reader"> The JSON reader. </param>

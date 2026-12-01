@@ -4,10 +4,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace SampleTypeSpec
 {
+    [Experimental("VIEW001")]
     public readonly struct BagValueView : IEnumerable<KeyValuePair<string, BinaryData>>
     {
         private readonly IDictionary<string, BinaryData> _values;
