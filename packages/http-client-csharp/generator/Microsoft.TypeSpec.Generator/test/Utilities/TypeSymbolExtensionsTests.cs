@@ -372,9 +372,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
                 Assert.That(typespecType?.IsFrameworkType, Is.True);
                 Assert.That(typespecType?.IsStruct, Is.False);
                 Assert.That(typespecType?.IsEnum, Is.True);
-                //ValueExpression? expr = typespecType?.ToEnum(ValueExpression.Empty);
-                //Assert.That(expr, Is.Not.Null);
-                //Assert.That(expr, Is.TypeOf<InvokeMethodExpression>());
             }
             finally
             {

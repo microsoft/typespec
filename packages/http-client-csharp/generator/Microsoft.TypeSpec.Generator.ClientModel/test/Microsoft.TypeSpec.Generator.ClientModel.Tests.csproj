@@ -21,7 +21,6 @@
 
   <ItemGroup>
     <Compile Remove="**\TestData\**\*.cs" />
-    <Compile Remove="Providers\MrwSerializationTypeDefinitions\TestData\MrwSerializationTypeDefinitionTests\LastContractExternalModelUsesMrwFallback%28External%29.cs\**" />
     <Compile Include="ModelReaderWriterValidation\TestProjects\Sample_TypeSpec\TestData\ExternalModelPropertiesTests\*.cs" />
   </ItemGroup>
 
@@ -30,15 +29,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Remove="Providers\MrwSerializationTypeDefinitions\TestData\MrwSerializationTypeDefinitionTests\LastContractExternalModelUsesMrwFallback%28External%29.cs\**" />
-    <None Remove="Providers\MrwSerializationTypeDefinitions\TestData\MrwSerializationTypeDefinitionTests\LastContractExternalModelUsesMrwFallback%28External%29.cs\**" />
-  </ItemGroup>
   <!-- Reuse the build-resolved analyzer for the in-memory compilation tests. -->
   <Target Name="ReferenceModelReaderWriterSourceGenerator" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolvePackageAssets">
     <ItemGroup>
-      <Reference Include="@(Analyzer-&gt;WithMetadataValue('Filename', 'System.ClientModel.SourceGeneration'))">
+      <Reference Include="@(Analyzer->WithMetadataValue('Filename', 'System.ClientModel.SourceGeneration'))">
         <Private>true</Private>
       </Reference>
     </ItemGroup>
