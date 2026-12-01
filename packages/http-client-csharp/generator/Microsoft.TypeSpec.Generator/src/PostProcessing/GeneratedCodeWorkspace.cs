@@ -46,6 +46,7 @@ namespace Microsoft.TypeSpec.Generator
         private static readonly string[] _sharedFolders = [SharedFolder];
 
         private Project _project;
+        private readonly bool _useBoundedPostReduction = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION") == "true";
         private Dictionary<string, string> PlainFiles { get; }
 
         private GeneratedCodeWorkspace(Project generatedCodeProject)
@@ -155,7 +156,21 @@ namespace Microsoft.TypeSpec.Generator
 
             if (!CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
             {
-                document = await Simplifier.ReduceAsync(document);
+                if (_useBoundedPostReduction && CodeModelGenerator.Instance.Rewriters.Count == 0)
+                {
+                    // Removal may change the tree: bind against this document, not
+                    // the model acquired before rewriting. No general simplifier fallback.
+                    var currentRoot = await document.GetSyntaxRootAsync();
+                    var currentModel = await document.GetSemanticModelAsync();
+                    if (currentRoot != null && currentModel != null)
+                    {
+                        document = document.WithSyntaxRoot(BoundedPostReducer.Reduce(currentRoot, currentModel));
+                    }
+                }
+                else
+                {
+                    document = await Simplifier.ReduceAsync(document);
+                }
             }
 
             // Reformat if any custom rewriters have been applied
