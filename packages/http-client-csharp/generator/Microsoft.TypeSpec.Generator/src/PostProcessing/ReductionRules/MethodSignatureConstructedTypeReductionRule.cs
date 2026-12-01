@@ -36,17 +36,7 @@ internal static class MethodSignatureConstructedTypeReductionRule
     private static void Add(TypeSyntax type, ITypeSymbol declaredType, INamespaceSymbol ownerNamespace,
         SemanticModel model, QualifiedTypeNameReduction names, IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        TypeSyntax? shortened = type switch
-        {
-            // Newly admitted method slots retain illegal ref-like arrays. The existing
-            // field/property array policy is deliberately not changed by this selector.
-            ArrayTypeSyntax array when declaredType is IArrayTypeSymbol
-                { ElementType: INamedTypeSymbol { IsRefLikeType: false } } =>
-                ArrayTypeNameReduction.TryShorten(array, ownerNamespace, model, names),
-            NullableTypeSyntax nullable => NullableTypeNameReduction.TryShorten(nullable, [declaredType], ownerNamespace, model, names),
-            _ => null
-        };
-        if (shortened != null)
+        if (SignatureWrapperTypeNameReduction.TryShorten(type, declaredType, ownerNamespace, model, names) is { } shortened)
         {
             edits.Add(type, shortened);
         }

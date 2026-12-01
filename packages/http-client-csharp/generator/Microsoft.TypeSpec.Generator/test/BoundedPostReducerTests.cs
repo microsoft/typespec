@@ -368,6 +368,30 @@ public class BoundedPostReducerTests
         Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
     }
 
+    [TestCase("namespace Example { public class D {} public class C { public C(global::Example.D[] value) {} } }")]
+    [TestCase("using System; namespace Empty {} namespace Example { public class C { public DateTime Witness; } public delegate global::System.DateTime? Factory(global::System.DateTime? value); }")]
+    public async Task ConstructedConstructorAndDelegateUseCurrentWorkspaceAndMatchRoslyn(string source)
+    {
+        var reference = await Generate(source, false);
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Is.EqualTo(reference));
+        Assert.That(candidate, Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task CustomConstructedConstructorRetainsNativeRoute()
+    {
+        const string source = "namespace Example { public class C { public C(global::Example.C? value) {} } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledConstructedCallableReductionPreservesSource()
+    {
+        const string source = "namespace Example { public class D {} public delegate global::Example.D[] Factory(global::Example.D[] value); }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
     [Test]
     public async Task SameNamespaceMetadataUsesCurrentWorkspaceNamespaceIdentity()
     {

@@ -35,7 +35,9 @@ internal static class BoundedPostReducer
         MethodSignatureConstructedTypeReductionRule.CollectEdits(root, model, names, edits);
         EventTypeReductionRule.CollectEdits(root, model, names, edits);
         ConstructorParameterTypeReductionRule.CollectEdits(root, model, names, edits);
+        ConstructorParameterConstructedTypeReductionRule.CollectEdits(root, model, names, edits);
         DelegateSignatureTypeReductionRule.CollectEdits(root, model, names, edits);
+        DelegateSignatureConstructedTypeReductionRule.CollectEdits(root, model, names, edits);
         BaseTypeReductionRule.CollectEdits(root, model, names, edits);
         TypeConstraintReductionRule.CollectEdits(root, model, names, edits);
         OperatorSignatureTypeReductionRule.CollectEdits(root, model, names, edits);

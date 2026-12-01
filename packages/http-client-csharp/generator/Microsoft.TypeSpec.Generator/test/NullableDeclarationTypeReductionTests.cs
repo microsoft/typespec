@@ -133,8 +133,8 @@ namespace Microsoft.TypeSpec.Generator.Tests
             AssertRewrite(source, source);
         }
 
-        [TestCase("namespace Example { public class D {} public class C { public D Witness; public C(global::Example.D? value) {} } }")]
-        [TestCase("namespace Example { public class D {} public class C { public D Witness; } public delegate global::Example.D? Factory(global::Example.D? value); }")]
+        [TestCase("namespace Example { public class D {} public class D<T> {} public class C { public D Witness; public C(global::Example.D<int>? value) {} } }")]
+        [TestCase("namespace Example { public class D {} public class D<T> {} public class C { public D Witness; } public delegate global::Example.D<int>? Factory(global::Example.D<int>? value); }")]
         [TestCase("namespace Example { public delegate void Handler(); public class C { public Handler Witness; public event global::Example.Handler? Changed; } }")]
         public void OtherNullableSignatureRolesAreRetained(string source) => AssertRewrite(source, source);
 
