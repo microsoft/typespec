@@ -10,7 +10,7 @@ using System.ClientModel.Primitives;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> The DogOperations sub-client. </summary>
     public partial class DogOperations
     {
         private static PipelineMessageClassifier _pipelineMessageClassifier200;
