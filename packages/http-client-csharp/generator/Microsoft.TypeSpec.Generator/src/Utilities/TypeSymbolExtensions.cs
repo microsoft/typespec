@@ -106,21 +106,6 @@ namespace Microsoft.TypeSpec.Generator
                         }
                     }
                 }
-                else if (type?.IsEnum == true)
-                {
-                    CSharpType enumType = new(type);
-                    return new CSharpType(
-                        name: type.Name,
-                        ns: enumType.Namespace,
-                        isValueType: type.IsValueType,
-                        isNullable: enumType.IsNullable,
-                        declaringType: enumType.DeclaringType,
-                        args: enumType.Arguments,
-                        isPublic: enumType.IsPublic,
-                        isStruct: false,
-                        baseType: enumType.BaseType,
-                        underlyingEnumType: Enum.GetUnderlyingType(type));
-                }
             }
 
             if (type is null)
