@@ -1,9 +1,4 @@
-import type {
-  SdkContext,
-  SdkModelType,
-  SdkType,
-  SdkUnionType,
-} from "@azure-tools/typespec-client-generator-core";
+import type { SdkContext, SdkType } from "@azure-tools/typespec-client-generator-core";
 import { UnbrandedSdkEmitterOptions } from "@azure-tools/typespec-client-generator-core";
 import type { JSONSchemaType } from "@typespec/compiler";
 import { createTypeSpecLibrary, paramMessage } from "@typespec/compiler";
@@ -44,11 +39,6 @@ export interface PythonSdkContext extends SdkContext<PythonEmitterOptions> {
   __typesMap: Map<SdkType, Record<string, any>>;
   __simpleTypesMap: Map<string | null, Record<string, any>>;
   __disableGenerationMap: Set<SdkType>;
-  __discriminatedUnionBases: Map<SdkUnionType, SdkModelType>;
-  __discriminatedUnionRoots: Map<SdkUnionType, Record<string, any>>;
-  __extraDiscriminatedUnionModels: Record<string, any>[];
-  __discriminatedUnionConflicts: Set<SdkUnionType>;
-  __discriminatedUnionConversionFailed: boolean;
 }
 
 export const PythonEmitterOptionsSchema: JSONSchemaType<PythonEmitterOptions> = {
@@ -195,12 +185,6 @@ const libDef = {
       messages: {
         default:
           "Python is not installed. Please follow https://www.python.org/ to install Python or set 'use-pyodide' to true.",
-      },
-    },
-    "discriminated-union-model-conflict": {
-      severity: "error",
-      messages: {
-        default: paramMessage`Cannot represent discriminated union '${"unionName"}' as a Python discriminator model: ${"reason"}.`,
       },
     },
     "no-sdk-clients": {
