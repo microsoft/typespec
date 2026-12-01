@@ -180,6 +180,47 @@ def test_union_variant_with_diamond_inheritance_has_unique_constructor_parameter
     assert {prop.client_name for prop in isolated.properties} == {"name", "value", "friend"}
 
 
+def test_union_variant_typeddict_flattens_inherited_discriminator_override(code_model, env):
+    base = {
+        "type": "model",
+        "base": "dpg",
+        "name": "Mammal",
+        "snakeCaseName": "mammal",
+        "usage": 2,
+        "properties": [
+            {"wireName": "kind", "clientName": "kind", "optional": False, "type": {"type": "string"}},
+            {"wireName": "name", "clientName": "name", "optional": False, "type": {"type": "string"}},
+        ],
+    }
+    cat = {
+        "type": "model",
+        "base": "dpg",
+        "name": "Cat",
+        "snakeCaseName": "cat",
+        "usage": 2,
+        "isDiscriminatedUnionVariant": True,
+        "parents": [base],
+        "properties": [
+            {
+                "wireName": "kind",
+                "clientName": "kind",
+                "optional": False,
+                "isDiscriminator": True,
+                "type": {"type": "constant", "value": "cat", "valueType": {"type": "string"}},
+            },
+            {"wireName": "meow", "clientName": "meow", "optional": False, "type": {"type": "boolean"}},
+        ],
+    }
+    parent, variant = (build_type(model, code_model) for model in (base, cat))
+    serializer = TypesSerializer(code_model, env, models=[parent, variant])
+    output = serializer.serialize()
+
+    assert "class Cat(TypedDict, total=False):" in output
+    assert 'kind: Required[Literal["cat"]]' in output
+    assert "name: Required[str]" in output
+    assert "meow: Required[bool]" in output
+
+
 def test_transitive_discriminator_registration_ignores_non_union_models(code_model, env):
     def model(name):
         return build_type(
