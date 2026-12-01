@@ -46,6 +46,11 @@ parameters:
     type: object
     default: {}
 
+  # Timeout in minutes for the jobs in the Test and Regen Test stages. When 0, the Azure Pipelines default (60 minutes) is used.
+  - name: TestTimeoutInMinutes
+    type: number
+    default: 0
+
   # Indicates the build matrix to use for post-build autorest validation
   - name: PublishDependsOnTest
     type: boolean
@@ -224,6 +229,7 @@ stages:
                   EnableCadlRanchReport: ${{ parameters.EnableCadlRanchReport }}
                   PythonVersion: ${{ parameters.PythonVersion }}
                   UseTypeSpecNext: ${{ parameters.UseTypeSpecNext }}
+                  TimeoutInMinutes: ${{ parameters.TestTimeoutInMinutes }}
               - template: /eng/emitters/pipelines/templates/jobs/test-job.yml
                 parameters:
                   AdditionalInitializeSteps: ${{ parameters.AdditionalInitializeSteps }}
@@ -235,6 +241,7 @@ stages:
                   Os: linux
                   PythonVersion: ${{ parameters.PythonVersion }}
                   UseTypeSpecNext: ${{ parameters.UseTypeSpecNext }}
+                  TimeoutInMinutes: ${{ parameters.TestTimeoutInMinutes }}
               - template: /eng/emitters/pipelines/templates/jobs/test-job.yml
                 parameters:
                   AdditionalInitializeSteps: ${{ parameters.AdditionalInitializeSteps }}
@@ -246,6 +253,7 @@ stages:
                   Os: windows
                   PythonVersion: ${{ parameters.PythonVersion }}
                   UseTypeSpecNext: ${{ parameters.UseTypeSpecNext }}
+                  TimeoutInMinutes: ${{ parameters.TestTimeoutInMinutes }}
               - template: /eng/emitters/pipelines/templates/jobs/test-job.yml
                 parameters:
                   AdditionalInitializeSteps: ${{ parameters.AdditionalInitializeSteps }}
@@ -257,6 +265,7 @@ stages:
                   Os: windows
                   PythonVersion: ${{ parameters.PythonVersion }}
                   UseTypeSpecNext: ${{ parameters.UseTypeSpecNext }}
+                  TimeoutInMinutes: ${{ parameters.TestTimeoutInMinutes }}
 
   # Regen Test stage
   # Responsible for running any regen tests needed to validate no manual changes were done.
@@ -282,6 +291,7 @@ stages:
               TestMatrix: ${{ parameters.TestMatrix }}
               PythonVersion: ${{ parameters.PythonVersion }}
               UseTypeSpecNext: ${{ parameters.UseTypeSpecNext }}
+              TimeoutInMinutes: ${{ parameters.TestTimeoutInMinutes }}
           - template: /eng/emitters/pipelines/templates/jobs/test-job.yml
             parameters:
               AdditionalInitializeSteps: ${{ parameters.AdditionalInitializeSteps }}
@@ -292,6 +302,7 @@ stages:
               TestMatrix: ${{ parameters.TestMatrix }}
               PythonVersion: ${{ parameters.PythonVersion }}
               UseTypeSpecNext: ${{ parameters.UseTypeSpecNext }}
+              TimeoutInMinutes: ${{ parameters.TestTimeoutInMinutes }}
 
   # Publish stage
   # Responsible for publishing the packages in `build_artifacts/packages` and producing `emitter-package-lock.json`

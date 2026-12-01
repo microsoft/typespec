@@ -32,6 +32,7 @@ stages:
           file: Microsoft.TypeSpec.Generator.Customization.*.nupkg
           type: nuget
       UnitTestArgs: -UnitTests
+      TestTimeoutInMinutes: 90
       TestMatrix:
         RegenCheck:
           TestArguments: -GenerationChecks

@@ -56,8 +56,15 @@ parameters:
     type: boolean
     default: false
 
+  # Job timeout in minutes. When 0, the Azure Pipelines default (60 minutes) is used.
+  - name: TimeoutInMinutes
+    type: number
+    default: 0
+
 jobs:
   - job: Test_${{ parameters.Os }}_${{ split(parameters.NodeVersion, '.')[0] }}
+    ${{ if ne(parameters.TimeoutInMinutes, 0) }}:
+      timeoutInMinutes: ${{ parameters.TimeoutInMinutes }}
     ${{ if eq(parameters.Os, 'linux') }}:
       pool:
         name: $(LINUXPOOL)
