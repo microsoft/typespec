@@ -19,6 +19,7 @@ import com.microsoft.typespec.http.client.generator.core.extension.model.codemod
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Discriminator;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Language;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Languages;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.NumberSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ObjectSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Property;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Relations;
@@ -39,11 +40,14 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.EnumT
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ImplementationDetails;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.SseModelMetadata;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFile;
+import com.microsoft.typespec.http.client.generator.core.template.ClientUtilitiesTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.EnumTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.ModelTestTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.StreamSerializationModelTemplate;
 import io.clientcore.core.utils.IOExceptionCheckedFunction;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -133,7 +137,6 @@ public class ModelMapperTests {
         Assertions.assertTrue(generated.contains("writeStringField(\"encoded\", Boolean.toString(this.encoded))"),
             generated);
         Assertions.assertTrue(generated.contains("writeBooleanField(\"ordinary\", this.ordinary)"), generated);
-        Assertions.assertTrue(generated.contains("Boolean.parseBoolean(nonNullReader.getString())"), generated);
         Assertions.assertTrue(generated.contains("reader.getBoolean()"), generated);
         Assertions.assertTrue(generated.contains("public boolean isEncoded()"), generated);
 
@@ -154,6 +157,89 @@ public class ModelMapperTests {
             }
             Assertions.assertEquals("{\"encoded\":\"false\",\"ordinary\":false}",
                 output.toString(StandardCharsets.UTF_8));
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void stringEncodedModelPropertiesRejectInvalidValues() throws Exception {
+        ObjectSchema schema = object("EncodedScalars", null);
+        BooleanSchema booleanSchema = new BooleanSchema();
+        booleanSchema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        booleanSchema.setEncode("string");
+        NumberSchema intSchema = new NumberSchema();
+        intSchema.setType(Schema.AllSchemaTypes.INTEGER);
+        intSchema.setPrecision(32);
+        intSchema.setEncode("string");
+        NumberSchema longSchema = new NumberSchema();
+        longSchema.setType(Schema.AllSchemaTypes.INTEGER);
+        longSchema.setPrecision(64);
+        longSchema.setEncode("string");
+
+        schema.getProperties()
+            .addAll(List.of(property("enabled", booleanSchema), property("count", intSchema),
+                property("total", longSchema)));
+        schema.getProperties().forEach(p -> p.setRequired(true));
+        Property nullable = property("nullableEnabled", booleanSchema);
+        nullable.setNullable(true);
+        schema.getProperties().add(nullable);
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        compileModels(model);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            var fromJson = modelClass.getMethod("fromJson", JsonReader.class);
+            Map<String, String> invalidValues
+                = Map.of("{\"enabled\":null}", "Expected a JSON string containing true or false.", "{\"enabled\":true}",
+                    "Expected a JSON string containing true or false.", "{\"enabled\":\"not-boolean\"}",
+                    "Expected the encoded boolean to be true or false.", "{\"nullableEnabled\":\"not-boolean\"}",
+                    "Expected the encoded boolean to be true or false.", "{\"count\":null}",
+                    "Expected a non-null encoded integer.", "{\"total\":null}", "Expected a non-null encoded integer.");
+            for (Map.Entry<String, String> invalid : invalidValues.entrySet()) {
+                try (JsonReader reader = JsonProviders.createReader(invalid.getKey())) {
+                    Throwable cause
+                        = Assertions.assertThrows(InvocationTargetException.class, () -> fromJson.invoke(null, reader))
+                            .getCause();
+                    Assertions.assertInstanceOf(IOException.class, cause);
+                    Assertions.assertEquals(invalid.getValue(), cause.getMessage(), invalid.getKey());
+                }
+            }
+            try (JsonReader reader = JsonProviders.createReader("{\"count\":\"not-integer\"}")) {
+                Throwable cause
+                    = Assertions.assertThrows(InvocationTargetException.class, () -> fromJson.invoke(null, reader))
+                        .getCause();
+                Assertions.assertInstanceOf(NumberFormatException.class, cause);
+            }
+            try (JsonReader reader = JsonProviders.createReader(
+                "{\"enabled\":\"TrUe\",\"count\":\"42\",\"total\":\"2147483648\",\"nullableEnabled\":null}")) {
+                Object decoded = fromJson.invoke(null, reader);
+                Assertions.assertEquals(true, modelClass.getMethod("isEnabled").invoke(decoded));
+                Assertions.assertEquals(42, modelClass.getMethod("getCount").invoke(decoded));
+                Assertions.assertEquals(2147483648L, modelClass.getMethod("getTotal").invoke(decoded));
+                Assertions.assertNull(modelClass.getMethod("isNullableEnabled").invoke(decoded));
+            }
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void boxedEncodedBooleanAloneEmitsReader() throws Exception {
+        ObjectSchema schema = object("BoxedEncodedBoolean", null);
+        BooleanSchema booleanSchema = new BooleanSchema();
+        booleanSchema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        booleanSchema.setEncode("string");
+        Property nullable = property("enabled", booleanSchema);
+        nullable.setNullable(true);
+        schema.getProperties().add(nullable);
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        compileModels(model);
+        try (
+            URLClassLoader loader
+                = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader());
+            JsonReader reader = JsonProviders.createReader("{\"enabled\":\"FaLsE\"}")) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            Object decoded = modelClass.getMethod("fromJson", JsonReader.class).invoke(null, reader);
+            Assertions.assertEquals(false, modelClass.getMethod("isEnabled").invoke(decoded));
         }
     }
 
@@ -723,6 +809,7 @@ public class ModelMapperTests {
     private String compileModels(ClientModel root, EnumType... enums) throws Exception {
         List<String> arguments = new ArrayList<>(
             List.of("-classpath", System.getProperty("java.class.path"), "-d", compilationDirectory.toString()));
+        List<JavaFile> modelFiles = new ArrayList<>();
         for (EnumType enumType : enums) {
             JavaFile file = new JavaFile(enumType.getName() + ".java");
             file.declarePackage(enumType.getPackage());
@@ -736,12 +823,24 @@ public class ModelMapperTests {
             JavaFile file = new JavaFile(model.getName() + ".java");
             file.declarePackage(model.getPackage());
             StreamSerializationModelTemplate.getInstance().write(model, file);
+            modelFiles.add(file);
             String source = file.getContents().toString();
             if (model == root) {
                 rootSource = source;
             }
             Path path = compilationDirectory.resolve(model.getName() + ".java");
             Files.writeString(path, source);
+            arguments.add(path.toString());
+        }
+        Set<ClientUtilitiesTemplate.UtilityMethod> methods = ClientUtilitiesTemplate.getUsedMethods(modelFiles);
+        if (!methods.isEmpty()) {
+            String className = ClientUtilitiesTemplate.getClassName();
+            String qualifiedName = ClientUtilitiesTemplate.getFullClassName();
+            JavaFile file = new JavaFile(className + ".java");
+            file.declarePackage(qualifiedName.substring(0, qualifiedName.lastIndexOf('.')));
+            ClientUtilitiesTemplate.write(methods, file);
+            Path path = compilationDirectory.resolve(className + ".java");
+            Files.writeString(path, file.getContents().toString());
             arguments.add(path.toString());
         }
         ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();

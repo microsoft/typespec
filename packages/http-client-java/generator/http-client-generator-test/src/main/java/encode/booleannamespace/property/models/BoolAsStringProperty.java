@@ -72,7 +72,7 @@ public final class BoolAsStringProperty implements JsonSerializable<BoolAsString
                 reader.nextToken();
 
                 if ("value".equals(fieldName)) {
-                    value = reader.getNullable(nonNullReader -> Boolean.parseBoolean(nonNullReader.getString()));
+                    value = encode.booleannamespace.implementation.ClientUtils.readEncodedBoolean(reader);
                 } else {
                     reader.skipChildren();
                 }

@@ -27,6 +27,7 @@ import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFil
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaIfBlock;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaJavadocComment;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaVisibility;
+import com.microsoft.typespec.http.client.generator.core.template.ClientUtilitiesTemplate.UtilityMethod;
 import com.microsoft.typespec.http.client.generator.core.template.util.LroOperationIdModelHelper;
 import com.microsoft.typespec.http.client.generator.core.util.ClientModelUtil;
 import io.clientcore.core.utils.CoreUtils;
@@ -1817,6 +1818,17 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
         }
 
         private static String getSimpleJsonDeserialization(IType wireType, String readerName) {
+            if (wireType == PrimitiveType.BOOLEAN_AS_STRING || wireType == ClassType.BOOLEAN_AS_STRING) {
+                String readBoolean = ClientUtilitiesTemplate.qualifiedReference(UtilityMethod.READ_ENCODED_BOOLEAN);
+                return wireType == PrimitiveType.BOOLEAN_AS_STRING
+                    ? readBoolean + "(" + readerName + ")"
+                    : readerName + ".getNullable(nonNullReader -> " + readBoolean + "(nonNullReader))";
+            }
+            if (wireType == PrimitiveType.INT_AS_STRING || wireType == PrimitiveType.LONG_AS_STRING) {
+                String parser = wireType == PrimitiveType.INT_AS_STRING ? "Integer.parseInt" : "Long.parseLong";
+                return parser + "(" + ClientUtilitiesTemplate.qualifiedReference(UtilityMethod.READ_ENCODED_INTEGER)
+                    + "(" + readerName + "))";
+            }
             return (wireType instanceof ClassType && ((ClassType) wireType).isSwaggerType())
                 ? wireType + ".fromJson(" + readerName + ")"
                 : wireType.jsonDeserializationMethod(readerName);
