@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS readded
+// cspell:ignore DBOSIP IPDBOS IPAND IPOR IPNOT IPNOR readded
 
 using System;
 using System.Collections.Generic;
