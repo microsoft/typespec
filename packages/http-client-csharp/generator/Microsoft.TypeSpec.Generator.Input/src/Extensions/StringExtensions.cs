@@ -44,7 +44,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                     wordEnd++;
                 }
 
-                if (uppercaseLength >= 2 && wordEnd == word.Length &&
+                if (uppercaseLength >= 1 && wordEnd == word.Length &&
                     Array.IndexOf(_preservedUppercaseWords, word) < 0)
                 {
                     result.Append(word[0]);

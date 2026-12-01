@@ -17,6 +17,8 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
         [TestCase("UTF16LE", "Utf16le")]
         [TestCase("UTF16BE", "Utf16be")]
         [TestCase("UTF16LE32BE", "Utf16le32be")]
+        [TestCase("S3API", "S3api")]
+        [TestCase("M3U8", "M3u8")]
         [TestCase("UTF16Le", "UTF16Le")]
         [TestCase("VM2", "Vm2")]
         [TestCase("IPV4", "IPV4")]

@@ -1399,6 +1399,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("CallbackURL", false),
                 ("CALLBACKURL", false),
                 ("CALLBACK_URL", false),
+                ("S3API", false),
+                ("M3U8", false),
                 ("AND", true),
             };
             var values = new List<InputEnumTypeValue>();
@@ -1414,7 +1416,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 {
                     "And", "Or", "NotFound", "FooOR", "ORfoo", "FooOr", "OrFoo", "ORFoo", "FooHTTP", "HTTPStatus",
                     "Http2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "UTF16Le", "Vm2", "Io2", "IPV4", "IPV6", "HTTP2foo", "HTTP2", "IOStream", "CallbackURL",
-                    "Callbackurl", "CallbackUri", "AND"
+                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "AND"
                 },
                 provider.Properties.Select(p => p.Name).ToArray());
             var content = new TypeProviderWriter(provider).Write().Content;

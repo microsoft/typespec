@@ -37,6 +37,8 @@ namespace Sample.Models
         private const string CallbackURLValue = "CallbackURL";
         private const string CallbackurlValue = "CALLBACKURL";
         private const string CallbackUriValue = "CALLBACK_URL";
+        private const string S3apiValue = "S3API";
+        private const string M3u8Value = "M3U8";
         private const string ANDValue = "AND";
 
         public MockInputEnum(string value)
@@ -97,6 +99,10 @@ namespace Sample.Models
         public static global::Sample.Models.MockInputEnum Callbackurl { get; } = new global::Sample.Models.MockInputEnum(CallbackurlValue);
 
         public static global::Sample.Models.MockInputEnum CallbackUri { get; } = new global::Sample.Models.MockInputEnum(CallbackUriValue);
+
+        public static global::Sample.Models.MockInputEnum S3api { get; } = new global::Sample.Models.MockInputEnum(S3apiValue);
+
+        public static global::Sample.Models.MockInputEnum M3u8 { get; } = new global::Sample.Models.MockInputEnum(M3u8Value);
 
         public static global::Sample.Models.MockInputEnum AND { get; } = new global::Sample.Models.MockInputEnum(ANDValue);
 
