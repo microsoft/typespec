@@ -1,21 +1,20 @@
 package streaming.jsonl.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
-import io.clientcore.core.annotations.ServiceInterface;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.annotations.BodyParam;
-import io.clientcore.core.http.annotations.HeaderParam;
-import io.clientcore.core.http.annotations.HostParam;
-import io.clientcore.core.http.annotations.HttpRequestInformation;
-import io.clientcore.core.http.annotations.UnexpectedResponseExceptionDetail;
+import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
+import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
 import io.clientcore.core.http.models.RequestContext;
 import io.clientcore.core.http.models.Response;
 import io.clientcore.core.http.pipeline.HttpPipeline;
 import io.clientcore.core.instrumentation.Instrumentation;
+import io.clientcore.core.instrumentation.logging.ClientLogger;
 import io.clientcore.core.models.binarydata.BinaryData;
-import java.lang.reflect.InvocationTargetException;
+import io.clientcore.core.serialization.json.JsonSerializer;
+import io.clientcore.core.serialization.xml.XmlSerializer;
+import io.clientcore.core.utils.GeneratedCodeUtils;
 
 /**
  * An instance of this class provides access to all the operations defined in Basics.
@@ -48,39 +47,78 @@ public final class BasicsImpl {
     }
 
     /**
-     * The interface defining all the services for JsonlClientBasics to be used by the proxy service to perform REST
-     * calls.
+     * The HTTP operations for JsonlClientBasics.
      */
-    @ServiceInterface(name = "JsonlClientBasics", host = "{endpoint}")
     public interface BasicsService {
         static BasicsService getNewInstance(HttpPipeline pipeline) {
-            try {
-                Class<?> clazz = Class.forName("streaming.jsonl.implementation.BasicsServiceImpl");
-                return (BasicsService) clazz.getMethod("getNewInstance", HttpPipeline.class).invoke(null, pipeline);
-            } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException
-                | InvocationTargetException e) {
-                throw new RuntimeException(e);
-            }
-
+            return new BasicsServiceImpl(pipeline);
         }
 
-        @HttpRequestInformation(
-            method = HttpMethod.POST,
-            path = "/streaming/jsonl/basic/send",
-            expectedStatusCodes = { 204 })
-        @UnexpectedResponseExceptionDetail
-        Response<Void> send(@HostParam("endpoint") String endpoint, @HeaderParam("content-type") String contentType,
-            @BodyParam("application/jsonl") BinaryData body, @HeaderParam("Content-Length") long contentLength,
+        Response<Void> send(String endpoint, String contentType, BinaryData body, long contentLength,
             RequestContext requestContext);
 
-        @HttpRequestInformation(
-            method = HttpMethod.GET,
-            path = "/streaming/jsonl/basic/receive",
-            expectedStatusCodes = { 200 })
-        @UnexpectedResponseExceptionDetail
-        Response<BinaryData> receive(@HostParam("endpoint") String endpoint, @HeaderParam("Accept") String accept,
-            RequestContext requestContext);
+        Response<BinaryData> receive(String endpoint, String accept, RequestContext requestContext);
     }
+
+    private static final class BasicsServiceImpl implements BasicsService {
+        private static final ClientLogger HTTP_LOG = new ClientLogger(BasicsService.class);
+
+        private final HttpPipeline httpPipeline;
+
+        private final JsonSerializer jsonSerializer = JsonSerializer.getInstance();
+
+        private final XmlSerializer xmlSerializer = XmlSerializer.getInstance();
+
+        private BasicsServiceImpl(HttpPipeline httpPipeline) {
+            this.httpPipeline = httpPipeline;
+        }
+
+        @Override
+        public Response<Void> send(String endpoint, String contentType, BinaryData body, long contentLength,
+            RequestContext requestContext) {
+            HttpRequest httpRequest
+                = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/streaming/jsonl/basic/send");
+            httpRequest.getHeaders().add(HttpHeaderName.fromString("Content-Length"), String.valueOf(contentLength));
+            if (body != null) {
+                httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
+                if (body.getLength() != null) {
+                    httpRequest.setBody(body);
+                }
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
+                int responseCode = networkResponse.getStatusCode();
+                boolean expectedResponse = responseCode == 204;
+                if (!expectedResponse) {
+                    GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                        this.xmlSerializer, null, null, HTTP_LOG);
+                }
+                return new Response<>(networkResponse.getRequest(), responseCode, networkResponse.getHeaders(), null);
+            }
+        }
+
+        @Override
+        public Response<BinaryData> receive(String endpoint, String accept, RequestContext requestContext) {
+            HttpRequest httpRequest
+                = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/streaming/jsonl/basic/receive");
+            if (accept != null) {
+                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest);
+            int responseCode = networkResponse.getStatusCode();
+            boolean expectedResponse = responseCode == 200;
+            if (!expectedResponse) {
+                GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                    this.xmlSerializer, null, null, HTTP_LOG);
+            }
+            return networkResponse;
+        }
+    }
+
+    private static final String APPLICATION_JSONL = "application/jsonl";
 
     /**
      * The send operation.
@@ -97,8 +135,7 @@ public final class BasicsImpl {
     public Response<Void> sendWithResponse(BinaryData body, long contentLength, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Jsonl.Basic.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/jsonl";
-                return service.send(this.client.getEndpoint(), contentType, body, contentLength, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSONL, body, contentLength, updatedContext);
             });
     }
 
@@ -115,8 +152,7 @@ public final class BasicsImpl {
     public Response<BinaryData> receiveWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Jsonl.Basic.receive", requestContext,
             updatedContext -> {
-                final String accept = "application/jsonl";
-                return service.receive(this.client.getEndpoint(), accept, updatedContext);
+                return service.receive(this.client.getEndpoint(), APPLICATION_JSONL, updatedContext);
             });
     }
 }

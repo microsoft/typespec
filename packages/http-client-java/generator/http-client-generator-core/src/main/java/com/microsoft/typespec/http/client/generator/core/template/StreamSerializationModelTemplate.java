@@ -27,6 +27,7 @@ import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFil
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaIfBlock;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaJavadocComment;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaVisibility;
+import com.microsoft.typespec.http.client.generator.core.template.util.LroOperationIdModelHelper;
 import com.microsoft.typespec.http.client.generator.core.util.ClientModelUtil;
 import io.clientcore.core.utils.CoreUtils;
 import java.io.IOException;
@@ -286,6 +287,20 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
         return propertiesManager.getSettings().isShareJsonSerializableCode()
             && !propertiesManager.hasConstructorArguments()
             && propertiesManager.getModel().isAllPolymorphicModelsInSamePackage();
+    }
+
+    private static boolean canUseReadObjectHelper(ClientModelPropertiesManager properties) {
+        ClientModel model = properties.getModel();
+        return properties.getSettings().isAzureV1()
+            && model.getParentModelName() == null
+            && model.getDerivedModels().isEmpty()
+            && !model.getNeedsFlatten()
+            && !model.isPolymorphic()
+            && !model.isStronglyTypedHeader()
+            && !ClientModelUtil.isJsonMergePatchModel(model, properties.getSettings())
+            && !properties.hasConstructorArguments()
+            && !properties.hasRequiredProperties()
+            && properties.getJsonFlattenedPropertiesTree().getChildrenNodes().isEmpty();
     }
 
     /**
@@ -833,13 +848,12 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
          * @param fromSuperType Whether the property is defined by a super type of the model.
          * @return The property getter statement.
          */
-        private static String getPropertyGetterStatement(ClientModelProperty property, boolean fromSuperType) {
+        private String getPropertyGetterStatement(ClientModelProperty property, boolean fromSuperType) {
             IType clientType = property.getClientType();
             IType wireType = property.getWireType();
             if (fromSuperType) {
-                return (clientType != wireType)
-                    ? wireType.convertFromClientType(property.getGetterName() + "()")
-                    : property.getGetterName() + "()";
+                String getter = LroOperationIdModelHelper.getSerializationGetterName(model, property);
+                return (clientType != wireType) ? wireType.convertFromClientType(getter + "()") : getter + "()";
             } else {
                 return "this." + property.getName();
             }
@@ -1311,8 +1325,25 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
 
             addGeneratedAnnotation.accept(classBlock);
             classBlock.staticMethod(visibility,
-                modelName + " " + methodName + "(JsonReader jsonReader) throws IOException",
-                methodBlock -> readJsonObjectMethodBody(methodBlock, deserializationBlock));
+                modelName + " " + methodName + "(JsonReader jsonReader) throws IOException", methodBlock -> {
+                    if (canUseReadObjectHelper(propertiesManager)) {
+                        methodBlock.line("return %s.readObject(jsonReader, %s::new, (%s, %s, reader) -> {",
+                            ClientUtilitiesTemplate.getFullClassName(), modelName,
+                            propertiesManager.getDeserializedModelName(),
+                            propertiesManager.getJsonReaderFieldNameVariableName());
+                        methodBlock.indent(() -> {
+                            AtomicReference<JavaIfBlock> ifBlockReference = new AtomicReference<>();
+                            BiConsumer<ClientModelProperty, Boolean> consumer
+                                = (property, fromSuper) -> handleJsonPropertyDeserialization(property, methodBlock,
+                                    ifBlockReference, fromSuper, false);
+                            generateThisFromJson(ifBlockReference, consumer, methodBlock, false, false);
+                            generateUnknownFieldLogic(methodBlock, ifBlockReference.get());
+                        });
+                        methodBlock.line("});");
+                    } else {
+                        readJsonObjectMethodBody(methodBlock, deserializationBlock);
+                    }
+                });
 
             if (superTypeReading && useFromJsonShared && model.isPolymorphicParent()) {
                 // Add a package-private 'fromJsonShared' method that can handle deserializing properties defined in the
@@ -1365,9 +1396,9 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
                     // with
                     // their XML value.
                     propertiesManager
-                        .forEachSuperXmlElement(element -> initializeLocalVariable(methodBlock, element, true));
+                        .forEachSuperXmlElement(element -> initializeLocalVariable(methodBlock, element, true, true));
                     propertiesManager
-                        .forEachXmlElement(element -> initializeLocalVariable(methodBlock, element, false));
+                        .forEachXmlElement(element -> initializeLocalVariable(methodBlock, element, false, true));
                 } else {
                     propertiesManager.forEachSuperRequiredProperty(property -> {
                         if (property.isConstant()) {
@@ -1400,6 +1431,11 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
         }
 
         private void initializeLocalVariable(JavaBlock methodBlock, ClientModelProperty property, boolean fromSuper) {
+            initializeLocalVariable(methodBlock, property, fromSuper, false);
+        }
+
+        private void initializeLocalVariable(JavaBlock methodBlock, ClientModelProperty property, boolean fromSuper,
+            boolean isXml) {
             if (includePropertyInConstructor(property, settings) && !settings.isDisableRequiredJsonAnnotation()) {
                 // Required properties need an additional boolean variable to indicate they've been found.
                 methodBlock.line("boolean " + property.getName() + "Found = false;");
@@ -1413,6 +1449,11 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
             IType type = getDeserializationType(property, fromSuper);
             String defaultValue
                 = property.isPolymorphicDiscriminator() ? property.getDefaultValue() : type.defaultValueExpression();
+            // Constructor-based XML deserialization appends unwrapped elements to locals, not initialized fields.
+            // Optional lists have no lazy null check, and should remain empty when no matching elements occur.
+            if (isXml && !property.isRequired() && !property.isXmlWrapper() && type instanceof IterableType) {
+                defaultValue = "new ArrayList<>()";
+            }
             methodBlock.line(type + " " + property.getName() + " = " + defaultValue + ";");
         }
 
@@ -1786,15 +1827,18 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
             String fieldNameVariableName = propertiesManager.getJsonReaderFieldNameVariableName();
             Consumer<JavaBlock> unknownFieldConsumer = javaBlock -> {
                 if (additionalProperties != null) {
-                    javaBlock.ifBlock(additionalProperties.getName() + " == null",
-                        ifAction -> ifAction.line(additionalProperties.getName() + " = new LinkedHashMap<>();"));
+                    String additionalPropertiesReference = canUseReadObjectHelper(propertiesManager)
+                        ? propertiesManager.getDeserializedModelName() + "." + additionalProperties.getName()
+                        : additionalProperties.getName();
+                    javaBlock.ifBlock(additionalPropertiesReference + " == null",
+                        ifAction -> ifAction.line(additionalPropertiesReference + " = new LinkedHashMap<>();"));
                     javaBlock.line();
 
                     // Assumption, additional properties is a Map of String-Object
                     IType valueType = ((MapType) additionalProperties.getWireType()).getValueType();
                     if (valueType == ClassType.OBJECT) {
                         // String fieldName should be a local variable accessible in this spot of code.
-                        javaBlock.line(additionalProperties.getName() + ".put(" + fieldNameVariableName
+                        javaBlock.line(additionalPropertiesReference + ".put(" + fieldNameVariableName
                             + ", reader.readUntyped());");
                     } else if (valueType instanceof IterableType) {
                         // The case that element is a List
@@ -1804,10 +1848,10 @@ public class StreamSerializationModelTemplate extends ModelTemplate {
                             ((IterableType) valueType).getElementType(), ((IterableType) valueType).getElementType(),
                             0);
                         javaBlock.line(
-                            additionalProperties.getName() + ".put(" + fieldNameVariableName + ", " + varName + ");");
+                            additionalPropertiesReference + ".put(" + fieldNameVariableName + ", " + varName + ");");
                     } else {
                         // Another assumption, the additional properties value type is simple.
-                        javaBlock.line(additionalProperties.getName() + ".put(" + fieldNameVariableName + ", "
+                        javaBlock.line(additionalPropertiesReference + ".put(" + fieldNameVariableName + ", "
                             + getSimpleJsonDeserialization(valueType, "reader") + ");");
                     }
                 } else {

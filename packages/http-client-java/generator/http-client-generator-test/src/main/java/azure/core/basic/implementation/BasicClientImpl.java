@@ -4,6 +4,8 @@
 
 package azure.core.basic.implementation;
 
+import static azure.core.basic.implementation.ClientUtils.createPagedResponse;
+
 import azure.core.basic.BasicServiceVersion;
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.Delete;
@@ -32,7 +34,6 @@ import com.azure.core.http.policy.UserAgentPolicy;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -323,6 +324,10 @@ public final class BasicClientImpl {
             Context context);
     }
 
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Adds a user or updates a user's fields.
      * 
@@ -377,10 +382,9 @@ public final class BasicClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createOrUpdateWithResponseInternalAsync(int id, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.createOrUpdate(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), id, contentType, accept, resource, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.createOrUpdate(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                id, APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, resource, requestOptions, context));
     }
 
     /**
@@ -437,10 +441,8 @@ public final class BasicClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createOrUpdateWithResponseInternal(int id, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.createOrUpdateSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, contentType,
-            accept, resource, requestOptions, Context.NONE);
+        return service.createOrUpdateSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id,
+            APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, resource, requestOptions, Context.NONE);
     }
 
     /**
@@ -497,10 +499,9 @@ public final class BasicClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createOrReplaceWithResponseInternalAsync(int id, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.createOrReplace(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), id, contentType, accept, resource, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.createOrReplace(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                id, APPLICATION_JSON, APPLICATION_JSON, resource, requestOptions, context));
     }
 
     /**
@@ -557,10 +558,8 @@ public final class BasicClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createOrReplaceWithResponseInternal(int id, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createOrReplaceSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, contentType,
-            accept, resource, requestOptions, Context.NONE);
+        return service.createOrReplaceSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id,
+            APPLICATION_JSON, APPLICATION_JSON, resource, requestOptions, Context.NONE);
     }
 
     /**
@@ -598,9 +597,8 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseInternalAsync(int id, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.get(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            id, accept, requestOptions, context));
+            id, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -638,9 +636,8 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponseInternal(int id, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, accept, requestOptions,
-            Context.NONE);
+        return service.getSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, APPLICATION_JSON,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -691,12 +688,11 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.list(this.getEndpoint(), this.getServiceVersion().getVersion(), accept,
-                requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null));
+            .withContext(context -> service.list(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "value"),
+                getNextLink(res.getValue(), "nextLink"), null));
     }
 
     /**
@@ -822,11 +818,10 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res = service.listSync(this.getEndpoint(), this.getServiceVersion().getVersion(), accept,
-            requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null);
+        Response<BinaryData> res = service.listSync(this.getEndpoint(), this.getServiceVersion().getVersion(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"),
+            null);
     }
 
     /**
@@ -977,9 +972,8 @@ public final class BasicClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> exportWithResponseInternalAsync(int id, String format,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.export(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            id, format, accept, requestOptions, context));
+            id, format, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -1016,9 +1010,8 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> exportWithResponseInternal(int id, String format, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.exportSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, format, accept,
-            requestOptions, Context.NONE);
+        return service.exportSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, format,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -1059,9 +1052,8 @@ public final class BasicClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> exportAllUsersWithResponseInternalAsync(String format,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.exportAllUsers(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), format, accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), format, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -1101,9 +1093,8 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> exportAllUsersWithResponseInternal(String format, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.exportAllUsersSync(this.getEndpoint(), this.getServiceVersion().getVersion(), format, accept,
-            requestOptions, Context.NONE);
+        return service.exportAllUsersSync(this.getEndpoint(), this.getServiceVersion().getVersion(), format,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -1139,11 +1130,11 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listNextSinglePageAsync(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.listNext(nextLink, this.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null));
+            .withContext(
+                context -> service.listNext(nextLink, this.getEndpoint(), APPLICATION_JSON, requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "value"),
+                getNextLink(res.getValue(), "nextLink"), null));
     }
 
     /**
@@ -1179,11 +1170,10 @@ public final class BasicClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/json";
         Response<BinaryData> res
-            = service.listNextSync(nextLink, this.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"), null);
+            = service.listNextSync(nextLink, this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "value"), getNextLink(res.getValue(), "nextLink"),
+            null);
     }
 
     private List<BinaryData> getValues(BinaryData binaryData, String... path) {
