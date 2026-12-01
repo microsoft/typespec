@@ -3,6 +3,7 @@
 
 package com.microsoft.typespec.http.client.generator.core.mapper;
 
+import com.azure.core.http.HttpHeaders;
 import com.azure.json.JsonProviders;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
@@ -157,6 +158,38 @@ public class ModelMapperTests {
             }
             Assertions.assertEquals("{\"encoded\":\"false\",\"ordinary\":false}",
                 output.toString(StandardCharsets.UTF_8));
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void stringEncodedResponseHeadersUseBooleanParsing() throws Exception {
+        ObjectSchema schema = object("EncodedBooleanHeaders", null);
+        schema.setStronglyTypedHeader(true);
+        BooleanSchema encodedBoolean = new BooleanSchema();
+        encodedBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        encodedBoolean.setEncode("string");
+        Property required = property("requiredFlag", encodedBoolean);
+        required.setSerializedName("x-required-flag");
+        required.setRequired(true);
+        Property optional = property("optionalFlag", encodedBoolean);
+        optional.setSerializedName("x-optional-flag");
+        schema.getProperties().addAll(List.of(required, optional));
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        String source = compileModels(model);
+        Assertions.assertFalse(source.contains("JacksonAdapter.createDefaultSerializerAdapter()"), source);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            var constructor = modelClass.getConstructor(HttpHeaders.class);
+            HttpHeaders headers = new HttpHeaders().set("x-required-flag", "TrUe");
+            Object decoded = constructor.newInstance(headers);
+            Assertions.assertEquals(true, modelClass.getMethod("isRequiredFlag").invoke(decoded));
+            Assertions.assertNull(modelClass.getMethod("isOptionalFlag").invoke(decoded));
+
+            headers.set("x-optional-flag", "FaLsE");
+            decoded = constructor.newInstance(headers);
+            Assertions.assertEquals(false, modelClass.getMethod("isOptionalFlag").invoke(decoded));
         }
     }
 
