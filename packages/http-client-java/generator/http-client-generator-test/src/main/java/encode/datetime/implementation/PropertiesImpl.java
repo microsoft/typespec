@@ -159,6 +159,8 @@ public final class PropertiesImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The defaultMethod operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -191,10 +193,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> defaultMethodWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.defaultMethod(this.client.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.defaultMethod(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -229,10 +229,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> defaultMethodWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.defaultMethodSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.defaultMethodSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -267,10 +265,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> rfc3339WithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.rfc3339(this.client.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.rfc3339(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -305,9 +301,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> rfc3339WithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.rfc3339Sync(this.client.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.rfc3339Sync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -342,10 +337,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> rfc7231WithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.rfc7231(this.client.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.rfc7231(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -380,9 +373,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> rfc7231WithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.rfc7231Sync(this.client.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.rfc7231Sync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -417,10 +409,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> unixTimestampWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.unixTimestamp(this.client.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.unixTimestamp(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -455,10 +445,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> unixTimestampWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.unixTimestampSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.unixTimestampSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -498,10 +486,8 @@ public final class PropertiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> unixTimestampArrayWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.unixTimestampArray(this.client.getEndpoint(), contentType,
-            accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.unixTimestampArray(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -540,9 +526,7 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> unixTimestampArrayWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.unixTimestampArraySync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.unixTimestampArraySync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 }

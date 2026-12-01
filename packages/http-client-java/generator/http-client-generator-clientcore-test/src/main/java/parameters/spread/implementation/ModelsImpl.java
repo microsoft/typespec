@@ -219,6 +219,8 @@ public final class ModelsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The spreadAsRequestBody operation.
      * 
@@ -233,9 +235,8 @@ public final class ModelsImpl {
     public Response<Void> spreadAsRequestBodyWithResponse(String name, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Model.spreadAsRequestBody",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 BodyParameter bodyParameter = new BodyParameter(name);
-                return service.spreadAsRequestBody(this.client.getEndpoint(), contentType, bodyParameter,
+                return service.spreadAsRequestBody(this.client.getEndpoint(), APPLICATION_JSON, bodyParameter,
                     updatedContext);
             });
     }
@@ -255,8 +256,7 @@ public final class ModelsImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Model.spreadCompositeRequestOnlyWithBody",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.spreadCompositeRequestOnlyWithBody(this.client.getEndpoint(), contentType, body,
+                return service.spreadCompositeRequestOnlyWithBody(this.client.getEndpoint(), APPLICATION_JSON, body,
                     updatedContext);
             });
     }
@@ -299,9 +299,8 @@ public final class ModelsImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Model.spreadCompositeRequest",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.spreadCompositeRequest(this.client.getEndpoint(), name, testHeader, contentType, body,
-                    updatedContext);
+                return service.spreadCompositeRequest(this.client.getEndpoint(), name, testHeader, APPLICATION_JSON,
+                    body, updatedContext);
             });
     }
 
@@ -322,10 +321,9 @@ public final class ModelsImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Model.spreadCompositeRequestMix",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 SpreadCompositeRequestMixRequest spreadCompositeRequestMixRequest
                     = new SpreadCompositeRequestMixRequest(prop);
-                return service.spreadCompositeRequestMix(this.client.getEndpoint(), name, testHeader, contentType,
+                return service.spreadCompositeRequestMix(this.client.getEndpoint(), name, testHeader, APPLICATION_JSON,
                     spreadCompositeRequestMixRequest, updatedContext);
             });
     }

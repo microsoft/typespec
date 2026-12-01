@@ -140,6 +140,8 @@ public final class ModelWithRenamedWrappedModelArrayValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -153,8 +155,7 @@ public final class ModelWithRenamedWrappedModelArrayValuesImpl {
     public Response<ModelWithRenamedWrappedModelArray> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithRenamedWrappedModelArrayValue.get",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 
@@ -172,8 +173,7 @@ public final class ModelWithRenamedWrappedModelArrayValuesImpl {
     public Response<Void> putWithResponse(ModelWithRenamedWrappedModelArray input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithRenamedWrappedModelArrayValue.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/xml";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_XML, input, updatedContext);
             });
     }
 }

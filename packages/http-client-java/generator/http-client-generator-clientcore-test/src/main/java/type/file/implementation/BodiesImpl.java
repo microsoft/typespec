@@ -279,6 +279,14 @@ public final class BodiesImpl {
         }
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String IMAGE_PNG_IMAGE_JPEG = "image/png, image/jpeg";
+
+    private static final String ASTERISK = "*/*";
+
     /**
      * The uploadFileSpecificContentType operation.
      * 
@@ -295,9 +303,8 @@ public final class BodiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.File.Body.uploadFileSpecificContentType",
             requestContext, updatedContext -> {
-                final String contentType = "image/png";
-                return service.uploadFileSpecificContentType(this.client.getEndpoint(), contentType, file,
-                    contentLength, updatedContext);
+                return service.uploadFileSpecificContentType(this.client.getEndpoint(), IMAGE_PNG, file, contentLength,
+                    updatedContext);
             });
     }
 
@@ -317,9 +324,8 @@ public final class BodiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.File.Body.uploadFileJsonContentType", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.uploadFileJsonContentType(this.client.getEndpoint(), contentType, file, contentLength,
-                    updatedContext);
+                return service.uploadFileJsonContentType(this.client.getEndpoint(), APPLICATION_JSON, file,
+                    contentLength, updatedContext);
             });
     }
 
@@ -336,8 +342,7 @@ public final class BodiesImpl {
     public Response<BinaryData> downloadFileJsonContentTypeWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.File.Body.downloadFileJsonContentType", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.downloadFileJsonContentType(this.client.getEndpoint(), accept, updatedContext);
+                return service.downloadFileJsonContentType(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -354,8 +359,7 @@ public final class BodiesImpl {
     public Response<BinaryData> downloadFileSpecificContentTypeWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.File.Body.downloadFileSpecificContentType",
             requestContext, updatedContext -> {
-                final String accept = "image/png";
-                return service.downloadFileSpecificContentType(this.client.getEndpoint(), accept, updatedContext);
+                return service.downloadFileSpecificContentType(this.client.getEndpoint(), IMAGE_PNG, updatedContext);
             });
     }
 
@@ -395,8 +399,8 @@ public final class BodiesImpl {
     public Response<BinaryData> downloadFileMultipleContentTypesWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.File.Body.downloadFileMultipleContentTypes",
             requestContext, updatedContext -> {
-                final String accept = "image/png, image/jpeg";
-                return service.downloadFileMultipleContentTypes(this.client.getEndpoint(), accept, updatedContext);
+                return service.downloadFileMultipleContentTypes(this.client.getEndpoint(), IMAGE_PNG_IMAGE_JPEG,
+                    updatedContext);
             });
     }
 
@@ -435,8 +439,7 @@ public final class BodiesImpl {
     public Response<BinaryData> downloadFileDefaultContentTypeWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.File.Body.downloadFileDefaultContentType",
             requestContext, updatedContext -> {
-                final String accept = "*/*";
-                return service.downloadFileDefaultContentType(this.client.getEndpoint(), accept, updatedContext);
+                return service.downloadFileDefaultContentType(this.client.getEndpoint(), ASTERISK, updatedContext);
             });
     }
 }

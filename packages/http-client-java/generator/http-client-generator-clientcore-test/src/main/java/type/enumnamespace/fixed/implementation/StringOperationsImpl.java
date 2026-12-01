@@ -165,6 +165,8 @@ public final class StringOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * getKnownValue.
      * 
@@ -178,8 +180,7 @@ public final class StringOperationsImpl {
     public Response<DaysOfWeekEnum> getKnownValueWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Fixed.String.getKnownValue", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getKnownValue(this.client.getEndpoint(), accept, updatedContext);
+                return service.getKnownValue(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -197,8 +198,7 @@ public final class StringOperationsImpl {
     public Response<Void> putKnownValueWithResponse(DaysOfWeekEnum body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Fixed.String.putKnownValue", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putKnownValue(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putKnownValue(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -216,8 +216,7 @@ public final class StringOperationsImpl {
     public Response<Void> putUnknownValueWithResponse(DaysOfWeekEnum body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Fixed.String.putUnknownValue", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putUnknownValue(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putUnknownValue(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

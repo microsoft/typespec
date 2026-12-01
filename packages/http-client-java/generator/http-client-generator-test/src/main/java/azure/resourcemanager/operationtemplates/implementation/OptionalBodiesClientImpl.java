@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.operationtemplates.implementation;
 
+import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.OptionalBodiesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ActionResultInner;
 import azure.resourcemanager.operationtemplates.fluent.models.ChangeAllowanceResultInner;
@@ -29,7 +31,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -139,6 +140,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a Widget.
      * 
@@ -152,11 +155,10 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<WidgetInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String widgetName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -179,9 +181,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<WidgetInner> getByResourceGroupWithResponse(String resourceGroupName, String widgetName,
         Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -205,11 +206,10 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<WidgetInner>> patchWithResponseAsync(String resourceGroupName, String widgetName,
         WidgetInner properties) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.patch(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, properties, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.patch(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, properties, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -234,9 +234,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<WidgetInner> patchWithResponse(String resourceGroupName, String widgetName, WidgetInner properties,
         Context context) {
-        final String accept = "application/json";
         return service.patchSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, properties, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, properties, context);
     }
 
     @Override
@@ -260,11 +259,10 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ActionResultInner>> postWithResponseAsync(String resourceGroupName, String widgetName,
         ActionRequest body) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.post(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.post(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, body, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -288,9 +286,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ActionResultInner> postWithResponse(String resourceGroupName, String widgetName, ActionRequest body,
         Context context) {
-        final String accept = "application/json";
         return service.postSync(this.client.getEndpoint(), this.client.getApiVersion(), this.client.getSubscriptionId(),
-            resourceGroupName, widgetName, accept, body, context);
+            resourceGroupName, widgetName, APPLICATION_JSON, body, context);
     }
 
     @Override
@@ -311,11 +308,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ChangeAllowanceResultInner>> providerPostWithResponseAsync(ChangeAllowanceRequest body) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.providerPost(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.providerPost(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), APPLICATION_JSON, body, context), () -> this.client.getContext());
     }
 
     /**
@@ -334,9 +328,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ChangeAllowanceResultInner> providerPostWithResponse(ChangeAllowanceRequest body, Context context) {
-        final String accept = "application/json";
         return service.providerPostSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), accept, body, context);
+            this.client.getSubscriptionId(), APPLICATION_JSON, body, context);
     }
 
     @Override

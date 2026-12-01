@@ -118,6 +118,8 @@ public final class BasicsImpl {
         }
     }
 
+    private static final String APPLICATION_JSONL = "application/jsonl";
+
     /**
      * The send operation.
      * 
@@ -133,8 +135,7 @@ public final class BasicsImpl {
     public Response<Void> sendWithResponse(BinaryData body, long contentLength, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Jsonl.Basic.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/jsonl";
-                return service.send(this.client.getEndpoint(), contentType, body, contentLength, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSONL, body, contentLength, updatedContext);
             });
     }
 
@@ -151,8 +152,7 @@ public final class BasicsImpl {
     public Response<BinaryData> receiveWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Jsonl.Basic.receive", requestContext,
             updatedContext -> {
-                final String accept = "application/jsonl";
-                return service.receive(this.client.getEndpoint(), accept, updatedContext);
+                return service.receive(this.client.getEndpoint(), APPLICATION_JSONL, updatedContext);
             });
     }
 }

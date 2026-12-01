@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.methodsubscriptionid.implementation;
 
+import static azure.resourcemanager.methodsubscriptionid.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.methodsubscriptionid.fluent.MixedSubscriptionPlacementSubscriptionResourceOperationsClient;
 import azure.resourcemanager.methodsubscriptionid.fluent.models.SubscriptionResourceInner;
 import com.azure.core.annotation.BodyParam;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -116,6 +117,8 @@ public final class MixedSubscriptionPlacementSubscriptionResourceOperationsClien
             @PathParam("subscriptionResourceName") String subscriptionResourceName, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a SubscriptionResource.
      * 
@@ -129,11 +132,8 @@ public final class MixedSubscriptionPlacementSubscriptionResourceOperationsClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SubscriptionResourceInner>> getWithResponseAsync(String subscriptionId,
         String subscriptionResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-                subscriptionResourceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
+            subscriptionId, subscriptionResourceName, APPLICATION_JSON, context), () -> this.client.getContext());
     }
 
     /**
@@ -156,9 +156,8 @@ public final class MixedSubscriptionPlacementSubscriptionResourceOperationsClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SubscriptionResourceInner> getWithResponse(String subscriptionId, String subscriptionResourceName,
         Context context) {
-        final String accept = "application/json";
         return service.getSync(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-            subscriptionResourceName, accept, context);
+            subscriptionResourceName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -182,12 +181,10 @@ public final class MixedSubscriptionPlacementSubscriptionResourceOperationsClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SubscriptionResourceInner>> putWithResponseAsync(String subscriptionId,
         String subscriptionResourceName, SubscriptionResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.put(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-                subscriptionResourceName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.put(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
+                subscriptionResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -213,10 +210,8 @@ public final class MixedSubscriptionPlacementSubscriptionResourceOperationsClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SubscriptionResourceInner> putWithResponse(String subscriptionId, String subscriptionResourceName,
         SubscriptionResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.putSync(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-            subscriptionResourceName, contentType, accept, resource, context);
+            subscriptionResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
     @Override
@@ -238,10 +233,8 @@ public final class MixedSubscriptionPlacementSubscriptionResourceOperationsClien
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteWithResponseAsync(String subscriptionId, String subscriptionResourceName) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                subscriptionId, subscriptionResourceName, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+            subscriptionId, subscriptionResourceName, context), () -> this.client.getContext());
     }
 
     /**

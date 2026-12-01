@@ -135,6 +135,8 @@ public final class RecursivesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -148,8 +150,7 @@ public final class RecursivesImpl {
     public Response<PetBase4> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Recursive.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -167,8 +168,7 @@ public final class RecursivesImpl {
     public Response<Void> putWithResponse(PetBase4 input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Recursive.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 }
