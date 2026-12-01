@@ -1620,6 +1620,39 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             }
         }
 
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task BuildEnumType_ExtensibleUppercaseWordsRespectCustomAndLastContract(bool hasCustomCode, bool hasLastContract)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                compilation: hasCustomCode ? async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: "Custom") : null,
+                lastContractCompilation: hasLastContract ? async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: "Last") : null);
+            var input = InputFactory.StringEnum("mockInputEnum",
+            [
+                ("Ip_AND", "and"), ("Ip_OR", "or"), ("Ip_NOT", "not"), ("Ip_NOR", "nor"), ("Db_AND", "db-and")
+            ], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+
+            var expectedNames = hasCustomCode
+                ? new[] { "IPAND", "IPOR", "IPNOT", "IPNOR", hasLastContract ? "DB_AND" : "DBAnd" }
+                : new[] { hasLastContract ? "IpAND" : "IPAnd", "IPOr", "IPNot", "IPNor", hasLastContract ? "DB_AND" : "DBAnd" };
+            CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "and", "or", "not", "nor", "db-and" }, provider.EnumValues.Select(v => v.Value));
+
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+            provider.ProcessTypeForBackCompatibility();
+            if (hasCustomCode)
+            {
+                CollectionAssert.AreEqual(new[] { "IPOR", "IPNOR", expectedNames[4] }, provider.Properties.Select(p => p.Name));
+                CollectionAssert.Contains(provider.Fields.Select(f => f.Name), "IPANDValue");
+                CollectionAssert.DoesNotContain(provider.Fields.Select(f => f.Name), "IPORValue");
+            }
+        }
+
         [Test]
         public void BuildEnumType_AcronymNormalizationAllowsDuplicateNames(
             [Values(false, true)] bool isExtensible,

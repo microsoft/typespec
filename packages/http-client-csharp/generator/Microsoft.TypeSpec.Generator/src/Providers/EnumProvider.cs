@@ -164,6 +164,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var hasNewUrlRewrite = false;
                 if (normalizeUppercase)
                 {
+                    var previousAcronymName = name.NormalizeCSharpAcronyms();
+                    if (IsCustomizedValueName(previousAcronymName))
+                    {
+                        normalizedNames[i] = previousAcronymName;
+                        continue;
+                    }
+
                     var identifier = inputValues[i].Name.ToPascalCaseIdentifierName();
                     normalizedName = identifier.NormalizeCSharpUrlSuffix();
                     hasNewUrlRewrite = normalizedName != identifier && normalizedName != name;
