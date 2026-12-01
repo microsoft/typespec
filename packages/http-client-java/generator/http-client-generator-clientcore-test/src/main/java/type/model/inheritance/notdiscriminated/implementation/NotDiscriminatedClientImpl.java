@@ -204,6 +204,8 @@ public final class NotDiscriminatedClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The postValid operation.
      * 
@@ -218,8 +220,7 @@ public final class NotDiscriminatedClientImpl {
     public Response<Void> postValidWithResponse(Siamese input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.NotDiscriminated.postValid",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.postValid(this.getEndpoint(), contentType, input, updatedContext);
+                return service.postValid(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -236,8 +237,7 @@ public final class NotDiscriminatedClientImpl {
     public Response<Siamese> getValidWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.NotDiscriminated.getValid",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getValid(this.getEndpoint(), accept, updatedContext);
+                return service.getValid(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -255,9 +255,7 @@ public final class NotDiscriminatedClientImpl {
     public Response<Siamese> putValidWithResponse(Siamese input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.NotDiscriminated.putValid",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.putValid(this.getEndpoint(), contentType, accept, input, updatedContext);
+                return service.putValid(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input, updatedContext);
             });
     }
 }

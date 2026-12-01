@@ -4,10 +4,18 @@
 
 package tsptest.armlegacy.implementation;
 
+import com.azure.core.util.Context;
+import com.azure.core.util.FluxUtil;
 import com.azure.core.util.logging.ClientLogger;
+import com.azure.json.JsonReader;
+import com.azure.json.JsonToken;
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import reactor.core.publisher.Mono;
 
-final class ResourceManagerUtils {
+public final class ResourceManagerUtils {
     private ResourceManagerUtils() {
     }
 
@@ -58,5 +66,27 @@ final class ResourceManagerUtils {
                 String.format("The resource ID '%s' is not valid. Missing path segment '%s'.", id, segmentName)));
         }
         return value;
+    }
+
+    public static <T> T readObject(JsonReader jsonReader, Supplier<T> factory, ReadObjectCallback<T> callback)
+        throws IOException {
+        return jsonReader.readObject(reader -> {
+            T model = factory.get();
+            while (reader.nextToken() != JsonToken.END_OBJECT) {
+                String fieldName = reader.getFieldName();
+                reader.nextToken();
+                callback.read(model, fieldName, reader);
+            }
+            return model;
+        });
+    }
+
+    public interface ReadObjectCallback<T> {
+        void read(T model, String fieldName, JsonReader reader) throws IOException;
+    }
+
+    public static <T> Mono<T> withContext(Function<Context, Mono<T>> serviceCall, Supplier<Context> clientContext) {
+        return FluxUtil.withContext(serviceCall)
+            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(clientContext.get()).readOnly()));
     }
 }

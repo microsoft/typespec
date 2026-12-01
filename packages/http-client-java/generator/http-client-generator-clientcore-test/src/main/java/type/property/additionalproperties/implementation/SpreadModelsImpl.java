@@ -136,6 +136,8 @@ public final class SpreadModelsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get call.
      * 
@@ -149,8 +151,7 @@ public final class SpreadModelsImpl {
     public Response<SpreadModelRecord> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.AdditionalProperties.SpreadModel.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -168,8 +169,7 @@ public final class SpreadModelsImpl {
     public Response<Void> putWithResponse(SpreadModelRecord body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.AdditionalProperties.SpreadModel.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

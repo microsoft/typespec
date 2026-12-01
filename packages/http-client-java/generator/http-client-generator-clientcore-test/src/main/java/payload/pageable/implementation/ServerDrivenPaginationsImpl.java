@@ -236,6 +236,8 @@ public final class ServerDrivenPaginationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The link operation.
      * 
@@ -247,8 +249,7 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkSinglePage() {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.link",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
-                Response<LinkResponse> res = service.link(this.client.getEndpoint(), accept, updatedContext);
+                Response<LinkResponse> res = service.link(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -268,8 +269,7 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkSinglePage(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.link",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                Response<LinkResponse> res = service.link(this.client.getEndpoint(), accept, updatedContext);
+                Response<LinkResponse> res = service.link(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -328,9 +328,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkStringSinglePage() {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.linkString",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<LinkStringResponse> res
-                    = service.linkString(this.client.getEndpoint(), accept, updatedContext);
+                    = service.linkString(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -350,9 +349,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkStringSinglePage(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.linkString",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<LinkStringResponse> res
-                    = service.linkString(this.client.getEndpoint(), accept, updatedContext);
+                    = service.linkString(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -411,9 +409,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> nestedLinkSinglePage() {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.nestedLink",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<NestedLinkResponse> res
-                    = service.nestedLink(this.client.getEndpoint(), accept, updatedContext);
+                    = service.nestedLink(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getNestedItems().getPets(), null,
                     res.getValue().getNestedNext() != null && res.getValue().getNestedNext().getNext() != null
@@ -436,9 +433,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> nestedLinkSinglePage(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.nestedLink",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<NestedLinkResponse> res
-                    = service.nestedLink(this.client.getEndpoint(), accept, updatedContext);
+                    = service.nestedLink(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getNestedItems().getPets(), null,
                     res.getValue().getNestedNext() != null && res.getValue().getNestedNext().getNext() != null
@@ -502,9 +498,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkNextSinglePage(String nextLink) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.link",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<LinkResponse> res
-                    = service.linkNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.linkNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -525,9 +520,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkNextSinglePage(String nextLink, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.link",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<LinkResponse> res
-                    = service.linkNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.linkNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -547,9 +541,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkStringNextSinglePage(String nextLink) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.linkString",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<LinkStringResponse> res
-                    = service.linkStringNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.linkStringNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -570,9 +563,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> linkStringNextSinglePage(String nextLink, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.linkString",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<LinkStringResponse> res
-                    = service.linkStringNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.linkStringNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -592,9 +584,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> nestedLinkNextSinglePage(String nextLink) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.nestedLink",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<NestedLinkResponse> res
-                    = service.nestedLinkNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.nestedLinkNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getNestedItems().getPets(), null,
                     res.getValue().getNestedNext() != null && res.getValue().getNestedNext().getNext() != null
@@ -618,9 +609,8 @@ public final class ServerDrivenPaginationsImpl {
     public PagedResponse<Pet> nestedLinkNextSinglePage(String nextLink, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.ServerDrivenPagination.nestedLink",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<NestedLinkResponse> res
-                    = service.nestedLinkNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.nestedLinkNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getNestedItems().getPets(), null,
                     res.getValue().getNestedNext() != null && res.getValue().getNestedNext().getNext() != null

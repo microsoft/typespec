@@ -7,7 +7,6 @@ package azure.resourcemanager.nonresource.fluent.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -118,12 +117,8 @@ public final class NonResourceInner implements JsonSerializable<NonResourceInner
      * @throws IOException If an error occurs while reading the NonResourceInner.
      */
     public static NonResourceInner fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            NonResourceInner deserializedNonResourceInner = new NonResourceInner();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.resourcemanager.nonresource.implementation.ResourceManagerUtils.readObject(jsonReader,
+            NonResourceInner::new, (deserializedNonResourceInner, fieldName, reader) -> {
                 if ("id".equals(fieldName)) {
                     deserializedNonResourceInner.id = reader.getString();
                 } else if ("name".equals(fieldName)) {
@@ -133,9 +128,6 @@ public final class NonResourceInner implements JsonSerializable<NonResourceInner
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedNonResourceInner;
-        });
+            });
     }
 }

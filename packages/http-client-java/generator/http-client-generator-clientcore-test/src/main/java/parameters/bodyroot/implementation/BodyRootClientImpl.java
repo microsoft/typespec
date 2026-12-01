@@ -135,6 +135,8 @@ public final class BodyRootClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The nested operation.
      * 
@@ -149,8 +151,7 @@ public final class BodyRootClientImpl {
     public Response<Void> nestedWithResponse(BodyRootModel bodyRootParameters, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.BodyRoot.nested", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.nested(this.getEndpoint(), contentType, bodyRootParameters, updatedContext);
+                return service.nested(this.getEndpoint(), APPLICATION_JSON, bodyRootParameters, updatedContext);
             });
     }
 }

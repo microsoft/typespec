@@ -139,6 +139,10 @@ public final class PatchesImpl {
             @BodyParam("application/merge-patch+json") BinaryData fish, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The createOrUpdateResource operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -218,10 +222,8 @@ public final class PatchesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createOrUpdateResourceWithResponseAsync(BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.createOrUpdateResource(this.client.getEndpoint(), contentType,
-            accept, resource, requestOptions, context));
+        return FluxUtil.withContext(context -> service.createOrUpdateResource(this.client.getEndpoint(),
+            APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, resource, requestOptions, context));
     }
 
     /**
@@ -302,10 +304,8 @@ public final class PatchesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createOrUpdateResourceWithResponse(BinaryData resource, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.createOrUpdateResourceSync(this.client.getEndpoint(), contentType, accept, resource,
-            requestOptions, Context.NONE);
+        return service.createOrUpdateResourceSync(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON,
+            APPLICATION_JSON, resource, requestOptions, Context.NONE);
     }
 
     /**
@@ -393,15 +393,14 @@ public final class PatchesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createOrUpdateOptionalResourceWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getBody() != null && requestLocal.getHeaders().get(HttpHeaderName.CONTENT_TYPE) == null) {
                 requestLocal.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/merge-patch+json");
             }
         });
-        return FluxUtil.withContext(context -> service.createOrUpdateOptionalResource(this.client.getEndpoint(), accept,
-            requestOptionsLocal, context));
+        return FluxUtil.withContext(context -> service.createOrUpdateOptionalResource(this.client.getEndpoint(),
+            APPLICATION_JSON, requestOptionsLocal, context));
     }
 
     /**
@@ -489,15 +488,14 @@ public final class PatchesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createOrUpdateOptionalResourceWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getBody() != null && requestLocal.getHeaders().get(HttpHeaderName.CONTENT_TYPE) == null) {
                 requestLocal.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/merge-patch+json");
             }
         });
-        return service.createOrUpdateOptionalResourceSync(this.client.getEndpoint(), accept, requestOptionsLocal,
-            Context.NONE);
+        return service.createOrUpdateOptionalResourceSync(this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptionsLocal, Context.NONE);
     }
 
     /**
@@ -542,10 +540,8 @@ public final class PatchesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createOrUpdateFishWithResponseAsync(BinaryData fish,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.createOrUpdateFish(this.client.getEndpoint(), contentType,
-            accept, fish, requestOptions, context));
+        return FluxUtil.withContext(context -> service.createOrUpdateFish(this.client.getEndpoint(),
+            APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, fish, requestOptions, context));
     }
 
     /**
@@ -589,10 +585,8 @@ public final class PatchesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createOrUpdateFishWithResponse(BinaryData fish, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.createOrUpdateFishSync(this.client.getEndpoint(), contentType, accept, fish, requestOptions,
-            Context.NONE);
+        return service.createOrUpdateFishSync(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON,
+            fish, requestOptions, Context.NONE);
     }
 
     /**
@@ -663,10 +657,8 @@ public final class PatchesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createOrUpdateSalmonWithResponseAsync(BinaryData fish,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.createOrUpdateSalmon(this.client.getEndpoint(), contentType,
-            accept, fish, requestOptions, context));
+        return FluxUtil.withContext(context -> service.createOrUpdateSalmon(this.client.getEndpoint(),
+            APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, fish, requestOptions, context));
     }
 
     /**
@@ -736,9 +728,7 @@ public final class PatchesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createOrUpdateSalmonWithResponse(BinaryData fish, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.createOrUpdateSalmonSync(this.client.getEndpoint(), contentType, accept, fish, requestOptions,
-            Context.NONE);
+        return service.createOrUpdateSalmonSync(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON,
+            APPLICATION_JSON, fish, requestOptions, Context.NONE);
     }
 }

@@ -236,6 +236,8 @@ public final class AliasImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The spreadAsRequestBody operation.
      * 
@@ -250,10 +252,9 @@ public final class AliasImpl {
     public Response<Void> spreadAsRequestBodyWithResponse(String name, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Alias.spreadAsRequestBody",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 SpreadAsRequestBodyRequest spreadAsRequestBodyRequest = new SpreadAsRequestBodyRequest(name);
-                return service.spreadAsRequestBody(this.client.getEndpoint(), contentType, spreadAsRequestBodyRequest,
-                    updatedContext);
+                return service.spreadAsRequestBody(this.client.getEndpoint(), APPLICATION_JSON,
+                    spreadAsRequestBodyRequest, updatedContext);
             });
     }
 
@@ -274,11 +275,10 @@ public final class AliasImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Alias.spreadParameterWithInnerModel",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 SpreadParameterWithInnerModelRequest spreadParameterWithInnerModelRequest
                     = new SpreadParameterWithInnerModelRequest(name);
-                return service.spreadParameterWithInnerModel(this.client.getEndpoint(), id, xMsTestHeader, contentType,
-                    spreadParameterWithInnerModelRequest, updatedContext);
+                return service.spreadParameterWithInnerModel(this.client.getEndpoint(), id, xMsTestHeader,
+                    APPLICATION_JSON, spreadParameterWithInnerModelRequest, updatedContext);
             });
     }
 
@@ -299,10 +299,9 @@ public final class AliasImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Alias.spreadAsRequestParameter",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 SpreadAsRequestParameterRequest spreadAsRequestParameterRequest
                     = new SpreadAsRequestParameterRequest(name);
-                return service.spreadAsRequestParameter(this.client.getEndpoint(), id, xMsTestHeader, contentType,
+                return service.spreadAsRequestParameter(this.client.getEndpoint(), id, xMsTestHeader, APPLICATION_JSON,
                     spreadAsRequestParameterRequest, updatedContext);
             });
     }
@@ -328,13 +327,12 @@ public final class AliasImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Alias.spreadWithMultipleParameters",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 SpreadWithMultipleParametersRequest spreadWithMultipleParametersRequest
                     = new SpreadWithMultipleParametersRequest(requiredString, requiredIntList);
                 spreadWithMultipleParametersRequest.setOptionalInt(optionalInt);
                 spreadWithMultipleParametersRequest.setOptionalStringList(optionalStringList);
-                return service.spreadWithMultipleParameters(this.client.getEndpoint(), id, xMsTestHeader, contentType,
-                    spreadWithMultipleParametersRequest, updatedContext);
+                return service.spreadWithMultipleParameters(this.client.getEndpoint(), id, xMsTestHeader,
+                    APPLICATION_JSON, spreadWithMultipleParametersRequest, updatedContext);
             });
     }
 
@@ -356,11 +354,10 @@ public final class AliasImpl {
         int age, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Spread.Alias.spreadParameterWithInnerAlias",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 SpreadParameterWithInnerAliasRequest spreadParameterWithInnerAliasRequest
                     = new SpreadParameterWithInnerAliasRequest(name, age);
-                return service.spreadParameterWithInnerAlias(this.client.getEndpoint(), id, xMsTestHeader, contentType,
-                    spreadParameterWithInnerAliasRequest, updatedContext);
+                return service.spreadParameterWithInnerAlias(this.client.getEndpoint(), id, xMsTestHeader,
+                    APPLICATION_JSON, spreadParameterWithInnerAliasRequest, updatedContext);
             });
     }
 }

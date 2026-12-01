@@ -139,6 +139,8 @@ public final class ListsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * This tests:
      * - Simple bullet point. This bullet point is going to be very long to test how text wrapping is handled in bullet
@@ -182,9 +184,8 @@ public final class ListsImpl {
     public Response<Void> bulletPointsModelWithResponse(BulletPointsModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Documentation.Lists.bulletPointsModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 BulletPointsModelRequest bulletPointsModelRequest = new BulletPointsModelRequest(input);
-                return service.bulletPointsModel(this.client.getEndpoint(), contentType, bulletPointsModelRequest,
+                return service.bulletPointsModel(this.client.getEndpoint(), APPLICATION_JSON, bulletPointsModelRequest,
                     updatedContext);
             });
     }
