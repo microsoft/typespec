@@ -116,7 +116,7 @@ namespace Microsoft.TypeSpec.Generator
                         isNullable: enumType.IsNullable,
                         declaringType: enumType.DeclaringType,
                         args: enumType.Arguments,
-                        isPublic: type.IsPublic,
+                        isPublic: enumType.IsPublic,
                         isStruct: false,
                         baseType: enumType.BaseType,
                         underlyingEnumType: Enum.GetUnderlyingType(type));

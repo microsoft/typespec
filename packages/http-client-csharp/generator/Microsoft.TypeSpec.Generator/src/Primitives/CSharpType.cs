@@ -123,7 +123,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             Arguments = arguments;
             IsNullable = isNullable;
 
-            IsStruct = type.IsValueType;
+            // A C# enum is a value type, but it is a fixed enum, not an extensible (struct) one.
+            IsStruct = type.IsValueType && !type.IsEnum;
             BaseType = type.BaseType ?? (CSharpType?)null;
             _underlyingType = type.IsEnum ? Enum.GetUnderlyingType(type) : null;
         }
@@ -541,7 +542,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             }
 
             return Name == type.Name && Namespace == type.Namespace && IsValueType == type.IsValueType && AreArgumentsEqual(Arguments, type.GetGenericArguments())
-                && IsEnum == type.IsEnum && IsStruct == type.IsValueType && IsPublic == type.IsPublic
+                && IsEnum == type.IsEnum && IsStruct == (type.IsValueType && !type.IsEnum) && IsPublic == type.IsPublic
                 && ((type.IsEnum && _underlyingType! == type.GetEnumUnderlyingType()) || !type.IsEnum);
         }
 
