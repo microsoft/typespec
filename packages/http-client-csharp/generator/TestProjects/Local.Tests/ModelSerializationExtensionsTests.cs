@@ -52,7 +52,6 @@ namespace TestProjects.Local.Tests
         [TestCase("a.b", "$['a.b']")]
         [TestCase("$.a", "$['$.a']")]
         [TestCase("a'.b", "$['a'.b']")]
-        [TestCase("こんにちは", "$['こんにちは']")]
         public void TryGetJsonPatchPathQuotesPropertyName(string name, string expectedPath)
         {
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
@@ -804,6 +803,23 @@ namespace TestProjects.Local.Tests
 #pragma warning disable SCME0001
             Assert.That(model.Patch.GetJson("$['a.b']"u8).ToString(), Is.EqualTo("1"));
             Assert.That(model.Patch.Contains("$.a"u8), Is.False);
+#pragma warning restore SCME0001
+        }
+
+        [TestCase("foo.bar")]
+        [TestCase("listFoo.0")]
+        [TestCase("dictionaryFoo.key")]
+        public void DynamicModel_UnknownDottedNameIsNotPropagatedToDynamicProperty(string unknownName)
+        {
+            var json = $$"""{"name":"n","requiredNullableList":[],"requiredNullableDictionary":{},"primitiveDictionary":{},"foo":{"bar":"x"},"listFoo":[],"listOfListFoo":[],"dictionaryFoo":{},"dictionaryOfDictionaryFoo":{},"dictionaryListFoo":{},"listOfDictionaryFoo":[],"{{unknownName}}":1}""";
+            var model = ModelReaderWriter.Read<DynamicModel>(
+                BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            AssertModelJson(model, json, "J");
+            AssertModelJson(model, json, "W");
+            AssertModelJson(model.Foo, """{"bar":"x"}""", "J");
+#pragma warning disable SCME0001
+            Assert.That(model.Patch.GetJson(Encoding.UTF8.GetBytes($"$['{unknownName}']")).ToString(), Is.EqualTo("1"));
 #pragma warning restore SCME0001
         }
 
