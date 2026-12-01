@@ -3,11 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.TypeSpec.Generator.Customizations;
 
-namespace Sample.Models
+namespace SampleTypeSpec
 {
-    public partial class TestModel
+    public partial class OutputRenamedBag
     {
         [CodeGenMember("AdditionalProperties")]
         public IDictionary<string, BinaryData> CustomProperties => _additionalBinaryDataProperties;
