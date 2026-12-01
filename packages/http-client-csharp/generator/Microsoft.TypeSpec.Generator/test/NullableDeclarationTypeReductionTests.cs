@@ -68,7 +68,7 @@ namespace Microsoft.TypeSpec.Generator.Tests
         [TestCase("namespace Example { public class D {} public class C { public global::Example.D?[] Value; } }")]
         [TestCase("using System; namespace Example { public class C { public global::System.Tuple<Uri>? Value; } }")]
         [TestCase("namespace Example { public class Outer { public class D {} } public class C { public global::Example.Outer.D? Value; } }")]
-        [TestCase("namespace Example { public class D {} public class C { public global::Example.D? M(global::Example.D? value) => value; } }")]
+        [TestCase("namespace Example { public class D<T> {} public class C { public global::Example.D<int>? M(global::Example.D<int>? value) => value; } }")]
         [TestCase("namespace Example { public class D {} public class C { public void M() { global::Example.D? value = null; } } }")]
         [TestCase("namespace Example { public class D {} public interface I { D? Value { get; } } public class C : I { global::Example.D? I.Value => null; } }")]
         [TestCase("namespace Example { public class D {} public class C<D> { public global::Example.D? Value; } }")]

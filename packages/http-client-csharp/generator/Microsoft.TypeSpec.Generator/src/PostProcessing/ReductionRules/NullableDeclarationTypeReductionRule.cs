@@ -4,12 +4,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Microsoft.TypeSpec.Generator;
 
-/// <summary>Preserves a direct field/property nullable wrapper while shortening its proved named element.</summary>
+/// <summary>Selects direct field/property nullable wrappers and all associated declaration contracts.</summary>
 internal static class NullableDeclarationTypeReductionRule
 {
     internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
@@ -17,68 +16,32 @@ internal static class NullableDeclarationTypeReductionRule
     {
         foreach (var nullable in root.DescendantNodes().OfType<NullableTypeSyntax>())
         {
-            if (nullable.ElementType is not NameSyntax || nullable.ContainsAnnotations ||
-                nullable.DescendantTrivia().Any(t => nullable.Span.Contains(t.Span)) ||
-                model.GetTypeInfo(nullable).Type is not { } originalType ||
-                model.GetTypeInfo(nullable.ElementType).Type is not INamedTypeSymbol leaf ||
-                !IsSupportedShape(originalType, leaf))
-            {
-                continue;
-            }
-            var ownerNamespace = GetOwnerNamespace(nullable, originalType, model);
-            if (ownerNamespace == null || names.TryShorten(nullable.ElementType, ownerNamespace) is not { } element)
-            {
-                continue;
-            }
-            var candidate = nullable.WithElementType(element);
-            var bound = model.GetSpeculativeTypeInfo(nullable.SpanStart, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace);
-            // Roslyn 4.8 type-syntax queries omit the top-level annotation. The original
-            // declaration contract is checked separately below; retain its literal '?' and context.
-            if (SymbolEqualityComparer.IncludeNullability.Equals(originalType, bound.Type))
+            var contracts = GetDeclarationContracts(nullable, model);
+            if (contracts is { } declaration &&
+                NullableTypeNameReduction.TryShorten(nullable, declaration.Types, declaration.Namespace, model, names) is { } candidate)
             {
                 edits.Add(nullable, candidate);
             }
         }
     }
 
-    private static bool IsSupportedShape(ITypeSymbol originalType, INamedTypeSymbol leaf)
-    {
-        if (leaf.TypeKind == TypeKind.Error || leaf.IsRefLikeType)
-        {
-            return false;
-        }
-        if (originalType.IsReferenceType)
-        {
-            return SymbolEqualityComparer.Default.Equals(originalType, leaf);
-        }
-        return leaf.IsValueType && originalType is INamedTypeSymbol named &&
-            named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
-            named.TypeArguments.Length == 1 && SymbolEqualityComparer.Default.Equals(named.TypeArguments[0], leaf);
-    }
-
-    private static INamespaceSymbol? GetOwnerNamespace(NullableTypeSyntax nullable, ITypeSymbol originalType, SemanticModel model)
+    private static (INamespaceSymbol Namespace, ITypeSymbol[] Types)? GetDeclarationContracts(NullableTypeSyntax nullable, SemanticModel model)
     {
         if (nullable.Parent is VariableDeclarationSyntax { Parent: FieldDeclarationSyntax } variables &&
-            ReferenceEquals(variables.Type, nullable) &&
-            model.GetDeclaredSymbol(variables.Variables[0]) is IFieldSymbol field)
+            ReferenceEquals(variables.Type, nullable))
         {
-            if (variables.Variables.Any(v => model.GetDeclaredSymbol(v) is not IFieldSymbol symbol ||
-                !HasNullableContract(symbol.Type, originalType)))
+            var fields = variables.Variables.Select(v => model.GetDeclaredSymbol(v)).ToArray();
+            if (fields.Length != 0 && fields.All(s => s is IFieldSymbol))
             {
-                return null;
+                return (((IFieldSymbol)fields[0]!).ContainingType.ContainingNamespace,
+                    fields.Cast<IFieldSymbol>().Select(f => f.Type).ToArray());
             }
-            return field.ContainingType.ContainingNamespace;
         }
         if (nullable.Parent is PropertyDeclarationSyntax { Parent: TypeDeclarationSyntax, ExplicitInterfaceSpecifier: null } property &&
-            ReferenceEquals(property.Type, nullable) && model.GetDeclaredSymbol(property) is IPropertySymbol symbol &&
-            HasNullableContract(symbol.Type, originalType))
+            ReferenceEquals(property.Type, nullable) && model.GetDeclaredSymbol(property) is IPropertySymbol symbol)
         {
-            return symbol.ContainingType.ContainingNamespace;
+            return (symbol.ContainingType.ContainingNamespace, [symbol.Type]);
         }
         return null;
     }
-
-    private static bool HasNullableContract(ITypeSymbol declaredType, ITypeSymbol syntaxType) =>
-        declaredType.NullableAnnotation == NullableAnnotation.Annotated &&
-        SymbolEqualityComparer.Default.Equals(declaredType, syntaxType);
 }

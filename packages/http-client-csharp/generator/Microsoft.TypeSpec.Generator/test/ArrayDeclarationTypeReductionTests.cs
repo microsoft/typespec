@@ -107,7 +107,7 @@ public class ArrayDeclarationTypeReductionTests
     [TestCase("namespace Example { public class D {} public class C { public global::Example./*keep*/D[] Value; } }")]
     [TestCase("namespace Example { public class D {} public class C { public global::Example.D[/*keep*/] Value; } }")]
     [TestCase("#define X\nnamespace Example { public class D {} public class C { public global::Example.D[] Value; } }")]
-    [TestCase("namespace Example { public class D {} public class C { public global::Example.D[] M(global::Example.D[] value) => value; } }")]
+    [TestCase("namespace Example { public class D {} public class C { public global::Example.D[][] M(global::Example.D[][] value) => value; } }")]
     [TestCase("namespace Example { public class D {} public interface I { D[] Value { get; } } public class C : I { global::Example.D[] I.Value => null; } }")]
     [TestCase("using @global = Other; namespace Other.Example { public class D {} public class C { public @global::Example.D[] Value; } }")]
     public void UnsupportedArrayShapesAndRolesRetainSource(string source)

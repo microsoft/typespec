@@ -344,6 +344,30 @@ public class BoundedPostReducerTests
         Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
     }
 
+    [TestCase("namespace Example { public class D {} public class C { public global::Example.D[] M(global::Example.D[] value) => value; } }")]
+    [TestCase("using System; namespace Empty {} namespace Example { public class C { public DateTime Witness; public global::System.DateTime? M(global::System.DateTime? value) => value; } }")]
+    public async Task ConstructedMethodSignatureUsesCurrentWorkspaceAndMatchesRoslyn(string source)
+    {
+        var reference = await Generate(source, false);
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Is.EqualTo(reference));
+        Assert.That(candidate, Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task CustomConstructedMethodRewriterKeepsNativeRoute()
+    {
+        const string source = "namespace Example { public class C { public global::Example.C[] M(global::Example.C[] value) => value; } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledConstructedMethodReductionRetainsSource()
+    {
+        const string source = "namespace Example { public class D {} public class C { public global::Example.D? M(global::Example.D? value) => value; } }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
     [Test]
     public async Task SameNamespaceMetadataUsesCurrentWorkspaceNamespaceIdentity()
     {
