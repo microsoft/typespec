@@ -17,6 +17,7 @@ internal static class ArrayTypeNameReduction
         if (array.RankSpecifiers.Count != 1 || array.ElementType is not NameSyntax || array.ContainsAnnotations ||
             array.DescendantTrivia().Any(t => array.Span.Contains(t.Span)) ||
             model.GetTypeInfo(array).Type is not IArrayTypeSymbol originalType ||
+            originalType.ElementType is INamedTypeSymbol { IsRefLikeType: true } ||
             names.TryShorten(array.ElementType, ownerNamespace) is not { } element)
         {
             return null;
