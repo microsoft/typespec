@@ -130,7 +130,7 @@ public class ModelMapperTests {
         StreamSerializationModelTemplate.getInstance().write(model, file);
         String generated = file.getContents().toString();
 
-        Assertions.assertTrue(generated.contains("writeStringField(\"encoded\", Objects.toString(this.encoded, null))"),
+        Assertions.assertTrue(generated.contains("writeStringField(\"encoded\", Boolean.toString(this.encoded))"),
             generated);
         Assertions.assertTrue(generated.contains("writeBooleanField(\"ordinary\", this.ordinary)"), generated);
         Assertions.assertTrue(generated.contains("Boolean.parseBoolean(nonNullReader.getString())"), generated);

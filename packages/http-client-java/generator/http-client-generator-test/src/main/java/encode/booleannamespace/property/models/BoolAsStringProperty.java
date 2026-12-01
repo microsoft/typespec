@@ -11,7 +11,6 @@ import com.azure.json.JsonSerializable;
 import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
-import java.util.Objects;
 
 /**
  * The BoolAsStringProperty model.
@@ -51,7 +50,7 @@ public final class BoolAsStringProperty implements JsonSerializable<BoolAsString
     @Override
     public JsonWriter toJson(JsonWriter jsonWriter) throws IOException {
         jsonWriter.writeStartObject();
-        jsonWriter.writeStringField("value", Objects.toString(this.value, null));
+        jsonWriter.writeStringField("value", Boolean.toString(this.value));
         return jsonWriter.writeEndObject();
     }
 
