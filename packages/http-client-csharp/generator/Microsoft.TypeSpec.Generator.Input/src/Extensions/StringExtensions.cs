@@ -11,7 +11,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
 {
     public static class StringExtensions
     {
-        private static readonly string[] _preservedUppercaseWords = ["IPV4", "IPV6"];
+        private static readonly string[] _preservedUppercaseWords = ["DB", "IO", "IP", "OS", "HTTP", "IPV", "IPV4", "IPV6"];
 
         public static string ToPascalCaseIdentifierName(this string name)
         {

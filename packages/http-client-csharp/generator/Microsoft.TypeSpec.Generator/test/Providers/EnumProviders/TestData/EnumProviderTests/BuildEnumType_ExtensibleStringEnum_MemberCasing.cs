@@ -39,6 +39,12 @@ namespace Sample.Models
         private const string CallbackUriValue = "CALLBACK_URL";
         private const string S3apiValue = "S3API";
         private const string M3u8Value = "M3U8";
+        private const string IOValue = "IO";
+        private const string IPValue = "IP";
+        private const string DBValue = "DB";
+        private const string OSValue = "OS";
+        private const string HTTPProtocolValue = "HTTP_PROTOCOL";
+        private const string IPVAddressValue = "IPV_ADDRESS";
         private const string ANDValue = "AND";
 
         public MockInputEnum(string value)
@@ -103,6 +109,18 @@ namespace Sample.Models
         public static global::Sample.Models.MockInputEnum S3api { get; } = new global::Sample.Models.MockInputEnum(S3apiValue);
 
         public static global::Sample.Models.MockInputEnum M3u8 { get; } = new global::Sample.Models.MockInputEnum(M3u8Value);
+
+        public static global::Sample.Models.MockInputEnum IO { get; } = new global::Sample.Models.MockInputEnum(IOValue);
+
+        public static global::Sample.Models.MockInputEnum IP { get; } = new global::Sample.Models.MockInputEnum(IPValue);
+
+        public static global::Sample.Models.MockInputEnum DB { get; } = new global::Sample.Models.MockInputEnum(DBValue);
+
+        public static global::Sample.Models.MockInputEnum OS { get; } = new global::Sample.Models.MockInputEnum(OSValue);
+
+        public static global::Sample.Models.MockInputEnum HTTPProtocol { get; } = new global::Sample.Models.MockInputEnum(HTTPProtocolValue);
+
+        public static global::Sample.Models.MockInputEnum IPVAddress { get; } = new global::Sample.Models.MockInputEnum(IPVAddressValue);
 
         public static global::Sample.Models.MockInputEnum AND { get; } = new global::Sample.Models.MockInputEnum(ANDValue);
 

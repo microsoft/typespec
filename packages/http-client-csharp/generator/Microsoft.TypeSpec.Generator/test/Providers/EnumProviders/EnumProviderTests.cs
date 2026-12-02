@@ -1401,6 +1401,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("CALLBACK_URL", false),
                 ("S3API", false),
                 ("M3U8", false),
+                ("IO", false),
+                ("IP", false),
+                ("DB", false),
+                ("OS", false),
+                ("HTTP_PROTOCOL", false),
+                ("IPV_ADDRESS", false),
                 ("AND", true),
             };
             var values = new List<InputEnumTypeValue>();
@@ -1416,7 +1422,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 {
                     "And", "Or", "NotFound", "FooOR", "ORfoo", "FooOr", "OrFoo", "ORFoo", "FooHTTP", "HTTPStatus",
                     "Http2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "UTF16Le", "Vm2", "Io2", "IPV4", "IPV6", "HTTP2foo", "HTTP2", "IOStream", "CallbackURL",
-                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "AND"
+                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND"
                 },
                 provider.Properties.Select(p => p.Name).ToArray());
             var content = new TypeProviderWriter(provider).Write().Content;
@@ -1431,7 +1437,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
             var provider = EnumProvider.Create(input);
 
-            Assert.AreEqual("Http2", provider.Properties.Single().Name);
+            Assert.AreEqual("HTTP2", provider.Properties.Single().Name);
             Assert.AreEqual("HTTP_2", ((LiteralExpression)provider.EnumValues.Single().Field.InitializationValue!).Literal);
         }
 
