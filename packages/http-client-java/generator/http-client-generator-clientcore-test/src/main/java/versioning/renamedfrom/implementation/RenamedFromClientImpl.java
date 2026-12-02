@@ -189,6 +189,8 @@ public final class RenamedFromClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The newOp operation.
      * 
@@ -204,10 +206,8 @@ public final class RenamedFromClientImpl {
     public Response<NewModel> newOpWithResponse(String newQuery, NewModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.RenamedFrom.newOp", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.newOp(this.getEndpoint(), this.getServiceVersion().getVersion(), newQuery, contentType,
-                    accept, body, updatedContext);
+                return service.newOp(this.getEndpoint(), this.getServiceVersion().getVersion(), newQuery,
+                    APPLICATION_JSON, APPLICATION_JSON, body, updatedContext);
             });
     }
 }

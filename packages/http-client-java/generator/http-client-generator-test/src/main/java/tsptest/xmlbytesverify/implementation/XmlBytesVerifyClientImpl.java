@@ -143,6 +143,8 @@ public final class XmlBytesVerifyClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The getWmtsCapabilities operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -162,9 +164,8 @@ public final class XmlBytesVerifyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWmtsCapabilitiesWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return FluxUtil
-            .withContext(context -> service.getWmtsCapabilities(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getWmtsCapabilities(this.getEndpoint(), APPLICATION_XML, requestOptions, context));
     }
 
     /**
@@ -186,7 +187,6 @@ public final class XmlBytesVerifyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWmtsCapabilitiesWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return service.getWmtsCapabilitiesSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getWmtsCapabilitiesSync(this.getEndpoint(), APPLICATION_XML, requestOptions, Context.NONE);
     }
 }

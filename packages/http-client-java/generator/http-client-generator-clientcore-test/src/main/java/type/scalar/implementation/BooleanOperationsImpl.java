@@ -131,6 +131,8 @@ public final class BooleanOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * get boolean value.
      * 
@@ -144,8 +146,7 @@ public final class BooleanOperationsImpl {
     public Response<Boolean> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.Boolean.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -163,8 +164,7 @@ public final class BooleanOperationsImpl {
     public Response<Void> putWithResponse(boolean body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.Boolean.put", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

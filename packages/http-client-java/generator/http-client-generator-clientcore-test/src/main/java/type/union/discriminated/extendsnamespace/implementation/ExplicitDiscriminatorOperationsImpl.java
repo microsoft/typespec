@@ -188,6 +188,8 @@ public final class ExplicitDiscriminatorOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getCat operation.
      * 
@@ -201,8 +203,7 @@ public final class ExplicitDiscriminatorOperationsImpl {
     public Response<PetBase> getCatWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.getCat",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getCat(this.client.getEndpoint(), accept, updatedContext);
+                return service.getCat(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -220,8 +221,7 @@ public final class ExplicitDiscriminatorOperationsImpl {
     public Response<Void> putCatWithResponse(PetBase input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.putCat",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putCat(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.putCat(this.client.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -238,8 +238,7 @@ public final class ExplicitDiscriminatorOperationsImpl {
     public Response<PetBase> getDogWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.getDog",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getDog(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDog(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -257,8 +256,7 @@ public final class ExplicitDiscriminatorOperationsImpl {
     public Response<Void> putDogWithResponse(PetBase input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.putDog",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDog(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.putDog(this.client.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 }

@@ -206,6 +206,8 @@ public final class UsageClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The input operation.
      * 
@@ -219,8 +221,7 @@ public final class UsageClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> inputWithResponse(InputRecord input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Usage.input", requestContext, updatedContext -> {
-            final String contentType = "application/json";
-            return service.input(this.getEndpoint(), contentType, input, updatedContext);
+            return service.input(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
         });
     }
 
@@ -237,8 +238,7 @@ public final class UsageClientImpl {
     public Response<OutputRecord> outputWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Usage.output", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.output(this.getEndpoint(), accept, updatedContext);
+                return service.output(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -257,9 +257,8 @@ public final class UsageClientImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Usage.inputAndOutput", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.inputAndOutput(this.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.inputAndOutput(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 }

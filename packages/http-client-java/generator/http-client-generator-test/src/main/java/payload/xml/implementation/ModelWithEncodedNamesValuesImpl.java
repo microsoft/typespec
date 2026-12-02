@@ -97,6 +97,8 @@ public final class ModelWithEncodedNamesValuesImpl {
             @BodyParam("application/xml") BinaryData input, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -125,8 +127,8 @@ public final class ModelWithEncodedNamesValuesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return FluxUtil.withContext(context -> service.get(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.get(this.client.getEndpoint(), APPLICATION_XML, requestOptions, context));
     }
 
     /**
@@ -156,8 +158,7 @@ public final class ModelWithEncodedNamesValuesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return service.getSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSync(this.client.getEndpoint(), APPLICATION_XML, requestOptions, Context.NONE);
     }
 
     /**
@@ -188,9 +189,8 @@ public final class ModelWithEncodedNamesValuesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/xml";
         return FluxUtil.withContext(
-            context -> service.put(this.client.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.put(this.client.getEndpoint(), APPLICATION_XML, input, requestOptions, context));
     }
 
     /**
@@ -221,7 +221,6 @@ public final class ModelWithEncodedNamesValuesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/xml";
-        return service.putSync(this.client.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putSync(this.client.getEndpoint(), APPLICATION_XML, input, requestOptions, Context.NONE);
     }
 }

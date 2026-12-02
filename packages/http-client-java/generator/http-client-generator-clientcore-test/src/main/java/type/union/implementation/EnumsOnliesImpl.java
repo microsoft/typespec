@@ -138,6 +138,8 @@ public final class EnumsOnliesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class EnumsOnliesImpl {
     public Response<GetResponse6> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.EnumsOnly.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class EnumsOnliesImpl {
     public Response<Void> sendWithResponse(EnumsOnlyCases prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.EnumsOnly.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest6 sendRequest6 = new SendRequest6(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest6, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest6, updatedContext);
             });
     }
 }

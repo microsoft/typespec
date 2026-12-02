@@ -136,6 +136,8 @@ public final class EnumDiscriminatorOperationsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getCat operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -158,9 +160,8 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getCatWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getCat(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getCat(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -185,8 +186,7 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getCatWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getCatSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getCatSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -212,9 +212,8 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putCatWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putCat(this.client.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.putCat(this.client.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -240,8 +239,7 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putCatWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putCatSync(this.client.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putCatSync(this.client.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -266,9 +264,8 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getDogWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getDog(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getDog(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -293,8 +290,7 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getDogWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getDogSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getDogSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -320,9 +316,8 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putDogWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putDog(this.client.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.putDog(this.client.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -348,7 +343,6 @@ public final class EnumDiscriminatorOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putDogWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putDogSync(this.client.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putDogSync(this.client.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 }

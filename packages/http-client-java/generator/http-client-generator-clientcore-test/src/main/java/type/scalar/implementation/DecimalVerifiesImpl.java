@@ -138,6 +138,8 @@ public final class DecimalVerifiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The prepareVerify operation.
      * 
@@ -151,8 +153,7 @@ public final class DecimalVerifiesImpl {
     public Response<List<BigDecimal>> prepareVerifyWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.DecimalVerify.prepareVerify", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.prepareVerify(this.client.getEndpoint(), accept, updatedContext);
+                return service.prepareVerify(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,8 +171,7 @@ public final class DecimalVerifiesImpl {
     public Response<Void> verifyWithResponse(BigDecimal body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.DecimalVerify.verify", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.verify(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.verify(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

@@ -143,6 +143,8 @@ public final class PageSizesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The listWithoutContinuation operation.
      * 
@@ -154,9 +156,8 @@ public final class PageSizesImpl {
     public PagedResponse<Pet> listWithoutContinuationSinglePage() {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.PageSize.listWithoutContinuation",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<ListWithoutContinuationResponse> res
-                    = service.listWithoutContinuation(this.client.getEndpoint(), accept, updatedContext);
+                    = service.listWithoutContinuation(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, null, null, null, null);
             });
@@ -175,9 +176,8 @@ public final class PageSizesImpl {
     public PagedResponse<Pet> listWithoutContinuationSinglePage(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.PageSize.listWithoutContinuation",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<ListWithoutContinuationResponse> res
-                    = service.listWithoutContinuation(this.client.getEndpoint(), accept, updatedContext);
+                    = service.listWithoutContinuation(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, null, null, null, null);
             });
@@ -236,9 +236,8 @@ public final class PageSizesImpl {
     public PagedResponse<Pet> listWithPageSizeSinglePage(Integer pageSize) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.PageSize.listWithPageSize",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/json";
                 Response<ListWithPageSizeResponse> res
-                    = service.listWithPageSize(this.client.getEndpoint(), pageSize, accept, updatedContext);
+                    = service.listWithPageSize(this.client.getEndpoint(), pageSize, APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, null, null, null, null);
             });
@@ -258,9 +257,8 @@ public final class PageSizesImpl {
     public PagedResponse<Pet> listWithPageSizeSinglePage(Integer pageSize, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.PageSize.listWithPageSize", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
                 Response<ListWithPageSizeResponse> res
-                    = service.listWithPageSize(this.client.getEndpoint(), pageSize, accept, updatedContext);
+                    = service.listWithPageSize(this.client.getEndpoint(), pageSize, APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, null, null, null, null);
             });

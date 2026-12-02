@@ -130,6 +130,10 @@ public final class DifferentBodiesImpl {
         }
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getAvatarAsPng operation.
      * 
@@ -143,8 +147,7 @@ public final class DifferentBodiesImpl {
     public Response<BinaryData> getAvatarAsPngWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.ContentNegotiation.DifferentBody.getAvatarAsPng",
             requestContext, updatedContext -> {
-                final String accept = "image/png";
-                return service.getAvatarAsPng(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAvatarAsPng(this.client.getEndpoint(), IMAGE_PNG, updatedContext);
             });
     }
 
@@ -161,8 +164,7 @@ public final class DifferentBodiesImpl {
     public Response<PngImageAsJson> getAvatarAsJsonWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.ContentNegotiation.DifferentBody.getAvatarAsJson",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getAvatarAsJson(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAvatarAsJson(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

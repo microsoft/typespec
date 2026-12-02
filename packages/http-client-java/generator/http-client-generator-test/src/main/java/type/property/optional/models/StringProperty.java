@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -73,20 +72,13 @@ public final class StringProperty implements JsonSerializable<StringProperty> {
      */
     @Generated
     public static StringProperty fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            StringProperty deserializedStringProperty = new StringProperty();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return type.property.optional.implementation.ClientUtils.readObject(jsonReader, StringProperty::new,
+            (deserializedStringProperty, fieldName, reader) -> {
                 if ("property".equals(fieldName)) {
                     deserializedStringProperty.property = reader.getString();
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedStringProperty;
-        });
+            });
     }
 }

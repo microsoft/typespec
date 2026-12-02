@@ -330,6 +330,8 @@ public final class FormDatasImpl {
         }
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data.
      * 
@@ -344,8 +346,7 @@ public final class FormDatasImpl {
     public Response<Void> basicWithResponse(MultiPartRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.basic", requestContext,
             updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.basic(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.basic(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -363,8 +364,7 @@ public final class FormDatasImpl {
     public Response<Void> withWireNameWithResponse(MultiPartRequestWithWireName body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.withWireName", requestContext,
             updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.withWireName(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.withWireName(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -382,8 +382,7 @@ public final class FormDatasImpl {
     public Response<Void> optionalPartsWithResponse(MultiPartOptionalRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.optionalParts", requestContext,
             updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.optionalParts(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.optionalParts(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -401,8 +400,7 @@ public final class FormDatasImpl {
     public Response<Void> fileArrayAndBasicWithResponse(ComplexPartsRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.fileArrayAndBasic",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.fileArrayAndBasic(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.fileArrayAndBasic(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -420,8 +418,7 @@ public final class FormDatasImpl {
     public Response<Void> jsonPartWithResponse(JsonPartRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.jsonPart", requestContext,
             updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.jsonPart(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.jsonPart(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -439,8 +436,7 @@ public final class FormDatasImpl {
     public Response<Void> binaryArrayPartsWithResponse(BinaryArrayPartsRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.binaryArrayParts",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.binaryArrayParts(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.binaryArrayParts(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -458,8 +454,7 @@ public final class FormDatasImpl {
     public Response<Void> multiBinaryPartsWithResponse(MultiBinaryPartsRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.multiBinaryParts",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.multiBinaryParts(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.multiBinaryParts(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 
@@ -478,8 +473,7 @@ public final class FormDatasImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.checkFileNameAndContentType",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.checkFileNameAndContentType(this.client.getEndpoint(), contentType, body,
+                return service.checkFileNameAndContentType(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
                     updatedContext);
             });
     }
@@ -498,8 +492,7 @@ public final class FormDatasImpl {
     public Response<Void> anonymousModelWithResponse(AnonymousModelRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.anonymousModel", requestContext,
             updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.anonymousModel(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.anonymousModel(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 }
