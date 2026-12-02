@@ -60,7 +60,7 @@ export async function getModel(
 ```ts src/models/internal/serializers.ts
 import type { Fish, GoblinShark, Salmon, SawShark, Shark } from "../models.js";
 
-export function decodeBase64(value: string): Uint8Array | undefined {
+export function decodeBase64(value: string): Uint8Array<ArrayBuffer> | undefined {
   if (!value) {
     return value as any;
   }

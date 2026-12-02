@@ -9,7 +9,7 @@ import {
   StringClient,
 } from "../../../../generated/type/property/nullable/src/index.js";
 
-const stringToUint8Array = (input: string): Uint8Array => {
+const stringToUint8Array = (input: string) => {
   const uint8Array = new Uint8Array(input.length);
   for (let i = 0; i < input.length; i++) {
     uint8Array[i] = input.charCodeAt(i);

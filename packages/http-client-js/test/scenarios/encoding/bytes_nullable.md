@@ -68,7 +68,7 @@ Should call encode the nullable property when building the body as base64
 export async function put(
   client: TestClientContext,
   requiredProperty: string,
-  nullableProperty: Uint8Array | null,
+  nullableProperty: Uint8Array<ArrayBuffer> | null,
   options?: PutOptions,
 ): Promise<void> {
   const path = parse("/").expand({});
