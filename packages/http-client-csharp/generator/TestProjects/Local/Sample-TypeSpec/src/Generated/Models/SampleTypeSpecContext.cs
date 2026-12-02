@@ -73,6 +73,7 @@ namespace SampleTypeSpec
     [ModelReaderWriterBuildable(typeof(NullableDynamicModel))]
     [ModelReaderWriterBuildable(typeof(NullablePatternBag))]
     [ModelReaderWriterBuildable(typeof(NullableStructBag))]
+    [ModelReaderWriterBuildable(typeof(NullBackingBag))]
     [ModelReaderWriterBuildable(typeof(ObliviousBag))]
     [ModelReaderWriterBuildable(typeof(OptionalNullableBase))]
     [ModelReaderWriterBuildable(typeof(OptionalNullableChild))]

@@ -156,6 +156,13 @@ model NullablePatternBag {
 
 @usage(Usage.input | Usage.output | Usage.json)
 @access(Access.public)
+model NullBackingBag {
+  name: string;
+  ...Record<unknown>;
+}
+
+@usage(Usage.input | Usage.output | Usage.json)
+@access(Access.public)
 model ScalarBag {
   name: string;
   ...Record<unknown>;

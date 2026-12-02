@@ -11,5 +11,7 @@ namespace SampleTypeSpec
     public partial class ScalarBag
     {
         public string AdditionalProperties => "summary";
+
+        public static ScalarBag CreateWithNullBag() => new ScalarBag("model", null);
     }
 }

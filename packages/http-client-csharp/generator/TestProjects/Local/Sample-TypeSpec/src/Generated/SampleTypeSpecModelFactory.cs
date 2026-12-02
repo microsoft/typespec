@@ -1430,6 +1430,17 @@ namespace SampleTypeSpec
             return new NullablePatternBag(name, additionalProperties);
         }
 
+        /// <summary> The NullBackingBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullBackingBag"/> instance for mocking. </returns>
+        public static NullBackingBag NullBackingBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new NullBackingBag(name, additionalProperties);
+        }
+
         /// <summary> The ScalarBag. </summary>
         /// <param name="name"></param>
         /// <param name="additionalProperties"></param>

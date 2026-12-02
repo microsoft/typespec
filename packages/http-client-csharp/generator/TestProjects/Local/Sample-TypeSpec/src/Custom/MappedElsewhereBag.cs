@@ -9,5 +9,7 @@ namespace SampleTypeSpec
     {
         [CodeGenMember("Other")]
         public string AdditionalProperties { get; set; }
+
+        public static MappedElsewhereBag CreateWithNullBag() => new MappedElsewhereBag("model", null);
     }
 }

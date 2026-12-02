@@ -16,9 +16,11 @@ namespace SampleTypeSpec
             get
             {
                 GetterCalls++;
-                return _additionalBinaryDataProperties.ContainsKey("fallback")
+                return _additionalBinaryDataProperties == null || _additionalBinaryDataProperties.ContainsKey("fallback")
                     ? null : new NullablePatternBagView(_additionalBinaryDataProperties);
             }
         }
+
+        public static NullablePatternBag CreateWithNullBag() => new NullablePatternBag("model", null);
     }
 }

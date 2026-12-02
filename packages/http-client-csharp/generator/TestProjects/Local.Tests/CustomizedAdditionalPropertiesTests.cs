@@ -164,6 +164,36 @@ namespace TestProjects.Local.Tests
         }
 
         [Test]
+        public void NullGetterAndBackingDictionarySerializeWithoutAdditionalProperties([Values("J", "W")] string format)
+        {
+            var model = NullBackingBag.CreateWithNullBag();
+            var options = new ModelReaderWriterOptions(format);
+            using var output = JsonDocument.Parse(ModelReaderWriter.Write(model, options));
+            Assert.That(output.RootElement.GetProperty("name").GetString(), Is.EqualTo("model"));
+            Assert.That(output.RootElement.EnumerateObject().Count(), Is.EqualTo(1));
+            Assert.That(model.GetterCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void NullBackingDictionaryIsSafeAcrossGetterPaths([Values("J", "W")] string format)
+        {
+            var options = new ModelReaderWriterOptions(format);
+            var pattern = NullablePatternBag.CreateWithNullBag();
+            var nullableValue = NullableStructBag.CreateWithNullBag();
+            var scalar = ScalarBag.CreateWithNullBag();
+            var mappedElsewhere = MappedElsewhereBag.CreateWithNullBag();
+            using var patternOutput = JsonDocument.Parse(ModelReaderWriter.Write(pattern, options));
+            using var nullableOutput = JsonDocument.Parse(ModelReaderWriter.Write(nullableValue, options));
+            using var scalarOutput = JsonDocument.Parse(ModelReaderWriter.Write(scalar, options));
+            using var mappedOutput = JsonDocument.Parse(ModelReaderWriter.Write(mappedElsewhere, options));
+            Assert.That(patternOutput.RootElement.GetProperty("name").GetString(), Is.EqualTo("model"));
+            Assert.That(nullableOutput.RootElement.GetProperty("name").GetString(), Is.EqualTo("model"));
+            Assert.That(scalarOutput.RootElement.GetProperty("name").GetString(), Is.EqualTo("model"));
+            Assert.That(mappedOutput.RootElement.GetProperty("other").GetString(), Is.EqualTo("model"));
+            Assert.That(pattern.GetterCalls, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ExperimentalGetterRoundTrips([Values("J", "W")] string format)
         {
             var options = new ModelReaderWriterOptions(format);

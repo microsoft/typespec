@@ -419,7 +419,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 Assert.That(read, Does.Contain("additionalProperties0.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
                 Assert.That(read, Does.Contain("return new global::Sample.Models.TestModel(additionalProperties, additionalProperties0);"));
                 Assert.That(read, Does.Not.Contain("additionalBinaryDataProperties.Add(prop.Name"));
-                Assert.That(write, Does.Contain("foreach (var item in _additionalBinaryDataProperties)"));
+                Assert.That(write, Does.Contain("_additionalBinaryDataProperties"));
+                Assert.That(write, Does.Contain("global::System.Array.Empty<"));
                 Assert.That(write, Does.Not.Contain("options.Format != \"W\""));
             });
         }
@@ -445,7 +446,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             {
                 Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
                 Assert.That(write, Does.Contain("foreach (var item in "));
-                Assert.That(write, Does.Contain(kind is "Enumerable" or "Array" or "PatternOnly" ? $"this.{writerMember}" : $"foreach (var item in {writerMember})"));
+                Assert.That(write, Does.Contain(kind is "Enumerable" or "Array" or "PatternOnly" ? $"this.{writerMember}" : writerMember));
+                if (kind is "Scalar" or "WrongValue" or "RefIncompatible")
+                {
+                    Assert.That(write, Does.Contain("global::System.Array.Empty<"));
+                }
                 Assert.That(write, Does.Not.Contain("options.Format != \"W\""));
             });
         }
@@ -482,7 +487,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
             var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
             var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
-            Assert.That(write, Does.Contain("foreach (var item in _additionalBinaryDataProperties)"));
+            Assert.That(write, Does.Contain("_additionalBinaryDataProperties"));
+            Assert.That(write, Does.Contain("global::System.Array.Empty<"));
             Assert.That(write, Does.Not.Contain("SKIP001"));
         }
 
@@ -500,6 +506,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
             Assert.That(write.Contains("#pragma warning disable BAG001"), Is.EqualTo(usesGetter));
             Assert.That(write.Contains("this.CustomProperties"), Is.EqualTo(usesGetter));
+        }
+
+        [Test]
+        public async Task CustomizedObjectAdditionalPropertiesAllowNullGetterAndBackingDictionary()
+        {
+            var inputModel = InputFactory.Model("TestModel",
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String, isRequired: true)],
+                additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(CustomizedObjectAdditionalPropertiesUseCompatibleGetterOrBackingField), parameters: "Compatible"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(TestBuildDeserializationMethod_WithObjectAdditionalPropertiesBackwardCompatibility)));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write, Does.Contain("global::System.Array.Empty<global::System.Collections.Generic.KeyValuePair<string, object>>()"));
         }
 
         [TestCase("Compatible", "CustomProperties")]
@@ -523,7 +548,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.Multiple(() =>
             {
                 Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetObject())"));
-                Assert.That(write, Does.Contain(kind is "Compatible" or "Nullable" ? $"this.{writerMember}" : $"foreach (var item in {writerMember})"));
+                Assert.That(write, Does.Contain(kind is "Compatible" or "Nullable" ? $"this.{writerMember}" : writerMember));
+                Assert.That(write, Does.Contain("global::System.Array.Empty<"));
                 Assert.That(write, Does.Contain("writer.WriteObjectValue<object>(item.Value, options)"));
             });
         }

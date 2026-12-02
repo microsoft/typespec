@@ -97,7 +97,7 @@ namespace SampleTypeSpec
             }
             else
             {
-                foreach (var item in _additionalBinaryDataProperties)
+                foreach (var item in (IEnumerable<KeyValuePair<string, BinaryData>>)_additionalBinaryDataProperties ?? Array.Empty<KeyValuePair<string, BinaryData>>())
                 {
                     writer.WritePropertyName(item.Key);
 #if NET6_0_OR_GREATER

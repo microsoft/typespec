@@ -81,7 +81,7 @@ namespace SampleTypeSpec
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
-            foreach (var item in (IEnumerable<KeyValuePair<string, BinaryData>>)AdditionalProperties ?? _additionalBinaryDataProperties)
+            foreach (var item in ((IEnumerable<KeyValuePair<string, BinaryData>>)AdditionalProperties ?? _additionalBinaryDataProperties) ?? Array.Empty<KeyValuePair<string, BinaryData>>())
             {
                 writer.WritePropertyName(item.Key);
 #if NET6_0_OR_GREATER

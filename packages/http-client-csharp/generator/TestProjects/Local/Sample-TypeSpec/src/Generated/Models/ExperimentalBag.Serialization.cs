@@ -81,7 +81,7 @@ namespace SampleTypeSpec
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
 #pragma warning disable BAG001 // This generated code depends on experimental functionality.
-            foreach (var item in (IEnumerable<KeyValuePair<string, BinaryData>>)CustomProperties ?? _additionalBinaryDataProperties)
+            foreach (var item in ((IEnumerable<KeyValuePair<string, BinaryData>>)CustomProperties ?? _additionalBinaryDataProperties) ?? Array.Empty<KeyValuePair<string, BinaryData>>())
             {
                 writer.WritePropertyName(item.Key);
 #if NET6_0_OR_GREATER

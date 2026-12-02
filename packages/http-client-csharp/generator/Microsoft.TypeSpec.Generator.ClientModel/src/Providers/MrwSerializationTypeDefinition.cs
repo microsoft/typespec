@@ -3007,7 +3007,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 var suppressions = ExperimentalApiHelpers.GetMemberSuppressions(additionalPropertiesProperty);
                 ValueExpression collection = customProperty == null && additionalPropertiesProperty == binaryProperty &&
                     !AdditionalProperties.Contains(additionalPropertiesProperty)
-                    ? additionalPropertiesProperty.BackingField!
+                    ? EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue)
                     : additionalPropertiesProperty;
                 MethodBodyStatement? conditionalLoop = null;
                 if (customProperty != null)
@@ -3027,13 +3027,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             var condition = collection.Is(new KeywordExpression("{ }", view));
                             conditionalLoop = new IfElseStatement(condition,
                                 CreateWriteAdditionalPropertiesLoop(view, tKey, tValue, serializedName),
-                                CreateWriteAdditionalPropertiesLoop(additionalPropertiesProperty.BackingField!, tKey, tValue, serializedName));
+                                CreateWriteAdditionalPropertiesLoop(EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue), tKey, tValue, serializedName));
                         }
                         else if (nullable && customProperty.Type.IsValueType)
                         {
                             var view = new VariableExpression(customProperty.Type.WithNullable(false), "additionalPropertiesView");
                             var condition = collection.Is(new KeywordExpression("{ }", view));
-                            collection = new TernaryConditionalExpression(condition, view.CastTo(enumerableType), additionalPropertiesProperty.BackingField!);
+                            collection = new TernaryConditionalExpression(condition, view.CastTo(enumerableType),
+                                EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue));
                         }
                         else
                         {
@@ -3043,13 +3044,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             }
                             if (nullable)
                             {
-                                collection = collection.CastTo(enumerableType).NullCoalesce(additionalPropertiesProperty.BackingField!);
+                                collection = collection.CastTo(enumerableType).NullCoalesce(additionalPropertiesProperty.BackingField!)
+                                    .NullCoalesce(ArrayEmpty(new CSharpType(typeof(KeyValuePair<,>), tKey, tValue)));
                             }
                         }
                     }
                     else
                     {
-                        collection = additionalPropertiesProperty.BackingField!;
+                        collection = EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue);
                     }
                 }
                 statements[i] = ExperimentalApiHelpers.Suppress(
@@ -3057,6 +3059,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return statements;
+        }
+
+        private static ValueExpression EmptyAdditionalPropertiesIfNull(ValueExpression collection, CSharpType keyType, CSharpType valueType)
+        {
+            var itemType = new CSharpType(typeof(KeyValuePair<,>), keyType, valueType);
+            return collection.CastTo(new CSharpType(typeof(IEnumerable<>), itemType)).NullCoalesce(ArrayEmpty(itemType));
         }
 
         private MethodBodyStatement CreateWriteAdditionalPropertiesLoop(ValueExpression collection, CSharpType keyType, CSharpType valueType, string serializedName)

@@ -9,8 +9,10 @@ namespace SampleTypeSpec
     public partial class NullableStructBag
     {
         [CodeGenMember("AdditionalProperties")]
-        public BagValueView? CustomProperties => _additionalBinaryDataProperties.ContainsKey("fallback")
+        public BagValueView? CustomProperties => _additionalBinaryDataProperties == null || _additionalBinaryDataProperties.ContainsKey("fallback")
             ? null : new BagValueView(_additionalBinaryDataProperties);
+
+        public static NullableStructBag CreateWithNullBag() => new NullableStructBag("model", null);
     }
 }
 #pragma warning restore VIEW001
