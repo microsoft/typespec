@@ -91,6 +91,27 @@ describe("compiler: checker: doc comments", () => {
     strictEqual(getDoc(program, Foo), "This is the actual doc.");
   });
 
+  it("only the last of several doc comments applies", async () => {
+    const { test, program } = await Tester.compile(t.code`
+    /**
+     * First
+     * @param a First a
+     * @param b First b
+     * @returns First returns
+     */
+    /**
+     * Second
+     * @param a Second a
+     */
+    op ${t.op("test")}(a: string, b: string): string;
+    `);
+
+    strictEqual(getDoc(program, test), "Second");
+    strictEqual(getDoc(program, test.parameters.properties.get("a")!), "Second a");
+    strictEqual(getDoc(program, test.parameters.properties.get("b")!), undefined);
+    strictEqual(getReturnsDoc(program, test), undefined);
+  });
+
   describe("override model is comment", () => {
     it("override another doc comment", async () => {
       const { Foo, program } = await Tester.compile(t.code`
