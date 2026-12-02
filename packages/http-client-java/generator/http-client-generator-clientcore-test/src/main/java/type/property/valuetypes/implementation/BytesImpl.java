@@ -136,6 +136,8 @@ public final class BytesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get call.
      * 
@@ -149,8 +151,7 @@ public final class BytesImpl {
     public Response<BytesProperty> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.ValueTypes.Bytes.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -168,8 +169,7 @@ public final class BytesImpl {
     public Response<Void> putWithResponse(BytesProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.ValueTypes.Bytes.put", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

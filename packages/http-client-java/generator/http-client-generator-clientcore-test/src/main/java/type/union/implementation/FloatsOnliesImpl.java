@@ -138,6 +138,8 @@ public final class FloatsOnliesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class FloatsOnliesImpl {
     public Response<GetResponse4> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.FloatsOnly.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class FloatsOnliesImpl {
     public Response<Void> sendWithResponse(GetResponseProp3 prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.FloatsOnly.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest4 sendRequest4 = new SendRequest4(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest4, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest4, updatedContext);
             });
     }
 }

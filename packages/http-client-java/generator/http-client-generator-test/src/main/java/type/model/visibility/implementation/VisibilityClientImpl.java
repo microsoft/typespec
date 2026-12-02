@@ -273,6 +273,8 @@ public final class VisibilityClientImpl {
             @BodyParam("application/json") BinaryData input, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getModel operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -322,10 +324,8 @@ public final class VisibilityClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getModelWithResponseAsync(int queryProp, BinaryData input,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getModel(this.getEndpoint(), queryProp, contentType, accept,
-            input, requestOptions, context));
+        return FluxUtil.withContext(context -> service.getModel(this.getEndpoint(), queryProp, APPLICATION_JSON,
+            APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -375,10 +375,8 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getModelWithResponse(int queryProp, BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.getModelSync(this.getEndpoint(), queryProp, contentType, accept, input, requestOptions,
-            Context.NONE);
+        return service.getModelSync(this.getEndpoint(), queryProp, APPLICATION_JSON, APPLICATION_JSON, input,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -412,9 +410,8 @@ public final class VisibilityClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> headModelWithResponseAsync(int queryProp, BinaryData input,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.headModel(this.getEndpoint(), queryProp, contentType, input, requestOptions, context));
+        return FluxUtil.withContext(context -> service.headModel(this.getEndpoint(), queryProp, APPLICATION_JSON, input,
+            requestOptions, context));
     }
 
     /**
@@ -447,8 +444,8 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> headModelWithResponse(int queryProp, BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.headModelSync(this.getEndpoint(), queryProp, contentType, input, requestOptions, Context.NONE);
+        return service.headModelSync(this.getEndpoint(), queryProp, APPLICATION_JSON, input, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -480,9 +477,8 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.putModel(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.putModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -514,8 +510,7 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -547,9 +542,8 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> patchModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.patchModel(this.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.patchModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -581,8 +575,7 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> patchModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.patchModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.patchModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -614,9 +607,8 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> postModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.postModel(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.postModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -648,8 +640,7 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> postModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.postModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.postModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -681,9 +672,8 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> deleteModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.deleteModel(this.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.deleteModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -715,8 +705,7 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.deleteModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.deleteModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -763,10 +752,8 @@ public final class VisibilityClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putReadOnlyModelWithResponseAsync(BinaryData input,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putReadOnlyModel(this.getEndpoint(), contentType, accept, input,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.putReadOnlyModel(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -811,9 +798,7 @@ public final class VisibilityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putReadOnlyModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putReadOnlyModelSync(this.getEndpoint(), contentType, accept, input, requestOptions,
-            Context.NONE);
+        return service.putReadOnlyModelSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+            requestOptions, Context.NONE);
     }
 }

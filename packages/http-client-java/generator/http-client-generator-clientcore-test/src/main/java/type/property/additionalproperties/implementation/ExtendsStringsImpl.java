@@ -138,6 +138,8 @@ public final class ExtendsStringsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get call.
      * 
@@ -151,8 +153,7 @@ public final class ExtendsStringsImpl {
     public Response<ExtendsStringAdditionalProperties> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.AdditionalProperties.ExtendsString.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,8 +171,7 @@ public final class ExtendsStringsImpl {
     public Response<Void> putWithResponse(ExtendsStringAdditionalProperties body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.AdditionalProperties.ExtendsString.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

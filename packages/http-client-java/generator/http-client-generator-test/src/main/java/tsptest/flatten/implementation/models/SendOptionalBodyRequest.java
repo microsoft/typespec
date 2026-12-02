@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -73,20 +72,13 @@ public final class SendOptionalBodyRequest implements JsonSerializable<SendOptio
      */
     @Generated
     public static SendOptionalBodyRequest fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            SendOptionalBodyRequest deserializedSendOptionalBodyRequest = new SendOptionalBodyRequest();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.flatten.implementation.ClientUtils.readObject(jsonReader, SendOptionalBodyRequest::new,
+            (deserializedSendOptionalBodyRequest, fieldName, reader) -> {
                 if ("name".equals(fieldName)) {
                     deserializedSendOptionalBodyRequest.name = reader.getString();
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedSendOptionalBodyRequest;
-        });
+            });
     }
 }

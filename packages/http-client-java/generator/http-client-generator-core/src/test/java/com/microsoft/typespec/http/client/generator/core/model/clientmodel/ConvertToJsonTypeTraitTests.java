@@ -13,6 +13,7 @@ public class ConvertToJsonTypeTraitTests {
     public void testPrimitiveTypeConversion() {
         Assertions.assertEquals("var", PrimitiveType.INT.convertToJsonType("var"));
         Assertions.assertEquals("Objects.toString(var, null)", PrimitiveType.INT_AS_STRING.convertToJsonType("var"));
+        Assertions.assertEquals("Boolean.toString(var)", PrimitiveType.BOOLEAN_AS_STRING.convertToJsonType("var"));
         Assertions.assertEquals("(double) var.toNanos() / 1000_000_000L",
             PrimitiveType.DURATION_DOUBLE.convertToJsonType("var"));
         Assertions.assertEquals("(double) var.toNanos() / 1000_000L",

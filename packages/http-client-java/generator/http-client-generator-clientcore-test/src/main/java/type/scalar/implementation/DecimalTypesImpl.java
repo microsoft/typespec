@@ -157,6 +157,8 @@ public final class DecimalTypesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The responseBody operation.
      * 
@@ -170,8 +172,7 @@ public final class DecimalTypesImpl {
     public Response<BigDecimal> responseBodyWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.DecimalType.responseBody", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.responseBody(this.client.getEndpoint(), accept, updatedContext);
+                return service.responseBody(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -189,8 +190,7 @@ public final class DecimalTypesImpl {
     public Response<Void> requestBodyWithResponse(BigDecimal body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.DecimalType.requestBody", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.requestBody(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.requestBody(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 

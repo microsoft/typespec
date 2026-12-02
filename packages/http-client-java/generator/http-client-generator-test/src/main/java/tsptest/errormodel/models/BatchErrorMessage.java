@@ -8,7 +8,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -78,12 +77,8 @@ public final class BatchErrorMessage implements JsonSerializable<BatchErrorMessa
      */
     @Generated
     public static BatchErrorMessage fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            BatchErrorMessage deserializedBatchErrorMessage = new BatchErrorMessage();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.errormodel.implementation.ClientUtils.readObject(jsonReader, BatchErrorMessage::new,
+            (deserializedBatchErrorMessage, fieldName, reader) -> {
                 if ("lang".equals(fieldName)) {
                     deserializedBatchErrorMessage.lang = reader.getString();
                 } else if ("value".equals(fieldName)) {
@@ -91,9 +86,6 @@ public final class BatchErrorMessage implements JsonSerializable<BatchErrorMessa
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedBatchErrorMessage;
-        });
+            });
     }
 }

@@ -138,6 +138,8 @@ public final class NullableFloatValuesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class NullableFloatValuesImpl {
     public Response<Map<String, Double>> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Dictionary.NullableFloatValue.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,8 +171,7 @@ public final class NullableFloatValuesImpl {
     public Response<Void> putWithResponse(Map<String, Double> body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Dictionary.NullableFloatValue.put", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

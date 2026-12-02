@@ -139,6 +139,8 @@ public final class VisibilityOpsImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -162,8 +164,8 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.get(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.get(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -189,8 +191,7 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -228,10 +229,8 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createWithResponseAsync(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.create(this.client.getEndpoint(), contentType, accept, dog, requestOptions, context));
+        return FluxUtil.withContext(context -> service.create(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, dog, requestOptions, context));
     }
 
     /**
@@ -269,9 +268,8 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createWithResponse(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createSync(this.client.getEndpoint(), contentType, accept, dog, requestOptions, Context.NONE);
+        return service.createSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, dog, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -308,10 +306,8 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> queryWithResponseAsync(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.query(this.client.getEndpoint(), contentType, accept, dog, requestOptions, context));
+        return FluxUtil.withContext(context -> service.query(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, dog, requestOptions, context));
     }
 
     /**
@@ -348,9 +344,8 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> queryWithResponse(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.querySync(this.client.getEndpoint(), contentType, accept, dog, requestOptions, Context.NONE);
+        return service.querySync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, dog, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -387,10 +382,8 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> roundtripWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.roundtrip(this.client.getEndpoint(), contentType, accept, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.roundtrip(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -427,9 +420,7 @@ public final class VisibilityOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> roundtripWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.roundtripSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.roundtripSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 }

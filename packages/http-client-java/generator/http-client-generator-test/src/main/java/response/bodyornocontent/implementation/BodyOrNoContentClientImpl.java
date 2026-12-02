@@ -161,6 +161,8 @@ public final class BodyOrNoContentClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getBody operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -189,8 +191,8 @@ public final class BodyOrNoContentClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getBodyWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getBody(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getBody(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -221,8 +223,7 @@ public final class BodyOrNoContentClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getBodyWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getBodySync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getBodySync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -253,9 +254,8 @@ public final class BodyOrNoContentClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getNoContentWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getNoContent(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getNoContent(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -286,7 +286,6 @@ public final class BodyOrNoContentClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getNoContentWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getNoContentSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getNoContentSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

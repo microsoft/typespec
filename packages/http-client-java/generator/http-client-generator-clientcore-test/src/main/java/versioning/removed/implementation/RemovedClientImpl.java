@@ -205,6 +205,8 @@ public final class RemovedClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The v2 operation.
      * 
@@ -218,10 +220,8 @@ public final class RemovedClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ModelV2> v2WithResponse(ModelV2 body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.Removed.v2", requestContext, updatedContext -> {
-            final String contentType = "application/json";
-            final String accept = "application/json";
-            return service.v2(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType, accept, body,
-                updatedContext);
+            return service.v2(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
+                APPLICATION_JSON, body, updatedContext);
         });
     }
 
@@ -239,10 +239,8 @@ public final class RemovedClientImpl {
     public Response<ModelV3> modelV3WithResponse(ModelV3 body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.Removed.modelV3", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.modelV3(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType, accept,
-                    body, updatedContext);
+                return service.modelV3(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }

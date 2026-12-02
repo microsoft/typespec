@@ -254,6 +254,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The defaultMethod operation.
      * 
@@ -269,9 +271,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Datetime.Property.default", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.defaultMethod(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.defaultMethod(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -290,9 +291,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Datetime.Property.rfc3339", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.rfc3339(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.rfc3339(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -311,9 +311,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Datetime.Property.rfc7231", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.rfc7231(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.rfc7231(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -332,9 +331,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Datetime.Property.unixTimestamp", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.unixTimestamp(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.unixTimestamp(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -353,9 +351,8 @@ public final class PropertiesImpl {
         unixTimestampArrayWithResponse(UnixTimestampArrayDatetimeProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Datetime.Property.unixTimestampArray",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.unixTimestampArray(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.unixTimestampArray(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 }

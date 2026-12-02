@@ -138,6 +138,8 @@ public final class StringExtensibleNamedsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class StringExtensibleNamedsImpl {
     public Response<GetResponse2> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.StringExtensibleNamed.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class StringExtensibleNamedsImpl {
     public Response<Void> sendWithResponse(StringExtensibleNamedUnion prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.StringExtensibleNamed.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest2 sendRequest2 = new SendRequest2(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest2, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest2, updatedContext);
             });
     }
 }

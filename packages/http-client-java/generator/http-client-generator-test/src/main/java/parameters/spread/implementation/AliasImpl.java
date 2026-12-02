@@ -177,6 +177,8 @@ public final class AliasImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The spreadAsRequestBody operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -200,8 +202,7 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadAsRequestBodyWithResponseAsync(BinaryData spreadAsRequestBodyRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.spreadAsRequestBody(this.client.getEndpoint(), contentType,
+        return FluxUtil.withContext(context -> service.spreadAsRequestBody(this.client.getEndpoint(), APPLICATION_JSON,
             spreadAsRequestBodyRequest, requestOptions, context));
     }
 
@@ -228,8 +229,7 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadAsRequestBodyWithResponse(BinaryData spreadAsRequestBodyRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadAsRequestBodySync(this.client.getEndpoint(), contentType, spreadAsRequestBodyRequest,
+        return service.spreadAsRequestBodySync(this.client.getEndpoint(), APPLICATION_JSON, spreadAsRequestBodyRequest,
             requestOptions, Context.NONE);
     }
 
@@ -258,9 +258,8 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadParameterWithInnerModelWithResponseAsync(String id, String xMsTestHeader,
         BinaryData spreadParameterWithInnerModelRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadParameterWithInnerModel(this.client.getEndpoint(), id,
-            xMsTestHeader, contentType, spreadParameterWithInnerModelRequest, requestOptions, context));
+            xMsTestHeader, APPLICATION_JSON, spreadParameterWithInnerModelRequest, requestOptions, context));
     }
 
     /**
@@ -288,8 +287,7 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadParameterWithInnerModelWithResponse(String id, String xMsTestHeader,
         BinaryData spreadParameterWithInnerModelRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadParameterWithInnerModelSync(this.client.getEndpoint(), id, xMsTestHeader, contentType,
+        return service.spreadParameterWithInnerModelSync(this.client.getEndpoint(), id, xMsTestHeader, APPLICATION_JSON,
             spreadParameterWithInnerModelRequest, requestOptions, Context.NONE);
     }
 
@@ -318,9 +316,8 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadAsRequestParameterWithResponseAsync(String id, String xMsTestHeader,
         BinaryData spreadAsRequestParameterRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadAsRequestParameter(this.client.getEndpoint(), id,
-            xMsTestHeader, contentType, spreadAsRequestParameterRequest, requestOptions, context));
+            xMsTestHeader, APPLICATION_JSON, spreadAsRequestParameterRequest, requestOptions, context));
     }
 
     /**
@@ -348,8 +345,7 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadAsRequestParameterWithResponse(String id, String xMsTestHeader,
         BinaryData spreadAsRequestParameterRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadAsRequestParameterSync(this.client.getEndpoint(), id, xMsTestHeader, contentType,
+        return service.spreadAsRequestParameterSync(this.client.getEndpoint(), id, xMsTestHeader, APPLICATION_JSON,
             spreadAsRequestParameterRequest, requestOptions, Context.NONE);
     }
 
@@ -385,9 +381,8 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadWithMultipleParametersWithResponseAsync(String id, String xMsTestHeader,
         BinaryData spreadWithMultipleParametersRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadWithMultipleParameters(this.client.getEndpoint(), id,
-            xMsTestHeader, contentType, spreadWithMultipleParametersRequest, requestOptions, context));
+            xMsTestHeader, APPLICATION_JSON, spreadWithMultipleParametersRequest, requestOptions, context));
     }
 
     /**
@@ -422,8 +417,7 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadWithMultipleParametersWithResponse(String id, String xMsTestHeader,
         BinaryData spreadWithMultipleParametersRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadWithMultipleParametersSync(this.client.getEndpoint(), id, xMsTestHeader, contentType,
+        return service.spreadWithMultipleParametersSync(this.client.getEndpoint(), id, xMsTestHeader, APPLICATION_JSON,
             spreadWithMultipleParametersRequest, requestOptions, Context.NONE);
     }
 
@@ -453,9 +447,8 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadParameterWithInnerAliasWithResponseAsync(String id, String xMsTestHeader,
         BinaryData spreadParameterWithInnerAliasRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadParameterWithInnerAlias(this.client.getEndpoint(), id,
-            xMsTestHeader, contentType, spreadParameterWithInnerAliasRequest, requestOptions, context));
+            xMsTestHeader, APPLICATION_JSON, spreadParameterWithInnerAliasRequest, requestOptions, context));
     }
 
     /**
@@ -484,8 +477,7 @@ public final class AliasImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadParameterWithInnerAliasWithResponse(String id, String xMsTestHeader,
         BinaryData spreadParameterWithInnerAliasRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadParameterWithInnerAliasSync(this.client.getEndpoint(), id, xMsTestHeader, contentType,
+        return service.spreadParameterWithInnerAliasSync(this.client.getEndpoint(), id, xMsTestHeader, APPLICATION_JSON,
             spreadParameterWithInnerAliasRequest, requestOptions, Context.NONE);
     }
 }
