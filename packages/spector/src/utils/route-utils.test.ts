@@ -28,7 +28,7 @@ describe("escapeLiteralMidSegmentColons", () => {
 
   it("preserves intentional mid-segment parameters with supplied test values", () => {
     expect(escapeLiteralMidSegmentColons("/files:ext", { ext: ".json" })).toBe("/files:ext");
-    expect(escapeLiteralMidSegmentColons("/files:exté", { exté: ".json" })).toBe("/files:exté");
+    expect(escapeLiteralMidSegmentColons("/files:café", { café: ".json" })).toBe("/files:café");
     expect(escapeLiteralMidSegmentColons("/files:ext/items:action", { ext: ".json" })).toBe(
       "/files:ext/items\\:action",
     );
@@ -48,7 +48,7 @@ describe("resolveMockApiUrl", () => {
     expect(resolveMockApiUrl("http://localhost:3000/:id/items:identify", { id: "123" })).toBe(
       "http://localhost:3000/123/items:identify",
     );
-    expect(resolveMockApiUrl("http://localhost:3000/files:exté", { exté: ".json" })).toBe(
+    expect(resolveMockApiUrl("http://localhost:3000/files:café", { café: ".json" })).toBe(
       "http://localhost:3000/files.json",
     );
     expect(resolveMockApiUrl("http://localhost:3000/items/:id\\:id", { id: "123" })).toBe(

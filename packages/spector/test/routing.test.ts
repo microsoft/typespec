@@ -148,11 +148,11 @@ describe("mock API routing", () => {
       {
         kind: "MockApiDefinition",
         method: "get",
-        uri: "/unicode:exté",
-        request: { pathParams: { exté: ".yaml" } },
+        uri: "/unicode:café",
+        request: { pathParams: { café: ".yaml" } },
         response: { status: 204 },
         handler: (request) => {
-          expect(request.originalRequest.params).toEqual({ exté: ".yaml" });
+          expect(request.originalRequest.params).toEqual({ café: ".yaml" });
           return { status: 204 };
         },
       },
