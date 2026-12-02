@@ -4,6 +4,8 @@
 
 package tsptest.armresourceprovider.implementation;
 
+import static tsptest.armresourceprovider.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.HeaderParam;
@@ -23,7 +25,6 @@ import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -86,26 +87,15 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
             @BodyParam("application/json") NginxConfigurationRequest properties, Context context);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response} on successful completion of {@link Mono}.
-     */
+    private static final String APPLICATION_JSON = "application/json";
+
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Flux<ByteBuffer>>> createOrUpdateWithResponseAsync(String resourceGroupName,
         String configurationName, NginxConfigurationRequest properties) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, properties, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, configurationName, APPLICATION_JSON, properties,
+            context), () -> this.client.getContext());
     }
 
     /**
@@ -123,9 +113,7 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String resourceGroupName, String configurationName,
         NginxConfigurationRequest properties) {
-        final String accept = "application/json";
-        return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, properties, Context.NONE);
+        return createOrUpdateWithResponse(resourceGroupName, configurationName, properties, Context.NONE);
     }
 
     /**
@@ -144,23 +132,12 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String resourceGroupName, String configurationName,
         NginxConfigurationRequest properties, Context context) {
-        final String accept = "application/json";
         return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, properties, context);
+            this.client.getSubscriptionId(), resourceGroupName, configurationName, APPLICATION_JSON, properties,
+            context);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link PollerFlux} for polling of concrete proxy resource types can be created by aliasing this type
-     * using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public PollerFlux<PollResult<NginxConfigurationResponse>, NginxConfigurationResponse> beginCreateOrUpdateAsync(
         String resourceGroupName, String configurationName, NginxConfigurationRequest properties) {
@@ -171,17 +148,7 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
             this.client.getContext());
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link PollerFlux} for polling of concrete proxy resource types can be created by aliasing this type
-     * using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public PollerFlux<PollResult<NginxConfigurationResponse>, NginxConfigurationResponse>
         beginCreateOrUpdateAsync(String resourceGroupName, String configurationName) {
@@ -193,59 +160,15 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
             this.client.getContext());
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete proxy resource types can be created by aliasing this type
-     * using a specific property type.
-     */
-    @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
-    private SyncPoller<PollResult<NginxConfigurationResponse>, NginxConfigurationResponse>
-        beginCreateOrUpdate(String resourceGroupName, String configurationName, NginxConfigurationRequest properties) {
-        Response<BinaryData> response = createOrUpdateWithResponse(resourceGroupName, configurationName, properties);
-        return this.client.<NginxConfigurationResponse, NginxConfigurationResponse>getLroResult(response,
-            NginxConfigurationResponse.class, NginxConfigurationResponse.class, Context.NONE);
-    }
-
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete proxy resource types can be created by aliasing this type
-     * using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public SyncPoller<PollResult<NginxConfigurationResponse>, NginxConfigurationResponse>
         beginCreateOrUpdate(String resourceGroupName, String configurationName) {
         final NginxConfigurationRequest properties = null;
-        Response<BinaryData> response = createOrUpdateWithResponse(resourceGroupName, configurationName, properties);
-        return this.client.<NginxConfigurationResponse, NginxConfigurationResponse>getLroResult(response,
-            NginxConfigurationResponse.class, NginxConfigurationResponse.class, Context.NONE);
+        return beginCreateOrUpdate(resourceGroupName, configurationName, properties, Context.NONE);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @param properties The resource properties to be updated.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete proxy resource types can be created by aliasing this type
-     * using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public SyncPoller<PollResult<NginxConfigurationResponse>, NginxConfigurationResponse> beginCreateOrUpdate(
         String resourceGroupName, String configurationName, NginxConfigurationRequest properties, Context context) {
@@ -255,18 +178,7 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
             NginxConfigurationResponse.class, NginxConfigurationResponse.class, context);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type on
-     * successful completion of {@link Mono}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<NginxConfigurationResponse> createOrUpdateAsync(String resourceGroupName, String configurationName,
         NginxConfigurationRequest properties) {
@@ -274,17 +186,7 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
             .flatMap(this.client::getLroFinalResultOrError);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type on
-     * successful completion of {@link Mono}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<NginxConfigurationResponse> createOrUpdateAsync(String resourceGroupName, String configurationName) {
         final NginxConfigurationRequest properties = null;
@@ -292,37 +194,18 @@ public final class ImmutableResourceModelsClientImpl implements ImmutableResourc
             .flatMap(this.client::getLroFinalResultOrError);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public NginxConfigurationResponse createOrUpdate(String resourceGroupName, String configurationName) {
         final NginxConfigurationRequest properties = null;
-        return beginCreateOrUpdate(resourceGroupName, configurationName, properties).getFinalResult();
+        return createOrUpdate(resourceGroupName, configurationName, properties, Context.NONE);
     }
 
-    /**
-     * The createOrUpdate operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the NginxConfigurationResponse.
-     * @param properties The resource properties to be updated.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public NginxConfigurationResponse createOrUpdate(String resourceGroupName, String configurationName,
         NginxConfigurationRequest properties, Context context) {
-        return beginCreateOrUpdate(resourceGroupName, configurationName, properties, context).getFinalResult();
+        return this.client
+            .getLroFinalResultOrError(beginCreateOrUpdate(resourceGroupName, configurationName, properties, context));
     }
 }

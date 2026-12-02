@@ -97,6 +97,8 @@ public final class EnumsOnliesImpl {
             @BodyParam("application/json") BinaryData sendRequest6, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -121,8 +123,8 @@ public final class EnumsOnliesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.get(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.get(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -149,8 +151,7 @@ public final class EnumsOnliesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -178,9 +179,8 @@ public final class EnumsOnliesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendWithResponseAsync(BinaryData sendRequest6, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.send(this.client.getEndpoint(), contentType, sendRequest6, requestOptions, context));
+        return FluxUtil.withContext(context -> service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest6,
+            requestOptions, context));
     }
 
     /**
@@ -208,7 +208,7 @@ public final class EnumsOnliesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendWithResponse(BinaryData sendRequest6, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.sendSync(this.client.getEndpoint(), contentType, sendRequest6, requestOptions, Context.NONE);
+        return service.sendSync(this.client.getEndpoint(), APPLICATION_JSON, sendRequest6, requestOptions,
+            Context.NONE);
     }
 }

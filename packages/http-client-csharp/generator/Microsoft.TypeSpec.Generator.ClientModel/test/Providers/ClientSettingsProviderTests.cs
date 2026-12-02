@@ -1419,7 +1419,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         {
             // Custom code renames the generated 'Endpoint' settings property to 'ServiceUri'
             // via [CodeGenMember("Endpoint")]. BindCore should assign to the renamed property
-            // while still reading from the original configuration key.
+            // and read from the renamed configuration key, falling back to the original key.
             await MockHelpers.LoadMockGeneratorAsync(
                 compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
 
@@ -1448,8 +1448,77 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotNull(bindCoreMethod);
 
             // Validate full generated output: BindCore should assign to the renamed 'ServiceUri'
-            // property while still reading from the original 'Endpoint' configuration key.
+            // property and read the 'ServiceUri' configuration key, falling back to 'Endpoint'.
             var writer = new TypeProviderWriter(settingsProvider);
+            var file = writer.Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
+        [Test]
+        public async Task TestBindCoreMethod_HonorsCustomRenameOfNonEndpointProperties()
+        {
+            // Custom code renames a required client parameter property, a custom constructor
+            // parameter property, and the Options property. BindCore should assign to and read
+            // from the renamed properties, falling back to the original configuration keys.
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var inputParameters = new InputParameter[]
+            {
+                InputFactory.EndpointParameter(
+                    "endpoint",
+                    InputPrimitiveType.Url,
+                    scope: InputParameterScope.Client,
+                    isEndpoint: true),
+                InputFactory.MethodParameter(
+                    "enableRetry",
+                    InputPrimitiveType.Boolean,
+                    isRequired: true,
+                    scope: InputParameterScope.Client)
+            };
+            var client = InputFactory.Client("TestClient", clientNamespace: "SampleNamespace", parameters: inputParameters);
+            var clientProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(client);
+            Assert.IsNotNull(clientProvider);
+
+            var settingsProvider = clientProvider!.ClientSettings;
+            Assert.IsNotNull(settingsProvider);
+            Assert.IsNotNull(settingsProvider!.CustomCodeView,
+                "CustomCodeView should be available from the compilation");
+
+            var writer = new TypeProviderWriter(settingsProvider);
+            var file = writer.Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
+        [Test]
+        public async Task TestSettingsConstructor_HonorsCustomPropertyRename()
+        {
+            // Custom code renames the generated settings properties. The client's settings
+            // constructor should reference the renamed properties.
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var inputParameters = new InputParameter[]
+            {
+                InputFactory.EndpointParameter(
+                    "endpoint",
+                    InputPrimitiveType.Url,
+                    scope: InputParameterScope.Client,
+                    isEndpoint: true),
+                InputFactory.MethodParameter(
+                    "enableRetry",
+                    InputPrimitiveType.Boolean,
+                    isRequired: true,
+                    scope: InputParameterScope.Client)
+            };
+            var client = InputFactory.Client("TestClient", clientNamespace: "SampleNamespace", parameters: inputParameters);
+            var clientProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(client);
+            Assert.IsNotNull(clientProvider);
+
+            var settingsConstructor = clientProvider!.Constructors.FirstOrDefault(IsSettingsConstructor);
+            Assert.IsNotNull(settingsConstructor, "Expected a settings constructor");
+
+            var writer = new TypeProviderWriter(clientProvider);
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }

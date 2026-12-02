@@ -130,6 +130,8 @@ public final class StreamOperationsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The read operation.
      * <p><strong>Header Parameters</strong></p>
@@ -156,9 +158,8 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.read(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.read(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -187,20 +188,19 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.readSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.readSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
      * The readCreated operation.
      * <p><strong>Response Body Schema</strong></p>
-     *
+     * 
      * <pre>
      * {@code
      * BinaryData
      * }
      * </pre>
-     *
+     * 
      * @param requestOptions The options to configure the HTTP request before HTTP client sends it.
      * @throws HttpResponseException thrown if the request is rejected by server.
      * @throws ClientAuthenticationException thrown if the request is rejected by server on status code 401.
@@ -210,21 +210,20 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readCreatedWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.readCreated(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.readCreated(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
      * The readCreated operation.
      * <p><strong>Response Body Schema</strong></p>
-     *
+     * 
      * <pre>
      * {@code
      * BinaryData
      * }
      * </pre>
-     *
+     * 
      * @param requestOptions The options to configure the HTTP request before HTTP client sends it.
      * @throws HttpResponseException thrown if the request is rejected by server.
      * @throws ClientAuthenticationException thrown if the request is rejected by server on status code 401.
@@ -234,8 +233,7 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readCreatedWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.readCreatedSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.readCreatedSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -257,9 +255,8 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readFallbackWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.readFallback(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.readFallback(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -281,8 +278,7 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readFallbackWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.readFallbackSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.readFallbackSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -304,9 +300,8 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readProtocolOnlyWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
         return FluxUtil.withContext(
-            context -> service.readProtocolOnly(this.client.getEndpoint(), accept, requestOptions, context));
+            context -> service.readProtocolOnly(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -328,7 +323,6 @@ public final class StreamOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readProtocolOnlyWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.readProtocolOnlySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.readProtocolOnlySync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 }
