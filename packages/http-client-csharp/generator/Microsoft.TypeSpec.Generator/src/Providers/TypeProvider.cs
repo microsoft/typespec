@@ -200,6 +200,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected internal virtual bool ShouldWriteTypeXmlDocs => false;
 
+        /// <summary>
+        /// Indicates whether this provider has content to emit and should be written to output.
+        /// </summary>
+        protected internal virtual bool ShouldWrite => true;
+
         protected internal virtual bool IsClientProvider => false;
 
         internal void PreserveXmlDocs()

@@ -4,6 +4,7 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.TypeSpec.Generator;
@@ -373,6 +374,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
             using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(providers);
             Assert.IsTrue(session.ShouldWriteProvider(client));
+            Assert.AreEqual(keepAll || customReference, session.ShouldWriteProvider(collections), collections.RelativeFilePath);
+            Assert.AreEqual(keepAll, session.ShouldWriteProvider(otherClient.CollectionResultProviders), otherClient.CollectionResultProviders.RelativeFilePath);
             foreach (var helper in helpers)
             {
                 Assert.AreEqual(keepAll || customReference && helper.Name == "GetItemsCollectionResult", session.ShouldWriteProvider(helper), helper.Name);
@@ -389,6 +392,68 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.AreEqual(keepAll, output.Contains("class GetItemsAsyncCollectionResult :"));
             Assert.AreEqual(keepAll, output.Contains("class GetItemsCollectionResultOfT :"));
             Assert.AreEqual(keepAll || customReference, output.Contains("class GetItemsCollectionResult :"));
+        }
+
+        [TestCase("False", false)]
+        [TestCase("True", false)]
+        [TestCase("False", true)]
+        public async Task SuppressedPagingMethodsSkipEmptyCollectionsFile(string reference, bool keepAll)
+        {
+            var outputPath = Path.Combine(
+                TestContext.CurrentContext.WorkDirectory,
+                nameof(ClientProviderCustomizationTests),
+                $"{nameof(SuppressedPagingMethodsSkipEmptyCollectionsFile)}_{reference}_{keepAll}");
+            if (Directory.Exists(outputPath))
+            {
+                Directory.Delete(outputPath, recursive: true);
+            }
+
+            var sourceDir = Path.Combine(outputPath, "src");
+            Directory.CreateDirectory(sourceDir);
+            var testDataDir = Helpers.GetAssetFileOrDirectoryPath(
+                false,
+                reference,
+                nameof(SuppressedPagingMethodsPruneUnreferencedHelpers));
+            File.Copy(
+                Path.Combine(testDataDir, "TestClient.cs"),
+                Path.Combine(sourceDir, "TestClient.cs"));
+
+            var item = InputFactory.Model("item", properties: [InputFactory.Property("color", InputPrimitiveType.String)]);
+            var page = InputFactory.Model("page", access: "internal", usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json, properties:
+            [
+                InputFactory.Property("items", InputFactory.Array(item)),
+                InputFactory.Property("nextLink", InputPrimitiveType.Url),
+            ]);
+            var operation = InputFactory.Operation("GetItems", responses: [InputFactory.OperationResponse(bodytype: page)]);
+            var method = InputFactory.PagingServiceMethod("GetItems", operation,
+                pagingMetadata: InputFactory.NextLinkPagingMetadata(["items"], ["nextLink"], InputResponseLocation.Body));
+            var inputClient = InputFactory.Client("TestClient", methods: [method]);
+
+            try
+            {
+                await MockHelpers.LoadMockGeneratorAsync(
+                    inputModels: () => [item, page],
+                    clients: () => [inputClient],
+                    configuration: keepAll
+                        ? """{"unreferenced-types-handling":"keepAll"}"""
+                        : """{"unreferenced-types-handling":"removeOrInternalize"}""",
+                    outputPath: outputPath);
+
+                await new CSharpGen().ExecuteAsync();
+
+                var generatedDir = Path.Combine(sourceDir, "Generated");
+                Assert.IsTrue(File.Exists(Path.Combine(generatedDir, "TestClient.cs")));
+                Assert.AreEqual(
+                    keepAll || reference == "True",
+                    File.Exists(Path.Combine(generatedDir, "TestClient.Collections.cs")));
+            }
+            finally
+            {
+                if (Directory.Exists(outputPath))
+                {
+                    Directory.Delete(outputPath, recursive: true);
+                }
+            }
         }
 
         // Validates that a method with a struct parameter can be replaced

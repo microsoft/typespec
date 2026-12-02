@@ -1778,6 +1778,37 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             StringAssert.Contains("internal partial class GeneratedModel", codeFile.Content);
         }
 
+        [Test]
+        public void ShouldWriteProviderRespectsProviderShouldWrite()
+        {
+            var client = new ClientTestTypeProvider("SampleClient", "Sample");
+            var emptyPartial = new ConditionalWriteTestTypeProvider("SampleClient", "Sample", shouldWrite: false);
+            var nonEmptyPartial = new ConditionalWriteTestTypeProvider("SampleClient", "Sample", shouldWrite: true);
+            var outputLibrary = new TestOutputLibrary(client, emptyPartial, nonEmptyPartial);
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => outputLibrary,
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+
+            using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
+
+            Assert.IsTrue(session.ShouldWriteProvider(client));
+            Assert.IsFalse(session.ShouldWriteProvider(emptyPartial));
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptyPartial));
+        }
+
+        private sealed class ConditionalWriteTestTypeProvider : TestTypeProvider
+        {
+            private readonly bool _shouldWrite;
+
+            public ConditionalWriteTestTypeProvider(string name, string ns, bool shouldWrite)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+                _shouldWrite = shouldWrite;
+            }
+
+            protected internal override bool ShouldWrite => _shouldWrite;
+        }
+
         private sealed class BodyDependencyTestTypeProvider : TestTypeProvider
         {
             private readonly CSharpType[] _bodyDependencyTypes;
