@@ -4,12 +4,14 @@ import {
   getServerPathPrefixSegmentCount,
   isMockApiUriConsistentWithRoute,
   normalizeMockApiUri,
+  resolveMockApiUrl,
 } from "./route-utils.js";
 
 describe("escapeLiteralMidSegmentColons", () => {
   it.each([
     ["/translations:start", "/translations\\:start"],
     ["/translations:start-with-path", "/translations\\:start-with-path"],
+    ["/translations:开始", "/translations\\:开始"],
     ["/files:ext/items:action", "/files\\:ext/items\\:action"],
     ["/users/:id:export", "/users/:id\\:export"],
     ["/items/:id", "/items/:id"],
@@ -26,6 +28,7 @@ describe("escapeLiteralMidSegmentColons", () => {
 
   it("preserves intentional mid-segment parameters with supplied test values", () => {
     expect(escapeLiteralMidSegmentColons("/files:ext", { ext: ".json" })).toBe("/files:ext");
+    expect(escapeLiteralMidSegmentColons("/files:exté", { exté: ".json" })).toBe("/files:exté");
     expect(escapeLiteralMidSegmentColons("/files:ext/items:action", { ext: ".json" })).toBe(
       "/files:ext/items\\:action",
     );
@@ -37,6 +40,20 @@ describe("escapeLiteralMidSegmentColons", () => {
     );
     expect(escapeLiteralMidSegmentColons("/files:ext", { ext: undefined })).toBe("/files:ext");
     expect(escapeLiteralMidSegmentColons("/files:toString", {})).toBe("/files\\:toString");
+  });
+});
+
+describe("resolveMockApiUrl", () => {
+  it("substitutes exact parameter tokens without corrupting literal action suffixes", () => {
+    expect(resolveMockApiUrl("http://localhost:3000/:id/items:identify", { id: "123" })).toBe(
+      "http://localhost:3000/123/items:identify",
+    );
+    expect(resolveMockApiUrl("http://localhost:3000/files:exté", { exté: ".json" })).toBe(
+      "http://localhost:3000/files.json",
+    );
+    expect(resolveMockApiUrl("http://localhost:3000/items/:id\\:id", { id: "123" })).toBe(
+      "http://localhost:3000/items/123:id",
+    );
   });
 });
 

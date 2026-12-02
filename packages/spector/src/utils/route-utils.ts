@@ -18,18 +18,27 @@
  * - Trailing slashes and query strings are ignored.
  */
 
-/**
- * Escape mid-segment `:name` patterns that are not declared in `request.pathParams` so Express
- * treats action suffixes like `/translations:start` as literal path text rather than parameters.
- */
-export function escapeLiteralMidSegmentColons(
-  uri: string,
-  pathParams?: Record<string, unknown>,
-): string {
-  const queryIndex = uri.indexOf("?");
-  const path = queryIndex === -1 ? uri : uri.slice(0, queryIndex);
-  const query = queryIndex === -1 ? "" : uri.slice(queryIndex);
+// Match path-to-regexp v8 parameter identifier characters.
+const ROUTE_PARAM_NAME = /^([$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*)/u;
+const URL_ORIGIN = /^([a-zA-Z][a-zA-Z\d+.-]*:\/\/[^/?#]*)/;
 
+function splitMockApiPath(uri: string): { origin: string; path: string; query: string } {
+  const originMatch = URL_ORIGIN.exec(uri);
+  const origin = originMatch ? originMatch[1] : "";
+  const remainder = uri.slice(origin.length);
+  const queryIndex = remainder.indexOf("?");
+  return {
+    origin,
+    path: queryIndex === -1 ? remainder : remainder.slice(0, queryIndex),
+    query: queryIndex === -1 ? "" : remainder.slice(queryIndex),
+  };
+}
+
+function transformMockApiPath(
+  path: string,
+  pathParams: Record<string, unknown> | undefined,
+  mode: "escape" | "resolve",
+): string {
   let result = "";
   let hasContentBefore = false;
   let i = 0;
@@ -37,9 +46,9 @@ export function escapeLiteralMidSegmentColons(
   while (i < path.length) {
     const ch = path[i];
     if (ch === "\\") {
-      // Preserve existing escape sequences without double-escaping.
       if (i + 1 < path.length) {
-        result += ch + path[i + 1];
+        // Keep existing escapes when registering Express routes; strip `\:` when sending client requests.
+        result += mode === "resolve" && path[i + 1] === ":" ? ":" : ch + path[i + 1];
         i += 2;
       } else {
         result += ch;
@@ -64,11 +73,15 @@ export function escapeLiteralMidSegmentColons(
     }
 
     if (ch === ":") {
-      const match = /^([A-Za-z_$][\w$]*)/.exec(path.slice(i + 1));
+      const match = ROUTE_PARAM_NAME.exec(path.slice(i + 1));
       if (match) {
         const name = match[1];
-        const isIntentional = pathParams !== undefined && Object.hasOwn(pathParams, name);
-        result += hasContentBefore && !isIntentional ? `\\:${name}` : `:${name}`;
+        const hasDeclaredParam = pathParams !== undefined && Object.hasOwn(pathParams, name);
+        if (mode === "escape") {
+          result += hasContentBefore && !hasDeclaredParam ? `\\:${name}` : `:${name}`;
+        } else {
+          result += hasDeclaredParam ? String(pathParams[name]) : `:${name}`;
+        }
         hasContentBefore = true;
         i += 1 + name.length;
         continue;
@@ -80,7 +93,28 @@ export function escapeLiteralMidSegmentColons(
     i += 1;
   }
 
-  return result + query;
+  return result;
+}
+
+/**
+ * Escape mid-segment `:name` patterns that are not declared in `request.pathParams` so Express
+ * treats action suffixes like `/translations:start` as literal path text rather than parameters.
+ */
+export function escapeLiteralMidSegmentColons(
+  uri: string,
+  pathParams?: Record<string, unknown>,
+): string {
+  const { origin, path, query } = splitMockApiPath(uri);
+  return origin + transformMockApiPath(path, pathParams, "escape") + query;
+}
+
+/**
+ * Substitute declared `request.pathParams` tokens and unescape `\:` sequences for `server-test`
+ * calls without modifying literal colon suffixes such as `:identify` when only `id` is supplied.
+ */
+export function resolveMockApiUrl(url: string, pathParams?: Record<string, unknown>): string {
+  const { origin, path, query } = splitMockApiPath(url);
+  return origin + transformMockApiPath(path, pathParams, "resolve") + query;
 }
 
 /**

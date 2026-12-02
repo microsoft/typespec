@@ -145,9 +145,21 @@ describe("mock API routing", () => {
           return { status: 204 };
         },
       },
+      {
+        kind: "MockApiDefinition",
+        method: "get",
+        uri: "/unicode:exté",
+        request: { pathParams: { exté: ".yaml" } },
+        response: { status: 204 },
+        handler: (request) => {
+          expect(request.originalRequest.params).toEqual({ exté: ".yaml" });
+          return { status: 204 };
+        },
+      },
     ]);
 
     expect((await fetch(`${baseUrl}/files.json`)).status).toBe(204);
+    expect((await fetch(`${baseUrl}/unicode.yaml`)).status).toBe(204);
   });
 });
 
@@ -179,6 +191,13 @@ describe("server-test routing", () => {
       {
         kind: "MockApiDefinition",
         method: "post",
+        uri: "/:id/items:identify",
+        request: { pathParams: { id: "123" } },
+        response: { status: 204 },
+      },
+      {
+        kind: "MockApiDefinition",
+        method: "post",
         uri: "/jobs\\:analyze",
         response: { status: 204 },
       },
@@ -196,6 +215,7 @@ describe("server-test routing", () => {
         `${baseUrl}/translations:start?mode=fast`,
         `${baseUrl}/translations:start-with-path`,
         `${baseUrl}/files.json`,
+        `${baseUrl}/123/items:identify`,
         `${baseUrl}/jobs:analyze`,
       ]);
     } finally {
