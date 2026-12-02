@@ -180,6 +180,8 @@ public final class DiscriminatorEdgeCasesClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getChildRequiredDiscrim operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -203,9 +205,8 @@ public final class DiscriminatorEdgeCasesClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getChildRequiredDiscrimWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(
-            context -> service.getChildRequiredDiscrim(this.getEndpoint(), accept, requestOptions, context));
+            context -> service.getChildRequiredDiscrim(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -231,8 +232,7 @@ public final class DiscriminatorEdgeCasesClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getChildRequiredDiscrimWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getChildRequiredDiscrimSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getChildRequiredDiscrimSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -259,9 +259,8 @@ public final class DiscriminatorEdgeCasesClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getChildNewDiscrimWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getChildNewDiscrim(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getChildNewDiscrim(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -288,8 +287,7 @@ public final class DiscriminatorEdgeCasesClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getChildNewDiscrimWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getChildNewDiscrimSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getChildNewDiscrimSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -314,9 +312,8 @@ public final class DiscriminatorEdgeCasesClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getNoSubtypesWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getNoSubtypes(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getNoSubtypes(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -341,7 +338,6 @@ public final class DiscriminatorEdgeCasesClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getNoSubtypesWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getNoSubtypesSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getNoSubtypesSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

@@ -193,6 +193,8 @@ public final class TraitsClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a resource, sending and receiving headers.
      * <p><strong>Header Parameters</strong></p>
@@ -242,9 +244,8 @@ public final class TraitsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> smokeTestWithResponseAsync(int id, String foo, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.smokeTest(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), id, foo, accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), id, foo, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -295,9 +296,8 @@ public final class TraitsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> smokeTestWithResponse(int id, String foo, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.smokeTestSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, foo, accept,
-            requestOptions, Context.NONE);
+        return service.smokeTestSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, foo,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -351,8 +351,6 @@ public final class TraitsClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> repeatableActionWithResponseAsync(int id, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
@@ -367,8 +365,9 @@ public final class TraitsClientImpl {
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return FluxUtil.withContext(context -> service.repeatableAction(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), id, contentType, accept, body, requestOptionsLocal, context));
+        return FluxUtil
+            .withContext(context -> service.repeatableAction(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                id, APPLICATION_JSON, APPLICATION_JSON, body, requestOptionsLocal, context));
     }
 
     /**
@@ -421,8 +420,6 @@ public final class TraitsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> repeatableActionWithResponse(int id, BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
@@ -437,7 +434,7 @@ public final class TraitsClientImpl {
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return service.repeatableActionSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, contentType,
-            accept, body, requestOptionsLocal, Context.NONE);
+        return service.repeatableActionSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id,
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptionsLocal, Context.NONE);
     }
 }

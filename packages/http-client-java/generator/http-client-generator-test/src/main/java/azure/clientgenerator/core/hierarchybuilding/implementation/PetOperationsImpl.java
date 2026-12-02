@@ -99,6 +99,8 @@ public final class PetOperationsImpl {
             @BodyParam("application/json") BinaryData pet, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Update a pet as a pet.
      * <p><strong>Request Body Schema</strong></p>
@@ -135,10 +137,8 @@ public final class PetOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updatePetAsPetWithResponseAsync(BinaryData pet, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.updatePetAsPet(this.client.getEndpoint(), contentType, accept,
-            pet, requestOptions, context));
+        return FluxUtil.withContext(context -> service.updatePetAsPet(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, pet, requestOptions, context));
     }
 
     /**
@@ -177,10 +177,8 @@ public final class PetOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updatePetAsPetWithResponse(BinaryData pet, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.updatePetAsPetSync(this.client.getEndpoint(), contentType, accept, pet, requestOptions,
-            Context.NONE);
+        return service.updatePetAsPetSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, pet,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -219,10 +217,8 @@ public final class PetOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateDogAsPetWithResponseAsync(BinaryData pet, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.updateDogAsPet(this.client.getEndpoint(), contentType, accept,
-            pet, requestOptions, context));
+        return FluxUtil.withContext(context -> service.updateDogAsPet(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, pet, requestOptions, context));
     }
 
     /**
@@ -261,9 +257,7 @@ public final class PetOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateDogAsPetWithResponse(BinaryData pet, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.updateDogAsPetSync(this.client.getEndpoint(), contentType, accept, pet, requestOptions,
-            Context.NONE);
+        return service.updateDogAsPetSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, pet,
+            requestOptions, Context.NONE);
     }
 }

@@ -184,6 +184,8 @@ public final class EmptyClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The putEmpty operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -205,9 +207,8 @@ public final class EmptyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putEmptyWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.putEmpty(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.putEmpty(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -231,8 +232,7 @@ public final class EmptyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putEmptyWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putEmptySync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putEmptySync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -256,8 +256,8 @@ public final class EmptyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getEmptyWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getEmpty(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getEmpty(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -280,8 +280,7 @@ public final class EmptyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getEmptyWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getEmptySync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getEmptySync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -316,10 +315,8 @@ public final class EmptyClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> postRoundTripEmptyWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.postRoundTripEmpty(this.getEndpoint(), contentType, accept, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.postRoundTripEmpty(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -352,9 +349,7 @@ public final class EmptyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> postRoundTripEmptyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.postRoundTripEmptySync(this.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.postRoundTripEmptySync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 }

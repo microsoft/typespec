@@ -7,7 +7,6 @@ package tsptest.arminternal.fluent.models;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -55,20 +54,13 @@ public final class SharedResultInner implements JsonSerializable<SharedResultInn
      * @throws IOException If an error occurs while reading the SharedResultInner.
      */
     public static SharedResultInner fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            SharedResultInner deserializedSharedResultInner = new SharedResultInner();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.arminternal.implementation.ResourceManagerUtils.readObject(jsonReader, SharedResultInner::new,
+            (deserializedSharedResultInner, fieldName, reader) -> {
                 if ("value".equals(fieldName)) {
                     deserializedSharedResultInner.value = reader.getString();
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedSharedResultInner;
-        });
+            });
     }
 }

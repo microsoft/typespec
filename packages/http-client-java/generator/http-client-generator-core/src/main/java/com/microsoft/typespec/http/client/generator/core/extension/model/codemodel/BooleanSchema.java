@@ -7,12 +7,31 @@ package com.microsoft.typespec.http.client.generator.core.extension.model.codemo
  * Represents a boolean schema.
  */
 public class BooleanSchema extends PrimitiveSchema {
+    private String encode;
 
     /**
      * Creates a new instance of the BooleanSchema class.
      */
     public BooleanSchema() {
         super();
+    }
+
+    /**
+     * Gets the encoding for the boolean.
+     *
+     * @return the encoding for the boolean.
+     */
+    public String getEncode() {
+        return encode;
+    }
+
+    /**
+     * Sets the encoding for the boolean.
+     *
+     * @param encode the encoding for the boolean.
+     */
+    public void setEncode(String encode) {
+        this.encode = encode;
     }
 
     @Override
@@ -22,7 +41,7 @@ public class BooleanSchema extends PrimitiveSchema {
 
     @Override
     public int hashCode() {
-        return 1;
+        return java.util.Objects.hashCode(encode);
     }
 
     @Override
@@ -31,6 +50,6 @@ public class BooleanSchema extends PrimitiveSchema {
             return true;
         }
 
-        return other instanceof BooleanSchema;
+        return other instanceof BooleanSchema && java.util.Objects.equals(encode, ((BooleanSchema) other).encode);
     }
 }

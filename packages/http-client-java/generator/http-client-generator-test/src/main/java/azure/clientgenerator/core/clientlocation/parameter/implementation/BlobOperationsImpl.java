@@ -81,6 +81,8 @@ public final class BlobOperationsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getBlob operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -108,9 +110,8 @@ public final class BlobOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getBlobWithResponseAsync(String container, String blob,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getBlob(this.client.getEndpoint(),
-            this.client.getStorageAccount(), container, blob, accept, requestOptions, context));
+            this.client.getStorageAccount(), container, blob, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -139,8 +140,7 @@ public final class BlobOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getBlobWithResponse(String container, String blob, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getBlobSync(this.client.getEndpoint(), this.client.getStorageAccount(), container, blob, accept,
-            requestOptions, Context.NONE);
+        return service.getBlobSync(this.client.getEndpoint(), this.client.getStorageAccount(), container, blob,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

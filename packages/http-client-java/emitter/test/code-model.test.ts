@@ -153,6 +153,231 @@ describe("ARM internal access", () => {
   });
 });
 
+describe("boolean string encoding", () => {
+  it("preserves string encoding without changing ordinary booleans", async () => {
+    const entrypoint = fileURLToPath(
+      new URL("./fixtures/boolean-string-encoding.tsp", import.meta.url),
+    );
+    const program = await compile(NodeHost, entrypoint, { noEmit: true });
+    expectDiagnosticEmpty(program.diagnostics);
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure", "dev-options": {} },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+    const booleanValues = model.schemas.objects!.find(
+      (schema) => schema.language.default.name === "BooleanValues",
+    )!;
+    const encoded = booleanValues.properties!.find(
+      (property) => property.language.default.name === "encoded",
+    )!;
+    const ordinary = booleanValues.properties!.find(
+      (property) => property.language.default.name === "ordinary",
+    )!;
+
+    expect(encoded.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+    expect(ordinary.schema).toMatchObject({ type: SchemaType.Boolean });
+    expect(ordinary.schema).not.toHaveProperty("encode");
+
+    const operations = model.clients.flatMap((client) =>
+      client.operationGroups.flatMap((group) => group.operations ?? []),
+    );
+    for (const name of ["roundTrip", "scalarRoundTrip"]) {
+      const operation = operations.find((operation) => operation.language.default.name === name)!;
+      const body = operation.parameters!.find(
+        (parameter) => parameter.language.default.name === "body",
+      )!;
+      expect(body.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+      expect(operation.responses!.find(isSchemaResponse)!.schema).toMatchObject({
+        type: SchemaType.Boolean,
+        encode: "string",
+      });
+    }
+    const optionalBody = operations
+      .find((operation) => operation.language.default.name === "optionalBody")!
+      .parameters!.find((parameter) => parameter.language.default.name === "body")!;
+    expect(optionalBody.required).toBe(false);
+    expect(optionalBody.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+  });
+});
+
+describe("LRO operation ID metadata", () => {
+  it("uses the selected polling link and preserves both operation ID sources", async () => {
+    const program = await compile(
+      NodeHost,
+      fileURLToPath(new URL("./fixtures/lro-operation-id.tsp", import.meta.url)),
+      { noEmit: true },
+    );
+    expectDiagnosticEmpty(program.diagnostics);
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure", "dev-options": {} },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+    expectDiagnosticEmpty(program.diagnostics);
+    const operations = model.clients.flatMap((client) =>
+      client.operationGroups.flatMap((group) => group.operations ?? []),
+    );
+    const path = operations.find((operation) => operation.operationId === "analyze")!;
+    const both = operations.find(
+      (operation) => operation.operationId === "startTranslationWithPath",
+    )!;
+    const body = operations.find((operation) => operation.operationId === "startBodyOnly")!;
+    expect(path.lroMetadata?.operationId).toMatchObject({
+      pathParameterSerializedName: "resultId",
+      pollingHeaderName: "operation-location",
+    });
+    expect(both.lroMetadata?.operationId).toMatchObject({
+      pathParameterSerializedName: "operationId",
+      propertySerializedName: "id",
+      pollingHeaderName: "operation-location",
+    });
+    expect(both.lroMetadata?.pollResultType?.extensions?.["x-ms-lro-operation-id"]).toMatchObject({
+      pathParameterSerializedName: "operationId",
+      propertySerializedName: "id",
+    });
+    expect(body.lroMetadata?.operationId).toMatchObject({ propertySerializedName: "id" });
+    expect(body.lroMetadata?.pollResultType?.extensions?.["x-ms-lro-operation-id"]).toMatchObject({
+      pathParameterSerializedName: "operationId",
+      propertySerializedName: "id",
+    });
+    for (const name of ["startLocation", "startLocationWithoutId"]) {
+      const operation = operations.find((operation) => operation.operationId === name)!;
+      expect(operation.lroMetadata?.pollingHeaderName).toBe("location");
+      expect(operation.lroMetadata?.pollingStrategy?.language.java?.name).toBe(
+        "OperationLocationPollingStrategy",
+      );
+    }
+    expect(
+      operations.find((operation) => operation.operationId === "startLocation")!.lroMetadata
+        ?.operationId?.pollingHeaderName,
+    ).toBe("location");
+    expect(
+      operations.find((operation) => operation.operationId === "startLocationWithoutId")!
+        .lroMetadata?.operationId,
+    ).toBeUndefined();
+  });
+});
+
+describe("XML storage responses", () => {
+  async function build(namespace: string) {
+    const entrypoint = fileURLToPath(new URL("./fixtures/xml-storage-test.tsp", import.meta.url));
+    const sourceFile = createSourceFile(
+      `import "./xml-storage.tsp";\n@@service(XmlStorage.${namespace});`,
+      entrypoint,
+    );
+    const isEntrypoint = (path: string) => resolvePath(path) === resolvePath(entrypoint);
+    const host: CompilerHost = {
+      ...NodeHost,
+      readFile: (path) =>
+        isEntrypoint(path) ? Promise.resolve(sourceFile) : NodeHost.readFile(path),
+      stat: (path) =>
+        isEntrypoint(path)
+          ? Promise.resolve({ isDirectory: () => false, isFile: () => true })
+          : NodeHost.stat(path),
+      realpath: (path) =>
+        isEntrypoint(path) ? Promise.resolve(entrypoint) : NodeHost.realpath(path),
+    };
+    const program = await compile(host, entrypoint, { noEmit: true });
+    expectDiagnosticEmpty(program.diagnostics);
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure", "dev-options": {} },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+    return { program, model };
+  }
+
+  it("preserves raw mixed-content bytes without changing encoded bytes", async () => {
+    const { program, model } = await build("Responses");
+    expectDiagnosticEmpty(program.diagnostics);
+    const operations = model.clients.flatMap((client) =>
+      client.operationGroups.flatMap((group) => group.operations ?? []),
+    );
+    const arrow = operations.find((operation) => operation.language.default.name === "getArrow")!;
+    expect(arrow.responses![0]).toMatchObject({
+      binary: true,
+      protocol: { http: { knownMediaType: KnownMediaType.Binary } },
+    });
+    for (const [name, format] of [
+      ["getBase64", "byte"],
+      ["getBase64Url", "base64url"],
+    ]) {
+      const response = operations.find((operation) => operation.language.default.name === name)!
+        .responses![0];
+      expect(response).toMatchObject({ schema: { type: SchemaType.ByteArray, format } });
+    }
+  });
+
+  it("diagnoses XML records before generating invalid Java", async () => {
+    const { program } = await build("Records");
+    expectDiagnostics(program.diagnostics, [
+      {
+        code: "@typespec/http-client-java/xml-additional-properties-not-supported",
+        message: /XML additional properties.*Configuration/,
+      },
+    ]);
+  });
+
+  it("diagnoses inline XML records with unknown values", async () => {
+    const { program } = await build("InlineRecords");
+    expectDiagnostics(program.diagnostics, [
+      {
+        code: "@typespec/http-client-java/xml-additional-properties-not-supported",
+        message: /XML additional properties.*Query/,
+      },
+      {
+        code: "@typespec/http-client-java/xml-additional-properties-not-supported",
+        message: /XML additional properties.*Query/,
+      },
+    ]);
+  });
+
+  it("diagnoses nested XML dictionaries and arrays", async () => {
+    const { program } = await build("NestedRecords");
+    expectDiagnostics(
+      program.diagnostics,
+      Array.from({ length: 6 }, () => ({
+        code: "@typespec/http-client-java/xml-additional-properties-not-supported",
+        message: /XML additional properties.*Query/,
+      })),
+    );
+  });
+
+  it("diagnoses direct XML dictionary request and response bodies", async () => {
+    const { program } = await build("BodyRecords");
+    expectDiagnostics(
+      program.diagnostics,
+      Array.from({ length: 6 }, () => ({
+        code: "@typespec/http-client-java/xml-additional-properties-not-supported",
+      })),
+    );
+  });
+
+  it.each(["AlternateRecords", "TypedRecords", "JsonRecords"])("supports %s", async (namespace) => {
+    const { program } = await build(namespace);
+    expectDiagnosticEmpty(program.diagnostics);
+  });
+});
+
 describe("advanced versioning", () => {
   it.each([true, false])("preserves parameter additions only when enabled=%s", async (enabled) => {
     const program = await compile(
