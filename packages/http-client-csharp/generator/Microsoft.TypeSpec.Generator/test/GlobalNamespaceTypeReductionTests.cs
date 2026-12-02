@@ -30,7 +30,7 @@ public class GlobalNamespaceTypeReductionTests
     [TestCase("public class D {} public class C<D> { public global::D Value; }")]
     [TestCase("public class D {} public class C { public class D {} public global::D Value; }")]
     [TestCase("using D = Other.D; namespace Other { public class D {} } public class D {} public class C { public global::D Value; }")]
-    [TestCase("public class D<T> {} public class C { public global::D<int> Value; }")]
+    [TestCase("public class D<T> {} public class C { public global::D<int>[][] Value; }")]
     [TestCase("public class D<T> {} public class C { public global::D<int>[] Value; }")]
     [TestCase("public class D {} public class C { public global::/*keep*/D Value; }")]
     [TestCase("#define X\npublic class D {} public class C { public global::D Value; }")]

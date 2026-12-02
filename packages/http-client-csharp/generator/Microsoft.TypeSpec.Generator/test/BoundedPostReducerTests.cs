@@ -71,9 +71,9 @@ public class BoundedPostReducerTests
     public async Task OptInIsCapturedWhenWorkspaceIsCreated()
     {
         // The original scalar-field fixture is retained as a Task02 positive.
-        // A still-unsupported generic distinguishes bounded output from native Simplifier.
-        const string source = "using System; namespace Example { class C { public global::System.Tuple<Uri> Value; } }";
-        StringAssert.Contains("public global::System.Tuple<Uri> Value", await Generate(source, true, clearFlagAfterCreation: true));
+        // A still-unsupported generic jagged wrapper distinguishes bounded from native output.
+        const string source = "using System; namespace Example { class C { public global::System.Tuple<Uri>[][] Value; } }";
+        StringAssert.Contains("public global::System.Tuple<Uri>[][] Value", await Generate(source, true, clearFlagAfterCreation: true));
     }
 
     [TestCase("using System; namespace Example { public class C { public Uri Witness; public global::System.Uri Value; } }")]
@@ -549,18 +549,48 @@ public class BoundedPostReducerTests
     }
 
     [Test]
-    public async Task UnsupportedImportedGenericFieldDoesNotUseGeneralSimplifier()
+    public async Task OriginalImportedGenericFieldUsesCurrentWorkspaceAndMatchesNative()
     {
         const string source = "using System; namespace Example { class C { public global::System.Tuple<Uri> Value; } }";
-        var reference = await Generate(source, false);
-        StringAssert.Contains("public Tuple<Uri> Value", reference);
         var candidate = await Generate(source, true);
-        StringAssert.Contains("public global::System.Tuple<Uri> Value", candidate);
+        Assert.That(candidate, Is.EqualTo(await Generate(source, false)));
+        Assert.That(candidate, Does.Contain("public Tuple<Uri> Value"));
+    }
+
+    [Test]
+    public async Task GenericPropertyRetainsItsOwnArgumentQualification()
+    {
+        const string source = "namespace Example { public class Box<T> {} public class C { public global::Example.Box<global::System.String> Value { get; set; } } }";
+        Assert.That(await Generate(source, true), Is.EqualTo(source.Replace("global::Example.Box", "Box")));
+    }
+
+    [Test]
+    public async Task CustomGenericFieldRetainsNativeRoute()
+    {
+        const string source = "using System; namespace Example { public class C { public global::System.Tuple<C> Value; } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledGenericFieldReductionRetainsSource()
+    {
+        const string source = "namespace Example { public class Box<T> {} public class C { public global::Example.Box<int> Value; } }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
+    [Test]
+    public async Task UnsupportedImportedGenericFieldDoesNotUseGeneralSimplifier()
+    {
+        const string source = "using System; namespace Example { class C { public global::System.Tuple<Uri>[][] Value; } }";
+        var reference = await Generate(source, false);
+        StringAssert.Contains("public Tuple<Uri>[][] Value", reference);
+        var candidate = await Generate(source, true);
+        StringAssert.Contains("public global::System.Tuple<Uri>[][] Value", candidate);
     }
 
     [TestCase("using D = Example.D; namespace Example { class D {} class C { public global::Example.D Value; } }")]
     [TestCase("namespace Example { class D {} class C { class D {} public global::Example.D Value; } }")]
-    [TestCase("namespace Example { class D<T> {} class C { public global::Example.D<int> Value; } }")]
+    [TestCase("namespace Example { class D<T> {} class C { public global::Example.D<int>[][] Value; } }")]
     [TestCase("namespace Example { class C { public global::Example.Unknown Value; } }")]
     [TestCase("namespace Example { class D {} class C { public global::Example./*keep*/D Value; } }")]
     [TestCase("#define X\nnamespace Example { class D {} class C { public global::Example.D Value; } }")]

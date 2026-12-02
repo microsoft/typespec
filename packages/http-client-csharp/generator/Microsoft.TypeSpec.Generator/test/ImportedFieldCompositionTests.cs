@@ -47,8 +47,8 @@ public class ImportedFieldCompositionTests
     [Test]
     public void MixedUnsupportedReferenceRemainsAnImportWitness()
     {
-        const string source = "using System; namespace Example { public class C { public Uri[] Witness; public global::System.Tuple<Uri> Unmigrated; public global::System.Uri Value; } }";
-        const string expected = "using System; namespace Example { public class C { public Uri[] Witness; public global::System.Tuple<Uri> Unmigrated; public Uri Value; } }";
+        const string source = "using System; namespace Example { public class C { public Uri[] Witness; public global::System.Tuple<Uri>[][] Unmigrated; public global::System.Uri Value; } }";
+        const string expected = "using System; namespace Example { public class C { public Uri[] Witness; public global::System.Tuple<Uri>[][] Unmigrated; public Uri Value; } }";
         AssertEquivalentRewrite(source, expected);
     }
 

@@ -30,6 +30,7 @@ internal static class BoundedPostReducer
         var names = new QualifiedTypeNameReduction(root, model);
         var edits = new Dictionary<SyntaxNode, SyntaxNode>();
         FieldTypeReductionRule.CollectEdits(root, model, names, edits);
+        GenericDeclarationTypeReductionRule.CollectEdits(root, model, edits);
         PropertyTypeReductionRule.CollectEdits(root, model, names, edits);
         MethodSignatureTypeReductionRule.CollectEdits(root, model, names, edits);
         MethodSignatureConstructedTypeReductionRule.CollectEdits(root, model, names, edits);

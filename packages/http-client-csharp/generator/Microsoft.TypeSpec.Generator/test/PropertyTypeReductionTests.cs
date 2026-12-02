@@ -33,15 +33,15 @@ public class PropertyTypeReductionTests
     [Test]
     public void UnchangedArrayPropertyRemainsAnImportWitness()
     {
-        const string source = "using System; namespace Example { public class C { public Uri[] Witness { get; set; } public global::System.Tuple<Uri> Unmigrated { get; set; } public global::System.Uri Value { get; set; } } }";
-        const string expected = "using System; namespace Example { public class C { public Uri[] Witness { get; set; } public global::System.Tuple<Uri> Unmigrated { get; set; } public Uri Value { get; set; } } }";
+        const string source = "using System; namespace Example { public class C { public Uri[] Witness { get; set; } public global::System.Tuple<Uri>[][] Unmigrated { get; set; } public global::System.Uri Value { get; set; } } }";
+        const string expected = "using System; namespace Example { public class C { public Uri[] Witness { get; set; } public global::System.Tuple<Uri>[][] Unmigrated { get; set; } public Uri Value { get; set; } } }";
         AssertRewrite(source, expected);
     }
 
     [TestCase("namespace Example { public class D {} public class C<D> { public global::Example.D Value { get; set; } } }")]
     [TestCase("using D = Example.D; namespace Example { public class D {} public class C { public global::Example.D Value { get; set; } } }")]
     [TestCase("using System; namespace Example { public class C { public global::System.Uri Value { get; set; } } }")]
-    [TestCase("namespace Example { public class D<T> {} public class C { public global::Example.D<int> Value { get; set; } } }")]
+    [TestCase("namespace Example { public class D<T> {} public class C { public global::Example.D<int>[][] Value { get; set; } } }")]
     [TestCase("namespace Example { public class D {} public class C { public global::Example./*keep*/D Value { get; set; } } }")]
     [TestCase("#define X\nnamespace Example { public class D {} public class C { public global::Example.D Value { get; set; } } }")]
     public void UnsupportedOrUnsafePropertiesRetainOriginalSource(string source)
