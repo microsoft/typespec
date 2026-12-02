@@ -25,7 +25,9 @@ public final class ClientUtilitiesTemplate {
         READ_OBJECT("readObject"),
         WITH_CONTEXT("withContext"),
         VALIDATE_NOT_NULL("validateNotNull"),
-        CREATE_PAGED_RESPONSE("createPagedResponse");
+        CREATE_PAGED_RESPONSE("createPagedResponse"),
+        READ_ENCODED_BOOLEAN("readEncodedBoolean"),
+        READ_ENCODED_INTEGER("readEncodedInteger");
 
         private final String methodName;
 
@@ -50,6 +52,16 @@ public final class ClientUtilitiesTemplate {
         return block.staticMethodReference(getFullClassName(), method.methodName);
     }
 
+    static String qualifiedReference(UtilityMethod method) {
+        return getFullClassName() + "." + method.methodName;
+    }
+
+    public static boolean isReferencedByModels(Set<UtilityMethod> methods) {
+        return methods.contains(UtilityMethod.READ_OBJECT)
+            || methods.contains(UtilityMethod.READ_ENCODED_BOOLEAN)
+            || methods.contains(UtilityMethod.READ_ENCODED_INTEGER);
+    }
+
     public static Set<UtilityMethod> getUsedMethods(List<JavaFile> files) {
         Set<UtilityMethod> used = EnumSet.noneOf(UtilityMethod.class);
         for (JavaFile file : files) {
@@ -66,10 +78,12 @@ public final class ClientUtilitiesTemplate {
 
     public static void addImports(Set<UtilityMethod> methods, JavaFile file) {
         Set<String> imports = new LinkedHashSet<>();
-        if (methods.contains(UtilityMethod.READ_OBJECT)) {
+        if (isReferencedByModels(methods)) {
             imports.add(ClassType.JSON_READER.getFullName());
             imports.add(ClassType.JSON_TOKEN.getFullName());
             imports.add(IOException.class.getName());
+        }
+        if (methods.contains(UtilityMethod.READ_OBJECT)) {
             imports.add(Supplier.class.getName());
         }
         if (methods.contains(UtilityMethod.WITH_CONTEXT)) {
@@ -134,6 +148,24 @@ public final class ClientUtilitiesTemplate {
                 "<T, H> PagedResponse<T> createPagedResponse(Response<?> response, List<T> values, String nextLink, H deserializedHeaders)",
                 block -> block.methodReturn("new PagedResponseBase<>(response.getRequest(), response.getStatusCode(), "
                     + "response.getHeaders(), values, nextLink, deserializedHeaders)"));
+        }
+        if (methods.contains(UtilityMethod.READ_ENCODED_BOOLEAN)) {
+            classBlock.publicStaticMethod("boolean readEncodedBoolean(JsonReader reader) throws IOException",
+                method -> {
+                    method.ifBlock("reader.currentToken() != JsonToken.STRING", block -> block
+                        .line("throw new IOException(\"Expected a JSON string containing true or false.\");"));
+                    method.line("String value = reader.getString();");
+                    method.ifBlock("\"true\".equalsIgnoreCase(value)", block -> block.methodReturn("true"));
+                    method.ifBlock("\"false\".equalsIgnoreCase(value)", block -> block.methodReturn("false"));
+                    method.line("throw new IOException(\"Expected the encoded boolean to be true or false.\");");
+                });
+        }
+        if (methods.contains(UtilityMethod.READ_ENCODED_INTEGER)) {
+            classBlock.publicStaticMethod("String readEncodedInteger(JsonReader reader) throws IOException", method -> {
+                method.ifBlock("reader.currentToken() == JsonToken.NULL",
+                    block -> block.line("throw new IOException(\"Expected a non-null encoded integer.\");"));
+                method.methodReturn("reader.getString()");
+            });
         }
     }
 }

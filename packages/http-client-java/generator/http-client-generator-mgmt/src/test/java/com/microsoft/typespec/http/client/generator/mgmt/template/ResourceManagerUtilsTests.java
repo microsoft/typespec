@@ -225,7 +225,14 @@ public class ResourceManagerUtilsTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "", "getValueFromIdByParameterName", "getRequiredValueFromIdByParameterName", "mapPage" })
+    @ValueSource(
+        strings = {
+            "",
+            "getValueFromIdByParameterName",
+            "getRequiredValueFromIdByParameterName",
+            "mapPage",
+            "readEncodedBoolean",
+            "readEncodedInteger" })
     public void emitsOnlyReferencedUtilities(String method, @TempDir Path directory) throws Exception {
         FluentJavaPackage javaPackage = new FluentJavaPackage(new TestUtils.MockFluentGen());
         JavaFile caller = new JavaFile("Caller.java");
@@ -244,7 +251,12 @@ public class ResourceManagerUtilsTests {
         }
         String source = helper.orElseThrow().getContents().toString();
         boolean required = method.equals("getRequiredValueFromIdByParameterName");
-        Assertions.assertEquals(!method.equals("mapPage"), source.contains("String getValueFromIdByParameterName("));
+        boolean encodedReader = method.startsWith("readEncoded");
+        Assertions.assertEquals(required || method.equals("getValueFromIdByParameterName"),
+            source.contains("String getValueFromIdByParameterName("));
+        Assertions.assertEquals(encodedReader, source.contains("public final class ResourceManagerUtils"));
+        Assertions.assertEquals(method.equals("readEncodedBoolean"), source.contains("boolean readEncodedBoolean("));
+        Assertions.assertEquals(method.equals("readEncodedInteger"), source.contains("String readEncodedInteger("));
         Assertions.assertEquals(required, source.contains("String getRequiredValueFromIdByParameterName("));
         Assertions.assertEquals(method.equals("mapPage"), source.contains("PagedIterable<S> mapPage("));
         Assertions.assertEquals(method.equals("mapPage"), source.contains("class PagedIterableImpl"));
