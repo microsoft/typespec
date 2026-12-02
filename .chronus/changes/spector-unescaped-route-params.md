@@ -1,7 +1,7 @@
 ---
-changeKind: feature
+changeKind: fix
 packages:
   - "@typespec/spector"
 ---
 
-`validate-mock-apis` reports mock api uris with an unescaped `:` inside a path segment, which Express treats as a parameter. Escape literal colons as `\\:`.
+Escape literal mid-segment colons (such as `/translations:start`) when registering Express mock API routes unless the parameter name is declared in `request.pathParams`.

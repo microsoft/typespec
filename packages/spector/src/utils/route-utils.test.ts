@@ -1,37 +1,42 @@
 import { describe, expect, it } from "vitest";
 import {
-  findUnescapedMidSegmentParams,
+  escapeLiteralMidSegmentColons,
   getServerPathPrefixSegmentCount,
   isMockApiUriConsistentWithRoute,
   normalizeMockApiUri,
 } from "./route-utils.js";
 
-describe("findUnescapedMidSegmentParams", () => {
+describe("escapeLiteralMidSegmentColons", () => {
   it.each([
-    ["/translations:start", ["start"]],
-    ["/translations:start-with-path", ["start"]],
-    ["/files:ext/items:action", ["ext", "action"]],
-    ["/items/:id", []],
-    ["/translations\\:start", []],
-    ["/items?redirect=translations:start", []],
-    ["/translations:start?redirect=files:ext", ["start"]],
-  ])("detects unescaped mid-segment params in %s", (uri, expected) => {
-    expect(findUnescapedMidSegmentParams(uri)).toEqual(expected);
+    ["/translations:start", "/translations\\:start"],
+    ["/translations:start-with-path", "/translations\\:start-with-path"],
+    ["/files:ext/items:action", "/files\\:ext/items\\:action"],
+    ["/users/:id:export", "/users/:id\\:export"],
+    ["/items/:id", "/items/:id"],
+    ["/{:id}", "/{:id}"],
+    ["/optional{/:id}", "/optional{/:id}"],
+    ["/items{:id}", "/items{\\:id}"],
+    ["/{prefix:id}", "/{prefix\\:id}"],
+    ["/translations\\:start", "/translations\\:start"],
+    ["/items?redirect=translations:start", "/items?redirect=translations:start"],
+    ["/translations:start?redirect=files:ext", "/translations\\:start?redirect=files:ext"],
+  ])("escapes literal mid-segment colons in %s", (uri, expected) => {
+    expect(escapeLiteralMidSegmentColons(uri)).toBe(expected);
   });
 
-  it("allows intentional parameters with supplied test values", () => {
-    expect(findUnescapedMidSegmentParams("/files:ext", { ext: ".json" })).toEqual([]);
-    expect(findUnescapedMidSegmentParams("/files:ext/items:action", { ext: ".json" })).toEqual([
-      "action",
-    ]);
+  it("preserves intentional mid-segment parameters with supplied test values", () => {
+    expect(escapeLiteralMidSegmentColons("/files:ext", { ext: ".json" })).toBe("/files:ext");
+    expect(escapeLiteralMidSegmentColons("/files:ext/items:action", { ext: ".json" })).toBe(
+      "/files:ext/items\\:action",
+    );
   });
 
   it("requires an exact own key, even when its value is undefined", () => {
-    expect(findUnescapedMidSegmentParams("/files:extension", { ext: ".json" })).toEqual([
-      "extension",
-    ]);
-    expect(findUnescapedMidSegmentParams("/files:ext", { ext: undefined })).toEqual([]);
-    expect(findUnescapedMidSegmentParams("/files:toString", {})).toEqual(["toString"]);
+    expect(escapeLiteralMidSegmentColons("/files:extension", { ext: ".json" })).toBe(
+      "/files\\:extension",
+    );
+    expect(escapeLiteralMidSegmentColons("/files:ext", { ext: undefined })).toBe("/files:ext");
+    expect(escapeLiteralMidSegmentColons("/files:toString", {})).toBe("/files\\:toString");
   });
 });
 

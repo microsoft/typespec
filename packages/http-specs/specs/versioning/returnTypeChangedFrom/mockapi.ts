@@ -4,7 +4,7 @@ import { json, passOnSuccess } from "@typespec/spec-api";
 export const Scenarios: Record<string, ScenarioMockApi> = {};
 
 Scenarios.Versioning_ReturnTypeChangedFrom_test = passOnSuccess({
-  uri: `/versioning/return-type-changed-from/api-version\\:v2/test`,
+  uri: `/versioning/return-type-changed-from/api-version:v2/test`,
   method: `post`,
   request: {
     body: json("test"),

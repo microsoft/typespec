@@ -18,16 +18,69 @@
  * - Trailing slashes and query strings are ignored.
  */
 
-/** Find mid-segment Express parameters without explicit test values that may be literal colons. */
-export function findUnescapedMidSegmentParams(
+/**
+ * Escape mid-segment `:name` patterns that are not declared in `request.pathParams` so Express
+ * treats action suffixes like `/translations:start` as literal path text rather than parameters.
+ */
+export function escapeLiteralMidSegmentColons(
   uri: string,
   pathParams?: Record<string, unknown>,
-): string[] {
-  // Intentionally recognize only ASCII identifier characters, not Unicode or quoted names.
-  const params = uri.split("?")[0].matchAll(/(?<![\\/]):([A-Za-z_$][\w$]*)/g);
-  return Array.from(params, (match) => match[1]).filter(
-    (name) => !pathParams || !Object.hasOwn(pathParams, name),
-  );
+): string {
+  const queryIndex = uri.indexOf("?");
+  const path = queryIndex === -1 ? uri : uri.slice(0, queryIndex);
+  const query = queryIndex === -1 ? "" : uri.slice(queryIndex);
+
+  let result = "";
+  let hasContentBefore = false;
+  let i = 0;
+
+  while (i < path.length) {
+    const ch = path[i];
+    if (ch === "\\") {
+      // Preserve existing escape sequences without double-escaping.
+      if (i + 1 < path.length) {
+        result += ch + path[i + 1];
+        i += 2;
+      } else {
+        result += ch;
+        i += 1;
+      }
+      hasContentBefore = true;
+      continue;
+    }
+
+    if (ch === "/") {
+      result += ch;
+      hasContentBefore = false;
+      i += 1;
+      continue;
+    }
+
+    if (ch === "{" || ch === "}") {
+      // Express 5 optional group braces do not count as literal segment prefix before `:name`.
+      result += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ":") {
+      const match = /^([A-Za-z_$][\w$]*)/.exec(path.slice(i + 1));
+      if (match) {
+        const name = match[1];
+        const isIntentional = pathParams !== undefined && Object.hasOwn(pathParams, name);
+        result += hasContentBefore && !isIntentional ? `\\:${name}` : `:${name}`;
+        hasContentBefore = true;
+        i += 1 + name.length;
+        continue;
+      }
+    }
+
+    result += ch;
+    hasContentBefore = true;
+    i += 1;
+  }
+
+  return result + query;
 }
 
 /**

@@ -4,7 +4,7 @@ import { json, passOnSuccess } from "@typespec/spec-api";
 export const Scenarios: Record<string, ScenarioMockApi> = {};
 
 Scenarios.Versioning_Added_v1 = passOnSuccess({
-  uri: `/versioning/added/api-version\\:v2/v1`,
+  uri: `/versioning/added/api-version:v2/v1`,
   method: `post`,
   request: {
     body: json({
@@ -24,7 +24,7 @@ Scenarios.Versioning_Added_v1 = passOnSuccess({
 });
 
 Scenarios.Versioning_Added_v2 = passOnSuccess({
-  uri: `/versioning/added/api-version\\:v2/v2`,
+  uri: `/versioning/added/api-version:v2/v2`,
   method: `post`,
   request: {
     body: json({
@@ -41,7 +41,7 @@ Scenarios.Versioning_Added_v2 = passOnSuccess({
 });
 
 Scenarios.Versioning_Added_InterfaceV2 = passOnSuccess({
-  uri: `/versioning/added/api-version\\:v2/interface-v2/v2`,
+  uri: `/versioning/added/api-version:v2/interface-v2/v2`,
   method: `post`,
   request: {
     body: json({

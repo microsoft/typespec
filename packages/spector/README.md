@@ -16,18 +16,18 @@ Configuration errors are reported alongside TypeSpec diagnostics. Spector contin
 
 ## Mock API routing
 
-Mock API `uri` values are Express 5 route patterns. `:name` starts a parameter even in the middle of a path segment, so `/translations:start` also matches `/translations:start-with-path`. Escape literal colons with `\:` in the route pattern, written as `\\:` in a TypeScript string:
+Mock API `uri` values are registered as Express 5 route patterns. By default, Spector automatically escapes unescaped mid-segment `:name` suffixes (such as `/translations:start`) before registering the route with Express so literal colon actions do not act as route parameters or match longer actions like `/translations:start-with-path`.
 
 ```ts
 {
   kind: "MockApiDefinition",
   method: "post",
-  uri: "/translations\\:start",
+  uri: "/translations:start",
   response: { status: 202 },
 }
 ```
 
-Server-test calls remove the colon escape, sending `/translations:start` unchanged. `validate-mock-apis` reports unescaped mid-segment parameters unless `request.pathParams` has a value for that name, which marks the parameter as intentional. That field supplies server-test values; it does not declare Express parameters or change routing.
+Segment-leading parameters (such as `/items/:id` or `/optional{/:id}`) and mid-segment parameters with a matching key in `request.pathParams` remain Express route parameters. Pre-escaped literal colons (`\\:`) continue to work and have their escape removed in server-test requests.
 
 ## Commands
 

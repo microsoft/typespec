@@ -77,18 +77,18 @@ async function start(apis: MockApiDefinition[]) {
 }
 
 describe("mock API routing", () => {
-  it("distinguishes literal colon actions without capturing other actions", async () => {
+  it("distinguishes unescaped literal colon actions without capturing other actions", async () => {
     await start([
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations\\:start",
+        uri: "/translations:start",
         response: { status: 202, headers: { "operation-location": "/translations/status" } },
       },
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations\\:start-with-path",
+        uri: "/translations:start-with-path",
         response: {
           status: 202,
           headers: { "operation-location": "/translations/operations/translation-456" },
@@ -109,11 +109,13 @@ describe("mock API routing", () => {
 
   it.each([
     { uri: "/items/:id", path: "/items/123", params: { id: "123" } },
-    { uri: "/files:extension", path: "/files.json", params: { extension: ".json" } },
+    { uri: "/{:id}", path: "/123", params: { id: "123" } },
     { uri: "/optional{/:id}", path: "/optional", params: {} },
+    { uri: "/optional{/:id}", path: "/optional/123", params: { id: "123" } },
+    { uri: "/{prefix}:id", path: "/prefix:id", params: {} },
     { uri: "/files/*path", path: "/files/a/b", params: { path: ["a", "b"] } },
     { uri: "/translations\\:start", path: "/translations:start", params: {} },
-  ])("preserves Express pattern $uri without request.pathParams", async ({ uri, path, params }) => {
+  ])("preserves Express pattern $uri", async ({ uri, path, params }) => {
     await start([
       {
         kind: "MockApiDefinition",
@@ -129,15 +131,33 @@ describe("mock API routing", () => {
 
     expect((await fetch(`${baseUrl}${path}`)).status).toBe(204);
   });
+
+  it("preserves mid-segment Express parameters when declared in request.pathParams", async () => {
+    await start([
+      {
+        kind: "MockApiDefinition",
+        method: "get",
+        uri: "/files:extension",
+        request: { pathParams: { extension: ".json" } },
+        response: { status: 204 },
+        handler: (request) => {
+          expect(request.originalRequest.params).toEqual({ extension: ".json" });
+          return { status: 204 };
+        },
+      },
+    ]);
+
+    expect((await fetch(`${baseUrl}/files.json`)).status).toBe(204);
+  });
 });
 
 describe("server-test routing", () => {
-  it("unescapes colons while still substituting Express test values", async () => {
+  it("handles unescaped and escaped literal colons while still substituting Express test values", async () => {
     await start([
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations\\:start",
+        uri: "/translations:start",
         request: {
           query: { mode: "fast" },
         },
@@ -146,7 +166,7 @@ describe("server-test routing", () => {
       {
         kind: "MockApiDefinition",
         method: "post",
-        uri: "/translations\\:start-with-path",
+        uri: "/translations:start-with-path",
         response: { status: 204 },
       },
       {
