@@ -25,7 +25,7 @@ internal static class GenericDeclarationTypeReductionRule
             {
                 continue;
             }
-            if (names.TryShorten(field.Declaration.Type, symbols.Select(s => s!.Type).ToArray(), symbols[0]!.ContainingNamespace) is { } shortened)
+            if (names.TryShorten(field.Declaration.Type, symbols.Select(s => s!.Type).ToArray(), symbols[0]!.ContainingNamespace, allowUnusedNormalImport: true) is { } shortened)
             {
                 edits.Add(field.Declaration.Type, shortened);
             }
@@ -34,7 +34,7 @@ internal static class GenericDeclarationTypeReductionRule
         {
             if (property.Parent is TypeDeclarationSyntax && property.ExplicitInterfaceSpecifier is null &&
                 model.GetDeclaredSymbol(property) is IPropertySymbol { ReturnsByRef: false, ReturnsByRefReadonly: false } symbol &&
-                names.TryShorten(property.Type, [symbol.Type], symbol.ContainingNamespace) is { } shortened)
+                names.TryShorten(property.Type, [symbol.Type], symbol.ContainingNamespace, allowUnusedNormalImport: true) is { } shortened)
             {
                 edits.Add(property.Type, shortened);
             }

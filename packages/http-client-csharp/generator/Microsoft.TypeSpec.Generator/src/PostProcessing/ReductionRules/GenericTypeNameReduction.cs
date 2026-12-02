@@ -25,7 +25,8 @@ internal sealed class GenericTypeNameReduction
             .Where(u => u.Alias != null).Select(u => u.Alias!.Name.Identifier.ValueText).ToHashSet();
     }
 
-    internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace)
+    internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace,
+        bool allowUnusedNormalImport = false)
     {
         var terminal = original switch
         {
@@ -50,7 +51,8 @@ internal sealed class GenericTypeNameReduction
             _model.Compilation.GetCompilationNamespace(ownerNamespace)))
         {
             _imports ??= new ExistingNamespaceImportSafety(_root, _model);
-            if (!_imports.HasUsedImport(original, target.ContainingNamespace))
+            if (!_imports.HasUsedImport(original, target.ContainingNamespace) &&
+                !(allowUnusedNormalImport && _imports.HasActivatableImport(original, target.ContainingNamespace)))
             {
                 return null;
             }

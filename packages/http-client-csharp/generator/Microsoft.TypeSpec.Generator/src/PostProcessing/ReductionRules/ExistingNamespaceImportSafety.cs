@@ -12,8 +12,8 @@ namespace Microsoft.TypeSpec.Generator;
 
 /// <summary>
 /// Proves lexical use of existing namespace imports. Most callers require already-used
-/// imports; scalar fields can additionally activate an import with a proved, unsuppressed
-/// Hidden CS8019. Neither profile permits new imports or reporting-policy changes.
+/// imports; explicitly opted-in callers can additionally activate an import with a proved,
+/// unsuppressed Hidden CS8019. Neither profile permits new imports or reporting-policy changes.
 /// </summary>
 internal sealed class ExistingNamespaceImportSafety
 {

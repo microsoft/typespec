@@ -106,7 +106,7 @@ public class GenericDeclarationTypeReductionTests
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box<int>? Value; } }")]
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box</* keep */int> Value; } }")]
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example./* keep */Box<int> Value; } }")]
-    [TestCase("using System.Collections.Generic; namespace Example { public class C { public global::System.Collections.Generic.List<int> Value; } }")]
+    [TestCase("using System.Collections.Generic; namespace Example { public class C { public global::System.Collections.Generic.List<int>[][] Value; } }")]
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box<int> M() => null; } }")]
     public void UnsupportedOrUnsafeGenericDeclarationsRetainTheirSource(string source)
     {
@@ -183,12 +183,12 @@ public class GenericDeclarationTypeReductionTests
         AssertRewrite(source, source.Replace("global::Example.Box<string>", "Box<string>"), errorCode: "CS0452");
     }
 
-    [TestCase("using System; using System.Collections.Generic; namespace Sample { public class Clock { public global::System.Collections.Generic.List<global::System.DateTimeOffset> First => default; public global::System.Collections.Generic.List<System.DateTimeOffset> Second => default; } }")]
-    [TestCase("using System.Collections.Generic; namespace Sample { public class Clock { public global::System.Collections.Generic.@List<int> Value; } }")]
-    public void HistoricalUnusedGenericImportPositivesRemainExplicitLaterObligations(string source)
+    [TestCase("using System; using System.Collections.Generic; namespace Sample { public class Clock { public global::System.Collections.Generic.List<global::System.DateTimeOffset>[][] First => default; public global::System.Collections.Generic.List<System.DateTimeOffset>[][] Second => default; } }")]
+    [TestCase("using System.Collections.Generic; namespace Sample { public class Clock { public global::System.Collections.Generic.@List<int>[][] Value; } }")]
+    public void UnsupportedGenericWrappersDoNotActivateImports(string source)
     {
-        // These historical positives need generic import activation, not an artificial witness.
-        // The current used-import-only profile must retain them without claiming completion.
+        // Exact original direct-generic literals remain positives in GenericImportActivationTests.
+        // Their same-role wrapper replacements retain unsupported-construction coverage.
         AssertRewrite(source, source);
     }
 
@@ -222,9 +222,9 @@ public class GenericDeclarationTypeReductionTests
     }
 
     [Test]
-    public void GenericFieldActivationDoesNotInheritScalarFieldImportPermission()
+    public void GenericWrapperDoesNotInheritScalarFieldImportPermission()
     {
-        const string source = "using System; namespace Example { public class C { public global::System.Uri Seed; public global::System.Tuple<string> Value; } }";
+        const string source = "using System; namespace Example { public class C { public global::System.Uri Seed; public global::System.Tuple<string>[][] Value; } }";
         AssertRewrite(source, source.Replace("global::System.Uri", "Uri"), allowHiddenUnusedRemoval: true);
     }
 

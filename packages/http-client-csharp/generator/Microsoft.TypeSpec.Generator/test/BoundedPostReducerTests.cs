@@ -549,6 +549,36 @@ public class BoundedPostReducerTests
     }
 
     [Test]
+    public async Task HistoricalUnusedGenericPropertiesActivateOnlyTheirOuterNames()
+    {
+        const string source = "using System; using System.Collections.Generic; namespace Sample { public class Clock { public global::System.Collections.Generic.List<global::System.DateTimeOffset> First => default; public global::System.Collections.Generic.List<System.DateTimeOffset> Second => default; } }";
+        Assert.That(await Generate(source, true), Is.EqualTo(source.Replace("global::System.Collections.Generic.", "")));
+    }
+
+    [Test]
+    public async Task UnusedGenericFieldUsesCurrentModelAfterEmptyNamespaceRemoval()
+    {
+        const string source = "using System.Collections.Generic; namespace Empty {} namespace Example { public class C { public global::System.Collections.Generic.List<int> Value; } }";
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Does.Contain("public List<int> Value"));
+        Assert.That(candidate, Is.EqualTo(await Generate(source, false)));
+    }
+
+    [Test]
+    public async Task CustomUnusedGenericPropertyKeepsNativeRoute()
+    {
+        const string source = "using System.Collections.Generic; namespace Example { public class C { public global::System.Collections.Generic.List<C> Value { get; set; } } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledUnusedGenericPropertyKeepsExactSource()
+    {
+        const string source = "using System.Collections.Generic; namespace Example { public class C { public global::System.Collections.Generic.List<int> Value { get; set; } } }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
+    [Test]
     public async Task OriginalImportedGenericFieldUsesCurrentWorkspaceAndMatchesNative()
     {
         const string source = "using System; namespace Example { class C { public global::System.Tuple<Uri> Value; } }";
