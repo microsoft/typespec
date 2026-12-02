@@ -7398,6 +7398,18 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           target: node.targetType,
         }),
       );
+    } else if (
+      links.finalSymbol?.flags &&
+      links.finalSymbol.flags & SymbolFlags.TemplateParameter
+    ) {
+      // e.g. `Bar.a::type` where `a: T` comes from a template: the decorator would never apply.
+      program.reportDiagnostic(
+        createDiagnostic({
+          code: "augment-decorator-target",
+          messageId: "noTemplateParameter",
+          target: node.targetType,
+        }),
+      );
     } else if (links.finalSymbol?.flags && links.finalSymbol.flags & SymbolFlags.Alias) {
       const aliasNode = getSymNode(links.finalSymbol) as AliasStatementNode | undefined;
       compilerAssert(aliasNode, "Expected alias symbol to have a node");
