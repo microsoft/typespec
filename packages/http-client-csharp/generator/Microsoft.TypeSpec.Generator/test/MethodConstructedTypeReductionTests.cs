@@ -79,7 +79,7 @@ public class MethodConstructedTypeReductionTests
     [TestCase("namespace Example { public class D {} public interface I { D[] M(D[] value); } public class C : I { global::Example.D[] I.M(global::Example.D[] value) => value; } }")]
     [TestCase("namespace Example { public class D {} public class C { public C(global::Example.D[][] value) {} public D Witness; public object Anchor() => null; } }")]
     [TestCase("namespace Example { public class D {} public class D<T> {} public delegate global::Example.D<int>? Factory(global::Example.D<int>? value); public class C { public D Witness; public object Anchor() => null; } }")]
-    [TestCase("namespace Example { public class D {} public class C { public void M() { global::Example.D[] value = null; } } }")]
+    [TestCase("namespace Example { public class D {} public class C { public void M() { global::Example.D[][] value = null; } } }")]
     public void UnsupportedConstructionsRolesAndImportsRetainSource(string source) => AssertRewrite(source, source);
 
     [TestCase(true)]

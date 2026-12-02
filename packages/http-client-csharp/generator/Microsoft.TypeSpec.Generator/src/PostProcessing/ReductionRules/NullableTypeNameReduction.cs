@@ -13,7 +13,15 @@ namespace Microsoft.TypeSpec.Generator;
 internal static class NullableTypeNameReduction
 {
     internal static NullableTypeSyntax? TryShorten(NullableTypeSyntax nullable, IReadOnlyList<ITypeSymbol> declaredTypes,
-        INamespaceSymbol ownerNamespace, SemanticModel model, QualifiedTypeNameReduction names)
+        INamespaceSymbol ownerNamespace, SemanticModel model, QualifiedTypeNameReduction names) =>
+        TryShortenCore(nullable, declaredTypes, ownerNamespace, model, names, false);
+
+    internal static NullableTypeSyntax? TryShortenLocal(NullableTypeSyntax nullable, IReadOnlyList<ITypeSymbol> declaredTypes,
+        INamespaceSymbol ownerNamespace, SemanticModel model, QualifiedTypeNameReduction names) =>
+        TryShortenCore(nullable, declaredTypes, ownerNamespace, model, names, true);
+
+    private static NullableTypeSyntax? TryShortenCore(NullableTypeSyntax nullable, IReadOnlyList<ITypeSymbol> declaredTypes,
+        INamespaceSymbol ownerNamespace, SemanticModel model, QualifiedTypeNameReduction names, bool localDeclaration)
     {
         if (nullable.ElementType is not NameSyntax || nullable.ContainsAnnotations ||
             nullable.DescendantTrivia().Any(t => nullable.Span.Contains(t.Span)) ||
@@ -27,6 +35,10 @@ internal static class NullableTypeNameReduction
             return null;
         }
         var candidate = nullable.WithElementType(element);
+        if (localDeclaration)
+        {
+            return LocalWrapperTypeBinding.AreEquivalent(nullable, candidate, originalType, declaredTypes, model) ? candidate : null;
+        }
         var bound = model.GetSpeculativeTypeInfo(nullable.SpanStart, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace);
         // Roslyn 4.8 type-syntax queries omit the top-level annotation. The original
         // declaration contracts are checked separately; retain their literal '?' and context.

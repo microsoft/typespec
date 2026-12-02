@@ -393,6 +393,36 @@ public class BoundedPostReducerTests
     }
 
     [Test]
+    public async Task ConstructedLocalUsesCurrentWorkspaceAndMatchesRoslyn()
+    {
+        const string source = "namespace Example { public class D {} public class C { public object M() { global::Example.D[] value = null; return value; } } }";
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Is.EqualTo(await Generate(source, false)));
+        Assert.That(candidate, Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task NullableEventUsesCurrentWorkspaceAndRetainsExplicitQuestionMark()
+    {
+        const string source = "namespace Example { public delegate void Handler(); public class C { public event global::Example.Handler? Changed; } }";
+        Assert.That(await Generate(source, true), Is.EqualTo(source.Replace("global::Example.Handler", "Handler")));
+    }
+
+    [Test]
+    public async Task CustomLocalWrapperRewriterKeepsNativeRoute()
+    {
+        const string source = "namespace Example { public class C { public object M() { global::Example.C[] value = null; return value; } } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledNullableEventReductionRetainsSource()
+    {
+        const string source = "namespace Example { public delegate void Handler(); public class C { public event global::Example.Handler? Changed; } }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
+    [Test]
     public async Task SameNamespaceMetadataUsesCurrentWorkspaceNamespaceIdentity()
     {
         const string source = "namespace System { public class C { public global::System.DateTimeOffset Value; } }";

@@ -69,7 +69,7 @@ namespace Microsoft.TypeSpec.Generator.Tests
         [TestCase("using System; namespace Example { public class C { public global::System.Tuple<Uri>? Value; } }")]
         [TestCase("namespace Example { public class Outer { public class D {} } public class C { public global::Example.Outer.D? Value; } }")]
         [TestCase("namespace Example { public class D<T> {} public class C { public global::Example.D<int>? M(global::Example.D<int>? value) => value; } }")]
-        [TestCase("namespace Example { public class D {} public class C { public void M() { global::Example.D? value = null; } } }")]
+        [TestCase("namespace Example { public class D {} public class D<T> {} public class C { public void M() { global::Example.D<int>? value = null; } } }")]
         [TestCase("namespace Example { public class D {} public interface I { D? Value { get; } } public class C : I { global::Example.D? I.Value => null; } }")]
         [TestCase("namespace Example { public class D {} public class C<D> { public global::Example.D? Value; } }")]
         [TestCase("using D = Example.D; namespace Example { public class D {} public class C { public global::Example.D? Value; } }")]
@@ -135,7 +135,7 @@ namespace Microsoft.TypeSpec.Generator.Tests
 
         [TestCase("namespace Example { public class D {} public class D<T> {} public class C { public D Witness; public C(global::Example.D<int>? value) {} } }")]
         [TestCase("namespace Example { public class D {} public class D<T> {} public class C { public D Witness; } public delegate global::Example.D<int>? Factory(global::Example.D<int>? value); }")]
-        [TestCase("namespace Example { public delegate void Handler(); public class C { public Handler Witness; public event global::Example.Handler? Changed; } }")]
+        [TestCase("namespace Example { public delegate void Handler(); public delegate void Handler<T>(); public class C { public Handler Witness; public event global::Example.Handler<int>? Changed; } }")]
         public void OtherNullableSignatureRolesAreRetained(string source) => AssertRewrite(source, source);
 
         [Test]
