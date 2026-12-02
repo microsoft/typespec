@@ -17,12 +17,14 @@ namespace Microsoft.TypeSpec.Generator.Tests;
 [NonParallelizable]
 public class BoundedPostReducerTests
 {
-    private static async Task<string> Generate(string source, bool bounded, bool disabled = false, bool custom = false, bool clearFlagAfterCreation = false)
+    private static async Task<string> Generate(string source, bool bounded, bool disabled = false, bool custom = false, bool clearFlagAfterCreation = false, bool fallback = false)
     {
         var old = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION");
+        var oldFallback = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION_FALLBACK");
         try
         {
             Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION", bounded ? "true" : null);
+            Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION_FALLBACK", fallback ? "true" : null);
             var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
                 .Select(p => MetadataReference.CreateFromFile(p));
             MockHelpers.LoadMockGenerator(configuration: disabled ? "{\"disable-roslyn-reduce\":true}" : null,
@@ -36,6 +38,7 @@ public class BoundedPostReducerTests
             if (clearFlagAfterCreation)
             {
                 Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION", null);
+                Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION_FALLBACK", null);
             }
             await workspace.AddGeneratedFile(new CodeFile(source, "C.cs"));
             await foreach (var file in workspace.GetGeneratedFilesAsync())
@@ -47,7 +50,11 @@ public class BoundedPostReducerTests
             }
             throw new InvalidOperationException("Generated C.cs was not returned.");
         }
-        finally { Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION", old); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION", old);
+            Environment.SetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION_FALLBACK", oldFallback);
+        }
     }
 
     private sealed class ModelCheckingRewriter : LibraryRewriter
@@ -575,6 +582,64 @@ public class BoundedPostReducerTests
     public async Task DisabledUnusedGenericPropertyKeepsExactSource()
     {
         const string source = "using System.Collections.Generic; namespace Example { public class C { public global::System.Collections.Generic.List<int> Value { get; set; } } }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
+    [Test]
+    public async Task StaticMemberReceiverUsesCurrentModelAndMatchesNative()
+    {
+        const string source = "#nullable disable\nusing System.Text.Json; namespace Empty {} namespace Example { public class C { public object M(string value) => global::System.Text.Json.JsonDocument.Parse(value); } }";
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Does.Contain("JsonDocument.Parse(value)"));
+        Assert.That(candidate, Is.EqualTo(await Generate(source, false)));
+    }
+
+    [Test]
+    public async Task HybridFallbackReducesRemainingUnsupportedFormsToMatchNative()
+    {
+        const string source = "#nullable disable\nusing System; namespace Example { class C { public global::System.Tuple<Uri>[][] Value; } }";
+        var reference = await Generate(source, false);
+        Assert.That(reference, Does.Contain("public Tuple<Uri>[][] Value"));
+        var boundedOnly = await Generate(source, true, fallback: false);
+        Assert.That(boundedOnly, Does.Contain("public global::System.Tuple<Uri>[][] Value"));
+        var hybrid = await Generate(source, true, fallback: true);
+        Assert.That(hybrid, Is.EqualTo(reference));
+    }
+
+    [Test]
+    public async Task DisabledReductionOverridesHybridFallback()
+    {
+        const string source = "using System; namespace Example { class C { public global::System.Tuple<Uri>[][] Value; } }";
+        Assert.That(await Generate(source, true, disabled: true, fallback: true), Is.EqualTo(source));
+    }
+
+    [Test]
+    public async Task GenericMethodSignatureUsesCurrentModelAndMatchesNative()
+    {
+        const string source = "namespace Empty {} namespace Example { public class Box<T> {} public class C { public global::Example.Box<int> M(global::Example.Box<int> value) => value; } }";
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Does.Contain("public Box<int> M(Box<int> value)"));
+        Assert.That(candidate, Is.EqualTo(await Generate(source, false)));
+    }
+
+    [Test]
+    public async Task GenericMethodKeepsItsOwnQualifiedArgumentSpelling()
+    {
+        const string source = "namespace Example { public class Box<T> {} public class C { public global::Example.Box<global::System.String> M(global::Example.Box<System.String> value) => null; } }";
+        Assert.That(await Generate(source, true), Is.EqualTo(source.Replace("global::Example.Box", "Box")));
+    }
+
+    [Test]
+    public async Task CustomGenericMethodRetainsNativeRoute()
+    {
+        const string source = "namespace Example { public class C { public global::System.Tuple<C> M(global::System.Tuple<C> value) => value; } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledGenericMethodReductionKeepsExactSource()
+    {
+        const string source = "namespace Example { public class Box<T> {} public class C { public global::Example.Box<int> M(global::Example.Box<int> value) => value; } }";
         Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
     }
 

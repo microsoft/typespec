@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects ordinary event types; event bodies and subscription expressions are untouched.</summary>
 internal static class EventTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<EventFieldDeclarationSyntax> eventFields, IReadOnlyList<EventDeclarationSyntax> events, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var declaration in root.DescendantNodes().OfType<EventFieldDeclarationSyntax>())
+        foreach (var declaration in eventFields)
         {
             if (declaration.Parent is TypeDeclarationSyntax &&
                 model.GetDeclaredSymbol(declaration.Declaration.Variables[0]) is IEventSymbol { Type.TypeKind: TypeKind.Delegate } owner &&
@@ -24,7 +24,7 @@ internal static class EventTypeReductionRule
                 edits.Add(declaration.Declaration.Type, shortened);
             }
         }
-        foreach (var declaration in root.DescendantNodes().OfType<EventDeclarationSyntax>())
+        foreach (var declaration in events)
         {
             if (declaration.Parent is TypeDeclarationSyntax && declaration.ExplicitInterfaceSpecifier == null &&
                 model.GetDeclaredSymbol(declaration) is IEventSymbol { Type.TypeKind: TypeKind.Delegate } owner &&

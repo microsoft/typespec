@@ -14,15 +14,17 @@ internal sealed class QualifiedTypeNameReduction
 {
     private readonly SyntaxNode _root;
     private readonly SemanticModel _model;
-    private readonly HashSet<string> _aliases;
+    private HashSet<string>? _aliases;
+    private readonly bool _allowUnusedNormalImports;
     private ExistingNamespaceImportSafety? _imports;
 
-    internal QualifiedTypeNameReduction(SyntaxNode root, SemanticModel model)
+    internal QualifiedTypeNameReduction(SyntaxNode root, SemanticModel model,
+        ExistingNamespaceImportSafety? imports = null, bool allowUnusedNormalImports = false)
     {
         _root = root;
         _model = model;
-        _aliases = root.DescendantNodes().OfType<UsingDirectiveSyntax>()
-            .Where(u => u.Alias != null).Select(u => u.Alias!.Name.Identifier.ValueText).ToHashSet();
+        _imports = imports;
+        _allowUnusedNormalImports = allowUnusedNormalImports;
     }
 
     internal NameSyntax? TryShorten(TypeSyntax type, INamespaceSymbol ownerNamespace, bool allowUnusedNormalImport = false)
@@ -34,8 +36,7 @@ internal sealed class QualifiedTypeNameReduction
             _ => null
         };
         if (original == null || original.ContainsAnnotations ||
-            !original.DescendantNodesAndSelf().OfType<AliasQualifiedNameSyntax>()
-                .Any(n => n.Alias.Identifier.IsKind(SyntaxKind.GlobalKeyword)) ||
+            !SyntaxNodeBuckets.HasGlobalRoot(original) ||
             original.DescendantTrivia().Any(t => original.Span.Contains(t.Span)))
         {
             return null;
@@ -48,10 +49,16 @@ internal sealed class QualifiedTypeNameReduction
         }
 
         // Even an alias for the same type can change import usage/diagnostics.
-        if (_aliases.Contains(target.Name) ||
-            _model.LookupNamespacesAndTypes(original.SpanStart, name: target.Name).Any(s => s is IAliasSymbol))
+        _imports ??= new ExistingNamespaceImportSafety(_root, _model);
+        if (!_imports.HasNoAliasesOrExternsInCompilation)
         {
-            return null;
+            _aliases ??= _root.DescendantNodes().OfType<UsingDirectiveSyntax>()
+                .Where(u => u.Alias != null).Select(u => u.Alias!.Name.Identifier.ValueText).ToHashSet();
+            if (_aliases.Contains(target.Name) ||
+                _model.LookupNamespacesAndTypes(original.SpanStart, name: target.Name).Any(s => s is IAliasSymbol))
+            {
+                return null;
+            }
         }
 
         if (!SymbolEqualityComparer.Default.Equals(
@@ -59,8 +66,10 @@ internal sealed class QualifiedTypeNameReduction
             _model.Compilation.GetCompilationNamespace(ownerNamespace)))
         {
             _imports ??= new ExistingNamespaceImportSafety(_root, _model);
-            if (!_imports.HasUsedImport(original, target.ContainingNamespace) &&
-                !(allowUnusedNormalImport && _imports.HasActivatableImport(original, target.ContainingNamespace)))
+            var allowed = (allowUnusedNormalImport || _allowUnusedNormalImports)
+                ? _imports.HasUsedOrActivatableImport(original, target.ContainingNamespace)
+                : _imports.HasUsedImport(original, target.ContainingNamespace);
+            if (!allowed)
             {
                 return null;
             }

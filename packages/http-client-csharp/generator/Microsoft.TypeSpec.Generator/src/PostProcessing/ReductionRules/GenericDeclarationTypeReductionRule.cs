@@ -11,10 +11,9 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct generic field/property types, never their type arguments or executable uses.</summary>
 internal static class GenericDeclarationTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, IDictionary<SyntaxNode, SyntaxNode> edits)
+    internal static void CollectEdits(IReadOnlyList<FieldDeclarationSyntax> fields, IReadOnlyList<PropertyDeclarationSyntax> properties, SemanticModel model, GenericTypeNameReduction names, IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        var names = new GenericTypeNameReduction(root, model);
-        foreach (var field in root.DescendantNodes().OfType<FieldDeclarationSyntax>())
+        foreach (var field in fields)
         {
             if (field.Parent is not TypeDeclarationSyntax || field.Declaration.Variables.Count == 0)
             {
@@ -30,7 +29,7 @@ internal static class GenericDeclarationTypeReductionRule
                 edits.Add(field.Declaration.Type, shortened);
             }
         }
-        foreach (var property in root.DescendantNodes().OfType<PropertyDeclarationSyntax>())
+        foreach (var property in properties)
         {
             if (property.Parent is TypeDeclarationSyntax && property.ExplicitInterfaceSpecifier is null &&
                 model.GetDeclaredSymbol(property) is IPropertySymbol { ReturnsByRef: false, ReturnsByRefReadonly: false } symbol &&

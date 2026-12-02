@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects ordinary member property types; accessors and initializers are untouched.</summary>
 internal static class PropertyTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<PropertyDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var property in root.DescendantNodes().OfType<PropertyDeclarationSyntax>())
+        foreach (var property in nodes)
         {
             if (property.Parent is TypeDeclarationSyntax && property.ExplicitInterfaceSpecifier == null &&
                 model.GetDeclaredSymbol(property) is IPropertySymbol owner &&

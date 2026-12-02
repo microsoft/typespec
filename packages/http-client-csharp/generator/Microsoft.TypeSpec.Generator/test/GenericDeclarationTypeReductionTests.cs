@@ -107,7 +107,7 @@ public class GenericDeclarationTypeReductionTests
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box</* keep */int> Value; } }")]
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example./* keep */Box<int> Value; } }")]
     [TestCase("using System.Collections.Generic; namespace Example { public class C { public global::System.Collections.Generic.List<int>[][] Value; } }")]
-    [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box<int> M() => null; } }")]
+    [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box<int>[][] M() => null; } }")]
     public void UnsupportedOrUnsafeGenericDeclarationsRetainTheirSource(string source)
     {
         AssertRewrite(source, source);

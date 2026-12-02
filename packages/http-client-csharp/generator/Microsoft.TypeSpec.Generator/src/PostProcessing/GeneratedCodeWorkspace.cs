@@ -47,6 +47,7 @@ namespace Microsoft.TypeSpec.Generator
 
         private Project _project;
         private readonly bool _useBoundedPostReduction = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION") == "true";
+        private readonly bool _useBoundedPostReductionFallback = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION_FALLBACK") == "true";
         private Dictionary<string, string> PlainFiles { get; }
 
         private GeneratedCodeWorkspace(Project generatedCodeProject)
@@ -108,18 +109,28 @@ namespace Microsoft.TypeSpec.Generator
 
         public async IAsyncEnumerable<(string Name, string Text)> GetGeneratedFilesAsync()
         {
-            List<Task<Document>> documents = new List<Task<Document>>();
             var memberRemover = new MemberRemoverRewriter();
-            foreach (Document document in _project.Documents)
+            Document[] docs;
+            if (_useBoundedPostReduction && _useBoundedPostReductionFallback &&
+                CodeModelGenerator.Instance.Rewriters.Count == 0 &&
+                !CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
             {
-                if (!IsGeneratedDocument(document))
-                {
-                    continue;
-                }
-
-                documents.Add(ProcessDocument(document, memberRemover));
+                docs = await ProcessDocumentsHybridBatchedAsync(memberRemover);
             }
-            var docs = await Task.WhenAll(documents);
+            else
+            {
+                List<Task<Document>> documents = new List<Task<Document>>();
+                foreach (Document document in _project.Documents)
+                {
+                    if (!IsGeneratedDocument(document))
+                    {
+                        continue;
+                    }
+
+                    documents.Add(ProcessDocument(document, memberRemover));
+                }
+                docs = await Task.WhenAll(documents);
+            }
 
             LoggingHelpers.LogElapsedTime("Roslyn document processing complete");
 
@@ -133,6 +144,49 @@ namespace Microsoft.TypeSpec.Generator
             {
                 yield return (file, content);
             }
+        }
+
+        private async Task<Document[]> ProcessDocumentsHybridBatchedAsync(MemberRemoverRewriter memberRemover)
+        {
+            var generatedDocs = _project.Documents.Where(IsGeneratedDocument).ToArray();
+            var prepassTasks = generatedDocs.Select(document => Task.Run(async () =>
+            {
+                var originalRoot = await document.GetSyntaxRootAsync();
+                var semanticModel = await document.GetSemanticModelAsync();
+                if (semanticModel == null || originalRoot == null)
+                {
+                    return (document.Id, Root: originalRoot, Changed: false);
+                }
+
+                var currentRoot = memberRemover.Visit(originalRoot);
+                var currentModel = semanticModel;
+                if (!ReferenceEquals(currentRoot, originalRoot))
+                {
+                    var updated = document.WithSyntaxRoot(currentRoot);
+                    currentRoot = await updated.GetSyntaxRootAsync() ?? currentRoot;
+                    currentModel = await updated.GetSemanticModelAsync() ?? semanticModel;
+                }
+
+                var reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel, allowUnusedNormalImports: true);
+                return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot));
+            })).ToArray();
+
+            var prepassResults = await Task.WhenAll(prepassTasks);
+
+            // Install all prepass edits into one shared Project snapshot so residual
+            // Roslyn simplification reuses a single Compilation instead of per-document forks.
+            var updatedSolution = _project.Solution;
+            foreach (var (id, root, changed) in prepassResults)
+            {
+                if (changed && root != null)
+                {
+                    updatedSolution = updatedSolution.WithDocumentSyntaxRoot(id, root);
+                }
+            }
+            var updatedProject = updatedSolution.GetProject(_project.Id)!;
+
+            var fallbackTasks = generatedDocs.Select(d => Simplifier.ReduceAsync(updatedProject.GetDocument(d.Id)!)).ToArray();
+            return await Task.WhenAll(fallbackTasks);
         }
 
         private async Task<Document> ProcessDocument(Document document, MemberRemoverRewriter memberRemover)
@@ -164,7 +218,15 @@ namespace Microsoft.TypeSpec.Generator
                     var currentModel = await document.GetSemanticModelAsync();
                     if (currentRoot != null && currentModel != null)
                     {
-                        document = document.WithSyntaxRoot(BoundedPostReducer.Reduce(currentRoot, currentModel));
+                        var reducedRoot = await Task.Run(() => BoundedPostReducer.Reduce(currentRoot, currentModel, _useBoundedPostReductionFallback));
+                        if (!ReferenceEquals(reducedRoot, currentRoot))
+                        {
+                            document = document.WithSyntaxRoot(reducedRoot);
+                        }
+                        if (_useBoundedPostReductionFallback)
+                        {
+                            document = await Simplifier.ReduceAsync(document);
+                        }
                     }
                 }
                 else

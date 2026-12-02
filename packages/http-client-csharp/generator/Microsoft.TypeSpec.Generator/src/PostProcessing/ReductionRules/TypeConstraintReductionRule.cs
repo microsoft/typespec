@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects type constraints on named types, named delegates, and ordinary member methods.</summary>
 internal static class TypeConstraintReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<TypeParameterConstraintClauseSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var clause in root.DescendantNodes().OfType<TypeParameterConstraintClauseSyntax>())
+        foreach (var clause in nodes)
         {
             ISymbol? owner = clause.Parent switch
             {

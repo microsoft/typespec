@@ -11,10 +11,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct array/nullable slots of named delegate invoke signatures.</summary>
 internal static class DelegateSignatureConstructedTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<DelegateDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var declaration in root.DescendantNodes().OfType<DelegateDeclarationSyntax>())
+        foreach (var declaration in nodes)
         {
             if (declaration.Parent is not (CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax) ||
                 model.GetDeclaredSymbol(declaration) is not INamedTypeSymbol

@@ -11,10 +11,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Composes a proved element name into direct field/property arrays without changing array shape.</summary>
 internal static class ArrayDeclarationTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<ArrayTypeSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var array in root.DescendantNodes().OfType<ArrayTypeSyntax>())
+        foreach (var array in nodes)
         {
             var ownerNamespace = GetOwnerNamespace(array, model);
             if (ownerNamespace != null &&

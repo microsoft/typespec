@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects named delegate declaration signature types, never anonymous-function types.</summary>
 internal static class DelegateSignatureTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<DelegateDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var declaration in root.DescendantNodes().OfType<DelegateDeclarationSyntax>())
+        foreach (var declaration in nodes)
         {
             if (declaration.Parent is not (CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax) ||
                 model.GetDeclaredSymbol(declaration) is not INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: not null } owner)

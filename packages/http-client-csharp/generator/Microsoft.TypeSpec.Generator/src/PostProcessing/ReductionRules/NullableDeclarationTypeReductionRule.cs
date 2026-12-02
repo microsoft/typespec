@@ -11,10 +11,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct field/property nullable wrappers and all associated declaration contracts.</summary>
 internal static class NullableDeclarationTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<NullableTypeSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var nullable in root.DescendantNodes().OfType<NullableTypeSyntax>())
+        foreach (var nullable in nodes)
         {
             var contracts = GetDeclarationContracts(nullable, model);
             if (contracts is { } declaration &&

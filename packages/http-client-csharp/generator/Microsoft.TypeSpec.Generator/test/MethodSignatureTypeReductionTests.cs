@@ -80,7 +80,7 @@ public class MethodSignatureTypeReductionTests
     [TestCase("namespace Example { public class D {} public class C { public global::Example.D M<D>(global::Example.D value) => value; } }")]
     [TestCase("using D = Example.D; namespace Example { public class D {} public class C { public global::Example.D M(global::Example.D value) => value; } }")]
     [TestCase("using System; namespace Example { public class C { public global::System.Uri M(global::System.Uri value) => value; } }")]
-    [TestCase("namespace Example { public class D<T> {} public class C { public global::Example.D<int> M(global::Example.D<int> value) => value; } }")]
+    [TestCase("namespace Example { public class D<T> {} public class C { public global::Example.D<int>[][] M(global::Example.D<int>[][] value) => value; } }")]
     [TestCase("namespace Example { public class D {} public class C { public global::Example./*keep*/D M() => null; } }")]
     [TestCase("#define X\nnamespace Example { public class D {} public class C { public global::Example.D M(global::Example.D value) => value; } }")]
     public void UnsupportedSignatureFormsRetainOriginalSource(string source)

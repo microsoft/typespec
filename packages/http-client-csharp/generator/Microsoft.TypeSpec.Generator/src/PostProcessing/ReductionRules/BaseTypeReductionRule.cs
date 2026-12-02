@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects simple class/interface base types, never primary-constructor base-call syntax.</summary>
 internal static class BaseTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<SimpleBaseTypeSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var baseType in root.DescendantNodes().OfType<SimpleBaseTypeSyntax>())
+        foreach (var baseType in nodes)
         {
             if (baseType.Parent is BaseListSyntax { Parent: TypeDeclarationSyntax declaration } &&
                 model.GetDeclaredSymbol(declaration) is INamedTypeSymbol owner &&

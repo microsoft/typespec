@@ -17,10 +17,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal static class ReturnTypeOfBodyReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<MethodDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var method in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
+        foreach (var method in nodes)
         {
             if (method.Parent is not ClassDeclarationSyntax || method.ExplicitInterfaceSpecifier != null ||
                 method.Body is not { Statements.Count: 2 } body ||

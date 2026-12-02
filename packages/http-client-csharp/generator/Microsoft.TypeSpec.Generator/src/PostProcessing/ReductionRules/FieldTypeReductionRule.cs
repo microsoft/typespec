@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct field declaration types; does not rewrite the proof tree.</summary>
 internal static class FieldTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<FieldDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var field in root.DescendantNodes().OfType<FieldDeclarationSyntax>())
+        foreach (var field in nodes)
         {
             if (model.GetDeclaredSymbol(field.Declaration.Variables[0]) is IFieldSymbol owner &&
                 names.TryShorten(field.Declaration.Type, owner.ContainingType.ContainingNamespace, allowUnusedNormalImport: true) is { } shortened)

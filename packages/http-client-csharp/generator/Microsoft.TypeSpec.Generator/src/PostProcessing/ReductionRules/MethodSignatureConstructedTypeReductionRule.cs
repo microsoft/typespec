@@ -11,10 +11,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct array/nullable return and parameter slots of ordinary member methods.</summary>
 internal static class MethodSignatureConstructedTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<MethodDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var method in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
+        foreach (var method in nodes)
         {
             if (method.Parent is not TypeDeclarationSyntax || method.ExplicitInterfaceSpecifier != null ||
                 model.GetDeclaredSymbol(method) is not IMethodSymbol symbol)

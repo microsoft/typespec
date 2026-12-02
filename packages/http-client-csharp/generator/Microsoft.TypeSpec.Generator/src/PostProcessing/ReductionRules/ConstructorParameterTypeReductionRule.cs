@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects explicit instance-constructor parameter types, never initializer arguments.</summary>
 internal static class ConstructorParameterTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<ConstructorDeclarationSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var constructor in root.DescendantNodes().OfType<ConstructorDeclarationSyntax>())
+        foreach (var constructor in nodes)
         {
             if (constructor.Parent is not TypeDeclarationSyntax ||
                 model.GetDeclaredSymbol(constructor) is not IMethodSymbol { MethodKind: MethodKind.Constructor } owner)

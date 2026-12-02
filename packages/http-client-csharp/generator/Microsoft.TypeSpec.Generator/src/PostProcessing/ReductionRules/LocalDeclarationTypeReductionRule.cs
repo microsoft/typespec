@@ -15,10 +15,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal static class LocalDeclarationTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<LocalDeclarationStatementSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var local in root.DescendantNodes().OfType<LocalDeclarationStatementSyntax>())
+        foreach (var local in nodes)
         {
             if (!local.UsingKeyword.IsKind(SyntaxKind.None) || !local.AwaitKeyword.IsKind(SyntaxKind.None) || local.Modifiers.Count != 0)
             {

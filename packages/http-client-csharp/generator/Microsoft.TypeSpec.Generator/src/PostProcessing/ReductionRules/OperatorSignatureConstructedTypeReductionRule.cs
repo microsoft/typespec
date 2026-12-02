@@ -11,10 +11,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct array/nullable user-defined operator/conversion signature slots, never executable casts.</summary>
 internal static class OperatorSignatureConstructedTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<OperatorDeclarationSyntax> operators, IReadOnlyList<ConversionOperatorDeclarationSyntax> conversions, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var declaration in root.DescendantNodes().OfType<BaseMethodDeclarationSyntax>())
+        foreach (var declaration in operators.Cast<BaseMethodDeclarationSyntax>().Concat(conversions))
         {
             var slot = declaration switch
             {

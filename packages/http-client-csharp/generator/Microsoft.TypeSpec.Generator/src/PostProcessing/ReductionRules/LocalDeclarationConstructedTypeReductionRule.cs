@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct array/nullable locals within ordinary member-method callable boundaries.</summary>
 internal static class LocalDeclarationConstructedTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<LocalDeclarationStatementSyntax> nodes, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var local in root.DescendantNodes().OfType<LocalDeclarationStatementSyntax>())
+        foreach (var local in nodes)
         {
             if (!local.UsingKeyword.IsKind(SyntaxKind.None) || !local.AwaitKeyword.IsKind(SyntaxKind.None) ||
                 local.Modifiers.Count != 0 || local.AttributeLists.Count != 0 ||

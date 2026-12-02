@@ -11,10 +11,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects direct nullable delegate-typed event declarations, never event bodies or uses.</summary>
 internal static class NullableEventTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<EventFieldDeclarationSyntax> eventFields, IReadOnlyList<EventDeclarationSyntax> eventDeclarations, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var declaration in root.DescendantNodes().OfType<EventFieldDeclarationSyntax>())
+        foreach (var declaration in eventFields)
         {
             if (declaration.Parent is not TypeDeclarationSyntax || declaration.Declaration.Type is not NullableTypeSyntax nullable)
             {
@@ -32,7 +32,7 @@ internal static class NullableEventTypeReductionRule
                 edits.Add(nullable, shortened);
             }
         }
-        foreach (var declaration in root.DescendantNodes().OfType<EventDeclarationSyntax>())
+        foreach (var declaration in eventDeclarations)
         {
             if (declaration.Parent is TypeDeclarationSyntax && declaration.ExplicitInterfaceSpecifier == null &&
                 declaration.Type is NullableTypeSyntax nullable &&

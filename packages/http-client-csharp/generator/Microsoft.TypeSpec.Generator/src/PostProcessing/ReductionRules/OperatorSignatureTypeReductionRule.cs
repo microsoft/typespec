@@ -12,10 +12,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// <summary>Selects user-defined operator/conversion declaration types, never executable casts or operands.</summary>
 internal static class OperatorSignatureTypeReductionRule
 {
-    internal static void CollectEdits(SyntaxNode root, SemanticModel model, QualifiedTypeNameReduction names,
+    internal static void CollectEdits(IReadOnlyList<OperatorDeclarationSyntax> operators, IReadOnlyList<ConversionOperatorDeclarationSyntax> conversions, SemanticModel model, QualifiedTypeNameReduction names,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var declaration in root.DescendantNodes().OfType<OperatorDeclarationSyntax>())
+        foreach (var declaration in operators)
         {
             if (declaration.Parent is not TypeDeclarationSyntax ||
                 model.GetDeclaredSymbol(declaration) is not IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator } owner ||
@@ -30,7 +30,7 @@ internal static class OperatorSignatureTypeReductionRule
             }
             CollectParameters(declaration.ParameterList, ownerNamespace, names, edits);
         }
-        foreach (var declaration in root.DescendantNodes().OfType<ConversionOperatorDeclarationSyntax>())
+        foreach (var declaration in conversions)
         {
             if (declaration.Parent is not TypeDeclarationSyntax ||
                 model.GetDeclaredSymbol(declaration) is not IMethodSymbol { MethodKind: MethodKind.Conversion } owner ||
