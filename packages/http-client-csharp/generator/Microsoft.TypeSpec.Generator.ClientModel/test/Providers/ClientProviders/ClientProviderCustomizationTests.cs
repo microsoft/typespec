@@ -389,6 +389,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var pageProvider = generator.Object.TypeFactory.CreateModel(page)!;
             Assert.AreEqual(keepAll || customReference, session.ShouldWriteProvider(pageProvider), pageProvider.Type.ToString());
             var output = new TypeProviderWriter(collections).Write().Content;
+            Assert.AreEqual(!(keepAll || customReference), string.IsNullOrEmpty(output));
             Assert.AreEqual(keepAll, output.Contains("class GetItemsAsyncCollectionResult :"));
             Assert.AreEqual(keepAll, output.Contains("class GetItemsCollectionResultOfT :"));
             Assert.AreEqual(keepAll || customReference, output.Contains("class GetItemsCollectionResult :"));

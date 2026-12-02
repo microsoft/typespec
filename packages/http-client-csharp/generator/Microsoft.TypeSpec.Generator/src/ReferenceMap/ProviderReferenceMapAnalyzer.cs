@@ -35,7 +35,7 @@ namespace Microsoft.TypeSpec.Generator
         }
 
         public static bool ShouldWriteProvider(TypeProvider provider) =>
-            provider.ShouldWrite &&
+            !(provider.IsSiblingPartial && provider.IsEmpty) &&
             _latestResult?.RemoveCandidates.Contains(GetProviderTypeName(provider.Type)) != true;
 
         public static bool IsRemovedTypeReference(CSharpType type) => MatchesRemovedProvider(type);

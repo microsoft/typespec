@@ -1779,12 +1779,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
-        public void ShouldWriteProviderRespectsProviderShouldWrite()
+        public void EmptySiblingPartialIsSkippedWhileEmptyPrimaryAndNonEmptySiblingsAreWritten()
         {
             var client = new ClientTestTypeProvider("SampleClient", "Sample");
-            var emptyPartial = new ConditionalWriteTestTypeProvider("SampleClient", "Sample", shouldWrite: false);
-            var nonEmptyPartial = new ConditionalWriteTestTypeProvider("SampleClient", "Sample", shouldWrite: true);
-            var outputLibrary = new TestOutputLibrary(client, emptyPartial, nonEmptyPartial);
+            var emptySibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var customBaseView = new TestTypeProvider(
+                "SampleClient",
+                TypeSignatureModifiers.Public,
+                ns: "Sample",
+                baseType: CreateNamedType("CustomBaseClient", "Sample"));
+            var emptySiblingWithCustomBase = new SiblingPartialTestTypeProvider(
+                "SampleClient",
+                "Sample",
+                customCodeView: customBaseView);
+            var nonEmptySibling = new SiblingPartialTestTypeProvider(
+                "SampleClient",
+                "Sample",
+                attributes: [new AttributeStatement(typeof(ObsoleteAttribute))]);
+            var outputLibrary = new TestOutputLibrary(client, emptySibling, emptySiblingWithCustomBase, nonEmptySibling);
             MockHelpers.LoadMockGenerator(
                 createOutputLibrary: () => outputLibrary,
                 configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
@@ -1792,21 +1804,36 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
 
             Assert.IsTrue(session.ShouldWriteProvider(client));
-            Assert.IsFalse(session.ShouldWriteProvider(emptyPartial));
-            Assert.IsTrue(session.ShouldWriteProvider(nonEmptyPartial));
+            Assert.IsNotEmpty(new TypeProviderWriter(client).Write().Content);
+            Assert.IsFalse(session.ShouldWriteProvider(emptySibling));
+            Assert.IsEmpty(new TypeProviderWriter(emptySibling).Write().Content);
+            Assert.IsFalse(session.ShouldWriteProvider(emptySiblingWithCustomBase));
+            Assert.IsEmpty(new TypeProviderWriter(emptySiblingWithCustomBase).Write().Content);
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptySibling));
+            Assert.IsNotEmpty(new TypeProviderWriter(nonEmptySibling).Write().Content);
         }
 
-        private sealed class ConditionalWriteTestTypeProvider : TestTypeProvider
+        private sealed class SiblingPartialTestTypeProvider : TestTypeProvider
         {
-            private readonly bool _shouldWrite;
+            private readonly TypeProvider? _customCodeView;
+            private readonly MethodBodyStatement[] _attributes;
 
-            public ConditionalWriteTestTypeProvider(string name, string ns, bool shouldWrite)
+            public SiblingPartialTestTypeProvider(
+                string name,
+                string ns,
+                TypeProvider? customCodeView = null,
+                MethodBodyStatement[]? attributes = null)
                 : base(name, TypeSignatureModifiers.Public, ns: ns)
             {
-                _shouldWrite = shouldWrite;
+                _customCodeView = customCodeView;
+                _attributes = attributes ?? [];
             }
 
-            protected internal override bool ShouldWrite => _shouldWrite;
+            protected internal override bool IsSiblingPartial => true;
+
+            private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => _customCodeView;
+
+            protected override IReadOnlyList<MethodBodyStatement> BuildAttributes() => _attributes;
         }
 
         private sealed class BodyDependencyTestTypeProvider : TestTypeProvider
