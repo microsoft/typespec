@@ -438,7 +438,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
         }
 
         [Test]
-        public void ValidateTryGetJsonPatchPath()
+        public void ValidateGetJsonPatchPath()
         {
             MockHelpers.LoadMockGenerator(inputModels: () => [InputFactory.Model("dynamicModel", isDynamicModel: true)]);
 
@@ -446,7 +446,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             var methods = definition.Methods;
 
             Assert.IsNotNull(methods);
-            var method = methods.SingleOrDefault(m => m.Signature.Name == "TryGetJsonPatchPath");
+            var method = methods.SingleOrDefault(m => m.Signature.Name == "GetJsonPatchPath");
             Assert.IsNotNull(method);
 
             var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == method!.Signature.Name));
@@ -455,7 +455,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
         }
 
         [Test]
-        public void ValidateTryGetJsonPatchPathIsNotGeneratedWithoutDynamicModels()
+        public void ValidateGetJsonPatchPathIsNotGeneratedWithoutDynamicModels()
         {
             MockHelpers.LoadMockGenerator(inputModels: () => [InputFactory.Model("model")]);
 
@@ -463,7 +463,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             var methods = definition.Methods;
 
             Assert.IsNotNull(methods);
-            Assert.IsFalse(methods.Any(m => m.Signature.Name == "TryGetJsonPatchPath"));
+            Assert.IsFalse(methods.Any(m => m.Signature.Name == "GetJsonPatchPath"));
         }
 
         [Test]

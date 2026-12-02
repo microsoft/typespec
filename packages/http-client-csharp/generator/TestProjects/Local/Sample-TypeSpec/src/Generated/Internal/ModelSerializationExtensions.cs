@@ -435,17 +435,19 @@ namespace SampleTypeSpec
             return index >= jsonPath.Length ? ReadOnlySpan<byte>.Empty : jsonPath[index] == '.' ? jsonPath.Slice(index) : jsonPath.Slice(index + 2);
         }
 
-        public static bool TryGetJsonPatchPath(this JsonProperty @property, out byte[] jsonPath)
+        public static byte[] GetJsonPatchPath(this JsonProperty @property)
         {
             string name = @property.Name;
-            if (name.Length == 0 || name.IndexOf('[') >= 0 || name.IndexOf(']') >= 0 || name[0] == '$' && name.IndexOf('.') < 0)
+            if (name.Length == 0 || name.IndexOf('[') >= 0 || name.IndexOf(']') >= 0)
             {
-                jsonPath = null;
-                return false;
+                return [.. "$."u8, .. Encoding.UTF8.GetBytes(name)];
+            }
+            if (name[0] == '$' && name.IndexOf('.') < 0)
+            {
+                return [.. "$."u8, .. Encoding.UTF8.GetBytes(name)];
             }
 
-            jsonPath = [.. "$['"u8, .. Encoding.UTF8.GetBytes(name), .. "']"u8];
-            return true;
+            return [.. "$['"u8, .. Encoding.UTF8.GetBytes(name), .. "']"u8];
         }
 
         public static DateTimeOffset GetDateTimeOffset(this XElement element, string format) => format switch

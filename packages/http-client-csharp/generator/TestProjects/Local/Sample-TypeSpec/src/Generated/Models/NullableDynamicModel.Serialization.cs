@@ -646,11 +646,7 @@ namespace SampleTypeSpec
                     listOfDictionaries = array;
                     continue;
                 }
-                if (!prop.TryGetJsonPatchPath(out byte[] jsonPath))
-                {
-                    jsonPath = [.. "$."u8, .. Encoding.UTF8.GetBytes(prop.Name)];
-                }
-                patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
+                patch.Set(prop.GetJsonPatchPath(), prop.Value.GetUtf8Bytes());
             }
             return new NullableDynamicModel(
                 modelValue,

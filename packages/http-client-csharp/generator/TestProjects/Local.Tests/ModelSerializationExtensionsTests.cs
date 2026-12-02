@@ -52,13 +52,12 @@ namespace TestProjects.Local.Tests
         [TestCase("a.b", "$['a.b']")]
         [TestCase("$.a", "$['$.a']")]
         [TestCase("a'.b", "$['a'.b']")]
-        public void TryGetJsonPatchPathQuotesPropertyName(string name, string expectedPath)
+        public void GetJsonPatchPathQuotesPropertyName(string name, string expectedPath)
         {
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
             var property = document.RootElement.EnumerateObject().Single();
 
-            Assert.That(property.TryGetJsonPatchPath(out byte[] jsonPath), Is.True);
-            Assert.That(Encoding.UTF8.GetString(jsonPath), Is.EqualTo(expectedPath));
+            Assert.That(Encoding.UTF8.GetString(property.GetJsonPatchPath()), Is.EqualTo(expectedPath));
         }
 
         [TestCase("")]
@@ -68,13 +67,12 @@ namespace TestProjects.Local.Tests
         [TestCase("[0]")]
         [TestCase("$")]
         [TestCase("$schema")]
-        public void TryGetJsonPatchPathRejectsUnaddressablePropertyName(string name)
+        public void GetJsonPatchPathUsesPreviousPathForUnsupportedPropertyName(string name)
         {
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
             var property = document.RootElement.EnumerateObject().Single();
 
-            Assert.That(property.TryGetJsonPatchPath(out byte[] jsonPath), Is.False);
-            Assert.That(jsonPath, Is.Null);
+            Assert.That(Encoding.UTF8.GetString(property.GetJsonPatchPath()), Is.EqualTo("$." + name));
         }
 
         [TestCase(short.MinValue, "-32768")]
@@ -806,6 +804,21 @@ namespace TestProjects.Local.Tests
 #pragma warning restore SCME0001
         }
 
+        [Test]
+        public void DynamicModel_UnknownPropertyCanBeOverriddenWithDotPath()
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","unknown":"text"}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+#pragma warning disable SCME0001
+            Assert.That(model.Patch.Contains("$.unknown"u8), Is.True);
+            model.Patch.Set("$.unknown"u8, "other");
+#pragma warning restore SCME0001
+
+            AssertModelJson(model, """{"bar":"value","unknown":"other"}""", "J");
+            AssertModelJson(model, """{"bar":"value","unknown":"other"}""", "W");
+        }
+
         [TestCase("foo.bar")]
         [TestCase("listFoo.0")]
         [TestCase("dictionaryFoo.key")]
@@ -825,6 +838,7 @@ namespace TestProjects.Local.Tests
 
         [TestCase("""{"bar":"value","a[0]":1}""", """{"bar":"value","a":[1]}""")]
         [TestCase("""{"bar":"value","a.b":1,"a[0]":2}""", """{"bar":"value","a.b":1,"a":[2]}""")]
+        [TestCase("""{"bar":"value","$schema":1}""", """{"bar":"value","schema":1}""")]
         public void DynamicModel_UsesPreviousPathHandlingForUnsupportedNames(string json, string expectedJson)
         {
             var model = ModelReaderWriter.Read<AnotherDynamicModel>(

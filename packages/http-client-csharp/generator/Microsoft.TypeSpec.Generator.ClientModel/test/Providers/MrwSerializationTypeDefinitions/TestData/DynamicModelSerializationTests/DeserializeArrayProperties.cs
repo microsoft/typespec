@@ -5,7 +5,6 @@
 using System;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
-using System.Text;
 using System.Text.Json;
 using Sample.Models;
 
@@ -79,11 +78,7 @@ namespace Sample
                     optionalNames = array;
                     continue;
                 }
-                if (!prop.TryGetJsonPatchPath(out byte[] jsonPath))
-                {
-                    jsonPath = [.. "$."u8, .. global::System.Text.Encoding.UTF8.GetBytes(prop.Name)];
-                }
-                patch.Set(jsonPath, prop.Value.GetUtf8Bytes());
+                patch.Set(prop.GetJsonPatchPath(), prop.Value.GetUtf8Bytes());
             }
             return new global::Sample.Models.DynamicModel((cats ?? new global::Sample.ChangeTrackingList<global::Sample.Models.Cat>()), (names ?? new global::Sample.ChangeTrackingList<string>()), (optionalNames ?? new global::Sample.ChangeTrackingList<string>()), patch);
         }
