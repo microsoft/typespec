@@ -42,6 +42,7 @@ internal static class BoundedPostReducer
         BaseTypeReductionRule.CollectEdits(root, model, names, edits);
         TypeConstraintReductionRule.CollectEdits(root, model, names, edits);
         OperatorSignatureTypeReductionRule.CollectEdits(root, model, names, edits);
+        OperatorSignatureConstructedTypeReductionRule.CollectEdits(root, model, names, edits);
         LocalDeclarationTypeReductionRule.CollectEdits(root, model, names, edits);
         LocalDeclarationConstructedTypeReductionRule.CollectEdits(root, model, names, edits);
         ReturnTypeOfBodyReductionRule.CollectEdits(root, model, names, edits);

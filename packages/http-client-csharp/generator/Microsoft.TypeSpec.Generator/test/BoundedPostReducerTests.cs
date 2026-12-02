@@ -423,6 +423,36 @@ public class BoundedPostReducerTests
     }
 
     [Test]
+    public async Task ConstructedOperatorUsesCurrentWorkspaceAndMatchesRoslyn()
+    {
+        const string source = "namespace Empty {} namespace Example { public class D {} public class C { public static global::Example.D[] operator +(C left, global::Example.D[] right) => right; } }";
+        var candidate = await Generate(source, true);
+        Assert.That(candidate, Is.EqualTo(await Generate(source, false)));
+        Assert.That(candidate, Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task NullableConversionUsesCurrentWorkspaceAndPreservesQuestionMark()
+    {
+        const string source = "namespace Example { public class D {} public class C { public static implicit operator global::Example.D?(C value) => null; } }";
+        Assert.That(await Generate(source, true), Is.EqualTo(source.Replace("global::Example.D", "D")));
+    }
+
+    [Test]
+    public async Task CustomConstructedOperatorRetainsNativeRoute()
+    {
+        const string source = "namespace Example { public class C { public static global::Example.C[] operator -(C value) => null; } }";
+        Assert.That(await Generate(source, true, custom: true), Does.Not.Contain("global::"));
+    }
+
+    [Test]
+    public async Task DisabledConstructedOperatorReductionRetainsSource()
+    {
+        const string source = "namespace Example { public class D {} public class C { public static explicit operator global::Example.D[](C value) => null; } }";
+        Assert.That(await Generate(source, true, disabled: true), Is.EqualTo(source));
+    }
+
+    [Test]
     public async Task SameNamespaceMetadataUsesCurrentWorkspaceNamespaceIdentity()
     {
         const string source = "namespace System { public class C { public global::System.DateTimeOffset Value; } }";
