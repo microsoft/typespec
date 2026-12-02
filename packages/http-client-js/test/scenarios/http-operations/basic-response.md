@@ -234,7 +234,7 @@ export async function read(client: WidgetsClientContext, options?: ReadOptions):
 
 # **Matching Response Content Types by Media Type**
 
-This test verifies that a response branch is selected by comparing the media type (`type/subtype`) of the `content-type` header exactly and case-insensitively, ignoring parameters. A header such as `application/json-patch+json`, or one whose parameters contain `application/json`, must not be handled by the `application/json` branch.
+This test verifies that a response branch is selected by comparing the media type (`type/subtype`) of the `content-type` header exactly and case-insensitively, ignoring parameters. A header such as `application/json-patch+json`, or one whose parameters contain `application/json`, must not be handled by the `application/json` branch. The declared `Text/Plain; charset=utf-8` is normalized to `text/plain` when the client is emitted.
 
 ## **TypeSpec**
 
@@ -254,7 +254,7 @@ interface Rows {
         @body body: Row[];
       }
     | {
-        @header("Content-Type") contentType: "text/plain";
+        @header("Content-Type") contentType: "Text/Plain; charset=utf-8";
         @body body: string;
       };
 }
