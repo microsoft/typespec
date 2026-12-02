@@ -148,6 +148,8 @@ public final class ProtocolsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The id operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -167,8 +169,8 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> idWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil.withContext(context -> service.id(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.id(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -190,8 +192,7 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> idWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.idSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.idSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -213,9 +214,8 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> invalidIdWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.invalidId(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.invalidId(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -237,8 +237,7 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> invalidIdWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.invalidIdSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.invalidIdSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -260,9 +259,8 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> retryWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.retry(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.retry(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -284,8 +282,7 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> retryWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.retrySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.retrySync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -307,9 +304,8 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> invalidRetryWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.invalidRetry(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.invalidRetry(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -331,8 +327,7 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> invalidRetryWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.invalidRetrySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.invalidRetrySync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -354,9 +349,8 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> reconnectWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.reconnect(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.reconnect(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -378,7 +372,6 @@ public final class ProtocolsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> reconnectWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.reconnectSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.reconnectSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 }

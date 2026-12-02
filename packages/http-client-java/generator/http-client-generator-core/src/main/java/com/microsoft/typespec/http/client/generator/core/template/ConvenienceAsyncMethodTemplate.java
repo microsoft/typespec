@@ -166,6 +166,10 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
                 && responseBodyType != ClassType.BINARY_DATA) {
                 convertedValue = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType, convertedValue,
                     protocolMethod.getProxyMethod().getResponseContentTypes(), typeReferenceStaticClasses);
+                String bodylessResponseCondition = getBodylessResponseCondition(protocolMethod);
+                if (!bodylessResponseCondition.isEmpty()) {
+                    convertedValue = bodylessResponseCondition + " ? null : " + convertedValue;
+                }
             }
             if (responseBaseType != null) {
                 IType headerType = responseBaseType.getTypeArguments()[0];
@@ -178,6 +182,22 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
                     methodInvocation, convertedValue));
             }
         } else {
+            String bodylessResponseCondition = getBodylessResponseCondition(protocolMethod);
+            // Check status before FluxUtil::toMono discards the response metadata. A bodyless success becomes
+            // Mono.empty() rather than attempting to deserialize an empty XML/JSON payload.
+            if (protocolResponseBodyType == ClassType.BINARY_DATA
+                && responseBodyType != ClassType.BINARY_DATA
+                && responseBodyType.asNullable() != ClassType.VOID
+                && !bodylessResponseCondition.isEmpty()) {
+                String convertedValue = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType,
+                    "protocolMethodResponse.getValue()", protocolMethod.getProxyMethod().getResponseContentTypes(),
+                    typeReferenceStaticClasses);
+                methodBlock.methodReturn(String.format(
+                    "%1$s(%2$s).flatMap(protocolMethodResponse -> {\n" + "    if (%3$s) {\n"
+                        + "        return Mono.empty();\n" + "    }\n" + "    return Mono.justOrEmpty(%4$s);\n" + "})",
+                    getMethodName(protocolMethod), invocationExpression, bodylessResponseCondition, convertedValue));
+                return;
+            }
             String returnTypeConversionExpression = "";
             if (protocolResponseBodyType == ClassType.BINARY_DATA) {
                 returnTypeConversionExpression = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType,
@@ -209,7 +229,9 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
         String expressionMapFromBinaryData
             = expressionMapFromBinaryData(responseBodyType, rawType, mediaTypes, typeReferenceStaticClasses);
         if (expressionMapFromBinaryData != null) {
-            return String.format(".map(%s)", expressionMapFromBinaryData);
+            boolean nullableBoolean = SupportedMimeType.getResponseKnownMimeType(mediaTypes) == SupportedMimeType.JSON
+                && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType));
+            return String.format(nullableBoolean ? ".mapNotNull(%s)" : ".map(%s)", expressionMapFromBinaryData);
         } else {
             // no need to do the map
             return "";
@@ -222,6 +244,11 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
             return null;
         }
         SupportedMimeType mimeType = SupportedMimeType.getResponseKnownMimeType(mediaTypes);
+        if ((mimeType == SupportedMimeType.JSON || mimeType == SupportedMimeType.TEXT)
+            && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType))) {
+            return "protocolMethodData -> " + expressionConvertFromBinaryData(responseBodyType, rawType,
+                "protocolMethodData", mediaTypes, typeReferenceStaticClasses);
+        }
         String serializerArgument = xmlSerializerArgument(mimeType, responseBodyType);
         switch (mimeType) {
             case TEXT:

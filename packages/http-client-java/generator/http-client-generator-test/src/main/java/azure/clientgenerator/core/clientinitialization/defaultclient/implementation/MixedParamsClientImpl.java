@@ -185,6 +185,8 @@ public final class MixedParamsClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The withQuery operation.
      * 
@@ -244,9 +246,8 @@ public final class MixedParamsClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> withBodyWithResponseAsync(String region, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.withBody(this.getEndpoint(), this.getName(), region, contentType,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.withBody(this.getEndpoint(), this.getName(), region,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -272,8 +273,7 @@ public final class MixedParamsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> withBodyWithResponse(String region, BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.withBodySync(this.getEndpoint(), this.getName(), region, contentType, body, requestOptions,
+        return service.withBodySync(this.getEndpoint(), this.getName(), region, APPLICATION_JSON, body, requestOptions,
             Context.NONE);
     }
 }

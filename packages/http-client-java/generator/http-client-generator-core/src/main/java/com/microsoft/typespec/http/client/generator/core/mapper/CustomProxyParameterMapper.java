@@ -18,6 +18,7 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Primi
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter;
 import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import com.microsoft.typespec.http.client.generator.core.util.CollectionFormat;
+import com.microsoft.typespec.http.client.generator.core.util.ModelNamer;
 import com.microsoft.typespec.http.client.generator.core.util.SchemaUtil;
 
 public class CustomProxyParameterMapper implements IMapper<Parameter, ProxyMethodParameter> {
@@ -128,19 +129,9 @@ public class CustomProxyParameterMapper implements IMapper<Parameter, ProxyMetho
         if (Parameter.ImplementationLocation.CLIENT.equals(parameter.getImplementation())) {
             String operationGroupName = parameter.getOperation().getOperationGroup().getLanguage().getJava().getName();
             String caller = (operationGroupName == null || operationGroupName.isEmpty()) ? "this" : "this.client";
-            String clientPropertyName = parameter.getLanguage().getJava().getName();
-            if (clientPropertyName != null && !clientPropertyName.isEmpty()) {
-                clientPropertyName = CodeNamer.toPascalCase(CodeNamer.removeInvalidCharacters(clientPropertyName));
-            }
-            String prefix = "get";
-            if (clientType == PrimitiveType.BOOLEAN || clientType == ClassType.BOOLEAN) {
-                prefix = "is";
-                if (CodeNamer.toCamelCase(parameterReference).startsWith(prefix)) {
-                    prefix = "";
-                    clientPropertyName = CodeNamer.toCamelCase(clientPropertyName);
-                }
-            }
-            parameterReference = String.format("%s.%s%s()", caller, prefix, clientPropertyName);
+            String getter
+                = new ModelNamer().modelPropertyGetterName(clientType, CodeNamer.getPropertyName(parameterReference));
+            parameterReference = caller + "." + getter + "()";
         }
         builder.parameterReference(parameterReference);
 
