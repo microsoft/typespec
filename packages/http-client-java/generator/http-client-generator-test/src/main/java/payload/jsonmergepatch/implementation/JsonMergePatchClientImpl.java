@@ -186,6 +186,10 @@ public final class JsonMergePatchClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * Test content-type: application/merge-patch+json with required body.
      * <p><strong>Request Body Schema</strong></p>
@@ -250,10 +254,8 @@ public final class JsonMergePatchClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createResourceWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.createResource(this.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.createResource(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -320,9 +322,8 @@ public final class JsonMergePatchClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createResourceWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createResourceSync(this.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.createResourceSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -388,10 +389,8 @@ public final class JsonMergePatchClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateResourceWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.updateResource(this.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.updateResource(this.getEndpoint(), APPLICATION_MERGE_PATCH_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -457,9 +456,8 @@ public final class JsonMergePatchClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateResourceWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.updateResourceSync(this.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.updateResourceSync(this.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -532,15 +530,14 @@ public final class JsonMergePatchClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateOptionalResourceWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getBody() != null && requestLocal.getHeaders().get(HttpHeaderName.CONTENT_TYPE) == null) {
                 requestLocal.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/merge-patch+json");
             }
         });
-        return FluxUtil.withContext(
-            context -> service.updateOptionalResource(this.getEndpoint(), accept, requestOptionsLocal, context));
+        return FluxUtil.withContext(context -> service.updateOptionalResource(this.getEndpoint(), APPLICATION_JSON,
+            requestOptionsLocal, context));
     }
 
     /**
@@ -613,13 +610,13 @@ public final class JsonMergePatchClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateOptionalResourceWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getBody() != null && requestLocal.getHeaders().get(HttpHeaderName.CONTENT_TYPE) == null) {
                 requestLocal.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/merge-patch+json");
             }
         });
-        return service.updateOptionalResourceSync(this.getEndpoint(), accept, requestOptionsLocal, Context.NONE);
+        return service.updateOptionalResourceSync(this.getEndpoint(), APPLICATION_JSON, requestOptionsLocal,
+            Context.NONE);
     }
 }

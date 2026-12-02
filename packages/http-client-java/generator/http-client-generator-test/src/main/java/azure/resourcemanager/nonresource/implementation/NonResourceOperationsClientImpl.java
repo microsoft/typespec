@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.nonresource.implementation;
 
+import static azure.resourcemanager.nonresource.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.nonresource.fluent.NonResourceOperationsClient;
 import azure.resourcemanager.nonresource.fluent.models.NonResourceInner;
 import com.azure.core.annotation.BodyParam;
@@ -24,7 +26,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -96,6 +97,8 @@ public final class NonResourceOperationsClientImpl implements NonResourceOperati
             @BodyParam("application/json") NonResourceInner body, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -109,11 +112,10 @@ public final class NonResourceOperationsClientImpl implements NonResourceOperati
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<NonResourceInner>> getWithResponseAsync(String location, String parameter) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), location, parameter, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), location, parameter, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -132,36 +134,14 @@ public final class NonResourceOperationsClientImpl implements NonResourceOperati
         return getWithResponseAsync(location, parameter).flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param location The location parameter.
-     * @param parameter Another parameter.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return though this model has `id`, `name`, `type` properties, it is not a resource as it doesn't extends
-     * `Resource` along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<NonResourceInner> getWithResponse(String location, String parameter, Context context) {
-        final String accept = "application/json";
         return service.getSync(this.client.getEndpoint(), this.client.getApiVersion(), this.client.getSubscriptionId(),
-            location, parameter, accept, context);
+            location, parameter, APPLICATION_JSON, context);
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param location The location parameter.
-     * @param parameter Another parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return though this model has `id`, `name`, `type` properties, it is not a resource as it doesn't extends
-     * `Resource`.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public NonResourceInner get(String location, String parameter) {
         return getWithResponse(location, parameter, Context.NONE).getValue();
@@ -182,12 +162,9 @@ public final class NonResourceOperationsClientImpl implements NonResourceOperati
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<NonResourceInner>> createWithResponseAsync(String location, String parameter,
         NonResourceInner body) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.create(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), location, parameter, contentType, accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.create(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), location, parameter, APPLICATION_JSON, APPLICATION_JSON, body, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -207,40 +184,15 @@ public final class NonResourceOperationsClientImpl implements NonResourceOperati
         return createWithResponseAsync(location, parameter, body).flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * The create operation.
-     * 
-     * @param location The location parameter.
-     * @param parameter Another parameter.
-     * @param body The request body.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return though this model has `id`, `name`, `type` properties, it is not a resource as it doesn't extends
-     * `Resource` along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<NonResourceInner> createWithResponse(String location, String parameter, NonResourceInner body,
         Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), location, parameter, contentType, accept, body, context);
+            this.client.getSubscriptionId(), location, parameter, APPLICATION_JSON, APPLICATION_JSON, body, context);
     }
 
-    /**
-     * The create operation.
-     * 
-     * @param location The location parameter.
-     * @param parameter Another parameter.
-     * @param body The request body.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return though this model has `id`, `name`, `type` properties, it is not a resource as it doesn't extends
-     * `Resource`.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public NonResourceInner create(String location, String parameter, NonResourceInner body) {
         return createWithResponse(location, parameter, body, Context.NONE).getValue();

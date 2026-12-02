@@ -4,6 +4,9 @@
 
 package tsptest.armresourceprovider.implementation;
 
+import static tsptest.armresourceprovider.implementation.ResourceManagerUtils.createPagedResponse;
+import static tsptest.armresourceprovider.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;
@@ -19,12 +22,10 @@ import com.azure.core.annotation.UnexpectedResponseExceptionType;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armresourceprovider.fluent.AccountResourcesClient;
 import tsptest.armresourceprovider.fluent.models.TopLevelArmResourceInner;
@@ -114,77 +115,32 @@ public final class AccountResourcesClientImpl implements AccountResourcesClient 
             @HostParam("endpoint") String endpoint, @HeaderParam("Accept") String accept, Context context);
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @param resourceName The resourceName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response} on successful completion of {@link Mono}.
-     */
+    private static final String APPLICATION_JSON = "application/json";
+
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<TopLevelArmResourceInner>> getWithResponseAsync(String group, String accountName,
         String resourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), this.client.getSubscriptionId(), group,
-                accountName, resourceName, this.client.getApiVersion(), accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.get(this.client.getEndpoint(), this.client.getSubscriptionId(), group,
+            accountName, resourceName, this.client.getApiVersion(), APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @param resourceName The resourceName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type on
-     * successful completion of {@link Mono}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<TopLevelArmResourceInner> getAsync(String group, String accountName, String resourceName) {
         return getWithResponseAsync(group, accountName, resourceName).flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @param resourceName The resourceName parameter.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<TopLevelArmResourceInner> getWithResponse(String group, String accountName, String resourceName,
         Context context) {
-        final String accept = "application/json";
         return service.getSync(this.client.getEndpoint(), this.client.getSubscriptionId(), group, accountName,
-            resourceName, this.client.getApiVersion(), accept, context);
+            resourceName, this.client.getApiVersion(), APPLICATION_JSON, context);
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @param resourceName The resourceName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public TopLevelArmResourceInner get(String group, String accountName, String resourceName) {
         return getWithResponse(group, accountName, resourceName, Context.NONE).getValue();
@@ -203,48 +159,19 @@ public final class AccountResourcesClientImpl implements AccountResourcesClient 
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<TopLevelArmResourceInner>> listSinglePageAsync(String group, String accountName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.list(this.client.getEndpoint(), this.client.getSubscriptionId(), group,
-                accountName, this.client.getApiVersion(), accept, context))
-            .<PagedResponse<TopLevelArmResourceInner>>map(res -> new PagedResponseBase<>(res.getRequest(),
-                res.getStatusCode(), res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service
+                .list(this.client.getEndpoint(), this.client.getSubscriptionId(), group, accountName,
+                    this.client.getApiVersion(), APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
-    /**
-     * The list operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return paged collection of TopLevelArmResource items as paginated response with {@link PagedFlux}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedFlux<TopLevelArmResourceInner> listAsync(String group, String accountName) {
         return new PagedFlux<>(() -> listSinglePageAsync(group, accountName),
             nextLink -> listNextSinglePageAsync(nextLink));
-    }
-
-    /**
-     * The list operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return paged collection of TopLevelArmResource items along with {@link PagedResponse}.
-     */
-    @ServiceMethod(returns = ReturnType.SINGLE)
-    private PagedResponse<TopLevelArmResourceInner> listSinglePage(String group, String accountName) {
-        final String accept = "application/json";
-        Response<SharedResourceListResult> res = service.listSync(this.client.getEndpoint(),
-            this.client.getSubscriptionId(), group, accountName, this.client.getApiVersion(), accept, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
     }
 
     /**
@@ -260,39 +187,19 @@ public final class AccountResourcesClientImpl implements AccountResourcesClient 
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<TopLevelArmResourceInner> listSinglePage(String group, String accountName, Context context) {
-        final String accept = "application/json";
-        Response<SharedResourceListResult> res = service.listSync(this.client.getEndpoint(),
-            this.client.getSubscriptionId(), group, accountName, this.client.getApiVersion(), accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+        Response<SharedResourceListResult> res
+            = service.listSync(this.client.getEndpoint(), this.client.getSubscriptionId(), group, accountName,
+                this.client.getApiVersion(), APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 
-    /**
-     * The list operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return paged collection of TopLevelArmResource items as paginated response with {@link PagedIterable}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedIterable<TopLevelArmResourceInner> list(String group, String accountName) {
-        return new PagedIterable<>(() -> listSinglePage(group, accountName), nextLink -> listNextSinglePage(nextLink));
+        return list(group, accountName, Context.NONE);
     }
 
-    /**
-     * The list operation.
-     * 
-     * @param group The group parameter.
-     * @param accountName The accountName parameter.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return paged collection of TopLevelArmResource items as paginated response with {@link PagedIterable}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedIterable<TopLevelArmResourceInner> list(String group, String accountName, Context context) {
         return new PagedIterable<>(() -> listSinglePage(group, accountName, context),
@@ -311,11 +218,10 @@ public final class AccountResourcesClientImpl implements AccountResourcesClient 
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<TopLevelArmResourceInner>> listNextSinglePageAsync(String nextLink) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.listNext(nextLink, this.client.getEndpoint(), accept, context))
-            .<PagedResponse<TopLevelArmResourceInner>>map(res -> new PagedResponseBase<>(res.getRequest(),
-                res.getStatusCode(), res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.listNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -329,11 +235,7 @@ public final class AccountResourcesClientImpl implements AccountResourcesClient 
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<TopLevelArmResourceInner> listNextSinglePage(String nextLink) {
-        final String accept = "application/json";
-        Response<SharedResourceListResult> res
-            = service.listNextSync(nextLink, this.client.getEndpoint(), accept, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+        return listNextSinglePage(nextLink, Context.NONE);
     }
 
     /**
@@ -348,10 +250,8 @@ public final class AccountResourcesClientImpl implements AccountResourcesClient 
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<TopLevelArmResourceInner> listNextSinglePage(String nextLink, Context context) {
-        final String accept = "application/json";
         Response<SharedResourceListResult> res
-            = service.listNextSync(nextLink, this.client.getEndpoint(), accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            = service.listNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 }

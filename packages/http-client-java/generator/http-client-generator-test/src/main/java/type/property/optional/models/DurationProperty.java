@@ -9,7 +9,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.util.CoreUtils;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import java.time.Duration;
@@ -75,21 +74,14 @@ public final class DurationProperty implements JsonSerializable<DurationProperty
      */
     @Generated
     public static DurationProperty fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            DurationProperty deserializedDurationProperty = new DurationProperty();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return type.property.optional.implementation.ClientUtils.readObject(jsonReader, DurationProperty::new,
+            (deserializedDurationProperty, fieldName, reader) -> {
                 if ("property".equals(fieldName)) {
                     deserializedDurationProperty.property
                         = reader.getNullable(nonNullReader -> Duration.parse(nonNullReader.getString()));
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedDurationProperty;
-        });
+            });
     }
 }

@@ -8,54 +8,51 @@ import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
 import com.azure.core.http.rest.PagedResponseBase;
-import java.util.Arrays;
+import com.azure.core.http.rest.Response;
+import com.azure.core.util.Context;
+import com.azure.core.util.FluxUtil;
+import com.azure.json.JsonReader;
+import com.azure.json.JsonToken;
+import java.io.IOException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
-final class ResourceManagerUtils {
+public final class ResourceManagerUtils {
     private ResourceManagerUtils() {
     }
 
-    static String getValueFromIdByParameterName(String id, String pathTemplate, String parameterName) {
-        if (id == null || pathTemplate == null || parameterName == null) {
-            return null;
-        }
-        String[] idSegments = id.split("/", -1);
-        String[] pathSegments = pathTemplate.split("/", -1);
-        int idStart = idSegments[0].isEmpty() ? 1 : 0;
-        int pathStart = pathSegments[0].isEmpty() ? 1 : 0;
-        if (idStart == idSegments.length || pathStart == pathSegments.length) {
-            return null;
-        }
-        for (int i = idStart; i < idSegments.length; ++i) {
-            if (idSegments[i].isEmpty()) {
-                return null;
+    public static <T> T readObject(JsonReader jsonReader, Supplier<T> factory, ReadObjectCallback<T> callback)
+        throws IOException {
+        return jsonReader.readObject(reader -> {
+            T model = factory.get();
+            while (reader.nextToken() != JsonToken.END_OBJECT) {
+                String fieldName = reader.getFieldName();
+                reader.nextToken();
+                callback.read(model, fieldName, reader);
             }
-        }
-        String parameterPlaceholder = "{" + parameterName + "}";
-        String value = null;
-        int idIndex = idSegments.length - 1;
-        for (int pathIndex = pathSegments.length - 1; pathIndex >= pathStart; --pathIndex, --idIndex) {
-            String pathSegment = pathSegments[pathIndex];
-            boolean isParameter = pathSegment.startsWith("{") && pathSegment.endsWith("}");
-            if (pathIndex == pathStart && isParameter) {
-                // A leading scope can span multiple segments, or be empty for tenant resources.
-                if (pathSegment.equalsIgnoreCase(parameterPlaceholder)) {
-                    value = String.join("/", Arrays.copyOfRange(idSegments, idStart, idIndex + 1));
-                }
-                idIndex = idStart;
-            } else if (idIndex < idStart) {
-                return null;
-            } else if (!isParameter && !pathSegment.equalsIgnoreCase(idSegments[idIndex])) {
-                return null;
-            } else if (pathSegment.equalsIgnoreCase(parameterPlaceholder)) {
-                value = idSegments[idIndex];
-            }
-        }
-        return idIndex < idStart ? value : null;
+            return model;
+        });
+    }
+
+    public interface ReadObjectCallback<T> {
+        void read(T model, String fieldName, JsonReader reader) throws IOException;
+    }
+
+    public static <T> Mono<T> withContext(Function<Context, Mono<T>> serviceCall, Supplier<Context> clientContext) {
+        return FluxUtil.withContext(serviceCall)
+            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(clientContext.get()).readOnly()));
+    }
+
+    public static <T, H> PagedResponse<T> createPagedResponse(Response<?> response, List<T> values, String nextLink,
+        H deserializedHeaders) {
+        return new PagedResponseBase<>(response.getRequest(), response.getStatusCode(), response.getHeaders(), values,
+            nextLink, deserializedHeaders);
     }
 
     static <T, S> PagedIterable<S> mapPage(PagedIterable<T> pageIterable, Function<T, S> mapper) {
@@ -85,6 +82,11 @@ final class ResourceManagerUtils {
         @Override
         public Stream<S> stream() {
             return pagedIterable.stream().map(mapper);
+        }
+
+        @Override
+        public <U> PagedIterable<U> mapPage(Function<S, U> mapper) {
+            return new PagedIterableImpl<>(this, mapper);
         }
 
         @Override

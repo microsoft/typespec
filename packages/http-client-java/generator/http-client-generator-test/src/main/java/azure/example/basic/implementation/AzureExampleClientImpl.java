@@ -171,6 +171,8 @@ public final class AzureExampleClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The basicAction operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -228,11 +230,9 @@ public final class AzureExampleClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> basicActionWithResponseAsync(String queryParam, String headerParam,
         BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return FluxUtil
             .withContext(context -> service.basicAction(this.getEndpoint(), this.getServiceVersion().getVersion(),
-                queryParam, headerParam, contentType, accept, body, requestOptions, context));
+                queryParam, headerParam, APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -292,9 +292,7 @@ public final class AzureExampleClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> basicActionWithResponse(String queryParam, String headerParam, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.basicActionSync(this.getEndpoint(), this.getServiceVersion().getVersion(), queryParam,
-            headerParam, contentType, accept, body, requestOptions, Context.NONE);
+            headerParam, APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }
