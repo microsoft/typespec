@@ -401,11 +401,7 @@ class DPGModelType(GeneratedModelType):
 
     @property
     def is_used_in_operations_via_types(self) -> bool:
-        return self.is_typed_dict_only or (
-            self.yaml_data.get("isDiscriminatedUnionVariant", False)
-            and self.is_usage_input
-            and self.code_model.options.get("generate-typeddict", True)
-        )
+        return self.is_typed_dict_only
 
     def type_annotation(self, **kwargs: Any) -> str:
         if self.is_typed_dict_only:

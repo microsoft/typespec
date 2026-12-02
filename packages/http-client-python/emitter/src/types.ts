@@ -14,7 +14,11 @@ import type {
   SdkType,
   SdkUnionType,
 } from "@azure-tools/typespec-client-generator-core";
-import { isHttpMetadata, UsageFlags } from "@azure-tools/typespec-client-generator-core";
+import {
+  getSdkModel,
+  isHttpMetadata,
+  UsageFlags,
+} from "@azure-tools/typespec-client-generator-core";
 import type { Type } from "@typespec/compiler";
 import { getEncode } from "@typespec/compiler";
 import type { HttpAuth } from "@typespec/http";
@@ -290,7 +294,7 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
     });
   }
   const isDiscriminatedUnionBase = [...(context.__discriminatedUnionModels?.values() ?? [])].some(
-    (base) => base === type.__raw,
+    (base) => getSdkModel(context, base) === type,
   );
   const parents: Record<string, any>[] = [];
   const newValue = {
@@ -329,11 +333,7 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
   }
   if (type.discriminatedSubtypes) {
     for (const key in type.discriminatedSubtypes) {
-      const subtype = getType(context, type.discriminatedSubtypes[key]);
-      if (isDiscriminatedUnionBase) {
-        subtype.isDiscriminatedUnionVariant = true;
-      }
-      newValue.discriminatedSubtypes[key] = subtype;
+      newValue.discriminatedSubtypes[key] = getType(context, type.discriminatedSubtypes[key]);
     }
   }
   return newValue;

@@ -332,8 +332,6 @@ class DpgModelSerializer(_ModelSerializer):
 
     def imports(self) -> FileImport:
         file_import = FileImport(self.code_model)
-        if any(self.cross_namespace_discriminator_imports(model) for model in self.models):
-            file_import.add_submodule_import("importlib", "import_module", ImportType.STDLIB, alias="_import_module")
         if any(not m.parents for m in self.models):
             file_import.add_submodule_import(
                 self.code_model.get_relative_import_path(self.serialize_namespace, module_name="_utils.model_base"),
@@ -453,21 +451,6 @@ class DpgModelSerializer(_ModelSerializer):
         for parent in model.parents:
             visit(parent, parent.name)
         return registrations
-
-    def cross_namespace_discriminator_imports(self, model: ModelType) -> list[str]:
-        if not model.yaml_data.get("isDiscriminatedUnionBase"):
-            return []
-        namespaces = {
-            subtype.client_namespace
-            for subtype in model.discriminated_subtypes.values()
-            if subtype.client_namespace != model.client_namespace
-        }
-        imports = []
-        for namespace in sorted(namespaces):
-            target = self.code_model.get_imported_namespace_for_model(namespace)
-            path = self.code_model.get_relative_import_path(self.serialize_namespace, target)
-            imports.append(f"_import_module({python_string_literal(path)}, __package__)")
-        return imports
 
     def class_pylint_disable(self, model: ModelType) -> str:
         retval = super().class_pylint_disable(model)
