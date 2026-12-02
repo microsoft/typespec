@@ -1,6 +1,9 @@
 import {
+  getDoc,
   getLocationContext,
+  getName,
   getNamespaceFullName,
+  getTags,
   getTypeName,
   walkPropertiesInherited,
   type EnumMember,
@@ -103,17 +106,24 @@ function resolvedType(type: Type, seen = new Set<Type>()): string {
   return [...type.variants.values()].map((v) => resolvedType(v.type, next)).join(" | ") || "never";
 }
 
-function members(type: Type | undefined): Map<string, string> {
+function displayName(type: Type & { name: string }, program?: Program): string {
+  const targetName = program ? getName(program, type) : type.name;
+  return targetName !== type.name ? `${targetName} /* wire: ${type.name} */` : targetName;
+}
+
+function members(type: Type | undefined, program?: Program): Map<string, string> {
   switch (type?.kind) {
     case "Model":
       return new Map(
         [...walkPropertiesInherited(type)].map((p) => [
           p.name,
-          `${p.name}${p.optional ? "?" : ""}: ${resolvedType(p.type)}`,
+          `${displayName(p, program)}${p.optional ? "?" : ""}: ${resolvedType(p.type)}`,
         ]),
       );
     case "Interface":
-      return new Map([...type.operations.values()].map((op) => [op.name, renderScopeType(op)]));
+      return new Map(
+        [...type.operations.values()].map((op) => [op.name, renderScopeType(op, program)]),
+      );
     case "Union":
       return new Map(
         [...type.variants.values()].map((v, i) => [
@@ -125,7 +135,9 @@ function members(type: Type | undefined): Map<string, string> {
       return new Map(
         [...type.members.values()].map((m) => [
           m.name,
-          m.value === undefined ? m.name : `${m.name}: ${JSON.stringify(m.value)}`,
+          m.value === undefined
+            ? displayName(m, program)
+            : `${displayName(m, program)}: ${JSON.stringify(m.value)}`,
         ]),
       );
     default:
@@ -133,9 +145,14 @@ function members(type: Type | undefined): Map<string, string> {
   }
 }
 
-export function getScopeMemberChanges(base: Type | undefined, selected: Type | undefined) {
-  const before = members(base);
-  const after = members(selected);
+export function getScopeMemberChanges(
+  base: Type | undefined,
+  selected: Type | undefined,
+  baseProgram?: Program,
+  selectedProgram?: Program,
+) {
+  const before = members(base, baseProgram);
+  const after = members(selected, selectedProgram);
   return [...new Set([...before.keys(), ...after.keys()])].map((name) => ({
     name,
     before: before.get(name),
@@ -150,34 +167,44 @@ export function getScopeMemberChanges(base: Type | undefined, selected: Type | u
   }));
 }
 
-export function renderScopeType(type: Type | undefined): string {
+export function renderScopeType(type: Type | undefined, program?: Program): string {
   if (!type) return "// Declaration is not present in this scope.";
+  const prefixLines: string[] = [];
+  if (program) {
+    const doc = getDoc(program, type);
+    if (doc) prefixLines.push(`/** ${doc} */`);
+    const tags = getTags(program, type);
+    for (const tag of tags) prefixLines.push(`@tag(${JSON.stringify(tag)})`);
+  }
+  const prefix = prefixLines.length ? `${prefixLines.join("\n")}\n` : "";
   const templateParameters =
     type.node && "templateParameters" in type.node
       ? type.node.templateParameters.map((p) => p.id.sv)
       : [];
-  const name =
-    ("name" in type ? String(type.name) : getTypeName(type)) +
-    (templateParameters.length ? `<${templateParameters.join(", ")}>` : "");
+  const rawName =
+    "name" in type && typeof type.name === "string"
+      ? displayName(type as Type & { name: string }, program)
+      : getTypeName(type);
+  const name = rawName + (templateParameters.length ? `<${templateParameters.join(", ")}>` : "");
   const body = (lines: string[]) => `{\n${lines.map((l) => `  ${l}`).join("\n")}\n}`;
   switch (type.kind) {
     case "Model":
-      return `model ${name} ${body([...members(type).values()].map((p) => `${p};`))}`;
+      return `${prefix}model ${name} ${body([...members(type, program).values()].map((p) => `${p};`))}`;
     case "Union":
-      return `union ${name} ${body(
+      return `${prefix}union ${name} ${body(
         [...type.variants.values()].map(
           (v) => `${typeof v.name === "string" ? `${v.name}: ` : ""}${resolvedType(v.type)},`,
         ),
       )}`;
     case "Enum":
-      return `enum ${name} ${body([...members(type).values()].map((m) => `${m},`))}`;
+      return `${prefix}enum ${name} ${body([...members(type, program).values()].map((m) => `${m},`))}`;
     case "Scalar":
-      return `scalar ${name}${type.baseScalar ? ` extends ${getTypeName(type.baseScalar)}` : ""};`;
+      return `${prefix}scalar ${name}${type.baseScalar ? ` extends ${getTypeName(type.baseScalar)}` : ""};`;
     case "Operation":
-      return `op ${name}(${[...members(type.parameters).values()].join(", ")}): ${resolvedType(type.returnType)};`;
+      return `${prefix}op ${name}(${[...members(type.parameters, program).values()].join(", ")}): ${resolvedType(type.returnType)};`;
     case "Interface":
-      return `interface ${name} ${body([...type.operations.values()].map(renderScopeType))}`;
+      return `${prefix}interface ${name} ${body([...type.operations.values()].map((op) => renderScopeType(op, program)))}`;
     default:
-      return getTypeName(type);
+      return `${prefix}${getTypeName(type)}`;
   }
 }

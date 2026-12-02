@@ -12,29 +12,27 @@ enum AzureScopes {
 
 auto dec clientName(target: unknown, name: valueof string);
 
-// Source order does not decide which value wins. The narrower scope wins.
-// In the default view this decorator has no value at all.
+// Source order does not decide which value wins: the narrower scope wins.
+// Parent scopes (`csharp`, `management`) are concrete and selectable views too.
+// In the default program, conditioned metadata is unavailable by default.
+@Scopes.name("ProvisioningWidget") when AzureScopes.provisioning
+@Scopes.name("ManagementWidget") when AzureScopes.management
+@Scopes.name("CsharpWidget") when AzureScopes.csharp
+@Scopes.name("python_widget") when AzureScopes.python
 @clientName("ProvisioningWidget") when AzureScopes.provisioning
 @clientName("ManagementWidget") when AzureScopes.management
 @clientName("CsharpWidget") when AzureScopes.csharp
 @clientName("PythonWidget") when AzureScopes.python
+@doc("Shared widget documentation.")
+@doc("C# widget documentation.") when AzureScopes.csharp
 model Widget {
-  @Scopes.type(int32) when AzureScopes.csharp
-  @Scopes.optional(true) when AzureScopes.python
-  name: string;
+  // Emitted identifier changes to `UserId` in C# while canonical/wire `user_id` stays intact.
+  @Scopes.name("UserId") when AzureScopes.csharp
+  user_id: string;
 }
 
-// An explicit unscoped application provides a fallback, independently.
-@clientName("SharedOptions")
-@clientName("CsharpOptions") when AzureScopes.csharp
-model Options {
-  enabled: boolean;
-}
-
-model DotnetOptions when AzureScopes.csharp {
-  assembly: string;
-}
-
-model Configuration {
-  dotnet: DotnetOptions when AzureScopes.csharp;
-}
+// Repeatable metadata (`@tag`) accumulates across active scopes instead of erasing unscoped tags.
+@tag("common")
+@tag("csharp") when AzureScopes.csharp
+@tag("provisioning") when AzureScopes.provisioning
+op getWidget(): Widget;

@@ -1,3 +1,14 @@
+export {
+  createProgramView,
+  getProgramViewSelection,
+  getScopedDecoratorEntries,
+  registerScopableDecorator,
+} from "../core/scope.js";
+export type {
+  ScopableDecoratorConfig,
+  ScopableDecoratorMerge,
+  ScopedDecoratorEntry,
+} from "../core/scope.js";
 export { createSourceLoader as unsafe_createSourceLoader } from "../core/source-loader.js";
 export { useCache as unsafe_useCache } from "./cache.js";
 export {

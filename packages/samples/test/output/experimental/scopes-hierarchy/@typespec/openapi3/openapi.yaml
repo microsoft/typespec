@@ -2,8 +2,22 @@ openapi: 3.0.0
 info:
   title: (title)
   version: 0.0.0
-tags: []
-paths: {}
+tags:
+  - name: common
+paths:
+  /:
+    get:
+      operationId: getWidget
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Widget'
+      tags:
+        - common
 components:
   schemas:
     AzureScopes:
@@ -13,19 +27,11 @@ components:
         - management
         - provisioning
         - python
-    Configuration:
-      type: object
-    Options:
-      type: object
-      required:
-        - enabled
-      properties:
-        enabled:
-          type: boolean
     Widget:
       type: object
       required:
-        - name
+        - user_id
       properties:
-        name:
+        user_id:
           type: string
+      description: Shared widget documentation.

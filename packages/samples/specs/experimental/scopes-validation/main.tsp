@@ -8,60 +8,36 @@ enum Stages {
   stable,
 }
 
-model Private when Clients.csharp {
-  value: string;
-}
-
-scalar CsharpId when Clients.csharp extends string;
-
-enum Features {
-  shared,
-  dotnet when Clients.csharp,
-}
-
-union Payload {
-  text: string,
-  dotnet: Private when Clients.csharp,
-}
-
-interface Api {
-  common(): string;
-  dotnet(id: CsharpId): Private when Clients.csharp;
-}
-
-model Wrapper<T> {
-  value: T;
-}
-
-model Valid {
-  details: Wrapper<Private> when Clients.csharp;
-}
-
-// Uncomment: Private is absent in the default view and in python.
-// model Invalid { details: Private; }
-
-// Uncomment: the default type satisfies this constraint, but python does not.
-// model Required { id: string; }
-// model Value {
-//   @Scopes.type(int32) when Clients.python
-//   id: string;
-// }
-// model Box<T extends Required> { value: T; }
-// model InvalidTemplate { box: Box<Value>; }
-
-// Uncomment: the default value is invalid when python changes the property type.
-// model InvalidDefault {
-//   @Scopes.type(int32) when Clients.python
-//   id: string = "hello";
-// }
-
 auto dec label(target: unknown, value: valueof string);
 
-// Uncomment both: these overlap, but neither is more specific.
+@Scopes.name("CsharpWidget") when Clients.csharp
+@label("csharp") when Clients.csharp
+@label("python") when Clients.python
+model Widget {
+  id: string;
+}
+
+// Uncomment both: these overlap on Clients.csharp + Stages.preview with no winner.
 // @label("Csharp") when Clients.csharp
 // @label("Preview") when Stages.preview
-model Ambiguous {}
+// model Ambiguous {}
 
-// Readonly decorator arguments are checked even if their scope is never selected.
+// Uncomment: wire/structural decorators cannot be conditioned with `when`.
+// model InvalidWire {
+//   @encodedName("application/json", "userId") when Clients.csharp
+//   user_id: string;
+// }
+
+// Uncomment: `since`/`before` require an ordered (versioning) axis, not a plain enum.
+// @doc("bad range") when since(Clients.csharp)
+// model InvalidRange {}
+
+// Uncomment: visibility classes are contextual projections, not scope axes.
+// model InvalidVisibility {
+//   @doc("read") when Lifecycle.Read
+//   id: string;
+// }
+
+// Uncomment: decorator arguments are validated even when no emitter selects that scope.
 // @label(123) when Clients.python
 // model InvalidArgument {}

@@ -15,8 +15,6 @@ describe("sample config", () => {
       "JSON Schema",
       "Protobuf kiosk",
       "Conditional scopes: versioning composition",
-      "Conditional scopes: direct shape facets",
-      "Conditional scopes: declarations only",
       "Conditional scopes: hierarchy",
       "Conditional scopes: validation",
       "HTTP service",

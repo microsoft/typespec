@@ -5,12 +5,13 @@ packages:
   - "@typespec/samples"
 ---
 
-Explore conditional scopes with per-axis controls, default-versus-scoped shape comparisons, type graphs and readonly metadata for each checked view.
+Explore conditional scopes with per-axis controls (including concrete parent scopes), resolved `@Scopes.name` versus wire names, docs, tags, and versioning projections in a single compile pass.
 
 ```tsp
-enum Versions { v1, v2 }
-union Value {
-  legacy: int32 when Versions.v1,
-  current: string when Versions.v2,
+enum Clients { csharp, @Scopes.parent(Clients.csharp) provisioning, python }
+@Scopes.name("CsharpWidget") when Clients.csharp
+model Widget {
+  @Scopes.name("UserId") when Clients.csharp
+  user_id: string;
 }
 ```

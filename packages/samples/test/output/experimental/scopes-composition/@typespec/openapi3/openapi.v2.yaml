@@ -2,7 +2,8 @@ openapi: 3.0.0
 info:
   title: (title)
   version: v2
-tags: []
+tags:
+  - name: widgets
 paths:
   /:
     get:
@@ -14,12 +15,6 @@ paths:
           schema:
             type: string
           explode: false
-        - name: expand
-          in: query
-          required: false
-          schema:
-            type: boolean
-          explode: false
       responses:
         '200':
           description: The request has succeeded.
@@ -27,21 +22,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Widget'
+      tags:
+        - widgets
 components:
   schemas:
     Clients:
       type: string
       enum:
         - csharp
+        - mgmt
         - provisioning
         - python
-    Preferences:
-      type: object
-      required:
-        - enabled
-      properties:
-        enabled:
-          type: boolean
     Versions:
       type: string
       enum:
@@ -51,12 +42,10 @@ components:
       type: object
       required:
         - id
-        - preferences
       properties:
         id:
           type: string
           readOnly: true
         value:
           type: string
-        preferences:
-          $ref: '#/components/schemas/Preferences'
+      description: Widget model.

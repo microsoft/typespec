@@ -1,24 +1,27 @@
-import type { AbsentScopeReference } from "../core/checker.js";
 import { getTypeName } from "../core/helpers/type-name-utils.js";
 import { createDiagnostic } from "../core/messages.js";
 import { visitChildren } from "../core/parser.js";
 import type { Program } from "../core/program.js";
 import {
+  createProgramView,
+  getBaseProgram,
   getScopeParents,
+  getScopedMetadataStore,
   getWhenCondition,
   matchesScope,
+  registerScopeAxisInfo,
   scopeParentKey,
+  selectMostSpecific,
   type ScopeConditionSet,
+  type ScopedDecoratorEntry,
 } from "../core/scope.js";
 import { navigateProgram } from "../core/semantic-walker.js";
 import {
   SyntaxKind,
-  type Diagnostic,
   type Enum,
   type EnumMember,
   type Namespace,
   type Node,
-  type Type,
   type WhenClauseNode,
 } from "../core/types.js";
 import { getRawVisibilityStore } from "../core/visibility/core.js";
@@ -26,29 +29,28 @@ import { getLifecycleVisibilityEnum } from "../core/visibility/lifecycle.js";
 import { mutateSubgraphWithNamespace, type MutatorWithNamespace } from "./mutators.js";
 
 /**
- * Lets a library describe an axis it owns (e.g. service versions). Axes are registered by each
- * program, so view programs register their own adapters against their own types.
+ * Lets a library describe a scope axis it owns (e.g. service versions).
  */
 export interface ScopeViewAxis {
   readonly enum: Enum;
+  /** Whether `since(...)` and `before(...)` range predicates are valid on this axis. */
+  readonly ordered?: boolean;
   /** Restrict the selectable members, e.g. a pinned dependency version. */
   readonly members?: readonly EnumMember[];
   /** Members of other axes implied by selecting `member`, e.g. dependency versions. */
   readonly implied?: (member: EnumMember) => readonly EnumMember[];
-  /** Whether `type` exists when `member` is selected. Used to scope reference errors. */
-  readonly isPresent?: (member: EnumMember, type: Type) => boolean;
-  /** Projection applied to the view program when displaying `member`. */
+  /** Optional graph projection applied when displaying `member` (e.g. versioning snapshot). */
   readonly project?: (member: EnumMember) => MutatorWithNamespace;
 }
 
-/** One concrete scope selection and the program checked for it. */
+/** One concrete scope selection and its lightweight `Program` view over the canonical graph. */
 export interface ScopeView {
   readonly name: string;
-  /** Selected members, from the program that enumerated the views. */
+  /** Selected members (including any implied dependency versions). */
   readonly selections: readonly EnumMember[];
-  /** Program checked with this selection. Views with identical conditions share a program. */
+  /** Lightweight `Program` view resolving scoped metadata for this selection. */
   readonly program: Program;
-  /** Global namespace of {@link ScopeView.program} with library projections (e.g. versioning) applied. */
+  /** Global namespace with library projections (e.g. versioning) applied, if any. */
   getGlobalNamespaceType(): Namespace;
 }
 
@@ -57,8 +59,9 @@ interface ScopeViewState {
   views: readonly ScopeView[];
 }
 
-/** Upper bound on enumerated selections; distinct programs are usually far fewer. */
+/** Upper bound on enumerated combinations; exceeding it fails closed with a diagnostic. */
 const maxSelections = 4096;
+
 // Shared through the global symbol registry: the playground and libraries may load separate
 // copies of this module while operating on the same program.
 const states: WeakMap<Program, ScopeViewState> = ((globalThis as any)[
@@ -67,16 +70,18 @@ const states: WeakMap<Program, ScopeViewState> = ((globalThis as any)[
 const whenClauses = new WeakMap<Program, readonly WhenClauseNode[]>();
 
 function state(program: Program): ScopeViewState {
-  let result = states.get(program);
+  const base = getBaseProgram(program);
+  let result = states.get(base);
   if (!result) {
     result = { axes: [], views: [] };
-    states.set(program, result);
+    states.set(base, result);
   }
   return result;
 }
 
 export function registerScopeViewAxis(program: Program, axis: ScopeViewAxis): void {
   state(program).axes.push(axis);
+  registerScopeAxisInfo(program, axis);
 }
 
 /** Scope views of a program, available after validation. Empty without `when` clauses. */
@@ -89,7 +94,8 @@ export function hasScopeConditions(program: Program): boolean {
 }
 
 function getWhenClauses(program: Program): readonly WhenClauseNode[] {
-  let result = whenClauses.get(program);
+  const base = getBaseProgram(program);
+  let result = whenClauses.get(base);
   if (!result) {
     const found: WhenClauseNode[] = [];
     const visit = (node: Node): undefined => {
@@ -101,9 +107,9 @@ function getWhenClauses(program: Program): readonly WhenClauseNode[] {
       visitChildren(node, visit);
       return;
     };
-    for (const file of program.sourceFiles.values()) visit(file);
+    for (const file of base.sourceFiles.values()) visit(file);
     result = [...new Set(found)];
-    whenClauses.set(program, result);
+    whenClauses.set(base, result);
   }
   return result;
 }
@@ -117,26 +123,26 @@ function viewName(selection: readonly EnumMember[]): string {
 }
 
 /**
- * Check every distinct scope view by compiling the program again with the view selected, so
- * that the real checker, decorators, validators and linters run on each view.
+ * Validate `when` clauses, scope hierarchies, reachability and override ambiguity in a single
+ * pass over the canonical program, without re-compiling or mutating the type graph.
  * @internal
  */
-export async function validateScopeViews(
-  program: Program,
-  compileView: (selection: readonly string[]) => Promise<Program>,
-): Promise<void> {
-  if (program.compilerOptions.scopeSelection) return;
+export function validateScopeViews(program: Program): void {
   const clauses = getWhenClauses(program);
   if (clauses.length === 0) return;
 
-  const conditions: { node: WhenClauseNode; condition: ScopeConditionSet }[] = [];
+  const adapters = state(program).axes;
+  const orderedAxes = new Set<Enum>(
+    adapters.filter((adapter) => adapter.ordered).map((adapter) => adapter.enum),
+  );
   const visibilityClasses = getVisibilityClasses(program);
+
+  const conditions: { node: WhenClauseNode; condition: ScopeConditionSet }[] = [];
   for (const node of clauses) {
     const condition = getWhenCondition(program, node);
     if (!condition) continue;
-    const visibilityMember = condition.groups
-      .flat()
-      .find((literal) => visibilityClasses.has(literal.member.enum));
+    const literals = condition.groups.flat();
+    const visibilityMember = literals.find((literal) => visibilityClasses.has(literal.member.enum));
     if (visibilityMember) {
       program.reportDiagnostic(
         createDiagnostic({
@@ -148,23 +154,43 @@ export async function validateScopeViews(
       );
       continue;
     }
+    const invalidRange = literals.find(
+      (literal) => literal.relation !== undefined && !orderedAxes.has(literal.member.enum),
+    );
+    if (invalidRange) {
+      program.reportDiagnostic(
+        createDiagnostic({
+          code: "invalid-scope-condition",
+          messageId: "range",
+          target: node,
+        }),
+      );
+      continue;
+    }
     conditions.push({ node, condition });
   }
   if (conditions.length === 0) return;
 
   const hierarchy = buildHierarchy(program, conditions);
-  const selections = enumerateSelections(program, conditions, hierarchy);
+  const enumerated = enumerateSelections(program, conditions, hierarchy);
+  if (enumerated.exceeded) {
+    program.reportDiagnostic(
+      createDiagnostic({
+        code: "scope-validation-limit-exceeded",
+        format: { limit: String(maxSelections), count: String(enumerated.totalCount) },
+        target: conditions[0].node,
+      }),
+    );
+    return;
+  }
 
-  const groups = new Map<string, EnumMember[][]>();
+  const selections = enumerated.selections;
+
   const reachable = new Set<number>();
   for (const selection of selections) {
-    const vector = conditions.map(({ condition }, index) => {
-      const value = matchesScope(program, selection, condition);
-      if (value) reachable.add(index);
-      return value ? "1" : "0";
+    conditions.forEach(({ condition }, index) => {
+      if (matchesScope(program, selection, condition)) reachable.add(index);
     });
-    const key = vector.join("");
-    groups.set(key, [...(groups.get(key) ?? []), selection]);
   }
   conditions.forEach(({ node }, index) => {
     if (!reachable.has(index)) {
@@ -174,58 +200,80 @@ export async function validateScopeViews(
     }
   });
 
-  const reported = new Set(program.diagnostics.map(diagnosticKey));
-  const report = (diagnostic: Diagnostic, view?: string) => {
-    const key = diagnosticKey(diagnostic);
-    if (reported.has(key)) return;
-    reported.add(key);
-    program.reportDiagnostic(
-      view
-        ? { ...diagnostic, message: `${diagnostic.message} (in scope view: ${view})` }
-        : diagnostic,
-    );
-  };
+  validateOverrideAmbiguities(program, selections);
 
-  reportAbsentReferences(
-    program,
-    program.checker.getAbsentScopeReferences(),
-    report,
-    [],
-    "default",
-  );
-
-  const views: ScopeView[] = [];
-  for (const group of groups.values()) {
-    const viewProgram = await compileView(group[0].map((member) => getTypeName(member)));
-    const name = viewName(group[0]);
-    for (const diagnostic of viewProgram.diagnostics) report(diagnostic, name);
-    reportAbsentReferences(
-      viewProgram,
-      viewProgram.checker.getAbsentScopeReferences(),
-      report,
-      group,
-      undefined,
-    );
-    for (const selection of group) views.push(createView(viewProgram, selection));
-  }
+  const views = selections.map((selection) => createView(program, selection));
   state(program).views = views.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function diagnosticKey(diagnostic: Diagnostic): string {
-  const target = diagnostic.target;
-  const location =
-    typeof target === "object" && target !== null && "kind" in target && "pos" in target
-      ? `${(target as Node).pos}:${getFilePath(target as Node)}`
-      : typeof target === "object" && target !== null && "file" in target
-        ? `${(target as { pos: number }).pos}:${(target as { file: { path: string } }).file.path}`
-        : "";
-  return `${diagnostic.code}|${location}|${location ? "" : diagnostic.message}`;
-}
+function validateOverrideAmbiguities(
+  program: Program,
+  selections: readonly (readonly EnumMember[])[],
+): void {
+  const store = getScopedMetadataStore(program);
+  // Group override entries by (target, decoratorFqn), deduplicating multiple state writes
+  // produced by the same decorator application node.
+  const groups = new Map<string, { entries: ScopedDecoratorEntry[]; nodes: Set<Node> }>();
+  const targetIds = new WeakMap<object, number>();
+  let nextTargetId = 1;
+  const idOf = (target: object) => {
+    let id = targetIds.get(target);
+    if (id === undefined) {
+      id = nextTargetId++;
+      targetIds.set(target, id);
+    }
+    return id;
+  };
 
-function getFilePath(node: Node): string {
-  let current: Node | undefined = node;
-  while (current?.parent) current = current.parent;
-  return current?.kind === SyntaxKind.TypeSpecScript ? current.file.path : "";
+  for (const entry of store.allEntries) {
+    if (entry.merge !== "override") continue;
+    const key = `${idOf(entry.target)}|${entry.decoratorFqn}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { entries: [], nodes: new Set() };
+      groups.set(key, group);
+    }
+    if (!group.nodes.has(entry.node)) {
+      group.nodes.add(entry.node);
+      group.entries.push(entry);
+    }
+  }
+
+  const reportedNodes = new Set<Node>();
+  for (const { entries } of groups.values()) {
+    if (entries.length < 2) continue;
+    const checkedVectors = new Set<string>();
+    for (const selection of selections) {
+      const active: ScopedDecoratorEntry[] = [];
+      let vector = "";
+      for (const entry of entries) {
+        if (matchesScope(program, selection, entry.condition)) {
+          active.push(entry);
+          vector += "1";
+        } else {
+          vector += "0";
+        }
+      }
+      if (active.length < 2 || checkedVectors.has(vector)) continue;
+      checkedVectors.add(vector);
+      const { selected, ambiguous } = selectMostSpecific(
+        program,
+        active.map((entry) => ({ item: entry, condition: entry.condition })),
+      );
+      if (ambiguous && !reportedNodes.has(selected[0].node)) {
+        reportedNodes.add(selected[0].node);
+        const diagnostic = createDiagnostic({
+          code: "ambiguous-scoped-value",
+          format: { decorator: `@${selected[0].decoratorFqn}` },
+          target: selected[0].node,
+        });
+        program.reportDiagnostic({
+          ...diagnostic,
+          message: `${diagnostic.message} (in scope view: ${viewName(selection)})`,
+        });
+      }
+    }
+  }
 }
 
 interface Hierarchy {
@@ -273,13 +321,12 @@ function buildHierarchy(
   };
 
   const members = new Set<EnumMember>();
-  const parents = new Set<EnumMember>();
   for (const [child, childParents] of program.stateMap(scopeParentKey) as Map<
     EnumMember,
     EnumMember[]
   >) {
     members.add(child);
-    childParents.forEach((parent) => parents.add(parent));
+    childParents.forEach((parent) => members.add(parent));
   }
   for (const { condition } of conditions) {
     for (const literal of condition.groups.flat()) members.add(literal.member);
@@ -288,9 +335,9 @@ function buildHierarchy(
     for (const sibling of axisOf(member).members.values()) members.add(sibling);
   }
 
+  // Every declared scope member — including parent scopes — is concrete and selectable by default.
   const concrete = new Map<Enum, EnumMember[]>();
   for (const member of members) {
-    if (parents.has(member)) continue;
     const axis = axisOf(member);
     concrete.set(axis, [...(concrete.get(axis) ?? []), member]);
   }
@@ -301,7 +348,7 @@ function enumerateSelections(
   program: Program,
   conditions: readonly { condition: ScopeConditionSet }[],
   hierarchy: Hierarchy,
-): EnumMember[][] {
+): { selections: EnumMember[][]; exceeded: boolean; totalCount: number } {
   const adapters = state(program).axes;
   const axes = new Set<Enum>();
   for (const { condition } of conditions) {
@@ -321,8 +368,19 @@ function enumerateSelections(
     }
   }
   for (const adapter of adapters) {
-    if (adapter.members && axes.has(adapter.enum))
+    if (adapter.members && axes.has(adapter.enum)) {
       hierarchy.concrete.set(adapter.enum, [...adapter.members]);
+    }
+  }
+
+  let totalCount = 1;
+  for (const axis of axes) {
+    if (derived.has(axis)) continue;
+    const count = (hierarchy.concrete.get(axis) ?? []).length;
+    totalCount *= count;
+    if (totalCount > maxSelections) {
+      return { selections: [], exceeded: true, totalCount };
+    }
   }
 
   let selections: EnumMember[][] = [[]];
@@ -330,20 +388,20 @@ function enumerateSelections(
     if (derived.has(axis)) continue;
     const members = hierarchy.concrete.get(axis) ?? [];
     selections = selections.flatMap((selection) => members.map((member) => [...selection, member]));
-    if (selections.length > maxSelections) {
-      selections = selections.slice(0, maxSelections);
-      break;
-    }
   }
-  return selections.map((selection) => {
-    const result = [...selection];
-    for (const member of selection) {
-      for (const implied of implies(member)) {
-        if (!result.some((x) => x.enum === implied.enum)) result.push(implied);
+  return {
+    exceeded: false,
+    totalCount,
+    selections: selections.map((selection) => {
+      const result = [...selection];
+      for (const member of selection) {
+        for (const implied of implies(member)) {
+          if (!result.some((x) => x.enum === implied.enum)) result.push(implied);
+        }
       }
-    }
-    return result;
-  });
+      return result;
+    }),
+  };
 }
 
 function getVisibilityClasses(program: Program): Set<Enum> {
@@ -358,94 +416,32 @@ function getVisibilityClasses(program: Program): Set<Enum> {
   return classes;
 }
 
-/**
- * Report references to declarations absent from a view, only when the referencing site itself
- * exists in that view according to the registered axes (e.g. it is not removed by versioning).
- * The default view selects no member; its sites must exist in every member of each axis.
- */
-function reportAbsentReferences(
-  viewProgram: Program,
-  references: readonly AbsentScopeReference[],
-  report: (diagnostic: Diagnostic, view?: string) => void,
-  group: readonly (readonly EnumMember[])[],
-  defaultName: string | undefined,
-): void {
-  const adapters = state(viewProgram).axes.filter((adapter) => adapter.isPresent);
-  const resolve = (member: EnumMember) => {
-    const [type] = viewProgram.resolveTypeReference(getTypeName(member));
-    return type?.kind === "EnumMember" ? type : undefined;
-  };
-  for (const reference of references) {
-    const site = getSiteType(viewProgram, reference.node);
-    let view = defaultName;
-    if (site && defaultName) {
-      const present = adapters.every((adapter) =>
-        [...adapter.enum.members.values()].every((member) => adapter.isPresent!(member, site)),
-      );
-      if (!present) continue;
-    } else if (site) {
-      const selection = group.find((selection) =>
-        adapters.every((adapter) => {
-          const member = selection.map(resolve).find((x) => x?.enum === adapter.enum);
-          return member === undefined || adapter.isPresent!(member, site);
-        }),
-      );
-      if (!selection) continue;
-      view = viewName(selection);
-    } else {
-      view ??= viewName(group[0]);
-    }
-    report(
-      createDiagnostic({
-        code: "incompatible-scoped-reference",
-        format: { target: reference.target.name, view: view! },
-        target: reference.node,
-      }),
-    );
-  }
-}
-
-function getSiteType(program: Program, node: Node): Type | undefined {
-  for (let current: Node | undefined = node; current; current = current.parent) {
-    switch (current.kind) {
-      case SyntaxKind.ModelProperty:
-      case SyntaxKind.OperationStatement:
-      case SyntaxKind.ModelStatement:
-      case SyntaxKind.ScalarStatement:
-      case SyntaxKind.UnionVariant:
-      case SyntaxKind.UnionStatement:
-      case SyntaxKind.InterfaceStatement:
-      case SyntaxKind.EnumMember:
-        return program.checker.getTypeForNode(current);
-    }
-  }
-  return undefined;
-}
-
-function createView(program: Program, selection: readonly EnumMember[]): ScopeView {
+function createView(baseProgram: Program, selection: readonly EnumMember[]): ScopeView {
+  const viewProgram = createProgramView(baseProgram, selection);
   let namespace: Namespace | undefined;
   return {
     name: viewName(selection),
     selections: selection,
-    program,
+    program: viewProgram,
     getGlobalNamespaceType() {
       if (namespace) return namespace;
       const mutators: MutatorWithNamespace[] = [];
-      for (const adapter of state(program).axes) {
+      for (const adapter of state(baseProgram).axes) {
         if (!adapter.project) continue;
-        const adapterEnum = getTypeName(adapter.enum);
-        const selected = selection.find((member) => getTypeName(member.enum) === adapterEnum);
-        const [member] = selected ? program.resolveTypeReference(getTypeName(selected)) : [];
-        if (member?.kind !== "EnumMember" || member.enum !== adapter.enum) continue;
-        mutators.push(adapter.project(member));
+        const selected = selection.find((member) => member.enum === adapter.enum);
+        if (!selected) continue;
+        mutators.push(adapter.project(selected));
       }
-      // Projections run in one pass: versioning state is keyed by source types, so a second
+      // Projections run in one pass: versioning state is keyed by canonical types, so a second
       // pass over already-projected clones would not recognize them.
       namespace =
         mutators.length === 0
-          ? program.getGlobalNamespaceType()
-          : (mutateSubgraphWithNamespace(program, mutators, program.getGlobalNamespaceType())
-              .type as Namespace);
+          ? baseProgram.getGlobalNamespaceType()
+          : (mutateSubgraphWithNamespace(
+              baseProgram,
+              mutators,
+              baseProgram.getGlobalNamespaceType(),
+            ).type as Namespace);
       return namespace;
     },
   };

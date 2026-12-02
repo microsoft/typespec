@@ -40,14 +40,17 @@ export function registerVersioningScopeAxes(
 ): void {
   const versioned = namespaces.filter((namespace) => getVersion(program, namespace));
   const dependencies = new Set<Namespace>();
+  const pinnedDependencies = new Set<Namespace>();
   for (const namespace of namespaces) {
     for (const resolution of resolveVersions(program, namespace)) {
       for (const [dependency, version] of resolution.versions) {
         if (dependency === namespace) continue;
         dependencies.add(dependency);
         if (!resolution.rootVersion) {
+          pinnedDependencies.add(dependency);
           registerScopeViewAxis(program, {
             enum: version.enumMember.enum,
+            ordered: true,
             members: [version.enumMember],
           });
         }
@@ -55,7 +58,18 @@ export function registerVersioningScopeAxes(
     }
   }
   for (const namespace of versioned) {
-    if (!dependencies.has(namespace)) registerRootAxis(program, namespace);
+    if (!dependencies.has(namespace)) {
+      registerRootAxis(program, namespace);
+    } else if (!pinnedDependencies.has(namespace)) {
+      const versionMap = getVersion(program, namespace);
+      const first = versionMap?.getVersions()[0];
+      if (first) {
+        registerScopeViewAxis(program, {
+          enum: first.enumMember.enum,
+          ordered: true,
+        });
+      }
+    }
   }
 }
 
@@ -71,6 +85,13 @@ function registerRootAxis(program: Program, namespace: Namespace): void {
   const momentOf = (member: EnumMember) => timeline.get(byMember.get(member)!.rootVersion!);
   const namespaces = new Set(resolutions.flatMap((resolution) => [...resolution.versions.keys()]));
   const includes = (type: Type) => {
+    if (type.kind === "Namespace") {
+      for (const ns of namespaces) {
+        for (let cur: Namespace | undefined = ns; cur; cur = cur.namespace) {
+          if (cur === type) return true;
+        }
+      }
+    }
     let owner = getVersions(program, type)[0];
     while (owner) {
       if (namespaces.has(owner)) return true;
@@ -80,14 +101,10 @@ function registerRootAxis(program: Program, namespace: Namespace): void {
   };
   registerScopeViewAxis(program, {
     enum: resolutions[0].rootVersion!.enumMember.enum,
+    ordered: true,
     implied(member) {
       const resolution = byMember.get(member);
       return resolution ? [...resolution.versions.values()].map((x) => x.enumMember) : [];
-    },
-    isPresent(member, type) {
-      return (
-        !byMember.has(member) || !includes(type) || helper.existsAtVersion(type, momentOf(member))
-      );
     },
     project(member) {
       const mutator = createVersionMutator(helper, momentOf(member));

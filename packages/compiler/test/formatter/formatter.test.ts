@@ -5,14 +5,14 @@ import * as plugin from "../../src/formatter/index.js";
 
 type TestParser = "typespec" | "markdown";
 
-it("preserves structural conditions and conjunctions while formatting", async () => {
+it("preserves decorator conjunctions and augment when clauses while formatting", async () => {
   await assertFormat({
-    code: `model Item when Clients.csharp { value:string when Lifecycle.Read & Clients.csharp; }
-op get():Item when Clients.csharp;`,
-    expected: `model Item when Clients.csharp {
-  value: string when Lifecycle.Read & Clients.csharp;
-}
-op get(): Item when Clients.csharp;`,
+    code: `@doc("Cs")   when   Clients.csharp   &   since(Versions.v2)
+model Item {}
+@@doc(Item,"Py")   when   Clients.python;`,
+    expected: `@doc("Cs") when Clients.csharp & since(Versions.v2)
+model Item {}
+@@doc(Item, "Py") when Clients.python;`,
   });
 });
 async function format(code: string, parser: TestParser = "typespec"): Promise<string> {

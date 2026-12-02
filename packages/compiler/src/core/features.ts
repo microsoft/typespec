@@ -21,7 +21,7 @@ export const compilerFeatures = {
   },
   "scoped-decorators": {
     description:
-      "Allows `when` clauses that make declarations, members and decorators conditional on declared scopes (enum members). Each distinct scope view is checked independently.",
+      "Allows `when` clauses on scopable metadata decorators and augmentations, resolved per scope view without mutating the canonical type graph.",
   },
   "type-info-provider": {
     description:

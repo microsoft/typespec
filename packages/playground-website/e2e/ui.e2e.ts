@@ -21,7 +21,7 @@ test.describe("playground UI tests", () => {
     await expect(page.getByText(`title: Widget Service`)).toBeVisible();
   });
 
-  test("explores scoped shapes with adapters, direct facets and declarations only", async ({
+  test("explores scoped metadata, concrete parent hierarchy and versioning composition", async ({
     page,
   }) => {
     const shape = page.getByLabel("Selected type shape", { exact: true });
@@ -32,60 +32,24 @@ test.describe("playground UI tests", () => {
 
     await open("Conditional scopes: versioning composition");
     await page.getByLabel("Scope: Example.Versions").selectOption("v1");
-    await page.getByLabel("Scope: Example.Clients").selectOption("provisioning");
-    await expect(shape).toContainText("oldValue: int32;");
-    await expect(shape).toContainText("preferences: string;");
-    await expect(shape).not.toContainText("settings:");
+    await page.getByLabel("Scope: Example.Clients").selectOption("csharp");
+    await expect(shape).toContainText("CsharpWidget /* wire: Widget */");
+    await expect(shape).toContainText("CurrentValue /* wire: oldValue */: int32;");
     await page.getByLabel("Scope: Example.Versions").selectOption("v2");
-    await expect(shape).toContainText("value?: string;");
-    await expect(shape).toContainText("settings: Example.DotnetSettings;");
+    await page.getByLabel("Scope: Example.Clients").selectOption("provisioning");
+    await expect(shape).toContainText("ProvisioningWidget /* wire: Widget */");
+    await expect(shape).toContainText("CurrentValue /* wire: value */?: string;");
     await page.getByLabel("Scope: Example.Clients").selectOption("python");
-    await expect(shape).not.toContainText("settings:");
-
-    await open("Conditional scopes: direct shape facets");
-    await page.getByLabel("Scope: DirectFacets.Versions").selectOption("v1");
-    await expect(shape).toContainText("amount: int32;");
-    await page
-      .getByRole("tablist", { name: "Scope explorer views" })
-      .getByRole("tab", { name: "Type graph", exact: true })
-      .click();
-    await expect(page.getByRole("treeitem", { name: "M Widget", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await page.getByRole("tab", { name: "Shape comparison", exact: true }).click();
-    await page.getByLabel("Scope: DirectFacets.Versions").selectOption("v2");
-    await page.getByLabel("Scope: DirectFacets.Views").selectOption("write");
+    await expect(shape).toContainText("model Widget");
     await expect(shape).toContainText("value?: string;");
-    await page
-      .getByRole("tablist", { name: "Scope explorer views" })
-      .getByRole("tab", { name: "Type graph", exact: true })
-      .click();
-    await expect(page.getByText("ModelProperty value", { exact: true })).toBeVisible();
-
-    await open("Conditional scopes: declarations only");
-    await page.getByLabel("Scope: DirectSyntax.Versions").selectOption("v1");
-    await page.getByLabel("Scope: DirectSyntax.Operations").selectOption("read");
-    await expect(shape).toContainText("value: int32;");
-    await page.getByLabel("Scope: DirectSyntax.Versions").selectOption("v2");
-    await page.getByLabel("Scope: DirectSyntax.Operations").selectOption("create");
-    await expect(shape).toContainText("value: string;");
-    await expect(shape).toContainText("secret: string;");
-    await expect(shape).not.toContainText("id:");
-    await page.getByLabel("Declaration", { exact: true }).selectOption("DirectSyntax.ServerState");
-    await expect(shape).toContainText("not present");
-    await page.getByLabel("Scope: DirectSyntax.Operations").selectOption("read");
-    await expect(shape).toContainText("generation: int32;");
-    await page.getByLabel("Graph view", { exact: true }).selectOption("base");
-    await page.getByLabel("Declaration", { exact: true }).selectOption("DirectSyntax.Value");
-    await expect(shape).not.toContainText("legacy:");
-    await expect(shape).not.toContainText("current:");
 
     await open("Conditional scopes: hierarchy");
-    await page.getByRole("tab", { name: "Readonly metadata", exact: true }).click();
+    await page.getByRole("tab", { name: "Scoped metadata", exact: true }).click();
     const metadata = page.getByLabel("Resolved readonly metadata");
     await page.getByLabel("Graph view", { exact: true }).selectOption("base");
     expect(JSON.parse(await metadata.innerText())["Widget @clientName"]).toBeUndefined();
+    await page.getByLabel("Scope: AzureScopes").selectOption("csharp");
+    await expect(metadata).toContainText("CsharpWidget");
     await page.getByLabel("Scope: AzureScopes").selectOption("provisioning");
     await expect(metadata).toContainText("ProvisioningWidget");
   });
@@ -105,8 +69,9 @@ test.describe("playground UI tests", () => {
     const params = storage.resolveSearchParams({
       content: `
         enum Clients { csharp, python }
-        model Private when Clients.csharp { value: string; }
-        model Widget { details: Private when Clients.csharp; }
+        enum Stages { preview, stable }
+        @Scopes.name("CsharpWidget") when Clients.csharp
+        model Widget { id: string; }
       `,
       tspconfig: "kind: project\nfeatures:\n  - scoped-decorators\nemit: []\n",
       selectedViewer: "scope-views",
@@ -114,16 +79,18 @@ test.describe("playground UI tests", () => {
     await page.goto(`${host}/?${params}`);
     const clients = page.getByLabel("Scope: Clients");
     await clients.selectOption("csharp");
-    await expect(page.getByLabel("Selected type shape", { exact: true })).toContainText("details:");
+    await expect(page.getByLabel("Selected type shape", { exact: true })).toContainText(
+      "CsharpWidget",
+    );
     await page.locator(".monaco-editor").first().click();
     await page.keyboard.press(`${ctrlOrCmd}+End`);
     await page.keyboard.press("Enter");
-    await page.keyboard.insertText("model Invalid { details: Private; }");
+    await page.keyboard.insertText(
+      `@doc("a") when Clients.csharp @doc("b") when Stages.preview model Bad {}`,
+    );
     const errors = page.getByRole("button", { name: /1 error/ });
     await errors.click();
-    await expect(
-      page.getByText(/'Private' is not present in scope view 'default'/).first(),
-    ).toBeVisible();
+    await expect(page.getByText(/Ambiguous '@TypeSpec\.doc' application/).first()).toBeVisible();
     await expect(clients).toHaveValue("csharp");
     await expect(page.getByLabel("Declaration", { exact: true })).toHaveValue("Widget");
   });

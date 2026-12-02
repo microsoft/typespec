@@ -4,14 +4,14 @@ packages:
   - "@typespec/compiler"
 ---
 
-Add an experimental proof of concept for conditional scopes behind the `scoped-decorators` feature flag. A `when` clause makes declarations, members and decorator applications conditional on enum members, which can form a hierarchy through `@Scopes.parent`. The default view has every condition false, and each distinct scope view is compiled and checked on its own.
+Add an experimental proof of concept for check-once conditional scopes behind the `scoped-decorators` feature flag. A `when` clause scopes metadata decorators (`auto dec` and opted-in `extern dec` such as `@doc`, `@summary`, `@tag`, and `@Scopes.name`) without mutating the canonical type graph or wire names. Scopes support concrete parent hierarchies via `@Scopes.parent`, override versus accumulate merge semantics, read-only `since`/`before` version predicates, fail-closed validation, and lightweight `ProgramView` access via `createProgramView` and `getName`.
 
 ```tsp
 enum Clients { csharp, @Scopes.parent(Clients.csharp) provisioning, python }
-auto dec clientName(target: unknown, name: valueof string);
-@clientName("CsharpWidget") when Clients.csharp
+@Scopes.name("CsharpWidget") when Clients.csharp
+@Scopes.name("ProvisioningWidget") when Clients.provisioning
 model Widget {
-  @Scopes.type(int32) when Clients.python
-  id: string;
+  @Scopes.name("UserId") when Clients.csharp
+  user_id: string;
 }
 ```

@@ -675,7 +675,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
     const id = parseIdentifier();
     const { items: templateParameters, range: templateParametersRange } =
       parseTemplateParameterList();
-    const when = parseOptionalWhenClause();
 
     let extendList: ListDetail<TypeReferenceNode> = createEmptyList<TypeReferenceNode>();
     if (token() === Token.ExtendsKeyword) {
@@ -694,7 +693,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
 
     return {
       kind: SyntaxKind.InterfaceStatement,
-      when,
       id,
       templateParameters,
       templateParametersRange,
@@ -734,7 +732,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
     const id = parseIdentifier();
     const { items: templateParameters, range: templateParametersRange } =
       parseTemplateParameterList();
-    const when = parseOptionalWhenClause();
 
     expectTokenIsOneOf(Token.OpenBrace, Token.ExtendsKeyword);
 
@@ -743,7 +740,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
 
     return {
       kind: SyntaxKind.UnionStatement,
-      when,
       id,
       templateParameters,
       templateParametersRange,
@@ -841,11 +837,9 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
       }
 
       const value = parseExpression();
-      const when = parseOptionalWhenClause();
 
       return {
         kind: SyntaxKind.UnionVariant,
-        when,
         id,
         value,
         decorators,
@@ -855,7 +849,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
 
     return {
       kind: SyntaxKind.UnionVariant,
-      when: parseOptionalWhenClause(),
       id: undefined,
       value: idOrExpr,
       decorators,
@@ -934,7 +927,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
       };
     }
 
-    const when = parseOptionalWhenClause();
     // The interface parser handles semicolon parsing between statements
     if (!inInterface) {
       parseExpected(Token.Semicolon);
@@ -942,7 +934,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
 
     return {
       kind: SyntaxKind.OperationStatement,
-      when,
       id,
       templateParameters,
       templateParametersRange,
@@ -978,13 +969,11 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
     const id = parseIdentifier();
     const { items: templateParameters, range: templateParametersRange } =
       parseTemplateParameterList();
-    const when = parseOptionalWhenClause();
 
     const { extends: optionalExtends, is: optionalIs, properties, bodyRange } = parseModelBody();
 
     return {
       kind: SyntaxKind.ModelStatement,
-      when,
       id,
       extends: optionalExtends,
       is: optionalIs,
@@ -1181,10 +1170,8 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
 
     const hasDefault = parseOptional(Token.Equals);
     const defaultValue = hasDefault ? parseExpression() : undefined;
-    const when = parseOptionalWhenClause();
     return {
       kind: SyntaxKind.ModelProperty,
-      when,
       id,
       decorators,
       value,
@@ -1244,14 +1231,12 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
     const id = parseIdentifier();
     const { items: templateParameters, range: templateParametersRange } =
       parseTemplateParameterList();
-    const when = parseOptionalWhenClause();
 
     const optionalExtends = parseOptionalScalarExtends();
     const { items: members, range: bodyRange } = parseScalarMembers();
 
     return {
       kind: SyntaxKind.ScalarStatement,
-      when,
       id,
       templateParameters,
       templateParametersRange,
@@ -1337,11 +1322,9 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
   ): EnumStatementNode {
     parseExpected(Token.EnumKeyword);
     const id = parseIdentifier();
-    const when = parseOptionalWhenClause();
     const { items: members } = parseList(ListKind.EnumMembers, parseEnumMemberOrSpread);
     return {
       kind: SyntaxKind.EnumStatement,
-      when,
       id,
       decorators,
       modifiers,
@@ -1417,7 +1400,6 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
 
     return {
       kind: SyntaxKind.EnumMember,
-      when: parseOptionalWhenClause(),
       id,
       value,
       decorators,

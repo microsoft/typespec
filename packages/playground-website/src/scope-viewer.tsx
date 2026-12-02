@@ -2,6 +2,10 @@ import { Tab, TabList } from "@fluentui/react-components";
 import { BranchRegular } from "@fluentui/react-icons";
 import {
   getAutoDecoratorValue,
+  getDoc,
+  getName,
+  getSummary,
+  getTags,
   getTypeName,
   type Namespace,
   type Program,
@@ -38,15 +42,7 @@ function ScopeViewer({
     () => (view ? getScopeDeclarations(view.program, view.getGlobalNamespaceType()) : undefined),
     [view],
   );
-  const allDeclarations = useMemo(
-    () => [...new Set(views.map((v) => v.program))].map((p) => getScopeDeclarations(p)),
-    [views],
-  );
-  const names = getScopeDeclarationNames(
-    baseDeclarations,
-    viewDeclarations ?? [],
-    ...allDeclarations,
-  );
+  const names = getScopeDeclarationNames(baseDeclarations, viewDeclarations ?? []);
   const declarationName =
     names.find((name) => name === viewerState.scopeType) ??
     names.find((name) => name === "Widget" || name.endsWith(".Widget")) ??
@@ -56,21 +52,21 @@ function ScopeViewer({
   const projected = view
     ? findScopeDeclaration(viewDeclarations ?? [], declarationName)
     : declaration;
-  const changes = getScopeMemberChanges(declaration, projected);
+  const visibleProgram = view?.program ?? program;
+  const changes = getScopeMemberChanges(declaration, projected, program, visibleProgram);
   const tab = viewerState.scopeTab ?? "shape";
   const graphContext = `${view?.name ?? "base"}:${declarationName ?? ""}`;
   const graphPath =
     viewerState.scopeGraphContext === graphContext
       ? viewerState.scopeGraphPath
       : getScopeGraphPath(projected);
-  const visibleProgram = view?.program ?? program;
   const metadata = useMemo(
     () =>
       collectMetadata(
-        view?.program ?? program,
+        visibleProgram,
         view?.getGlobalNamespaceType() ?? program.getGlobalNamespaceType(),
       ),
-    [program, view],
+    [program, view, visibleProgram],
   );
   const update = (state: Record<string, string>) =>
     onViewerStateChange?.({ ...viewerState, ...state });
@@ -98,8 +94,8 @@ function ScopeViewer({
       <div className={style.controls}>
         <h2>Scope explorer</h2>
         <p className={style.hint}>
-          {views.length} concrete views checked during compilation. Selecting a scope only reads an
-          already checked graph.
+          {views.length} concrete scope views validated in a single compile pass without mutating
+          the canonical type graph.
         </p>
         <div className={style.axes}>
           <label>
@@ -136,7 +132,7 @@ function ScopeViewer({
         </div>
         <p className={style.hint}>
           {view?.name ??
-            "Default view: every `when` condition is false, so conditioned declarations, members and metadata are absent."}
+            "Default view: canonical contract graph with no conditioned metadata applied."}
         </p>
         <div role="status">{viewerState.scopeNotice}</div>
         <label className={style.declaration}>
@@ -151,9 +147,7 @@ function ScopeViewer({
                 {name}
                 {view && !findScopeDeclaration(viewDeclarations ?? [], name)
                   ? " (not present)"
-                  : !findScopeDeclaration(baseDeclarations, name)
-                    ? " (scoped only)"
-                    : ""}
+                  : ""}
               </option>
             ))}
           </select>
@@ -165,23 +159,25 @@ function ScopeViewer({
         >
           <Tab value="shape">Shape comparison</Tab>
           <Tab value="graph">Type graph</Tab>
-          <Tab value="metadata">Readonly metadata</Tab>
+          <Tab value="metadata">Scoped metadata</Tab>
         </TabList>
       </div>
       {tab === "shape" && (
         <div className={style.content}>
           <p className={style.hint}>
-            Shape preview, not emitted output. Inherited properties and union-valued members are
-            expanded to make changes visible.
+            Resolved emitted names (`@Scopes.name`), docs, tags, and versioning projections.
+            Canonical wire names stay unchanged.
           </p>
           <div className={style.comparison}>
             <section>
               <h3>Default</h3>
-              <pre aria-label="Base type shape">{renderScopeType(declaration)}</pre>
+              <pre aria-label="Base type shape">{renderScopeType(declaration, program)}</pre>
             </section>
             <section>
               <h3>{view ? "Selected scope" : "Default (no scope selected)"}</h3>
-              <pre aria-label="Selected type shape">{renderScopeType(projected)}</pre>
+              <pre aria-label="Selected type shape">
+                {renderScopeType(projected, visibleProgram)}
+              </pre>
             </section>
           </div>
           {changes.length > 0 && (
@@ -228,7 +224,7 @@ function ScopeViewer({
       {tab === "metadata" && (
         <div className={style.content}>
           <p className={style.hint}>
-            Readonly metadata for all present declarations. Choose the default view to verify
+            Resolved scoped metadata for the selected ProgramView. Choose the default view to verify
             conditioned values are unavailable by default.
           </p>
           <pre aria-label="Resolved readonly metadata">{JSON.stringify(metadata, null, 2)}</pre>
@@ -246,9 +242,23 @@ function collectMetadata(program: Program, root: Namespace) {
   }
   const output: Record<string, unknown> = {};
   const add = (type: Type) => {
+    const label = getTypeName(type);
+    if ("name" in type && typeof type.name === "string") {
+      const targetName = getName(program, type as Type & { name: string });
+      if (targetName !== type.name) {
+        output[`${label} @Scopes.name`] = { name: targetName, wire: type.name };
+      }
+    }
+    const doc = getDoc(program, type);
+    if (doc !== undefined) output[`${label} @doc`] = doc;
+    const summary = getSummary(program, type);
+    if (summary !== undefined) output[`${label} @summary`] = summary;
+    const tags = getTags(program, type);
+    if (tags.length > 0) output[`${label} @tag`] = tags;
     for (const decorator of decorators) {
+      if (decorator === "TypeSpec.Scopes.name") continue;
       const value = getAutoDecoratorValue(program, decorator, type);
-      if (value !== undefined) output[`${getTypeName(type)} @${decorator}`] = formatValue(value);
+      if (value !== undefined) output[`${label} @${decorator}`] = formatValue(value);
     }
   };
   const visit = (namespace: Namespace) => {

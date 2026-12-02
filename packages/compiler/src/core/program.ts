@@ -509,16 +509,7 @@ async function createProgram(
   // onValidate stage
   currentStage = "validating";
   await runValidators();
-  await validateScopeViews(program, async (scopeSelection) => {
-    // A fresh parse cache: view programs bind their own syntax trees.
-    const viewHost: CompilerHost = Object.create(host, { parseCache: { value: undefined } });
-    const view = await createProgram(viewHost, mainFile, {
-      ...options,
-      noEmit: true,
-      scopeSelection,
-    });
-    return view.program;
-  });
+  validateScopeViews(program);
 
   validateRequiredImports();
 

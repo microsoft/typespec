@@ -874,7 +874,6 @@ export function printEnumStatement(
     printModifiers(path, options, print),
     "enum",
     id,
-    printWhenClause(path, print),
     " ",
     printEnumBlock(path, options, print),
   ];
@@ -905,7 +904,7 @@ export function printEnumMember(
   const { decorators } = printDecorators(path, options, print, {
     tryInline: DecoratorsTryInline.enumMember,
   });
-  return [decorators, id, value, printWhenClause(path, print)];
+  return [decorators, id, value];
 }
 
 function printEnumSpreadMember(
@@ -934,7 +933,6 @@ export function printUnionStatement(
     "union",
     id,
     generic,
-    printWhenClause(path, print),
     heritage,
     " ",
     printUnionVariantsBlock(path, options, print),
@@ -971,7 +969,7 @@ export function printUnionVariant(
   const { decorators } = printDecorators(path, options, print, {
     tryInline: DecoratorsTryInline.unionVariant,
   });
-  return [decorators, id, path.call(print, "value"), printWhenClause(path, print)];
+  return [decorators, id, path.call(print, "value")];
 }
 
 export function printInterfaceStatement(
@@ -990,7 +988,6 @@ export function printInterfaceStatement(
     "interface ",
     id,
     generic,
-    printWhenClause(path, print),
     extendList,
     " ",
     printInterfaceMembers(path, options, print),
@@ -1313,7 +1310,6 @@ export function printModelStatement(
     "model",
     id,
     generic,
-    printWhenClause(path, print),
     heritage,
     isBase,
     body,
@@ -1464,7 +1460,6 @@ export function printModelProperty(
     node.optional ? "?: " : ": ",
     path.call(print, "value"),
     node.default ? [" = ", path.call(print, "default")] : "",
-    printWhenClause(path, print),
   ];
 }
 
@@ -1514,7 +1509,6 @@ function printScalarStatement(
     "scalar",
     id,
     template,
-    printWhenClause(path, print),
     heritage,
     members,
   ];
@@ -1619,7 +1613,6 @@ export function printOperationStatement(
     path.call(print, "id"),
     templateParams,
     path.call(print, "signature"),
-    printWhenClause(path, print),
     `;`,
   ];
 }

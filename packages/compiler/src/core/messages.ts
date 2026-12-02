@@ -340,16 +340,16 @@ const diagnostics = {
       default: paramMessage`Ambiguous '${"decorator"}' application. Add a more specific application covering this overlap.`,
     },
   },
-  "incompatible-scoped-reference": {
+  "unscopable-decorator": {
     severity: "error",
     messages: {
-      default: paramMessage`'${"target"}' is not present in scope view '${"view"}'.`,
+      default: paramMessage`Decorator '@${"decorator"}' cannot be used with a 'when' clause. Only 'auto' decorators and decorators opted in as scopable metadata support 'when'.`,
     },
   },
-  "invalid-scoped-type": {
+  "scope-validation-limit-exceeded": {
     severity: "error",
     messages: {
-      default: paramMessage`A ${"kind"} cannot be used as a scoped property type.`,
+      default: paramMessage`Scope validation exceeded the limit of ${"limit"} reachable combinations (${"count"} required). Reduce interacting scope axes.`,
     },
   },
 

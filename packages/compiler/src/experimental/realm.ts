@@ -255,6 +255,7 @@ export class Realm {
     const clone = this.typekit.type.clone(type);
     this.#types.add(clone);
     Realm.realmForType.set(clone, this);
+    Realm.sourceForType.set(clone, type);
     return clone;
   }
 
@@ -269,6 +270,28 @@ export class Realm {
    * A type may belong to multiple realms; use {@link hasType} to test membership in a specific realm.
    */
   static realmForType = singleton("Realm.realmForType", () => new WeakMap<Type, Realm>());
+
+  /**
+   * Maps a realm-owned clone back to the type it was cloned from.
+   *
+   * Lets metadata queries (including scoped views) walk back from projected clones (e.g.
+   * `@typespec/versioning` snapshots) to the canonical checked type where state was recorded.
+   */
+  static sourceForType = singleton("Realm.sourceForType", () => new WeakMap<Type, Type>());
+
+  /**
+   * Walk a type back through any realm clones to the original program-owned type.
+   * Returns `type` itself when it is not a realm clone.
+   */
+  static sourceOf(type: Type): Type {
+    let current = type;
+    let source = Realm.sourceForType.get(current);
+    while (source !== undefined) {
+      current = source;
+      source = Realm.sourceForType.get(current);
+    }
+    return current;
+  }
 }
 
 /**

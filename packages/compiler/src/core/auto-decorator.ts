@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation
 // Licensed under the MIT License.
 
+import { Realm } from "../experimental/realm.js";
 import { validateDecoratorUniqueOnNode } from "./decorator-utils.js";
 import type { Program } from "./program.js";
 import { getFullyQualifiedSymbolName } from "./type-utils.js";
@@ -17,6 +18,33 @@ export function getAutoDecoratorStateKey(decoratorFqn: string): symbol {
 }
 
 /**
+ * Build the `{ paramName: value }` record an auto decorator stores from its arguments.
+ * @internal
+ */
+export function buildAutoDecoratorData(
+  node: DecoratorDeclarationStatementNode,
+  args: unknown[],
+): Record<string, unknown> {
+  const paramNames = node.parameters.map((p) => p.id.sv);
+  const lastParamIsRest =
+    node.parameters.length > 0 && node.parameters[node.parameters.length - 1].rest;
+
+  const data: Record<string, unknown> = {};
+  if (lastParamIsRest) {
+    for (let i = 0; i < paramNames.length - 1; i++) {
+      data[paramNames[i]] = args[i];
+    }
+    // The rest parameter collects all remaining arguments into an array.
+    data[paramNames[paramNames.length - 1]] = args.slice(paramNames.length - 1);
+  } else {
+    for (let i = 0; i < paramNames.length; i++) {
+      data[paramNames[i]] = args[i];
+    }
+  }
+  return data;
+}
+
+/**
  * Build the auto-generated implementation for an `auto dec` declaration.
  *
  * The returned function stores its arguments as a uniform `{ paramName: value }`
@@ -29,9 +57,6 @@ export function createAutoDecoratorImplementation(
   node: DecoratorDeclarationStatementNode,
 ): (ctx: DecoratorContext, target: Type, ...args: unknown[]) => void {
   const fqn = getFullyQualifiedSymbolName(symbol);
-  const paramNames = node.parameters.map((p) => p.id.sv);
-  const lastParamIsRest =
-    node.parameters.length > 0 && node.parameters[node.parameters.length - 1].rest;
 
   const impl = (context: DecoratorContext, target: Type, ...args: unknown[]) => {
     // Warn (but still store, so duplicates are last-write-wins like extern
@@ -40,19 +65,7 @@ export function createAutoDecoratorImplementation(
       validateDecoratorUniqueOnNode(context, target, impl);
     }
 
-    const data: Record<string, unknown> = {};
-    if (lastParamIsRest) {
-      for (let i = 0; i < paramNames.length - 1; i++) {
-        data[paramNames[i]] = args[i];
-      }
-      // The rest parameter collects all remaining arguments into an array.
-      data[paramNames[paramNames.length - 1]] = args.slice(paramNames.length - 1);
-    } else {
-      for (let i = 0; i < paramNames.length; i++) {
-        data[paramNames[i]] = args[i];
-      }
-    }
-    setAutoDecorator(context.program, fqn, target, data);
+    setAutoDecorator(context.program, fqn, target, buildAutoDecoratorData(node, args));
   };
   // The function name drives the `@<name>` text in the duplicate-decorator
   // diagnostic; mirror the extern `$name` convention so the helper strips it.
@@ -89,7 +102,8 @@ export function setAutoDecorator(
  */
 export function hasAutoDecorator(program: Program, decoratorFqn: string, target: Type): boolean {
   const key = getAutoDecoratorStateKey(decoratorFqn);
-  return program.stateMap(key).has(target);
+  const map = program.stateMap(key);
+  return map.has(target) || map.has(Realm.sourceOf(target));
 }
 
 /**
@@ -106,7 +120,13 @@ export function getAutoDecoratorValue(
   target: Type,
 ): Record<string, unknown> | undefined {
   const key = getAutoDecoratorStateKey(decoratorFqn);
-  return program.stateMap(key).get(target) as Record<string, unknown> | undefined;
+  const map = program.stateMap(key);
+  const direct = map.get(target);
+  if (direct !== undefined) {
+    return direct as Record<string, unknown>;
+  }
+  const source = Realm.sourceOf(target);
+  return source !== target ? (map.get(source) as Record<string, unknown> | undefined) : undefined;
 }
 
 /**
