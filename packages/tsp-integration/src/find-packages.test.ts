@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join } from "pathe";
 import * as tar from "tar";
 import { expect, it } from "vitest";
 import { findPackagesFromTgzArtifactDir } from "./find-packages.js";
