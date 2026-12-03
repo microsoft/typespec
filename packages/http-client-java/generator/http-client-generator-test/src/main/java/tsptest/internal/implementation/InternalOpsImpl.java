@@ -118,6 +118,8 @@ public final class InternalOpsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The postInternal operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -154,10 +156,8 @@ public final class InternalOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> postInternalWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.postInternal(this.client.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.postInternal(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -196,10 +196,8 @@ public final class InternalOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> postInternalWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.postInternalSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.postInternalSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -223,9 +221,8 @@ public final class InternalOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getInternalWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getInternal(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getInternal(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -249,8 +246,7 @@ public final class InternalOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getInternalWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getInternalSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getInternalSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -275,8 +271,7 @@ public final class InternalOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> postProtocalInternalWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.postProtocalInternal(this.client.getEndpoint(), contentType,
+        return FluxUtil.withContext(context -> service.postProtocalInternal(this.client.getEndpoint(), APPLICATION_JSON,
             body, requestOptions, context));
     }
 
@@ -302,8 +297,7 @@ public final class InternalOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> postProtocalInternalWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.postProtocalInternalSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.postProtocalInternalSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
             Context.NONE);
     }
 }

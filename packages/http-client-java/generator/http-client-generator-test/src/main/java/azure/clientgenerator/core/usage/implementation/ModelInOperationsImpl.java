@@ -139,6 +139,8 @@ public final class ModelInOperationsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Expected body parameter:
      * ```json
@@ -166,9 +168,8 @@ public final class ModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> inputToInputOutputWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.inputToInputOutput(this.client.getEndpoint(), contentType, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.inputToInputOutput(this.client.getEndpoint(), APPLICATION_JSON,
+            body, requestOptions, context));
     }
 
     /**
@@ -198,8 +199,7 @@ public final class ModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> inputToInputOutputWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.inputToInputOutputSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.inputToInputOutputSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
             Context.NONE);
     }
 
@@ -229,9 +229,8 @@ public final class ModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> outputToInputOutputWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.outputToInputOutput(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.outputToInputOutput(this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, context));
     }
 
     /**
@@ -260,8 +259,8 @@ public final class ModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> outputToInputOutputWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.outputToInputOutputSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.outputToInputOutputSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -316,10 +315,8 @@ public final class ModelInOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> modelInReadOnlyPropertyWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.modelInReadOnlyProperty(this.client.getEndpoint(), contentType,
-            accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.modelInReadOnlyProperty(this.client.getEndpoint(),
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -373,10 +370,8 @@ public final class ModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> modelInReadOnlyPropertyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.modelInReadOnlyPropertySync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.modelInReadOnlyPropertySync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -408,9 +403,8 @@ public final class ModelInOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> orphanModelSerializableWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.orphanModelSerializable(this.client.getEndpoint(), contentType,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.orphanModelSerializable(this.client.getEndpoint(),
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -441,8 +435,7 @@ public final class ModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> orphanModelSerializableWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.orphanModelSerializableSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.orphanModelSerializableSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
             Context.NONE);
     }
 }

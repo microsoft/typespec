@@ -183,6 +183,8 @@ public final class UsageClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The input operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -205,9 +207,8 @@ public final class UsageClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> inputWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.input(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.input(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -232,8 +233,7 @@ public final class UsageClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> inputWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.inputSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.inputSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -258,8 +258,8 @@ public final class UsageClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> outputWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.output(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.output(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -283,8 +283,7 @@ public final class UsageClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> outputWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.outputSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.outputSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -320,10 +319,8 @@ public final class UsageClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> inputAndOutputWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.inputAndOutput(this.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.inputAndOutput(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -358,8 +355,7 @@ public final class UsageClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> inputAndOutputWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.inputAndOutputSync(this.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.inputAndOutputSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 }

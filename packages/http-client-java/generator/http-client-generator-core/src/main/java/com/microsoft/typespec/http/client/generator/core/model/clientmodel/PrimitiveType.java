@@ -26,6 +26,18 @@ public class PrimitiveType implements IType, ConvertToJsonTypeTrait, ConvertFrom
         .xmlElementDeserializationMethod("getBooleanElement()")
         .build();
 
+    // JSON type is STRING
+    public static final PrimitiveType BOOLEAN_AS_STRING = new Builder().name("boolean")
+        .nullableType(ClassType.BOOLEAN_AS_STRING)
+        .defaultValueExpressionConverter(String::toLowerCase)
+        .defaultValue("false")
+        .jsonToken("JsonToken.STRING")
+        .serializationMethodBase("writeString")
+        .jsonDeserializationMethod("getNullable(nonNullReader -> Boolean.parseBoolean(nonNullReader.getString()))")
+        .xmlAttributeDeserializationTemplate("%s.getNullableAttribute(%s, %s, Boolean::parseBoolean)")
+        .xmlElementDeserializationMethod("getNullableElement(Boolean::parseBoolean)")
+        .build();
+
     public static final PrimitiveType BYTE = new Builder().name("byte")
         .nullableType(ClassType.BYTE)
         .defaultValueExpressionConverter(Function.identity())
@@ -272,17 +284,10 @@ public class PrimitiveType implements IType, ConvertToJsonTypeTrait, ConvertFrom
     @Override
     public String jsonSerializationMethodCall(String jsonWriterName, String fieldName, String valueGetter,
         boolean jsonMergePatch) {
-        if (wrapSerializationWithObjectsToString) {
-            return fieldName == null
-                ? String.format("%s.%s(Objects.toString(%s, null))", jsonWriterName, serializationMethodBase,
-                    valueGetter)
-                : String.format("%s.%sField(\"%s\", Objects.toString(%s, null))", jsonWriterName,
-                    serializationMethodBase, fieldName, valueGetter);
-        }
-
+        String value = serializationValue(valueGetter);
         return fieldName == null
-            ? String.format("%s.%s(%s)", jsonWriterName, serializationMethodBase, valueGetter)
-            : String.format("%s.%sField(\"%s\", %s)", jsonWriterName, serializationMethodBase, fieldName, valueGetter);
+            ? String.format("%s.%s(%s)", jsonWriterName, serializationMethodBase, value)
+            : String.format("%s.%sField(\"%s\", %s)", jsonWriterName, serializationMethodBase, fieldName, value);
     }
 
     @Override
@@ -303,11 +308,8 @@ public class PrimitiveType implements IType, ConvertToJsonTypeTrait, ConvertFrom
     @Override
     public String xmlSerializationMethodCall(String xmlWriterName, String attributeOrElementName, String namespaceUri,
         String valueGetter, boolean isAttribute, boolean nameIsVariable, boolean namespaceIsConstant) {
-        String value
-            = wrapSerializationWithObjectsToString ? "Objects.toString(" + valueGetter + ", null)" : valueGetter;
-
         return ClassType.xmlSerializationCallHelper(xmlWriterName, serializationMethodBase, attributeOrElementName,
-            namespaceUri, value, isAttribute, nameIsVariable, namespaceIsConstant);
+            namespaceUri, serializationValue(valueGetter), isAttribute, nameIsVariable, namespaceIsConstant);
     }
 
     @Override
@@ -322,17 +324,21 @@ public class PrimitiveType implements IType, ConvertToJsonTypeTrait, ConvertFrom
 
     @Override
     public String convertToJsonType(String variableName) {
-        String expression = convertFromClientType(variableName);
-        if (wrapSerializationWithObjectsToString) {
-            return "Objects.toString(" + expression + ", null)";
-        } else {
-            return expression;
+        return serializationValue(convertFromClientType(variableName));
+    }
+
+    private String serializationValue(String expression) {
+        if (this == BOOLEAN_AS_STRING) {
+            return "Boolean.toString(" + expression + ")";
         }
+        return wrapSerializationWithObjectsToString ? "Objects.toString(" + expression + ", null)" : expression;
     }
 
     @Override
     public String convertFromJsonType(String variableName) {
-        if (this == PrimitiveType.INT_AS_STRING) {
+        if (this == PrimitiveType.BOOLEAN_AS_STRING) {
+            return "Boolean.parseBoolean(" + variableName + ")";
+        } else if (this == PrimitiveType.INT_AS_STRING) {
             return variableName + " == null ? null : Integer.parseInt(" + variableName + ")";
         } else if (this == PrimitiveType.LONG_AS_STRING) {
             return variableName + " == null ? null : Long.parseInt(" + variableName + ")";
