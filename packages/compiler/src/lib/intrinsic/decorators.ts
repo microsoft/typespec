@@ -30,7 +30,7 @@ export const docFromCommentDecorator = (
   setDocData(context.program, target, key, {
     value: text,
     source: "comment",
-    sourceTarget: context.decoratorTarget,
+    sourceTarget: context.getArgumentTarget(1),
   });
 };
 

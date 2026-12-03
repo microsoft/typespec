@@ -7005,10 +7005,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   ): DecoratorApplication {
     return {
       decorator: docFromCommentDecorator,
-      node: doc.sourceTarget,
       args: [
         { value: createLiteralType(key), jsValue: key },
-        { value: createLiteralType(doc.value), jsValue: doc.value },
+        { value: createLiteralType(doc.value), jsValue: doc.value, node: doc.sourceTarget },
       ],
     };
   }
