@@ -96,6 +96,75 @@ internal static class BoundedPostReducer
             : root.ReplaceNodes(edits.Keys, (original, rewritten) => ApplyEdit(original, rewritten, edits[original]));
     }
 
+    /// <summary>
+    /// Conservative syntax-only check for whether Roslyn's <c>Simplifier.ReduceAsync</c> could
+    /// still simplify any construct in <paramref name="root"/>. Returns <c>false</c> only when
+    /// no simplifier-relevant syntax remains, allowing fallback to be skipped safely.
+    /// </summary>
+    internal static bool NeedsRoslynSimplification(SyntaxNode root)
+    {
+        if (root.ContainsDiagnostics)
+        {
+            return true;
+        }
+
+        foreach (var node in root.DescendantNodes(descendIntoTrivia: root.HasStructuredTrivia))
+        {
+            switch (node)
+            {
+                case AliasQualifiedNameSyntax:
+                case MemberAccessExpressionSyntax:
+                case ThisExpressionSyntax:
+                case BaseExpressionSyntax:
+                case ParenthesizedExpressionSyntax:
+                case ParenthesizedPatternSyntax:
+                case CastExpressionSyntax:
+                case DefaultExpressionSyntax:
+                case QualifiedCrefSyntax:
+                case AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null }:
+                case TupleElementSyntax { Identifier.RawKind: not 0 }:
+                    return true;
+                case QualifiedNameSyntax qualified when !IsUsingOrNamespaceDeclarationName(qualified):
+                    return true;
+                case AttributeSyntax attribute when attribute.Name is not IdentifierNameSyntax attrId ||
+                    attrId.Identifier.ValueText.EndsWith("Attribute", StringComparison.Ordinal):
+                    return true;
+                case GenericNameSyntax generic when generic.Identifier.ValueText == "Nullable" ||
+                    generic.Parent is InvocationExpressionSyntax or MemberAccessExpressionSyntax:
+                    return true;
+                case IdentifierNameSyntax id when IsFrameworkTypeAliasName(id.Identifier.ValueText):
+                    return true;
+                case TypeCrefSyntax:
+                    return true;
+            }
+        }
+
+        foreach (var token in root.DescendantTokens(descendIntoTrivia: root.HasStructuredTrivia))
+        {
+            if (token.IsKind(SyntaxKind.IdentifierToken) && token.Text.StartsWith("@", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsUsingOrNamespaceDeclarationName(QualifiedNameSyntax qualified)
+    {
+        SyntaxNode? current = qualified;
+        while (current?.Parent is QualifiedNameSyntax parentQualified)
+        {
+            current = parentQualified;
+        }
+        return current?.Parent is UsingDirectiveSyntax or BaseNamespaceDeclarationSyntax;
+    }
+
+    private static bool IsFrameworkTypeAliasName(string name) => name is
+        "Boolean" or "Byte" or "SByte" or "Int16" or "UInt16" or "Int32" or "UInt32" or
+        "Int64" or "UInt64" or "Single" or "Double" or "Decimal" or "Char" or "String" or
+        "Object" or "Void" or "IntPtr" or "UIntPtr" or "Nullable";
+
     private static SyntaxNode ApplyEdit(SyntaxNode original, SyntaxNode rewritten, SyntaxNode replacement)
     {
         if (!ReferenceEquals(original, rewritten) && replacement is GenericNameSyntax)

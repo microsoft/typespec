@@ -197,12 +197,26 @@ namespace Microsoft.TypeSpec.Generator
             }
             var updatedProject = updatedSolution.GetProject(_project.Id)!;
 
+            var prepassRootById = new Dictionary<DocumentId, SyntaxNode>(prepassResults.Length);
+            foreach (var (id, root, _, _) in prepassResults)
+            {
+                if (root != null)
+                {
+                    prepassRootById[id] = root;
+                }
+            }
+
             var fallbackTasks = generatedDocs.Select(d =>
             {
                 var doc = updatedProject.GetDocument(d.Id)!;
                 if (memberRemovedRoots != null && memberRemovedRoots.TryGetValue(d.Id, out var isolatedRoot))
                 {
                     doc = doc.WithSyntaxRoot(isolatedRoot);
+                }
+                if (prepassRootById.TryGetValue(d.Id, out var postPrepassRoot) &&
+                    !BoundedPostReducer.NeedsRoslynSimplification(postPrepassRoot))
+                {
+                    return Task.FromResult(doc);
                 }
                 return Simplifier.ReduceAsync(doc);
             }).ToArray();
