@@ -1,6 +1,6 @@
 internal static global::Sample.Models.A2AToolboxTool DeserializeA2AToolboxTool(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
-    if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+    if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
     {
         return null;
     }
@@ -11,7 +11,7 @@ internal static global::Sample.Models.A2AToolboxTool DeserializeA2AToolboxTool(g
     {
         if (prop.NameEquals("toolConfig"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
@@ -20,7 +20,7 @@ internal static global::Sample.Models.A2AToolboxTool DeserializeA2AToolboxTool(g
         }
         if (prop.NameEquals("toolConfigs"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
@@ -32,17 +32,17 @@ internal static global::Sample.Models.A2AToolboxTool DeserializeA2AToolboxTool(g
             toolConfigs = dictionary;
             continue;
         }
-        if ((options.Format != "W"))
+        if (options.Format != "W")
         {
             additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
         }
     }
-    return new global::Sample.Models.A2AToolboxTool(toolConfig, (toolConfigs ?? new global::Sample.ChangeTrackingDictionary<string, global::Test.External.Models.MyEnumType>()), additionalBinaryDataProperties);
+    return new global::Sample.Models.A2AToolboxTool(toolConfig, toolConfigs ?? new global::Sample.ChangeTrackingDictionary<string, global::Test.External.Models.MyEnumType>(), additionalBinaryDataProperties);
 }
 protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
-    string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.A2AToolboxTool>)this).GetFormatFromOptions(options) : options.Format;
-    if ((format != "J"))
+    string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.A2AToolboxTool>)this).GetFormatFromOptions(options) : options.Format;
+    if (format != "J")
     {
         throw new global::System.FormatException($"The model {nameof(global::Sample.Models.A2AToolboxTool)} does not support writing '{format}' format.");
     }
@@ -59,7 +59,7 @@ protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWrite
         }
         writer.WriteEndObject();
     }
-    if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
+    if (options.Format != "W" && _additionalBinaryDataProperties != null)
     {
         foreach (var item in _additionalBinaryDataProperties)
         {
