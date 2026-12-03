@@ -4,6 +4,9 @@
 
 package azure.resourcemanager.servicegroupextension.implementation;
 
+import static azure.resourcemanager.servicegroupextension.implementation.ResourceManagerUtils.createPagedResponse;
+import static azure.resourcemanager.servicegroupextension.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.servicegroupextension.fluent.ServiceGroupExtensionResourcesClient;
 import azure.resourcemanager.servicegroupextension.fluent.models.ServiceGroupExtensionResourceInner;
 import azure.resourcemanager.servicegroupextension.implementation.models.ServiceGroupExtensionResourceListResult;
@@ -26,14 +29,12 @@ import com.azure.core.annotation.UnexpectedResponseExceptionType;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -175,6 +176,8 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             @HeaderParam("Accept") String accept, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a ServiceGroupExtensionResource.
      * 
@@ -188,11 +191,9 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ServiceGroupExtensionResourceInner>> getWithResponseAsync(String serviceGroupId,
         String serviceGroupExtensionResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
-                serviceGroupExtensionResourceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
+            serviceGroupId, serviceGroupExtensionResourceName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -212,35 +213,15 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ServiceGroupExtensionResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ServiceGroupExtensionResourceInner> getWithResponse(String serviceGroupId,
         String serviceGroupExtensionResourceName, Context context) {
-        final String accept = "application/json";
         return service.getSync(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
-            serviceGroupExtensionResourceName, accept, context);
+            serviceGroupExtensionResourceName, APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ServiceGroupExtensionResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ServiceGroupExtensionResourceInner get(String serviceGroupId, String serviceGroupExtensionResourceName) {
         return getWithResponse(serviceGroupId, serviceGroupExtensionResourceName, Context.NONE).getValue();
@@ -261,12 +242,10 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Flux<ByteBuffer>>> createOrUpdateWithResponseAsync(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(),
-                serviceGroupId, serviceGroupExtensionResourceName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
+                serviceGroupExtensionResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -284,10 +263,7 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
-            serviceGroupExtensionResourceName, contentType, accept, resource, Context.NONE);
+        return createOrUpdateWithResponse(serviceGroupId, serviceGroupExtensionResourceName, resource, Context.NONE);
     }
 
     /**
@@ -306,10 +282,8 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
-            serviceGroupExtensionResourceName, contentType, accept, resource, context);
+            serviceGroupExtensionResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
     /**
@@ -335,41 +309,15 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             ServiceGroupExtensionResourceInner.class, this.client.getContext());
     }
 
-    /**
-     * Create a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete extension resource types can be created by aliasing this
-     * type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public SyncPoller<PollResult<ServiceGroupExtensionResourceInner>, ServiceGroupExtensionResourceInner>
         beginCreateOrUpdate(String serviceGroupId, String serviceGroupExtensionResourceName,
             ServiceGroupExtensionResourceInner resource) {
-        Response<BinaryData> response
-            = createOrUpdateWithResponse(serviceGroupId, serviceGroupExtensionResourceName, resource);
-        return this.client.<ServiceGroupExtensionResourceInner, ServiceGroupExtensionResourceInner>getLroResult(
-            response, ServiceGroupExtensionResourceInner.class, ServiceGroupExtensionResourceInner.class, Context.NONE);
+        return beginCreateOrUpdate(serviceGroupId, serviceGroupExtensionResourceName, resource, Context.NONE);
     }
 
-    /**
-     * Create a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete extension resource types can be created by aliasing this
-     * type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public SyncPoller<PollResult<ServiceGroupExtensionResourceInner>, ServiceGroupExtensionResourceInner>
         beginCreateOrUpdate(String serviceGroupId, String serviceGroupExtensionResourceName,
@@ -399,40 +347,19 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             .flatMap(this.client::getLroFinalResultOrError);
     }
 
-    /**
-     * Create a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ServiceGroupExtensionResourceInner createOrUpdate(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner resource) {
-        return beginCreateOrUpdate(serviceGroupId, serviceGroupExtensionResourceName, resource).getFinalResult();
+        return createOrUpdate(serviceGroupId, serviceGroupExtensionResourceName, resource, Context.NONE);
     }
 
-    /**
-     * Create a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ServiceGroupExtensionResourceInner createOrUpdate(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner resource, Context context) {
-        return beginCreateOrUpdate(serviceGroupId, serviceGroupExtensionResourceName, resource, context)
-            .getFinalResult();
+        return this.client.getLroFinalResultOrError(
+            beginCreateOrUpdate(serviceGroupId, serviceGroupExtensionResourceName, resource, context));
     }
 
     /**
@@ -450,12 +377,10 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ServiceGroupExtensionResourceInner>> updateWithResponseAsync(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner properties) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.update(this.client.getEndpoint(), this.client.getApiVersion(),
-                serviceGroupId, serviceGroupExtensionResourceName, contentType, accept, properties, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.update(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
+                serviceGroupExtensionResourceName, APPLICATION_JSON, APPLICATION_JSON, properties, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -477,39 +402,15 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Update a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param properties The resource properties to be updated.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type
-     * along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ServiceGroupExtensionResourceInner> updateWithResponse(String serviceGroupId,
         String serviceGroupExtensionResourceName, ServiceGroupExtensionResourceInner properties, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.updateSync(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
-            serviceGroupExtensionResourceName, contentType, accept, properties, context);
+            serviceGroupExtensionResourceName, APPLICATION_JSON, APPLICATION_JSON, properties, context);
     }
 
-    /**
-     * Update a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ServiceGroupExtensionResourceInner update(String serviceGroupId, String serviceGroupExtensionResourceName,
         ServiceGroupExtensionResourceInner properties) {
@@ -530,10 +431,8 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteWithResponseAsync(String serviceGroupId,
         String serviceGroupExtensionResourceName) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                serviceGroupId, serviceGroupExtensionResourceName, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+            serviceGroupId, serviceGroupExtensionResourceName, context), () -> this.client.getContext());
     }
 
     /**
@@ -552,17 +451,7 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             .flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteWithResponse(String serviceGroupId, String serviceGroupExtensionResourceName,
         Context context) {
@@ -570,15 +459,7 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
             serviceGroupExtensionResourceName, context);
     }
 
-    /**
-     * Delete a ServiceGroupExtensionResource.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param serviceGroupExtensionResourceName The name of the ServiceGroupExtensionResource.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void delete(String serviceGroupId, String serviceGroupExtensionResourceName) {
         deleteWithResponse(serviceGroupId, serviceGroupExtensionResourceName, Context.NONE);
@@ -597,13 +478,12 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ServiceGroupExtensionResourceInner>>
         listByServiceGroupSinglePageAsync(String serviceGroupId) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.listByServiceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                serviceGroupId, accept, context))
-            .<PagedResponse<ServiceGroupExtensionResourceInner>>map(res -> new PagedResponseBase<>(res.getRequest(),
-                res.getStatusCode(), res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service
+                .listByServiceGroup(this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId,
+                    APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -626,24 +506,6 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
      * List ServiceGroupExtensionResource resources by scope.
      * 
      * @param serviceGroupId The service group name.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response of a ServiceGroupExtensionResource list operation along with {@link PagedResponse}.
-     */
-    @ServiceMethod(returns = ReturnType.SINGLE)
-    private PagedResponse<ServiceGroupExtensionResourceInner> listByServiceGroupSinglePage(String serviceGroupId) {
-        final String accept = "application/json";
-        Response<ServiceGroupExtensionResourceListResult> res = service.listByServiceGroupSync(
-            this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId, accept, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
-    }
-
-    /**
-     * List ServiceGroupExtensionResource resources by scope.
-     * 
-     * @param serviceGroupId The service group name.
      * @param context The context to associate with this operation.
      * @throws IllegalArgumentException thrown if parameters fail the validation.
      * @throws ManagementException thrown if the request is rejected by server.
@@ -653,40 +515,18 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ServiceGroupExtensionResourceInner> listByServiceGroupSinglePage(String serviceGroupId,
         Context context) {
-        final String accept = "application/json";
         Response<ServiceGroupExtensionResourceListResult> res = service.listByServiceGroupSync(
-            this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId, accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            this.client.getEndpoint(), this.client.getApiVersion(), serviceGroupId, APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 
-    /**
-     * List ServiceGroupExtensionResource resources by scope.
-     * 
-     * @param serviceGroupId The service group name.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response of a ServiceGroupExtensionResource list operation as paginated response with
-     * {@link PagedIterable}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedIterable<ServiceGroupExtensionResourceInner> listByServiceGroup(String serviceGroupId) {
-        return new PagedIterable<>(() -> listByServiceGroupSinglePage(serviceGroupId),
-            nextLink -> listByServiceGroupNextSinglePage(nextLink));
+        return listByServiceGroup(serviceGroupId, Context.NONE);
     }
 
-    /**
-     * List ServiceGroupExtensionResource resources by scope.
-     * 
-     * @param serviceGroupId The service group name.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response of a ServiceGroupExtensionResource list operation as paginated response with
-     * {@link PagedIterable}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedIterable<ServiceGroupExtensionResourceInner> listByServiceGroup(String serviceGroupId,
         Context context) {
@@ -707,13 +547,10 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ServiceGroupExtensionResourceInner>>
         listByServiceGroupNextSinglePageAsync(String nextLink) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.listByServiceGroupNext(nextLink, this.client.getEndpoint(), accept, context))
-            .<PagedResponse<ServiceGroupExtensionResourceInner>>map(res -> new PagedResponseBase<>(res.getRequest(),
-                res.getStatusCode(), res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.listByServiceGroupNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -727,11 +564,7 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ServiceGroupExtensionResourceInner> listByServiceGroupNextSinglePage(String nextLink) {
-        final String accept = "application/json";
-        Response<ServiceGroupExtensionResourceListResult> res
-            = service.listByServiceGroupNextSync(nextLink, this.client.getEndpoint(), accept, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+        return listByServiceGroupNextSinglePage(nextLink, Context.NONE);
     }
 
     /**
@@ -747,10 +580,8 @@ public final class ServiceGroupExtensionResourcesClientImpl implements ServiceGr
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ServiceGroupExtensionResourceInner> listByServiceGroupNextSinglePage(String nextLink,
         Context context) {
-        final String accept = "application/json";
         Response<ServiceGroupExtensionResourceListResult> res
-            = service.listByServiceGroupNextSync(nextLink, this.client.getEndpoint(), accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            = service.listByServiceGroupNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 }

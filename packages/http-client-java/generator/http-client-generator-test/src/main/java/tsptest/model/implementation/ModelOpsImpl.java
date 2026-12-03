@@ -137,6 +137,8 @@ public final class ModelOpsImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The put1 operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -181,10 +183,8 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> put1WithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.put1(this.client.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.put1(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -231,9 +231,8 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> put1WithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.put1Sync(this.client.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.put1Sync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -274,10 +273,8 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> put2WithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.put2(this.client.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.put2(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -318,9 +315,8 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> put2WithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.put2Sync(this.client.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.put2Sync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -347,9 +343,8 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> get3WithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.get3(this.client.getEndpoint(), accept, requestOptions, context));
+            .withContext(context -> service.get3(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -376,8 +371,7 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> get3WithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.get3Sync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.get3Sync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -420,10 +414,8 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putNestedWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putNested(this.client.getEndpoint(), contentType, accept, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.putNested(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -466,9 +458,7 @@ public final class ModelOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putNestedWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putNestedSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.putNestedSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 }

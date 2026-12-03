@@ -11,7 +11,7 @@ namespace Sample
     {
         public virtual global::System.ClientModel.Primitives.CollectionResult GetItems(int? maxPageSize = default, string token = default, string filter = default, global::System.ClientModel.Primitives.RequestOptions options = null)
         {
-            return new global::Sample.TestClientGetItemsCollectionResult(
+            return new global::Sample.TestClient.GetItemsCollectionResult(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -22,7 +22,7 @@ namespace Sample
 
         public virtual global::System.ClientModel.Primitives.AsyncCollectionResult GetItemsAsync(int? maxPageSize = default, string token = default, string filter = default, global::System.ClientModel.Primitives.RequestOptions options = null)
         {
-            return new global::Sample.TestClientGetItemsAsyncCollectionResult(
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResult(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,

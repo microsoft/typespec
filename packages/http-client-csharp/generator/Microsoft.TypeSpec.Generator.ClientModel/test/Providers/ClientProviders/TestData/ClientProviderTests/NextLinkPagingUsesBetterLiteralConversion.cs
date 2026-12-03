@@ -15,7 +15,7 @@ namespace Sample
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         public virtual global::System.ClientModel.Primitives.CollectionResult GetItems(int? maxPageSize, string token, object filter, global::System.ClientModel.Primitives.RequestOptions options)
         {
-            return new global::Sample.TestClientGetItemsCollectionResult(
+            return new global::Sample.TestClient.GetItemsCollectionResult(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -27,7 +27,7 @@ namespace Sample
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         public virtual global::System.ClientModel.Primitives.AsyncCollectionResult GetItemsAsync(int? maxPageSize, string token, object filter, global::System.ClientModel.Primitives.RequestOptions options)
         {
-            return new global::Sample.TestClientGetItemsAsyncCollectionResult(
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResult(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -40,7 +40,7 @@ namespace Sample
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         public virtual global::System.ClientModel.CollectionResult<global::Sample.Models.Item> GetItems(int? maxPageSize, string token, object filter, global::System.Threading.CancellationToken cancellationToken)
         {
-            return new global::Sample.TestClientGetItemsCollectionResultOfT(
+            return new global::Sample.TestClient.GetItemsCollectionResultOfT(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -54,7 +54,7 @@ namespace Sample
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         public virtual global::System.ClientModel.AsyncCollectionResult<global::Sample.Models.Item> GetItemsAsync(int? maxPageSize, string token, object filter, global::System.Threading.CancellationToken cancellationToken)
         {
-            return new global::Sample.TestClientGetItemsAsyncCollectionResultOfT(
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResultOfT(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -94,7 +94,7 @@ namespace Sample
 
         public virtual global::System.ClientModel.Primitives.CollectionResult GetItems(int? maxPageSize, object filter, global::System.ClientModel.Primitives.RequestOptions options)
         {
-            return new global::Sample.TestClientGetItemsCollectionResult(
+            return new global::Sample.TestClient.GetItemsCollectionResult(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -105,7 +105,7 @@ namespace Sample
 
         public virtual global::System.ClientModel.Primitives.AsyncCollectionResult GetItemsAsync(int? maxPageSize, object filter, global::System.ClientModel.Primitives.RequestOptions options)
         {
-            return new global::Sample.TestClientGetItemsAsyncCollectionResult(
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResult(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -116,7 +116,7 @@ namespace Sample
 
         public virtual global::System.ClientModel.CollectionResult<global::Sample.Models.Item> GetItems(int? maxPageSize = default, object filter = default, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            return new global::Sample.TestClientGetItemsCollectionResultOfT(
+            return new global::Sample.TestClient.GetItemsCollectionResultOfT(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,
@@ -127,7 +127,7 @@ namespace Sample
 
         public virtual global::System.ClientModel.AsyncCollectionResult<global::Sample.Models.Item> GetItemsAsync(int? maxPageSize = default, object filter = default, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            return new global::Sample.TestClientGetItemsAsyncCollectionResultOfT(
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResultOfT(
                 this,
                 _modelReaderWriterOptions,
                 maxPageSize,

@@ -4,6 +4,8 @@
 
 package payload.pageable.implementation;
 
+import static payload.pageable.implementation.ClientUtils.createPagedResponse;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;
@@ -21,7 +23,6 @@ import com.azure.core.exception.ResourceNotFoundException;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -123,6 +124,8 @@ public final class XmlPaginationsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The listWithContinuation operation.
      * <p><strong>Query Parameters</strong></p>
@@ -153,19 +156,16 @@ public final class XmlPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listWithContinuationSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/xml";
         return FluxUtil
-            .withContext(
-                context -> service.listWithContinuation(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getXmlValues(res.getValue(), reader -> {
-                    try {
-                        return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"),
-                            XML_SERIALIZER);
-                    } catch (javax.xml.stream.XMLStreamException e) {
-                        throw new IllegalStateException(e);
-                    }
-                }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextMarker"), null));
+            .withContext(context -> service.listWithContinuation(this.client.getEndpoint(), APPLICATION_XML,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getXmlValues(res.getValue(), reader -> {
+                try {
+                    return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
+                } catch (javax.xml.stream.XMLStreamException e) {
+                    throw new IllegalStateException(e);
+                }
+            }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextMarker"), null));
     }
 
     /**
@@ -257,17 +257,15 @@ public final class XmlPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listWithContinuationSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        Response<BinaryData> res
-            = service.listWithContinuationSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getXmlValues(res.getValue(), reader -> {
-                try {
-                    return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
-                } catch (javax.xml.stream.XMLStreamException e) {
-                    throw new IllegalStateException(e);
-                }
-            }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextMarker"), null);
+        Response<BinaryData> res = service.listWithContinuationSync(this.client.getEndpoint(), APPLICATION_XML,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getXmlValues(res.getValue(), reader -> {
+            try {
+                return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
+            } catch (javax.xml.stream.XMLStreamException e) {
+                throw new IllegalStateException(e);
+            }
+        }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextMarker"), null);
     }
 
     /**
@@ -353,19 +351,15 @@ public final class XmlPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listWithNextLinkSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return FluxUtil
-            .withContext(
-                context -> service.listWithNextLink(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getXmlValues(res.getValue(), reader -> {
-                    try {
-                        return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"),
-                            XML_SERIALIZER);
-                    } catch (javax.xml.stream.XMLStreamException e) {
-                        throw new IllegalStateException(e);
-                    }
-                }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null));
+        return FluxUtil.withContext(
+            context -> service.listWithNextLink(this.client.getEndpoint(), APPLICATION_XML, requestOptions, context))
+            .map(res -> createPagedResponse(res, getXmlValues(res.getValue(), reader -> {
+                try {
+                    return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
+                } catch (javax.xml.stream.XMLStreamException e) {
+                    throw new IllegalStateException(e);
+                }
+            }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null));
     }
 
     /**
@@ -419,17 +413,15 @@ public final class XmlPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listWithNextLinkSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/xml";
         Response<BinaryData> res
-            = service.listWithNextLinkSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getXmlValues(res.getValue(), reader -> {
-                try {
-                    return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
-                } catch (javax.xml.stream.XMLStreamException e) {
-                    throw new IllegalStateException(e);
-                }
-            }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null);
+            = service.listWithNextLinkSync(this.client.getEndpoint(), APPLICATION_XML, requestOptions, Context.NONE);
+        return createPagedResponse(res, getXmlValues(res.getValue(), reader -> {
+            try {
+                return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
+            } catch (javax.xml.stream.XMLStreamException e) {
+                throw new IllegalStateException(e);
+            }
+        }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null);
     }
 
     /**
@@ -486,19 +478,15 @@ public final class XmlPaginationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> listWithNextLinkNextSinglePageAsync(String nextLink,
         RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return FluxUtil
-            .withContext(context -> service.listWithNextLinkNext(nextLink, this.client.getEndpoint(), accept,
-                requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getXmlValues(res.getValue(), reader -> {
-                    try {
-                        return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"),
-                            XML_SERIALIZER);
-                    } catch (javax.xml.stream.XMLStreamException e) {
-                        throw new IllegalStateException(e);
-                    }
-                }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null));
+        return FluxUtil.withContext(context -> service.listWithNextLinkNext(nextLink, this.client.getEndpoint(),
+            APPLICATION_XML, requestOptions, context))
+            .map(res -> createPagedResponse(res, getXmlValues(res.getValue(), reader -> {
+                try {
+                    return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
+                } catch (javax.xml.stream.XMLStreamException e) {
+                    throw new IllegalStateException(e);
+                }
+            }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null));
     }
 
     /**
@@ -524,17 +512,15 @@ public final class XmlPaginationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> listWithNextLinkNextSinglePage(String nextLink, RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        Response<BinaryData> res = service.listWithNextLinkNextSync(nextLink, this.client.getEndpoint(), accept,
-            requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getXmlValues(res.getValue(), reader -> {
-                try {
-                    return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
-                } catch (javax.xml.stream.XMLStreamException e) {
-                    throw new IllegalStateException(e);
-                }
-            }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null);
+        Response<BinaryData> res = service.listWithNextLinkNextSync(nextLink, this.client.getEndpoint(),
+            APPLICATION_XML, requestOptions, Context.NONE);
+        return createPagedResponse(res, getXmlValues(res.getValue(), reader -> {
+            try {
+                return BinaryData.fromObject(payload.pageable.models.XmlPet.fromXml(reader, "Pet"), XML_SERIALIZER);
+            } catch (javax.xml.stream.XMLStreamException e) {
+                throw new IllegalStateException(e);
+            }
+        }, "Pets", "Pet"), getXmlNextLink(res.getValue(), false, null, "NextLink"), null);
     }
 
     private List<BinaryData> getValues(BinaryData binaryData, String... path) {

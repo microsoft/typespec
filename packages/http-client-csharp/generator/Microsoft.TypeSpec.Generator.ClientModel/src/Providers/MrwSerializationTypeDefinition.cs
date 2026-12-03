@@ -2656,9 +2656,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
                 else // fixed enum
                 {
-                    if (valueType.UnderlyingEnumType.Equals(typeof(int)))
+                    if (valueType.UnderlyingEnumType.Equals(typeof(int))
+                        || (valueType.IsFrameworkType && valueType.FrameworkType.IsEnum))
                     {
-                        // when the fixed enum is implemented as int, we cast to the value
+                        // when the fixed enum is implemented as int, or is an external C# enum without
+                        // generated ToSerial methods, we cast to the underlying value
                         return utf8JsonWriter.WriteNumberValue(value.CastTo(valueType.UnderlyingEnumType));
                     }
 

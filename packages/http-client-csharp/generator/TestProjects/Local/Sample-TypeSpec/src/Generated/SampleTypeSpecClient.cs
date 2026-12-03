@@ -1376,7 +1376,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithNextLink(RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithNextLinkCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithNextLinkCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary>
@@ -1392,7 +1392,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithNextLinkAsync(RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithNextLinkAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithNextLinkAsyncCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1400,7 +1400,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithNextLink(CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithNextLinkCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithNextLinkCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1408,7 +1408,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithNextLinkAsync(CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithNextLinkAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithNextLinkAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1424,7 +1424,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithStringNextLink(RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithStringNextLinkCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithStringNextLinkCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary>
@@ -1440,7 +1440,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithStringNextLinkAsync(RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithStringNextLinkAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithStringNextLinkAsyncCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1448,7 +1448,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithStringNextLink(CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithStringNextLinkCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithStringNextLinkCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1456,7 +1456,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithStringNextLinkAsync(CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithStringNextLinkAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithStringNextLinkAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1473,7 +1473,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithContinuationToken(string token, RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenCollectionResult(this, _modelReaderWriterOptions, token, options);
         }
 
         /// <summary>
@@ -1490,7 +1490,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithContinuationTokenAsync(string token, RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenAsyncCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenAsyncCollectionResult(this, _modelReaderWriterOptions, token, options);
         }
 
         /// <summary> List things with continuation token. </summary>
@@ -1499,7 +1499,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithContinuationToken(string token = default, CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with continuation token. </summary>
@@ -1508,7 +1508,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithContinuationTokenAsync(string token = default, CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenAsyncCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenAsyncCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1525,7 +1525,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithContinuationTokenHeaderResponse(string token, RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenHeaderResponseCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenHeaderResponseCollectionResult(this, _modelReaderWriterOptions, token, options);
         }
 
         /// <summary>
@@ -1542,7 +1542,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithContinuationTokenHeaderResponseAsync(string token, RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenHeaderResponseAsyncCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResult(this, _modelReaderWriterOptions, token, options);
         }
 
         /// <summary> List things with continuation token header response. </summary>
@@ -1551,7 +1551,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithContinuationTokenHeaderResponse(string token = default, CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenHeaderResponseCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenHeaderResponseCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with continuation token header response. </summary>
@@ -1560,7 +1560,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithContinuationTokenHeaderResponseAsync(string token = default, CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1576,7 +1576,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithPaging(RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithPagingCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithPagingCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary>
@@ -1592,7 +1592,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithPagingAsync(RequestOptions options)
         {
-            return new SampleTypeSpecClientGetWithPagingAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithPagingAsyncCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary> List things with paging. </summary>
@@ -1600,7 +1600,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithPaging(CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithPagingCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithPagingCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with paging. </summary>
@@ -1608,7 +1608,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithPagingAsync(CancellationToken cancellationToken = default)
         {
-            return new SampleTypeSpecClientGetWithPagingAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithPagingAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>

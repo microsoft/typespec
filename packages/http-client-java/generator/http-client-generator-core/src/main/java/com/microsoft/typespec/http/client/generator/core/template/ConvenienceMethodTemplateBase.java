@@ -230,6 +230,14 @@ abstract class ConvenienceMethodTemplateBase {
         return isResponseBase(type) ? (GenericType) type : null;
     }
 
+    protected static String getBodylessResponseCondition(ClientMethod protocolMethod) {
+        return protocolMethod.getProxyMethod()
+            .getResponseBodylessStatusCodes()
+            .stream()
+            .map(status -> "protocolMethodResponse.getStatusCode() == " + status)
+            .collect(Collectors.joining(" || "));
+    }
+
     protected static String expressionConvertFromBinaryData(IType responseBodyType, IType rawType,
         String invocationExpression, Set<String> mediaTypes, Set<GenericType> typeReferenceStaticClasses) {
         if (responseBodyType == ClassType.BINARY_DATA) {
@@ -243,6 +251,9 @@ abstract class ConvenienceMethodTemplateBase {
                     return invocationExpression + ".toBytes()";
                 }
                 String basicText = invocationExpression + ".toString()";
+                if (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType)) {
+                    return "Boolean.parseBoolean(" + basicText + ")";
+                }
                 if (!rawType.isNullable()) {
                     return wrapPrimitiveMimeTypeText(basicText, (PrimitiveType) rawType);
                 }
@@ -252,6 +263,11 @@ abstract class ConvenienceMethodTemplateBase {
                 return invocationExpression;
 
             default:
+                if (mimeType == SupportedMimeType.JSON
+                    && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType))) {
+                    return "java.util.Optional.ofNullable(" + invocationExpression
+                        + ".toObject(String.class)).map(Boolean::parseBoolean).orElse(null)";
+                }
                 if (responseBodyType instanceof EnumType) {
                     IType elementType = ((EnumType) responseBodyType).getElementType();
                     return String.format("%1$s.from%2$s(%3$s.toObject(%2$s.class%4$s))", responseBodyType, elementType,
@@ -273,6 +289,10 @@ abstract class ConvenienceMethodTemplateBase {
                         invocationExpression, serializerArgument);
                 }
         }
+    }
+
+    static boolean isStringEncodedBoolean(IType type) {
+        return type != null && type.asNullable() == ClassType.BOOLEAN_AS_STRING;
     }
 
     /**
@@ -891,6 +911,10 @@ abstract class ConvenienceMethodTemplateBase {
         SupportedMimeType mimeType = SupportedMimeType.getResponseKnownMimeType(List.of(mediaType));
         switch (mimeType) {
             case TEXT:
+                if (isStringEncodedBoolean(type)) {
+                    String converted = "BinaryData.fromString(String.valueOf(" + name + "))";
+                    return type.isNullable() ? name + " == null ? null : " + converted : converted;
+                }
                 return "BinaryData.fromString(" + name + ")";
 
             case BINARY:
@@ -902,7 +926,12 @@ abstract class ConvenienceMethodTemplateBase {
                 if (type == ClassType.BINARY_DATA) {
                     return name;
                 } else {
-                    if (type == ClassType.BASE_64_URL) {
+                    if (mimeType == SupportedMimeType.JSON && isStringEncodedBoolean(type)) {
+                        return type.isNullable()
+                            ? name + " == null ? BinaryData.fromString(\"null\") : BinaryData.fromObject(" + name
+                                + ".toString())"
+                            : "BinaryData.fromObject(String.valueOf(" + name + "))";
+                    } else if (type == ClassType.BASE_64_URL) {
                         return "BinaryData.fromObject(" + ClassType.BASE_64_URL.getName() + ".encode(" + name + ")"
                             + serializerArgument + ")";
                     } else if (type instanceof EnumType) {

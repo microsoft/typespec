@@ -6,6 +6,7 @@ package com.microsoft.typespec.http.client.generator.mgmt.template;
 import com.microsoft.typespec.http.client.generator.core.extension.plugin.JavaSettings;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClassType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethod;
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethodParameter;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.GenericType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PrimitiveType;
@@ -13,8 +14,11 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Proxy
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaBlock;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaType;
 import com.microsoft.typespec.http.client.generator.core.template.ClientMethodTemplate;
+import com.microsoft.typespec.http.client.generator.core.template.ClientUtilitiesTemplate;
 import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import com.microsoft.typespec.http.client.generator.core.util.MethodNamer;
+import io.clientcore.core.annotations.ReturnType;
+import java.util.stream.Collectors;
 
 public class FluentClientMethodTemplate extends ClientMethodTemplate {
 
@@ -22,6 +26,54 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
 
     public static FluentClientMethodTemplate getInstance() {
         return INSTANCE;
+    }
+
+    @Override
+    protected boolean generateContextOverload(ClientMethod clientMethod, JavaType typeBlock, JavaSettings settings) {
+        if (!settings.isSyncStackEnabled()
+            || !clientMethod.hasWithContextOverload()
+            || contextInParameters(clientMethod)) {
+            return false;
+        }
+
+        final ReturnType returnType;
+        switch (clientMethod.getType()) {
+            case PagingSync:
+                returnType = ReturnType.COLLECTION;
+                break;
+
+            case PagingSyncSinglePage:
+            case SimpleSyncRestResponse:
+            case LongRunningSync:
+                returnType = ReturnType.SINGLE;
+                break;
+
+            case LongRunningBeginSync:
+                returnType = ReturnType.LONG_RUNNING_OPERATION;
+                break;
+
+            default:
+                return false;
+        }
+
+        typeBlock.annotation("ServiceMethod(returns = ReturnType." + returnType + ")");
+        writeMethod(typeBlock, clientMethod.getMethodVisibility(), clientMethod.getDeclaration(), function -> {
+            addOptionalVariables(function, clientMethod);
+            String arguments = clientMethod.getMethodParameters()
+                .stream()
+                .filter(parameter -> !clientMethod.isPageStreamingType()
+                    || !clientMethod.getMethodPageDetails().shouldHideParameter(parameter))
+                .map(ClientMethodParameter::getName)
+                .collect(Collectors.joining(", "));
+            arguments = arguments.isEmpty() ? "Context.NONE" : arguments + ", Context.NONE";
+            String call = clientMethod.getName() + "(" + arguments + ")";
+            if (clientMethod.getReturnValue().getType() == PrimitiveType.VOID) {
+                function.line(call + ";");
+            } else {
+                function.methodReturn(call);
+            }
+        });
+        return true;
     }
 
     @Override
@@ -48,19 +100,20 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                 }
                 if (addContextParameter) {
                     if (!isLroPagination) {
-                        function.line(String.format("return FluxUtil.withContext(context -> %s)", serviceMethodCall));
+                        function.line("return %s(context -> %s", ClientUtilitiesTemplate.reference(function,
+                            ClientUtilitiesTemplate.UtilityMethod.WITH_CONTEXT), serviceMethodCall);
                     } else {
-                        function.line("return FluxUtil.withContext(context -> {");
+                        function.line("return %s(context -> {", ClientUtilitiesTemplate.reference(function,
+                            ClientUtilitiesTemplate.UtilityMethod.WITH_CONTEXT));
                         function.indent(() -> {
                             function.line(String.format("%s mono = %s.cache();",
                                 clientMethod.getProxyMethod().getReturnType().toString(), serviceMethodCall));
 
                             IType classType = clientMethod.getMethodPageDetails().getLroIntermediateType();
                             function.line(String.format(
-                                "return Mono.zip(mono, %1$s.<%2$s, %2$s>getLroResult(mono, %1$s.getHttpPipeline(), %2$s.class, %2$s.class, %3$s).last().flatMap(%1$s::getLroFinalResultOrError));",
+                                "return Mono.zip(mono, %1$s.<%2$s, %2$s>getLroResult(mono, %1$s.getHttpPipeline(), %2$s.class, %2$s.class, %3$s).last().flatMap(%1$s::getLroFinalResultOrError))",
                                 clientMethod.getClientReference(), classType, contextParam));
                         });
-                        function.line("})");
                     }
                 } else {
                     if (!isLroPagination) {
@@ -76,17 +129,11 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                     }
                 }
                 function.indent(() -> {
-                    if (addContextParameter) {
-                        function.line(String.format(".<%s>map(res -> new PagedResponseBase<>(",
-                            returnTypeWithoutMono(clientMethod.getReturnValue().getType())));
-                    } else {
-                        function.line(".map(res -> new PagedResponseBase<>(");
-                    }
+                    function.line(".map(res -> %s(", ClientUtilitiesTemplate.reference(function,
+                        ClientUtilitiesTemplate.UtilityMethod.CREATE_PAGED_RESPONSE));
                     function.indent(() -> {
                         if (!isLroPagination) {
-                            function.line("res.getRequest(),");
-                            function.line("res.getStatusCode(),");
-                            function.line("res.getHeaders(),");
+                            function.line("res,");
                             function.line("res.getValue().%s(),", CodeNamer.getModelNamer()
                                 .modelPropertyGetterName(clientMethod.getMethodPageDetails().getItemName()));
                             function.line(nextLinkLine(clientMethod));
@@ -98,9 +145,7 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                                 function.line(String.format("null))%s", endOfLine));
                             }
                         } else {
-                            function.line("res.getT1().getRequest(),");
-                            function.line("res.getT1().getStatusCode(),");
-                            function.line("res.getT1().getHeaders(),");
+                            function.line("res.getT1(),");
                             function.line("res.getT2().%s(),", CodeNamer.getModelNamer()
                                 .modelPropertyGetterName(clientMethod.getMethodPageDetails().getItemName()));
                             function.line(nextLinkLine(clientMethod, "getT2()"));
@@ -114,9 +159,8 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                         }
                     });
                     if (addContextParameter) {
-                        function.line(String.format(
-                            ".contextWrite(context -> context.putAll(FluxUtil.toReactorContext(%s.getContext()).readOnly()));",
-                            clientMethod.getClientReference()));
+                        function.line((isLroPagination ? "; }" : "")
+                            + String.format(", () -> %s.getContext());", clientMethod.getClientReference()));
                     }
                 });
             });
@@ -132,21 +176,22 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                 }
                 if (addContextParameter) {
                     if (!isLroPagination) {
-                        function.line(String.format("return FluxUtil.withContext(context -> %s)", serviceMethodCall));
+                        function.line("return %s(context -> %s", ClientUtilitiesTemplate.reference(function,
+                            ClientUtilitiesTemplate.UtilityMethod.WITH_CONTEXT), serviceMethodCall);
                     } else {
-                        function.line("return FluxUtil.withContext(context -> {");
+                        function.line("return %s(context -> {", ClientUtilitiesTemplate.reference(function,
+                            ClientUtilitiesTemplate.UtilityMethod.WITH_CONTEXT));
                         function.indent(() -> {
                             function.line(String.format("%s mono = %s.cache();",
                                 clientMethod.getProxyMethod().getReturnType().toString(), serviceMethodCall));
 
                             IType classType = clientMethod.getMethodPageDetails().getLroIntermediateType();
                             function.line(String.format(
-                                "return Mono.zip(mono, %s.<%s, %s>getLroResult(mono, %s.getHttpPipeline(), %s.class, %s.class, %s).last().flatMap(%s::getLroFinalResultOrError));",
+                                "return Mono.zip(mono, %s.<%s, %s>getLroResult(mono, %s.getHttpPipeline(), %s.class, %s.class, %s).last().flatMap(%s::getLroFinalResultOrError))",
                                 clientMethod.getClientReference(), classType.toString(), classType,
                                 clientMethod.getClientReference(), classType, classType, contextParam,
                                 clientMethod.getClientReference()));
                         });
-                        function.line("})");
                     }
                 } else {
                     if (!isLroPagination) {
@@ -164,17 +209,11 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                     }
                 }
                 function.indent(() -> {
-                    if (addContextParameter) {
-                        function.line(String.format(".<%s>map(res -> new PagedResponseBase<>(",
-                            returnTypeWithoutMono(clientMethod.getReturnValue().getType())));
-                    } else {
-                        function.line(".map(res -> new PagedResponseBase<>(");
-                    }
+                    function.line(".map(res -> %s(", ClientUtilitiesTemplate.reference(function,
+                        ClientUtilitiesTemplate.UtilityMethod.CREATE_PAGED_RESPONSE));
                     function.indent(() -> {
                         if (!isLroPagination) {
-                            function.line("res.getRequest(),");
-                            function.line("res.getStatusCode(),");
-                            function.line("res.getHeaders(),");
+                            function.line("res,");
                             function.line("res.getValue().%s(),", CodeNamer.getModelNamer()
                                 .modelPropertyGetterName(clientMethod.getMethodPageDetails().getItemName()));
                             function.line("null,");
@@ -186,9 +225,7 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                                 function.line(String.format("null))%s", endOfLine));
                             }
                         } else {
-                            function.line("res.getT1().getRequest(),");
-                            function.line("res.getT1().getStatusCode(),");
-                            function.line("res.getT1().getHeaders(),");
+                            function.line("res.getT1(),");
                             function.line("res.getT2().%s(),", CodeNamer.getModelNamer()
                                 .modelPropertyGetterName(clientMethod.getMethodPageDetails().getItemName()));
                             function.line("null,");
@@ -202,9 +239,8 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                         }
                     });
                     if (addContextParameter) {
-                        function.line(String.format(
-                            ".contextWrite(context -> context.putAll(FluxUtil.toReactorContext(%s.getContext()).readOnly()));",
-                            clientMethod.getClientReference()));
+                        function.line((isLroPagination ? "; }" : "")
+                            + String.format(", () -> %s.getContext());", clientMethod.getClientReference()));
                     }
                 });
             });
@@ -221,14 +257,15 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
             IType classType = clientMethod.getMethodPageDetails().getLroIntermediateType();
             // get final result
             function.line(String.format(
-                "%1$s lroPageableResult = this.client.<%1$s, %1$s>getLroResult(res, %1$s.class, %1$s.class, %3$s).getFinalResult();",
+                "%1$s lroPageableResult = %2$s.getLroFinalResultOrError(%2$s.<%1$s, %1$s>getLroResult(res, %1$s.class, %1$s.class, %3$s));",
                 classType, clientMethod.getClientReference(), contextInParameters ? "context" : "Context.NONE"));
             // return line
             String nextLink = clientMethod.getMethodPageDetails().nonNullNextLink()
                 ? nextLinkLine(clientMethod, null, "lroPageableResult")
                 : "null";
-            function.methodReturn(String.format(
-                "new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), lroPageableResult.%1$s(), %2$s, null)",
+            function.methodReturn(String.format("%s(res, lroPageableResult.%s(), %s, null)",
+                ClientUtilitiesTemplate.reference(function,
+                    ClientUtilitiesTemplate.UtilityMethod.CREATE_PAGED_RESPONSE),
                 clientMethod.getMethodPageDetails().getSerializedItemName(), nextLink));
         } else {
             super.pagedSinglePageResponseConversion(restAPIMethod, clientMethod, settings, function);
@@ -256,10 +293,9 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
                 function.line(String.format("context = %s.mergeContext(context);", clientMethod.getClientReference()));
             }
             if (addContextParameter) {
-                function.line(String.format("return FluxUtil.withContext(context -> %s)", serviceMethodCall));
-                function.indent(() -> function.line(String.format(
-                    ".contextWrite(context -> context.putAll(FluxUtil.toReactorContext(%s.getContext()).readOnly()));",
-                    clientMethod.getClientReference())));
+                function.methodReturn(String.format("%s(context -> %s, () -> %s.getContext())",
+                    ClientUtilitiesTemplate.reference(function, ClientUtilitiesTemplate.UtilityMethod.WITH_CONTEXT),
+                    serviceMethodCall, clientMethod.getClientReference()));
             } else {
                 function.methodReturn(serviceMethodCall);
             }
@@ -289,7 +325,7 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
         typeBlock.annotation("ServiceMethod(returns = ReturnType.SINGLE)");
         writeMethod(typeBlock, clientMethod.getMethodVisibility(), clientMethod.getDeclaration(), function -> {
             addOptionalVariables(function, clientMethod);
-            String line = String.format("%s(%s).getFinalResult()",
+            String line = String.format("%s.getLroFinalResultOrError(%s(%s))", clientMethod.getClientReference(),
                 MethodNamer.getLroBeginMethodName(restAPIMethod.getName()), clientMethod.getArgumentList());
             if (clientMethod.getReturnValue().getType() != PrimitiveType.VOID) {
                 function.methodReturn(line);
@@ -364,14 +400,5 @@ public class FluentClientMethodTemplate extends ClientMethodTemplate {
             function.methodReturn(String.format("this.client.<%3$s, %3$s>getLroResult(response, %1$s, %1$s, %2$s)",
                 typeExpression, contextArgument, classType));
         });
-    }
-
-    private static IType returnTypeWithoutMono(IType returnType) {
-        // need e.g. PagedResponse<T>
-        IType returnTypeWithoutMono = returnType;
-        if (returnType instanceof GenericType && ((GenericType) returnType).getName().equals("Mono")) {
-            returnTypeWithoutMono = ((GenericType) returnType).getTypeArguments()[0];
-        }
-        return returnTypeWithoutMono;
     }
 }

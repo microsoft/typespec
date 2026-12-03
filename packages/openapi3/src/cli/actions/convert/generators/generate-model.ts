@@ -79,7 +79,11 @@ function generateScalar(scalar: TypeSpecScalar, context: Context): string {
   const type = context.generateTypeFromRefableSchema(scalar.schema, scalar.scope);
 
   if (type === "unknown") {
-    definitions.push(`scalar ${scalar.name};`);
+    definitions.push(
+      scalar.decorators.some((decorator) => decorator.name === "example")
+        ? `union ${scalar.name} { unknown }`
+        : `scalar ${scalar.name};`,
+    );
   } else {
     definitions.push(`scalar ${scalar.name} extends ${type};`);
   }
@@ -241,24 +245,40 @@ function generateUnion(union: TypeSpecUnion, context: Context): string {
   const schema = union.schema;
 
   const getVariantName = (member: Refable<SupportedOpenAPISchema>) => {
-    if (union.schema.discriminator === undefined) {
+    const discriminator = schema.discriminator;
+    if (discriminator === undefined) {
       return "";
     }
 
-    const memberSchema = "$ref" in member ? context.getSchemaByRef(member.$ref) : member;
+    let mappedName: string | undefined;
+    if ("$ref" in member) {
+      mappedName = Object.entries(discriminator.mapping ?? {}).find(
+        ([, target]) => target === member.$ref,
+      )?.[0];
+      if (mappedName === undefined && "defaultMapping" in discriminator) {
+        const { defaultMapping } = discriminator;
+        if (
+          defaultMapping !== undefined &&
+          (member.$ref === defaultMapping ||
+            member.$ref === `#/components/schemas/${defaultMapping}`)
+        ) {
+          return "";
+        }
+      }
+    }
 
-    const propertySchema =
-      memberSchema &&
-      memberSchema.properties &&
-      memberSchema.properties[union.schema.discriminator.propertyName];
+    const memberSchema = "$ref" in member ? context.getSchemaByRef(member.$ref) : member;
+    const propertySchema = memberSchema?.properties?.[discriminator.propertyName];
     const value =
-      (union.schema.discriminator?.mapping && "$ref" in member
-        ? Object.entries(union.schema.discriminator.mapping).find((x) => x[1] === member.$ref)?.[0]
+      mappedName ??
+      (propertySchema && "const" in propertySchema && typeof propertySchema.const === "string"
+        ? propertySchema.const
         : undefined) ??
       (propertySchema && "enum" in propertySchema && propertySchema.enum?.[0]);
-    // checking whether the value is using an invalid character as an identifier
-    const valueIdentifier = value ? printIdentifier(`${value}`, "disallow-reserved") : "";
-    return value ? `${value === valueIdentifier ? value : valueIdentifier}: ` : "";
+    if (value === "") {
+      return "``: ";
+    }
+    return value ? `${printIdentifier(`${value}`, "disallow-reserved")}: ` : "";
   };
   if (schema.enum) {
     definitions.push(...schema.enum.map((e) => `${JSON.stringify(e)},`));
@@ -381,8 +401,14 @@ export function generateModelProperty(
 
   // Decorators will be a combination of top-level (parameters) and
   // schema-level decorators.
+  const hasExamples = prop.decorators.some((decorator) => decorator.name === "example");
   const decorators = generateDecorators(
-    [...prop.decorators, ...getDecoratorsForSchema(prop.schema)],
+    [
+      ...prop.decorators,
+      ...getDecoratorsForSchema(prop.schema, context).filter(
+        (decorator) => decorator.name !== "example" || !hasExamples,
+      ),
+    ],
     isModelReferencedAsMultipartRequestBody
       ? SchemaToExpressionGenerator.decoratorNamesToExcludeForParts
       : [],

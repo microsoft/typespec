@@ -105,7 +105,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetAll(RequestOptions options)
         {
-            return new ExperimentalSamplesGetAllCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetAllCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary>
@@ -121,7 +121,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetAllAsync(RequestOptions options)
         {
-            return new ExperimentalSamplesGetAllAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetAllAsyncCollectionResult(this, _modelReaderWriterOptions, options);
         }
 
         /// <summary> GetAll. </summary>
@@ -130,7 +130,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual CollectionResult<PreviewDetails> GetAll(CancellationToken cancellationToken = default)
         {
-            return new ExperimentalSamplesGetAllCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetAllCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
 
@@ -140,7 +140,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual AsyncCollectionResult<PreviewDetails> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            return new ExperimentalSamplesGetAllAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetAllAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
     }

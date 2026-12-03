@@ -200,6 +200,8 @@ public final class QueryParamClientImpl {
             @QueryParam("blobName") String blobName, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The withQuery operation.
      * <p><strong>Query Parameters</strong></p>
@@ -269,9 +271,8 @@ public final class QueryParamClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getStandaloneWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.getStandalone(this.getEndpoint(), this.getBlobName(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.getStandalone(this.getEndpoint(), this.getBlobName(),
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -298,8 +299,8 @@ public final class QueryParamClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getStandaloneWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getStandaloneSync(this.getEndpoint(), this.getBlobName(), accept, requestOptions, Context.NONE);
+        return service.getStandaloneSync(this.getEndpoint(), this.getBlobName(), APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
