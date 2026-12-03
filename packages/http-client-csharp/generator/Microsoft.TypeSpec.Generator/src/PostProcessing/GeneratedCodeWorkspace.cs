@@ -152,7 +152,7 @@ namespace Microsoft.TypeSpec.Generator
                 var semanticModel = await document.GetSemanticModelAsync();
                 if (semanticModel == null || originalRoot == null)
                 {
-                    return (document.Id, Root: originalRoot, Changed: false, MemberRemoved: false, NeedsRoslyn: true);
+                    return (document.Id, Root: originalRoot, Changed: false, MemberRemoved: false);
                 }
 
                 // Create a per-worker rewriter because CSharpSyntaxRewriter mutates an instance recursion-depth counter.
@@ -168,8 +168,7 @@ namespace Microsoft.TypeSpec.Generator
                 }
 
                 var reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel);
-                var needsRoslyn = BoundedPostReducer.NeedsRoslynSimplification(reducedRoot);
-                return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot), MemberRemoved: memberRemoved, NeedsRoslyn: needsRoslyn);
+                return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot), MemberRemoved: memberRemoved);
             })).ToArray();
 
             var prepassResults = await Task.WhenAll(prepassTasks);
@@ -179,13 +178,9 @@ namespace Microsoft.TypeSpec.Generator
             // Keep member-removed documents isolated on their own fork so removing an empty
             // namespace in one file does not alter the compilation seen when simplifying others.
             var updatedSolution = _project.Solution;
-            var projectId = _project.Id;
             Dictionary<DocumentId, SyntaxNode>? memberRemovedRoots = null;
-            var docEntries = new (DocumentId Id, bool NeedsRoslyn)[prepassResults.Length];
-            for (var i = 0; i < prepassResults.Length; i++)
+            foreach (var (id, root, changed, memberRemoved) in prepassResults)
             {
-                var (id, root, changed, memberRemoved, needsRoslyn) = prepassResults[i];
-                docEntries[i] = (id, needsRoslyn);
                 if (root == null)
                 {
                     continue;
@@ -200,24 +195,30 @@ namespace Microsoft.TypeSpec.Generator
                     updatedSolution = updatedSolution.WithDocumentSyntaxRoot(id, root);
                 }
             }
+            var updatedProject = updatedSolution.GetProject(_project.Id)!;
 
-            // Release references to the pre-prepass Project/Compilation and prepass results
-            // so GC can reclaim the Stage 1 compilation while Stage 2 fallback runs.
-            var updatedProject = updatedSolution.GetProject(projectId)!;
-            _project = updatedProject;
-            generatedDocs = null!;
-            prepassResults = null!;
-            prepassTasks = null!;
-            updatedSolution = null!;
-
-            var fallbackTasks = docEntries.Select(entry =>
+            var prepassRootById = new Dictionary<DocumentId, SyntaxNode>(prepassResults.Length);
+            foreach (var (id, root, _, _) in prepassResults)
             {
-                var doc = updatedProject.GetDocument(entry.Id)!;
-                if (memberRemovedRoots != null && memberRemovedRoots.TryGetValue(entry.Id, out var isolatedRoot))
+                if (root != null)
+                {
+                    prepassRootById[id] = root;
+                }
+            }
+
+            var fallbackTasks = generatedDocs.Select(d =>
+            {
+                var doc = updatedProject.GetDocument(d.Id)!;
+                if (memberRemovedRoots != null && memberRemovedRoots.TryGetValue(d.Id, out var isolatedRoot))
                 {
                     doc = doc.WithSyntaxRoot(isolatedRoot);
                 }
-                return entry.NeedsRoslyn ? Simplifier.ReduceAsync(doc) : Task.FromResult(doc);
+                if (prepassRootById.TryGetValue(d.Id, out var postPrepassRoot) &&
+                    !BoundedPostReducer.NeedsRoslynSimplification(postPrepassRoot))
+                {
+                    return Task.FromResult(doc);
+                }
+                return Simplifier.ReduceAsync(doc);
             }).ToArray();
             return await Task.WhenAll(fallbackTasks);
         }
