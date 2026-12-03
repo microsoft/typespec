@@ -7,6 +7,7 @@
 
 import ast
 import textwrap
+import warnings
 from types import SimpleNamespace
 from typing import Literal, Optional, get_args
 
@@ -201,6 +202,51 @@ def test_projects_model_preserves_allowed_tools_json_block(code_model, env):
         {"type": "mcp", "server_label": "deepwiki"},
         {"type": "image_generation"},
     ]
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Ordinary documentation.",
+        r"Automatically appended: '*\/read'.",
+        r"Matches the regular expression \W.",
+        r'Path "C:\new\test" and pattern "\W".',
+        'Ends with a backslash and quote\\"',
+        "Ends with a backslash\\",
+    ],
+)
+def test_model_property_docstrings_preserve_backslashes(code_model, env, description):
+    model = build_type(
+        {
+            "type": "model",
+            "base": "dpg",
+            "name": "Example",
+            "snakeCaseName": "example",
+            "properties": [
+                {
+                    "wireName": "value",
+                    "clientName": "value",
+                    "optional": True,
+                    "description": description,
+                    "type": {"type": "string"},
+                }
+            ],
+        },
+        code_model,
+    )
+
+    source = DpgModelSerializer(code_model, env, models=[model]).serialize()
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        compile(source, "<models>", "exec")
+        module = ast.parse(source)
+    declaration = next(node for node in module.body if isinstance(node, ast.ClassDef))
+    assert f":ivar value: {description}" in ast.get_docstring(declaration)
+    property_index = next(i for i, node in enumerate(declaration.body) if isinstance(node, ast.AnnAssign))
+    property_docstring = declaration.body[property_index + 1]
+    assert isinstance(property_docstring, ast.Expr)
+    assert ast.literal_eval(property_docstring.value).strip() == description
 
 
 @pytest.mark.parametrize("value", VALUES)
