@@ -121,8 +121,10 @@ internal static class BoundedPostReducer
                 case CastExpressionSyntax:
                 case DefaultExpressionSyntax:
                 case QualifiedCrefSyntax:
+                case NullableTypeSyntax:
                 case AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null }:
                 case TupleElementSyntax { Identifier.RawKind: not 0 }:
+                case ArgumentSyntax { NameColon: not null, Parent: TupleExpressionSyntax }:
                     return true;
                 case QualifiedNameSyntax qualified when !IsUsingOrNamespaceDeclarationName(qualified):
                     return true;
