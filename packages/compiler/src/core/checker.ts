@@ -535,8 +535,6 @@ export interface TypeSpecCompletionItem {
   suffix?: string;
 }
 
-const generatedDocDecoratorSourceTarget = Symbol.for("TypeSpec.generatedDocDecoratorSourceTarget");
-
 /**
  * Maps type arguments to type instantiation.
  */
@@ -7009,10 +7007,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       decorator: docFromCommentDecorator,
       args: [
         { value: createLiteralType(key), jsValue: key },
-        { value: createLiteralType(doc.value), jsValue: doc.value },
+        { value: createLiteralType(doc.value), jsValue: doc.value, node: doc.sourceTarget },
       ],
     };
-    Reflect.set(decorator, generatedDocDecoratorSourceTarget, doc.sourceTarget);
     return decorator;
   }
 
@@ -9253,9 +9250,7 @@ function createPassThruContexts(
 }
 
 function createDecoratorContext(program: Program, decApp: DecoratorApplication): DecoratorContext {
-  const target =
-    decApp.node ??
-    (Reflect.get(decApp, generatedDocDecoratorSourceTarget) as DiagnosticTarget | undefined)!;
+  const target = (decApp.node ?? decApp.args[1]?.node)!;
   const passthrough = createPassThruContexts(program, target);
   const decCtx: DecoratorContext = {
     program,

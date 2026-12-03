@@ -35,7 +35,7 @@ export const docFromCommentDecorator = (
       value: text,
       source: "comment",
     },
-    context.decoratorTarget,
+    context.getArgumentTarget(1),
   );
 };
 
