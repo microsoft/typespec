@@ -189,6 +189,10 @@ public final class StringOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * Get models that will return all properties in the model.
      * 
@@ -202,8 +206,7 @@ public final class StringOperationsImpl {
     public Response<StringProperty> getNonNullWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Nullable.String.getNonNull", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getNonNull(this.client.getEndpoint(), accept, updatedContext);
+                return service.getNonNull(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -220,8 +223,7 @@ public final class StringOperationsImpl {
     public Response<StringProperty> getNullWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Nullable.String.getNull", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getNull(this.client.getEndpoint(), accept, updatedContext);
+                return service.getNull(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -239,8 +241,8 @@ public final class StringOperationsImpl {
     public Response<Void> patchNonNullWithResponse(StringProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Nullable.String.patchNonNull", requestContext,
             updatedContext -> {
-                final String contentType = "application/merge-patch+json";
-                return service.patchNonNull(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.patchNonNull(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -258,8 +260,7 @@ public final class StringOperationsImpl {
     public Response<Void> patchNullWithResponse(StringProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Nullable.String.patchNull", requestContext,
             updatedContext -> {
-                final String contentType = "application/merge-patch+json";
-                return service.patchNull(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.patchNull(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, body, updatedContext);
             });
     }
 }

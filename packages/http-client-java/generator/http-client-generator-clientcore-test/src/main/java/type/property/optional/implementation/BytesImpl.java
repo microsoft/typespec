@@ -188,6 +188,8 @@ public final class BytesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * 
@@ -201,8 +203,7 @@ public final class BytesImpl {
     public Response<BytesProperty> getAllWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.Bytes.getAll", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getAll(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAll(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -219,8 +220,7 @@ public final class BytesImpl {
     public Response<BytesProperty> getDefaultWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.Bytes.getDefault", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getDefault(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDefault(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -238,8 +238,7 @@ public final class BytesImpl {
     public Response<Void> putAllWithResponse(BytesProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.Bytes.putAll", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putAll(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -257,8 +256,7 @@ public final class BytesImpl {
     public Response<Void> putDefaultWithResponse(BytesProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.Bytes.putDefault", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDefault(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putDefault(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

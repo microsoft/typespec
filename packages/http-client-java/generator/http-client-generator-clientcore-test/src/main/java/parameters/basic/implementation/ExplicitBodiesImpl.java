@@ -98,6 +98,8 @@ public final class ExplicitBodiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The simple operation.
      * 
@@ -112,8 +114,7 @@ public final class ExplicitBodiesImpl {
     public Response<Void> simpleWithResponse(User body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.Basic.ExplicitBody.simple", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.simple(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.simple(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

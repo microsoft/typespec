@@ -220,6 +220,10 @@ public final class JsonMergePatchClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * Test content-type: application/merge-patch+json with required body.
      * 
@@ -234,9 +238,8 @@ public final class JsonMergePatchClientImpl {
     public Response<Resource> createResourceWithResponse(Resource body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.JsonMergePatch.createResource", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.createResource(this.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.createResource(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -254,9 +257,8 @@ public final class JsonMergePatchClientImpl {
     public Response<Resource> updateResourceWithResponse(ResourcePatch body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.JsonMergePatch.updateResource", requestContext,
             updatedContext -> {
-                final String contentType = "application/merge-patch+json";
-                final String accept = "application/json";
-                return service.updateResource(this.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.updateResource(this.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -274,8 +276,7 @@ public final class JsonMergePatchClientImpl {
     public Response<Resource> updateOptionalResourceWithResponse(ResourcePatch body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.JsonMergePatch.updateOptionalResource",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.updateOptionalResource(this.getEndpoint(), accept, body, updatedContext);
+                return service.updateOptionalResource(this.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

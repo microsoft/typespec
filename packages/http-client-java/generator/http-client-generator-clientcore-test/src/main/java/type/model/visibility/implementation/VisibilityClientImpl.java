@@ -330,6 +330,8 @@ public final class VisibilityClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getModel operation.
      * 
@@ -346,9 +348,8 @@ public final class VisibilityClientImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.getModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.getModel(this.getEndpoint(), queryProp, contentType, accept, input, updatedContext);
+                return service.getModel(this.getEndpoint(), queryProp, APPLICATION_JSON, APPLICATION_JSON, input,
+                    updatedContext);
             });
     }
 
@@ -367,8 +368,7 @@ public final class VisibilityClientImpl {
     public Response<Void> headModelWithResponse(int queryProp, VisibilityModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.headModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.headModel(this.getEndpoint(), queryProp, contentType, input, updatedContext);
+                return service.headModel(this.getEndpoint(), queryProp, APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -386,8 +386,7 @@ public final class VisibilityClientImpl {
     public Response<Void> putModelWithResponse(VisibilityModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.putModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -405,8 +404,7 @@ public final class VisibilityClientImpl {
     public Response<Void> patchModelWithResponse(VisibilityModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.patchModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.patchModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.patchModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -424,8 +422,7 @@ public final class VisibilityClientImpl {
     public Response<Void> postModelWithResponse(VisibilityModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.postModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.postModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.postModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -443,8 +440,7 @@ public final class VisibilityClientImpl {
     public Response<Void> deleteModelWithResponse(VisibilityModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.deleteModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.deleteModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.deleteModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -462,9 +458,8 @@ public final class VisibilityClientImpl {
     public Response<ReadOnlyModel> putReadOnlyModelWithResponse(ReadOnlyModel input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Visibility.putReadOnlyModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.putReadOnlyModel(this.getEndpoint(), contentType, accept, input, updatedContext);
+                return service.putReadOnlyModel(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+                    updatedContext);
             });
     }
 }

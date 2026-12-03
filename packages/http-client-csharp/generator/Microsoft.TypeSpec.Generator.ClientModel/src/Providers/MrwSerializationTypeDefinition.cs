@@ -1466,12 +1466,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
             else if (_jsonPatchProperty != null)
             {
-                // If we have a JsonPatch property, we want to add any unknown properties to the patch
+                // If we have a JsonPatch property, we want to add any unknown properties to the patch.
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                var jsonPatchSet = _jsonPatchProperty.AsVariableExpression.As<JsonPatch>().Set(
-                    IndexerExpression.FromCollection(Spread(LiteralU8("$.")), Spread(Utf8Snippets.GetBytes(jsonProperty.Name()))),
-                    jsonProperty.Value().GetUtf8Bytes());
-                propertyDeserializationStatements.Add(jsonPatchSet);
+                propertyDeserializationStatements.Add(_jsonPatchProperty.AsVariableExpression.As<JsonPatch>().Set(jsonProperty.GetJsonPatchPath(), jsonProperty.Value().GetUtf8Bytes()));
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             }
             else if (rawBinaryData != null)
@@ -2605,9 +2602,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
                 else // fixed enum
                 {
-                    if (valueType.UnderlyingEnumType.Equals(typeof(int)))
+                    if (valueType.UnderlyingEnumType.Equals(typeof(int))
+                        || (valueType.IsFrameworkType && valueType.FrameworkType.IsEnum))
                     {
-                        // when the fixed enum is implemented as int, we cast to the value
+                        // when the fixed enum is implemented as int, or is an external C# enum without
+                        // generated ToSerial methods, we cast to the underlying value
                         return utf8JsonWriter.WriteNumberValue(value.CastTo(valueType.UnderlyingEnumType));
                     }
 

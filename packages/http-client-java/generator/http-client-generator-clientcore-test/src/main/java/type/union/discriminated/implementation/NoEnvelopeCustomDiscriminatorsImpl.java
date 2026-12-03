@@ -126,6 +126,8 @@ public final class NoEnvelopeCustomDiscriminatorsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -142,8 +144,7 @@ public final class NoEnvelopeCustomDiscriminatorsImpl {
     public Response<BinaryData> getWithResponse(String type, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Union.Discriminated.NoEnvelope.CustomDiscriminator.get", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), type, accept, updatedContext);
+                return service.get(this.client.getEndpoint(), type, APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -163,9 +164,8 @@ public final class NoEnvelopeCustomDiscriminatorsImpl {
     public Response<BinaryData> putWithResponse(BinaryData input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Union.Discriminated.NoEnvelope.CustomDiscriminator.put", requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, accept, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+                    updatedContext);
             });
     }
 }

@@ -111,6 +111,8 @@ public final class ProtocolDatasImpl {
         }
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The withEnvelope operation.
      * 
@@ -124,8 +126,7 @@ public final class ProtocolDatasImpl {
     public Response<BinaryData> withEnvelopeWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.Data.withEnvelope", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.withEnvelope(this.client.getEndpoint(), accept, updatedContext);
+                return service.withEnvelope(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 
@@ -142,8 +143,7 @@ public final class ProtocolDatasImpl {
     public Response<BinaryData> withoutEnvelopeWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Protocol.Data.withoutEnvelope",
             requestContext, updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.withoutEnvelope(this.client.getEndpoint(), accept, updatedContext);
+                return service.withoutEnvelope(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 }

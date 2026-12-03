@@ -501,6 +501,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The commaDelimited operation.
      * 
@@ -516,9 +518,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.commaDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.commaDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.commaDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -537,9 +538,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.spaceDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.spaceDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.spaceDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -558,9 +558,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.pipeDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.pipeDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.pipeDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -579,9 +578,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.newlineDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.newlineDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.newlineDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -600,9 +598,8 @@ public final class PropertiesImpl {
         enumCommaDelimitedWithResponse(CommaDelimitedEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.enumCommaDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.enumCommaDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.enumCommaDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -621,9 +618,8 @@ public final class PropertiesImpl {
         enumSpaceDelimitedWithResponse(SpaceDelimitedEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.enumSpaceDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.enumSpaceDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.enumSpaceDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -642,9 +638,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.enumPipeDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.enumPipeDelimited(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.enumPipeDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -663,9 +658,7 @@ public final class PropertiesImpl {
         enumNewlineDelimitedWithResponse(NewlineDelimitedEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.enumNewlineDelimited", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.enumNewlineDelimited(this.client.getEndpoint(), contentType, accept, body,
+                return service.enumNewlineDelimited(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
                     updatedContext);
             });
     }
@@ -685,10 +678,8 @@ public final class PropertiesImpl {
         CommaDelimitedExtensibleEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.extensibleEnumCommaDelimited",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.extensibleEnumCommaDelimited(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.extensibleEnumCommaDelimited(this.client.getEndpoint(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -707,10 +698,8 @@ public final class PropertiesImpl {
         SpaceDelimitedExtensibleEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.extensibleEnumSpaceDelimited",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.extensibleEnumSpaceDelimited(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.extensibleEnumSpaceDelimited(this.client.getEndpoint(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -729,10 +718,8 @@ public final class PropertiesImpl {
         PipeDelimitedExtensibleEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.extensibleEnumPipeDelimited",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.extensibleEnumPipeDelimited(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.extensibleEnumPipeDelimited(this.client.getEndpoint(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -751,10 +738,8 @@ public final class PropertiesImpl {
         NewlineDelimitedExtensibleEnumArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Array.Property.extensibleEnumNewlineDelimited",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.extensibleEnumNewlineDelimited(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.extensibleEnumNewlineDelimited(this.client.getEndpoint(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }
