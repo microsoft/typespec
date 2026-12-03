@@ -28,7 +28,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private readonly CSharpType _iListOfT;
         private readonly CSharpType _iReadOnlyListOfT;
 
-        private ScopedApi<bool> IsUndefined { get; } = This.Property("IsUndefined").As<bool>();
+        private ScopedApi<bool> IsUndefined { get; } = Identifier("IsUndefined").As<bool>();
         private IndexableExpression EnsureList { get; init; }
 
         public ChangeTrackingListDefinition()
@@ -43,7 +43,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _innerList = new VariableExpression(_iListOfT, _innerListField.Declaration);
             _tArray = typeof(ChangeTrackingListTemplate<>).GetGenericArguments()[0].MakeArrayType();
             _tParam = new ParameterProvider("item", $"The item.", _t);
-            EnsureList = new(This.Invoke(_ensureListSignature));
+            EnsureList = new(Static().Invoke(_ensureListSignature));
         }
 
         protected override TypeSignatureModifiers BuildDeclarationModifiers() => TypeSignatureModifiers.Internal;
@@ -268,7 +268,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             return new MethodProvider(new MethodSignature("GetEnumerator", null, MethodSignatureModifiers.None, typeof(IEnumerator), null, Array.Empty<ParameterProvider>(), ExplicitInterface: typeof(IEnumerable)), new MethodBodyStatement[]
             {
-                Return(This.Invoke(_getEnumeratorSignature))
+                Return(Static().Invoke(_getEnumeratorSignature))
             },
             this);
         }

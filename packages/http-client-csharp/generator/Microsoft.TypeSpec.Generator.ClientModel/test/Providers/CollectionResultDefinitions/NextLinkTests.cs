@@ -13,6 +13,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
 {
     public class NextLinkTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NextResponseCallsAreUnqualified(bool async)
+        {
+            CreatePagingOperation(InputResponseLocation.Body);
+            var name = async ? "CatClientGetCatsAsyncCollectionResult" : "CatClientGetCatsCollectionResult";
+            var provider = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders.First(t => t is CollectionResultDefinition && t.Name == name);
+            var content = new TypeProviderWriter(provider).Write().Content;
+            var method = async ? "GetNextResponseAsync" : "GetNextResponse";
+            StringAssert.Contains(method + "(", content);
+            StringAssert.DoesNotContain("this." + method + "(", content);
+        }
+
         [Test]
         public void NextLinkInBody()
         {

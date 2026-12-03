@@ -494,7 +494,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     Declare(
                         "result",
-                        This.Invoke(GetNextResponseMethodName, [message], IsAsync).ToApi<ClientResponseApi>(),
+                        Static().Invoke(GetNextResponseMethodName, [message], IsAsync).ToApi<ClientResponseApi>(),
                         out ClientResponseApi result),
 
                     // Yield return result
@@ -529,7 +529,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     Declare(
                         "result",
-                        This.Invoke(GetNextResponseMethodName, [message], IsAsync).ToApi<ClientResponseApi>(),
+                        Static().Invoke(GetNextResponseMethodName, [message], IsAsync).ToApi<ClientResponseApi>(),
                         out ClientResponseApi result),
 
                     // Yield return result
@@ -551,7 +551,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     "message",
                     InvokeCreateInitialRequest(),
                     out ScopedApi<PipelineMessage> m);
-            var result = This.Invoke(GetNextResponseMethodName, [m], IsAsync).ToApi<ClientResponseApi>();
+            var result = Static().Invoke(GetNextResponseMethodName, [m], IsAsync).ToApi<ClientResponseApi>();
             return
             [
                 pipelineMessageDeclaration,

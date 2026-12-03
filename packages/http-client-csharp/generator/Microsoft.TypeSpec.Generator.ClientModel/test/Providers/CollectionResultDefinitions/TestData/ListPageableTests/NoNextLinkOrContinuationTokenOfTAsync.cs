@@ -26,7 +26,7 @@ namespace Sample
         public override async global::System.Collections.Generic.IAsyncEnumerable<global::System.ClientModel.ClientResult> GetRawPagesAsync()
         {
             global::System.ClientModel.Primitives.PipelineMessage message = _client.CreateGetCatsRequest(_animalKind, _options);
-            yield return await this.GetNextResponseAsync(message).ConfigureAwait(false);
+            yield return await GetNextResponseAsync(message).ConfigureAwait(false);
         }
 
         public override global::System.ClientModel.ContinuationToken GetContinuationToken(global::System.ClientModel.ClientResult page)

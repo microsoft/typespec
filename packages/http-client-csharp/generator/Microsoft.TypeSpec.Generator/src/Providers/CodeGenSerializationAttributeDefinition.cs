@@ -77,14 +77,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
             [
                 new ConstructorProvider(
                     new ConstructorSignature(Type, null, MethodSignatureModifiers.Public, [propertyNameParameter]),
-                    This.Property("PropertyName").Assign(propertyNameParameter).Terminate(),
+                    Identifier("PropertyName").Assign(propertyNameParameter).Terminate(),
                     this),
                 new ConstructorProvider(
                     new ConstructorSignature(Type, null, MethodSignatureModifiers.Public, [propertyNameParameter, serializationNameParameter]),
                     new[]
                     {
-                        This.Property("PropertyName").Assign(propertyNameParameter).Terminate(),
-                        This.Property("SerializationName").Assign(serializationNameParameter).Terminate()
+                        Identifier("PropertyName").Assign(propertyNameParameter).Terminate(),
+                        Identifier("SerializationName").Assign(serializationNameParameter).Terminate()
                     },
                     this)
             ];

@@ -3,6 +3,7 @@
 
 using System.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
+using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using Moq;
 using NUnit.Framework;
@@ -11,6 +12,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
 {
     public class MultiPartFormDataBinaryContentDefinitionTests
     {
+        [Test]
+        public void AddOverloadsForwardWithoutThisQualifier()
+        {
+            MockHelpers.LoadMockGenerator();
+            var content = new TypeProviderWriter(new MultiPartFormDataBinaryContentDefinition()).Write().Content;
+            StringAssert.Contains("Add(new global::System.Net.Http.StringContent(content), name, filename, contentType);", content);
+            StringAssert.DoesNotContain("this.Add(", content);
+        }
+
         [Test]
         public void WriteToMethodIsCorrectlyDefined()
         {

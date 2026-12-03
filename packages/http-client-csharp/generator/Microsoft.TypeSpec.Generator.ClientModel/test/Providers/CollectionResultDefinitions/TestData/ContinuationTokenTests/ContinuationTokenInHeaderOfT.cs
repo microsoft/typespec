@@ -29,7 +29,7 @@ namespace Sample
             string nextToken = null;
             while (true)
             {
-                global::System.ClientModel.ClientResult result = this.GetNextResponse(message);
+                global::System.ClientModel.ClientResult result = GetNextResponse(message);
                 yield return result;
 
                 if ((result.GetRawResponse().Headers.TryGetValue("nextPage", out string value) && !string.IsNullOrEmpty(value)))

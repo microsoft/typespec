@@ -73,8 +73,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         [memberParameter, parameterParameters]),
                     new[]
                         {
-                            This.Property("Member").Assign(memberParameter).Terminate(),
-                            This.Property("Parameters").Assign(parameterParameters).Terminate()
+                            Identifier("Member").Assign(memberParameter).Terminate(),
+                            Identifier("Parameters").Assign(parameterParameters).Terminate()
                         },
                 this)
             ];

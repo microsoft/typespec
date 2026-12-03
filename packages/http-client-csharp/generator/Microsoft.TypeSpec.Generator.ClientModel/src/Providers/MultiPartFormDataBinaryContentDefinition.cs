@@ -236,7 +236,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 addContentStatements.Add(valueDelareStatement);
             }
-            addContentStatements.Add(This.Invoke(AddMethodName, [contentExpression, nameParam, filenameParam, contentTypeParam]).Terminate());
+            addContentStatements.Add(Static().Invoke(AddMethodName, [contentExpression, nameParam, filenameParam, contentTypeParam]).Terminate());
             var body = new MethodBodyStatement[]
             {
                 ArgumentSnippets.AssertNotNull(contentParam),

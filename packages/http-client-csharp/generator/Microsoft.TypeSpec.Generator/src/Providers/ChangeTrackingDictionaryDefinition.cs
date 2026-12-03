@@ -30,7 +30,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private readonly MethodSignature _ensureDictionarySignature;
 
         private IndexableExpression EnsureDictionary { get; init; }
-        private ScopedApi<bool> IsUndefined { get; } = This.Property("IsUndefined").As<bool>();
+        private ScopedApi<bool> IsUndefined { get; } = Identifier("IsUndefined").As<bool>();
 
         public ChangeTrackingDictionaryDefinition()
         {
@@ -43,7 +43,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _innerDictionaryField = new FieldProvider(FieldModifiers.Private, new CSharpType(typeof(IDictionary<,>), _tKey, _tValue), "_innerDictionary", this);
             _innerDictionary = _innerDictionaryField.AsDictionary(_tKey, _tValue);
             _ensureDictionarySignature = new MethodSignature("EnsureDictionary", null, MethodSignatureModifiers.Public, _IDictionary, null, []);
-            EnsureDictionary = new(This.Invoke(_ensureDictionarySignature));
+            EnsureDictionary = new(Static().Invoke(_ensureDictionarySignature));
         }
 
         protected override WhereExpression BuildWhereClause() => Where.NotNull(_tKey);
@@ -375,7 +375,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var signature = GetSignature("GetEnumerator", typeof(IEnumerator), MethodSignatureModifiers.None, explicitImpl: typeof(IEnumerable));
             return new MethodProvider(signature, new MethodBodyStatement[]
             {
-                Return(This.Invoke("GetEnumerator"))
+                Return(Static().Invoke("GetEnumerator"))
             },
             this);
         }

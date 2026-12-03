@@ -59,7 +59,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         null,
                         MethodSignatureModifiers.Public,
                         [parameter]),
-                    This.Property("OriginalName").Assign(parameter).Terminate(),
+                    Identifier("OriginalName").Assign(parameter).Terminate(),
                 this)
             ];
         }

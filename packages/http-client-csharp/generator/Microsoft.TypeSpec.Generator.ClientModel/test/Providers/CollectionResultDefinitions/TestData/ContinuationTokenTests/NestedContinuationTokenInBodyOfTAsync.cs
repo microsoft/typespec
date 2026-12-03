@@ -30,7 +30,7 @@ namespace Sample
             string nextToken = null;
             while (true)
             {
-                global::System.ClientModel.ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
+                global::System.ClientModel.ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                 yield return result;
 
                 nextToken = ((global::Sample.Models.Page)result).NestedNext?.NextPage;
