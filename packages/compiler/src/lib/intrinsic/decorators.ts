@@ -27,11 +27,16 @@ export const docFromCommentDecorator = (
   key: DocTarget,
   text: string,
 ) => {
-  setDocData(context.program, target, key, {
-    value: text,
-    source: "comment",
-    sourceTarget: context.decoratorTarget,
-  });
+  setDocData(
+    context.program,
+    target,
+    key,
+    {
+      value: text,
+      source: "comment",
+    },
+    context.decoratorTarget,
+  );
 };
 
 const prototypeGetterKey = Symbol.for(`TypeSpec.Prototypes.getter`);

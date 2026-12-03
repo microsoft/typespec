@@ -535,6 +535,8 @@ export interface TypeSpecCompletionItem {
   suffix?: string;
 }
 
+const generatedDocDecoratorSourceTargets = new WeakMap<DecoratorApplication, DiagnosticTarget>();
+
 /**
  * Maps type arguments to type instantiation.
  */
@@ -7003,14 +7005,15 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     key: "self" | "returns" | "errors",
     doc: DocComment,
   ): DecoratorApplication {
-    return {
+    const decorator: DecoratorApplication = {
       decorator: docFromCommentDecorator,
       args: [
         { value: createLiteralType(key), jsValue: key },
         { value: createLiteralType(doc.value), jsValue: doc.value },
       ],
-      sourceTarget: doc.sourceTarget,
     };
+    generatedDocDecoratorSourceTargets.set(decorator, doc.sourceTarget);
+    return decorator;
   }
 
   function getDocCommentForSymbol(sym: Sym | undefined): DocComment | undefined {
@@ -9250,7 +9253,7 @@ function createPassThruContexts(
 }
 
 function createDecoratorContext(program: Program, decApp: DecoratorApplication): DecoratorContext {
-  const target = decApp.node ?? decApp.sourceTarget!;
+  const target = decApp.node ?? generatedDocDecoratorSourceTargets.get(decApp)!;
   const passthrough = createPassThruContexts(program, target);
   const decCtx: DecoratorContext = {
     program,

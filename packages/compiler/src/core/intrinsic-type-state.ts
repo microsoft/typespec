@@ -265,14 +265,30 @@ export interface DocData {
    * - `comment` means it was set from a `/** comment * /`
    */
   source: "decorator" | "comment";
+}
 
-  /** Target that authored this documentation, if a source is available. */
-  sourceTarget?: DiagnosticTarget;
+// Share the private metadata symbol between source and built compiler modules.
+const docDataSourceTarget = createStateSymbol("docDataSourceTarget");
+
+interface DocDataState extends DocData {
+  [docDataSourceTarget]?: DiagnosticTarget;
 }
 
 /** @internal */
-export function setDocData(program: Program, target: Type, key: DocTarget, data: DocData) {
-  program.stateMap(getDocKey(key)).set(target, data);
+export function setDocData(
+  program: Program,
+  target: Type,
+  key: DocTarget,
+  data: DocData,
+  sourceTarget?: DiagnosticTarget,
+) {
+  const internalData = data as DocDataState;
+  if (sourceTarget === undefined) {
+    delete internalData[docDataSourceTarget];
+  } else {
+    internalData[docDataSourceTarget] = sourceTarget;
+  }
+  program.stateMap(getDocKey(key)).set(target, internalData);
 }
 
 function getDocKey(target: DocTarget): symbol {
@@ -298,7 +314,7 @@ export function getDocDataInternal(
   target: Type,
   key: DocTarget,
 ): DocData | undefined {
-  return program.stateMap(getDocKey(key)).get(target);
+  return program.stateMap(getDocKey(key)).get(target) as DocDataState | undefined;
 }
 
 /**
@@ -338,7 +354,8 @@ export function getDocDiagnosticTarget(
   target: Type,
   kind: DocTarget = "self",
 ): DiagnosticTarget | undefined {
-  return getDocDataInternal(program, target, kind)?.sourceTarget;
+  const data = program.stateMap(getDocKey(kind)).get(target) as DocDataState | undefined;
+  return data?.[docDataSourceTarget];
 }
 // #endregion doc
 

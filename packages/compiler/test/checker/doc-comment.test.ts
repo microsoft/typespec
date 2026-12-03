@@ -1,6 +1,7 @@
 import { ok, strictEqual } from "assert";
 import { describe, it } from "vitest";
 import {
+  getDocData,
   getDocDiagnosticTarget,
   getSourceLocation,
   type DiagnosticTarget,
@@ -581,6 +582,24 @@ describe("@prop", () => {
 });
 
 describe("getDocDiagnosticTarget", () => {
+  it("keeps source targets out of public decorator and doc data", async () => {
+    const { Foo, program } = await Tester.compile(t.code`
+      /** @prop name Documented */
+      model ${t.model("Foo")} { name: string; }
+    `);
+    const property = Foo.properties.get("name")!;
+    const docDecorator = property.decorators?.find(
+      (x) => x.decorator.name === "docFromCommentDecorator",
+    );
+    const docData = getDocData(program, property);
+
+    ok(docDecorator);
+    ok(docData);
+    strictEqual("sourceTarget" in docDecorator, false);
+    strictEqual("sourceTarget" in docData, false);
+    strictEqual(sourceText(getDocDiagnosticTarget(program, property)), "@prop name Documented");
+  });
+
   it("finds effective comment and decorator sources, or undefined when absent", async () => {
     const { Foo, Decorated, program } = await Tester.compile(t.code`
       model ${t.model("Foo")} {
