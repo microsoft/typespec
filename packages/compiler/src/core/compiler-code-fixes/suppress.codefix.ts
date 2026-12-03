@@ -122,6 +122,10 @@ function findSuppressNode(node: Node): Node {
     case SyntaxKind.CallExpression:
     case SyntaxKind.MemberExpression:
     case SyntaxKind.IntersectionExpression:
+    case SyntaxKind.ModelDeclarationExpression:
+    case SyntaxKind.EnumDeclarationExpression:
+    case SyntaxKind.UnionDeclarationExpression:
+    case SyntaxKind.ScalarDeclarationExpression:
     case SyntaxKind.StringTemplateExpression:
     case SyntaxKind.StringTemplateHead:
     case SyntaxKind.StringTemplateSpan:

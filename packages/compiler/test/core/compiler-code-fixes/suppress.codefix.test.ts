@@ -73,6 +73,26 @@ it("inserts suppressions before declarations for documentation tags", async () =
     `);
 });
 
+it("inserts suppressions before properties containing documented declaration expressions", async () => {
+  await expectCodeFixOnAst(
+    `
+        model Outer {
+          inner:
+            /** ┆Localized documentation */
+            model {}
+        }
+      `,
+    (node) => createSuppressCodeFix(node, "foo"),
+  ).toChangeTo(`
+        model Outer {
+          #suppress "foo" ""
+          inner:
+            /** Localized documentation */
+            model {}
+        }
+      `);
+});
+
 it("it suppress on parent property when target is the property with multiple line", async () => {
   await expectCodeFixOnAst(
     `
