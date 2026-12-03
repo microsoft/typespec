@@ -267,8 +267,7 @@ export interface DocData {
   source: "decorator" | "comment";
 }
 
-// Share the private metadata symbol between source and built compiler modules.
-const docDataSourceTarget = createStateSymbol("docDataSourceTarget");
+const docDataSourceTarget = Symbol.for("TypeSpec.docDataSourceTarget");
 
 interface DocDataState extends DocData {
   [docDataSourceTarget]?: DiagnosticTarget;

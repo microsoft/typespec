@@ -535,7 +535,7 @@ export interface TypeSpecCompletionItem {
   suffix?: string;
 }
 
-const generatedDocDecoratorSourceTargets = new WeakMap<DecoratorApplication, DiagnosticTarget>();
+const generatedDocDecoratorSourceTarget = Symbol.for("TypeSpec.generatedDocDecoratorSourceTarget");
 
 /**
  * Maps type arguments to type instantiation.
@@ -7012,7 +7012,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         { value: createLiteralType(doc.value), jsValue: doc.value },
       ],
     };
-    generatedDocDecoratorSourceTargets.set(decorator, doc.sourceTarget);
+    Reflect.set(decorator, generatedDocDecoratorSourceTarget, doc.sourceTarget);
     return decorator;
   }
 
@@ -9253,7 +9253,9 @@ function createPassThruContexts(
 }
 
 function createDecoratorContext(program: Program, decApp: DecoratorApplication): DecoratorContext {
-  const target = decApp.node ?? generatedDocDecoratorSourceTargets.get(decApp)!;
+  const target =
+    decApp.node ??
+    (Reflect.get(decApp, generatedDocDecoratorSourceTarget) as DiagnosticTarget | undefined)!;
   const passthrough = createPassThruContexts(program, target);
   const decCtx: DecoratorContext = {
     program,
