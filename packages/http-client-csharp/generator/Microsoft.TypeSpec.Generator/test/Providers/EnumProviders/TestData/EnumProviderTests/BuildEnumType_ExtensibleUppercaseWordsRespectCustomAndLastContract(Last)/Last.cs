@@ -7,5 +7,6 @@ namespace Sample.Models
     {
         public static MockInputEnum IpAND { get; }
         public static MockInputEnum DB_AND { get; }
+        public static MockInputEnum ORfoo { get; }
     }
 }

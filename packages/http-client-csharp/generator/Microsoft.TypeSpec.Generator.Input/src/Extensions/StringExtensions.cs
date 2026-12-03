@@ -25,27 +25,27 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                     continue;
                 }
 
-                int start = position;
-                while (position < name.Length && IsWordCharacter(name[position]))
+                if (!char.IsUpper(name[position]))
+                {
+                    result.Append(name[position++]);
+                    continue;
+                }
+
+                int start = position++;
+                while (position < name.Length && (char.IsUpper(name[position]) || char.IsNumber(name[position])))
                 {
                     position++;
                 }
 
+                bool followedByLowercase = position < name.Length && char.IsLower(name[position]);
+                if (followedByLowercase && position - start > 2 && char.IsUpper(name[position - 1]))
+                {
+                    // The last uppercase character starts the following Pascal-cased word.
+                    position--;
+                }
+
                 var word = name[start..position];
-                int uppercaseLength = 0;
-                while (uppercaseLength < word.Length && char.IsUpper(word[uppercaseLength]))
-                {
-                    uppercaseLength++;
-                }
-
-                int wordEnd = uppercaseLength;
-                while (wordEnd < word.Length && (char.IsUpper(word[wordEnd]) || char.IsNumber(word[wordEnd])))
-                {
-                    wordEnd++;
-                }
-
-                if (uppercaseLength >= 1 && wordEnd == word.Length &&
-                    Array.IndexOf(_preservedUppercaseWords, word) < 0)
+                if (Array.IndexOf(_preservedUppercaseWords, word) < 0)
                 {
                     result.Append(word[0]);
                     result.Append(word[1..].ToLowerInvariant());
@@ -53,6 +53,14 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                 else
                 {
                     result.Append(word);
+                }
+
+                bool isIpVersion = word == "IP" && position + 1 < name.Length && name[position] == 'v' &&
+                    (name[position + 1] == '4' || name[position + 1] == '6') &&
+                    (position + 2 == name.Length || char.IsUpper(name[position + 2]));
+                if (followedByLowercase && position < name.Length && char.IsLower(name[position]) && word.Length > 1 && !isIpVersion)
+                {
+                    result.Append(char.ToUpperInvariant(name[position++]));
                 }
             }
 

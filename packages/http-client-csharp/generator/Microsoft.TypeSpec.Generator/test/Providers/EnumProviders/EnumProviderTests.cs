@@ -1376,11 +1376,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("AND", false),
                 ("OR", false),
                 ("NOT_FOUND", false),
-                ("FooOR", false),
-                ("ORfoo", false),
+                ("FooNOR", false),
+                ("ORbar", false),
                 ("Foo_OR", false),
                 ("OR_foo", false),
-                ("ORFoo", false),
+                ("ORBaz", false),
                 ("FooHTTP", false),
                 ("HTTPStatus", false),
                 ("HTTP2", false),
@@ -1388,7 +1388,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("UTF16LE", false),
                 ("UTF16BE", false),
                 ("UTF16LE", true),
-                ("UTF16Le", false),
+                ("UTF16Word", false),
                 ("VM2", false),
                 ("IO2", false),
                 ("IPV4", false),
@@ -1396,7 +1396,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("HTTP2foo", false),
                 ("HTTP2", true),
                 ("IOStream", false),
-                ("CallbackURL", false),
+                ("CallbackURLValue", false),
                 ("CALLBACKURL", false),
                 ("CALLBACK_URL", false),
                 ("S3API", false),
@@ -1420,13 +1420,35 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "And", "Or", "NotFound", "FooOR", "ORfoo", "FooOr", "OrFoo", "ORFoo", "FooHTTP", "HTTPStatus",
-                    "Http2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "UTF16Le", "Vm2", "Io2", "IPV4", "IPV6", "HTTP2foo", "HTTP2", "IOStream", "CallbackURL",
+                    "And", "Or", "NotFound", "FooNor", "OrBar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
+                    "Http2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "Utf16Word", "Vm2", "Io2", "IPV4", "IPV6", "Http2Foo", "HTTP2", "IOStream", "CallbackUrlValue",
                     "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND"
                 },
                 provider.Properties.Select(p => p.Name).ToArray());
             var content = new TypeProviderWriter(provider).Write().Content;
             Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
+        }
+
+        [TestCase("FooOR", "FooOr", false)]
+        [TestCase("FooOR", "FooOR", true)]
+        [TestCase("ORfoo", "OrFoo", false)]
+        [TestCase("ORfoo", "ORfoo", true)]
+        [TestCase("ORFoo", "OrFoo", false)]
+        [TestCase("ORFoo", "ORFoo", true)]
+        [TestCase("UTF16Le", "Utf16Le", false)]
+        [TestCase("UTF16Le", "UTF16Le", true)]
+        [TestCase("CallbackURL", "CallbackUri", false)]
+        [TestCase("CallbackURL", "CallbackURL", true)]
+        public void BuildEnumType_ExtensibleMixedCaseMember(string name, string expected, bool isExactName)
+        {
+            MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(string));
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("MockInputEnum", InputPrimitiveType.String, values, isExtensible: true);
+            values.Add(InputFactory.EnumMember.String(name, name, input, isExactName: isExactName));
+
+            var provider = EnumProvider.Create(input);
+            Assert.AreEqual(expected, provider.Properties.Single().Name);
+            Assert.AreEqual(name, ((LiteralExpression)provider.EnumValues.Single().Field.InitializationValue!).Literal);
         }
 
         [Test]
@@ -1640,22 +1662,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 lastContractCompilation: hasLastContract ? async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: "Last") : null);
             var input = InputFactory.StringEnum("mockInputEnum",
             [
-                ("Ip_AND", "and"), ("Ip_OR", "or"), ("Ip_NOT", "not"), ("Ip_NOR", "nor"), ("Db_AND", "db-and")
+                ("Ip_AND", "and"), ("Ip_OR", "or"), ("Ip_NOT", "not"), ("Ip_NOR", "nor"), ("Db_AND", "db-and"),
+                ("FooOR", "foo-or"), ("ORfoo", "or-foo")
             ], isExtensible: true);
             var provider = EnumProvider.Create(input);
             provider.EnsureBuilt();
 
             var expectedNames = hasCustomCode
-                ? new[] { "IPAND", "IPOR", "IPNOT", "IPNOR", hasLastContract ? "DB_AND" : "DBAnd" }
-                : new[] { hasLastContract ? "IpAND" : "IPAnd", "IPOr", "IPNot", "IPNor", hasLastContract ? "DB_AND" : "DBAnd" };
+                ? new[] { "IPAND", "IPOR", "IPNOT", "IPNOR", hasLastContract ? "DB_AND" : "DBAnd", "FooOR", hasLastContract ? "ORfoo" : "OrFoo" }
+                : new[] { hasLastContract ? "IpAND" : "IPAnd", "IPOr", "IPNot", "IPNor", hasLastContract ? "DB_AND" : "DBAnd", "FooOr", hasLastContract ? "ORfoo" : "OrFoo" };
             CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(v => v.Name));
-            CollectionAssert.AreEqual(new[] { "and", "or", "not", "nor", "db-and" }, provider.EnumValues.Select(v => v.Value));
+            CollectionAssert.AreEqual(new[] { "and", "or", "not", "nor", "db-and", "foo-or", "or-foo" }, provider.EnumValues.Select(v => v.Value));
 
             provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
             provider.ProcessTypeForBackCompatibility();
             if (hasCustomCode)
             {
-                CollectionAssert.AreEqual(new[] { "IPOR", "IPNOR", expectedNames[4] }, provider.Properties.Select(p => p.Name));
+                CollectionAssert.AreEqual(new[] { "IPOR", "IPNOR", expectedNames[4], expectedNames[6] }, provider.Properties.Select(p => p.Name));
                 CollectionAssert.Contains(provider.Fields.Select(f => f.Name), "IPANDValue");
                 CollectionAssert.DoesNotContain(provider.Fields.Select(f => f.Name), "IPORValue");
             }

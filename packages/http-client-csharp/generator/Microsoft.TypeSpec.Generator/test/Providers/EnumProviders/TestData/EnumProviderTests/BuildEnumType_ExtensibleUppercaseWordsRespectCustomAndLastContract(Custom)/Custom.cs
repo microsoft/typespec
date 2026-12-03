@@ -13,6 +13,8 @@ namespace Sample.Models
     {
         [CodeGenMember("IPAND")]
         public static MockInputEnum CustomAnd { get; } = new MockInputEnum(IPANDValue);
+        [CodeGenMember("FooOR")]
+        public static MockInputEnum CustomFoo { get; } = new MockInputEnum(FooORValue);
         private const string IPORValue = "custom-or";
     }
 }

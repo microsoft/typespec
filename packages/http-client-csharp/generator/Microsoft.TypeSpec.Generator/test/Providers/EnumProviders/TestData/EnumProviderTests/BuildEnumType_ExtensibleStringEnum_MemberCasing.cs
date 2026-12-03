@@ -14,11 +14,11 @@ namespace Sample.Models
         private const string AndValue = "AND";
         private const string OrValue = "OR";
         private const string NotFoundValue = "NOT_FOUND";
-        private const string FooORValue = "FooOR";
-        private const string ORfooValue = "ORfoo";
+        private const string FooNorValue = "FooNOR";
+        private const string OrBarValue = "ORbar";
         private const string FooOrValue = "Foo_OR";
         private const string OrFooValue = "OR_foo";
-        private const string ORFooValue = "ORFoo";
+        private const string OrBazValue = "ORBaz";
         private const string FooHTTPValue = "FooHTTP";
         private const string HTTPStatusValue = "HTTPStatus";
         private const string Http2Value = "HTTP2";
@@ -26,15 +26,15 @@ namespace Sample.Models
         private const string Utf16leValue = "UTF16LE";
         private const string Utf16beValue = "UTF16BE";
         private const string UTF16LEValue = "UTF16LE";
-        private const string UTF16LeValue = "UTF16Le";
+        private const string Utf16WordValue = "UTF16Word";
         private const string Vm2Value = "VM2";
         private const string Io2Value = "IO2";
         private const string IPV4Value = "IPV4";
         private const string IPV6Value = "IPV6";
-        private const string HTTP2fooValue = "HTTP2foo";
+        private const string Http2FooValue = "HTTP2foo";
         private const string HTTP2Value = "HTTP2";
         private const string IOStreamValue = "IOStream";
-        private const string CallbackURLValue = "CallbackURL";
+        private const string CallbackUrlValueValue = "CallbackURLValue";
         private const string CallbackurlValue = "CALLBACKURL";
         private const string CallbackUriValue = "CALLBACK_URL";
         private const string S3apiValue = "S3API";
@@ -60,15 +60,15 @@ namespace Sample.Models
 
         public static global::Sample.Models.MockInputEnum NotFound { get; } = new global::Sample.Models.MockInputEnum(NotFoundValue);
 
-        public static global::Sample.Models.MockInputEnum FooOR { get; } = new global::Sample.Models.MockInputEnum(FooORValue);
+        public static global::Sample.Models.MockInputEnum FooNor { get; } = new global::Sample.Models.MockInputEnum(FooNorValue);
 
-        public static global::Sample.Models.MockInputEnum ORfoo { get; } = new global::Sample.Models.MockInputEnum(ORfooValue);
+        public static global::Sample.Models.MockInputEnum OrBar { get; } = new global::Sample.Models.MockInputEnum(OrBarValue);
 
         public static global::Sample.Models.MockInputEnum FooOr { get; } = new global::Sample.Models.MockInputEnum(FooOrValue);
 
         public static global::Sample.Models.MockInputEnum OrFoo { get; } = new global::Sample.Models.MockInputEnum(OrFooValue);
 
-        public static global::Sample.Models.MockInputEnum ORFoo { get; } = new global::Sample.Models.MockInputEnum(ORFooValue);
+        public static global::Sample.Models.MockInputEnum OrBaz { get; } = new global::Sample.Models.MockInputEnum(OrBazValue);
 
         public static global::Sample.Models.MockInputEnum FooHTTP { get; } = new global::Sample.Models.MockInputEnum(FooHTTPValue);
 
@@ -84,7 +84,7 @@ namespace Sample.Models
 
         public static global::Sample.Models.MockInputEnum UTF16LE { get; } = new global::Sample.Models.MockInputEnum(UTF16LEValue);
 
-        public static global::Sample.Models.MockInputEnum UTF16Le { get; } = new global::Sample.Models.MockInputEnum(UTF16LeValue);
+        public static global::Sample.Models.MockInputEnum Utf16Word { get; } = new global::Sample.Models.MockInputEnum(Utf16WordValue);
 
         public static global::Sample.Models.MockInputEnum Vm2 { get; } = new global::Sample.Models.MockInputEnum(Vm2Value);
 
@@ -94,13 +94,13 @@ namespace Sample.Models
 
         public static global::Sample.Models.MockInputEnum IPV6 { get; } = new global::Sample.Models.MockInputEnum(IPV6Value);
 
-        public static global::Sample.Models.MockInputEnum HTTP2foo { get; } = new global::Sample.Models.MockInputEnum(HTTP2fooValue);
+        public static global::Sample.Models.MockInputEnum Http2Foo { get; } = new global::Sample.Models.MockInputEnum(Http2FooValue);
 
         public static global::Sample.Models.MockInputEnum HTTP2 { get; } = new global::Sample.Models.MockInputEnum(HTTP2Value);
 
         public static global::Sample.Models.MockInputEnum IOStream { get; } = new global::Sample.Models.MockInputEnum(IOStreamValue);
 
-        public static global::Sample.Models.MockInputEnum CallbackURL { get; } = new global::Sample.Models.MockInputEnum(CallbackURLValue);
+        public static global::Sample.Models.MockInputEnum CallbackUrlValue { get; } = new global::Sample.Models.MockInputEnum(CallbackUrlValueValue);
 
         public static global::Sample.Models.MockInputEnum Callbackurl { get; } = new global::Sample.Models.MockInputEnum(CallbackurlValue);
 
