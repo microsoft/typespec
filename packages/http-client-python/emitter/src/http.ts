@@ -778,7 +778,8 @@ function emitHttpBodyParameter(
     contentTypes: bodyParam.contentTypes,
     location: bodyParam.kind,
     clientName: bodyParam.isGeneratedName ? "body" : getClientName(bodyParam),
-    wireName: bodyParam.isGeneratedName ? "body" : bodyParam.name,
+    // `name` carries any client-only rename; REST examples are keyed by the serialized name.
+    wireName: bodyParam.isGeneratedName ? "body" : bodyParam.serializedName,
     implementation: getImplementation(context, bodyParam),
     clientDefaultValue: bodyParam.clientDefaultValue,
     defaultContentType: bodyParam.defaultContentType,
