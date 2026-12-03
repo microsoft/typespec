@@ -820,4 +820,3 @@ namespace SseTerminalSentinel {
   ): SSEStream<UnsupportedSentinelContentType>;
   @route("/non-string-terminal") @get op nonStringTerminal(): SSEStream<NonStringTerminalLiteral>;
 }
-

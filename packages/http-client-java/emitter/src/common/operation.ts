@@ -9,7 +9,6 @@ import type {
   Response,
   SseTerminalSentinelMetadata,
 } from "./schemas/model.js";
-export type { SseTerminalSentinelMetadata } from "./schemas/model.js";
 import {
   createAspect,
   createMetadata,
@@ -17,6 +16,8 @@ import {
   initializeMetadata,
   SchemaType,
 } from "./schemas/model.js";
+
+export type { SseTerminalSentinelMetadata } from "./schemas/model.js";
 
 /** represents a single callable endpoint with a discrete set of inputs, and any number of output possibilities (responses or exceptions)  */
 export interface Operation extends Aspect {

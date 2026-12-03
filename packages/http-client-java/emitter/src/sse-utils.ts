@@ -1,8 +1,4 @@
-import type {
-  ObjectSchema,
-  Schema,
-  SseTerminalSentinelMetadata,
-} from "./common/schemas/model.js";
+import type { ObjectSchema, Schema, SseTerminalSentinelMetadata } from "./common/schemas/model.js";
 import {
   addProperty,
   createObjectSchema,

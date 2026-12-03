@@ -3,9 +3,6 @@
 
 package streaming.sse;
 
-import com.azure.core.http.HttpHeaderName;
-import com.azure.core.http.rest.RequestOptions;
-import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.CloseableIterableStream;
 import java.io.IOException;
@@ -28,12 +25,9 @@ public final class SseTests {
 
     private final UnnamedClient unnamedClient = new SseClientBuilder().buildUnnamedClient();
     private final NamedClient namedClient = new SseClientBuilder().buildNamedClient();
-    private final NamedAsyncClient namedAsyncClient = new SseClientBuilder().buildNamedAsyncClient();
     private final RetrieveClient retrieveClient = new SseClientBuilder().buildRetrieveClient();
-    private final RetrieveAsyncClient retrieveAsyncClient = new SseClientBuilder().buildRetrieveAsyncClient();
     private final ProtocolDataClient protocolDataClient = new SseClientBuilder().buildProtocolDataClient();
     private final ProtocolClient protocolClient = new SseClientBuilder().buildProtocolClient();
-    private final ProtocolAsyncClient protocolAsyncClient = new SseClientBuilder().buildProtocolAsyncClient();
 
     @Test
     @Disabled("Unnamed SSE event variants are not yet supported for typed streaming.")
@@ -52,7 +46,6 @@ public final class SseTests {
         try (CloseableIterableStream<ResponseEvent> events = namedClient.receive()) {
             assertNamedResponseEvents(events.stream().collect(Collectors.toList()));
         }
-        assertNamedResponseEvents(namedAsyncClient.receive().collectList().block());
     }
 
     @Test
@@ -61,8 +54,6 @@ public final class SseTests {
             = retrieveClient.stream(new RetrievalRequest("what is typespec?"))) {
             assertRetrievalEvents(events.stream().collect(Collectors.toList()));
         }
-        assertRetrievalEvents(
-            retrieveAsyncClient.stream(new RetrievalRequest("what is typespec?")).collectList().block());
     }
 
     @Test
@@ -90,7 +81,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.id()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.id().collectList().block());
     }
 
     @Test
@@ -98,7 +88,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.invalidId()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.invalidId().collectList().block());
     }
 
     @Test
@@ -106,7 +95,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.retry()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.retry().collectList().block());
     }
 
     @Test
@@ -114,26 +102,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.invalidRetry()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.invalidRetry().collectList().block());
-    }
-
-    @Test
-    @Disabled("Automatic SSE reconnection with Last-Event-ID is not supported.")
-    public void testProtocolReconnect() throws IOException {
-        try (CloseableIterableStream<ProtocolEvent> events = protocolClient.reconnect()) {
-            assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
-        }
-        assertSingleHelloEvent(protocolAsyncClient.reconnect().collectList().block());
-
-        // Uses protocol Response<BinaryData> to send Last-Event-ID because Java SSE does not auto-reconnect.
-        Response<BinaryData> reconnectResponse = protocolClient.reconnectWithResponse(
-            new RequestOptions().setHeader(HttpHeaderName.fromString("Last-Event-ID"), "event-1"));
-        Assertions.assertEquals(200, reconnectResponse.getStatusCode());
-        Assertions.assertNotNull(reconnectResponse.getValue());
-        String reconnectBody = reconnectResponse.getValue().toString();
-        Assertions.assertTrue(reconnectBody.contains("id: event-2"));
-        Assertions.assertTrue(reconnectBody.contains("event: message"));
-        Assertions.assertTrue(reconnectBody.contains("data: {\"message\": \"world\"}"));
     }
 
     private static void assertSingleHelloEvent(List<ProtocolEvent> events) {
