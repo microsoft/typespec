@@ -582,4 +582,20 @@ describe("@prop", () => {
     strictEqual(getDoc(program, Base.properties.get("name")!), "This is the name prop doc.");
     strictEqual(getDoc(program, Base.properties.get("age")!), "This is the age prop doc.");
   });
+
+  it("only the last of several doc comments applies", async () => {
+    const { Base, program } = await Tester.compile(t.code`
+    /**
+     * @prop name First name
+     * @prop age First age
+     */
+    /**
+     * @prop name Second name
+     */
+    model ${t.model("Base")} { name: string, age: int32 }
+    `);
+
+    strictEqual(getDoc(program, Base.properties.get("name")!), "Second name");
+    strictEqual(getDoc(program, Base.properties.get("age")!), undefined);
+  });
 });
