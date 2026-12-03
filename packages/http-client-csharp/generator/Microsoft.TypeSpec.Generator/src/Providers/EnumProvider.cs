@@ -161,10 +161,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 var normalizedName = name;
+                var previousAcronymName = name;
                 var hasNewUrlRewrite = false;
                 if (normalizeUppercase)
                 {
-                    var previousAcronymName = name.NormalizeCSharpAcronyms();
+                    previousAcronymName = name.NormalizeCSharpAcronyms();
                     if (IsCustomizedValueName(previousAcronymName))
                     {
                         normalizedNames[i] = previousAcronymName;
@@ -180,6 +181,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName))
                 {
                     normalizedName = name;
+                }
+                else if (lastContractNames.Contains(previousAcronymName, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName))
+                {
+                    normalizedName = previousAcronymName;
                 }
                 else if (hasNewUrlRewrite && !IsCustomizedValueName(normalizedName))
                 {

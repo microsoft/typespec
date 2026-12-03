@@ -1661,6 +1661,44 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task BuildEnumType_PreservesDistinctAcronymNormalizedContractNames(bool reverseOrder)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var values = new[] { ("Ip_AND", "and"), ("IpAnd", "mixed") };
+            var input = InputFactory.StringEnum("mockInputEnum",
+                reverseOrder ? values.Reverse() : values, isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.ProcessTypeForBackCompatibility();
+
+            var expectedNames = reverseOrder ? new[] { "IPAnd", "IPAND" } : new[] { "IPAND", "IPAnd" };
+            CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(reverseOrder ? new[] { "mixed", "and" } : new[] { "and", "mixed" },
+                provider.EnumValues.Select(v => v.Value));
+            CollectionAssert.AreEqual(expectedNames, provider.Properties.Select(p => p.Name));
+            CollectionAssert.AreEqual(expectedNames.Select(n => n + "Value"), provider.Fields.Skip(1).Select(f => f.Name));
+        }
+
+        [Test]
+        public async Task BuildEnumType_CustomizedNormalizedNameTakesPrecedenceOverAcronymContractName()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(BuildEnumType_PreservesDistinctAcronymNormalizedContractNames)));
+            var input = InputFactory.StringEnum("mockInputEnum", [("Ip_AND", "and")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("IPAnd", provider.EnumValues.Single().Name);
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+            CollectionAssert.IsEmpty(provider.Properties);
+        }
+
         [Test]
         public void BuildEnumType_AcronymNormalizationAllowsDuplicateNames(
             [Values(false, true)] bool isExtensible,
