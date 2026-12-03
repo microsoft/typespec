@@ -218,14 +218,10 @@ namespace Microsoft.TypeSpec.Generator
                     var currentModel = await document.GetSemanticModelAsync();
                     if (currentRoot != null && currentModel != null)
                     {
-                        var reducedRoot = await Task.Run(() => BoundedPostReducer.Reduce(currentRoot, currentModel, _useBoundedPostReductionFallback));
+                        var reducedRoot = await Task.Run(() => BoundedPostReducer.Reduce(currentRoot, currentModel, allowUnusedNormalImports: false));
                         if (!ReferenceEquals(reducedRoot, currentRoot))
                         {
                             document = document.WithSyntaxRoot(reducedRoot);
-                        }
-                        if (_useBoundedPostReductionFallback)
-                        {
-                            document = await Simplifier.ReduceAsync(document);
                         }
                     }
                 }
