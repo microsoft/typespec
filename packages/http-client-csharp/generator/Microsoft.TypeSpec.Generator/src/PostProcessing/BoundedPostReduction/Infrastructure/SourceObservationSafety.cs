@@ -20,6 +20,11 @@ internal static class SourceObservationSafety
     {
         foreach (var ancestor in member.Ancestors())
         {
+            if (ancestor is AttributeArgumentSyntax or AttributeSyntax)
+            {
+                return true;
+            }
+
             if (ancestor is InterpolatedStringExpressionSyntax interpolated &&
                 (model.GetOperation(interpolated) is IInterpolatedStringHandlerCreationOperation ||
                  model.GetTypeInfo(interpolated).ConvertedType?.SpecialType != SpecialType.System_String))

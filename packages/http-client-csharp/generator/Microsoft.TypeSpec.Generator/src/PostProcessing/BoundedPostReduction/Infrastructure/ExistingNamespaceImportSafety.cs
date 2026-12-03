@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -18,7 +19,7 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal sealed class ExistingNamespaceImportSafety
 {
-    private static readonly ConditionalWeakTable<Compilation, CompilationImportEnvironment> s_environments = new();
+    private static readonly ConditionalWeakTable<Compilation, Lazy<CompilationImportEnvironment>> s_environments = new();
 
     private readonly SyntaxNode _root;
     private readonly SemanticModel _model;
@@ -101,7 +102,9 @@ internal sealed class ExistingNamespaceImportSafety
     }
 
     private CompilationImportEnvironment GetEnvironment() =>
-        _environment ??= s_environments.GetValue(_model.Compilation, CompilationImportEnvironment.Analyze);
+        _environment ??= s_environments.GetValue(
+            _model.Compilation,
+            static compilation => new Lazy<CompilationImportEnvironment>(() => CompilationImportEnvironment.Analyze(compilation))).Value;
 
     private (SyntaxNode Scope, INamespaceSymbol Namespace)[]? TryGetFastPathImports()
     {

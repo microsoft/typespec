@@ -1,6 +1,10 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using System.IO;
+using System.Reflection;
+using System.Runtime.Loader;
+using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.PostProcessing.BoundedPostReduction;
@@ -68,5 +72,61 @@ public class ExpressionReductionTests
     public void SourceObservedAndTriviaProtectedExpressionsAreRetained(string source)
     {
         BoundedPostReductionTestHelpers.AssertRewrite(source, source);
+    }
+
+    [Test]
+    public void ExtensionReceiverSourceObservationRetainsObservedCallsAndReducesNonObservingControl()
+    {
+        const string source = """
+            using System.Runtime.CompilerServices;
+            namespace Example
+            {
+                public class Clock
+                {
+                    public static string Text() => "ok";
+                    public static string? MaybeText() => "ok";
+                }
+                public static class Ext
+                {
+                    public static string Observe(this string receiver, [CallerArgumentExpression("receiver")] string expr = null!) => expr;
+                    public static string Pass(this string receiver) => receiver;
+                }
+                public class C
+                {
+                    public string DirectObserved() => global::Example.Clock.Text().Observe();
+                    public string? ConditionalObserved() => global::Example.Clock.MaybeText()?.Observe();
+                    public string NonObserving() => global::Example.Clock.Text().Pass();
+                }
+            }
+            """;
+
+        var expected = source.Replace(
+            "public string NonObserving() => global::Example.Clock.Text().Pass();",
+            "public string NonObserving() => Clock.Text().Pass();");
+
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected, nullableContext: NullableContextOptions.Enable);
+
+        // Emit and invoke the rewritten code to verify runtime CallerArgumentExpression capture matches original spelling.
+        var reduced = BoundedPostReductionTestHelpers.Reduce(source, nullableContext: NullableContextOptions.Enable);
+        var compilation = BoundedPostReductionTestHelpers.CreateCompilation(reduced, out _, NullableContextOptions.Enable);
+        using var peStream = new MemoryStream();
+        var emitResult = compilation.Emit(peStream);
+        Assert.That(emitResult.Success, Is.True);
+        peStream.Position = 0;
+
+        var alc = new AssemblyLoadContext("ExtReceiverCaptureCheck", isCollectible: true);
+        try
+        {
+            var assembly = alc.LoadFromStream(peStream);
+            var hostType = assembly.GetType("Example.C")!;
+            var instance = System.Activator.CreateInstance(hostType)!;
+            Assert.That(hostType.GetMethod("DirectObserved")!.Invoke(instance, null), Is.EqualTo("global::Example.Clock.Text()"));
+            Assert.That(hostType.GetMethod("ConditionalObserved")!.Invoke(instance, null), Is.EqualTo("global::Example.Clock.MaybeText()"));
+            Assert.That(hostType.GetMethod("NonObserving")!.Invoke(instance, null), Is.EqualTo("ok"));
+        }
+        finally
+        {
+            alc.Unload();
+        }
     }
 }

@@ -111,7 +111,9 @@ public class BoundedPostReducerWorkspaceTests
         var disabledText = await RunWorkspaceAsync(source, disableRoslynReduce: true);
         Assert.That(disabledText, Does.Contain("global::Sample.Dep"));
 
-        var customRewriterText = await RunWorkspaceAsync(source, addCustomRewriter: true);
+        var recordingRewriter = new RecordingRewriter();
+        var customRewriterText = await RunWorkspaceAsync(source, customRewriter: recordingRewriter);
+        Assert.That(recordingRewriter.SawOriginalQualifiedName, Is.True);
         Assert.That(customRewriterText, Does.Not.Contain("global::Sample.Dep"));
     }
 
@@ -193,13 +195,13 @@ public class BoundedPostReducerWorkspaceTests
     private static async Task<string> RunWorkspaceAsync(
         string source,
         bool disableRoslynReduce = false,
-        bool addCustomRewriter = false)
+        LibraryRewriter? customRewriter = null)
     {
         await MockHelpers.LoadMockGeneratorAsync(
             configuration: disableRoslynReduce ? """{"disable-roslyn-reduce": true}""" : null);
-        if (addCustomRewriter)
+        if (customRewriter is not null)
         {
-            CodeModelGenerator.Instance.AddRewriter(new NoOpRewriter());
+            CodeModelGenerator.Instance.AddRewriter(customRewriter);
         }
 
         var workspace = await GeneratedCodeWorkspace.Create(false);
@@ -215,7 +217,17 @@ public class BoundedPostReducerWorkspaceTests
         throw new InvalidOperationException("Host.cs was not emitted by GeneratedCodeWorkspace.");
     }
 
-    private sealed class NoOpRewriter : LibraryRewriter
+    private sealed class RecordingRewriter : LibraryRewriter
     {
+        public bool SawOriginalQualifiedName { get; private set; }
+
+        public override SyntaxNode? Visit(SyntaxNode? node)
+        {
+            if (node != null && node.ToString().Contains("global::Sample.Dep", StringComparison.Ordinal))
+            {
+                SawOriginalQualifiedName = true;
+            }
+            return base.Visit(node);
+        }
     }
 }
