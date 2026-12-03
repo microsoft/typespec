@@ -15,10 +15,12 @@ namespace Sample
                 return options;
             }
             global::System.ClientModel.Primitives.ModelReaderWriterOptions xmlOptions = new global::System.ClientModel.Primitives.ModelReaderWriterOptions("X");
-            foreach (global::System.ClientModel.Primitives.ModelProxy proxy in options.Proxies)
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            foreach (global::System.ClientModel.Primitives.PersistableModelProxy proxy in options.Proxies)
             {
                 xmlOptions.Proxies.Add(proxy);
             }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             return xmlOptions;
         }
     }

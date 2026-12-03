@@ -39,7 +39,7 @@ namespace SampleNamespace
             {
                 Pipeline = global::System.ClientModel.Primitives.ClientPipeline.Create(options, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>(), new global::System.ClientModel.Primitives.PipelinePolicy[] { new global::System.ClientModel.Primitives.UserAgentPolicy(typeof(global::SampleNamespace.TestClient).Assembly) }, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>());
             }
-            _modelReaderWriterOptions = options.ModelProxies.ToWireOptions();
+            _modelReaderWriterOptions = options.ToWireOptions();
         }
 
         public TestClient(global::System.Uri endpoint, bool enableRetry, global::SampleNamespace.TestClientOptions options) : this(null, endpoint, enableRetry, options)

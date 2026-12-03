@@ -15,6 +15,8 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using SampleTypeSpec;
 
+#pragma warning disable SCME0007 // Model proxies are evaluation-only.
+
 namespace TestProjects.Local.Tests
 {
     public class ModelProxyTests
@@ -32,6 +34,23 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(new[] { "proxy:first", "proxy:second" }, page.Items.Select(item => item.Rename));
             Assert.AreEqual("proxy:nested", roundTrip!.RequiredModel.Rename);
             Assert.AreEqual(3, proxy.ReadCount);
+        }
+
+        // A proxy that implements only the JSON members reads and writes nested models through the generated serialization:
+        // its BinaryData read defaults to the JSON reader.
+        [Test]
+        public void NestedModelsUseJsonOnlyProxy()
+        {
+            var proxy = new JsonOnlyThingProxy();
+            var options = CreateOptions(proxy);
+
+            var roundTrip = ModelReaderWriter.Read<RoundTripModel>(
+                BinaryData.FromString("""{"requiredModel":{"name":"nested"}}"""), options, SampleTypeSpecContext.Default);
+            var written = ModelReaderWriter.Write(new PageThing([CreateThing("item")]), options, SampleTypeSpecContext.Default);
+
+            Assert.AreEqual("json:nested", roundTrip!.RequiredModel.Rename);
+            using var document = JsonDocument.Parse(written);
+            Assert.AreEqual("item", document.RootElement.GetProperty("items")[0].GetProperty("json").GetString());
         }
 
         [Test]
@@ -249,21 +268,21 @@ namespace TestProjects.Local.Tests
             }
         }
 
-        private static ModelReaderWriterOptions CreateOptions(ModelProxy proxy)
+        private static ModelReaderWriterOptions CreateOptions(PersistableModelProxy proxy)
         {
             var options = new ModelReaderWriterOptions("W");
             options.Proxies.Add(proxy);
             return options;
         }
 
-        private static SampleTypeSpecClient CreateClient(StubHandler handler, ModelProxy proxy)
+        private static SampleTypeSpecClient CreateClient(StubHandler handler, PersistableModelProxy proxy)
         {
             var options = new SampleTypeSpecClientOptions
             {
                 Transport = new HttpClientPipelineTransport(new HttpClient(handler)),
                 RetryPolicy = new ClientRetryPolicy(0)
             };
-            options.ModelProxies.Add(proxy);
+            options.PersistableModelProxies.Add(proxy);
             return new SampleTypeSpecClient(new Uri("https://example.com"), new ApiKeyCredential("key"), options);
         }
 
@@ -323,6 +342,25 @@ namespace TestProjects.Local.Tests
             protected override string? Describe(Thing model) => model.Rename;
         }
 
+        // Implements only the abstract JSON members, as System.ClientModel recommends for JSON proxies.
+        private sealed class JsonOnlyThingProxy : PersistableModelProxy<Thing>
+        {
+            public override Thing Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                var thing = ModelReaderWriter.Read<Thing>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+                thing.Rename = $"json:{thing.Rename}";
+                return thing;
+            }
+
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("json", ((Thing)options.ProxiedModel!).Rename);
+                writer.WriteEndObject();
+            }
+        }
+
         private sealed class AnotherDynamicModelProxy : TestProxy<AnotherDynamicModel>
         {
             protected override AnotherDynamicModel Transform(AnotherDynamicModel model) => new($"proxy:{model.Bar}");
@@ -357,8 +395,8 @@ namespace TestProjects.Local.Tests
             }
         }
 
-        // XML proxies only implement IPersistableModel<T>; reads transform the model's own XML deserialization.
-        private abstract class XmlTestProxy<T> : ModelProxy<T> where T : class
+        // XML proxies override the non-JSON members; reads transform the model's own XML deserialization.
+        private abstract class XmlTestProxy<T> : PersistableModelProxy<T> where T : class
         {
             public int ReadCount { get; private set; }
 
@@ -376,11 +414,15 @@ namespace TestProjects.Local.Tests
             public override BinaryData Write(ModelReaderWriterOptions options) => throw new NotSupportedException();
 
             public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
+
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw new NotSupportedException();
+
+            public override T Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => throw new NotSupportedException();
         }
 
         // Reads by delegating to the model's own serialization and transforming the result, and writes a marker
         // object describing the original model so tests can tell which serializer handled each nested model.
-        private abstract class TestProxy<T> : ModelProxy<T>, IJsonModel<T> where T : class
+        private abstract class TestProxy<T> : PersistableModelProxy<T> where T : class
         {
             private readonly bool _canHandle;
 
@@ -401,7 +443,7 @@ namespace TestProjects.Local.Tests
 
             public override bool CanHandle(ReadOnlyMemory<byte> data, ModelReaderWriterOptions options) => _canHandle;
 
-            public override bool CanHandle(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => _canHandle;
+            public override bool CanHandle(Utf8JsonReader reader, ModelReaderWriterOptions options) => _canHandle;
 
             public override T Create(BinaryData data, ModelReaderWriterOptions options)
             {
@@ -409,7 +451,7 @@ namespace TestProjects.Local.Tests
                 return Transform(ModelReaderWriter.Read<T>(data, ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!);
             }
 
-            void IJsonModel<T>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
             {
                 WriteCount++;
                 writer.WriteStartObject();
@@ -417,12 +459,11 @@ namespace TestProjects.Local.Tests
                 writer.WriteEndObject();
             }
 
-            T IJsonModel<T>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
-                => throw new NotSupportedException();
-
-            public override BinaryData Write(ModelReaderWriterOptions options) => throw new NotSupportedException();
-
-            public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
+            public override T Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                return Create(BinaryData.FromString(document.RootElement.GetRawText()), options);
+            }
         }
     }
 }

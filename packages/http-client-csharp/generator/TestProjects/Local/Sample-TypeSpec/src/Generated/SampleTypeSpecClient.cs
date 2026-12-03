@@ -77,7 +77,7 @@ namespace SampleTypeSpec
             {
                 Pipeline = ClientPipeline.Create(options, Array.Empty<PipelinePolicy>(), new PipelinePolicy[] { new UserAgentPolicy(typeof(SampleTypeSpecClient).Assembly) }, Array.Empty<PipelinePolicy>());
             }
-            _modelReaderWriterOptions = options.ModelProxies.ToWireOptions();
+            _modelReaderWriterOptions = options.ToWireOptions();
             _apiVersion = options.Version;
         }
 

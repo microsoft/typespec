@@ -93,7 +93,7 @@ namespace SampleTypeSpec
             {
                 Pipeline = ClientPipeline.Create(options, Array.Empty<PipelinePolicy>(), new PipelinePolicy[] { new UserAgentPolicy(typeof(Notebooks).Assembly) }, Array.Empty<PipelinePolicy>());
             }
-            _modelReaderWriterOptions = options.ModelProxies.ToWireOptions();
+            _modelReaderWriterOptions = options.ToWireOptions();
         }
 
         /// <summary> Initializes a new instance of Notebooks. </summary>

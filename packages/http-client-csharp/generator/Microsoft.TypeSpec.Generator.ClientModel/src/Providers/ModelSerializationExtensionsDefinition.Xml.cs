@@ -103,10 +103,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     Return(options)
                 },
                 Declare("xmlOptions", typeof(ModelReaderWriterOptions), New.Instance(typeof(ModelReaderWriterOptions), ModelReaderWriterOptionsSnippets.XmlFormat), out var xmlOptions),
-                new ForEachStatement(typeof(ModelProxy), "proxy", options.Property(nameof(ModelReaderWriterOptions.Proxies)), false, out var proxy)
+#pragma warning disable SCME0007 // Model proxies are evaluation-only.
+                SuppressModelProxyDiagnostic(new ForEachStatement(typeof(PersistableModelProxy), "proxy", options.Property(nameof(ModelReaderWriterOptions.Proxies)), false, out var proxy)
                 {
-                    xmlOptions.Property(nameof(ModelReaderWriterOptions.Proxies)).Invoke(nameof(IList<ModelProxy>.Add), proxy).Terminate()
-                },
+                    xmlOptions.Property(nameof(ModelReaderWriterOptions.Proxies)).Invoke(nameof(IList<object>.Add), proxy).Terminate()
+                }),
+#pragma warning restore SCME0007
                 Return(xmlOptions)
             };
 

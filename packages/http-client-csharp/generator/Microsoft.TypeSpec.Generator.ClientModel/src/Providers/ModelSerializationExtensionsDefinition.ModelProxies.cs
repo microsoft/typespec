@@ -26,36 +26,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private MethodProvider[] BuildModelProxyMethods()
         {
             MethodProvider shouldReadThroughProxy = BuildShouldReadThroughProxyMethodProvider();
-            return ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ToExpression().SupportsModelProxies
+            var clientPipelineApi = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ToExpression();
+            // ToWireOptions reads ClientPipelineOptions.PersistableModelProxies, so only clients built on those options use it.
+            return clientPipelineApi.SupportsModelProxies && clientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions))
                 ? [shouldReadThroughProxy, BuildToWireOptionsMethodProvider()]
                 : [shouldReadThroughProxy];
         }
 
-        // Clients keep the shared wire options when no proxies are configured so model reads and writes keep their fast paths.
+        // System.ClientModel marks the model proxy APIs experimental, so generated code suppresses the diagnostic where it uses them.
+        internal static MethodBodyStatement SuppressModelProxyDiagnostic(MethodBodyStatement statement)
+            => new SuppressionStatement(
+                statement,
+                Literal(ScmModelProvider.ModelProxyDiagnosticId),
+                ScmModelProvider.ScmEvaluationTypeSuppressionJustification);
+
+        // Copies the proxies configured on the client options into the options the client uses for its operations, and
+        // keeps the shared wire options when none are configured so model reads and writes keep their fast paths.
         private MethodProvider BuildToWireOptionsMethodProvider()
         {
-            var modelProxiesParameter = new ParameterProvider("modelProxies", FormattableStringHelpers.Empty, typeof(IList<ModelProxy>));
+            var clientOptionsParameter = new ParameterProvider("clientOptions", FormattableStringHelpers.Empty, typeof(ClientPipelineOptions));
             var signature = new MethodSignature(
                 Name: ToWireOptionsMethodName,
                 Modifiers: _methodModifiers,
-                Parameters: [modelProxiesParameter],
+                Parameters: [clientOptionsParameter],
                 ReturnType: typeof(ModelReaderWriterOptions),
                 Description: null,
                 ReturnDescription: null);
 
-            var body = new MethodBodyStatement[]
+#pragma warning disable SCME0007 // Model proxies are evaluation-only.
+            var modelProxies = clientOptionsParameter.Property(nameof(ClientPipelineOptions.PersistableModelProxies));
+            var body = SuppressModelProxyDiagnostic(new MethodBodyStatement[]
             {
-                new IfStatement(modelProxiesParameter.Property(nameof(ICollection<ModelProxy>.Count)).Equal(Int(0)))
+                new IfStatement(modelProxies.Property(nameof(ICollection<object>.Count)).Equal(Int(0)))
                 {
                     Return(WireOptionsField)
                 },
                 Declare("options", typeof(ModelReaderWriterOptions), New.Instance(typeof(ModelReaderWriterOptions), ModelReaderWriterOptionsSnippets.WireFormat), out var options),
-                new ForEachStatement(typeof(ModelProxy), "proxy", modelProxiesParameter, false, out var proxy)
+                new ForEachStatement(typeof(PersistableModelProxy), "proxy", modelProxies, false, out var proxy)
                 {
-                    options.Property(nameof(ModelReaderWriterOptions.Proxies)).Invoke(nameof(IList<ModelProxy>.Add), proxy).Terminate()
+                    options.Property(nameof(ModelReaderWriterOptions.Proxies)).Invoke(nameof(IList<object>.Add), proxy).Terminate()
                 },
                 Return(options)
-            };
+            });
+#pragma warning restore SCME0007
 
             return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
         }
@@ -76,7 +89,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 GenericArguments: [_t]);
 
             var isBuildable = Static(ProxyReadEligibility.Type).Invoke(IsBuildableMethodName, [contextParameter]);
-            var body = Return(optionsParameter.As<ModelReaderWriterOptions>().ProxiesCount().GreaterThan(Int(0)).And(isBuildable));
+            var body = SuppressModelProxyDiagnostic(Return(optionsParameter.As<ModelReaderWriterOptions>().ProxiesCount().GreaterThan(Int(0)).And(isBuildable)));
 
             return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
         }

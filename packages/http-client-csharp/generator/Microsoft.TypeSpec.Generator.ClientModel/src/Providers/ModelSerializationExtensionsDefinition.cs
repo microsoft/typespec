@@ -680,10 +680,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         return new MethodBodyStatement[]
                         {
                             options.Assign(ModelSerializationExtensionsSnippets.Wire, nullCoalesce: true).Terminate(),
-                            new IfStatement(mrwOptions.ProxiesCount().GreaterThan(Int(0)))
+                            SuppressModelProxyDiagnostic(new IfStatement(mrwOptions.ProxiesCount().GreaterThan(Int(0)))
                             {
                                 jsonModel.Assign(mrwOptions.ResolveProxy(jsonModel)).Terminate()
-                            },
+                            }),
                             jsonModel.Invoke(nameof(IJsonModel<object>.Write), writer, options).Terminate(),
                             Break
                         };

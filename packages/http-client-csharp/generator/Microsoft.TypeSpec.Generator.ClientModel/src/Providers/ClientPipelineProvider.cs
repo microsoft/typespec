@@ -36,9 +36,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         public override bool SupportsModelProxies => true;
 
-        // Copies ClientPipelineOptions.ModelProxies into the client's options; creating the pipeline freezes them.
+        // Copies ClientPipelineOptions.PersistableModelProxies into the client's options; creating the pipeline freezes them.
         public override ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions)
-            => ModelSerializationExtensionsSnippets.ToWireOptions(clientOptions.Property(nameof(ClientPipelineOptions.ModelProxies)));
+            => ModelSerializationExtensionsSnippets.ToWireOptions(clientOptions);
 
         public override MethodBodyStatement[] CreateMessage(
             HttpRequestOptionsApi requestOptions,

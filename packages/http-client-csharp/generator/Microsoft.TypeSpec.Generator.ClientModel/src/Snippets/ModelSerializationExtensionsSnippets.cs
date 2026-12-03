@@ -73,7 +73,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
         public static ScopedApi<bool> ShouldReadThroughProxy(this ScopedApi<ModelReaderWriterOptions> options, CSharpType modelType)
             => options.Invoke(ShouldReadThroughProxyMethodName, [ModelReaderWriterContextSnippets.Default], [modelType], false).As<bool>();
 
-        public static ScopedApi<ModelReaderWriterOptions> ToWireOptions(ValueExpression modelProxies)
-            => modelProxies.Invoke(ModelSerializationExtensionsDefinition.ToWireOptionsMethodName).As<ModelReaderWriterOptions>();
+        public static ScopedApi<ModelReaderWriterOptions> ToWireOptions(ValueExpression clientOptions)
+            => clientOptions.Invoke(ModelSerializationExtensionsDefinition.ToWireOptionsMethodName).As<ModelReaderWriterOptions>();
     }
 }

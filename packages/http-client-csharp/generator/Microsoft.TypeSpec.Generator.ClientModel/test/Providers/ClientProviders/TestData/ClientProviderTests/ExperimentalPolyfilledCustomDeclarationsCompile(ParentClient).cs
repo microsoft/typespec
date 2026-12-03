@@ -39,7 +39,7 @@ namespace Sample
             {
                 Pipeline = global::System.ClientModel.Primitives.ClientPipeline.Create(options, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>(), new global::System.ClientModel.Primitives.PipelinePolicy[] { new global::System.ClientModel.Primitives.UserAgentPolicy(typeof(global::Sample.ParentClient).Assembly) }, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>());
             }
-            _modelReaderWriterOptions = options.ModelProxies.ToWireOptions();
+            _modelReaderWriterOptions = options.ToWireOptions();
         }
 
         public ParentClient(global::System.Uri endpoint, global::Sample.SampleClientOptions options) : this(null, endpoint, options)

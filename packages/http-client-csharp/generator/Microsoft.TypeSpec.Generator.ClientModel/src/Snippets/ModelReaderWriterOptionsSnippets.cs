@@ -13,8 +13,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
     internal static class ModelReaderWriterOptionsSnippets
     {
         public static ValueExpression Format(this ScopedApi<ModelReaderWriterOptions> mrwOptions) => mrwOptions.Property(nameof(ModelReaderWriterOptions.Format));
+#pragma warning disable SCME0007 // Model proxies are evaluation-only.
         public static ValueExpression ProxiesCount(this ScopedApi<ModelReaderWriterOptions> mrwOptions)
-            => mrwOptions.Property(nameof(ModelReaderWriterOptions.Proxies)).Property(nameof(ICollection<ModelProxy>.Count));
+            => mrwOptions.Property(nameof(ModelReaderWriterOptions.Proxies)).Property(nameof(ICollection<object>.Count));
+#pragma warning restore SCME0007
         public static ValueExpression ResolveProxy(this ScopedApi<ModelReaderWriterOptions> mrwOptions, ValueExpression model)
             => mrwOptions.Invoke(nameof(ModelReaderWriterOptions.ResolveProxy), model);
         internal static ScopedApi<string> WireFormat => Literal("W");

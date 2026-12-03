@@ -251,10 +251,12 @@ namespace SampleTypeSpec
                     break;
                 case IJsonModel<T> jsonModel:
                     options ??= WireOptions;
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     if (options.Proxies.Count > 0)
                     {
                         jsonModel = options.ResolveProxy(jsonModel);
                     }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     jsonModel.Write(writer, options);
                     break;
                 case byte[] bytes:
@@ -356,21 +358,25 @@ namespace SampleTypeSpec
 
         public static bool ShouldReadThroughProxy<T>(this ModelReaderWriterOptions options, ModelReaderWriterContext context)
         {
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             return options.Proxies.Count > 0 && ProxyReadEligibility<T>.IsBuildable(context);
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
         }
 
-        public static ModelReaderWriterOptions ToWireOptions(this IList<ModelProxy> modelProxies)
+        public static ModelReaderWriterOptions ToWireOptions(this ClientPipelineOptions clientOptions)
         {
-            if (modelProxies.Count == 0)
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            if (clientOptions.PersistableModelProxies.Count == 0)
             {
                 return WireOptions;
             }
             ModelReaderWriterOptions options = new ModelReaderWriterOptions("W");
-            foreach (ModelProxy proxy in modelProxies)
+            foreach (PersistableModelProxy proxy in clientOptions.PersistableModelProxies)
             {
                 options.Proxies.Add(proxy);
             }
             return options;
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
         }
 
         public static ReadOnlySpan<byte> SliceToStartOfPropertyName(this ReadOnlySpan<byte> jsonPath)
@@ -483,10 +489,12 @@ namespace SampleTypeSpec
                 return options;
             }
             ModelReaderWriterOptions xmlOptions = new ModelReaderWriterOptions("X");
-            foreach (ModelProxy proxy in options.Proxies)
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            foreach (PersistableModelProxy proxy in options.Proxies)
             {
                 xmlOptions.Proxies.Add(proxy);
             }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             return xmlOptions;
         }
 
