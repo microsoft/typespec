@@ -93,10 +93,14 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
         IType rawResponseBodyType = convenienceMethod.getProxyMethod().getRawResponseBodyType();
 
         if (convenienceMethod.getType() == ClientMethodType.SseSync) {
-            methodBlock.methodReturn(String.format("%5$s.toIterableStream(%1$s(%2$s), %3$s::deserialize, %4$s)",
-                getMethodName(protocolMethod), invocationExpression,
-                convenienceMethod.getSseMetadata().getSerializerType().getName(),
-                SseUtil.getClientTerminalPredicate(convenienceMethod), SseUtil.getRuntimeType().getName()));
+            String serializerName = convenienceMethod.getSseMetadata().getSerializerType().getName();
+            String terminalFrameArg = convenienceMethod.getSseMetadata().hasTerminalSentinel()
+                ? ", " + serializerName + "::isTerminalFrame"
+                : "";
+            methodBlock.methodReturn(String.format("%5$s.toIterableStream(%1$s(%2$s), %3$s::deserialize, %4$s%6$s)",
+                getMethodName(protocolMethod), invocationExpression, serializerName,
+                SseUtil.getClientTerminalPredicate(convenienceMethod), SseUtil.getRuntimeType().getName(),
+                terminalFrameArg));
             return;
         }
 
@@ -218,6 +222,19 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
                 methodBlock.methodReturn(statement);
             }
         }
+    }
+
+    @Override
+    protected void writeReconnectingSseInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, String invocationExpression, JavaBlock methodBlock) {
+        String serializerName = convenienceMethod.getSseMetadata().getSerializerType().getName();
+        String terminalFrameArg = convenienceMethod.getSseMetadata().hasTerminalSentinel()
+            ? ", " + serializerName + "::isTerminalFrame"
+            : "";
+        methodBlock.methodReturn(String.format("%5$s.toIterableStream(%6$s -> %1$s(%2$s), %3$s::deserialize, %4$s%7$s)",
+            getMethodName(protocolMethod), invocationExpression, serializerName,
+            SseUtil.getClientTerminalPredicate(convenienceMethod), SseUtil.getReconnectRuntimeType().getName(),
+            lastEventIdName, terminalFrameArg));
     }
 
     @Override

@@ -221,6 +221,9 @@ try {
   $job | Wait-Job -Timeout 1200
   $job | Receive-Job
 
+  # streaming.ssereconnect: opt-in SSE automatic reconnection test target
+  npx --no tsp compile ./specs/streaming/sse/main.tsp --option="@typespec/http-client-java.emitter-output-dir={project-root}/tsp-output/streaming-ssereconnect" --option="@typespec/http-client-java.namespace=streaming.ssereconnect" --option="@typespec/http-client-java.enable-sse-reconnect=true"
+
   Remove-Item ./examples.yaml -Force
   Remove-Item ./specs -Recurse -Force
 

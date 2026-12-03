@@ -750,3 +750,74 @@ namespace SseSchemaDeduplication {
   @route("/again") @get op again(): SSEStream<One.SharedEvents>;
   @route("/ordinary-wrapper") @get op ordinaryWrapper(): SharedEventMessageStreamEvent;
 }
+
+namespace SseTerminalSentinel {
+  model Created {
+    id: string;
+  }
+
+  model Delta {
+    delta: string;
+  }
+
+  @events
+  union UnnamedPlainTextSentinel {
+    @TypeSpec.Events.contentType("application/json")
+    responseCreated: Created,
+
+    @TypeSpec.Events.contentType("application/json")
+    responseDelta: Delta,
+
+    @TypeSpec.Events.contentType("text/plain")
+    @terminalEvent
+    "[DONE]",
+  }
+
+  @events
+  union NamedJsonSentinel {
+    @TypeSpec.Events.contentType("application/json")
+    responseCreated: Created,
+
+    @TypeSpec.Events.contentType("application/json")
+    @terminalEvent
+    done: "[DONE]",
+  }
+
+  @events
+  union MultipleSentinels {
+    responseCreated: Created,
+
+    @TypeSpec.Events.contentType("text/plain")
+    @terminalEvent
+    "[DONE]",
+
+    @TypeSpec.Events.contentType("application/json")
+    @terminalEvent
+    end: "[END]",
+  }
+
+  @events
+  union UnsupportedSentinelContentType {
+    responseCreated: Created,
+
+    @TypeSpec.Events.contentType("application/xml")
+    @terminalEvent
+    "[DONE]",
+  }
+
+  @events
+  union NonStringTerminalLiteral {
+    responseCreated: Created,
+
+    @terminalEvent
+    done: 42,
+  }
+
+  @route("/unnamed-plain-text") @get op unnamedPlainText(): SSEStream<UnnamedPlainTextSentinel>;
+  @route("/named-json") @get op namedJson(): SSEStream<NamedJsonSentinel>;
+  @route("/multiple") @get op multiple(): SSEStream<MultipleSentinels>;
+  @route("/unsupported-content-type") @get op unsupportedContentType(
+  ): SSEStream<UnsupportedSentinelContentType>;
+  @route("/non-string-terminal") @get op nonStringTerminal(): SSEStream<NonStringTerminalLiteral>;
+}
+

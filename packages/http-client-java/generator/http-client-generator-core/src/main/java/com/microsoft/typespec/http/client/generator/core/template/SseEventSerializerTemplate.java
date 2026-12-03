@@ -45,6 +45,10 @@ public final class SseEventSerializerTemplate implements IJavaTemplate<ClientMod
         Set<String> imports = new LinkedHashSet<>();
         imports.add("com.azure.json.JsonProviders");
         imports.add("com.azure.json.JsonReader");
+        SseModelMetadata.TerminalSentinel sentinel = baseMetadata.getTerminalSentinel();
+        if (sentinel != null && !"text/plain".equalsIgnoreCase(sentinel.getContentType())) {
+            imports.add("com.azure.json.JsonToken");
+        }
         imports.add("com.azure.json.ReadValueCallback");
         imports.add(IOException.class.getName());
         imports.add(UncheckedIOException.class.getName());
@@ -124,6 +128,37 @@ public final class SseEventSerializerTemplate implements IJavaTemplate<ClientMod
                     method.line("}");
                     method.methodReturn("accessor");
                 });
+            if (sentinel != null) {
+                javaClass.javadocComment(comment -> {
+                    comment.description("Checks whether a stream event frame matches the terminal sentinel.");
+                    comment.param("eventName", "The stream event name.");
+                    comment.param("data", "The stream event data.");
+                    comment.methodReturns("Whether the frame matches the terminal sentinel.");
+                });
+                javaClass.publicStaticMethod("boolean isTerminalFrame(String eventName, String data)", method -> {
+                    method.line("eventName = eventName == null || eventName.isEmpty() ? \"message\" : eventName;");
+                    method.line("if (!\"" + TemplateUtil.escapeString(sentinel.getEventName())
+                        + "\".equals(eventName) || data == null) {");
+                    method.indent(() -> method.methodReturn("false"));
+                    method.line("}");
+                    if ("text/plain".equalsIgnoreCase(sentinel.getContentType())) {
+                        method.methodReturn(
+                            "\"" + TemplateUtil.escapeString(sentinel.getLiteralValue()) + "\".equals(data)");
+                    } else {
+                        method.line("try (JsonReader reader = JsonProviders.createReader(data)) {");
+                        method.indent(() -> {
+                            method.line("if (reader.nextToken() != JsonToken.STRING) {");
+                            method.indent(() -> method.methodReturn("false"));
+                            method.line("}");
+                            method.methodReturn("\"" + TemplateUtil.escapeString(sentinel.getLiteralValue())
+                                + "\".equals(reader.getString()) && reader.nextToken() == null");
+                        });
+                        method.line("} catch (IOException exception) {");
+                        method.indent(() -> method.methodReturn("false"));
+                        method.line("}");
+                    }
+                });
+            }
             javaClass.javadocComment(comment -> {
                 comment.description("Deserializes a stream event payload.");
                 comment.param("eventName", "The stream event name.");
@@ -131,12 +166,7 @@ public final class SseEventSerializerTemplate implements IJavaTemplate<ClientMod
                 comment.methodReturns("The typed stream event.");
             });
             javaClass.publicStaticMethod(baseEventTypeName + " deserialize(String eventName, String data)", method -> {
-                if (baseModel.getDerivedModels()
-                    .stream()
-                    .map(SseUtil::requireSseMetadata)
-                    .anyMatch(event -> "message".equals(event.getEventName()))) {
-                    method.line("eventName = eventName == null || eventName.isEmpty() ? \"message\" : eventName;");
-                }
+                method.line("eventName = eventName == null || eventName.isEmpty() ? \"message\" : eventName;");
                 method.line("SseEventConstructorAccessor accessor = getConstructorAccessor();");
                 method.line("switch (eventName) {");
                 method.indent(() -> {

@@ -387,6 +387,9 @@ public class JavaSettings {
         // Whether to use object for unknown.
         this.useObjectForUnknown = getBooleanValue(host, "use-object-for-unknown", false);
 
+        // Whether to enable automatic reconnection on EOF for Server-Sent Events (SSE) streams.
+        this.sseReconnectEnabled = getBooleanValue(host, "enable-sse-reconnect", false);
+
         // Option to rename models (ObjectSchema, ChoiceSchema, SealedChoiceSchema).
         loadStringSetting("rename-model", s -> {
             if (!CoreUtils.isNullOrEmpty(s)) {
@@ -1261,6 +1264,17 @@ public class JavaSettings {
      */
     public boolean isSyncStackEnabled() {
         return syncStackEnabled;
+    }
+
+    private final boolean sseReconnectEnabled;
+
+    /**
+     * Whether to enable automatic reconnection on EOF for Server-Sent Events (SSE) streams.
+     *
+     * @return Whether SSE automatic reconnection is enabled.
+     */
+    public boolean isSseReconnectEnabled() {
+        return sseReconnectEnabled;
     }
 
     private final boolean modelMaxOverload;
