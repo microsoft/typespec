@@ -107,15 +107,15 @@ namespace Microsoft.TypeSpec.Generator
 
         public async IAsyncEnumerable<(string Name, string Text)> GetGeneratedFilesAsync()
         {
-            var memberRemover = new MemberRemoverRewriter();
             Document[] docs;
             if (CodeModelGenerator.Instance.Rewriters.Count == 0 &&
                 !CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
             {
-                docs = await ProcessDocumentsHybridBatchedAsync(memberRemover);
+                docs = await ProcessDocumentsHybridBatchedAsync();
             }
             else
             {
+                var memberRemover = new MemberRemoverRewriter();
                 List<Task<Document>> documents = new List<Task<Document>>();
                 foreach (Document document in _project.Documents)
                 {
@@ -143,7 +143,7 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private async Task<Document[]> ProcessDocumentsHybridBatchedAsync(MemberRemoverRewriter memberRemover)
+        private async Task<Document[]> ProcessDocumentsHybridBatchedAsync()
         {
             var generatedDocs = _project.Documents.Where(IsGeneratedDocument).ToArray();
             var prepassTasks = generatedDocs.Select(document => Task.Run(async () =>
@@ -155,6 +155,8 @@ namespace Microsoft.TypeSpec.Generator
                     return (document.Id, Root: originalRoot, Changed: false, MemberRemoved: false);
                 }
 
+                // Create a per-worker rewriter because CSharpSyntaxRewriter mutates an instance recursion-depth counter.
+                var memberRemover = new MemberRemoverRewriter();
                 var currentRoot = memberRemover.Visit(originalRoot);
                 var memberRemoved = !ReferenceEquals(currentRoot, originalRoot);
                 var currentModel = semanticModel;
