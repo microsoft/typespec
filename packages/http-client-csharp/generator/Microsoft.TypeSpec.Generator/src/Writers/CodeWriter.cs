@@ -462,7 +462,19 @@ namespace Microsoft.TypeSpec.Generator
             if (parameter.DefaultValue != null)
             {
                 AppendRaw(" = ");
-                parameter.DefaultValue.Write(this);
+                var defaultValue = parameter.DefaultValue;
+                if (defaultValue is CastExpression cast && cast.Type.Equals(parameter.Type))
+                {
+                    var isDefault = cast.Inner is KeywordExpression { Keyword: "default", Expression: null };
+                    var isNull = cast.Inner is KeywordExpression { Keyword: "null", Expression: null } or LiteralExpression { Literal: null };
+                    var acceptsNull = (parameter.Type.IsNullable || !parameter.Type.IsValueType) &&
+                        !(parameter.Type.IsFrameworkType && parameter.Type.FrameworkType.IsGenericParameter);
+                    if (isDefault || (isNull && acceptsNull))
+                    {
+                        defaultValue = cast.Inner;
+                    }
+                }
+                defaultValue.Write(this);
             }
         }
 

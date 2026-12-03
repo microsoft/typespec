@@ -113,7 +113,7 @@ namespace Sample
             writer.WriteObjectValue<object>(value, options);
         }
 
-        public static void WriteObjectValue<T>(this global::System.Xml.XmlWriter writer, T value, global::System.ClientModel.Primitives.ModelReaderWriterOptions options = ((global::System.ClientModel.Primitives.ModelReaderWriterOptions)null), string nameHint = ((string)null))
+        public static void WriteObjectValue<T>(this global::System.Xml.XmlWriter writer, T value, global::System.ClientModel.Primitives.ModelReaderWriterOptions options = null, string nameHint = null)
         {
             switch (value)
             {
