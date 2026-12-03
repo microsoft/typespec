@@ -226,6 +226,20 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
     }
 
     @Override
+    protected void writeReconnectingSseMultipartInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, JavaBlock methodBlock, java.util.function.Consumer<JavaBlock> requestSupplierBody) {
+        String serializerName = convenienceMethod.getSseMetadata().getSerializerType().getName();
+        String terminalFrameArg = convenienceMethod.getSseMetadata().hasTerminalSentinel()
+            ? ", " + serializerName + "::isTerminalFrame"
+            : "";
+        methodBlock
+            .line("return " + SseUtil.getReconnectRuntimeType().getName() + ".toFlux(" + lastEventIdName + " -> {");
+        methodBlock.indent(() -> requestSupplierBody.accept(methodBlock));
+        methodBlock.line("}, " + serializerName + "::deserialize, "
+            + SseUtil.getClientTerminalPredicate(convenienceMethod) + terminalFrameArg + ");");
+    }
+
+    @Override
     protected void writeThrowException(ClientMethodType methodType, String exceptionExpression, JavaBlock methodBlock) {
         if (methodType == ClientMethodType.SseAsync) {
             methodBlock.methodReturn(String.format("Flux.error(%s)", exceptionExpression));

@@ -151,7 +151,7 @@ public final class SseEventSerializerTemplate implements IJavaTemplate<ClientMod
                             method.indent(() -> method.methodReturn("false"));
                             method.line("}");
                             method.methodReturn("\"" + TemplateUtil.escapeString(sentinel.getLiteralValue())
-                                + "\".equals(reader.getString()) && reader.nextToken() == null");
+                                + "\".equals(reader.getString()) && reader.nextToken() == JsonToken.END_DOCUMENT");
                         });
                         method.line("} catch (IOException exception) {");
                         method.indent(() -> method.methodReturn("false"));

@@ -223,6 +223,10 @@ try {
 
   # streaming.ssereconnect: opt-in SSE automatic reconnection test target
   npx --no tsp compile ./specs/streaming/sse/main.tsp --option="@typespec/http-client-java.emitter-output-dir={project-root}/tsp-output/streaming-ssereconnect" --option="@typespec/http-client-java.namespace=streaming.ssereconnect" --option="@typespec/http-client-java.enable-sse-reconnect=true"
+  if ($LASTEXITCODE -ne 0) {
+    $ExitCode = $LASTEXITCODE
+    throw "Failed to generate streaming.ssereconnect from tsp"
+  }
 
   Remove-Item ./examples.yaml -Force
   Remove-Item ./specs -Recurse -Force

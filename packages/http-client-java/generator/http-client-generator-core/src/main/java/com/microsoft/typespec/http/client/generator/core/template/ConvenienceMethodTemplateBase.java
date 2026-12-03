@@ -573,6 +573,82 @@ abstract class ConvenienceMethodTemplateBase {
 
     private void writeReconnectingSseMethodImplementation(ClientMethod protocolMethod, ClientMethod convenienceMethod,
         JavaBlock methodBlock, Map<MethodParameter, MethodParameter> parametersMap) {
+        boolean isMultipartOperation = protocolMethod != null
+            && protocolMethod.getProxyMethod() != null
+            && "multipart/form-data".equalsIgnoreCase(protocolMethod.getProxyMethod().getRequestContentType());
+        if (isMultipartOperation) {
+            writeValidationForVersioning(convenienceMethod, parametersMap.keySet(), methodBlock);
+            Set<String> usedNames = new HashSet<>(MethodUtil.getMethodVariableNames(convenienceMethod));
+            String lastEventIdName = MethodUtil.getAvailableVariableName("lastEventId", usedNames);
+            writeReconnectingSseMultipartInvocation(convenienceMethod, protocolMethod, lastEventIdName, methodBlock,
+                lambdaBlock -> {
+                    createEmptyRequestOptions(lambdaBlock);
+                    final ParameterTransformations transformations = convenienceMethod.getParameterTransformations();
+                    if (!transformations.isEmpty()) {
+                        transformations.asStream().forEach(d -> {
+                            ClientMethodParameter requestBodyClientParameter = writeParameterTransformation(d,
+                                convenienceMethod, protocolMethod, lambdaBlock, parametersMap);
+                            if (requestBodyClientParameter != null && !requestBodyClientParameter.isRequired()) {
+                                lambdaBlock
+                                    .line("requestOptions.setBody(" + requestBodyClientParameter.getName() + ");");
+                            }
+                        });
+                    }
+                    Map<String, String> parameterExpressionsMap = new LinkedHashMap<>();
+                    for (Map.Entry<MethodParameter, MethodParameter> entry : parametersMap.entrySet()) {
+                        MethodParameter parameter = entry.getKey();
+                        MethodParameter protocolParameter = entry.getValue();
+                        if (parameter.getProxyMethodParameter() != null
+                            && parameter.getProxyMethodParameter().getOrigin() == ParameterSynthesizedOrigin.CONTEXT) {
+                            lambdaBlock.line(String.format("requestOptions.setContext(%s);", parameter.getName()));
+                        } else if (protocolParameter != null) {
+                            String expression = expressionConvertToType(parameter.getName(), parameter,
+                                protocolMethod.getProxyMethod().getRequestContentType());
+                            parameterExpressionsMap.put(protocolParameter.getName(), expression);
+                        } else if (parameter.getProxyMethodParameter() != null) {
+                            switch (parameter.getProxyMethodParameter().getRequestParameterLocation()) {
+                                case HEADER:
+                                    writeHeader(parameter, "requestOptions", lambdaBlock);
+                                    break;
+
+                                case QUERY:
+                                    writeQueryParam(parameter, lambdaBlock);
+                                    break;
+
+                                case BODY:
+                                    Consumer<JavaBlock> writeLine = javaBlock -> {
+                                        String expression = expressionConvertToBinaryData(parameter.getName(),
+                                            parameter.getClientMethodParameter().getWireType(),
+                                            protocolMethod.getProxyMethod().getRequestContentType());
+                                        addRequestCallback(javaBlock, expression);
+                                    };
+                                    if (!parameter.getClientMethodParameter().isRequired()) {
+                                        lambdaBlock.ifBlock(parameter.getName() + " != null", writeLine);
+                                    } else {
+                                        writeLine.accept(lambdaBlock);
+                                    }
+                                    break;
+
+                                default:
+                                    break;
+                            }
+                        }
+                    }
+                    lambdaBlock.ifBlock(lastEventIdName + " != null && !" + lastEventIdName + ".isEmpty()",
+                        ifBlock -> ifBlock
+                            .line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
+                                + lastEventIdName + ");"));
+                    String invocationExpression = protocolMethod.getMethodInputParameters().stream().map(p -> {
+                        String parameterName = p.getName();
+                        String expression = parameterExpressionsMap.get(parameterName);
+                        return expression == null ? parameterName : expression;
+                    }).collect(Collectors.joining(", "));
+                    lambdaBlock
+                        .methodReturn(String.format("%1$s(%2$s)", getMethodName(protocolMethod), invocationExpression));
+                });
+            return;
+        }
+
         // parameter transformation (runs once up front)
         List<String> optionalBodyVariables = new ArrayList<>();
         final ParameterTransformations transformations = convenienceMethod.getParameterTransformations();
@@ -700,6 +776,11 @@ abstract class ConvenienceMethodTemplateBase {
 
     protected void writeReconnectingSseInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
         String lastEventIdName, String invocationExpression, JavaBlock methodBlock) {
+        throw new UnsupportedOperationException("Reconnecting SSE invocation is not supported by this template.");
+    }
+
+    protected void writeReconnectingSseMultipartInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, JavaBlock methodBlock, Consumer<JavaBlock> requestSupplierBody) {
         throw new UnsupportedOperationException("Reconnecting SSE invocation is not supported by this template.");
     }
 
