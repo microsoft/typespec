@@ -9,7 +9,7 @@ Bounded post-writing reduction is a prepass in `GeneratedCodeWorkspace` that sho
 When `disable-roslyn-reduce` is false and no custom rewriters (`CodeModelGenerator.Instance.Rewriters.Count == 0`) are registered, `GeneratedCodeWorkspace.GetGeneratedFilesAsync` runs a two-stage hybrid pipeline:
 
 1. **Bounded prepass (parallel per document):** Runs `MemberRemoverRewriter` followed by `BoundedPostReducer.Reduce(root, model)` across all generated documents in parallel.
-2. **Single-solution Roslyn fallback:** Commits all prepass syntax edits into one shared Roslyn `Solution`/`Project` snapshot and runs `Simplifier.ReduceAsync` on the residual syntax so the final output matches native Roslyn simplification while avoiding per-document compilation forks.
+2. **Single-solution Roslyn fallback:** Commits prepass-only syntax edits (which never add or remove declarations) into one shared Roslyn `Solution`/`Project` snapshot and runs `Simplifier.ReduceAsync` on the residual syntax, avoiding per-document compilation forks for those files. Any document modified by `MemberRemoverRewriter` is kept on an isolated per-document fork for fallback so removing an empty namespace in one file does not alter the compilation seen when simplifying sibling documents.
 
 If `disable-roslyn-reduce` is enabled or any custom rewriter is registered, `GeneratedCodeWorkspace` bypasses the prepass and follows the standard per-document path.
 
