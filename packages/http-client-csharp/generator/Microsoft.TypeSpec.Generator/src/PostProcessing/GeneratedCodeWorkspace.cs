@@ -152,12 +152,13 @@ namespace Microsoft.TypeSpec.Generator
                 var semanticModel = await document.GetSemanticModelAsync();
                 if (semanticModel == null || originalRoot == null)
                 {
-                    return (document.Id, Root: originalRoot, Changed: false);
+                    return (document.Id, Root: originalRoot, Changed: false, MemberRemoved: false);
                 }
 
                 var currentRoot = memberRemover.Visit(originalRoot);
+                var memberRemoved = !ReferenceEquals(currentRoot, originalRoot);
                 var currentModel = semanticModel;
-                if (!ReferenceEquals(currentRoot, originalRoot))
+                if (memberRemoved)
                 {
                     var updated = document.WithSyntaxRoot(currentRoot);
                     currentRoot = await updated.GetSyntaxRootAsync() ?? currentRoot;
@@ -165,24 +166,44 @@ namespace Microsoft.TypeSpec.Generator
                 }
 
                 var reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel);
-                return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot));
+                return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot), MemberRemoved: memberRemoved);
             })).ToArray();
 
             var prepassResults = await Task.WhenAll(prepassTasks);
 
-            // Install all prepass edits into one shared Project snapshot so residual
+            // Install prepass-only edits into one shared Project snapshot so residual
             // Roslyn simplification reuses a single Compilation instead of per-document forks.
+            // Keep member-removed documents isolated on their own fork so removing an empty
+            // namespace in one file does not alter the compilation seen when simplifying others.
             var updatedSolution = _project.Solution;
-            foreach (var (id, root, changed) in prepassResults)
+            Dictionary<DocumentId, SyntaxNode>? memberRemovedRoots = null;
+            foreach (var (id, root, changed, memberRemoved) in prepassResults)
             {
-                if (changed && root != null)
+                if (root == null)
+                {
+                    continue;
+                }
+                if (memberRemoved)
+                {
+                    memberRemovedRoots ??= new Dictionary<DocumentId, SyntaxNode>();
+                    memberRemovedRoots[id] = root;
+                }
+                else if (changed)
                 {
                     updatedSolution = updatedSolution.WithDocumentSyntaxRoot(id, root);
                 }
             }
             var updatedProject = updatedSolution.GetProject(_project.Id)!;
 
-            var fallbackTasks = generatedDocs.Select(d => Simplifier.ReduceAsync(updatedProject.GetDocument(d.Id)!)).ToArray();
+            var fallbackTasks = generatedDocs.Select(d =>
+            {
+                var doc = updatedProject.GetDocument(d.Id)!;
+                if (memberRemovedRoots != null && memberRemovedRoots.TryGetValue(d.Id, out var isolatedRoot))
+                {
+                    doc = doc.WithSyntaxRoot(isolatedRoot);
+                }
+                return Simplifier.ReduceAsync(doc);
+            }).ToArray();
             return await Task.WhenAll(fallbackTasks);
         }
 

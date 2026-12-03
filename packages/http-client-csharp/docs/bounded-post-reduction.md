@@ -59,3 +59,10 @@ Every rule enforces the following before emitting an edit:
 ## Residual Constructs Left to Roslyn Fallback
 
 Constructs intentionally outside the bounded rule set—such as explicit interface implementations, nested type qualifications, generic static receivers, cast/pattern/attribute expressions, redundant parentheses, and `this.` qualifications—are left unchanged by the prepass and simplified by `Simplifier.ReduceAsync`.
+
+## Known Inherited Limitations (Native Roslyn Parity)
+
+The hybrid pipeline targets byte-identical parity with native `Simplifier.ReduceAsync` on the active compilation:
+
+- **Conditional compilation (`#if`):** Like native Roslyn `Simplifier.ReduceAsync`, both the prepass and fallback bind only the active preprocessor configuration; symbols declared solely inside inactive `#if` branches are not analyzed across alternate symbol definitions.
+- **Implicit collection-initializer `Add` source observation:** Like native Roslyn `Simplifier.ReduceAsync`, `SourceObservationSafety` inspects explicit `ArgumentSyntax` nodes and does not detect `[CallerArgumentExpression]` on implicit collection-initializer `Add(...)` calls (e.g., `new Bag { new global::N.Item() }`).
