@@ -174,6 +174,8 @@ public final class TypeChangedFromClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The test operation.
      * 
@@ -189,10 +191,8 @@ public final class TypeChangedFromClientImpl {
     public Response<TestModel> testWithResponse(String param, TestModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.TypeChangedFrom.test", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), param, contentType,
-                    accept, body, updatedContext);
+                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), param, APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }

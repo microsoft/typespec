@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.microsoft.typespec.http.client.generator.JavaSettingsTestBase;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.BooleanSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.PrimitiveSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Schema.AllSchemaTypes;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClassType;
@@ -43,6 +44,17 @@ public class TypeSpecPrimitiveMapperTests extends JavaSettingsTestBase {
         assertSame(expected, new TypeSpecPrimitiveMapper().map(schema(schemaType)));
     }
 
+    @Test
+    public void mapsEncodedAndOrdinaryBooleansIndependently() {
+        TypeSpecPrimitiveMapper mapper = new TypeSpecPrimitiveMapper();
+        BooleanSchema encoded = booleanSchema("string");
+        BooleanSchema ordinary = booleanSchema(null);
+
+        assertSame(PrimitiveType.BOOLEAN_AS_STRING, mapper.map(encoded));
+        assertSame(PrimitiveType.BOOLEAN, mapper.map(ordinary));
+        assertSame(PrimitiveType.BOOLEAN_AS_STRING, mapper.map(encoded));
+    }
+
     private static Stream<Arguments> inheritedPrimitiveTypes() {
         return Stream.of(Arguments.of(AllSchemaTypes.BOOLEAN, PrimitiveType.BOOLEAN),
             Arguments.of(AllSchemaTypes.CHAR, PrimitiveType.CHAR),
@@ -58,6 +70,13 @@ public class TypeSpecPrimitiveMapperTests extends JavaSettingsTestBase {
     private static PrimitiveSchema schema(AllSchemaTypes type) {
         PrimitiveSchema schema = new PrimitiveSchema();
         schema.setType(type);
+        return schema;
+    }
+
+    private static BooleanSchema booleanSchema(String encode) {
+        BooleanSchema schema = new BooleanSchema();
+        schema.setType(AllSchemaTypes.BOOLEAN);
+        schema.setEncode(encode);
         return schema;
     }
 }

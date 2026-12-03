@@ -270,6 +270,8 @@ public final class NestedDiscriminatorClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getModel operation.
      * 
@@ -284,8 +286,7 @@ public final class NestedDiscriminatorClientImpl {
     public Response<Fish> getModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.NestedDiscriminator.getModel",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getModel(this.getEndpoint(), accept, updatedContext);
+                return service.getModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -303,8 +304,7 @@ public final class NestedDiscriminatorClientImpl {
     public Response<Void> putModelWithResponse(Fish input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.NestedDiscriminator.putModel",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -322,8 +322,7 @@ public final class NestedDiscriminatorClientImpl {
     public Response<Fish> getRecursiveModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.NestedDiscriminator.getRecursiveModel", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getRecursiveModel(this.getEndpoint(), accept, updatedContext);
+                return service.getRecursiveModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -341,8 +340,7 @@ public final class NestedDiscriminatorClientImpl {
     public Response<Void> putRecursiveModelWithResponse(Fish input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.NestedDiscriminator.putRecursiveModel", requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putRecursiveModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putRecursiveModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -360,8 +358,7 @@ public final class NestedDiscriminatorClientImpl {
     public Response<Fish> getMissingDiscriminatorWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.NestedDiscriminator.getMissingDiscriminator", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getMissingDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getMissingDiscriminator(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -379,8 +376,7 @@ public final class NestedDiscriminatorClientImpl {
     public Response<Fish> getWrongDiscriminatorWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.NestedDiscriminator.getWrongDiscriminator", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getWrongDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getWrongDiscriminator(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

@@ -190,6 +190,8 @@ public final class CollectionsBytesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * 
@@ -203,8 +205,7 @@ public final class CollectionsBytesImpl {
     public Response<CollectionsByteProperty> getAllWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.CollectionsByte.getAll",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getAll(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAll(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -221,8 +222,7 @@ public final class CollectionsBytesImpl {
     public Response<CollectionsByteProperty> getDefaultWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.CollectionsByte.getDefault",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getDefault(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDefault(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -240,8 +240,7 @@ public final class CollectionsBytesImpl {
     public Response<Void> putAllWithResponse(CollectionsByteProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.CollectionsByte.putAll",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putAll(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -259,8 +258,7 @@ public final class CollectionsBytesImpl {
     public Response<Void> putDefaultWithResponse(CollectionsByteProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.Optional.CollectionsByte.putDefault",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDefault(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putDefault(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

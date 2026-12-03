@@ -137,6 +137,8 @@ public final class UnionFloatLiteralsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get call.
      * 
@@ -150,8 +152,7 @@ public final class UnionFloatLiteralsImpl {
     public Response<UnionFloatLiteralProperty> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.ValueTypes.UnionFloatLiteral.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -169,8 +170,7 @@ public final class UnionFloatLiteralsImpl {
     public Response<Void> putWithResponse(UnionFloatLiteralProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.ValueTypes.UnionFloatLiteral.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

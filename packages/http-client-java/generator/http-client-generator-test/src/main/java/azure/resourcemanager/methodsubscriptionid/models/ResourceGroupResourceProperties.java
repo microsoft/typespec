@@ -7,7 +7,6 @@ package azure.resourcemanager.methodsubscriptionid.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -80,13 +79,8 @@ public final class ResourceGroupResourceProperties implements JsonSerializable<R
      * @throws IOException If an error occurs while reading the ResourceGroupResourceProperties.
      */
     public static ResourceGroupResourceProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            ResourceGroupResourceProperties deserializedResourceGroupResourceProperties
-                = new ResourceGroupResourceProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.resourcemanager.methodsubscriptionid.implementation.ResourceManagerUtils.readObject(jsonReader,
+            ResourceGroupResourceProperties::new, (deserializedResourceGroupResourceProperties, fieldName, reader) -> {
                 if ("provisioningState".equals(fieldName)) {
                     deserializedResourceGroupResourceProperties.provisioningState
                         = ResourceProvisioningState.fromString(reader.getString());
@@ -95,9 +89,6 @@ public final class ResourceGroupResourceProperties implements JsonSerializable<R
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedResourceGroupResourceProperties;
-        });
+            });
     }
 }

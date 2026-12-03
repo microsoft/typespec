@@ -136,6 +136,8 @@ public final class ModelWithEnumValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -149,8 +151,7 @@ public final class ModelWithEnumValuesImpl {
     public Response<ModelWithEnum> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithEnumValue.get", requestContext,
             updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 
@@ -168,8 +169,7 @@ public final class ModelWithEnumValuesImpl {
     public Response<Void> putWithResponse(ModelWithEnum input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithEnumValue.put", requestContext,
             updatedContext -> {
-                final String contentType = "application/xml";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_XML, input, updatedContext);
             });
     }
 }

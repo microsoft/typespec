@@ -3,7 +3,7 @@
 
 package com.microsoft.typespec.http.client.generator;
 
-import com.google.googlejavaformat.java.RemoveUnusedImports;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.BooleanSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.CodeModel;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Info;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Language;
@@ -28,6 +28,7 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Proxy
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethod;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFile;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaPackage;
+import com.microsoft.typespec.http.client.generator.core.postprocessor.implementation.CodeFormatterUtil;
 import com.microsoft.typespec.http.client.generator.core.template.Templates;
 import com.microsoft.typespec.http.client.generator.model.EmitterOptions;
 import io.clientcore.core.http.client.HttpClient;
@@ -51,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.io.TempDir;
@@ -159,6 +161,71 @@ public class ClientCoreHttpOperationTests {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = { "generic", "azurev2" })
+    public void invokesStringEncodedBooleanBodies(String flavor, @TempDir Path directory) throws Throwable {
+        verifyInNewClassLoader("verifyStringEncodedBooleanBodies", new Class<?>[] { String.class, Path.class }, flavor,
+            directory);
+    }
+
+    public static void verifyStringEncodedBooleanBodies(String flavor, Path directory) throws Exception {
+        TypeSpecPlugin plugin = plugin(flavor);
+        CodeModel model = codeModel();
+        BooleanSchema schema = new BooleanSchema();
+        schema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        schema.setEncode("string");
+        Operation json = booleanOperation("roundTrip", "/boolean", schema, true, "application/json");
+        Operation optional = booleanOperation("optionalBody", "/optional", schema, false, "application/json");
+        Operation text = booleanOperation("scalarRoundTrip", "/text", schema, true, "text/plain");
+        OperationGroup group = group(model, "", json);
+        group.getOperations().addAll(List.of(optional, text));
+        optional.setOperationGroup(group);
+        text.setOperationGroup(group);
+        model.setOperationGroups(List.of(group));
+        Client client = plugin.processClient(model);
+        JavaPackage javaPackage = plugin.processTemplates(model, client, JavaSettings.getInstance());
+
+        AtomicReference<String> expectedBody = new AtomicReference<>();
+        AtomicReference<String> responseBody = new AtomicReference<>();
+        AtomicReference<String> responseMedia = new AtomicReference<>();
+        HttpClient transport = request -> {
+            if (expectedBody.get() == null) {
+                Assertions.assertNull(request.getBody());
+            } else {
+                Assertions.assertEquals(expectedBody.get(), request.getBody().toString());
+            }
+            HttpHeaders headers = new HttpHeaders().set(HttpHeaderName.CONTENT_TYPE, responseMedia.get());
+            return new Response<>(request, 200, headers, BinaryData.fromString(responseBody.get()));
+        };
+        try (URLClassLoader loader = compile(directory, javaPackage.getJavaFiles())) {
+            ClientBuilder builderModel = client.getClientBuilders().get(0);
+            Class<?> builderType = loader.loadClass(builderModel.getPackageName() + "." + builderModel.getClassName());
+            Object builder = builderType.getConstructor().newInstance();
+            builderType.getMethod("httpClient", HttpClient.class).invoke(builder, transport);
+            Object root = buildClient(builder, builderModel, false);
+            for (String name : List.of("roundTrip", "optionalBody", "scalarRoundTrip")) {
+                boolean optionalBody = "optionalBody".equals(name);
+                boolean textBody = "scalarRoundTrip".equals(name);
+                var method = root.getClass()
+                    .getMethod(name + "WithResponse", optionalBody ? Boolean.class : boolean.class,
+                        RequestContext.class);
+                responseMedia.set(textBody ? "text/plain" : "application/json");
+                for (boolean value : List.of(false, true)) {
+                    expectedBody.set(textBody ? String.valueOf(value) : "\"" + value + "\"");
+                    responseBody.set(textBody ? (value ? "TRUE" : "FaLsE") : (value ? "\"TRUE\"" : "\"FaLsE\""));
+                    Response<?> result = (Response<?>) method.invoke(root, value, RequestContext.none());
+                    Assertions.assertEquals(value, result.getValue());
+                }
+                if (optionalBody) {
+                    expectedBody.set(null);
+                    responseBody.set("null");
+                    Response<?> result = (Response<?>) method.invoke(root, null, RequestContext.none());
+                    Assertions.assertNull(result.getValue());
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({
         "azure, false, @Put",
         "generic, true, @HttpRequestInformation",
@@ -229,7 +296,8 @@ public class ClientCoreHttpOperationTests {
             Assertions.assertFalse(source.contains("io.clientcore.core.http.annotations."), source);
             Assertions.assertFalse(source.contains("@ServiceInterface"), source);
             Assertions.assertFalse(source.contains("Class.forName("), source);
-            Files.writeString(path, RemoveUnusedImports.removeUnusedImports(source), StandardCharsets.UTF_8);
+            Files.writeString(path, CodeFormatterUtil.formatCode(Map.of(file.getFilePath(), source)).get(0),
+                StandardCharsets.UTF_8);
             arguments.add(path.toString());
         }
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -293,6 +361,17 @@ public class ClientCoreHttpOperationTests {
         responseHttp.setMediaTypes(List.of("application/json"));
         response.setProtocol(http(responseHttp));
         operation.setResponses(List.of(response));
+        return operation;
+    }
+
+    private static Operation booleanOperation(String name, String path, BooleanSchema schema, boolean required,
+        String mediaType) {
+        Parameter body = parameter("body", "body", RequestParameterLocation.BODY, required);
+        body.setSchema(schema);
+        Operation operation = operation(name, "POST", path, "200", List.of(body));
+        operation.getRequests().get(0).getProtocol().getHttp().setMediaTypes(List.of(mediaType));
+        operation.getResponses().get(0).setSchema(schema);
+        operation.getResponses().get(0).getProtocol().getHttp().setMediaTypes(List.of(mediaType));
         return operation;
     }
 

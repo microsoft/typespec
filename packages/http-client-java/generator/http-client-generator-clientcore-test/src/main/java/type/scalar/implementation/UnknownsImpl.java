@@ -118,6 +118,8 @@ public final class UnknownsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * get unknown value.
      * 
@@ -131,8 +133,7 @@ public final class UnknownsImpl {
     public Response<BinaryData> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.Unknown.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -150,8 +151,7 @@ public final class UnknownsImpl {
     public Response<Void> putWithResponse(BinaryData body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Scalar.Unknown.put", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

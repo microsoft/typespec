@@ -158,6 +158,8 @@ public final class FormDataFilesImpl {
         }
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * The uploadFileSpecificContentType operation.
      * 
@@ -173,8 +175,7 @@ public final class FormDataFilesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.MultiPart.FormData.File.uploadFileSpecificContentType", requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.uploadFileSpecificContentType(this.client.getEndpoint(), contentType, body,
+                return service.uploadFileSpecificContentType(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
                     updatedContext);
             });
     }
@@ -194,8 +195,8 @@ public final class FormDataFilesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.File.uploadFileRequiredFilename",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.uploadFileRequiredFilename(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.uploadFileRequiredFilename(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+                    updatedContext);
             });
     }
 
@@ -213,8 +214,7 @@ public final class FormDataFilesImpl {
     public Response<Void> uploadFileArrayWithResponse(UploadFileArrayRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.File.uploadFileArray",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.uploadFileArray(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.uploadFileArray(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 }

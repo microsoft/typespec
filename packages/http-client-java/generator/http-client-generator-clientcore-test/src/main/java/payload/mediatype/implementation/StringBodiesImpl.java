@@ -183,6 +183,10 @@ public final class StringBodiesImpl {
         }
     }
 
+    private static final String TEXT_PLAIN = "text/plain";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The sendAsText operation.
      * 
@@ -197,8 +201,7 @@ public final class StringBodiesImpl {
     public Response<Void> sendAsTextWithResponse(String text, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MediaType.StringBody.sendAsText", requestContext,
             updatedContext -> {
-                final String contentType = "text/plain";
-                return service.sendAsText(this.client.getEndpoint(), contentType, text, updatedContext);
+                return service.sendAsText(this.client.getEndpoint(), TEXT_PLAIN, text, updatedContext);
             });
     }
 
@@ -215,8 +218,7 @@ public final class StringBodiesImpl {
     public Response<String> getAsTextWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MediaType.StringBody.getAsText", requestContext,
             updatedContext -> {
-                final String accept = "text/plain";
-                return service.getAsText(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAsText(this.client.getEndpoint(), TEXT_PLAIN, updatedContext);
             });
     }
 
@@ -234,8 +236,7 @@ public final class StringBodiesImpl {
     public Response<Void> sendAsJsonWithResponse(String text, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MediaType.StringBody.sendAsJson", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.sendAsJson(this.client.getEndpoint(), contentType, text, updatedContext);
+                return service.sendAsJson(this.client.getEndpoint(), APPLICATION_JSON, text, updatedContext);
             });
     }
 
@@ -252,8 +253,7 @@ public final class StringBodiesImpl {
     public Response<String> getAsJsonWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MediaType.StringBody.getAsJson", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getAsJson(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAsJson(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

@@ -137,6 +137,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The send operation.
      * 
@@ -151,8 +153,7 @@ public final class PropertiesImpl {
     public Response<Void> sendWithResponse(JsonEncodedNameModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Serialization.EncodedName.Json.Property.send",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.send(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -169,8 +170,7 @@ public final class PropertiesImpl {
     public Response<JsonEncodedNameModel> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Serialization.EncodedName.Json.Property.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

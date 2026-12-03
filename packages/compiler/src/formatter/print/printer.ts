@@ -936,7 +936,9 @@ export function printUnionVariant(
   print: PrettierChildPrint,
 ) {
   const id =
-    path.node.id === undefined ? "" : [printIdentifier(path.node.id, "allow-reserved"), ": "];
+    path.node.id === undefined
+      ? ""
+      : [path.node.id.sv === "" ? "``" : printIdentifier(path.node.id, "allow-reserved"), ": "];
   const { decorators } = printDecorators(path, options, print, {
     tryInline: DecoratorsTryInline.unionVariant,
   });

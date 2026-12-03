@@ -138,6 +138,8 @@ public final class ModelWithRenamedPropertyValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class ModelWithRenamedPropertyValuesImpl {
     public Response<ModelWithRenamedProperty> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithRenamedPropertyValue.get",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 
@@ -170,8 +171,7 @@ public final class ModelWithRenamedPropertyValuesImpl {
     public Response<Void> putWithResponse(ModelWithRenamedProperty input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithRenamedPropertyValue.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/xml";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_XML, input, updatedContext);
             });
     }
 }
