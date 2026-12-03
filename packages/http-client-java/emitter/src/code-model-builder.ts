@@ -3276,12 +3276,13 @@ export class CodeModelBuilder {
   }
 
   private processBooleanSchema(type: SdkBuiltInType, name: string): BooleanSchema {
-    return addSchema(
-      this.codeModel.schemas,
-      createBooleanSchema(name, type.doc ?? "", {
-        summary: type.summary,
-      }),
-    );
+    const schema = createBooleanSchema(name, type.doc ?? "", {
+      summary: type.summary,
+    });
+    if (type.encode === "string") {
+      schema.encode = type.encode;
+    }
+    return addSchema(this.codeModel.schemas, schema);
   }
 
   private processArraySchema(type: SdkArrayType, name: string): ArraySchema {

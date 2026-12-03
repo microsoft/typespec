@@ -18,6 +18,11 @@ namespace Microsoft.TypeSpec.Generator.Snippets
             {
                 return New.Instance(type, valueExpression);
             }
+            else if (type.IsFrameworkType && type.FrameworkType.IsEnum)
+            {
+                // External C# enums have no generated To{Name} extension method; cast from the underlying value instead.
+                return valueExpression.CastTo(type);
+            }
             else
             {
                 return valueExpression.Invoke($"To{type.Name}");
@@ -83,7 +88,8 @@ namespace Microsoft.TypeSpec.Generator.Snippets
                 if (type.UnderlyingEnumType.Equals(typeof(int)) ||
                     type.UnderlyingEnumType.Equals(typeof(long)) ||
                     type.UnderlyingEnumType.Equals(typeof(double)) ||
-                    type.UnderlyingEnumType.Equals(typeof(float)))
+                    type.UnderlyingEnumType.Equals(typeof(float)) ||
+                    (type.IsFrameworkType && type.FrameworkType.IsEnum))
                 {
                     return variable.CastTo(type.UnderlyingEnumType);
                 }

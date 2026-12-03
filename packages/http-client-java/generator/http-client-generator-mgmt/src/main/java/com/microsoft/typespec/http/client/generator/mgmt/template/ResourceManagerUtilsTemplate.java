@@ -101,7 +101,7 @@ public class ResourceManagerUtilsTemplate
         ClientUtilitiesTemplate.addImports(commonMethods, javaFile);
 
         javaFile.classBlock(
-            commonMethods.contains(ClientUtilitiesTemplate.UtilityMethod.READ_OBJECT)
+            ClientUtilitiesTemplate.isReferencedByModels(commonMethods)
                 ? JavaVisibility.Public
                 : JavaVisibility.PackagePrivate,
             List.of(JavaModifier.Final), ModelNaming.CLASS_RESOURCE_MANAGER_UTILS, classBlock -> {

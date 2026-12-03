@@ -32,4 +32,11 @@ public final class ClientUtils {
     public interface ReadObjectCallback<T> {
         void read(T model, String fieldName, JsonReader reader) throws IOException;
     }
+
+    public static String readEncodedInteger(JsonReader reader) throws IOException {
+        if (reader.currentToken() == JsonToken.NULL) {
+            throw new IOException("Expected a non-null encoded integer.");
+        }
+        return reader.getString();
+    }
 }
