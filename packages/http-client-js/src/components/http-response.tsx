@@ -47,7 +47,7 @@ export function HttpResponses(props: HttpResponsesProps) {
 
         if (body && (body.bodyKind === "single" || (type && !isVoidType(type)))) {
           expression = (
-            <ContentTypeEncodingProvider contentType={contentType}>
+            <ContentTypeEncodingProvider contentType={mediaType}>
               return{" "}
               <JsonTransform itemRef={"response.body"} target="application" type={body.type} />
               !;
