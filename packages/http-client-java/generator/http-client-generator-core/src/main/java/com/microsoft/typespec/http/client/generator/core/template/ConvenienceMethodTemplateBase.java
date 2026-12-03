@@ -675,7 +675,23 @@ abstract class ConvenienceMethodTemplateBase {
             }
             String parameterName = p.getName();
             String expression = parameterExpressionsMap.get(parameterName);
-            return expression == null ? parameterName : expression;
+            IType parameterRawType = p.getRawType();
+            if (isJsonMergePatchOperation
+                && ClientModelUtil.isClientModel(parameterRawType)
+                && RequestParameterLocation.BODY.equals(p.getRequestParameterLocation())
+                && ClientModelUtil.isJsonMergePatchModel(
+                    ClientModelUtil.getClientModel(((ClassType) parameterRawType).getName()),
+                    JavaSettings.getInstance())) {
+                ClientModel clientModel = ClientModelUtil.getClientModel(((ClassType) parameterRawType).getName());
+                // If it is polymorphic model, we need to enable json merge patch through root parent model
+                ClientModel rootParentModel = ClientModelUtil.getRootParent(clientModel);
+                IType rootParentModelType = rootParentModel.getType();
+
+                return writeParameterConversionExpressionWithJsonMergePatchEnabled(methodBlock,
+                    rootParentModelType.toString(), parameterName, expression);
+            } else {
+                return expression == null ? parameterName : expression;
+            }
         }).collect(Collectors.joining(", "));
 
         writeReconnectingSseInvocation(convenienceMethod, protocolMethod, lastEventIdName, invocationExpression,
