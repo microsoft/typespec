@@ -18,11 +18,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
         public void NextResponseCallsAreUnqualified(bool async)
         {
             CreatePagingOperation(InputResponseLocation.Body);
-            var name = async ? "CatClientGetCatsAsyncCollectionResult" : "CatClientGetCatsCollectionResult";
-            var provider = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders.First(t => t is CollectionResultDefinition && t.Name == name);
+            var name = async ? "GetCatsAsyncCollectionResult" : "GetCatsCollectionResult";
+            var types = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var provider = types.Concat(types.SelectMany(t => t.NestedTypes))
+                .Single(t => t is CollectionResultDefinition && (t.Name == name || t.Name == "CatClient" + name));
             var content = new TypeProviderWriter(provider).Write().Content;
             var method = async ? "GetNextResponseAsync" : "GetNextResponse";
-            StringAssert.Contains(method + "(", content);
+            StringAssert.Contains(async ? "result = await GetNextResponseAsync(message)" : "result = GetNextResponse(message)", content);
             StringAssert.DoesNotContain("this." + method + "(", content);
         }
 
