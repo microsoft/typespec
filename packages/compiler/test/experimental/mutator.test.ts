@@ -7,7 +7,7 @@ import {
   MutatorFlow,
 } from "../../src/experimental/mutators.js";
 import {
-  getDocDiagnosticTarget,
+  getDocData,
   type Model,
   type ModelProperty,
   type Namespace,
@@ -50,7 +50,7 @@ it("preserves documentation source targets when cloning generated decorators", a
     model ${t.model("Foo")} { name: string; }
   `);
   const sourceProperty = Foo.properties.get("name")!;
-  const sourceTarget = getDocDiagnosticTarget(program, sourceProperty);
+  const sourceTarget = getDocData(program, sourceProperty)?.sourceTarget;
   expect(sourceTarget).toBeDefined();
 
   const mutator: Mutator = {
@@ -66,7 +66,7 @@ it("preserves documentation source targets when cloning generated decorators", a
   expect(cloneProperty).not.toBe(sourceProperty);
   expect(cloneProperty.decorators?.[0]).not.toBe(sourceProperty.decorators?.[0]);
   expect(cloneProperty.optional).toBe(true);
-  expect(getDocDiagnosticTarget(program, cloneProperty)).toBe(sourceTarget);
+  expect(getDocData(program, cloneProperty)?.sourceTarget).toBe(sourceTarget);
 });
 
 it("reuses cached clones across top-level calls within a program", async () => {

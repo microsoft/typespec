@@ -7003,14 +7003,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     key: "self" | "returns" | "errors",
     doc: DocComment,
   ): DecoratorApplication {
-    const decorator: DecoratorApplication = {
+    return {
       decorator: docFromCommentDecorator,
+      node: doc.sourceTarget,
       args: [
         { value: createLiteralType(key), jsValue: key },
-        { value: createLiteralType(doc.value), jsValue: doc.value, node: doc.sourceTarget },
+        { value: createLiteralType(doc.value), jsValue: doc.value },
       ],
     };
-    return decorator;
   }
 
   function getDocCommentForSymbol(sym: Sym | undefined): DocComment | undefined {
@@ -9250,7 +9250,7 @@ function createPassThruContexts(
 }
 
 function createDecoratorContext(program: Program, decApp: DecoratorApplication): DecoratorContext {
-  const target = (decApp.node ?? decApp.args[1]?.node)!;
+  const target = decApp.node!;
   const passthrough = createPassThruContexts(program, target);
   const decCtx: DecoratorContext = {
     program,

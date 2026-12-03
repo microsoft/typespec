@@ -47,8 +47,8 @@ export interface DecoratorApplication {
   decorator: DecoratorFunction;
   /** Custom arguments in call order, excluding the decorator context and target. */
   args: DecoratorArgument[];
-  /** Source application, or absent for a programmatically constructed application. */
-  node?: DecoratorExpressionNode | AugmentDecoratorStatementNode;
+  /** Source decorator or other syntax that supplied a generated decorator, such as a doc comment. */
+  node?: Node;
 }
 
 /**

@@ -2,7 +2,8 @@ import { ok, strictEqual } from "assert";
 import { describe, it } from "vitest";
 import {
   getDocData,
-  getDocDiagnosticTarget,
+  getErrorsDocData,
+  getReturnsDocData,
   getSourceLocation,
   type DiagnosticTarget,
 } from "../../src/index.js";
@@ -370,7 +371,7 @@ describe("@param", () => {
     const parameter = target.parameters.properties.get("wrappedSelection")!;
     strictEqual(getDoc(program, parameter), "Doc comment");
     strictEqual(
-      sourceText(getDocDiagnosticTarget(program, parameter)),
+      sourceText(getDocData(program, parameter)?.sourceTarget),
       "@param wrappedSelection Doc comment",
     );
   });
@@ -581,23 +582,17 @@ describe("@prop", () => {
   });
 });
 
-describe("getDocDiagnosticTarget", () => {
-  it("keeps source targets out of public decorator and doc data", async () => {
+describe("documentation source targets", () => {
+  it("exposes the source of a property tag alongside its documentation text", async () => {
     const { Foo, program } = await Tester.compile(t.code`
       /** @prop name Documented */
       model ${t.model("Foo")} { name: string; }
     `);
-    const property = Foo.properties.get("name")!;
-    const docDecorator = property.decorators?.find(
-      (x) => x.decorator.name === "docFromCommentDecorator",
-    );
-    const docData = getDocData(program, property);
+    const docData = getDocData(program, Foo.properties.get("name")!);
 
-    ok(docDecorator);
     ok(docData);
-    strictEqual("sourceTarget" in docDecorator, false);
-    strictEqual("sourceTarget" in docData, false);
-    strictEqual(sourceText(getDocDiagnosticTarget(program, property)), "@prop name Documented");
+    strictEqual(docData.value, "Documented");
+    strictEqual(sourceText(docData.sourceTarget), "@prop name Documented");
   });
 
   it("finds effective comment and decorator sources, or undefined when absent", async () => {
@@ -613,13 +608,13 @@ describe("getDocDiagnosticTarget", () => {
     `);
 
     strictEqual(
-      sourceText(getDocDiagnosticTarget(program, Foo.properties.get("name")!)),
+      sourceText(getDocData(program, Foo.properties.get("name")!)?.sourceTarget),
       "/** Property documentation */",
     );
-    strictEqual(getDocDiagnosticTarget(program, Foo.properties.get("other")!), undefined);
+    strictEqual(getDocData(program, Foo.properties.get("other")!), undefined);
     strictEqual(getDoc(program, Decorated), "Explicit documentation");
     strictEqual(
-      sourceText(getDocDiagnosticTarget(program, Decorated)),
+      sourceText(getDocData(program, Decorated)?.sourceTarget),
       '@doc("Explicit documentation")',
     );
   });
@@ -632,8 +627,10 @@ describe("getDocDiagnosticTarget", () => {
       decorators: [[$doc, "Programmatic documentation"]],
     });
 
-    strictEqual(getDoc(program, model), "Programmatic documentation");
-    strictEqual(getDocDiagnosticTarget(program, model), undefined);
+    const docData = getDocData(program, model);
+    ok(docData);
+    strictEqual(docData.value, "Programmatic documentation");
+    strictEqual(docData.sourceTarget, undefined);
   });
 
   it("uses the declaration when multiple comments contribute to the main documentation", async () => {
@@ -644,7 +641,7 @@ describe("getDocDiagnosticTarget", () => {
     `);
 
     strictEqual(getDoc(program, Foo), "FirstSecond");
-    strictEqual(getDocDiagnosticTarget(program, Foo), Foo.node);
+    strictEqual(getDocData(program, Foo)?.sourceTarget, Foo.node);
   });
 
   it("preserves an augmented decorator as the source through property spreads", async () => {
@@ -653,8 +650,8 @@ describe("getDocDiagnosticTarget", () => {
       @@doc(Source.name, "Augmented documentation");
       model ${t.model("Copy")} { ...Source; }
     `);
-    const source = getDocDiagnosticTarget(program, Source.properties.get("name")!);
-    const copy = getDocDiagnosticTarget(program, Copy.properties.get("name")!);
+    const source = getDocData(program, Source.properties.get("name")!)?.sourceTarget;
+    const copy = getDocData(program, Copy.properties.get("name")!)?.sourceTarget;
 
     strictEqual(sourceText(source), '@@doc(Source.name, "Augmented documentation");');
     strictEqual(copy, source);
@@ -672,14 +669,14 @@ describe("getDocDiagnosticTarget", () => {
       /** @prop name */
       model ${t.model("Empty")} { ...Source; }
     `);
-    const source = getDocDiagnosticTarget(program, Source.properties.get("name")!);
-    const middle = getDocDiagnosticTarget(program, Middle.properties.get("name")!);
-    const copy = getDocDiagnosticTarget(program, Copy.properties.get("name")!);
+    const source = getDocData(program, Source.properties.get("name")!)?.sourceTarget;
+    const middle = getDocData(program, Middle.properties.get("name")!)?.sourceTarget;
+    const copy = getDocData(program, Copy.properties.get("name")!)?.sourceTarget;
 
     strictEqual(sourceText(source), "/** Shared text */");
     strictEqual(sourceText(middle), "@prop name Shared text");
     strictEqual(copy, middle);
-    strictEqual(getDocDiagnosticTarget(program, Empty.properties.get("name")!), source);
+    strictEqual(getDocData(program, Empty.properties.get("name")!)?.sourceTarget, source);
     strictEqual(getDoc(program, Empty.properties.get("name")!), "Shared text");
   });
 
@@ -691,9 +688,9 @@ describe("getDocDiagnosticTarget", () => {
       op ${t.op("middle")} is source;
       op ${t.op("copy")} is middle;
     `);
-    const original = getDocDiagnosticTarget(program, source.parameters.properties.get("name")!);
-    const override = getDocDiagnosticTarget(program, middle.parameters.properties.get("name")!);
-    const copied = getDocDiagnosticTarget(program, copy.parameters.properties.get("name")!);
+    const original = getDocData(program, source.parameters.properties.get("name")!)?.sourceTarget;
+    const override = getDocData(program, middle.parameters.properties.get("name")!)?.sourceTarget;
+    const copied = getDocData(program, copy.parameters.properties.get("name")!)?.sourceTarget;
 
     strictEqual(sourceText(original), "@param name Original");
     strictEqual(sourceText(override), "@param name Override");
@@ -712,17 +709,17 @@ describe("getDocDiagnosticTarget", () => {
     `);
 
     ok(
-      sourceText(getDocDiagnosticTarget(program, source, "returns")).startsWith(
+      sourceText(getReturnsDocData(program, source)?.sourceTarget).startsWith(
         "@returns Result documentation",
       ),
     );
     strictEqual(
-      sourceText(getDocDiagnosticTarget(program, copy, "returns")),
+      sourceText(getReturnsDocData(program, copy)?.sourceTarget),
       '@returnsDoc("Explicit result")',
     );
-    const errorSource = getDocDiagnosticTarget(program, source, "errors");
+    const errorSource = getErrorsDocData(program, source)?.sourceTarget;
     ok(sourceText(errorSource).startsWith("@errors Error documentation"));
-    strictEqual(getDocDiagnosticTarget(program, copy, "errors"), errorSource);
+    strictEqual(getErrorsDocData(program, copy)?.sourceTarget, errorSource);
   });
 
   it("honors suppression at the source of copied documentation", async () => {
@@ -735,10 +732,10 @@ describe("getDocDiagnosticTarget", () => {
       /** @prop name Other documentation */
       model ${t.model("Other")} { ...Source; }
     `);
-    const target = getDocDiagnosticTarget(program, Copy.properties.get("name")!);
-    strictEqual(target, getDocDiagnosticTarget(program, Middle.properties.get("name")!));
+    const target = getDocData(program, Copy.properties.get("name")!)?.sourceTarget;
+    strictEqual(target, getDocData(program, Middle.properties.get("name")!)?.sourceTarget);
     ok(target);
-    const otherTarget = getDocDiagnosticTarget(program, Other.properties.get("name")!);
+    const otherTarget = getDocData(program, Other.properties.get("name")!)?.sourceTarget;
     ok(otherTarget);
 
     program.reportDiagnostic({ code: "deprecated", severity: "warning", message: "test", target });
