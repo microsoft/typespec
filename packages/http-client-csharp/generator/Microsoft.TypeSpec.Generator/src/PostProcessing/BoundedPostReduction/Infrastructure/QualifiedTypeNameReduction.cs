@@ -13,16 +13,14 @@ internal sealed class QualifiedTypeNameReduction
 {
     private readonly SemanticModel _model;
     private readonly ExistingNamespaceImportSafety _imports;
-    private readonly bool _allowUnusedNormalImports;
 
-    internal QualifiedTypeNameReduction(SemanticModel model, ExistingNamespaceImportSafety imports, bool allowUnusedNormalImports = false)
+    internal QualifiedTypeNameReduction(SemanticModel model, ExistingNamespaceImportSafety imports)
     {
         _model = model;
         _imports = imports;
-        _allowUnusedNormalImports = allowUnusedNormalImports;
     }
 
-    internal NameSyntax? TryShorten(TypeSyntax type, INamespaceSymbol ownerNamespace, bool allowUnusedNormalImport = false)
+    internal NameSyntax? TryShorten(TypeSyntax type, INamespaceSymbol ownerNamespace)
     {
         NameSyntax? original = type switch
         {
@@ -51,15 +49,10 @@ internal sealed class QualifiedTypeNameReduction
 
         if (!SymbolEqualityComparer.Default.Equals(
             _model.Compilation.GetCompilationNamespace(target.ContainingNamespace),
-            _model.Compilation.GetCompilationNamespace(ownerNamespace)))
+            _model.Compilation.GetCompilationNamespace(ownerNamespace)) &&
+            !_imports.HasUsedOrActivatableImport(original, target.ContainingNamespace))
         {
-            var allowed = (allowUnusedNormalImport || _allowUnusedNormalImports)
-                ? _imports.HasUsedOrActivatableImport(original, target.ContainingNamespace)
-                : _imports.HasUsedImport(original, target.ContainingNamespace);
-            if (!allowed)
-            {
-                return null;
-            }
+            return null;
         }
 
         var shortened = SyntaxFactory.ParseName(SyntaxNodeBuckets.EscapeIdentifier(target.Name));

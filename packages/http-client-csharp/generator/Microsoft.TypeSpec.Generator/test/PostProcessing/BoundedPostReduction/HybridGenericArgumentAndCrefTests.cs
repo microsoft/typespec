@@ -29,7 +29,7 @@ public class HybridGenericArgumentAndCrefTests
             .Replace("global::Example.Box", "Box")
             .Replace("global::Example.Foo", "Foo");
 
-        BoundedPostReductionTestHelpers.AssertRewrite(source, expected, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
 
     [Test]
@@ -47,7 +47,7 @@ public class HybridGenericArgumentAndCrefTests
             }
             """;
 
-        BoundedPostReductionTestHelpers.AssertRewrite(source, source, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, source);
     }
 
     [Test]
@@ -74,7 +74,7 @@ public class HybridGenericArgumentAndCrefTests
             .Replace("global::Example.Cat", "Cat")
             .Replace("global::System.ArgumentNullException", "ArgumentNullException");
 
-        BoundedPostReductionTestHelpers.AssertRewrite(source, expected, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
 
     [Test]
@@ -93,6 +93,6 @@ public class HybridGenericArgumentAndCrefTests
             }
             """;
 
-        BoundedPostReductionTestHelpers.AssertRewrite(source, source, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, source);
     }
 }

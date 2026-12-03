@@ -46,8 +46,6 @@ namespace Microsoft.TypeSpec.Generator
         private static readonly string[] _sharedFolders = [SharedFolder];
 
         private Project _project;
-        private readonly bool _useBoundedPostReduction = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION") == "true";
-        private readonly bool _useBoundedPostReductionFallback = Environment.GetEnvironmentVariable("TYPESPEC_BOUNDED_POST_REDUCTION_FALLBACK") == "true";
         private Dictionary<string, string> PlainFiles { get; }
 
         private GeneratedCodeWorkspace(Project generatedCodeProject)
@@ -111,8 +109,7 @@ namespace Microsoft.TypeSpec.Generator
         {
             var memberRemover = new MemberRemoverRewriter();
             Document[] docs;
-            if (_useBoundedPostReduction && _useBoundedPostReductionFallback &&
-                CodeModelGenerator.Instance.Rewriters.Count == 0 &&
+            if (CodeModelGenerator.Instance.Rewriters.Count == 0 &&
                 !CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
             {
                 docs = await ProcessDocumentsHybridBatchedAsync(memberRemover);
@@ -167,7 +164,7 @@ namespace Microsoft.TypeSpec.Generator
                     currentModel = await updated.GetSemanticModelAsync() ?? semanticModel;
                 }
 
-                var reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel, allowUnusedNormalImports: true);
+                var reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel);
                 return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot));
             })).ToArray();
 
@@ -210,25 +207,7 @@ namespace Microsoft.TypeSpec.Generator
 
             if (!CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
             {
-                if (_useBoundedPostReduction && CodeModelGenerator.Instance.Rewriters.Count == 0)
-                {
-                    // Removal may change the tree: bind against this document, not
-                    // the model acquired before rewriting. No general simplifier fallback.
-                    var currentRoot = await document.GetSyntaxRootAsync();
-                    var currentModel = await document.GetSemanticModelAsync();
-                    if (currentRoot != null && currentModel != null)
-                    {
-                        var reducedRoot = await Task.Run(() => BoundedPostReducer.Reduce(currentRoot, currentModel, allowUnusedNormalImports: false));
-                        if (!ReferenceEquals(reducedRoot, currentRoot))
-                        {
-                            document = document.WithSyntaxRoot(reducedRoot);
-                        }
-                    }
-                }
-                else
-                {
-                    document = await Simplifier.ReduceAsync(document);
-                }
+                document = await Simplifier.ReduceAsync(document);
             }
 
             // Reformat if any custom rewriters have been applied

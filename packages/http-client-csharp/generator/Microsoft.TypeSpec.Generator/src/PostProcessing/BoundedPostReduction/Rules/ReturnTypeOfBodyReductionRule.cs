@@ -69,8 +69,7 @@ internal static class ReturnTypeOfBodyReductionRule
             }
 
             if (!edits.ContainsKey(local.Declaration.Type) &&
-                names.TryShorten(local.Declaration.Type, owner.ContainingType.ContainingNamespace,
-                    allowUnusedNormalImport: true) is { } shortenedSeed)
+                names.TryShorten(local.Declaration.Type, owner.ContainingType.ContainingNamespace) is { } shortenedSeed)
             {
                 edits.Add(local.Declaration.Type, shortenedSeed);
             }
@@ -84,8 +83,7 @@ internal static class ReturnTypeOfBodyReductionRule
                 continue;
             }
 
-            if (names.TryShorten(typeOfSyntax.Type, owner.ContainingType.ContainingNamespace,
-                allowUnusedNormalImport: true) is { } shortenedOperand)
+            if (names.TryShorten(typeOfSyntax.Type, owner.ContainingType.ContainingNamespace) is { } shortenedOperand)
             {
                 edits.Add(typeOfSyntax.Type, shortenedOperand);
             }

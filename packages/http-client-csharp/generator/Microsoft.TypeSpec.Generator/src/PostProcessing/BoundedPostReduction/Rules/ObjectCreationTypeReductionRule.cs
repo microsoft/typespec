@@ -21,7 +21,6 @@ internal static class ObjectCreationTypeReductionRule
         IReadOnlyList<ObjectCreationExpressionSyntax> creations,
         SemanticModel model,
         ExistingNamespaceImportSafety imports,
-        bool allowUnusedNormalImports,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
         foreach (var creation in creations)
@@ -100,15 +99,10 @@ internal static class ObjectCreationTypeReductionRule
 
             if (!SymbolEqualityComparer.Default.Equals(
                 model.Compilation.GetCompilationNamespace(target.ContainingNamespace),
-                model.Compilation.GetCompilationNamespace(ownerNamespace)))
+                model.Compilation.GetCompilationNamespace(ownerNamespace)) &&
+                !imports.HasUsedOrActivatableImport(original, target.ContainingNamespace))
             {
-                var allowed = allowUnusedNormalImports
-                    ? imports.HasUsedOrActivatableImport(original, target.ContainingNamespace)
-                    : imports.HasUsedImport(original, target.ContainingNamespace);
-                if (!allowed)
-                {
-                    continue;
-                }
+                continue;
             }
 
             var candidateCreation = creation.WithType(candidateType);

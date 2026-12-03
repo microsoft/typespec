@@ -36,11 +36,11 @@ internal static class DeclarationTypeReductionRule
             }
             var ownerNamespace = symbols[0]!.ContainingNamespace;
             var type = field.Declaration.Type;
-            if (names.TryShorten(type, ownerNamespace, allowUnusedNormalImport: true) is { } scalar)
+            if (names.TryShorten(type, ownerNamespace) is { } scalar)
             {
                 edits.Add(type, scalar);
             }
-            else if (generics.TryShorten(type, symbols.Select(s => s!.Type).ToArray(), ownerNamespace, allowUnusedNormalImport: true) is { } generic)
+            else if (generics.TryShorten(type, symbols.Select(s => s!.Type).ToArray(), ownerNamespace) is { } generic)
             {
                 edits.Add(type, generic);
             }
@@ -62,7 +62,7 @@ internal static class DeclarationTypeReductionRule
             {
                 edits.Add(type, scalar);
             }
-            else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace, allowUnusedNormalImport: true) is { } generic)
+            else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
             {
                 edits.Add(type, generic);
             }

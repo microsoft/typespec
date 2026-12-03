@@ -32,7 +32,7 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax> ObjectCreationCandidates { get; } = [];
     internal List<TypeArgumentListSyntax> TypeArgumentLists { get; } = [];
 
-    internal static SyntaxNodeBuckets Collect(SyntaxNode root, bool includeHybridExpressionCandidates)
+    internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
         var buckets = new SyntaxNodeBuckets();
         foreach (var node in root.DescendantNodes())
@@ -84,10 +84,10 @@ internal sealed class SyntaxNodeBuckets
                 case MemberAccessExpressionSyntax member when member.IsKind(SyntaxKind.SimpleMemberAccessExpression) && HasGlobalRoot(member.Expression):
                     buckets.StaticMemberCandidates.Add(member);
                     break;
-                case ObjectCreationExpressionSyntax creation when includeHybridExpressionCandidates && HasGlobalRoot(creation.Type):
+                case ObjectCreationExpressionSyntax creation when HasGlobalRoot(creation.Type):
                     buckets.ObjectCreationCandidates.Add(creation);
                     break;
-                case TypeArgumentListSyntax argList when includeHybridExpressionCandidates && HasAnyGlobalArgument(argList):
+                case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     buckets.TypeArgumentLists.Add(argList);
                     break;
             }

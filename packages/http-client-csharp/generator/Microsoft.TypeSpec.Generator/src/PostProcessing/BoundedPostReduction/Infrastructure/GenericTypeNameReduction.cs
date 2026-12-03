@@ -14,17 +14,14 @@ internal sealed class GenericTypeNameReduction
 {
     private readonly SemanticModel _model;
     private readonly ExistingNamespaceImportSafety _imports;
-    private readonly bool _allowUnusedNormalImports;
 
-    internal GenericTypeNameReduction(SemanticModel model, ExistingNamespaceImportSafety imports, bool allowUnusedNormalImports = false)
+    internal GenericTypeNameReduction(SemanticModel model, ExistingNamespaceImportSafety imports)
     {
         _model = model;
         _imports = imports;
-        _allowUnusedNormalImports = allowUnusedNormalImports;
     }
 
-    internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace,
-        bool allowUnusedNormalImport = false)
+    internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace)
     {
         var terminal = original switch
         {
@@ -50,15 +47,10 @@ internal sealed class GenericTypeNameReduction
         }
         if (!SymbolEqualityComparer.Default.Equals(
             _model.Compilation.GetCompilationNamespace(target.ContainingNamespace),
-            _model.Compilation.GetCompilationNamespace(ownerNamespace)))
+            _model.Compilation.GetCompilationNamespace(ownerNamespace)) &&
+            !_imports.HasUsedOrActivatableImport(original, target.ContainingNamespace))
         {
-            var allowed = (allowUnusedNormalImport || _allowUnusedNormalImports)
-                ? _imports.HasUsedOrActivatableImport(original, target.ContainingNamespace)
-                : _imports.HasUsedImport(original, target.ContainingNamespace);
-            if (!allowed)
-            {
-                return null;
-            }
+            return null;
         }
         // Reuse the occurrence-owned identifier and argument nodes; do not reconstruct arguments from symbols.
         var candidate = terminal.WithTriviaFrom(original);

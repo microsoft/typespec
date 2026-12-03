@@ -58,7 +58,6 @@ internal static class BoundedPostReductionTestHelpers
 
     internal static string Reduce(
         string source,
-        bool allowUnusedNormalImports = false,
         NullableContextOptions nullableContext = NullableContextOptions.Disable,
         DocumentationMode documentationMode = DocumentationMode.Parse,
         ReportDiagnostic? cs8019Reporting = null,
@@ -78,14 +77,13 @@ internal static class BoundedPostReductionTestHelpers
             sourceCodeKind,
             additionalSource);
         var model = compilation.GetSemanticModel(tree);
-        var reduced = BoundedPostReducer.Reduce(tree.GetRoot(), model, allowUnusedNormalImports);
+        var reduced = BoundedPostReducer.Reduce(tree.GetRoot(), model);
         return reduced.ToFullString();
     }
 
     internal static void AssertRewrite(
         string source,
         string expected,
-        bool allowUnusedNormalImports = false,
         NullableContextOptions nullableContext = NullableContextOptions.Disable,
         DocumentationMode documentationMode = DocumentationMode.Parse,
         ReportDiagnostic? cs8019Reporting = null,
@@ -95,7 +93,6 @@ internal static class BoundedPostReductionTestHelpers
     {
         var actual = Reduce(
             source,
-            allowUnusedNormalImports,
             nullableContext,
             documentationMode,
             cs8019Reporting,

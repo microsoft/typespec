@@ -27,7 +27,7 @@ public class ExpressionReductionTests
             .Replace("global::Example.D", "D")
             .Replace("global::System.Collections.Generic.List", "List");
 
-        BoundedPostReductionTestHelpers.AssertRewrite(source, expected, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
 
     [Test]
@@ -57,7 +57,7 @@ public class ExpressionReductionTests
             .Replace("global::System.Array", "Array")
             .Replace("global::System.Text.Json.JsonDocument", "JsonDocument");
 
-        BoundedPostReductionTestHelpers.AssertRewrite(source, expected, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
 
     [TestCase("using System.Runtime.CompilerServices; namespace Example { public class Clock { public static int Now() => 1; } public class C { public string M() => Cap(global::Example.Clock.Now()); private static string Cap(int v, [CallerArgumentExpression(\"v\")] string e = null) => e; } }")]
@@ -67,6 +67,6 @@ public class ExpressionReductionTests
     [TestCase("namespace Example { public class D {} public class C { public object M() => new global::Example./* keep */D(); } }")]
     public void SourceObservedAndTriviaProtectedExpressionsAreRetained(string source)
     {
-        BoundedPostReductionTestHelpers.AssertRewrite(source, source, allowUnusedNormalImports: true);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, source);
     }
 }

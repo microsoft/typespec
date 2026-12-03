@@ -41,7 +41,7 @@ internal static class GenericTypeArgumentReductionRule
                     continue;
                 }
 
-                if (names.TryShorten(argument, ownerNamespace, allowUnusedNormalImport: true) is { } scalarShortened)
+                if (names.TryShorten(argument, ownerNamespace) is { } scalarShortened)
                 {
                     edits.Add(argument, scalarShortened);
                     continue;
@@ -49,7 +49,7 @@ internal static class GenericTypeArgumentReductionRule
 
                 if (argument is QualifiedNameSyntax { Right: GenericNameSyntax } or AliasQualifiedNameSyntax { Name: GenericNameSyntax } &&
                     model.GetTypeInfo(argument).Type is INamedTypeSymbol argType &&
-                    generics.TryShorten(argument, [argType], ownerNamespace, allowUnusedNormalImport: true) is { } genericShortened)
+                    generics.TryShorten(argument, [argType], ownerNamespace) is { } genericShortened)
                 {
                     edits.Add(argument, genericShortened);
                 }

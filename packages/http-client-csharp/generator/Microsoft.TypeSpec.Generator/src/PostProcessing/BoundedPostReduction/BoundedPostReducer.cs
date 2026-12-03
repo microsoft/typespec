@@ -16,23 +16,23 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal static class BoundedPostReducer
 {
-    internal static SyntaxNode Reduce(SyntaxNode root, SemanticModel model, bool allowUnusedNormalImports = false)
+    internal static SyntaxNode Reduce(SyntaxNode root, SemanticModel model)
     {
         if (!ReferenceEquals(root.SyntaxTree, model.SyntaxTree))
         {
             throw new ArgumentException("The syntax root and semantic model must belong to the same tree.");
         }
-        if (HasUnsupportedDirectives(root, allowConditionalDirectives: allowUnusedNormalImports) || root.ContainsDiagnostics ||
+        if (HasUnsupportedDirectives(root) || root.ContainsDiagnostics ||
             root.SyntaxTree.Options is not CSharpParseOptions { Kind: SourceCodeKind.Regular } ||
             model.Compilation.Options.OutputKind != OutputKind.DynamicallyLinkedLibrary)
         {
             return root;
         }
 
-        var buckets = SyntaxNodeBuckets.Collect(root, includeHybridExpressionCandidates: allowUnusedNormalImports);
-        var imports = new ExistingNamespaceImportSafety(root, model, allowCrossDocumentNonGlobalAliases: allowUnusedNormalImports);
-        var names = new QualifiedTypeNameReduction(model, imports, allowUnusedNormalImports);
-        var generics = new GenericTypeNameReduction(model, imports, allowUnusedNormalImports);
+        var buckets = SyntaxNodeBuckets.Collect(root);
+        var imports = new ExistingNamespaceImportSafety(root, model);
+        var names = new QualifiedTypeNameReduction(model, imports);
+        var generics = new GenericTypeNameReduction(model, imports);
         var edits = new Dictionary<SyntaxNode, SyntaxNode>();
 
         if (buckets.Fields.Count > 0 || buckets.Properties.Count > 0 || buckets.Arrays.Count > 0 || buckets.Nullables.Count > 0)
@@ -75,20 +75,17 @@ internal static class BoundedPostReducer
         {
             StaticMemberReceiverReductionRule.CollectEdits(buckets.StaticMemberCandidates, model, imports, edits);
         }
-        if (allowUnusedNormalImports)
+        if (buckets.ObjectCreationCandidates.Count > 0)
         {
-            if (buckets.ObjectCreationCandidates.Count > 0)
-            {
-                ObjectCreationTypeReductionRule.CollectEdits(buckets.ObjectCreationCandidates, model, imports, allowUnusedNormalImports, edits);
-            }
-            if (buckets.TypeArgumentLists.Count > 0)
-            {
-                GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);
-            }
-            if (root.HasStructuredTrivia)
-            {
-                XmlCrefTypeReductionRule.CollectEdits(root, model, imports, edits);
-            }
+            ObjectCreationTypeReductionRule.CollectEdits(buckets.ObjectCreationCandidates, model, imports, edits);
+        }
+        if (buckets.TypeArgumentLists.Count > 0)
+        {
+            GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);
+        }
+        if (root.HasStructuredTrivia)
+        {
+            XmlCrefTypeReductionRule.CollectEdits(root, model, imports, edits);
         }
 
         // Every decision uses the original snapshot; install the batch only once.
@@ -117,7 +114,7 @@ internal static class BoundedPostReducer
         return replacement;
     }
 
-    private static bool HasUnsupportedDirectives(SyntaxNode root, bool allowConditionalDirectives)
+    private static bool HasUnsupportedDirectives(SyntaxNode root)
     {
         if (!root.ContainsDirectives)
         {
@@ -126,10 +123,10 @@ internal static class BoundedPostReducer
 
         return root.DescendantTrivia(descendIntoTrivia: true)
             .Where(t => t.IsDirective)
-            .Any(t => !IsAllowedDirective(t.GetStructure(), allowConditionalDirectives));
+            .Any(t => !IsAllowedDirective(t.GetStructure()));
     }
 
-    private static bool IsAllowedDirective(SyntaxNode? structure, bool allowConditionalDirectives) => structure switch
+    private static bool IsAllowedDirective(SyntaxNode? structure) => structure switch
     {
         NullableDirectiveTriviaSyntax nullable =>
             nullable.SettingToken.IsKind(SyntaxKind.DisableKeyword) &&
@@ -138,7 +135,7 @@ internal static class BoundedPostReducer
             pragma.ErrorCodes.Count > 0 &&
             !pragma.ErrorCodes.Any(IsUnusedImportCode),
         IfDirectiveTriviaSyntax or ElifDirectiveTriviaSyntax or ElseDirectiveTriviaSyntax or EndIfDirectiveTriviaSyntax =>
-            allowConditionalDirectives,
+            true,
         _ => false
     };
 

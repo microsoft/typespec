@@ -22,7 +22,6 @@ internal sealed class ExistingNamespaceImportSafety
 
     private readonly SyntaxNode _root;
     private readonly SemanticModel _model;
-    private readonly bool _allowCrossDocumentNonGlobalAliases;
     private CompilationImportEnvironment? _environment;
     private bool _localAliasChecked;
     private bool _hasLocalUsingAlias;
@@ -33,11 +32,10 @@ internal sealed class ExistingNamespaceImportSafety
     private (SyntaxNode Scope, INamespaceSymbol Namespace)[] _activatableImports = [];
     private HashSet<string>? _aliases;
 
-    internal ExistingNamespaceImportSafety(SyntaxNode root, SemanticModel model, bool allowCrossDocumentNonGlobalAliases = false)
+    internal ExistingNamespaceImportSafety(SyntaxNode root, SemanticModel model)
     {
         _root = root;
         _model = model;
-        _allowCrossDocumentNonGlobalAliases = allowCrossDocumentNonGlobalAliases;
     }
 
     internal bool HasNoAliasesOrExternsInCompilation
@@ -45,11 +43,7 @@ internal sealed class ExistingNamespaceImportSafety
         get
         {
             var env = GetEnvironment();
-            if (env.HasExternAliases || env.HasUnsupportedDirectives)
-            {
-                return false;
-            }
-            return _allowCrossDocumentNonGlobalAliases ? !HasLocalUsingAlias() : !env.HasAnyUsingAlias;
+            return !env.HasExternAliases && !env.HasUnsupportedDirectives && !HasLocalUsingAlias();
         }
     }
 
@@ -136,8 +130,7 @@ internal sealed class ExistingNamespaceImportSafety
         }
 
         var environment = GetEnvironment();
-        var hasBlockingAlias = _allowCrossDocumentNonGlobalAliases ? HasLocalUsingAlias() : environment.HasAnyUsingAlias;
-        if (environment.HasUnsupportedDirectives || hasBlockingAlias)
+        if (environment.HasUnsupportedDirectives || HasLocalUsingAlias())
         {
             return null;
         }
