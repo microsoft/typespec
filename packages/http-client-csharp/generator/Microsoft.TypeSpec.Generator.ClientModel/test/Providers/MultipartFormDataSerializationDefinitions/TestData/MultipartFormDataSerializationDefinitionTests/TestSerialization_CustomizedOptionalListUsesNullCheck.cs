@@ -15,7 +15,7 @@ namespace Sample.Models
         {
             global::System.ClientModel.MultiPartFormContent content = new global::System.ClientModel.MultiPartFormContent();
 
-            if ((Tags != null))
+            if (Tags != null)
             {
                 global::System.BinaryData tagsData = global::Sample.MultipartFormDataHelper.FromEnumerable(Tags, "text/plain");
                 content.Add("tags", tagsData);

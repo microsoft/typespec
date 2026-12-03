@@ -18,7 +18,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
                 Inner.Write(writer);
             }
             writer.AppendRaw("[");
-            Index?.Write(writer);
+            Index?.Write(writer, ExpressionPrecedence.Root);
             if (Elements != null)
             {
                 for (int i = 0; i < Elements.Length; i++)
@@ -28,7 +28,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
                         writer.AppendRaw(", ");
                     }
 
-                    Elements[i].Write(writer);
+                    Elements[i].Write(writer, ExpressionPrecedence.Root);
                 }
             }
 

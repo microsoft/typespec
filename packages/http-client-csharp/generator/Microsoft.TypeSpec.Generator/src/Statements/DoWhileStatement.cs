@@ -30,7 +30,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
             }
 
             writer.AppendRaw("while (");
-            Condition.Write(writer);
+            Condition.Write(writer, ExpressionPrecedence.Root);
             writer.WriteRawLine(");");
         }
     }

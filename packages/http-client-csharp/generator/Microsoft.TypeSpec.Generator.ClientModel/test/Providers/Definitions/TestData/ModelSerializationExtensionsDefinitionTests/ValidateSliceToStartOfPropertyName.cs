@@ -11,19 +11,19 @@ namespace Sample
         public static global::System.ReadOnlySpan<byte> SliceToStartOfPropertyName(this global::System.ReadOnlySpan<byte> jsonPath)
         {
             global::System.ReadOnlySpan<byte> local = jsonPath;
-            if ((local.Length < 3))
+            if (local.Length < 3)
             {
                 return global::System.ReadOnlySpan<byte>.Empty;
             }
-            if ((local[0] != '$'))
+            if (local[0] != '$')
             {
                 return global::System.ReadOnlySpan<byte>.Empty;
             }
-            if ((local[1] == '.'))
+            if (local[1] == '.')
             {
                 return local.Slice(2);
             }
-            return (((local.Length >= 4) && (local[1] == '[')) && ((local[2] == '\'') || (local[2] == '"'))) ? local.Slice(3) : global::System.ReadOnlySpan<byte>.Empty;
+            return local.Length >= 4 && local[1] == '[' && (local[2] == '\'' || local[2] == '"') ? local.Slice(3) : global::System.ReadOnlySpan<byte>.Empty;
         }
     }
 }

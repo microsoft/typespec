@@ -24,7 +24,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
         internal override void Write(CodeWriter writer)
         {
             writer.AppendRaw("while (");
-            Condition.Write(writer);
+            Condition.Write(writer, ExpressionPrecedence.Root);
             writer.WriteRawLine(")");
             using (writer.Scope())
             {

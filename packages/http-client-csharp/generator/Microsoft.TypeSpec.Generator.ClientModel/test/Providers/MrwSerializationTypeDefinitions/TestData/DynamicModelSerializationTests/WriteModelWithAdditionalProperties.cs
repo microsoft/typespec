@@ -30,13 +30,13 @@ namespace Sample
 
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.DynamicModel)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if ((global::Sample.Optional.IsDefined(Cats) && !Patch.Contains("$.cats"u8)))
+            if (global::Sample.Optional.IsDefined(Cats) && !Patch.Contains("$.cats"u8))
             {
                 writer.WritePropertyName("cats"u8);
                 writer.WriteObjectValue<global::Sample.Models.Cat>(Cats, options);

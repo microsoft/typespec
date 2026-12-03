@@ -27,6 +27,11 @@ namespace Microsoft.TypeSpec.Generator.Snippets
             Original.Write(writer);
         }
 
+        internal override void Write(CodeWriter writer, int parentPrecedence)
+        {
+            Original.Write(writer, parentPrecedence);
+        }
+
         protected internal override bool IsEmptyExpression() => Original.IsEmptyExpression();
         public MethodBodyStatement Terminate() => _terminated ??= new ExpressionStatement(this);
 

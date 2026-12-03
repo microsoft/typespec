@@ -16,7 +16,14 @@ namespace Microsoft.TypeSpec.Generator.Expressions
             if (Expression is not null)
             {
                 writer.AppendRaw(" ");
-                Expression.Write(writer);
+                if (Keyword is "return" or "throw")
+                {
+                    Expression.Write(writer, ExpressionPrecedence.Root);
+                }
+                else
+                {
+                    Expression.Write(writer);
+                }
             }
         }
 

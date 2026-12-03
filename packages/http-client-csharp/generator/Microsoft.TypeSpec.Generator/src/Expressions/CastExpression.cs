@@ -12,14 +12,29 @@ namespace Microsoft.TypeSpec.Generator.Expressions
     /// <param name="Type">The type to cast to.</param>
     public sealed record CastExpression(ValueExpression Inner, CSharpType Type) : ValueExpression
     {
-        internal override void Write(CodeWriter writer)
+        internal override void Write(CodeWriter writer) => Write(writer, ExpressionPrecedence.Primary);
+
+        internal override void Write(CodeWriter writer, int parentPrecedence)
         {
-            // wrap the cast expression with parenthesis, so that it would not cause ambiguity for leading recursive calls
-            // if the parenthesis are not needed, the roslyn reducer will remove it.
-            writer.AppendRaw("(");
+            // Retain outer parentheses on receivers, unknown contexts, and sensitive operands.
+            bool needsParens = parentPrecedence >= ExpressionPrecedence.Cast || RequiresOuterParens(Inner);
+            writer.AppendRawIf("(", needsParens);
             writer.Append($"({Type})");
             Inner.Write(writer);
-            writer.AppendRaw(")");
+            writer.AppendRawIf(")", needsParens);
         }
+
+        private static bool RequiresOuterParens(ValueExpression inner) => ExpressionPrecedence.Unwrap(inner) switch
+        {
+            UnaryOperatorExpression => true,
+            FuncExpression => true,
+            NewArrayExpression { IsStackAlloc: true } => true,
+            TernaryConditionalExpression => true,
+            AssignmentExpression => true,
+            SwitchExpression => true,
+            AsExpression => true,
+            BinaryOperatorExpression { AddParentheses: false } => true,
+            _ => false
+        };
     }
 }

@@ -27,7 +27,7 @@ namespace Sample
 #endif
             foreach (var item in dictionary)
             {
-                if (((getPatchFromItem != null) && getPatchFromItem(item.Value).TryGetJson("$"u8, out global::System.ReadOnlyMemory<byte> patchedJson)))
+                if (getPatchFromItem != null && getPatchFromItem(item.Value).TryGetJson("$"u8, out global::System.ReadOnlyMemory<byte> patchedJson))
                 {
                     if (!patchedJson.IsEmpty)
                     {
@@ -40,7 +40,7 @@ namespace Sample
                 bool patchContains;
 #if NET8_0_OR_GREATER
                 int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key, buffer);
-                patchContains = (bytesWritten == maxPropertyNameLength) ? patch.Contains(prefix, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : patch.Contains(prefix, buffer.Slice(0, bytesWritten));
+                patchContains = bytesWritten == maxPropertyNameLength ? patch.Contains(prefix, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : patch.Contains(prefix, buffer.Slice(0, bytesWritten));
 #else
                 patchContains = patch.Contains(prefix, global::System.Text.Encoding.UTF8.GetBytes(item.Key));
 #endif

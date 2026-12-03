@@ -21,7 +21,7 @@ namespace Sample
             {
                 int propertyLength = "p1"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P1 == null))
+                if (P1 == null)
                 {
                     return false;
                 }
@@ -30,7 +30,7 @@ namespace Sample
                 {
                     return false;
                 }
-                if ((item == null))
+                if (item == null)
                 {
                     return false;
                 }
@@ -40,7 +40,7 @@ namespace Sample
             {
                 int propertyLength = "p2"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P2 == null))
+                if (P2 == null)
                 {
                     return false;
                 }
@@ -48,11 +48,11 @@ namespace Sample
                 {
                     return TryResolveP2Array(out value);
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P2.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P2.Count)
                 {
                     return false;
                 }
-                if ((P2[index] == null))
+                if (P2[index] == null)
                 {
                     return false;
                 }
@@ -62,7 +62,7 @@ namespace Sample
             {
                 int propertyLength = "p3"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P3 == null))
+                if (P3 == null)
                 {
                     return false;
                 }
@@ -70,11 +70,11 @@ namespace Sample
                 {
                     return TryResolveP3Array(out value);
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P3.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P3.Count)
                 {
                     return false;
                 }
-                if ((P3[index] == null))
+                if (P3[index] == null)
                 {
                     return false;
                 }
@@ -84,24 +84,24 @@ namespace Sample
             {
                 int propertyLength = "p4"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P4 == null))
+                if (P4 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P4.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P4.Count)
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if ((P4[index] == null))
+                if (P4[index] == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= P4[index].Count)))
+                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= P4[index].Count)
                 {
                     return false;
                 }
-                if ((P4[index][index0] == null))
+                if (P4[index][index0] == null)
                 {
                     return false;
                 }
@@ -111,33 +111,33 @@ namespace Sample
             {
                 int propertyLength = "p5"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P5 == null))
+                if (P5 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P5.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P5.Count)
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if ((P5[index] == null))
+                if (P5[index] == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= P5[index].Count)))
+                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= P5[index].Count)
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed0);
-                if ((P5[index][index0] == null))
+                if (P5[index][index0] == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index1, out int bytesConsumed1) || (index1 >= P5[index][index0].Count)))
+                if (!currentSlice.TryGetIndex(out int index1, out int bytesConsumed1) || index1 >= P5[index][index0].Count)
                 {
                     return false;
                 }
-                if ((P5[index][index0][index1] == null))
+                if (P5[index][index0][index1] == null)
                 {
                     return false;
                 }
@@ -147,7 +147,7 @@ namespace Sample
             {
                 int propertyLength = "p6"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P6 == null))
+                if (P6 == null)
                 {
                     return false;
                 }
@@ -157,15 +157,15 @@ namespace Sample
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if ((item == null))
+                if (item == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= item.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= item.Count)
                 {
                     return false;
                 }
-                if ((item[index] == null))
+                if (item[index] == null)
                 {
                     return false;
                 }
@@ -184,7 +184,7 @@ namespace Sample
             {
                 int propertyLength = "p1"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P1 == null))
+                if (P1 == null)
                 {
                     return false;
                 }
@@ -193,7 +193,7 @@ namespace Sample
                 {
                     return false;
                 }
-                if ((item == null))
+                if (item == null)
                 {
                     return false;
                 }
@@ -204,15 +204,15 @@ namespace Sample
             {
                 int propertyLength = "p2"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P2 == null))
+                if (P2 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P2.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P2.Count)
                 {
                     return false;
                 }
-                if ((P2[index] == null))
+                if (P2[index] == null)
                 {
                     return false;
                 }
@@ -223,15 +223,15 @@ namespace Sample
             {
                 int propertyLength = "p3"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P3 == null))
+                if (P3 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P3.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P3.Count)
                 {
                     return false;
                 }
-                if ((P3[index] == null))
+                if (P3[index] == null)
                 {
                     return false;
                 }
@@ -242,24 +242,24 @@ namespace Sample
             {
                 int propertyLength = "p4"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P4 == null))
+                if (P4 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P4.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P4.Count)
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if ((P4[index] == null))
+                if (P4[index] == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= P4[index].Count)))
+                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= P4[index].Count)
                 {
                     return false;
                 }
-                if ((P4[index][index0] == null))
+                if (P4[index][index0] == null)
                 {
                     return false;
                 }
@@ -270,33 +270,33 @@ namespace Sample
             {
                 int propertyLength = "p5"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P5 == null))
+                if (P5 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= P5.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= P5.Count)
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if ((P5[index] == null))
+                if (P5[index] == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= P5[index].Count)))
+                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= P5[index].Count)
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed0);
-                if ((P5[index][index0] == null))
+                if (P5[index][index0] == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index1, out int bytesConsumed1) || (index1 >= P5[index][index0].Count)))
+                if (!currentSlice.TryGetIndex(out int index1, out int bytesConsumed1) || index1 >= P5[index][index0].Count)
                 {
                     return false;
                 }
-                if ((P5[index][index0][index1] == null))
+                if (P5[index][index0][index1] == null)
                 {
                     return false;
                 }
@@ -307,7 +307,7 @@ namespace Sample
             {
                 int propertyLength = "p6"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P6 == null))
+                if (P6 == null)
                 {
                     return false;
                 }
@@ -317,15 +317,15 @@ namespace Sample
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if ((item == null))
+                if (item == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= item.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= item.Count)
                 {
                     return false;
                 }
-                if ((item[index] == null))
+                if (item[index] == null)
                 {
                     return false;
                 }

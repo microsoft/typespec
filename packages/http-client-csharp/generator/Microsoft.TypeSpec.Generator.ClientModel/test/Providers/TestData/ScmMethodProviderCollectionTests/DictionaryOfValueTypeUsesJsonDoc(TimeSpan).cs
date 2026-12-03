@@ -6,4 +6,4 @@ foreach (var item in document.RootElement.EnumerateObject())
 {
     value.Add(item.Name, item.Value.GetTimeSpan("P"));
 }
-return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.TimeSpan>)value), result.GetRawResponse());
+return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.TimeSpan>)value, result.GetRawResponse());

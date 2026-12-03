@@ -14,7 +14,7 @@ namespace Sample
     {
         internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
@@ -35,7 +35,7 @@ namespace Sample
                     DeserializationMethod(prop, ref prop2, options);
                     continue;
                 }
-                if ((options.Format != "W"))
+                if (options.Format != "W")
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

@@ -21,7 +21,7 @@ namespace Sample
                     writer.WriteNullValue();
                     break;
                 case global::System.ClientModel.Primitives.IJsonModel<T> jsonModel:
-                    jsonModel.Write(writer, (options ?? global::Sample.ModelSerializationExtensions.WireOptions));
+                    jsonModel.Write(writer, options ?? global::Sample.ModelSerializationExtensions.WireOptions);
                     break;
                 case byte[] bytes:
                     writer.WriteBase64StringValue(bytes);

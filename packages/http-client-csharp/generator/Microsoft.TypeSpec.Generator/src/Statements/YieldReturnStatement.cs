@@ -17,7 +17,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
         internal override void Write(CodeWriter writer)
         {
             writer.AppendRaw($"yield return ");
-            Value.Write(writer);
+            Value.Write(writer, ExpressionPrecedence.Root);
             writer.WriteRawLine(";");
         }
     }

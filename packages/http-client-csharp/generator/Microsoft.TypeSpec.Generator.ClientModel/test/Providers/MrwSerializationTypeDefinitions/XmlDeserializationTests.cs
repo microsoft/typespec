@@ -452,7 +452,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.IsNotNull(xmlDeserializationMethod);
             var methodBody = xmlDeserializationMethod!.BodyStatements!.ToDisplayString();
 
-            Assert.IsTrue(methodBody.Contains("status = new global::Sample.Models.TestEnum(((string)child))"),
+            Assert.IsTrue(methodBody.Contains("status = new global::Sample.Models.TestEnum((string)child)"),
                 $"Extensible enum property should use new EnumName(value) constructor. Actual:\n{methodBody}");
         }
 

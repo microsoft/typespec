@@ -17,7 +17,7 @@ namespace Sample
 
             if (local.StartsWith("derivedProp"u8))
             {
-                if ((DerivedProp == null))
+                if (DerivedProp == null)
                 {
                     return false;
                 }
@@ -34,7 +34,7 @@ namespace Sample
 
             if (local.StartsWith("derivedProp"u8))
             {
-                if ((DerivedProp == null))
+                if (DerivedProp == null)
                 {
                     return false;
                 }

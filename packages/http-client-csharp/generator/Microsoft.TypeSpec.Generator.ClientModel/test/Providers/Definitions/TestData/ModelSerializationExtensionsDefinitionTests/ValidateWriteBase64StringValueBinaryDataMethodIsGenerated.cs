@@ -13,7 +13,7 @@ namespace Sample
     {
         public static void WriteBase64StringValue(this global::System.Text.Json.Utf8JsonWriter writer, byte[] value, string format)
         {
-            if ((value == null))
+            if (value == null)
             {
                 writer.WriteNullValue();
                 return;
@@ -33,7 +33,7 @@ namespace Sample
 
         public static void WriteBase64StringValue(this global::System.Text.Json.Utf8JsonWriter writer, global::System.BinaryData value, string format)
         {
-            if ((value == null))
+            if (value == null)
             {
                 writer.WriteNullValue();
                 return;
@@ -55,25 +55,25 @@ namespace Sample
         {
             byte[] encoded = new byte[global::System.Buffers.Text.Base64.GetMaxEncodedToUtf8Length(source.Length)];
             global::System.Buffers.OperationStatus status = global::System.Buffers.Text.Base64.EncodeToUtf8(source, encoded, out int bytesConsumed, out int bytesWritten);
-            if (((status != global::System.Buffers.OperationStatus.Done) || (bytesConsumed != source.Length)))
+            if (status != global::System.Buffers.OperationStatus.Done || bytesConsumed != source.Length)
             {
                 throw new global::System.InvalidOperationException("Base64Url encoding did not complete.");
             }
-            for (int index = 0; (index < bytesWritten); index++)
+            for (int index = 0; index < bytesWritten; index++)
             {
-                if ((encoded[index] == ((byte)'+')))
+                if (encoded[index] == (byte)'+')
                 {
-                    encoded[index] = ((byte)'-');
+                    encoded[index] = (byte)'-';
                 }
                 else
                 {
-                    if ((encoded[index] == ((byte)'/')))
+                    if (encoded[index] == (byte)'/')
                     {
-                        encoded[index] = ((byte)'_');
+                        encoded[index] = (byte)'_';
                     }
                     else
                     {
-                        if ((encoded[index] == ((byte)'=')))
+                        if (encoded[index] == (byte)'=')
                         {
                             bytesWritten = index;
                             break;

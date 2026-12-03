@@ -1,4 +1,4 @@
-if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
 {
     return null;
 }
@@ -11,7 +11,7 @@ foreach (var prop in element.EnumerateObject())
         accessToken = prop.Value.GetString();
         continue;
     }
-    if ((options.Format != "W"))
+    if (options.Format != "W")
     {
         additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
     }

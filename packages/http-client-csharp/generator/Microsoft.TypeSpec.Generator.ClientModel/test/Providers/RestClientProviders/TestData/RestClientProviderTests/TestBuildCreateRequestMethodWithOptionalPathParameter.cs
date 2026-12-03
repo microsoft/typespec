@@ -14,7 +14,7 @@ namespace Sample
             uri.Reset(_endpoint);
             uri.AppendPath("/certificates/", false);
             uri.AppendPath(certificateName, true);
-            if ((certificateVersion != null))
+            if (certificateVersion != null)
             {
                 uri.AppendPath("/", false);
                 uri.AppendPath(certificateVersion, true);

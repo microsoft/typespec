@@ -14,7 +14,7 @@ namespace Sample.Models
     {
         internal static global::Sample.Models.TestModel DeserializeTestModel(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
@@ -27,7 +27,7 @@ namespace Sample.Models
                     audioEndMs = global::System.TimeSpan.FromMilliseconds(prop.Value.GetInt32());
                     continue;
                 }
-                if ((options.Format != "W"))
+                if (options.Format != "W")
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

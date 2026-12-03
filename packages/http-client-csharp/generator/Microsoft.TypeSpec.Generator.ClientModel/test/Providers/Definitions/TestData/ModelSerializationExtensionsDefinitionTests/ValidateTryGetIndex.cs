@@ -14,24 +14,24 @@ namespace Sample
             index = -1;
             bytesConsumed = 0;
 
-            if ((indexSlice.IsEmpty || (indexSlice[0] != '[')))
+            if (indexSlice.IsEmpty || indexSlice[0] != '[')
             {
                 return false;
             }
 
             indexSlice = indexSlice.Slice(1);
-            if ((indexSlice.IsEmpty || (indexSlice[0] == '-')))
+            if (indexSlice.IsEmpty || indexSlice[0] == '-')
             {
                 return false;
             }
 
-            int indexEnd = indexSlice.Slice(1).IndexOf(((byte)']'));
-            if ((indexEnd < 0))
+            int indexEnd = indexSlice.Slice(1).IndexOf((byte)']');
+            if (indexEnd < 0)
             {
                 return false;
             }
 
-            if (!global::System.Buffers.Text.Utf8Parser.TryParse(indexSlice.Slice(0, (indexEnd + 1)), out index, out bytesConsumed))
+            if (!global::System.Buffers.Text.Utf8Parser.TryParse(indexSlice.Slice(0, indexEnd + 1), out index, out bytesConsumed))
             {
                 return false;
             }

@@ -199,7 +199,7 @@ namespace Microsoft.TypeSpec.Generator
                     using (WriteMethodDeclarationNoScope(method.Signature))
                     {
                         AppendRaw(" => ");
-                        expression.Write(this);
+                        expression.Write(this, ExpressionPrecedence.Root);
                         WriteRawLine(";");
                     }
                 }
@@ -234,7 +234,7 @@ namespace Microsoft.TypeSpec.Generator
                     using (WriteMethodDeclarationNoScope(ctor.Signature))
                     {
                         AppendRaw(" => ");
-                        expression.Write(this);
+                        expression.Write(this, ExpressionPrecedence.Root);
                         WriteRawLine(";");
                     }
                 }
@@ -340,7 +340,7 @@ namespace Microsoft.TypeSpec.Generator
                 case ExpressionPropertyBody(var getter, var setter):
                     if (setter is null)
                     {
-                        getter.Write(AppendRaw(" => "));
+                        getter.Write(AppendRaw(" => "), ExpressionPrecedence.Root);
                         AppendRaw(";");
                     }
                     else
@@ -348,9 +348,9 @@ namespace Microsoft.TypeSpec.Generator
                         WriteLine();
                         using (var scope = ScopeRaw(newLine: false))
                         {
-                            getter.Write(AppendRaw("get => "));
+                            getter.Write(AppendRaw("get => "), ExpressionPrecedence.Root);
                             WriteRawLine(";");
-                            setter.Write(AppendRaw("set => "));
+                            setter.Write(AppendRaw("set => "), ExpressionPrecedence.Root);
                             WriteRawLine(";");
                         }
                     }
@@ -366,7 +366,7 @@ namespace Microsoft.TypeSpec.Generator
                     AppendRaw(" }");
                     if (initialization is not null)
                     {
-                        initialization.Write(AppendRaw(" = "));
+                        initialization.Write(AppendRaw(" = "), ExpressionPrecedence.Root);
                         AppendRaw(";");
                     }
                     break;
@@ -502,7 +502,7 @@ namespace Microsoft.TypeSpec.Generator
             if (field.InitializationValue != null)
             {
                 AppendRaw(" = ");
-                field.InitializationValue.Write(this);
+                field.InitializationValue.Write(this, ExpressionPrecedence.Root);
             }
 
             return WriteLine($";");
@@ -1078,11 +1078,11 @@ namespace Microsoft.TypeSpec.Generator
                 var iterator = arguments.GetEnumerator();
                 if (iterator.MoveNext())
                 {
-                    iterator.Current.Write(this);
+                    iterator.Current.Write(this, ExpressionPrecedence.Root);
                     while (iterator.MoveNext())
                     {
                         AppendRaw(", ");
-                        iterator.Current.Write(this);
+                        iterator.Current.Write(this, ExpressionPrecedence.Root);
                     }
                 }
                 AppendRaw(")");
@@ -1095,11 +1095,11 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     using (ScopeRaw(string.Empty, string.Empty, false))
                     {
-                        iterator.Current.Write(this);
+                        iterator.Current.Write(this, ExpressionPrecedence.Root);
                         while (iterator.MoveNext())
                         {
                             WriteRawLine(",");
-                            iterator.Current.Write(this);
+                            iterator.Current.Write(this, ExpressionPrecedence.Root);
                         }
                     }
                 }

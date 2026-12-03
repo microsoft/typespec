@@ -12,15 +12,15 @@ namespace Sample
     {
         internal static global::Sample.Models.Pet DeserializePet(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
 
             global::System.Xml.Linq.XElement discriminatorElement = element.Element("kind");
-            if ((discriminatorElement != null))
+            if (discriminatorElement != null)
             {
-                switch (((string)discriminatorElement))
+                switch ((string)discriminatorElement)
                 {
                     case "cat":
                         return global::Sample.Models.Cat.DeserializeCat(element, options);

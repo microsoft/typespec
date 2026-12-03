@@ -12,18 +12,18 @@ namespace Sample
         public static string GetFirstPropertyName(this global::System.ReadOnlySpan<byte> jsonPath, out int bytesConsumed)
         {
             global::System.ReadOnlySpan<byte> local = jsonPath;
-            for (bytesConsumed = 0; (bytesConsumed < local.Length); bytesConsumed++)
+            for (bytesConsumed = 0; bytesConsumed < local.Length; bytesConsumed++)
             {
                 byte current = local[bytesConsumed];
-                if ((current == '.'))
+                if (current == '.')
                 {
                     break;
                 }
                 else
                 {
-                    if (((current == '\'') || (current == '"')))
+                    if (current == '\'' || current == '"')
                     {
-                        if ((((bytesConsumed + 1) < local.Length) && (local[(bytesConsumed + 1)] == ']')))
+                        if (bytesConsumed + 1 < local.Length && local[bytesConsumed + 1] == ']')
                         {
                             break;
                         }

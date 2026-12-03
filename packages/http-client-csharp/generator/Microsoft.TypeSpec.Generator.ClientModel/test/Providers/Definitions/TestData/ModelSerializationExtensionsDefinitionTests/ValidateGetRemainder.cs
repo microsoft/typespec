@@ -10,7 +10,7 @@ namespace Sample
     {
         public static global::System.ReadOnlySpan<byte> GetRemainder(this global::System.ReadOnlySpan<byte> jsonPath, int index)
         {
-            return (index >= jsonPath.Length) ? global::System.ReadOnlySpan<byte>.Empty : (jsonPath[index] == '.') ? jsonPath.Slice(index) : jsonPath.Slice((index + 2));
+            return index >= jsonPath.Length ? global::System.ReadOnlySpan<byte>.Empty : jsonPath[index] == '.' ? jsonPath.Slice(index) : jsonPath.Slice(index + 2);
         }
     }
 }

@@ -7,7 +7,7 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject)
         {
             break;
         }
@@ -15,5 +15,5 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
         jsonReader.Read();
         value.Add(propertyName, jsonReader.GetInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, int>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, int>)value, result.GetRawResponse());
 }

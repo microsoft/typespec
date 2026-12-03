@@ -26,7 +26,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
             {
                 writer.Append($" = ");
             }
-            Value.Write(writer);
+            Value.Write(writer, ExpressionPrecedence.Root);
         }
 
         private MethodBodyStatement? _terminated;

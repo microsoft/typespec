@@ -141,7 +141,7 @@ namespace SampleTypeSpec
                     {
 #if NET8_0_OR_GREATER
                         int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key.AsSpan(), buffer);
-                        bool patchContains = (bytesWritten == 256) ? Patch.Contains("$.lookup"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.lookup"u8, buffer.Slice(0, bytesWritten));
+                        bool patchContains = bytesWritten == 256 ? Patch.Contains("$.lookup"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.lookup"u8, buffer.Slice(0, bytesWritten));
 #else
                         bool patchContains = Patch.Contains("$.lookup"u8, Encoding.UTF8.GetBytes(item.Key));
 #endif
@@ -240,7 +240,7 @@ namespace SampleTypeSpec
                         {
 #if NET8_0_OR_GREATER
                             int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key.AsSpan(), buffer);
-                            bool patchContains = (bytesWritten == 256) ? Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]"), global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]"), buffer.Slice(0, bytesWritten));
+                            bool patchContains = bytesWritten == 256 ? Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]"), global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]"), buffer.Slice(0, bytesWritten));
 #else
                             bool patchContains = Patch.Contains(Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]"), Encoding.UTF8.GetBytes(item.Key));
 #endif

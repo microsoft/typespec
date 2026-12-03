@@ -66,7 +66,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
             }
             for (int i = 0; i < Arguments.Count; i++)
             {
-                Arguments[i].Write(writer);
+                Arguments[i].Write(writer, ExpressionPrecedence.Root);
                 if (i != Arguments.Count - 1)
                 {
                     writer.AppendRaw(", ");
@@ -80,7 +80,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
             {
                 var (key, value) = PositionalArguments[i];
                 writer.Append($"{key} = ");
-                value.Write(writer);
+                value.Write(writer, ExpressionPrecedence.Root);
                 if (i != PositionalArguments.Count - 1)
                 {
                     writer.AppendRaw(", ");

@@ -14,40 +14,40 @@ namespace Sample
         {
             global::Sample.ClientUriBuilder uri = new global::Sample.ClientUriBuilder();
             uri.Reset(_endpoint);
-            if (((p1Explode != null) && !((p1Explode is global::Sample.ChangeTrackingList<string> changeTrackingList) && changeTrackingList.IsUndefined)))
+            if (p1Explode != null && !(p1Explode is global::Sample.ChangeTrackingList<string> changeTrackingList && changeTrackingList.IsUndefined))
             {
                 foreach (var @param in p1Explode)
                 {
                     uri.AppendQuery("p1Explode", @param, true);
                 }
             }
-            if (((p1 != null) && !((p1 is global::Sample.ChangeTrackingList<string> changeTrackingList0) && changeTrackingList0.IsUndefined)))
+            if (p1 != null && !(p1 is global::Sample.ChangeTrackingList<string> changeTrackingList0 && changeTrackingList0.IsUndefined))
             {
                 uri.AppendQueryDelimited("p1", p1, "|", escape: true);
             }
-            if (((p2Explode != null) && !((p2Explode is global::Sample.ChangeTrackingList<int> changeTrackingList1) && changeTrackingList1.IsUndefined)))
+            if (p2Explode != null && !(p2Explode is global::Sample.ChangeTrackingList<int> changeTrackingList1 && changeTrackingList1.IsUndefined))
             {
                 foreach (var @param in p2Explode)
                 {
                     uri.AppendQuery("p2Explode", @param, true);
                 }
             }
-            if (((p2 != null) && !((p2 is global::Sample.ChangeTrackingList<int> changeTrackingList2) && changeTrackingList2.IsUndefined)))
+            if (p2 != null && !(p2 is global::Sample.ChangeTrackingList<int> changeTrackingList2 && changeTrackingList2.IsUndefined))
             {
                 uri.AppendQueryDelimited("p2", p2, " ", escape: true);
             }
-            if ((optionalParam != null))
+            if (optionalParam != null)
             {
                 uri.AppendQuery("optionalParam", optionalParam, true);
             }
-            if (((p3Explode != null) && !((p3Explode is global::Sample.ChangeTrackingDictionary<string, int> changeTrackingDictionary) && changeTrackingDictionary.IsUndefined)))
+            if (p3Explode != null && !(p3Explode is global::Sample.ChangeTrackingDictionary<string, int> changeTrackingDictionary && changeTrackingDictionary.IsUndefined))
             {
                 foreach (var @param in p3Explode)
                 {
                     uri.AppendQuery(@param.Key, @param.Value, true);
                 }
             }
-            if (((p3 != null) && !((p3 is global::Sample.ChangeTrackingDictionary<string, int> changeTrackingDictionary0) && changeTrackingDictionary0.IsUndefined)))
+            if (p3 != null && !(p3 is global::Sample.ChangeTrackingDictionary<string, int> changeTrackingDictionary0 && changeTrackingDictionary0.IsUndefined))
             {
                 global::System.Collections.Generic.List<object> list = new global::System.Collections.Generic.List<object>();
                 foreach (var @param in p3)
@@ -57,72 +57,72 @@ namespace Sample
                 }
                 uri.AppendQueryDelimited("p3", list, ",", escape: true);
             }
-            if (((p4Explode != null) && !((p4Explode is global::Sample.ChangeTrackingList<global::Sample.Models.Foo> changeTrackingList3) && changeTrackingList3.IsUndefined)))
+            if (p4Explode != null && !(p4Explode is global::Sample.ChangeTrackingList<global::Sample.Models.Foo> changeTrackingList3 && changeTrackingList3.IsUndefined))
             {
                 foreach (var @param in p4Explode)
                 {
                     uri.AppendQuery("p4Explode", @param.ToSerialString(), true);
                 }
             }
-            if (((p5Explode != null) && !((p5Explode is global::Sample.ChangeTrackingList<global::Sample.Models.IntFoo> changeTrackingList4) && changeTrackingList4.IsUndefined)))
+            if (p5Explode != null && !(p5Explode is global::Sample.ChangeTrackingList<global::Sample.Models.IntFoo> changeTrackingList4 && changeTrackingList4.IsUndefined))
             {
                 foreach (var @param in p5Explode)
                 {
-                    uri.AppendQuery("p5Explode", ((int)@param), true);
+                    uri.AppendQuery("p5Explode", (int)@param, true);
                 }
             }
-            if (((p6Explode != null) && !((p6Explode is global::Sample.ChangeTrackingDictionary<string, global::Sample.Models.Foo> changeTrackingDictionary1) && changeTrackingDictionary1.IsUndefined)))
+            if (p6Explode != null && !(p6Explode is global::Sample.ChangeTrackingDictionary<string, global::Sample.Models.Foo> changeTrackingDictionary1 && changeTrackingDictionary1.IsUndefined))
             {
                 foreach (var @param in p6Explode)
                 {
                     uri.AppendQuery(@param.Key, @param.Value.ToSerialString(), true);
                 }
             }
-            if (((p7Explode != null) && !((p7Explode is global::Sample.ChangeTrackingDictionary<string, global::Sample.Models.IntFoo> changeTrackingDictionary2) && changeTrackingDictionary2.IsUndefined)))
+            if (p7Explode != null && !(p7Explode is global::Sample.ChangeTrackingDictionary<string, global::Sample.Models.IntFoo> changeTrackingDictionary2 && changeTrackingDictionary2.IsUndefined))
             {
                 foreach (var @param in p7Explode)
                 {
-                    uri.AppendQuery(@param.Key, ((int)@param.Value), true);
+                    uri.AppendQuery(@param.Key, (int)@param.Value, true);
                 }
             }
-            if (((p8Explode != null) && !((p8Explode is global::Sample.ChangeTrackingList<global::Sample.Models.FloatFoo> changeTrackingList5) && changeTrackingList5.IsUndefined)))
+            if (p8Explode != null && !(p8Explode is global::Sample.ChangeTrackingList<global::Sample.Models.FloatFoo> changeTrackingList5 && changeTrackingList5.IsUndefined))
             {
                 foreach (var @param in p8Explode)
                 {
-                    uri.AppendQuery("p8Explode", ((float)@param), true);
+                    uri.AppendQuery("p8Explode", (float)@param, true);
                 }
             }
-            if (((p9Explode != null) && !((p9Explode is global::Sample.ChangeTrackingList<global::Sample.Models.DoubleFoo> changeTrackingList6) && changeTrackingList6.IsUndefined)))
+            if (p9Explode != null && !(p9Explode is global::Sample.ChangeTrackingList<global::Sample.Models.DoubleFoo> changeTrackingList6 && changeTrackingList6.IsUndefined))
             {
                 foreach (var @param in p9Explode)
                 {
-                    uri.AppendQuery("p9Explode", ((double)@param), true);
+                    uri.AppendQuery("p9Explode", (double)@param, true);
                 }
             }
-            if (((p10Explode != null) && !((p10Explode is global::Sample.ChangeTrackingList<global::Sample.Models.ExtensibleFoo> changeTrackingList7) && changeTrackingList7.IsUndefined)))
+            if (p10Explode != null && !(p10Explode is global::Sample.ChangeTrackingList<global::Sample.Models.ExtensibleFoo> changeTrackingList7 && changeTrackingList7.IsUndefined))
             {
                 foreach (var @param in p10Explode)
                 {
                     string paramStr = @param.ToString();
-                    if ((paramStr != null))
+                    if (paramStr != null)
                     {
                         uri.AppendQuery("p10Explode", paramStr, true);
                     }
                 }
             }
-            if (((p11Explode != null) && !((p11Explode is global::Sample.ChangeTrackingDictionary<string, global::Sample.Models.ExtensibleFoo> changeTrackingDictionary3) && changeTrackingDictionary3.IsUndefined)))
+            if (p11Explode != null && !(p11Explode is global::Sample.ChangeTrackingDictionary<string, global::Sample.Models.ExtensibleFoo> changeTrackingDictionary3 && changeTrackingDictionary3.IsUndefined))
             {
                 foreach (var @param in p11Explode)
                 {
                     string paramStr = @param.Value.ToString();
-                    if ((paramStr != null))
+                    if (paramStr != null)
                     {
                         uri.AppendQuery(@param.Key, paramStr, true);
                     }
                 }
             }
             uri.AppendQuery("p12", p12, true);
-            if ((p13 != null))
+            if (p13 != null)
             {
                 uri.AppendQuery("p13", p13, true);
             }

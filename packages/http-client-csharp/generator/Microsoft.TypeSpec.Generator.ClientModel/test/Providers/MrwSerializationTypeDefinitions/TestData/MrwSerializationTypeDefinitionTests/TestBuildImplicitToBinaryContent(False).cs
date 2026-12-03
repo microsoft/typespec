@@ -1,4 +1,4 @@
-if ((mockInputModel == null))
+if (mockInputModel == null)
 {
     return null;
 }

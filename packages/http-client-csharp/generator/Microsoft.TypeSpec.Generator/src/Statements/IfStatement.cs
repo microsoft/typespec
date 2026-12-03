@@ -28,7 +28,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
         internal override void Write(CodeWriter writer)
         {
             writer.AppendRaw("if (");
-            Condition.Write(writer);
+            Condition.Write(writer, ExpressionPrecedence.Root);
 
             if (Inline)
             {

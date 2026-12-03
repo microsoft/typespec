@@ -4,7 +4,7 @@ global::System.BinaryData data = result.GetRawResponse().Content;
 using global::System.Text.Json.JsonDocument document = global::System.Text.Json.JsonDocument.Parse(data);
 foreach (var item in document.RootElement.EnumerateArray())
 {
-    if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+    if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
     {
         value.Add(null);
     }
@@ -13,4 +13,4 @@ foreach (var item in document.RootElement.EnumerateArray())
         value.Add(item.GetUtf8Bytes());
     }
 }
-return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyList<global::System.BinaryData>)value), result.GetRawResponse());
+return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyList<global::System.BinaryData>)value, result.GetRawResponse());

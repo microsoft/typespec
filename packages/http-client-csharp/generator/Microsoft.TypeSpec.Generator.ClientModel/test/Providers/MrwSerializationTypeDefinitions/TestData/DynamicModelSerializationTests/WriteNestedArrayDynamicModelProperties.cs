@@ -31,8 +31,8 @@ namespace Sample
 
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.DynamicModel)} does not support writing '{format}' format.");
             }
@@ -50,33 +50,33 @@ namespace Sample
                 writer.WritePropertyName("propertyWithNestedArray"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "propertyWithNestedArray"u8);
-                for (int i = 0; (i < PropertyWithNestedArray.Count); i++)
+                for (int i = 0; i < PropertyWithNestedArray.Count; i++)
                 {
-                    if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedArray[{i}]"))))
+                    if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedArray[{i}]")))
                     {
                         continue;
                     }
-                    if ((PropertyWithNestedArray[i] == null))
+                    if (PropertyWithNestedArray[i] == null)
                     {
                         writer.WriteNullValue();
                         continue;
                     }
                     writer.WriteStartArray();
-                    for (int i0 = 0; (i0 < PropertyWithNestedArray[i].Count); i0++)
+                    for (int i0 = 0; i0 < PropertyWithNestedArray[i].Count; i0++)
                     {
-                        if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedArray[{i}][{i0}]"))))
+                        if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedArray[{i}][{i0}]")))
                         {
                             continue;
                         }
-                        if ((PropertyWithNestedArray[i][i0] == null))
+                        if (PropertyWithNestedArray[i][i0] == null)
                         {
                             writer.WriteNullValue();
                             continue;
                         }
                         writer.WriteStartArray();
-                        for (int i1 = 0; (i1 < PropertyWithNestedArray[i][i0].Count); i1++)
+                        for (int i1 = 0; i1 < PropertyWithNestedArray[i][i0].Count; i1++)
                         {
-                            if (((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedArray[{i}][{i0}][{i1}]"))) || ((PropertyWithNestedArray[i][i0][i1] != null) && PropertyWithNestedArray[i][i0][i1].Patch.IsRemoved("$"u8))))
+                            if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedArray[{i}][{i0}][{i1}]"))) || (PropertyWithNestedArray[i][i0][i1] != null && PropertyWithNestedArray[i][i0][i1].Patch.IsRemoved("$"u8)))
                             {
                                 continue;
                             }

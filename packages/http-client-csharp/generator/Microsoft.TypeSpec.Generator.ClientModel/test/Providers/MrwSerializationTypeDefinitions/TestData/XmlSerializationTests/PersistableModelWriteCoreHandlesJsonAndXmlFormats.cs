@@ -14,7 +14,7 @@ namespace Sample
     {
         protected virtual global::System.BinaryData PersistableModelWriteCore(global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.TestModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.TestModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -26,13 +26,13 @@ namespace Sample
                         {
                             this.WriteXml(writer, options, "TestModel");
                         }
-                        if ((stream.Position > int.MaxValue))
+                        if (stream.Position > int.MaxValue)
                         {
                             return global::System.BinaryData.FromStream(stream);
                         }
                         else
                         {
-                            return new global::System.BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position)));
+                            return new global::System.BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position));
                         }
                     }
                 default:

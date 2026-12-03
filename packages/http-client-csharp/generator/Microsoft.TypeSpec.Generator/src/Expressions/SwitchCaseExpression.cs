@@ -20,9 +20,9 @@ namespace Microsoft.TypeSpec.Generator.Expressions
 
         internal override void Write(CodeWriter writer)
         {
-            Case.Write(writer);
+            Case.Write(writer, ExpressionPrecedence.Root);
             writer.AppendRaw(" => ");
-            Expression.Write(writer);
+            Expression.Write(writer, ExpressionPrecedence.Root);
         }
     }
 }

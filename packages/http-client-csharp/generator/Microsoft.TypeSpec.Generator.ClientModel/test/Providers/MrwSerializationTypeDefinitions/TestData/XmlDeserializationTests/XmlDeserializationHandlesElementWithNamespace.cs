@@ -12,7 +12,7 @@ namespace Sample
     {
         internal static global::Sample.Models.TestXmlModel DeserializeTestXmlModel(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
@@ -27,14 +27,14 @@ namespace Sample
                 string localName = child.Name.LocalName;
                 global::System.Xml.Linq.XNamespace ns = child.Name.Namespace;
 
-                if ((localName == "id"))
+                if (localName == "id")
                 {
-                    id = ((string)child);
+                    id = (string)child;
                     continue;
                 }
-                if (((localName == "category") && (ns == categoryNs)))
+                if (localName == "category" && ns == categoryNs)
                 {
-                    category = ((string)child);
+                    category = (string)child;
                     continue;
                 }
             }

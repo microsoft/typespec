@@ -11,13 +11,13 @@
                 writer.WritePropertyName("tools"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "tools"u8);
-                for (int i = 0; (i < Tools.Count); i++)
+                for (int i = 0; i < Tools.Count; i++)
                 {
-                    if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.tools[{i}]"))))
+                    if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.tools[{i}]")))
                     {
                         continue;
                     }
-                    if ((Tools[i] == null))
+                    if (Tools[i] == null)
                     {
                         writer.WriteNullValue();
                         continue;

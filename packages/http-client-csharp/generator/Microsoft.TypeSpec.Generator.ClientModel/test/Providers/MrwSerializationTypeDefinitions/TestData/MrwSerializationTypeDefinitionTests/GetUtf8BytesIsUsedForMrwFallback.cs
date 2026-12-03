@@ -1,6 +1,6 @@
 internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
-    if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+    if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
     {
         return null;
     }
@@ -10,14 +10,14 @@ internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(g
     {
         if (prop.NameEquals("mockProperty"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
             mockProperty = global::System.ClientModel.Primitives.ModelReaderWriter.Read<global::System.IO.File>(prop.Value.GetUtf8Bytes(), options, global::Sample.SampleContext.Default);
             continue;
         }
-        if ((options.Format != "W"))
+        if (options.Format != "W")
         {
             additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
         }

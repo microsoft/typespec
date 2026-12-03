@@ -12,7 +12,7 @@ namespace Sample
     {
         internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
@@ -23,12 +23,12 @@ namespace Sample
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if ((localName == "prop1"))
+                if (localName == "prop1")
                 {
                     DeserializationMethod(child, ref prop1, options);
                     continue;
                 }
-                if ((localName == "prop2"))
+                if (localName == "prop2")
                 {
                     DeserializationMethod(child, ref prop2, options);
                     continue;

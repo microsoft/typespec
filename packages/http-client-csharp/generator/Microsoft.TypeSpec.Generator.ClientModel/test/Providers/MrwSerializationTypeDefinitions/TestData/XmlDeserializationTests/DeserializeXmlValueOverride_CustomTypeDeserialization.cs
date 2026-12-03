@@ -12,7 +12,7 @@ namespace Sample
     {
         internal static global::Sample.Models.TestXmlModel DeserializeTestXmlModel(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
@@ -22,7 +22,7 @@ namespace Sample
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if ((localName == "Name"))
+                if (localName == "Name")
                 {
                     name = child.ToString();
                     continue;

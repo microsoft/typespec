@@ -12,12 +12,12 @@ namespace Sample.Models
     {
         internal static void SerializePetsUnion(global::System.Text.Json.Utf8JsonWriter writer, global::Sample.Models.Pet value, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((value == null))
+            if (value == null)
             {
                 writer.WriteNullValue();
                 return;
             }
-            if ((value is global::Sample.Models.Cat variant))
+            if (value is global::Sample.Models.Cat variant)
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("type"u8);
@@ -27,7 +27,7 @@ namespace Sample.Models
                 writer.WriteEndObject();
                 return;
             }
-            if ((value is global::Sample.Models.Dog variant0))
+            if (value is global::Sample.Models.Dog variant0)
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("type"u8);
@@ -42,11 +42,11 @@ namespace Sample.Models
 
         internal static global::Sample.Models.Pet DeserializePetsUnion(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
-            if ((((((element.ValueKind != global::System.Text.Json.JsonValueKind.Object) || !element.TryGetProperty("type"u8, out global::System.Text.Json.JsonElement discriminator)) || !(discriminator.ValueKind == global::System.Text.Json.JsonValueKind.String)) || !element.TryGetProperty("data"u8, out global::System.Text.Json.JsonElement discriminator0)) || (discriminator0.ValueKind != global::System.Text.Json.JsonValueKind.Object)))
+            if (element.ValueKind != global::System.Text.Json.JsonValueKind.Object || !element.TryGetProperty("type"u8, out global::System.Text.Json.JsonElement discriminator) || !(discriminator.ValueKind == global::System.Text.Json.JsonValueKind.String) || !element.TryGetProperty("data"u8, out global::System.Text.Json.JsonElement discriminator0) || discriminator0.ValueKind != global::System.Text.Json.JsonValueKind.Object)
             {
                 throw new global::System.Text.Json.JsonException("Invalid object envelope for union 'pets'.");
             }

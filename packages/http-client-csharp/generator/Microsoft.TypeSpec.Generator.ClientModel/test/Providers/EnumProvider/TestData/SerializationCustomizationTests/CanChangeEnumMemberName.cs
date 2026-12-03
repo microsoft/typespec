@@ -10,15 +10,15 @@ namespace Sample.Models
     {
         public static global::Sample.Models.MockInputModel ToMockInputModel(this int value)
         {
-            if ((value == 1))
+            if (value == 1)
             {
                 return global::Sample.Models.MockInputModel.Red;
             }
-            if ((value == 2))
+            if (value == 2)
             {
                 return global::Sample.Models.MockInputModel.Green;
             }
-            if ((value == 3))
+            if (value == 3)
             {
                 return global::Sample.Models.MockInputModel.SkyBlue;
             }

@@ -15,7 +15,7 @@ namespace Sample
             uri.Reset(_endpoint);
             global::System.ClientModel.Primitives.PipelineMessage message = Pipeline.CreateMessage(uri.ToUri(), "GET", PipelineMessageClassifier200);
             global::System.ClientModel.Primitives.PipelineRequest request = message.Request;
-            if ((content != null))
+            if (content != null)
             {
                 request.Headers.Set("Content-Type", "application/json");
             }

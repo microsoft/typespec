@@ -250,7 +250,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                     new string[] { "bool" },
                     new string[]
                     {
-                        "case (global::System.Text.Json.JsonValueKind.True or global::System.Text.Json.JsonValueKind.False):",
+                        "case global::System.Text.Json.JsonValueKind.True or global::System.Text.Json.JsonValueKind.False:",
                         "additionalProperties[prop.Name] = prop.Value.GetBoolean();"
                     });
                 // float additional properties
@@ -394,7 +394,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             // Verify format check
             Assert.IsTrue(methodBodyString.Contains("options.Format"),
                 "Should check options.Format");
-            Assert.IsTrue(methodBodyString.Contains("if ((format != \"J\"))"),
+            Assert.IsTrue(methodBodyString.Contains("if (format != \"J\")"),
                 "Should validate JSON format");
             Assert.IsTrue(methodBodyString.Contains("throw new global::System.FormatException"),
                 "Should throw FormatException for unsupported formats");

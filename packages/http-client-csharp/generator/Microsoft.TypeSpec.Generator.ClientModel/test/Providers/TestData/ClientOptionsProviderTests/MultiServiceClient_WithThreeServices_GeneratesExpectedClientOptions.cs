@@ -44,19 +44,19 @@ namespace Sample
             ComputeApiVersion = "2024-07-01";
             KeyVaultApiVersion = "7.5";
             StorageApiVersion = "2024-01-01";
-            if (((section is null) || !section.Exists()))
+            if (section is null || !section.Exists())
             {
                 return;
             }
-            if ((section["ComputeApiVersion"] is string computeApiVersion))
+            if (section["ComputeApiVersion"] is string computeApiVersion)
             {
                 this.ComputeApiVersion = computeApiVersion;
             }
-            if ((section["KeyVaultApiVersion"] is string keyVaultApiVersion))
+            if (section["KeyVaultApiVersion"] is string keyVaultApiVersion)
             {
                 this.KeyVaultApiVersion = keyVaultApiVersion;
             }
-            if ((section["StorageApiVersion"] is string storageApiVersion))
+            if (section["StorageApiVersion"] is string storageApiVersion)
             {
                 this.StorageApiVersion = storageApiVersion;
             }

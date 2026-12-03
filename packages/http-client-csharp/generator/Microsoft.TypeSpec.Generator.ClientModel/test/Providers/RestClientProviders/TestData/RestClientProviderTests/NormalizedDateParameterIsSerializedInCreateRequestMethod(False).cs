@@ -19,7 +19,7 @@ namespace Sample
             uri.Reset(_endpoint);
             global::System.ClientModel.Primitives.PipelineMessage message = Pipeline.CreateMessage(uri.ToUri(), "GET", PipelineMessageClassifier200);
             global::System.ClientModel.Primitives.PipelineRequest request = message.Request;
-            if ((requestOn != null))
+            if (requestOn != null)
             {
                 request.Headers.Set("ocp-date", global::Sample.TypeFormatters.ConvertToString(requestOn, global::Sample.SerializationFormat.DateTime_RFC7231));
             }

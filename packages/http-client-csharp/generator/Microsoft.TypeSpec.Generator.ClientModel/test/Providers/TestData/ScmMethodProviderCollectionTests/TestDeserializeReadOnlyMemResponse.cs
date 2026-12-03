@@ -5,7 +5,7 @@ global::System.Text.Json.Utf8JsonReader jsonReader = new global::System.Text.Jso
 jsonReader.Read();
 while (jsonReader.Read())
 {
-    if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray))
+    if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray)
     {
         break;
     }

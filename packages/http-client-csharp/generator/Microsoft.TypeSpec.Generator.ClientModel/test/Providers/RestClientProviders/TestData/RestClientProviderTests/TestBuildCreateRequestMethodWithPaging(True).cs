@@ -15,13 +15,13 @@ namespace Sample
             global::Sample.ClientUriBuilder uri = new global::Sample.ClientUriBuilder();
             uri.Reset(_endpoint);
             uri.AppendQuery("someOtherName", p1, true);
-            if (((p2 != null) && !((p2 is global::Sample.ChangeTrackingList<int> changeTrackingList) && changeTrackingList.IsUndefined)))
+            if (p2 != null && !(p2 is global::Sample.ChangeTrackingList<int> changeTrackingList && changeTrackingList.IsUndefined))
             {
                 uri.AppendQueryDelimited("p2", p2, " ", escape: true);
             }
             global::System.ClientModel.Primitives.PipelineMessage message = Pipeline.CreateMessage(uri.ToUri(), "GET", PipelineMessageClassifier200);
             global::System.ClientModel.Primitives.PipelineRequest request = message.Request;
-            if (((p3 != null) && !((p3 is global::Sample.ChangeTrackingDictionary<string, int> changeTrackingDictionary) && changeTrackingDictionary.IsUndefined)))
+            if (p3 != null && !(p3 is global::Sample.ChangeTrackingDictionary<string, int> changeTrackingDictionary && changeTrackingDictionary.IsUndefined))
             {
                 request.Headers.SetDelimited("p3", p3, null);
             }

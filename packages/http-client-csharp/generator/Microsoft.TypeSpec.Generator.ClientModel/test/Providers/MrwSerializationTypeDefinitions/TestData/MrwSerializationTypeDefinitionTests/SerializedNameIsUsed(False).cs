@@ -1,11 +1,11 @@
-string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
-if ((format != "J"))
+string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
+if (format != "J")
 {
     throw new global::System.FormatException($"The model {nameof(global::Sample.Models.MockInputModel)} does not support writing '{format}' format.");
 }
 if (global::Sample.Optional.IsDefined(MockProperty, _mockPropertyIsDefined))
 {
-    if ((MockProperty != null))
+    if (MockProperty != null)
     {
         writer.WritePropertyName("mock_wire_name"u8);
         writer.WriteNumberValue(MockProperty.Value);
@@ -15,7 +15,7 @@ if (global::Sample.Optional.IsDefined(MockProperty, _mockPropertyIsDefined))
         writer.WriteNull("mock_wire_name"u8);
     }
 }
-if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
+if (options.Format != "W" && _additionalBinaryDataProperties != null)
 {
     foreach (var item in _additionalBinaryDataProperties)
     {

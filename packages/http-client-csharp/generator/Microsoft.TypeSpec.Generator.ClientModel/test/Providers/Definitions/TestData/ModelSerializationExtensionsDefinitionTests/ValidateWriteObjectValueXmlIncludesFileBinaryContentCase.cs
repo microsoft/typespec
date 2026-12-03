@@ -23,7 +23,7 @@ namespace Sample
                     writer.WriteNullValue();
                     break;
                 case global::System.ClientModel.Primitives.IJsonModel<T> jsonModel:
-                    jsonModel.Write(writer, (options ?? global::Sample.ModelSerializationExtensions.WireOptions));
+                    jsonModel.Write(writer, options ?? global::Sample.ModelSerializationExtensions.WireOptions);
                     break;
                 case byte[] bytes:
                     writer.WriteBase64StringValue(bytes);
@@ -118,18 +118,18 @@ namespace Sample
             switch (value)
             {
                 case global::System.ClientModel.Primitives.IPersistableModel<T> persistableModel:
-                    global::System.BinaryData data = global::System.ClientModel.Primitives.ModelReaderWriter.Write(persistableModel, (options ?? global::Sample.ModelSerializationExtensions.WireOptions), global::Sample.SampleContext.Default);
+                    global::System.BinaryData data = global::System.ClientModel.Primitives.ModelReaderWriter.Write(persistableModel, options ?? global::Sample.ModelSerializationExtensions.WireOptions, global::Sample.SampleContext.Default);
                     using (global::System.IO.Stream stream = data.ToStream())
                     {
                         using (global::System.Xml.XmlReader reader = global::System.Xml.XmlReader.Create(stream, XmlReaderSettings))
                         {
                             reader.MoveToContent();
-                            if ((nameHint != null))
+                            if (nameHint != null)
                             {
                                 writer.WriteStartElement(nameHint);
                                 writer.WriteAttributes(reader, true);
                                 reader.ReadStartElement();
-                                while ((reader.NodeType != global::System.Xml.XmlNodeType.EndElement))
+                                while (reader.NodeType != global::System.Xml.XmlNodeType.EndElement)
                                 {
                                     writer.WriteNode(reader, true);
                                 }
@@ -139,7 +139,7 @@ namespace Sample
                             {
                                 writer.WriteAttributes(reader, true);
                                 reader.ReadStartElement();
-                                while ((reader.NodeType != global::System.Xml.XmlNodeType.EndElement))
+                                while (reader.NodeType != global::System.Xml.XmlNodeType.EndElement)
                                 {
                                     writer.WriteNode(reader, true);
                                 }

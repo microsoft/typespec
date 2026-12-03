@@ -1,4 +1,4 @@
-if ((element == null))
+if (element == null)
 {
     return null;
 }
@@ -11,30 +11,30 @@ global::System.Collections.Generic.IDictionary<string, global::System.BinaryData
 foreach (var child in element.Elements())
 {
     string localName = child.Name.LocalName;
-    if ((localName == "text"))
+    if (localName == "text")
     {
-        text = ((string)child);
+        text = (string)child;
         continue;
     }
-    if ((localName == "numbers"))
+    if (localName == "numbers")
     {
         global::System.Collections.Generic.List<int> array = new global::System.Collections.Generic.List<int>();
         foreach (var e in child.Elements("int32"))
         {
-            array.Add(((int)e));
+            array.Add((int)e);
         }
         numbers = array;
         continue;
     }
-    if ((localName == "labels"))
+    if (localName == "labels")
     {
         global::System.Collections.Generic.Dictionary<string, string> dictionary = new global::System.Collections.Generic.Dictionary<string, string>();
         foreach (var e in child.Elements())
         {
-            dictionary.Add(e.Name.LocalName, ((string)e));
+            dictionary.Add(e.Name.LocalName, (string)e);
         }
         labels = dictionary;
         continue;
     }
 }
-return new global::Sample.Models.TestJsonXmlModel(text, (numbers ?? new global::Sample.ChangeTrackingList<int>()), (labels ?? new global::Sample.ChangeTrackingDictionary<string, string>()), additionalBinaryDataProperties);
+return new global::Sample.Models.TestJsonXmlModel(text, numbers ?? new global::Sample.ChangeTrackingList<int>(), labels ?? new global::Sample.ChangeTrackingDictionary<string, string>(), additionalBinaryDataProperties);

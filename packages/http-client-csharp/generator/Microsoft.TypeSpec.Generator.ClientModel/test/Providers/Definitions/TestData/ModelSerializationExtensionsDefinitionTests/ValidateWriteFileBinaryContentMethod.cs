@@ -12,10 +12,10 @@ namespace Sample
     {
         public static void WriteFileBinaryContent(this global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.FileBinaryContent value)
         {
-            int capacity = (value.TryComputeLength(out long length) && (length <= int.MaxValue)) ? ((int)length) : 0;
+            int capacity = value.TryComputeLength(out long length) && length <= int.MaxValue ? (int)length : 0;
             using global::System.IO.MemoryStream stream = new global::System.IO.MemoryStream(capacity);
             value.WriteTo(stream);
-            writer.WriteBase64StringValue(stream.GetBuffer().AsSpan(0, ((int)stream.Position)));
+            writer.WriteBase64StringValue(stream.GetBuffer().AsSpan(0, (int)stream.Position));
         }
     }
 }

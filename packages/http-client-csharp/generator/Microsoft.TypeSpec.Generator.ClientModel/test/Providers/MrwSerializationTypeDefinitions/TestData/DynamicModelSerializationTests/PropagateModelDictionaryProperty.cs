@@ -20,7 +20,7 @@ namespace Sample
             {
                 int propertyLength = "p1"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P1 == null))
+                if (P1 == null)
                 {
                     return false;
                 }
@@ -29,7 +29,7 @@ namespace Sample
                 {
                     return false;
                 }
-                if ((item == null))
+                if (item == null)
                 {
                     return false;
                 }
@@ -48,7 +48,7 @@ namespace Sample
             {
                 int propertyLength = "p1"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((P1 == null))
+                if (P1 == null)
                 {
                     return false;
                 }
@@ -57,7 +57,7 @@ namespace Sample
                 {
                     return false;
                 }
-                if ((item == null))
+                if (item == null)
                 {
                     return false;
                 }
