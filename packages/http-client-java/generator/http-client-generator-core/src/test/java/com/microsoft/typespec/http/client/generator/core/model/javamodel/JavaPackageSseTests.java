@@ -273,7 +273,7 @@ public class JavaPackageSseTests {
                 .getMethod("isTerminalFrame", String.class, String.class);
             // Matching JSON string and escaped equivalent
             Assertions.assertEquals(true, isTerminalFrame.invoke(null, "done", "\"[DONE]\""));
-            Assertions.assertEquals(true, isTerminalFrame.invoke(null, "done", "\"\\u005BDONE\\u005D\""));
+            Assertions.assertEquals(true, isTerminalFrame.invoke(null, "done", "\"\\u005bDONE\\u005d\""));
             // Wrong event name, non-matching string, non-string JSON, raw text, malformed JSON, trailing tokens, null
             Assertions.assertEquals(false, isTerminalFrame.invoke(null, "message", "\"[DONE]\""));
             Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", "\"[OTHER]\""));

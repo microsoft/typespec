@@ -634,10 +634,15 @@ abstract class ConvenienceMethodTemplateBase {
                             }
                         }
                     }
-                    lambdaBlock.ifBlock(lastEventIdName + " != null && !" + lastEventIdName + ".isEmpty()",
-                        ifBlock -> ifBlock
-                            .line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
-                                + lastEventIdName + ");"));
+                    lambdaBlock.ifBlock(lastEventIdName + " != null", ifBlock -> {
+                        ifBlock
+                            .ifBlock("!" + lastEventIdName + ".isEmpty()",
+                                setBlock -> setBlock
+                                    .line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
+                                        + lastEventIdName + ");"))
+                            .elseBlock(clearBlock -> clearBlock.line(
+                                "requestOptions.addRequestCallback(request -> request.getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
+                    });
                     String invocationExpression = protocolMethod.getMethodInputParameters().stream().map(p -> {
                         String parameterName = p.getName();
                         String expression = parameterExpressionsMap.get(parameterName);
@@ -737,9 +742,12 @@ abstract class ConvenienceMethodTemplateBase {
                     }
                 }
             }
-            methodBlock.ifBlock(lastEventIdName + " != null && !" + lastEventIdName + ".isEmpty()", ifBlock -> {
-                ifBlock.line(
-                    "requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), " + lastEventIdName + ");");
+            methodBlock.ifBlock(lastEventIdName + " != null", ifBlock -> {
+                ifBlock.ifBlock("!" + lastEventIdName + ".isEmpty()",
+                    setBlock -> setBlock.line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
+                        + lastEventIdName + ");"))
+                    .elseBlock(clearBlock -> clearBlock.line(
+                        "requestOptions.addRequestCallback(request -> request.getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
             });
             methodBlock.methodReturn("requestOptions");
         });

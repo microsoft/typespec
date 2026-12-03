@@ -236,6 +236,8 @@ public class SseConvenienceMethodTemplateTests {
             String output = contents.toString();
             Assertions.assertTrue(output.contains("Function<String, RequestOptions> requestOptionsFactory"), output);
             Assertions.assertTrue(output.contains("HttpHeaderName.fromString(\"Last-Event-ID\")"), output);
+            Assertions.assertTrue(
+                output.contains("request.getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\"))"), output);
             Assertions.assertTrue(output.contains("ServerSentEventStreamReconnectHelper."), output);
             Assertions.assertTrue(output.contains("EventSerializer::isTerminalFrame"), output);
             Assertions.assertTrue(output.contains("automatically reconnects"), output);
