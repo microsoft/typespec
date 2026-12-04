@@ -35,6 +35,7 @@ async def test_external_type_get_model(client: AlternateTypeClient):
     result = await client.external_type.get_model()
 
     # Validate the response structure based on the TypeSpec example
+    assert isinstance(result, geojson.Feature)
     assert result.type == "Feature"
     assert result.geometry.type == "Point"
     assert result.geometry.coordinates == [-122.25, 37.87]
@@ -56,6 +57,7 @@ async def test_external_type_get_property(client: AlternateTypeClient):
     result = await client.external_type.get_property()
 
     # Validate the response structure based on the TypeSpec example
+    assert isinstance(result.feature, geojson.Feature)
     assert result.feature.type == "Feature"
     assert result.feature.geometry.type == "Point"
     assert result.feature.geometry.coordinates == [-122.25, 37.87]
