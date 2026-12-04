@@ -143,18 +143,21 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        internal Func<SyntaxNode, SemanticModel, SyntaxNode> PrepassReducer { get; set; } = BoundedPostReducer.Reduce;
+        private static readonly Func<SyntaxNode, SemanticModel, SyntaxNode> s_defaultPrepassReducer = BoundedPostReducer.Reduce;
+
+        internal Func<SyntaxNode, SemanticModel, SyntaxNode> PrepassReducer { get; set; } = s_defaultPrepassReducer;
 
         private async Task<Document[]> ProcessDocumentsHybridBatchedAsync()
         {
             var prepassReducer = PrepassReducer;
+            var useDefaultPrepass = prepassReducer == s_defaultPrepassReducer;
             var prepassTasks = _project.Documents.Where(IsGeneratedDocument).Select(document => Task.Run(async () =>
             {
                 var originalRoot = await document.GetSyntaxRootAsync();
                 var semanticModel = await document.GetSemanticModelAsync();
                 if (semanticModel == null || originalRoot == null)
                 {
-                    return (document.Id, document.Name, Root: originalRoot, Changed: false, MemberRemoved: false, ForceRoslyn: true, PrepassException: (Exception?)null);
+                    return (document.Id, document.Name, Root: originalRoot, Changed: false, MemberRemoved: false, ForceRoslyn: true, NeedsRoslyn: true, PrepassException: (Exception?)null);
                 }
 
                 // Create a per-worker rewriter because CSharpSyntaxRewriter mutates an instance recursion-depth counter.
@@ -174,23 +177,33 @@ namespace Microsoft.TypeSpec.Generator
                 // Preserve the original root whenever a local alias or compilation-wide
                 // global alias applies to this document.
                 var forceRoslyn = ExistingNamespaceImportSafety.HasApplicableUsingAlias(currentRoot, semanticModel.Compilation);
+                var needsRoslyn = true;
                 SyntaxNode reducedRoot = currentRoot;
                 Exception? prepassException = null;
                 if (!forceRoslyn)
                 {
                     try
                     {
-                        reducedRoot = prepassReducer(currentRoot, currentModel);
+                        if (useDefaultPrepass)
+                        {
+                            reducedRoot = BoundedPostReducer.ReduceWithSkipCheck(currentRoot, currentModel, out needsRoslyn);
+                        }
+                        else
+                        {
+                            reducedRoot = prepassReducer(currentRoot, currentModel);
+                            needsRoslyn = BoundedPostReducer.NeedsRoslynSimplification(reducedRoot);
+                        }
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException and not StackOverflowException)
                     {
                         prepassException = ex;
                         forceRoslyn = true;
+                        needsRoslyn = true;
                         reducedRoot = currentRoot;
                     }
                 }
 
-                return (document.Id, document.Name, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot), MemberRemoved: memberRemoved, ForceRoslyn: forceRoslyn, PrepassException: prepassException);
+                return (document.Id, document.Name, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot), MemberRemoved: memberRemoved, ForceRoslyn: forceRoslyn, NeedsRoslyn: needsRoslyn, PrepassException: prepassException);
             })).ToArray();
 
             var prepassResults = await Task.WhenAll(prepassTasks);
@@ -200,7 +213,7 @@ namespace Microsoft.TypeSpec.Generator
             // Keep member-removed documents isolated on their own fork so removing an empty
             // namespace in one file does not alter the compilation seen when simplifying others.
             var updatedSolution = _project.Solution;
-            foreach (var (id, name, root, changed, memberRemoved, _, prepassException) in prepassResults)
+            foreach (var (id, name, root, changed, memberRemoved, _, _, prepassException) in prepassResults)
             {
                 if (prepassException != null)
                 {
@@ -223,8 +236,7 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     doc = doc.WithSyntaxRoot(result.Root);
                 }
-                if (result.Root != null && !result.ForceRoslyn &&
-                    !BoundedPostReducer.NeedsRoslynSimplification(result.Root))
+                if (result.Root != null && !result.ForceRoslyn && !result.NeedsRoslyn)
                 {
                     return Task.FromResult(doc);
                 }

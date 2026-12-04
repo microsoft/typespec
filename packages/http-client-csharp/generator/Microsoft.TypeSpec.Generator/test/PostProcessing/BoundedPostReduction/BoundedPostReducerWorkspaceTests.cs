@@ -308,6 +308,25 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("#nullable disable\nusing System; namespace Sample { public struct S {} public static class Helper { public static void Check(object x) {} } public class C { public int? Count; public S? Tag; public DateTimeOffset? When; public string @class; public void M(string text) { global::Sample.Helper.Check(text); int n = text.Length; } } }", false)]
+    [TestCase("#nullable disable\nusing Sample.Nested; namespace Sample.Nested { public static class Helper { public static void Check(object x) {} } } namespace Sample { public class C { public void M(string text) { global::Sample.Nested.Helper.Check(text); } } }", false)]
+    [TestCase("using System; namespace Sample { public class MyAttrAttribute : Attribute { public MyAttrAttribute(int x) {} } [MyAttr(C.Val)] public class C { public const int Val = 1; } }", true)]
+    [TestCase("namespace Sample { public class C { public static void Validate() {} public void M() { C.Validate(); } } }", true)]
+    [TestCase("namespace Sample { public class Base { public static void Validate() {} } public class Derived : Base { public void M() { Base.Validate(); } } }", true)]
+    [TestCase("using static Sample.Helper; namespace Sample { public static class Helper { public static void Check() {} } public class C { public void M() { Helper.Check(); } } }", true)]
+    [TestCase("#nullable disable\nnamespace Sample { public class D {} public class C { public D? Value; } }", true)]
+    [TestCase("namespace Sample { public class C { public int @value; } }", true)]
+    public async Task SemanticSkipCheckSkipsFalsePositivesAndRetainsReducibleDocs(string source, bool expectedNeedsRoslyn)
+    {
+        var compilation = BoundedPostReductionTestHelpers.CreateCompilation(source, out var tree);
+        var model = compilation.GetSemanticModel(tree);
+        BoundedPostReducer.ReduceWithSkipCheck(tree.GetRoot(), model, out var needsRoslyn);
+        Assert.That(needsRoslyn, Is.EqualTo(expectedNeedsRoslyn));
+
+        // Verify workspace output matches native Roslyn in every case.
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();

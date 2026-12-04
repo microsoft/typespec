@@ -16,7 +16,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal static class BoundedPostReducer
 {
-    internal static SyntaxNode Reduce(SyntaxNode root, SemanticModel model)
+    internal static SyntaxNode Reduce(SyntaxNode root, SemanticModel model) =>
+        ReduceWithSkipCheck(root, model, out _);
+
+    internal static SyntaxNode ReduceWithSkipCheck(SyntaxNode root, SemanticModel model, out bool needsRoslynSimplification)
     {
         if (!ReferenceEquals(root.SyntaxTree, model.SyntaxTree))
         {
@@ -27,6 +30,7 @@ internal static class BoundedPostReducer
             model.Compilation.Options.OutputKind != OutputKind.DynamicallyLinkedLibrary ||
             ExistingNamespaceImportSafety.HasApplicableUsingAlias(root, model.Compilation))
         {
+            needsRoslynSimplification = true;
             return root;
         }
 
@@ -92,9 +96,12 @@ internal static class BoundedPostReducer
         // Every decision uses the original snapshot; install the batch only once.
         // Preserve bottom-up descendant edits (e.g. generic type arguments) when an
         // enclosing outer generic name is also shortened in the same batch.
-        return edits.Count == 0
+        var reducedRoot = edits.Count == 0
             ? root
             : root.ReplaceNodes(edits.Keys, (original, rewritten) => ApplyEdit(original, rewritten, edits[original]));
+
+        needsRoslynSimplification = NeedsRoslynSimplification(root, model, imports, edits, reducedRoot);
+        return reducedRoot;
     }
 
     /// <summary>
@@ -102,7 +109,117 @@ internal static class BoundedPostReducer
     /// still simplify any construct in <paramref name="root"/>. Returns <c>false</c> only when
     /// no simplifier-relevant syntax remains, allowing fallback to be skipped safely.
     /// </summary>
-    internal static bool NeedsRoslynSimplification(SyntaxNode root)
+    internal static bool NeedsRoslynSimplification(SyntaxNode root) =>
+        HasSyntaxOnlySimplifierTriggers(root, checkMemberAccessAndNullable: true);
+
+    private static bool NeedsRoslynSimplification(
+        SyntaxNode originalRoot,
+        SemanticModel model,
+        ExistingNamespaceImportSafety imports,
+        Dictionary<SyntaxNode, SyntaxNode> edits,
+        SyntaxNode reducedRoot)
+    {
+        if (HasSyntaxOnlySimplifierTriggers(reducedRoot, checkMemberAccessAndNullable: false))
+        {
+            return true;
+        }
+
+        var hasStaticOrUnsupportedUsings = !imports.HasNoAliasesOrExternsInCompilation;
+        foreach (var node in originalRoot.DescendantNodes(
+            descendIntoChildren: n => !(edits.TryGetValue(n, out var replacement) && replacement is IdentifierNameSyntax),
+            descendIntoTrivia: false))
+        {
+            switch (node)
+            {
+                case NullableTypeSyntax nullable:
+                    if ((model.GetNullableContext(nullable.SpanStart) & NullableContext.AnnotationsEnabled) == 0 &&
+                        model.GetTypeInfo(nullable.ElementType).Type is not { IsValueType: true })
+                    {
+                        return true;
+                    }
+                    break;
+
+                case MemberAccessExpressionSyntax member when !edits.ContainsKey(member):
+                    if (MemberAccessNeedsRoslyn(member, model, hasStaticOrUnsupportedUsings))
+                    {
+                        return true;
+                    }
+                    break;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool MemberAccessNeedsRoslyn(
+        MemberAccessExpressionSyntax member,
+        SemanticModel model,
+        bool hasStaticOrUnsupportedUsings)
+    {
+        if (!member.IsKind(SyntaxKind.SimpleMemberAccessExpression))
+        {
+            return false;
+        }
+
+        var receiver = member.Expression;
+        var symbol = model.GetSymbolInfo(receiver).Symbol;
+        switch (symbol)
+        {
+            case INamedTypeSymbol receiverType:
+                if (hasStaticOrUnsupportedUsings ||
+                    receiverType.TypeKind == TypeKind.Error ||
+                    receiverType.Arity != 0 ||
+                    receiverType.ContainingType != null)
+                {
+                    return true;
+                }
+
+                var enclosingSymbol = model.GetEnclosingSymbol(member.SpanStart);
+                var enclosingType = enclosingSymbol as INamedTypeSymbol ?? enclosingSymbol?.ContainingType;
+                return IsEnclosingOrBaseType(receiverType, enclosingType);
+
+            case ILocalSymbol or IParameterSymbol or IPropertySymbol or IFieldSymbol or IMethodSymbol or IEventSymbol or IRangeVariableSymbol or IDiscardSymbol:
+                return false;
+
+            case null when receiver is ObjectCreationExpressionSyntax or InvocationExpressionSyntax or ElementAccessExpressionSyntax or LiteralExpressionSyntax or ConditionalAccessExpressionSyntax:
+                return model.GetTypeInfo(receiver).Type is not { TypeKind: not TypeKind.Error };
+
+            default:
+                // Namespace receiver, error, dynamic, or unrecognized symbol: retain conservatively.
+                return true;
+        }
+    }
+
+    private static bool IsEnclosingOrBaseType(INamedTypeSymbol receiverType, INamedTypeSymbol? enclosingType)
+    {
+        for (var current = enclosingType; current != null; current = current.ContainingType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current, receiverType))
+            {
+                return true;
+            }
+
+            for (var baseType = current.BaseType; baseType != null; baseType = baseType.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(baseType, receiverType))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var iface in current.AllInterfaces)
+            {
+                if (SymbolEqualityComparer.Default.Equals(iface, receiverType))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasSyntaxOnlySimplifierTriggers(SyntaxNode root, bool checkMemberAccessAndNullable)
     {
         if (root.ContainsDiagnostics)
         {
@@ -114,7 +231,6 @@ internal static class BoundedPostReducer
             switch (node)
             {
                 case AliasQualifiedNameSyntax:
-                case MemberAccessExpressionSyntax:
                 case ThisExpressionSyntax:
                 case BaseExpressionSyntax:
                 case ParenthesizedExpressionSyntax:
@@ -122,12 +238,14 @@ internal static class BoundedPostReducer
                 case CastExpressionSyntax:
                 case DefaultExpressionSyntax:
                 case QualifiedCrefSyntax:
-                case NullableTypeSyntax:
                 case AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null }:
                 case TupleElementSyntax { Identifier.RawKind: not 0 }:
                 case ArgumentSyntax { NameColon: not null, Parent: TupleExpressionSyntax }:
                 case ParameterSyntax { Type: not null, Parent.Parent: ParenthesizedLambdaExpressionSyntax }:
                 case UsingDirectiveSyntax { Alias: not null }:
+                    return true;
+                case MemberAccessExpressionSyntax when checkMemberAccessAndNullable:
+                case NullableTypeSyntax when checkMemberAccessAndNullable:
                     return true;
                 case QualifiedNameSyntax qualified when !IsUsingOrNamespaceDeclarationName(qualified):
                     return true;
@@ -146,7 +264,9 @@ internal static class BoundedPostReducer
 
         foreach (var token in root.DescendantTokens(descendIntoTrivia: root.HasStructuredTrivia))
         {
-            if (token.IsKind(SyntaxKind.IdentifierToken) && token.Text.StartsWith("@", StringComparison.Ordinal))
+            if (token.IsKind(SyntaxKind.IdentifierToken) &&
+                token.Text.StartsWith("@", StringComparison.Ordinal) &&
+                SyntaxFacts.GetKeywordKind(token.ValueText) == SyntaxKind.None)
             {
                 return true;
             }
