@@ -1779,7 +1779,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
-        public void EmptySiblingPartialIsRemovedFromOutputLibraryWhileEmptyPrimaryAndNonEmptySiblingsRemain()
+        public void EmptySiblingPartialIsNotWrittenWhileEmptyPrimaryAndNonEmptySiblingsAreWritten()
         {
             var client = new ClientTestTypeProvider("SampleClient", "Sample");
             var emptySibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
@@ -1811,12 +1811,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
 
             using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
 
-            Assert.IsTrue(outputLibrary.TypeProviders.Contains(client));
-            Assert.IsFalse(outputLibrary.TypeProviders.Contains(emptySibling));
-            Assert.IsFalse(outputLibrary.TypeProviders.Contains(trimmedSibling));
             Assert.IsEmpty(trimmedSibling.NestedTypes);
-            Assert.IsFalse(outputLibrary.TypeProviders.Contains(emptySiblingWithCustomBase));
-            Assert.IsTrue(outputLibrary.TypeProviders.Contains(nonEmptySibling));
             Assert.IsTrue(session.ShouldWriteProvider(client));
             Assert.IsFalse(session.ShouldWriteProvider(emptySibling));
             Assert.IsFalse(session.ShouldWriteProvider(trimmedSibling));

@@ -18,20 +18,6 @@ namespace Microsoft.TypeSpec.Generator
             internal set => _typeProviders = value;
         }
 
-        internal void RemoveTypeProviders(Func<TypeProvider, bool> shouldRemove)
-        {
-            if (_typeProviders is null)
-            {
-                return;
-            }
-
-            var remaining = _typeProviders.Where(p => !shouldRemove(p)).ToArray();
-            if (remaining.Length != _typeProviders.Count)
-            {
-                _typeProviders = remaining;
-            }
-        }
-
         internal Lazy<ModelFactoryProvider> ModelFactory { get; } = new(() => CodeModelGenerator.Instance.TypeFactory.CreateModelFactory(CodeModelGenerator.Instance.InputLibrary.InputNamespace.Models));
 
         private static TypeProvider[] BuildEnums()
