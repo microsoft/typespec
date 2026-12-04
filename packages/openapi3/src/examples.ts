@@ -12,6 +12,7 @@ import type {
 } from "@typespec/compiler";
 import {
   getEncode,
+  getExamples,
   getOpExamples,
   ignoreDiagnostics,
   isTemplateInstance,
@@ -291,6 +292,16 @@ function getEncodeAs(program: Program, type: Type): EncodeData | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Serialize the `@example` values of a parameter, with the encoding its schema uses.
+ */
+export function getParameterSchemaExamples(program: Program, param: ModelProperty): unknown[] {
+  const encodeAs = getEncodeAs(program, param);
+  return getExamples(program, param).map((example) =>
+    serializeValueAsJson(program, example.value, param, encodeAs),
+  );
 }
 
 export function getExampleOrExamples(

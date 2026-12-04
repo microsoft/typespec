@@ -1174,3 +1174,84 @@ worksFor(supportedVersions, ({ openApiFor }) => {
     ]);
   });
 });
+
+worksFor(supportedVersions, ({ openApiFor, version }) => {
+  describe("set @example of a parameter on its schema", () => {
+    function withExamples(schema: object, examples: unknown[]) {
+      return version === "3.0.0"
+        ? { ...schema, example: examples[0] }
+        : { ...schema, examples: examples };
+    }
+
+    it.each(["path", "query", "header", "cookie"])("%s parameter", async (paramType) => {
+      const res: OpenAPI3Document = await openApiFor(
+        `
+        @route("/")
+        op read(@example("blue") @${paramType} color: string): void;
+        `,
+      );
+      const param = Object.values(res.paths)[0].get?.parameters[0] as OpenAPI3Parameter;
+      expect(param.schema).toEqual(withExamples({ type: "string" }, ["blue"]));
+      expect(param.example).toBeUndefined();
+    });
+
+    it("multiple examples", async () => {
+      const res: OpenAPI3Document = await openApiFor(
+        `
+        op read(@example(1) @example(2) @query id: int32): void;
+        `,
+      );
+      const param = res.paths["/"].get?.parameters[0] as OpenAPI3Parameter;
+      // Same order as for a body property with several `@example`.
+      expect(param.schema).toEqual(withExamples({ type: "integer", format: "int32" }, [2, 1]));
+    });
+
+    it("referenced schema", async () => {
+      const res: OpenAPI3Document = await openApiFor(
+        `
+        enum Color { red, blue }
+        op read(
+          @example(Color.red) @query color: Color,
+          @example(Color.red) @query withDefault: Color = Color.blue,
+        ): void;
+        `,
+      );
+      const [color, withDefault] = res.paths["/"].get?.parameters as OpenAPI3Parameter[];
+      const ref = "#/components/schemas/Color";
+      if (version === "3.0.0") {
+        expect(color.schema).toEqual({ allOf: [{ $ref: ref }], example: "red" });
+        expect(withDefault.schema).toEqual({
+          allOf: [{ $ref: ref }],
+          default: "blue",
+          example: "red",
+        });
+      } else {
+        expect(color.schema).toEqual({ $ref: ref, examples: ["red"] });
+        expect(withDefault.schema).toEqual({ $ref: ref, default: "blue", examples: ["red"] });
+      }
+    });
+
+    it("serialize the example with the encoding of the parameter", async () => {
+      const res: OpenAPI3Document = await openApiFor(
+        `
+        op read(@example(utcDateTime.fromISO("2021-01-01T00:00:00Z")) @header date: utcDateTime): void;
+        `,
+      );
+      const param = res.paths["/"].get?.parameters[0] as OpenAPI3Parameter;
+      expect(param.schema).toEqual(
+        withExamples({ type: "string", format: "http-date" }, ["Fri, 01 Jan 2021 00:00:00 GMT"]),
+      );
+    });
+
+    it("shared parameter", async () => {
+      const res: OpenAPI3Document = await openApiFor(
+        `
+        model Filter { @example("blue") @query color: string }
+        op list(...Filter): void;
+        `,
+      );
+      const param = res.components!.parameters!.Filter as OpenAPI3Parameter;
+      expect(param.schema).toEqual(withExamples({ type: "string" }, ["blue"]));
+    });
+  });
+});
