@@ -1,5 +1,5 @@
 pyright==1.1.411
-pylint==4.0.6
+pylint==4.0.9
 tox==4.16.0
 tox-uv
 mypy==2.1.0
