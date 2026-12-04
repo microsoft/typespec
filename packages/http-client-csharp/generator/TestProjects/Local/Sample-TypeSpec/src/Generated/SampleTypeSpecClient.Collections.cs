@@ -19,14 +19,17 @@ namespace SampleTypeSpec
         internal partial class GetWithNextLinkCollectionResult : CollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithNextLinkCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkCollectionResult(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithNextLinkCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -41,7 +44,7 @@ namespace SampleTypeSpec
                     ClientResult result = GetNextResponse(message);
                     yield return result;
 
-                    nextPageUri = ((ListWithNextLinkResult)result).Next;
+                    nextPageUri = ListWithNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (nextPageUri == null)
                     {
                         yield break;
@@ -55,7 +58,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                Uri nextPage = ((ListWithNextLinkResult)page).Next;
+                Uri nextPage = ListWithNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (nextPage != null)
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
@@ -77,14 +80,17 @@ namespace SampleTypeSpec
         internal partial class GetWithNextLinkAsyncCollectionResult : AsyncCollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithNextLinkAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkAsyncCollectionResult(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithNextLinkAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -99,7 +105,7 @@ namespace SampleTypeSpec
                     ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    nextPageUri = ((ListWithNextLinkResult)result).Next;
+                    nextPageUri = ListWithNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (nextPageUri == null)
                     {
                         yield break;
@@ -113,7 +119,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                Uri nextPage = ((ListWithNextLinkResult)page).Next;
+                Uri nextPage = ListWithNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (nextPage != null)
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
@@ -135,14 +141,17 @@ namespace SampleTypeSpec
         internal partial class GetWithNextLinkCollectionResultOfT : CollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithNextLinkCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithNextLinkCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -157,7 +166,7 @@ namespace SampleTypeSpec
                     ClientResult result = GetNextResponse(message);
                     yield return result;
 
-                    nextPageUri = ((ListWithNextLinkResult)result).Next;
+                    nextPageUri = ListWithNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (nextPageUri == null)
                     {
                         yield break;
@@ -171,7 +180,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                Uri nextPage = ((ListWithNextLinkResult)page).Next;
+                Uri nextPage = ListWithNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (nextPage != null)
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
@@ -187,7 +196,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override IEnumerable<Thing> GetValuesFromPage(ClientResult page)
             {
-                return ((ListWithNextLinkResult)page).Things;
+                return ListWithNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Things;
             }
 
             /// <summary> Sends the request in the pipeline message and returns the response. </summary>
@@ -201,14 +210,17 @@ namespace SampleTypeSpec
         internal partial class GetWithNextLinkAsyncCollectionResultOfT : AsyncCollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithNextLinkAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -223,7 +235,7 @@ namespace SampleTypeSpec
                     ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    nextPageUri = ((ListWithNextLinkResult)result).Next;
+                    nextPageUri = ListWithNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (nextPageUri == null)
                     {
                         yield break;
@@ -237,7 +249,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                Uri nextPage = ((ListWithNextLinkResult)page).Next;
+                Uri nextPage = ListWithNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (nextPage != null)
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
@@ -253,7 +265,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override async IAsyncEnumerable<Thing> GetValuesFromPageAsync(ClientResult page)
             {
-                foreach (Thing item in ((ListWithNextLinkResult)page).Things)
+                foreach (Thing item in ListWithNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Things)
                 {
                     yield return item;
                     await Task.Yield();
@@ -271,14 +283,17 @@ namespace SampleTypeSpec
         internal partial class GetWithStringNextLinkCollectionResult : CollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkCollectionResult(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithStringNextLinkCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -293,7 +308,7 @@ namespace SampleTypeSpec
                     ClientResult result = GetNextResponse(message);
                     yield return result;
 
-                    string nextPageString = ((ListWithStringNextLinkResult)result).Next;
+                    string nextPageString = ListWithStringNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (string.IsNullOrEmpty(nextPageString))
                     {
                         yield break;
@@ -308,7 +323,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithStringNextLinkResult)page).Next;
+                string nextPage = ListWithStringNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -330,14 +345,17 @@ namespace SampleTypeSpec
         internal partial class GetWithStringNextLinkAsyncCollectionResult : AsyncCollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkAsyncCollectionResult(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithStringNextLinkAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -352,7 +370,7 @@ namespace SampleTypeSpec
                     ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    string nextPageString = ((ListWithStringNextLinkResult)result).Next;
+                    string nextPageString = ListWithStringNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (string.IsNullOrEmpty(nextPageString))
                     {
                         yield break;
@@ -367,7 +385,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithStringNextLinkResult)page).Next;
+                string nextPage = ListWithStringNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -389,14 +407,17 @@ namespace SampleTypeSpec
         internal partial class GetWithStringNextLinkCollectionResultOfT : CollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithStringNextLinkCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -411,7 +432,7 @@ namespace SampleTypeSpec
                     ClientResult result = GetNextResponse(message);
                     yield return result;
 
-                    string nextPageString = ((ListWithStringNextLinkResult)result).Next;
+                    string nextPageString = ListWithStringNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (string.IsNullOrEmpty(nextPageString))
                     {
                         yield break;
@@ -426,7 +447,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithStringNextLinkResult)page).Next;
+                string nextPage = ListWithStringNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -442,7 +463,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override IEnumerable<Thing> GetValuesFromPage(ClientResult page)
             {
-                return ((ListWithStringNextLinkResult)page).Things;
+                return ListWithStringNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Things;
             }
 
             /// <summary> Sends the request in the pipeline message and returns the response. </summary>
@@ -456,14 +477,17 @@ namespace SampleTypeSpec
         internal partial class GetWithStringNextLinkAsyncCollectionResultOfT : AsyncCollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithStringNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -478,7 +502,7 @@ namespace SampleTypeSpec
                     ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    string nextPageString = ((ListWithStringNextLinkResult)result).Next;
+                    string nextPageString = ListWithStringNextLinkResult.FromClientResult(result, _modelReaderWriterOptions).Next;
                     if (string.IsNullOrEmpty(nextPageString))
                     {
                         yield break;
@@ -493,7 +517,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithStringNextLinkResult)page).Next;
+                string nextPage = ListWithStringNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Next;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -509,7 +533,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override async IAsyncEnumerable<Thing> GetValuesFromPageAsync(ClientResult page)
             {
-                foreach (Thing item in ((ListWithStringNextLinkResult)page).Things)
+                foreach (Thing item in ListWithStringNextLinkResult.FromClientResult(page, _modelReaderWriterOptions).Things)
                 {
                     yield return item;
                     await Task.Yield();
@@ -527,16 +551,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenCollectionResult : CollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenCollectionResult(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -552,7 +579,7 @@ namespace SampleTypeSpec
                     ClientResult result = GetNextResponse(message);
                     yield return result;
 
-                    nextToken = ((ListWithContinuationTokenResult)result).NextToken;
+                    nextToken = ListWithContinuationTokenResult.FromClientResult(result, _modelReaderWriterOptions).NextToken;
                     if (string.IsNullOrEmpty(nextToken))
                     {
                         yield break;
@@ -566,7 +593,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithContinuationTokenResult)page).NextToken;
+                string nextPage = ListWithContinuationTokenResult.FromClientResult(page, _modelReaderWriterOptions).NextToken;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -588,16 +615,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenAsyncCollectionResult : AsyncCollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenAsyncCollectionResult(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -613,7 +643,7 @@ namespace SampleTypeSpec
                     ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    nextToken = ((ListWithContinuationTokenResult)result).NextToken;
+                    nextToken = ListWithContinuationTokenResult.FromClientResult(result, _modelReaderWriterOptions).NextToken;
                     if (string.IsNullOrEmpty(nextToken))
                     {
                         yield break;
@@ -627,7 +657,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithContinuationTokenResult)page).NextToken;
+                string nextPage = ListWithContinuationTokenResult.FromClientResult(page, _modelReaderWriterOptions).NextToken;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -649,16 +679,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenCollectionResultOfT : CollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -674,7 +707,7 @@ namespace SampleTypeSpec
                     ClientResult result = GetNextResponse(message);
                     yield return result;
 
-                    nextToken = ((ListWithContinuationTokenResult)result).NextToken;
+                    nextToken = ListWithContinuationTokenResult.FromClientResult(result, _modelReaderWriterOptions).NextToken;
                     if (string.IsNullOrEmpty(nextToken))
                     {
                         yield break;
@@ -688,7 +721,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithContinuationTokenResult)page).NextToken;
+                string nextPage = ListWithContinuationTokenResult.FromClientResult(page, _modelReaderWriterOptions).NextToken;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -704,7 +737,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override IEnumerable<Thing> GetValuesFromPage(ClientResult page)
             {
-                return ((ListWithContinuationTokenResult)page).Things;
+                return ListWithContinuationTokenResult.FromClientResult(page, _modelReaderWriterOptions).Things;
             }
 
             /// <summary> Sends the request in the pipeline message and returns the response. </summary>
@@ -718,16 +751,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenAsyncCollectionResultOfT : AsyncCollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenAsyncCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -743,7 +779,7 @@ namespace SampleTypeSpec
                     ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    nextToken = ((ListWithContinuationTokenResult)result).NextToken;
+                    nextToken = ListWithContinuationTokenResult.FromClientResult(result, _modelReaderWriterOptions).NextToken;
                     if (string.IsNullOrEmpty(nextToken))
                     {
                         yield break;
@@ -757,7 +793,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                string nextPage = ((ListWithContinuationTokenResult)page).NextToken;
+                string nextPage = ListWithContinuationTokenResult.FromClientResult(page, _modelReaderWriterOptions).NextToken;
                 if (!string.IsNullOrEmpty(nextPage))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage));
@@ -773,7 +809,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override async IAsyncEnumerable<Thing> GetValuesFromPageAsync(ClientResult page)
             {
-                foreach (Thing item in ((ListWithContinuationTokenResult)page).Things)
+                foreach (Thing item in ListWithContinuationTokenResult.FromClientResult(page, _modelReaderWriterOptions).Things)
                 {
                     yield return item;
                     await Task.Yield();
@@ -791,16 +827,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenHeaderResponseCollectionResult : CollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenHeaderResponseCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenHeaderResponseCollectionResult(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenHeaderResponseCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -854,16 +893,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenHeaderResponseAsyncCollectionResult : AsyncCollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenHeaderResponseAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenHeaderResponseAsyncCollectionResult(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenHeaderResponseAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -917,16 +959,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenHeaderResponseCollectionResultOfT : CollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenHeaderResponseCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenHeaderResponseCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenHeaderResponseCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -974,7 +1019,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override IEnumerable<Thing> GetValuesFromPage(ClientResult page)
             {
-                return ((ListWithContinuationTokenHeaderResponseResult)page).Things;
+                return ListWithContinuationTokenHeaderResponseResult.FromClientResult(page, _modelReaderWriterOptions).Things;
             }
 
             /// <summary> Sends the request in the pipeline message and returns the response. </summary>
@@ -988,16 +1033,19 @@ namespace SampleTypeSpec
         internal partial class GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT : AsyncCollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly string _token;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options)
+            public GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _token = token;
                 _options = options;
             }
@@ -1045,7 +1093,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override async IAsyncEnumerable<Thing> GetValuesFromPageAsync(ClientResult page)
             {
-                foreach (Thing item in ((ListWithContinuationTokenHeaderResponseResult)page).Things)
+                foreach (Thing item in ListWithContinuationTokenHeaderResponseResult.FromClientResult(page, _modelReaderWriterOptions).Things)
                 {
                     yield return item;
                     await Task.Yield();
@@ -1063,14 +1111,17 @@ namespace SampleTypeSpec
         internal partial class GetWithPagingCollectionResult : CollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithPagingCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPagingCollectionResult(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithPagingCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -1101,14 +1152,17 @@ namespace SampleTypeSpec
         internal partial class GetWithPagingAsyncCollectionResult : AsyncCollectionResult
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithPagingAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPagingAsyncCollectionResult(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithPagingAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -1139,14 +1193,17 @@ namespace SampleTypeSpec
         internal partial class GetWithPagingCollectionResultOfT : CollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithPagingCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPagingCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithPagingCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -1171,7 +1228,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override IEnumerable<Thing> GetValuesFromPage(ClientResult page)
             {
-                return ((PageThing)page).Items;
+                return PageThing.FromClientResult(page, _modelReaderWriterOptions).Items;
             }
 
             /// <summary> Sends the request in the pipeline message and returns the response. </summary>
@@ -1185,14 +1242,17 @@ namespace SampleTypeSpec
         internal partial class GetWithPagingAsyncCollectionResultOfT : AsyncCollectionResult<Thing>
         {
             private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
             private readonly RequestOptions _options;
 
             /// <summary> Initializes a new instance of GetWithPagingAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPagingAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options)
+            public GetWithPagingAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
             {
                 _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
                 _options = options;
             }
 
@@ -1217,7 +1277,7 @@ namespace SampleTypeSpec
             /// <returns> The values from the specified page. </returns>
             protected override async IAsyncEnumerable<Thing> GetValuesFromPageAsync(ClientResult page)
             {
-                foreach (Thing item in ((PageThing)page).Items)
+                foreach (Thing item in PageThing.FromClientResult(page, _modelReaderWriterOptions).Items)
                 {
                     yield return item;
                     await Task.Yield();

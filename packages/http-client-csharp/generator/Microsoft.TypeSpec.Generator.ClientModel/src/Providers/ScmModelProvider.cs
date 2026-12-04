@@ -54,6 +54,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         internal const string ScmEvaluationTypeDiagnosticId = "SCME0001";
         internal const string FileBinaryContentDiagnosticId = "SCME0004";
+        internal const string ModelProxyDiagnosticId = "SCME0007";
 
         internal const string ScmEvaluationTypeSuppressionJustification =
             "Type is for evaluation purposes only and is subject to change or removal in future updates.";
