@@ -34,6 +34,7 @@ import type {
   WithoutOmittedPropertiesDecorator,
   WithPickedPropertiesDecorator,
 } from "../../generated-defs/TypeSpec.js";
+import { getAutoDecoratorValue } from "../core/auto-decorator.js";
 import {
   getPropertyType,
   validateDecoratorNotOnType,
@@ -71,6 +72,7 @@ import { parseMimeType } from "../core/mime-type.js";
 import type { Numeric } from "../core/numeric.js";
 import { isNumeric } from "../core/numeric.js";
 import type { Program } from "../core/program.js";
+import { registerScopableDecorator } from "../core/scope.js";
 import { isArrayModelType, isValue } from "../core/type-utils.js";
 import type {
   AugmentDecoratorStatementNode,
@@ -142,6 +144,8 @@ export const $summary: SummaryDecorator = (
   setSummary(context.program, target, text);
 };
 
+registerScopableDecorator($summary, { merge: "override" });
+
 export { getSummary };
 
 /**
@@ -165,6 +169,8 @@ export const $doc: DocDecorator = (
   setDocData(context.program, target, "self", { value: text, source: "decorator" });
 };
 
+registerScopableDecorator($doc, { merge: "override" });
+
 /**
  * Get the documentation string for the given type.
  * @param program Program
@@ -184,6 +190,8 @@ export const $returnsDoc: ReturnsDocDecorator = (
   validateDecoratorUniqueOnNode(context, target, $doc);
   setDocData(context.program, target, "returns", { value: text, source: "decorator" });
 };
+
+registerScopableDecorator($returnsDoc, { merge: "override" });
 
 /**
  * Get the documentation information for the return success types of an operation. In most cases you probably just want to use {@link getReturnsDoc}
@@ -214,6 +222,8 @@ export const $errorsDoc: ErrorsDocDecorator = (
   validateDecoratorUniqueOnNode(context, target, $doc);
   setDocData(context.program, target, "errors", { value: text, source: "decorator" });
 };
+
+registerScopableDecorator($errorsDoc, { merge: "override" });
 
 /**
  * Get the documentation information for the return errors types of an operation. In most cases you probably just want to use {@link getErrorsDoc}
@@ -1135,6 +1145,8 @@ export const $tag: TagDecorator = (
   }
 };
 
+registerScopableDecorator($tag, { merge: "accumulate" });
+
 /**
  * Gets only the tags stored directly on the target, or an empty array if none are set.
  * The stored array is returned without copying; use {@link getAllTags} to include containing scopes.
@@ -1170,6 +1182,17 @@ export function getAllTags(
   }
 
   return tags.size > 0 ? Array.from(tags).reverse() : undefined;
+}
+
+// -- @Scopes.name helper ----------------
+
+/**
+ * Get the emitted target name for the given type, resolving `@Scopes.name` in the current
+ * program or scope view and falling back to `target.name`.
+ */
+export function getName<T extends Type & { name: string }>(program: Program, target: T): string {
+  const value = getAutoDecoratorValue(program, "TypeSpec.Scopes.name", target);
+  return typeof value?.name === "string" ? value.name : target.name;
 }
 
 // -- @friendlyName decorator ---------------------
@@ -1216,6 +1239,8 @@ export const $friendlyName: FriendlyNameDecorator = (
 
   setFriendlyName(context.program, target, friendlyName);
 };
+
+registerScopableDecorator($friendlyName, { merge: "override" });
 
 export { getFriendlyName };
 

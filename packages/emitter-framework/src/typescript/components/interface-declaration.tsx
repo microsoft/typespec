@@ -43,7 +43,7 @@ export function InterfaceDeclaration(props: InterfaceDeclarationProps) {
 
   const namePolicy = ts.useTSNamePolicy();
 
-  let name = props.name ?? props.type.name;
+  let name = props.name ?? $.type.getName(props.type);
 
   if (!name || name === "") {
     reportDiagnostic($.program, { code: "type-declaration-missing-name", target: props.type });

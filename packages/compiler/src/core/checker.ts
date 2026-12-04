@@ -41,6 +41,15 @@ import {
   visitChildren,
 } from "./parser.js";
 import type { Program } from "./program.js";
+import {
+  copyScopedMetadata,
+  createScopedRecordingProgram,
+  getScopableDecoratorConfig,
+  getWhenCondition,
+  recordScopedDecoratorWrites,
+  type ScopableDecoratorMerge,
+  type ScopeConditionSet,
+} from "./scope.js";
 import { createTypeRelationChecker } from "./type-relation-checker.js";
 import {
   getFullyQualifiedSymbolName,
@@ -552,6 +561,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     Sym | undefined
   >();
   const valueExactTypes = new WeakMap<ValueWithTemplate, Type>();
+  interface PendingScopedDecorator {
+    readonly app: DecoratorApplication;
+    readonly node: DecoratorExpressionNode | AugmentDecoratorStatementNode;
+    readonly decoratorFqn: string;
+    readonly condition: ScopeConditionSet;
+    readonly merge: ScopableDecoratorMerge;
+  }
+  const pendingScopedDecorators = new Map<Type, PendingScopedDecorator[]>();
   let onCheckerDiagnostic: (diagnostic: Diagnostic) => void = (x: Diagnostic) => {
     program.reportDiagnostic(x);
   };
@@ -2838,6 +2855,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
           // Copy decorators from the base operation, inserting the base decorators first
           operationType.decorators.push(...baseOperation.decorators);
+          copyScopedMetadata(program, baseOperation, operationType);
           finishOperation();
         });
       } else {
@@ -7346,6 +7364,47 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return valid;
   }
 
+  function queueScopedDecorator(
+    targetType: Type,
+    decNode: DecoratorExpressionNode | AugmentDecoratorStatementNode,
+    decorator: DecoratorApplication | undefined,
+  ): void {
+    const condition = getWhenCondition(program, decNode.when!);
+    if (!decorator) return;
+    const sym = resolveTypeReferenceSym(CheckContext.DEFAULT, decNode.target, true);
+    const decoratorFqn = sym
+      ? getFullyQualifiedSymbolName(sym)
+      : (decorator.definition?.name.replace(/^@/, "") ?? decorator.decorator.name);
+    const config =
+      getScopableDecoratorConfig(decorator.decorator) ??
+      (decorator.definition?.declarationKind === "auto"
+        ? { merge: "override" as const }
+        : undefined);
+    if (!config) {
+      reportCheckerDiagnostic(
+        createDiagnostic({
+          code: "unscopable-decorator",
+          format: { decorator: decoratorFqn },
+          target: decNode,
+        }),
+      );
+      return;
+    }
+    if (!condition) return;
+    let queue = pendingScopedDecorators.get(targetType);
+    if (!queue) {
+      queue = [];
+      pendingScopedDecorators.set(targetType, queue);
+    }
+    queue.unshift({
+      app: decorator,
+      node: decNode,
+      decoratorFqn,
+      condition,
+      merge: config.merge,
+    });
+  }
+
   function checkAugmentDecorators(
     ctx: CheckContext,
     sym: Sym,
@@ -7356,7 +7415,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
     for (const decNode of augmentDecoratorNodes) {
       const decorator = checkDecoratorApplication(ctx, targetType, decNode);
-      if (decorator) {
+      if (decNode.when) {
+        queueScopedDecorator(targetType, decNode, decorator);
+      } else if (decorator) {
         decorators.unshift(decorator);
       }
     }
@@ -7490,7 +7551,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     ];
     for (const decNode of decoratorNodes) {
       const decorator = checkDecoratorApplication(ctx, targetType, decNode);
-      if (decorator) {
+      if (decNode.when) {
+        queueScopedDecorator(targetType, decNode, decorator);
+      } else if (decorator) {
         decorators.unshift(decorator);
       }
     }
@@ -8425,11 +8488,32 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       let postSelfValidators: ValidatorFn[] = [];
       if ("decorators" in typeDef) {
         postSelfValidators = applyDecoratorsToType(typeDef);
+        const scoped = pendingScopedDecorators.get(typeDef);
+        if (scoped) {
+          for (const item of scoped) {
+            const {
+              program: recordingProgram,
+              recordedMaps,
+              recordedSets,
+            } = createScopedRecordingProgram(program);
+            applyDecoratorToType(recordingProgram, item.app, typeDef);
+            recordScopedDecoratorWrites(
+              program,
+              item.node,
+              item.decoratorFqn,
+              item.condition,
+              item.merge,
+              recordedMaps,
+              recordedSets,
+            );
+          }
+        }
       }
       typeDef.isFinished = true;
       Object.setPrototypeOf(typeDef, typePrototype);
       runPostValidators(postSelfValidators);
     }
+    pendingScopedDecorators.delete(typeDef);
 
     markAsChecked(typeDef);
     return typeDef;
@@ -8618,7 +8702,11 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   function cloneType<T extends Type>(type: T, additionalProps: Partial<T> = {}): T {
     const clone = initializeClone(type, additionalProps);
     compilerAssert(clone.kind === type.kind, "cloneType must not change type kind");
-    return finishType(clone, { skipDecorators: !type.isFinished });
+    const finished = finishType(clone, { skipDecorators: !type.isFinished });
+    if (type.isFinished) {
+      copyScopedMetadata(program, type, finished);
+    }
+    return finished;
   }
 
   /**
@@ -8634,6 +8722,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     additionalProps: Partial<T> = {},
   ): T {
     let clone = initializeClone(type, additionalProps);
+    if (type.isFinished) {
+      copyScopedMetadata(program, type, clone);
+    }
     if ("decorators" in clone) {
       const docComment = getDocCommentForSymbol(sym) ?? getDocCommentForType(type);
       if (docComment) {

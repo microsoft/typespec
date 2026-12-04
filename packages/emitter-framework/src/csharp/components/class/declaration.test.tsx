@@ -6,6 +6,7 @@ import { Tester } from "#test/test-host.js";
 import { List, type Children } from "@alloy-js/core";
 import { d } from "@alloy-js/core/testing";
 import { createCSharpNamePolicy, SourceFile } from "@alloy-js/csharp";
+import { createProgramView } from "@typespec/compiler/experimental";
 import { t, type TesterInstance } from "@typespec/compiler/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Output } from "../../../core/index.js";
@@ -548,6 +549,85 @@ describe("override precedence", () => {
       class Container
       {
           public required BaseRef Prop { get; set; }
+      }
+    `);
+  });
+});
+
+describe("conditional scope views", () => {
+  it("resolves scoped @Scopes.name and @doc through <Output program={view}> while keeping wire JSON names", async () => {
+    const scopedTester = await Tester.createInstance();
+    const compilerOptions = {
+      noEmit: true,
+      configFile: {
+        kind: "project" as const,
+        projectRoot: ".",
+        outputDir: "tsp-output",
+        diagnostics: [],
+        features: ["scoped-decorators"],
+      },
+    };
+    const { Widget } = await scopedTester.compile(
+      t.code`
+        enum Clients {
+          csharp,
+          @Scopes.parent(Clients.csharp)
+          provisioning,
+          python,
+        }
+
+        @doc("Default doc")
+        @doc("C# widget doc") when Clients.csharp
+        @Scopes.name("CsharpWidget") when Clients.csharp
+        @Scopes.name("ProvisioningWidget") when Clients.provisioning
+        model ${t.model("Widget")} {
+          @Scopes.name("CustomUserId") when Clients.csharp
+          user_id: string;
+        }
+      `,
+      { compilerOptions },
+    );
+
+    const policy = createCSharpNamePolicy();
+
+    // Unscoped program sees default name, default doc, and canonical JSON property name.
+    expect(
+      <Output program={scopedTester.program} namePolicy={policy}>
+        <SourceFile path="test.cs">
+          <ClassDeclaration type={Widget} jsonAttributes />
+        </SourceFile>
+      </Output>,
+    ).toRenderTo(d`
+      using System.Text.Json.Serialization;
+
+      /// <summary>
+      /// Default doc
+      /// </summary>
+      class Widget
+      {
+          [JsonPropertyName("user_id")]
+          public required string UserId { get; set; }
+      }
+    `);
+
+    // Provisioning view inherits C# doc & property rename, overrides class name, and preserves wire "user_id".
+    const provisioningView = createProgramView(scopedTester.program, ["Clients.provisioning"]);
+    expect(
+      <Output program={provisioningView} namePolicy={policy}>
+        <SourceFile path="test.cs">
+          <ClassDeclaration type={Widget} jsonAttributes />
+        </SourceFile>
+      </Output>,
+    ).toRenderTo(d`
+      using System.Text.Json.Serialization;
+
+      /// <summary>
+      /// C# widget doc
+      /// </summary>
+      class ProvisioningWidget
+      {
+          [JsonPropertyName("user_id")]
+          public required string CustomUserId { get; set; }
       }
     `);
   });
