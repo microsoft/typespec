@@ -88,6 +88,10 @@ internal static class BoundedPostReducer
         {
             XmlCrefTypeReductionRule.CollectEdits(buckets.QualifiedCrefCandidates, root, model, imports, edits);
         }
+        if (buckets.Attributes is not null)
+        {
+            AttributeReductionRule.CollectEdits(buckets.Attributes, model, imports, names, edits);
+        }
 
         // Every decision uses the original snapshot; install the batch only once.
         // Preserve bottom-up descendant edits (e.g. generic type arguments) when an
@@ -172,7 +176,7 @@ internal static class BoundedPostReducer
 
     private static SyntaxNode ApplyEdit(SyntaxNode original, SyntaxNode rewritten, SyntaxNode replacement)
     {
-        if (!ReferenceEquals(original, rewritten) && replacement is GenericNameSyntax)
+        if (!ReferenceEquals(original, rewritten) && replacement is GenericNameSyntax replacementGeneric)
         {
             var terminal = rewritten switch
             {
@@ -182,7 +186,7 @@ internal static class BoundedPostReducer
             };
             if (terminal is not null)
             {
-                return terminal.WithTriviaFrom(rewritten);
+                return terminal.WithIdentifier(replacementGeneric.Identifier).WithTriviaFrom(rewritten);
             }
         }
         return replacement;

@@ -308,6 +308,13 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("using System; using System.ComponentModel; namespace Example { public class D {} public class Tag : Attribute {} public class TagAttribute : Attribute {} [global::System.ObsoleteAttribute(\"msg\")] [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)] [global::Example.TagAttribute] public class C { /// <summary><see cref=\"global::Example.C.M(global::Example.D)\"/></summary>\npublic void M(D d) {} } }")]
+    [TestCase("using System.Collections.Generic; namespace Example { public class Box<T> { public void Put(T x) {} } /// <summary><see cref=\"global::System.Collections.Generic.IList{T}\"/> <see cref=\"global::Example.Box{T}.Put(T)\"/></summary>\npublic class C {} }")]
+    public async Task AttributesAndXmlCrefsMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();

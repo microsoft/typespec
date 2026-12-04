@@ -32,6 +32,7 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<AttributeSyntax>? Attributes { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -109,6 +110,9 @@ internal sealed class SyntaxNodeBuckets
                 case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     (buckets.TypeArgumentLists ??= []).Add(argList);
                     break;
+                case AttributeSyntax attribute when HasGlobalRoot(attribute.Name) || HasGlobalInAttributeArguments(attribute):
+                    (buckets.Attributes ??= []).Add(attribute);
+                    break;
             }
         }
         return buckets;
@@ -145,6 +149,23 @@ internal sealed class SyntaxNodeBuckets
         foreach (var arg in argList.Arguments)
         {
             if (HasGlobalRoot(arg))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasGlobalInAttributeArguments(AttributeSyntax attribute)
+    {
+        if (attribute.ArgumentList is null)
+        {
+            return false;
+        }
+
+        foreach (var node in attribute.ArgumentList.DescendantNodes())
+        {
+            if (node is AliasQualifiedNameSyntax alias && alias.Alias.Identifier.IsKind(SyntaxKind.GlobalKeyword))
             {
                 return true;
             }
