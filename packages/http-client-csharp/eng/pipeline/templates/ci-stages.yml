@@ -39,6 +39,19 @@ stages:
       DependsOn: ${{ parameters.DependsOn }}
       LanguageShortName: "csharp"
       AdditionalInitializeSteps:
+        - pwsh: |
+            Write-Host "##vso[task.setvariable variable=NUGET_PACKAGES]$(Pipeline.Workspace)/.nuget/packages"
+            Write-Host "##vso[task.setvariable variable=DOTNET_NOLOGO]true"
+            Write-Host "##vso[task.setvariable variable=DOTNET_CLI_TELEMETRY_OPTOUT]true"
+            Write-Host "##vso[task.setvariable variable=DOTNET_SKIP_FIRST_TIME_EXPERIENCE]true"
+          displayName: "Configure NuGet cache and .NET CLI"
+        - task: Cache@2
+          displayName: "Cache NuGet packages"
+          inputs:
+            key: '"nuget" | "$(Agent.OS)" | eng/nuget.config | packages/http-client-csharp/generator/Packages.Data.props | packages/http-client-csharp/generator/Directory.Build.targets | packages/http-client-csharp/**/*.csproj, !packages/http-client-csharp/node_modules/**'
+            restoreKeys: |
+              "nuget" | "$(Agent.OS)"
+            path: $(NUGET_PACKAGES)
         - task: UseDotNet@2
           inputs:
             displayName: "Install .NET 8"
