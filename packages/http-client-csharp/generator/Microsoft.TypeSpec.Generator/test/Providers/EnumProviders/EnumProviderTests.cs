@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS readded
+// cspell:ignore DBOSIP IPDBOS IPAND IPOR IPNOT IPNOR readded
 
 using System;
 using System.Collections.Generic;
@@ -1184,6 +1184,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual("Other", enumType.Properties[1].Name);
         }
 
+        [TestCase("CallbackURL")]
+        [TestCase("CALLBACK_URL")]
+        public async Task BackCompat_ExtensibleEnumUrlSuffixPreservesUnderscoredName(string inputName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.StringEnum("mockInputEnum", [(inputName, "callback-url")], isExtensible: true);
+
+            var enumType = EnumProvider.Create(input);
+            enumType.EnsureBuilt();
+            enumType.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual("Callback_Url", enumType.Properties.Single().Name);
+            var field = enumType.Fields.Single(f => f.Name == "Callback_UrlValue");
+            Assert.AreEqual("callback-url", ((LiteralExpression)field.InitializationValue!).Literal);
+        }
+
         // Verifies that when custom code already implements the underscore-named member (e.g. the
         // user manually re-added 'Existing_Value' pointing at the generated 'ExistingValue'), the
         // underscore back-compat restoration does NOT rename the generated member. Otherwise the
@@ -1348,6 +1366,103 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual("snake_case_value", properties[1].Name);
         }
 
+        [Test]
+        public void BuildEnumType_ExtensibleStringEnum_MemberCasing()
+        {
+            MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(string));
+
+            var members = new (string Name, bool IsExactName)[]
+            {
+                ("AND", false),
+                ("OR", false),
+                ("NOT_FOUND", false),
+                ("FooNOR", false),
+                ("ORbar", false),
+                ("Foo_OR", false),
+                ("OR_foo", false),
+                ("ORBaz", false),
+                ("FooHTTP", false),
+                ("HTTPStatus", false),
+                ("HTTP2", false),
+                ("UTF8", false),
+                ("UTF16LE", false),
+                ("UTF16BE", false),
+                ("UTF16LE", true),
+                ("UTF16Word", false),
+                ("VM2", false),
+                ("IO2", false),
+                ("IPV4", false),
+                ("IPV6", false),
+                ("HTTP2foo", false),
+                ("HTTP2", true),
+                ("IOStream", false),
+                ("CallbackURLValue", false),
+                ("CALLBACKURL", false),
+                ("CALLBACK_URL", false),
+                ("S3API", false),
+                ("M3U8", false),
+                ("IO", false),
+                ("IP", false),
+                ("DB", false),
+                ("OS", false),
+                ("HTTP_PROTOCOL", false),
+                ("IPV_ADDRESS", false),
+                ("AND", true),
+            };
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("MockInputEnum", InputPrimitiveType.String, values, isExtensible: true);
+            foreach (var member in members)
+            {
+                values.Add(InputFactory.EnumMember.String(member.Name, member.Name, input, isExactName: member.IsExactName));
+            }
+
+            var provider = EnumProvider.Create(input);
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "And", "Or", "NotFound", "FooNor", "OrBar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
+                    "Http2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "Utf16Word", "Vm2", "Io2", "IPV4", "IPV6", "Http2Foo", "HTTP2", "IOStream", "CallbackUrlValue",
+                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND"
+                },
+                provider.Properties.Select(p => p.Name).ToArray());
+            var content = new TypeProviderWriter(provider).Write().Content;
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
+        }
+
+        [TestCase("FooOR", "FooOr", false)]
+        [TestCase("FooOR", "FooOR", true)]
+        [TestCase("ORfoo", "OrFoo", false)]
+        [TestCase("ORfoo", "ORfoo", true)]
+        [TestCase("ORFoo", "OrFoo", false)]
+        [TestCase("ORFoo", "ORFoo", true)]
+        [TestCase("UTF16Le", "Utf16Le", false)]
+        [TestCase("UTF16Le", "UTF16Le", true)]
+        [TestCase("CallbackURL", "CallbackUri", false)]
+        [TestCase("CallbackURL", "CallbackURL", true)]
+        public void BuildEnumType_ExtensibleMixedCaseMember(string name, string expected, bool isExactName)
+        {
+            MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(string));
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("MockInputEnum", InputPrimitiveType.String, values, isExtensible: true);
+            values.Add(InputFactory.EnumMember.String(name, name, input, isExactName: isExactName));
+
+            var provider = EnumProvider.Create(input);
+            Assert.AreEqual(expected, provider.Properties.Single().Name);
+            Assert.AreEqual(name, ((LiteralExpression)provider.EnumValues.Single().Field.InitializationValue!).Literal);
+        }
+
+        [Test]
+        public void BuildEnumType_ExtensibleStringEnum_UnderscoredNumericSuffixCasing()
+        {
+            MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(string));
+            var input = InputFactory.StringEnum("MockInputEnum", [("HTTP_2", "HTTP_2")], isExtensible: true);
+
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("HTTP2", provider.Properties.Single().Name);
+            Assert.AreEqual("HTTP_2", ((LiteralExpression)provider.EnumValues.Single().Field.InitializationValue!).Literal);
+        }
+
         [TestCase(false, "CallbackUrl", false, "CallbackUri")]
         [TestCase(true, "CallbackUrl", false, "CallbackUri")]
         [TestCase(false, "CallbackUrlValue", false, "CallbackUrlValue")]
@@ -1374,16 +1489,17 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual(expectedName, enumProvider.EnumValues.Single().Name);
         }
 
-        [TestCase(false, "Fixed")]
-        [TestCase(true, "Extensible")]
-        public async Task BuildEnumType_PreservesUrlSuffixFromLastContract(bool isExtensible, string testData)
+        [TestCase(false, "Fixed", "CallbackUrl")]
+        [TestCase(true, "Extensible", "CallbackUrl")]
+        [TestCase(true, "Extensible", "CallbackURL")]
+        public async Task BuildEnumType_PreservesUrlSuffixFromLastContract(bool isExtensible, string testData, string inputName)
         {
             await MockHelpers.LoadMockGeneratorAsync(
                 createCSharpTypeCore: (inputType) => typeof(string),
                 lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: testData));
             var input = InputFactory.StringEnum(
                 "mockInputEnum",
-                [("CallbackUrl", "value")],
+                [(inputName, "value")],
                 isExtensible: isExtensible);
 
             var enumProvider = EnumProvider.Create(input);
@@ -1532,6 +1648,78 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             {
                 CollectionAssert.AreEqual(new[] { ipv4Name, ipv6Name, uriName, "NewIP" }, provider.Fields.Select(f => f.Name));
             }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task BuildEnumType_ExtensibleUppercaseWordsRespectCustomAndLastContract(bool hasCustomCode, bool hasLastContract)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                compilation: hasCustomCode ? async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: "Custom") : null,
+                lastContractCompilation: hasLastContract ? async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: "Last") : null);
+            var input = InputFactory.StringEnum("mockInputEnum",
+            [
+                ("Ip_AND", "and"), ("Ip_OR", "or"), ("Ip_NOT", "not"), ("Ip_NOR", "nor"), ("Db_AND", "db-and"),
+                ("FooOR", "foo-or"), ("ORfoo", "or-foo")
+            ], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+
+            var expectedNames = hasCustomCode
+                ? new[] { "IPAND", "IPOR", "IPNOT", "IPNOR", hasLastContract ? "DB_AND" : "DBAnd", "FooOR", hasLastContract ? "ORfoo" : "OrFoo" }
+                : new[] { hasLastContract ? "IpAND" : "IPAnd", "IPOr", "IPNot", "IPNor", hasLastContract ? "DB_AND" : "DBAnd", "FooOr", hasLastContract ? "ORfoo" : "OrFoo" };
+            CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "and", "or", "not", "nor", "db-and", "foo-or", "or-foo" }, provider.EnumValues.Select(v => v.Value));
+
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+            provider.ProcessTypeForBackCompatibility();
+            if (hasCustomCode)
+            {
+                CollectionAssert.AreEqual(new[] { "IPOR", "IPNOR", expectedNames[4], expectedNames[6] }, provider.Properties.Select(p => p.Name));
+                CollectionAssert.Contains(provider.Fields.Select(f => f.Name), "IPANDValue");
+                CollectionAssert.DoesNotContain(provider.Fields.Select(f => f.Name), "IPORValue");
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task BuildEnumType_PreservesDistinctAcronymNormalizedContractNames(bool reverseOrder)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var values = new[] { ("Ip_AND", "and"), ("IpAnd", "mixed") };
+            var input = InputFactory.StringEnum("mockInputEnum",
+                reverseOrder ? values.Reverse() : values, isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.ProcessTypeForBackCompatibility();
+
+            var expectedNames = reverseOrder ? new[] { "IPAnd", "IPAND" } : new[] { "IPAND", "IPAnd" };
+            CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(reverseOrder ? new[] { "mixed", "and" } : new[] { "and", "mixed" },
+                provider.EnumValues.Select(v => v.Value));
+            CollectionAssert.AreEqual(expectedNames, provider.Properties.Select(p => p.Name));
+            CollectionAssert.AreEqual(expectedNames.Select(n => n + "Value"), provider.Fields.Skip(1).Select(f => f.Name));
+        }
+
+        [Test]
+        public async Task BuildEnumType_CustomizedNormalizedNameTakesPrecedenceOverAcronymContractName()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(BuildEnumType_PreservesDistinctAcronymNormalizedContractNames)));
+            var input = InputFactory.StringEnum("mockInputEnum", [("Ip_AND", "and")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("IPAnd", provider.EnumValues.Single().Name);
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+            CollectionAssert.IsEmpty(provider.Properties);
         }
 
         [Test]

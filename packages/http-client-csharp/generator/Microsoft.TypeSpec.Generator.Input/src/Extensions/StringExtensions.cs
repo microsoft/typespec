@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -10,6 +11,67 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
 {
     public static class StringExtensions
     {
+        private static readonly string[] _preservedUppercaseWords = ["DB", "IO", "IP", "OS", "HTTP", "IPV", "IPV4", "IPV6"];
+
+        public static string ToPascalCaseIdentifierName(this string name)
+        {
+            var result = new StringBuilder(name.Length);
+            int position = 0;
+            while (position < name.Length)
+            {
+                if (!IsWordCharacter(name[position]))
+                {
+                    result.Append(name[position++]);
+                    continue;
+                }
+
+                if (!char.IsUpper(name[position]))
+                {
+                    result.Append(name[position++]);
+                    continue;
+                }
+
+                int start = position++;
+                while (position < name.Length && (char.IsUpper(name[position]) || char.IsNumber(name[position])))
+                {
+                    position++;
+                }
+
+                bool followedByLowercase = position < name.Length && char.IsLower(name[position]);
+                if (followedByLowercase && position - start > 2 && char.IsUpper(name[position - 1]))
+                {
+                    // The last uppercase character starts the following Pascal-cased word.
+                    position--;
+                }
+
+                var word = name[start..position];
+                if (Array.IndexOf(_preservedUppercaseWords, word) < 0)
+                {
+                    result.Append(word[0]);
+                    result.Append(word[1..].ToLowerInvariant());
+                }
+                else
+                {
+                    result.Append(word);
+                }
+
+                bool isIpVersion = word == "IP" && position + 1 < name.Length && name[position] == 'v' &&
+                    (name[position + 1] == '4' || name[position + 1] == '6') &&
+                    (position + 2 == name.Length || char.IsUpper(name[position + 2]));
+                if (followedByLowercase && position < name.Length && char.IsLower(name[position]) && word.Length > 1 && !isIpVersion)
+                {
+                    result.Append(char.ToUpperInvariant(name[position++]));
+                }
+            }
+
+            return result.ToString().ToIdentifierName();
+        }
+
+        private static bool IsWordCharacter(char c) =>
+            char.IsLetter(c) || char.IsNumber(c) ||
+            char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or
+                UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+
         private static bool IsWordSeparator(char c, bool preserveUnderscores = false)
             => !SyntaxFacts.IsIdentifierPartCharacter(c) || (!preserveUnderscores && c == '_');
 
