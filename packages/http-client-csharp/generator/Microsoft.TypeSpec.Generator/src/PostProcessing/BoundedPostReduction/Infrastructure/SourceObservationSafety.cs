@@ -77,13 +77,13 @@ internal static class SourceObservationSafety
                 switch (operation)
                 {
                     case IInvocationOperation invocation:
-                        if (HasSourceObservingParameters(invocation.TargetMethod, invocation.Arguments))
+                        if (IsArgumentObserved(argument, invocation.TargetMethod, invocation.Arguments))
                         {
                             return true;
                         }
                         break;
                     case IObjectCreationOperation creation:
-                        if (creation.Constructor is null || HasSourceObservingParameters(creation.Constructor, creation.Arguments))
+                        if (creation.Constructor is null || IsArgumentObserved(argument, creation.Constructor, creation.Arguments))
                         {
                             return true;
                         }
@@ -98,6 +98,82 @@ internal static class SourceObservationSafety
                     default:
                         // Dynamic calls, unrecognized call sites, or missing operations: retain conservatively.
                         return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsArgumentObserved(ArgumentSyntax argument, IMethodSymbol method, ImmutableArray<IArgumentOperation> arguments)
+    {
+        if (arguments.Any(a => a.Value is IInterpolatedStringHandlerCreationOperation))
+        {
+            return true;
+        }
+
+        var hasCallerArgAttr = false;
+        foreach (var parameter in method.Parameters)
+        {
+            foreach (var attribute in parameter.GetAttributes())
+            {
+                var shortName = attribute.AttributeClass?.Name;
+                if (shortName is not ("CallerArgumentExpressionAttribute" or "InterpolatedStringHandlerArgumentAttribute"))
+                {
+                    continue;
+                }
+
+                var name = attribute.AttributeClass!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                if (name == "global::System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute")
+                {
+                    return true;
+                }
+
+                if (name == "global::System.Runtime.CompilerServices.CallerArgumentExpressionAttribute")
+                {
+                    hasCallerArgAttr = true;
+                }
+            }
+        }
+
+        if (!hasCallerArgAttr)
+        {
+            return false;
+        }
+
+        // Map this specific ArgumentSyntax to its target parameter; retain conservatively if unmapped.
+        IParameterSymbol? targetParameter = null;
+        foreach (var argOp in arguments)
+        {
+            if (argOp.Syntax == argument)
+            {
+                targetParameter = argOp.Parameter;
+                break;
+            }
+        }
+
+        if (targetParameter is null)
+        {
+            return true;
+        }
+
+        foreach (var parameter in method.Parameters)
+        {
+            foreach (var attribute in parameter.GetAttributes())
+            {
+                if (attribute.AttributeClass?.Name != "CallerArgumentExpressionAttribute" ||
+                    attribute.AttributeClass.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) !=
+                    "global::System.Runtime.CompilerServices.CallerArgumentExpressionAttribute")
+                {
+                    continue;
+                }
+
+                if (attribute.ConstructorArguments.Length != 1 ||
+                    attribute.ConstructorArguments[0].Value is not string observedParamName ||
+                    string.IsNullOrEmpty(observedParamName) ||
+                    observedParamName == targetParameter.Name)
+                {
+                    return true;
                 }
             }
         }

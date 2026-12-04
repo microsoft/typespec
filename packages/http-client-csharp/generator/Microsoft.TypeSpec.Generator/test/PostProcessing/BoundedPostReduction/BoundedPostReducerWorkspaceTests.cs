@@ -308,6 +308,12 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("using System; using System.Collections.Generic; using System.Runtime.CompilerServices; namespace Example { public class Inner {} public class Box<T> { public static Box<T> Create() => new(); } public enum Mode { Fast } public static class Helper { public static int Parse(string s) => 0; } public class C { public Box<Inner> M() => global::Example.Box<global::Example.Inner>.Create(); public object D() => global::System.Collections.Generic.Comparer<int>.Default; public Func<string, int> F() => global::Example.Helper.Parse; public string S() => Cap(global::Example.Mode.Fast, 1); static string Cap(Mode u, int o, [CallerArgumentExpression(\"o\")] string e = \"\") => e; } }")]
+    public async Task GenericStaticReceiversAndMethodGroupsMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();
