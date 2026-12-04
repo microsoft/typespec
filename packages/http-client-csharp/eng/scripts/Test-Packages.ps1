@@ -18,6 +18,10 @@ $nugetConfigPath = (Join-Path $repoRoot "eng/nuget.config")
 $ciNugetAuditArg = $env:TF_BUILD ? "-p:NuGetAudit=false" : ""
 $previousRestoreConfigFile = $env:RestoreConfigFile
 $previousNuGetAudit = $env:NuGetAudit
+# On CI, oversubscribe generation since each job spends much of its time on process startup and I/O.
+$generationParallelism = $env:TF_BUILD ? [Environment]::ProcessorCount * 2 : 0
+# On CI, Spector coverage only runs in the job that sets CSHARP_RUN_SPECTOR_COVERAGE (see eng/pipeline/templates/ci-stages.yml).
+$runSpectorCoverage = (-not $env:TF_BUILD) -or ($env:CSHARP_RUN_SPECTOR_COVERAGE -eq 'true')
 try {
     # Ensure all dotnet processes, including those spawned by npm scripts and generation,
     # restore through the repository's Azure DevOps feed instead of nuget.org.
@@ -45,7 +49,12 @@ try {
 
             Invoke-LoggedCommand "node --test ./playground-server.Tests/install-azure-generators.node-test.mjs ./playground-server.Tests/deploy.node-test.mjs" -GroupOutput
 
-            Invoke-LoggedCommand "./eng/scripts/Get-Spector-Coverage.ps1 -SkipBuild" -GroupOutput
+            if ($runSpectorCoverage) {
+                Invoke-LoggedCommand "./eng/scripts/Get-Spector-Coverage.ps1 -SkipBuild -GenerationParallelism $generationParallelism" -GroupOutput
+            }
+            else {
+                Write-Host "Skipping Spector coverage; it runs in a single CI job." -ForegroundColor Yellow
+            }
         }
         finally {
             Pop-Location
@@ -66,7 +75,7 @@ try {
         Invoke-LoggedCommand "npm run regen-docs" -GroupOutput
         # run E2E Test for TypeSpec emitter
         Write-Host "Generating test projects ..."
-        & "$packageRoot/eng/scripts/Generate.ps1"
+        & "$packageRoot/eng/scripts/Generate.ps1" -GenerationParallelism $generationParallelism
         Write-Host 'Code generation is completed.'
 
         try {

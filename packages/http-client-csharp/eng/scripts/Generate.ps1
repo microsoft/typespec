@@ -2,7 +2,9 @@
 param(
     $filter,
     [bool]$Stubbed = $true,
-    [bool]$LaunchOnly = $false
+    [bool]$LaunchOnly = $false,
+    # Maximum number of concurrent generation jobs; 0 uses the default of Invoke-ParallelGeneration.
+    [int]$GenerationParallelism = 0
 )
 
 Import-Module "$PSScriptRoot\Generation.psm1" -DisableNameChecking -Force;
@@ -24,6 +26,7 @@ if (-not $LaunchOnly) {
     if ($generateSampleTypeSpec) {
         $generationJobs += @{
             Name = "Sample-TypeSpec"
+            OutputDir = $SampleTypeSpecTestProject
             Commands = @(Get-TspCommand "$SampleTypeSpecTestProject/Sample-TypeSpec.tsp" $SampleTypeSpecTestProject)
         }
     }
@@ -63,6 +66,7 @@ foreach ($specFile in Get-Sorted-Specs) {
 
     $generationJobs += @{
         Name = $subPath
+        OutputDir = $generationDir
         Commands = @(Get-SpecGenerationCommands $specFile $subPath $generationDir -generateStub $stubbed)
     }
 
@@ -70,7 +74,7 @@ foreach ($specFile in Get-Sorted-Specs) {
 }
 
 if ($generationJobs.Count -gt 0) {
-    Invoke-ParallelGeneration $generationJobs
+    Invoke-ParallelGeneration $generationJobs -ThrottleLimit $GenerationParallelism
 }
 
 if ($generateSampleTypeSpec) {

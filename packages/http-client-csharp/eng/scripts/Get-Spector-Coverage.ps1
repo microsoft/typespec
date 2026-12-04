@@ -2,7 +2,9 @@
 
 param(
     # Skip rebuilding the emitter and generator, e.g. when the caller has already built them.
-    [switch] $SkipBuild
+    [switch] $SkipBuild,
+    # Maximum number of concurrent generation jobs; 0 uses the default of Invoke-ParallelGeneration.
+    [int] $GenerationParallelism = 0
 )
 
 Import-Module "$PSScriptRoot\Generation.psm1" -DisableNameChecking -Force;
@@ -26,7 +28,7 @@ $specs = Get-Sorted-Specs
 
 # generate all
 $generationJobs = @()
-$projectsToBuild = @($spectorCsproj)
+$projectDirs = @()
 foreach ($specFile in $specs) {
     $subPath = Get-SubPath $specFile
     $folders = $subPath.Split([System.IO.Path]::DirectorySeparatorChar)
@@ -34,16 +36,23 @@ foreach ($specFile in $specs) {
 
     $generationJobs += @{
         Name = $subPath
+        OutputDir = $outputDir
         Commands = @(Get-SpecGenerationCommands $specFile $subPath $outputDir -createOutputDirIfNotExist $false)
     }
 
     # versioning and srv-driven projects are built through their references from the Spector test project
     if (-not ($folders.Contains("versioning") -or $folders.Contains("srv-driven"))) {
-        $projectsToBuild += Get-ChildItem -Path $outputDir -Recurse -Filter '*.csproj' | ForEach-Object FullName
+        $projectDirs += $outputDir
     }
 }
 
-Invoke-ParallelGeneration $generationJobs
+Invoke-ParallelGeneration $generationJobs -ThrottleLimit $GenerationParallelism
+
+# collect projects after generation since generation deletes and recreates the project files
+$projectsToBuild = @($spectorCsproj)
+foreach ($projectDir in $projectDirs) {
+    $projectsToBuild += Get-ChildItem -Path $projectDir -Recurse -Filter '*.csproj' | ForEach-Object FullName
+}
 
 # build all generated projects and the test project in a single parallel build
 Write-Host "Building generated Spector projects" -ForegroundColor Cyan

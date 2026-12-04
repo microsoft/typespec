@@ -240,7 +240,7 @@ function Get-SpecGenerationCommands {
     return @(Get-TspCommand $specFile $outputDir $generateStub)
 }
 
-# Runs generation jobs concurrently. Each job is a hashtable with a Name and an ordered list of Commands;
+# Runs generation jobs concurrently. Each job is a hashtable with a Name, an OutputDir and an ordered list of Commands;
 # commands within a job run sequentially, jobs run in parallel. Output is only printed for failed jobs.
 function Invoke-ParallelGeneration {
     param (
@@ -253,6 +253,22 @@ function Invoke-ParallelGeneration {
         $ThrottleLimit = $env:CSHARP_GENERATION_PARALLELISM ? [int]$env:CSHARP_GENERATION_PARALLELISM : [Environment]::ProcessorCount
     }
     $ThrottleLimit = [Math]::Max(1, $ThrottleLimit)
+
+    # Generation deletes every project file under its output directory, so a job whose output directory is
+    # nested inside another job's output directory is merged into that job and runs after it.
+    $mergedJobs = [System.Collections.Generic.List[hashtable]]::new()
+    foreach ($job in $Jobs | Sort-Object { $_.OutputDir ? ([System.IO.Path]::GetFullPath($_.OutputDir)).Length : 0 }) {
+        $root = $job.OutputDir ? [System.IO.Path]::GetFullPath($job.OutputDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar : $null
+        $parent = $root ? ($mergedJobs | Where-Object { $_.Root -and $root.StartsWith($_.Root, [System.StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1) : $null
+        if ($parent) {
+            $parent.Name = "$($parent.Name), $($job.Name)"
+            $parent.Commands = @($parent.Commands) + @($job.Commands)
+        }
+        else {
+            $mergedJobs.Add(@{ Name = $job.Name; Root = $root; Commands = @($job.Commands) })
+        }
+    }
+    $Jobs = $mergedJobs.ToArray()
 
     Write-Host "Running $($Jobs.Count) generation job(s) with parallelism $ThrottleLimit" -ForegroundColor Cyan
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -278,7 +294,7 @@ function Invoke-ParallelGeneration {
             }
         }
 
-        [pscustomobject]@{
+        @{
             Name     = $job.Name
             ExitCode = $exitCode
             Output   = $output.ToString()
@@ -287,7 +303,7 @@ function Invoke-ParallelGeneration {
     }
 
     $failed = @()
-    foreach ($result in $results | Sort-Object Name) {
+    foreach ($result in $results | Sort-Object { $_.Name }) {
         if ($result.ExitCode -ne 0) {
             Write-Host "Failed to generate $($result.Name) (exit code $($result.ExitCode))" -ForegroundColor Red
             Write-Host $result.Output
@@ -302,7 +318,7 @@ function Invoke-ParallelGeneration {
 
     if ($failed.Count -gt 0) {
         $global:LASTEXITCODE = 1
-        throw "Generation failed for: $(($failed | ForEach-Object Name) -join ', ')"
+        throw "Generation failed for: $(($failed | ForEach-Object { $_.Name }) -join ', ')"
     }
 
     $global:LASTEXITCODE = 0
