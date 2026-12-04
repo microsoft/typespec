@@ -31,7 +31,7 @@ internal sealed class SyntaxNodeBuckets
     internal List<MemberAccessExpressionSyntax>? StaticMemberCandidates { get; private set; }
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
-    internal List<QualifiedCrefSyntax>? QualifiedCrefs { get; private set; }
+    internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -46,7 +46,7 @@ internal sealed class SyntaxNodeBuckets
                     !cref.ContainsAnnotations &&
                     !HasCrefAncestor(cref))
                 {
-                    (buckets.QualifiedCrefs ??= []).Add(cref);
+                    (buckets.QualifiedCrefCandidates ??= []).Add(cref);
                 }
                 continue;
             }

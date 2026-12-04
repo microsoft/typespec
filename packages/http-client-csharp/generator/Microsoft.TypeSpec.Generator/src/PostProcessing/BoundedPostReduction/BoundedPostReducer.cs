@@ -84,9 +84,9 @@ internal static class BoundedPostReducer
         {
             GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);
         }
-        if (buckets.QualifiedCrefs is not null)
+        if (buckets.QualifiedCrefCandidates is not null)
         {
-            XmlCrefTypeReductionRule.CollectEdits(buckets.QualifiedCrefs, root, model, imports, edits);
+            XmlCrefTypeReductionRule.CollectEdits(buckets.QualifiedCrefCandidates, root, model, imports, edits);
         }
 
         // Every decision uses the original snapshot; install the batch only once.

@@ -18,13 +18,13 @@ namespace Microsoft.TypeSpec.Generator;
 internal static class XmlCrefTypeReductionRule
 {
     internal static void CollectEdits(
-        List<QualifiedCrefSyntax> crefs,
+        List<QualifiedCrefSyntax> candidates,
         SyntaxNode root,
         SemanticModel model,
         ExistingNamespaceImportSafety imports,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var cref in crefs)
+        foreach (var cref in candidates)
         {
             var crefInfo = model.GetSymbolInfo(cref);
             if (crefInfo.CandidateReason != CandidateReason.None || crefInfo.Symbol is not { } origCrefSymbol)
