@@ -19,13 +19,15 @@ stages:
         - name: typespec-http-client-java
           file: typespec-http-client-java-*.tgz
           type: npm
-      UnitTestArgs: -UnitTests
+      RunTestsInBuild: true
+      UnitTestArgs: -UnitTests -UseExistingBuild
       AdditionalInitializeSteps:
         - pwsh: |
             $repo = "$(Pipeline.Workspace)/.m2/repository"
+            $mavenOptions = "$env:MAVEN_OPTS -Dmaven.repo.local=$repo -Dorg.slf4j.simpleLogger.defaultLogLevel=warn".Trim()
             Write-Host "##vso[task.setvariable variable=MAVEN_CACHE_FOLDER]$repo"
-            Write-Host "##vso[task.setvariable variable=MAVEN_OPTS]-Dmaven.repo.local=$repo"
-          displayName: "Set Maven local repository"
+            Write-Host "##vso[task.setvariable variable=MAVEN_OPTS]$mavenOptions"
+          displayName: "Configure Maven cache and logging"
         - task: Cache@2
           displayName: "Cache Maven dependencies"
           inputs:

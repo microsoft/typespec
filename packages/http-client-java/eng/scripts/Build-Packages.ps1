@@ -58,7 +58,6 @@ try {
     $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
   
     Invoke-LoggedCommand "java -version"
-    Invoke-LoggedCommand "mvn -version"
 
     # check code format, before package
     Invoke-LoggedCommand "mvn spotless:check --no-transfer-progress -T 1C --activate-profiles test"
@@ -75,7 +74,7 @@ Push-Location "$packageRoot"
 try {
     Write-Host "Working in $PWD"
 
-    Invoke-LoggedCommand "npm run build" -GroupOutput
+    Invoke-LoggedCommand "npm run build:emitter" -GroupOutput
 
     #pack the emitter
     $file = Invoke-LoggedCommand "npm pack -q"

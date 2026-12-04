@@ -33,6 +33,7 @@
               <goal>copy-resources</goal>
             </goals>
             <configuration>
+              <skip>${maven.test.skip}</skip>
               <outputDirectory>target/test-classes</outputDirectory>
               <resources>
                 <resource>

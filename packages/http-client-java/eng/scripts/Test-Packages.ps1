@@ -3,6 +3,7 @@
 param(
     [switch] $UnitTests,
     [switch] $GenerationChecks,
+    [switch] $UseExistingBuild,
     [string] $Filter = "."
 )
 
@@ -15,7 +16,6 @@ Set-ConsoleEncoding
 
 Write-Host "PATH: $env:PATH"
 Invoke-LoggedCommand "java -version"
-Invoke-LoggedCommand "mvn -version"
 
 Push-Location $packageRoot
 try {
@@ -35,24 +35,22 @@ try {
         
         # Run Spector tests (unit tests included in java/typescript package build)
         try {
-            $generatorTestDir = Join-Path $packageRoot 'generator/http-client-generator-test'
-            Push-Location $generatorTestDir
-            try {
-                & ./Setup.ps1
-                & ./Spector-Tests.ps1
-            }
-            finally {
-                Pop-Location
-            }
-
-            $generatorTestDir = Join-Path $packageRoot 'generator/http-client-generator-clientcore-test'
-            Push-Location $generatorTestDir
-            try {
-                & ./Setup.ps1
-                & ./Spector-Tests.ps1
-            }
-            finally {
-                Pop-Location
+            foreach ($testProject in @('http-client-generator-test', 'http-client-generator-clientcore-test')) {
+                $generatorTestDir = Join-Path $packageRoot "generator/$testProject"
+                Push-Location $generatorTestDir
+                try {
+                    if ($UseExistingBuild) {
+                        Invoke-LoggedCommand "npm run clean"
+                        Invoke-LoggedCommand "npm install --registry=https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-js/npm/registry/"
+                    }
+                    else {
+                        & ./Setup.ps1
+                    }
+                    & ./Spector-Tests.ps1
+                }
+                finally {
+                    Pop-Location
+                }
             }
 
             Write-Host "Spector tests passed"

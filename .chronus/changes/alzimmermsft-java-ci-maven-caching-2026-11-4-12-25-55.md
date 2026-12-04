@@ -4,4 +4,4 @@ packages:
   - "@typespec/http-client-java"
 ---
 
-Centralize Java generator Maven dependency versions and target Java 17
+Combine Java CI builds and tests, streamline regeneration builds, centralize Maven dependency versions, and target Java 17.

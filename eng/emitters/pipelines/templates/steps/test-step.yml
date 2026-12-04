@@ -1,6 +1,11 @@
 # cspell:ignore azuresdkcadlranch
 
 parameters:
+  # Build jobs already have a checkout, dependencies, and a built package.
+  - name: Initialize
+    type: boolean
+    default: true
+
   # Custom steps to run in the Build and Test stages after the repositories are cloned.
   - name: AdditionalInitializeSteps
     type: stepList
@@ -49,45 +54,46 @@ parameters:
     default: false
 
 steps:
-  - checkout: self
+  - ${{ if parameters.Initialize }}:
+      - checkout: self
 
-  - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
+      - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
 
-  - ${{ if eq(parameters.LanguageShortName, 'csharp') }}:
-      - task: NuGetAuthenticate@1
+      - ${{ if eq(parameters.LanguageShortName, 'csharp') }}:
+          - task: NuGetAuthenticate@1
 
-  - ${{ if eq(parameters.LanguageShortName, 'python') }}:
-      - template: /eng/common/pipelines/templates/steps/pypi-auth-dev-feed.yml
+      - ${{ if eq(parameters.LanguageShortName, 'python') }}:
+          - template: /eng/common/pipelines/templates/steps/pypi-auth-dev-feed.yml
 
-  - ${{ if eq(parameters.LanguageShortName, 'java') }}:
-      - template: /eng/common/pipelines/templates/steps/maven-authenticate.yml
+      - ${{ if eq(parameters.LanguageShortName, 'java') }}:
+          - template: /eng/common/pipelines/templates/steps/maven-authenticate.yml
 
-  - download: current
-    artifact: ${{ parameters.BuildArtifactName }}
-    displayName: Download build artifacts
+      - download: current
+        artifact: ${{ parameters.BuildArtifactName }}
+        displayName: Download build artifacts
 
-  - task: UseNode@1
-    displayName: Install Node.js
-    retryCountOnTaskFailure: 3
-    inputs:
-      version: ${{ parameters.NodeVersion }}
-      checkLatest: true
-
-  - ${{ if eq(parameters.LanguageShortName, 'python') }}:
-      - task: UsePythonVersion@0
-        displayName: "Use Python ${{ parameters.PythonVersion }}"
+      - task: UseNode@1
+        displayName: Install Node.js
+        retryCountOnTaskFailure: 3
         inputs:
-          versionSpec: ${{ parameters.PythonVersion }}
+          version: ${{ parameters.NodeVersion }}
+          checkLatest: true
 
-  - ${{ parameters.AdditionalInitializeSteps }}
+      - ${{ if eq(parameters.LanguageShortName, 'python') }}:
+          - task: UsePythonVersion@0
+            displayName: "Use Python ${{ parameters.PythonVersion }}"
+            inputs:
+              versionSpec: ${{ parameters.PythonVersion }}
 
-  - task: PowerShell@2
-    displayName: "Run initialize script"
-    inputs:
-      pwsh: true
-      filePath: $(selfRepositoryPath)${{ parameters.PackagePath }}/eng/scripts/Initialize-Repository.ps1
-      arguments: -BuildArtifactsPath '$(buildArtifactsPath)' -UseTypeSpecNext:$${{ parameters.UseTypeSpecNext }}
-      workingDirectory: $(selfRepositoryPath)
+      - ${{ parameters.AdditionalInitializeSteps }}
+
+      - task: PowerShell@2
+        displayName: "Run initialize script"
+        inputs:
+          pwsh: true
+          filePath: $(selfRepositoryPath)${{ parameters.PackagePath }}/eng/scripts/Initialize-Repository.ps1
+          arguments: -BuildArtifactsPath '$(buildArtifactsPath)' -UseTypeSpecNext:$${{ parameters.UseTypeSpecNext }}
+          workingDirectory: $(selfRepositoryPath)
 
   - task: PowerShell@2
     displayName: "Run test script"
