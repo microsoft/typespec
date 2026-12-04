@@ -4,6 +4,7 @@
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.PostProcessing.BoundedPostReduction;
@@ -13,30 +14,8 @@ public class DeclarationTypeReductionTests
     [Test]
     public void FieldAndPropertyDeclarationsReduceScalarArrayNullableAndGenericOuterNames()
     {
-        const string source = """
-            #nullable disable
-            namespace Example
-            {
-                public class D {}
-                public struct S {}
-                public class Box<T> {}
-                public class C
-                {
-                    public global::Example.D Field;
-                    public global::Example.D[] ArrayField;
-                    public global::Example.S? NullableValueField;
-                    public global::Example.Box<string> GenericField;
-                    public global::Example.D Prop { get; set; }
-                    public global::Example.D[,] MatrixProp { get; set; }
-                    public global::Example.Box<int> GenericProp { get; set; }
-                }
-            }
-            """;
-
-        var expected = source
-            .Replace("global::Example.D", "D")
-            .Replace("global::Example.S", "S")
-            .Replace("global::Example.Box", "Box");
+        var source = Helpers.GetExpectedFromFile("input");
+        var expected = Helpers.GetExpectedFromFile("expected");
 
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }

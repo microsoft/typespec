@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
+using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.PostProcessing.BoundedPostReduction;
@@ -14,22 +15,8 @@ public class ExpressionReductionTests
     [Test]
     public void ObjectCreationReducesScalarAndConstructedGenericInHybridMode()
     {
-        const string source = """
-            using System.Collections.Generic;
-            namespace Example
-            {
-                public class D {}
-                public class C
-                {
-                    public object M1() => new global::Example.D();
-                    public object M2() => new global::System.Collections.Generic.List<int>();
-                }
-            }
-            """;
-
-        var expected = source
-            .Replace("global::Example.D", "D")
-            .Replace("global::System.Collections.Generic.List", "List");
+        var source = Helpers.GetExpectedFromFile("input");
+        var expected = Helpers.GetExpectedFromFile("expected");
 
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
@@ -37,29 +24,8 @@ public class ExpressionReductionTests
     [Test]
     public void StaticMemberReceiverReducesMethodGenericMethodPropertyFieldAndEnum()
     {
-        const string source = """
-            using System;
-            using System.Text.Json;
-            namespace Example
-            {
-                public enum Kind { Alpha }
-                public class Clock { public static int Tick = 1; public static int Now() => Tick; }
-                public class C
-                {
-                    public int M1() => global::Example.Clock.Now();
-                    public int M2() => global::Example.Clock.Tick;
-                    public Kind M3() => global::Example.Kind.Alpha;
-                    public T[] M4<T>() => global::System.Array.Empty<T>();
-                    public JsonDocument M5(string s) => global::System.Text.Json.JsonDocument.Parse(s);
-                }
-            }
-            """;
-
-        var expected = source
-            .Replace("global::Example.Clock", "Clock")
-            .Replace("global::Example.Kind", "Kind")
-            .Replace("global::System.Array", "Array")
-            .Replace("global::System.Text.Json.JsonDocument", "JsonDocument");
+        var source = Helpers.GetExpectedFromFile("input");
+        var expected = Helpers.GetExpectedFromFile("expected");
 
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
@@ -77,32 +43,8 @@ public class ExpressionReductionTests
     [Test]
     public void ExtensionReceiverSourceObservationRetainsObservedCallsAndReducesNonObservingControl()
     {
-        const string source = """
-            using System.Runtime.CompilerServices;
-            namespace Example
-            {
-                public class Clock
-                {
-                    public static string Text() => "ok";
-                    public static string? MaybeText() => "ok";
-                }
-                public static class Ext
-                {
-                    public static string Observe(this string receiver, [CallerArgumentExpression("receiver")] string expr = null!) => expr;
-                    public static string Pass(this string receiver) => receiver;
-                }
-                public class C
-                {
-                    public string DirectObserved() => global::Example.Clock.Text().Observe();
-                    public string? ConditionalObserved() => global::Example.Clock.MaybeText()?.Observe();
-                    public string NonObserving() => global::Example.Clock.Text().Pass();
-                }
-            }
-            """;
-
-        var expected = source.Replace(
-            "public string NonObserving() => global::Example.Clock.Text().Pass();",
-            "public string NonObserving() => Clock.Text().Pass();");
+        var source = Helpers.GetExpectedFromFile("input");
+        var expected = Helpers.GetExpectedFromFile("expected");
 
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected, nullableContext: NullableContextOptions.Enable);
 
