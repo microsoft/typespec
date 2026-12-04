@@ -101,6 +101,7 @@ public final class RetrievalStreamEventSerializer {
      * @return The typed stream event.
      */
     public static RetrievalStreamEvent deserialize(String eventName, String data) {
+        eventName = eventName == null || eventName.isEmpty() ? "message" : eventName;
         SseEventConstructorAccessor accessor = getConstructorAccessor();
         switch (eventName) {
             case "retrieval.started":

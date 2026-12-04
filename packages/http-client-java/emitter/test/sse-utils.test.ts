@@ -242,4 +242,34 @@ describe("SSE schema construction", () => {
       "SSE union '123StreamEvents' event wrapper name '123StreamEvent' for wire event '123' conflicts with the stream base schema.",
     );
   });
+
+  it("attaches optional terminalSentinel on baseSchema without creating a wrapper schema", () => {
+    const schemas = createSseSchemas({
+      streamName: "ResponseEvents",
+      sourceNamespace: "Streaming.Sse",
+      javaNamespace: "streaming.sse",
+      events: [
+        {
+          name: "responseCreated",
+          payload: createStringSchema("string", ""),
+          terminal: false,
+        },
+      ],
+      terminalSentinel: {
+        eventName: "message",
+        literalValue: "[DONE]",
+        contentType: "text/plain",
+      },
+    });
+
+    expect(schemas.baseSchema.sseMetadata).toEqual({
+      streamName: "ResponseEvents",
+      terminalSentinel: {
+        eventName: "message",
+        literalValue: "[DONE]",
+        contentType: "text/plain",
+      },
+    });
+    expect([...schemas.eventSchemas.keys()]).toEqual(["responseCreated"]);
+  });
 });

@@ -10,6 +10,7 @@ import com.microsoft.typespec.http.client.generator.core.extension.model.codemod
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseEventMetadata;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseMetadata;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseSchemaMetadata;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseTerminalSentinelMetadata;
 import com.microsoft.typespec.http.client.generator.core.extension.plugin.JavaSettings;
 import com.microsoft.typespec.http.client.generator.core.extension.plugin.JavaSettings.SyncMethodsGeneration;
 import com.microsoft.typespec.http.client.generator.core.mapper.Mappers;
@@ -39,6 +40,7 @@ import java.util.stream.Collectors;
  */
 public final class SseUtil {
     public static final String SERVER_SENT_EVENT_STREAM_HELPER = "ServerSentEventStreamHelper";
+    public static final String SERVER_SENT_EVENT_STREAM_RECONNECT_HELPER = "ServerSentEventStreamReconnectHelper";
     private static final String STREAM_EVENT_SUFFIX = "StreamEvent";
 
     private SseUtil() {
@@ -109,8 +111,18 @@ public final class SseUtil {
             || base == null
             || !Objects.equals(base.getStreamName(), metadata.getStreamName())
             || base.getEventName() != null
-            || base.isTerminal()) {
+            || base.isTerminal()
+            || !Objects.equals(base.getTerminalSentinel(), metadata.getTerminalSentinel())) {
             throw invalidSseMetadata(operation, "the base schema rendering metadata does not match the stream");
+        }
+        SseTerminalSentinelMetadata sentinel = metadata.getTerminalSentinel();
+        if (sentinel != null) {
+            if (sentinel.getEventName() == null
+                || sentinel.getEventName().isEmpty()
+                || sentinel.getLiteralValue() == null
+                || !isSupportedSentinelContentType(sentinel.getContentType())) {
+                throw invalidSseMetadata(operation, "the terminal sentinel metadata is invalid");
+            }
         }
         if (metadata.getEvents() == null || metadata.getEvents().isEmpty()) {
             throw invalidSseMetadata(operation, "the event list is null or empty");
@@ -126,7 +138,8 @@ public final class SseUtil {
             if (rendering == null
                 || !Objects.equals(rendering.getStreamName(), metadata.getStreamName())
                 || !Objects.equals(rendering.getEventName(), event.getName())
-                || rendering.isTerminal() != event.isTerminal()) {
+                || rendering.isTerminal() != event.isTerminal()
+                || rendering.getTerminalSentinel() != null) {
                 throw invalidSseMetadata(operation,
                     "event '" + event.getName() + "' schema rendering metadata does not match the event");
             }
@@ -175,7 +188,12 @@ public final class SseUtil {
             simpleNames.add(model.getName());
             sourcePaths.add(sourcePath(model.getPackage(), model.getName()));
         }
-        for (String runtimeName : List.of(SERVER_SENT_EVENT_STREAM_HELPER, "ServerSentEventStreamResponse")) {
+        List<String> runtimeNames
+            = new ArrayList<>(List.of(SERVER_SENT_EVENT_STREAM_HELPER, "ServerSentEventStreamResponse"));
+        if (JavaSettings.getInstance().isSseReconnectEnabled()) {
+            runtimeNames.add(SERVER_SENT_EVENT_STREAM_RECONNECT_HELPER);
+        }
+        for (String runtimeName : runtimeNames) {
             String path = sourcePath(getRuntimePackage(), runtimeName);
             if (!sourcePaths.add(path)) {
                 throw new IllegalStateException(
@@ -237,6 +255,20 @@ public final class SseUtil {
 
     public static ClassType getRuntimeType() {
         return new ClassType.Builder().packageName(getRuntimePackage()).name(SERVER_SENT_EVENT_STREAM_HELPER).build();
+    }
+
+    public static ClassType getReconnectRuntimeType() {
+        return new ClassType.Builder().packageName(getRuntimePackage())
+            .name(SERVER_SENT_EVENT_STREAM_RECONNECT_HELPER)
+            .build();
+    }
+
+    private static boolean isSupportedSentinelContentType(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        String normalized = contentType.trim().toLowerCase(Locale.ROOT);
+        return "text/plain".equals(normalized) || normalized.matches("^application/(?:[\\w.+-]+\\+)?json$");
     }
 
     public static String getClientTerminalPredicate(ClientMethod method) {

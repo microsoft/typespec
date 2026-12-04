@@ -14,6 +14,7 @@ public class SseMetadata {
     private String streamName;
     private ObjectSchema baseSchema;
     private List<SseEventMetadata> events = new ArrayList<>();
+    private SseTerminalSentinelMetadata terminalSentinel;
 
     public String getSseStreamId() {
         return sseStreamId;
@@ -45,5 +46,13 @@ public class SseMetadata {
 
     public void setEvents(List<SseEventMetadata> events) {
         this.events = events;
+    }
+
+    public SseTerminalSentinelMetadata getTerminalSentinel() {
+        return terminalSentinel;
+    }
+
+    public void setTerminalSentinel(SseTerminalSentinelMetadata terminalSentinel) {
+        this.terminalSentinel = terminalSentinel;
     }
 }

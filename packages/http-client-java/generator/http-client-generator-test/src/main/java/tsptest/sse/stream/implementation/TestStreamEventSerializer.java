@@ -158,6 +158,7 @@ public final class TestStreamEventSerializer {
      * @return The typed stream event.
      */
     public static TestStreamEvent deserialize(String eventName, String data) {
+        eventName = eventName == null || eventName.isEmpty() ? "message" : eventName;
         SseEventConstructorAccessor accessor = getConstructorAccessor();
         switch (eventName) {
             case "started":

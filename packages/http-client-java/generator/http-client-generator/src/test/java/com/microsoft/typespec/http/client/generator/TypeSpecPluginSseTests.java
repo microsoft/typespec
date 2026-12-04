@@ -106,11 +106,42 @@ public class TypeSpecPluginSseTests extends JavaSettingsTestBase {
             generatedPaths.get("src/main/java/com/azure/mock/implementation/ServerSentEventStreamHelper.java"));
         Assertions.assertEquals(1L,
             generatedPaths.get("src/main/java/com/azure/mock/implementation/ServerSentEventStreamResponse.java"));
+        Assertions.assertNull(generatedPaths
+            .get("src/main/java/com/azure/mock/implementation/ServerSentEventStreamReconnectHelper.java"));
         Assertions
             .assertTrue(generatedPaths.keySet().stream().noneMatch(path -> path.contains("/models/implementation/")));
         Assertions.assertFalse(moduleSource.contains("exports com.azure.mock.implementation;"));
         Assertions.assertFalse(moduleSource.contains("exports com.azure.events.implementation;"));
         Assertions.assertFalse(moduleSource.contains("exports com.azure.shared.implementation;"));
+    }
+
+    @Test
+    public void emitsReconnectHelperOnlyWhenEnabled() {
+        TypeSpecPlugin plugin = new TypeSpecPlugin(new EmitterOptions().setNamespace("com.azure.mock"), false);
+        Map<String, String> settings = new LinkedHashMap<>(sseSettings("all", false, true));
+        settings.put("enable-sse-reconnect", "true");
+        configureJavaSettings(settings);
+        CodeModel model = codeModel(
+            List.of(group("", operation("read", metadata("events", "Events", "com.azure.mock"), false, true))));
+        Client client = plugin.processClient(model);
+        JavaPackage javaPackage = new JavaPackage(plugin);
+        plugin.writeHelperClasses(client, model, javaPackage, JavaSettings.getInstance());
+        Set<String> paths
+            = javaPackage.getJavaFiles().stream().map(file -> file.getFilePath()).collect(Collectors.toSet());
+        Assertions.assertTrue(
+            paths.contains("src/main/java/com/azure/mock/implementation/ServerSentEventStreamHelper.java"),
+            paths.toString());
+        Assertions.assertTrue(
+            paths.contains("src/main/java/com/azure/mock/implementation/ServerSentEventStreamResponse.java"),
+            paths.toString());
+        Assertions.assertTrue(
+            paths.contains("src/main/java/com/azure/mock/implementation/ServerSentEventStreamReconnectHelper.java"),
+            paths.toString());
+        Assertions.assertTrue(client.getServiceClient()
+            .getProxy()
+            .getMethods()
+            .stream()
+            .allMatch(method -> method.getResponseExpectedStatusCodes().contains(204)));
     }
 
     @Test
