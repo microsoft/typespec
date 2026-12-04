@@ -18,12 +18,12 @@ public class LocalAndInheritanceReductionTests
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected, nullableContext: NullableContextOptions.Enable);
     }
 
-    [TestCase("namespace Example { public class D : System.IDisposable { public void Dispose() {} } public class C { public void M() { using global::Example.D d = new D(); } } }")]
-    [TestCase("namespace Example { public class D {} public class C { public System.Func<object> M() => () => { global::Example.D d = null; return d; }; } }")]
-    [TestCase("namespace Example { public class D {} public class C { public object M() { object Local() { global::Example.D d = null; return d; } return Local(); } } }")]
-    public void UsingLocalsLambdasAndLocalFunctionsAreRetained(string source)
+    [TestCase("namespace Example { public class D : System.IDisposable { public void Dispose() {} } public class C { public void M() { using global::Example.D d = new D(); } } }", "namespace Example { public class D : System.IDisposable { public void Dispose() {} } public class C { public void M() { using D d = new D(); } } }")]
+    [TestCase("namespace Example { public class D {} public class C { public System.Func<object> M() => () => { global::Example.D d = null; return d; }; } }", "namespace Example { public class D {} public class C { public System.Func<object> M() => () => { D d = null; return d; }; } }")]
+    [TestCase("namespace Example { public class D {} public class C { public object M() { object Local() { global::Example.D d = null; return d; } return Local(); } } }", "namespace Example { public class D {} public class C { public object M() { object Local() { D d = null; return d; } return Local(); } } }")]
+    public void UsingLocalsLambdasAndLocalFunctionsAreReduced(string source, string expected)
     {
-        BoundedPostReductionTestHelpers.AssertRewrite(source, source);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
 
     [Test]

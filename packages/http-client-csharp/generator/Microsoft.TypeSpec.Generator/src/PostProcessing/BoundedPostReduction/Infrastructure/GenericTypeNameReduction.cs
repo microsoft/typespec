@@ -21,7 +21,7 @@ internal sealed class GenericTypeNameReduction
         _imports = imports;
     }
 
-    internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace)
+    internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace, bool allowAnnotatedRefContract = false)
     {
         var terminal = original switch
         {
@@ -37,7 +37,7 @@ internal sealed class GenericTypeNameReduction
             _model.GetTypeInfo(original).Type is not INamedTypeSymbol target || target.Arity == 0 ||
             target.IsUnboundGenericType || target.ContainingType != null || !ValidType(target) ||
             HasErrorConstraint(target) && HasDeclarationErrors(original) ||
-            !DeclaredContractsMatch(original, target, declaredTypes))
+            !DeclaredContractsMatch(original, target, declaredTypes, allowAnnotatedRefContract))
         {
             return null;
         }
@@ -56,7 +56,10 @@ internal sealed class GenericTypeNameReduction
         var candidate = terminal.WithTriviaFrom(original);
         var originalBinding = _model.GetSpeculativeTypeInfo(original.SpanStart, SyntaxFactory.ParseTypeName(original.ToString()), SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
         var candidateBinding = _model.GetSpeculativeTypeInfo(original.SpanStart, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
-        return SymbolEqualityComparer.IncludeNullability.Equals(target, originalBinding) &&
+        var expectedTarget = allowAnnotatedRefContract && originalBinding is not null
+            ? target.WithNullableAnnotation(originalBinding.NullableAnnotation)
+            : target;
+        return SymbolEqualityComparer.IncludeNullability.Equals(expectedTarget, originalBinding) &&
             SymbolEqualityComparer.IncludeNullability.Equals(originalBinding, candidateBinding) ? candidate : null;
     }
 
@@ -80,8 +83,27 @@ internal sealed class GenericTypeNameReduction
                 case MethodDeclarationSyntax method when method.ReturnType.Span.Contains(original.Span):
                     span = TextSpan.FromBounds(method.ReturnType.SpanStart, method.Identifier.Span.End);
                     goto Check;
-                case LocalDeclarationStatementSyntax local:
-                    span = local.Span;
+                case LocalDeclarationStatementSyntax local when local.Declaration.Type.Span.Contains(original.Span):
+                    span = local.Declaration.Variables.Count > 0
+                        ? TextSpan.FromBounds(local.Declaration.Type.SpanStart, local.Declaration.Variables[0].Identifier.Span.End)
+                        : local.Declaration.Type.Span;
+                    goto Check;
+                case UsingStatementSyntax usingStmt when usingStmt.Declaration is not null && usingStmt.Declaration.Type.Span.Contains(original.Span):
+                    span = usingStmt.Declaration.Variables.Count > 0
+                        ? TextSpan.FromBounds(usingStmt.Declaration.Type.SpanStart, usingStmt.Declaration.Variables[0].Identifier.Span.End)
+                        : usingStmt.Declaration.Type.Span;
+                    goto Check;
+                case CatchDeclarationSyntax catchDecl:
+                    span = catchDecl.Span;
+                    goto Check;
+                case ForEachStatementSyntax forEachStmt:
+                    span = TextSpan.FromBounds(forEachStmt.ForEachKeyword.SpanStart, forEachStmt.CloseParenToken.Span.End);
+                    goto Check;
+                case DeclarationExpressionSyntax declExpr:
+                    span = declExpr.Span;
+                    goto Check;
+                case LocalFunctionStatementSyntax localFunc when localFunc.ReturnType.Span.Contains(original.Span):
+                    span = TextSpan.FromBounds(localFunc.ReturnType.SpanStart, localFunc.Identifier.Span.End);
                     goto Check;
                 case ObjectCreationExpressionSyntax creation:
                     span = creation.Span;
@@ -92,11 +114,13 @@ internal sealed class GenericTypeNameReduction
         return _model.GetDiagnostics(span).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
 
-    private bool DeclaredContractsMatch(TypeSyntax original, INamedTypeSymbol target, ITypeSymbol[] declaredTypes)
+    private bool DeclaredContractsMatch(TypeSyntax original, INamedTypeSymbol target, ITypeSymbol[] declaredTypes, bool allowAnnotatedRefContract)
     {
         var annotationsEnabled = (_model.GetNullableContext(original.SpanStart) & NullableContext.AnnotationsEnabled) != 0;
         var expected = target.IsValueType || annotationsEnabled ? NullableAnnotation.NotAnnotated : NullableAnnotation.None;
-        return declaredTypes.All(type => type.NullableAnnotation == expected &&
+        return declaredTypes.All(type =>
+            (type.NullableAnnotation == expected ||
+             (allowAnnotatedRefContract && annotationsEnabled && !target.IsValueType && type.NullableAnnotation == NullableAnnotation.Annotated)) &&
             SymbolEqualityComparer.IncludeNullability.Equals(type.WithNullableAnnotation(target.NullableAnnotation), target));
     }
 

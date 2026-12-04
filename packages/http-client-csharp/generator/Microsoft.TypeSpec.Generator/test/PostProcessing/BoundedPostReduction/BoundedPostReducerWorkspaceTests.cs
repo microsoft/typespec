@@ -308,6 +308,13 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("using System; using System.Collections.Generic; namespace Example { public class D : IDisposable { public void Dispose() {} } public class C { public void M(List<D> items, Dictionary<string, D> map) { global::System.Collections.Generic.List<global::Example.D> copy = new(); using global::Example.D u1 = new(); using (global::Example.D u2 = new()) {} try { foreach (global::Example.D item in items) { map.TryGetValue(\"k\", out global::Example.D v); } } catch (global::System.InvalidOperationException e) { _ = e; } global::Example.D Helper(global::Example.D x) => x; Func<D, D> fn = (global::Example.D x) => Helper(x); } } }")]
+    [TestCase("using System.Runtime.CompilerServices; namespace Example { public class D {} public class C { public string M() => Cap(out global::Example.D d); static string Cap(out D x, [CallerArgumentExpression(\"x\")] string e = \"\") { x = null; return e; } } }")]
+    public async Task StatementAndLocalDeclarationsMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();

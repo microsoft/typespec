@@ -32,6 +32,12 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<UsingStatementSyntax>? UsingStatements { get; private set; }
+    internal List<CatchDeclarationSyntax>? CatchDeclarations { get; private set; }
+    internal List<ForEachStatementSyntax>? ForEachStatements { get; private set; }
+    internal List<DeclarationExpressionSyntax>? DeclarationExpressions { get; private set; }
+    internal List<LocalFunctionStatementSyntax>? LocalFunctions { get; private set; }
+    internal List<ParenthesizedLambdaExpressionSyntax>? ParenthesizedLambdas { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -109,6 +115,24 @@ internal sealed class SyntaxNodeBuckets
                 case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     (buckets.TypeArgumentLists ??= []).Add(argList);
                     break;
+                case UsingStatementSyntax usingStmt when usingStmt.Declaration is not null:
+                    (buckets.UsingStatements ??= []).Add(usingStmt);
+                    break;
+                case CatchDeclarationSyntax catchDecl when HasGlobalRoot(catchDecl.Type):
+                    (buckets.CatchDeclarations ??= []).Add(catchDecl);
+                    break;
+                case ForEachStatementSyntax forEachStmt:
+                    (buckets.ForEachStatements ??= []).Add(forEachStmt);
+                    break;
+                case DeclarationExpressionSyntax declExpr:
+                    (buckets.DeclarationExpressions ??= []).Add(declExpr);
+                    break;
+                case LocalFunctionStatementSyntax localFunc:
+                    (buckets.LocalFunctions ??= []).Add(localFunc);
+                    break;
+                case ParenthesizedLambdaExpressionSyntax lambda when HasAnyTypedParameter(lambda.ParameterList):
+                    (buckets.ParenthesizedLambdas ??= []).Add(lambda);
+                    break;
             }
         }
         return buckets;
@@ -145,6 +169,18 @@ internal sealed class SyntaxNodeBuckets
         foreach (var arg in argList.Arguments)
         {
             if (HasGlobalRoot(arg))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasAnyTypedParameter(ParameterListSyntax parameterList)
+    {
+        foreach (var param in parameterList.Parameters)
+        {
+            if (param.Type is not null)
             {
                 return true;
             }

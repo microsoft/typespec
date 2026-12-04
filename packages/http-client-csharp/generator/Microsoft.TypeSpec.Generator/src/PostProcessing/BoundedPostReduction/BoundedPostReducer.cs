@@ -66,7 +66,13 @@ internal static class BoundedPostReducer
         }
         if (buckets.Locals is not null)
         {
-            LocalDeclarationReductionRule.CollectEdits(buckets.Locals, model, names, edits);
+            LocalDeclarationReductionRule.CollectEdits(buckets.Locals, model, names, generics, edits);
+        }
+        if (buckets.UsingStatements is not null || buckets.CatchDeclarations is not null ||
+            buckets.ForEachStatements is not null || buckets.DeclarationExpressions is not null ||
+            buckets.LocalFunctions is not null || buckets.ParenthesizedLambdas is not null)
+        {
+            StatementDeclarationReductionRule.CollectEdits(buckets, model, names, generics, edits);
         }
         if (buckets.Methods is not null)
         {
