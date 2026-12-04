@@ -1231,16 +1231,30 @@ worksFor(supportedVersions, ({ openApiFor, version }) => {
       }
     });
 
-    it("serialize the example with the encoding of the parameter", async () => {
+    it.each(["utcDateTime", "offsetDateTime"])(
+      "serialize the example with the encoding of the parameter (%s header)",
+      async (scalar) => {
+        const res: OpenAPI3Document = await openApiFor(
+          `
+          op read(@example(${scalar}.fromISO("2021-01-01T00:00:00Z")) @header date: ${scalar}): void;
+          `,
+        );
+        const param = res.paths["/"].get?.parameters[0] as OpenAPI3Parameter;
+        expect(param.schema).toEqual(
+          withExamples({ type: "string", format: "http-date" }, ["Fri, 01 Jan 2021 00:00:00 GMT"]),
+        );
+      },
+    );
+
+    it("now() constructor", async () => {
       const res: OpenAPI3Document = await openApiFor(
         `
-        op read(@example(utcDateTime.fromISO("2021-01-01T00:00:00Z")) @header date: utcDateTime): void;
+        op read(@example(utcDateTime.now()) @query date: utcDateTime): void;
         `,
       );
       const param = res.paths["/"].get?.parameters[0] as OpenAPI3Parameter;
-      expect(param.schema).toEqual(
-        withExamples({ type: "string", format: "http-date" }, ["Fri, 01 Jan 2021 00:00:00 GMT"]),
-      );
+      const schema = param.schema as { example?: unknown; examples?: unknown[] };
+      expect(typeof (version === "3.0.0" ? schema.example : schema.examples?.[0])).toBe("string");
     });
 
     it("shared parameter", async () => {
