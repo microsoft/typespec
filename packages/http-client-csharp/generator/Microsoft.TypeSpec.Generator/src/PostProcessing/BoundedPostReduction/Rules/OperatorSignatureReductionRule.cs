@@ -12,52 +12,58 @@ namespace Microsoft.TypeSpec.Generator;
 internal static class OperatorSignatureReductionRule
 {
     internal static void CollectEdits(
-        List<OperatorDeclarationSyntax> operators,
-        List<ConversionOperatorDeclarationSyntax> conversions,
+        List<OperatorDeclarationSyntax>? operators,
+        List<ConversionOperatorDeclarationSyntax>? conversions,
         SemanticModel model,
         QualifiedTypeNameReduction names,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var op in operators)
+        if (operators is not null)
         {
-            if (op.ExplicitInterfaceSpecifier != null)
+            foreach (var op in operators)
             {
-                continue;
-            }
-            var symbol = model.GetDeclaredSymbol(op);
-            if (symbol == null)
-            {
-                continue;
-            }
-            TryReduce(op.ReturnType, symbol.ReturnType, symbol.ContainingNamespace, model, names, edits);
-            var parameters = op.ParameterList.Parameters;
-            for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
-            {
-                if (parameters[i].Type is { } paramType)
+                if (op.ExplicitInterfaceSpecifier != null)
                 {
-                    TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, edits);
+                    continue;
+                }
+                var symbol = model.GetDeclaredSymbol(op);
+                if (symbol == null)
+                {
+                    continue;
+                }
+                TryReduce(op.ReturnType, symbol.ReturnType, symbol.ContainingNamespace, model, names, edits);
+                var parameters = op.ParameterList.Parameters;
+                for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
+                {
+                    if (parameters[i].Type is { } paramType)
+                    {
+                        TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, edits);
+                    }
                 }
             }
         }
 
-        foreach (var conversion in conversions)
+        if (conversions is not null)
         {
-            if (conversion.ExplicitInterfaceSpecifier != null)
+            foreach (var conversion in conversions)
             {
-                continue;
-            }
-            var symbol = model.GetDeclaredSymbol(conversion);
-            if (symbol == null)
-            {
-                continue;
-            }
-            TryReduce(conversion.Type, symbol.ReturnType, symbol.ContainingNamespace, model, names, edits);
-            var parameters = conversion.ParameterList.Parameters;
-            for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
-            {
-                if (parameters[i].Type is { } paramType)
+                if (conversion.ExplicitInterfaceSpecifier != null)
                 {
-                    TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, edits);
+                    continue;
+                }
+                var symbol = model.GetDeclaredSymbol(conversion);
+                if (symbol == null)
+                {
+                    continue;
+                }
+                TryReduce(conversion.Type, symbol.ReturnType, symbol.ContainingNamespace, model, names, edits);
+                var parameters = conversion.ParameterList.Parameters;
+                for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
+                {
+                    if (parameters[i].Type is { } paramType)
+                    {
+                        TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, edits);
+                    }
                 }
             }
         }
