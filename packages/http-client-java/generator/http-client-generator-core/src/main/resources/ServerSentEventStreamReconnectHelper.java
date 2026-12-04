@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
@@ -78,49 +79,38 @@ public final class ServerSentEventStreamReconnectHelper {
             }
             ServerSentEventStreamHelper.SseStreamState state
                 = new ServerSentEventStreamHelper.SseStreamState(defaultRetryDelayMillis);
-            return consumeAttempt(requestSupplier, converter, terminalEvent, terminalFrame, state, true)
-                .doOnCancel(state::markClosed);
-        });
-    }
-
-    private static <T> Flux<T> consumeAttempt(Function<String, Mono<Response<BinaryData>>> requestSupplier,
-        BiFunction<String, String, T> converter, Predicate<T> terminalEvent, BiPredicate<String, String> terminalFrame,
-        ServerSentEventStreamHelper.SseStreamState state, boolean initial) {
-        return Flux.defer(() -> {
-            if (state.isClosed() || state.isTerminalSeen()) {
-                return Flux.empty();
-            }
-            Mono<Response<BinaryData>> requestMono = initial
-                ? requestSupplier.apply(null)
-                : Mono.defer(() -> {
-                    if (state.isClosed() || state.isTerminalSeen()) {
-                        return Mono.empty();
-                    }
-                    long delayMillis = state.getRetryDelayMillis();
-                    Mono<Void> delay
-                        = delayMillis > 0 ? Mono.delay(Duration.ofMillis(delayMillis)).then() : Mono.empty();
-                    return delay.then(Mono.defer(() -> {
+            AtomicBoolean firstAttempt = new AtomicBoolean(true);
+            return Flux.defer(() -> {
+                if (state.isClosed() || state.isTerminalSeen()) {
+                    return Flux.empty();
+                }
+                boolean isInitial = firstAttempt.compareAndSet(true, false);
+                Mono<Response<BinaryData>> requestMono = isInitial
+                    ? requestSupplier.apply(null)
+                    : Mono.defer(() -> {
                         if (state.isClosed() || state.isTerminalSeen()) {
                             return Mono.empty();
                         }
-                        return requestSupplier.apply(state.getLastEventId());
-                    }));
-                });
-            return requestMono.flatMapMany(response -> {
-                ServerSentEventStreamResponse streamResponse = ServerSentEventStreamResponse.fromResponse(response);
-                if (streamResponse.getStatusCode() == 204) {
-                    state.markTerminalSeen();
-                    return Flux.empty();
-                }
-                Flux<T> currentEvents = ServerSentEventStreamHelper.decode(streamResponse.getBody(), converter,
-                    terminalEvent, terminalFrame, state);
-                return currentEvents.concatWith(Flux.defer(() -> {
-                    if (state.isClosed() || state.isTerminalSeen()) {
+                        long delayMillis = state.getRetryDelayMillis();
+                        Mono<Void> delay
+                            = delayMillis > 0 ? Mono.delay(Duration.ofMillis(delayMillis)).then() : Mono.empty();
+                        return delay.then(Mono.defer(() -> {
+                            if (state.isClosed() || state.isTerminalSeen()) {
+                                return Mono.empty();
+                            }
+                            return requestSupplier.apply(state.getLastEventId());
+                        }));
+                    });
+                return requestMono.flatMapMany(response -> {
+                    ServerSentEventStreamResponse streamResponse = ServerSentEventStreamResponse.fromResponse(response);
+                    if (streamResponse.getStatusCode() == 204) {
+                        state.markTerminalSeen();
                         return Flux.empty();
                     }
-                    return consumeAttempt(requestSupplier, converter, terminalEvent, terminalFrame, state, false);
-                }));
-            });
+                    return ServerSentEventStreamHelper.decode(streamResponse.getBody(), converter, terminalEvent,
+                        terminalFrame, state);
+                });
+            }).repeat(() -> !state.isClosed() && !state.isTerminalSeen()).doOnCancel(state::markClosed);
         });
     }
 
@@ -189,6 +179,7 @@ public final class ServerSentEventStreamReconnectHelper {
         private final Predicate<T> terminalEvent;
         private final BiPredicate<String, String> terminalFrame;
         private final ServerSentEventStreamHelper.SseStreamState state;
+        private final Object sleepLock = new Object();
         private final byte[] readBuffer = new byte[8192];
         private final ByteBuffer input = ByteBuffer.wrap(readBuffer);
         private ServerSentEventStreamHelper.ServerSentEventDecoder decoder;
@@ -260,7 +251,7 @@ public final class ServerSentEventStreamReconnectHelper {
                             long delayMillis = state.getRetryDelayMillis();
                             if (delayMillis > 0) {
                                 try {
-                                    Thread.sleep(delayMillis);
+                                    waitForRetryDelay(delayMillis);
                                 } catch (InterruptedException exception) {
                                     Thread.currentThread().interrupt();
                                     throw fail(new RuntimeException(
@@ -355,11 +346,26 @@ public final class ServerSentEventStreamReconnectHelper {
             }
         }
 
+        private void waitForRetryDelay(long delayMillis) throws InterruptedException {
+            long startNanos = System.nanoTime();
+            long remainingMillis = delayMillis;
+            synchronized (sleepLock) {
+                while (!state.isClosed() && remainingMillis > 0L) {
+                    sleepLock.wait(remainingMillis);
+                    long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+                    remainingMillis = delayMillis - elapsedMillis;
+                }
+            }
+        }
+
         @Override
         public synchronized void close() throws IOException {
             reportPendingCloseFailure();
             if (!state.markClosed()) {
                 return;
+            }
+            synchronized (sleepLock) {
+                sleepLock.notifyAll();
             }
             next = null;
             closeCurrentStream();

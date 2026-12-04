@@ -3,21 +3,33 @@
 
 package streaming.ssereconnect.implementation;
 
+import com.azure.core.http.HttpClient;
 import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.HttpHeaders;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.SimpleResponse;
+import com.azure.core.test.http.MockHttpResponse;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.CloseableIterableStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import streaming.ssereconnect.ProtocolAsyncClient;
+import streaming.ssereconnect.ProtocolClient;
+import streaming.ssereconnect.SseClientBuilder;
+import streaming.ssereconnect.models.MessageProtocolEvent;
+import streaming.ssereconnect.models.ProtocolEvent;
 
 public class ServerSentEventStreamReconnectTests {
 
@@ -181,5 +193,109 @@ public class ServerSentEventStreamReconnectTests {
         }, (event, data) -> data, v -> false, null, 0L).collectList().block();
         Assertions.assertEquals(List.of(), asyncEvents);
         Assertions.assertEquals(1, asyncCalls.get());
+    }
+
+    @Test
+    public void asyncReconnectHandlesManyShortEofsWithoutStackOverflow() {
+        final int totalAttempts = 1000;
+        AtomicInteger attempts = new AtomicInteger();
+        List<String> events = ServerSentEventStreamReconnectHelper.toFlux(id -> {
+            int attempt = attempts.getAndIncrement();
+            if (attempt < totalAttempts) {
+                return Mono.just(sseResponse(200, "id: " + attempt + "\nretry: 0\ndata: msg-" + attempt + "\n\n"));
+            }
+            return Mono.just(sseResponse(204, null));
+        }, (event, data) -> data, v -> false, null, 0L).collectList().block();
+
+        Assertions.assertNotNull(events);
+        Assertions.assertEquals(totalAttempts, events.size());
+        Assertions.assertEquals("msg-0", events.get(0));
+        Assertions.assertEquals("msg-" + (totalAttempts - 1), events.get(totalAttempts - 1));
+        Assertions.assertEquals(totalAttempts + 1, attempts.get());
+    }
+
+    @Test
+    public void syncCloseInterruptsRetryDelayPromptlyWithoutReconnecting() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        CountDownLatch enteredHasNext = new CountDownLatch(1);
+        CountDownLatch finishedHasNext = new CountDownLatch(1);
+        AtomicBoolean secondHasNextResult = new AtomicBoolean(true);
+        AtomicReference<Throwable> workerFailure = new AtomicReference<>();
+
+        CloseableIterableStream<String> stream = ServerSentEventStreamReconnectHelper.toIterableStream(id -> {
+            calls.incrementAndGet();
+            return sseResponse(200, "retry: 30000\ndata: first\n\n");
+        }, (event, data) -> data, v -> false, null, 30000L);
+
+        Iterator<String> iterator = stream.iterator();
+        Assertions.assertTrue(iterator.hasNext());
+        Assertions.assertEquals("first", iterator.next());
+
+        Thread worker = new Thread(() -> {
+            enteredHasNext.countDown();
+            try {
+                secondHasNextResult.set(iterator.hasNext());
+            } catch (Throwable throwable) {
+                workerFailure.set(throwable);
+            } finally {
+                finishedHasNext.countDown();
+            }
+        });
+        worker.start();
+
+        Assertions.assertTrue(enteredHasNext.await(5, TimeUnit.SECONDS));
+        Thread.sleep(100);
+        stream.close();
+
+        Assertions.assertTrue(finishedHasNext.await(5, TimeUnit.SECONDS),
+            "Closing the stream should promptly release hasNext() waiting on retry delay.");
+        Assertions.assertNull(workerFailure.get());
+        Assertions.assertFalse(secondHasNextResult.get());
+        Assertions.assertEquals(1, calls.get());
+    }
+
+    @Test
+    public void generatedReconnectClientStopsCleanlyOnHttp204() throws IOException {
+        AtomicInteger syncCalls = new AtomicInteger();
+        HttpClient syncMockHttp = request -> {
+            int attempt = syncCalls.getAndIncrement();
+            if (attempt == 0) {
+                return Mono.just(new MockHttpResponse(request, 200,
+                    new HttpHeaders().set(HttpHeaderName.CONTENT_TYPE, "text/event-stream"),
+                    "id: evt-1\nretry: 0\nevent: message\ndata: {\"message\":\"hello\"}\n\n"
+                        .getBytes(StandardCharsets.UTF_8)));
+            }
+            Assertions.assertEquals("evt-1", request.getHeaders().getValue(HttpHeaderName.fromString("Last-Event-ID")));
+            return Mono.just(new MockHttpResponse(request, 204));
+        };
+        ProtocolClient protocolClient = new SseClientBuilder().httpClient(syncMockHttp).buildProtocolClient();
+        try (CloseableIterableStream<ProtocolEvent> events = protocolClient.reconnect()) {
+            List<ProtocolEvent> list = events.stream().collect(Collectors.toList());
+            Assertions.assertEquals(1, list.size());
+            MessageProtocolEvent event = Assertions.assertInstanceOf(MessageProtocolEvent.class, list.get(0));
+            Assertions.assertEquals("hello", event.getValue().getMessage());
+        }
+        Assertions.assertEquals(2, syncCalls.get());
+
+        AtomicInteger asyncCalls = new AtomicInteger();
+        HttpClient asyncMockHttp = request -> {
+            int attempt = asyncCalls.getAndIncrement();
+            if (attempt == 0) {
+                return Mono.just(new MockHttpResponse(request, 200,
+                    new HttpHeaders().set(HttpHeaderName.CONTENT_TYPE, "text/event-stream"),
+                    "id: evt-1\nretry: 0\nevent: message\ndata: {\"message\":\"hello\"}\n\n"
+                        .getBytes(StandardCharsets.UTF_8)));
+            }
+            Assertions.assertEquals("evt-1", request.getHeaders().getValue(HttpHeaderName.fromString("Last-Event-ID")));
+            return Mono.just(new MockHttpResponse(request, 204));
+        };
+        ProtocolAsyncClient protocolAsyncClient
+            = new SseClientBuilder().httpClient(asyncMockHttp).buildProtocolAsyncClient();
+        List<ProtocolEvent> asyncList = protocolAsyncClient.reconnect().collectList().block();
+        Assertions.assertNotNull(asyncList);
+        Assertions.assertEquals(1, asyncList.size());
+        MessageProtocolEvent asyncEvent = Assertions.assertInstanceOf(MessageProtocolEvent.class, asyncList.get(0));
+        Assertions.assertEquals("hello", asyncEvent.getValue().getMessage());
+        Assertions.assertEquals(2, asyncCalls.get());
     }
 }

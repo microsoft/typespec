@@ -57,7 +57,7 @@ public final class NamedsImpl {
     @ServiceInterface(name = "SseClientNameds")
     public interface NamedsService {
         @Get("/streaming/sse/named/receive")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -66,7 +66,7 @@ public final class NamedsImpl {
             RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/named/receive")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })

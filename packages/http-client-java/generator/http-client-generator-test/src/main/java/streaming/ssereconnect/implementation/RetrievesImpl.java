@@ -59,7 +59,7 @@ public final class RetrievesImpl {
     @ServiceInterface(name = "SseClientRetrieves")
     public interface RetrievesService {
         @Post("/streaming/sse/retrieve/stream")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -69,7 +69,7 @@ public final class RetrievesImpl {
             @BodyParam("application/json") BinaryData request, RequestOptions requestOptions, Context context);
 
         @Post("/streaming/sse/retrieve/stream")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })

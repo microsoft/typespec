@@ -21,11 +21,13 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Proxy
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodResponseHeader;
 import com.microsoft.typespec.http.client.generator.core.util.MethodUtil;
 import com.microsoft.typespec.http.client.generator.core.util.SchemaUtil;
+import com.microsoft.typespec.http.client.generator.core.util.SseUtil;
 import com.microsoft.typespec.http.client.generator.core.util.XmsExampleWrapper;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.utils.CoreUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -71,6 +73,12 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
         builder.operationId(getOperationId(operation, settings));
 
         final List<Integer> expectedStatusCodes = getExpectedResponseStatusCodes(operation);
+        if (SseUtil.isSseOperation(operation)
+            && settings.isSseReconnectEnabled()
+            && !expectedStatusCodes.contains(204)) {
+            expectedStatusCodes.add(204);
+            Collections.sort(expectedStatusCodes);
+        }
         builder.responseExpectedStatusCodes(expectedStatusCodes);
         builder.responseBodylessStatusCodes(getBodylessResponseStatusCodes(operation));
         builder.responseHeaders(getResponseHeaders(operation, settings));

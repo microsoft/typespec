@@ -137,6 +137,11 @@ public class TypeSpecPluginSseTests extends JavaSettingsTestBase {
         Assertions.assertTrue(
             paths.contains("src/main/java/com/azure/mock/implementation/ServerSentEventStreamReconnectHelper.java"),
             paths.toString());
+        Assertions.assertTrue(client.getServiceClient()
+            .getProxy()
+            .getMethods()
+            .stream()
+            .allMatch(method -> method.getResponseExpectedStatusCodes().contains(204)));
     }
 
     @Test

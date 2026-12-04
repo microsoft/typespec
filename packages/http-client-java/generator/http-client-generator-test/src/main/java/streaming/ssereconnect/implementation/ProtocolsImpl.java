@@ -58,7 +58,7 @@ public final class ProtocolsImpl {
     @ServiceInterface(name = "SseClientProtocols")
     public interface ProtocolsService {
         @Get("/streaming/sse/protocol/id")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -67,7 +67,7 @@ public final class ProtocolsImpl {
             RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/id")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -76,7 +76,7 @@ public final class ProtocolsImpl {
             RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/invalid-id")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -85,7 +85,7 @@ public final class ProtocolsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/invalid-id")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -94,7 +94,7 @@ public final class ProtocolsImpl {
             RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/retry")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -103,7 +103,7 @@ public final class ProtocolsImpl {
             RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/retry")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -112,7 +112,7 @@ public final class ProtocolsImpl {
             RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/invalid-retry")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -121,7 +121,7 @@ public final class ProtocolsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/invalid-retry")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -130,7 +130,7 @@ public final class ProtocolsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/reconnect")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
@@ -139,7 +139,7 @@ public final class ProtocolsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
 
         @Get("/streaming/sse/protocol/reconnect")
-        @ExpectedResponses({ 200 })
+        @ExpectedResponses({ 200, 204 })
         @UnexpectedResponseExceptionType(value = ClientAuthenticationException.class, code = { 401 })
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
