@@ -22,69 +22,96 @@ internal static class DeclarationTypeReductionRule
         GenericTypeNameReduction generics,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var field in buckets.Fields)
+        if (buckets.Fields is not null)
         {
-            var variables = field.Declaration.Variables;
-            if (variables.Count == 0)
+            foreach (var field in buckets.Fields)
             {
-                continue;
-            }
-            var symbols = variables.Select(v => model.GetDeclaredSymbol(v) as IFieldSymbol).ToArray();
-            if (symbols.Any(s => s is null))
-            {
-                continue;
-            }
-            var ownerNamespace = symbols[0]!.ContainingNamespace;
-            var type = field.Declaration.Type;
-            if (names.TryShorten(type, ownerNamespace) is { } scalar)
-            {
-                edits.Add(type, scalar);
-            }
-            else if (generics.TryShorten(type, symbols.Select(s => s!.Type).ToArray(), ownerNamespace) is { } generic)
-            {
-                edits.Add(type, generic);
+                var type = field.Declaration.Type;
+                if (!SyntaxNodeBuckets.HasGlobalRoot(type))
+                {
+                    continue;
+                }
+                var variables = field.Declaration.Variables;
+                if (variables.Count == 0)
+                {
+                    continue;
+                }
+                var declaredTypes = new ITypeSymbol[variables.Count];
+                INamespaceSymbol? ownerNamespace = null;
+                var allResolved = true;
+                for (var i = 0; i < variables.Count; i++)
+                {
+                    if (model.GetDeclaredSymbol(variables[i]) is not IFieldSymbol symbol)
+                    {
+                        allResolved = false;
+                        break;
+                    }
+                    ownerNamespace ??= symbol.ContainingNamespace;
+                    declaredTypes[i] = symbol.Type;
+                }
+                if (!allResolved || ownerNamespace is null)
+                {
+                    continue;
+                }
+                if (names.TryShorten(type, ownerNamespace) is { } scalar)
+                {
+                    edits.Add(type, scalar);
+                }
+                else if (generics.TryShorten(type, declaredTypes, ownerNamespace) is { } generic)
+                {
+                    edits.Add(type, generic);
+                }
             }
         }
 
-        foreach (var property in buckets.Properties)
+        if (buckets.Properties is not null)
         {
-            if (property.ExplicitInterfaceSpecifier != null)
+            foreach (var property in buckets.Properties)
             {
-                continue;
-            }
-            var symbol = model.GetDeclaredSymbol(property);
-            if (symbol is null)
-            {
-                continue;
-            }
-            var type = property.Type;
-            if (names.TryShorten(type, symbol.ContainingNamespace) is { } scalar)
-            {
-                edits.Add(type, scalar);
-            }
-            else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
-            {
-                edits.Add(type, generic);
+                var type = property.Type;
+                if (property.ExplicitInterfaceSpecifier != null || !SyntaxNodeBuckets.HasGlobalRoot(type))
+                {
+                    continue;
+                }
+                var symbol = model.GetDeclaredSymbol(property);
+                if (symbol is null)
+                {
+                    continue;
+                }
+                if (names.TryShorten(type, symbol.ContainingNamespace) is { } scalar)
+                {
+                    edits.Add(type, scalar);
+                }
+                else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
+                {
+                    edits.Add(type, generic);
+                }
             }
         }
 
-        foreach (var array in buckets.Arrays)
+        if (buckets.Arrays is not null)
         {
-            var (_, ownerNamespace) = GetDeclarationTarget(array.Parent, model);
-            if (ownerNamespace is not null &&
-                ConstructedTypeNameReduction.TryShortenArray(array, ownerNamespace, model, names) is { } shortened)
+            foreach (var array in buckets.Arrays)
             {
-                edits.Add(array, shortened);
+                var (_, ownerNamespace) = GetDeclarationTarget(array.Parent, model);
+                if (ownerNamespace is not null &&
+                    ConstructedTypeNameReduction.TryShortenArray(array, ownerNamespace, model, names) is { } shortened)
+                {
+                    edits.Add(array, shortened);
+                }
             }
         }
 
-        foreach (var nullable in buckets.Nullables)
+        if (buckets.Nullables is not null)
         {
-            var (declaredTypes, ownerNamespace) = GetDeclarationTarget(nullable.Parent, model);
-            if (ownerNamespace is not null &&
-                ConstructedTypeNameReduction.TryShortenNullable(nullable, declaredTypes, ownerNamespace, model, names) is { } shortened)
+            foreach (var nullable in buckets.Nullables)
             {
-                edits.Add(nullable, shortened);
+                var (declaredTypes, ownerNamespace) = GetDeclarationTarget(nullable.Parent, model);
+                if (ownerNamespace is not null &&
+                    ConstructedTypeNameReduction.TryShortenNullable(nullable, declaredTypes, ownerNamespace, model, names) is { } shortened)
+                {
+                    edits.Add(nullable, shortened);
+                }
             }
         }
     }

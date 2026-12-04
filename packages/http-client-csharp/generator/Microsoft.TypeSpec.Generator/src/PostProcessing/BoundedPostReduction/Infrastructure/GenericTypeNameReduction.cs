@@ -88,7 +88,7 @@ internal sealed class GenericTypeNameReduction
                     goto Check;
             }
         }
-    Check:
+        Check:
         return _model.GetDiagnostics(span).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
 

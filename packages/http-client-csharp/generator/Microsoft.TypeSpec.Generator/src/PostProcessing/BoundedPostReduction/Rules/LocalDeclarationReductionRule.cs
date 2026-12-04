@@ -27,6 +27,11 @@ internal static class LocalDeclarationReductionRule
             {
                 continue;
             }
+            var type = local.Declaration.Type;
+            if (!HasGlobalTypeTarget(type))
+            {
+                continue;
+            }
             var callable = local.Ancestors().FirstOrDefault(n => n is BaseMethodDeclarationSyntax or
                 AccessorDeclarationSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
             if (callable is not MethodDeclarationSyntax { Parent: TypeDeclarationSyntax, ExplicitInterfaceSpecifier: null } method ||
@@ -36,23 +41,32 @@ internal static class LocalDeclarationReductionRule
             }
 
             var ownerNamespace = owner.ContainingType.ContainingNamespace;
-            var type = local.Declaration.Type;
             if (names.TryShorten(type, ownerNamespace) is { } scalar)
             {
                 edits.Add(type, scalar);
                 continue;
             }
 
-            if (type is not (ArrayTypeSyntax or NullableTypeSyntax) || local.Declaration.Variables.Count == 0)
+            var variables = local.Declaration.Variables;
+            if (type is not (ArrayTypeSyntax or NullableTypeSyntax) || variables.Count == 0)
             {
                 continue;
             }
-            var symbols = local.Declaration.Variables.Select(v => model.GetDeclaredSymbol(v) as ILocalSymbol).ToArray();
-            if (symbols.Any(s => s is null))
+            var declaredTypes = new ITypeSymbol[variables.Count];
+            var allResolved = true;
+            for (var i = 0; i < variables.Count; i++)
+            {
+                if (model.GetDeclaredSymbol(variables[i]) is not ILocalSymbol localSymbol)
+                {
+                    allResolved = false;
+                    break;
+                }
+                declaredTypes[i] = localSymbol.Type;
+            }
+            if (!allResolved)
             {
                 continue;
             }
-            var declaredTypes = symbols.Select(s => s!.Type).ToArray();
             if (type is ArrayTypeSyntax array &&
                 ConstructedTypeNameReduction.TryShortenLocalArray(array, declaredTypes, ownerNamespace, model, names) is { } shortenedArray)
             {
@@ -65,4 +79,11 @@ internal static class LocalDeclarationReductionRule
             }
         }
     }
+
+    private static bool HasGlobalTypeTarget(TypeSyntax type) => type switch
+    {
+        ArrayTypeSyntax array => SyntaxNodeBuckets.HasGlobalRoot(array.ElementType),
+        NullableTypeSyntax nullable => SyntaxNodeBuckets.HasGlobalRoot(nullable.ElementType),
+        _ => SyntaxNodeBuckets.HasGlobalRoot(type)
+    };
 }

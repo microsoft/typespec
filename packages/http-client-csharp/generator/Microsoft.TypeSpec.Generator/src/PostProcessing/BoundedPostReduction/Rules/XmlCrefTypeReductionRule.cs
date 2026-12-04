@@ -18,20 +18,14 @@ namespace Microsoft.TypeSpec.Generator;
 internal static class XmlCrefTypeReductionRule
 {
     internal static void CollectEdits(
+        List<QualifiedCrefSyntax> crefs,
         SyntaxNode root,
         SemanticModel model,
         ExistingNamespaceImportSafety imports,
         IDictionary<SyntaxNode, SyntaxNode> edits)
     {
-        foreach (var cref in root.DescendantNodes(descendIntoTrivia: true).OfType<QualifiedCrefSyntax>())
+        foreach (var cref in crefs)
         {
-            if (cref.Ancestors().Any(a => a is CrefSyntax) ||
-                cref.ContainsAnnotations ||
-                !SyntaxNodeBuckets.HasGlobalRoot(cref.Container))
-            {
-                continue;
-            }
-
             var crefInfo = model.GetSymbolInfo(cref);
             if (crefInfo.CandidateReason != CandidateReason.None || crefInfo.Symbol is not { } origCrefSymbol)
             {

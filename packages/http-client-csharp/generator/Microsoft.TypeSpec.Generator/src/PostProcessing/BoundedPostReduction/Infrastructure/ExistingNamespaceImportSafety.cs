@@ -19,6 +19,8 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal sealed class ExistingNamespaceImportSafety
 {
+    internal const string UnusedImportDiagnosticId = "CS8019";
+
     private static readonly ConditionalWeakTable<Compilation, Lazy<CompilationImportEnvironment>> s_environments = new();
 
     private readonly SyntaxNode _root;
@@ -136,10 +138,10 @@ internal sealed class ExistingNamespaceImportSafety
         if (_root.SyntaxTree.Options.DocumentationMode == DocumentationMode.None ||
             provider != null &&
             (provider.IsGenerated(_root.SyntaxTree, CancellationToken.None) != GeneratedKind.Unknown ||
-             provider.TryGetDiagnosticValue(_root.SyntaxTree, "CS8019", CancellationToken.None, out _) ||
-             provider.TryGetGlobalDiagnosticValue("CS8019", CancellationToken.None, out _)) ||
+             provider.TryGetDiagnosticValue(_root.SyntaxTree, UnusedImportDiagnosticId, CancellationToken.None, out _) ||
+             provider.TryGetGlobalDiagnosticValue(UnusedImportDiagnosticId, CancellationToken.None, out _)) ||
             options.GeneralDiagnosticOption == ReportDiagnostic.Suppress ||
-            options.SpecificDiagnosticOptions.TryGetValue("CS8019", out var reporting) &&
+            options.SpecificDiagnosticOptions.TryGetValue(UnusedImportDiagnosticId, out var reporting) &&
             reporting is not (ReportDiagnostic.Default or ReportDiagnostic.Hidden))
         {
             return null;
@@ -171,10 +173,10 @@ internal sealed class ExistingNamespaceImportSafety
         if (_root.SyntaxTree.Options.DocumentationMode == DocumentationMode.None ||
             provider != null &&
             (provider.IsGenerated(_root.SyntaxTree, CancellationToken.None) != GeneratedKind.Unknown ||
-             provider.TryGetDiagnosticValue(_root.SyntaxTree, "CS8019", CancellationToken.None, out _) ||
-             provider.TryGetGlobalDiagnosticValue("CS8019", CancellationToken.None, out _)) ||
+             provider.TryGetDiagnosticValue(_root.SyntaxTree, UnusedImportDiagnosticId, CancellationToken.None, out _) ||
+             provider.TryGetGlobalDiagnosticValue(UnusedImportDiagnosticId, CancellationToken.None, out _)) ||
             options.GeneralDiagnosticOption == ReportDiagnostic.Suppress ||
-            options.SpecificDiagnosticOptions.TryGetValue("CS8019", out var reporting) && reporting == ReportDiagnostic.Suppress)
+            options.SpecificDiagnosticOptions.TryGetValue(UnusedImportDiagnosticId, out var reporting) && reporting == ReportDiagnostic.Suppress)
         {
             return;
         }
@@ -185,7 +187,7 @@ internal sealed class ExistingNamespaceImportSafety
             return;
         }
 
-        var unused = _model.GetDiagnostics().Where(d => d.Id == "CS8019" && d.Location.SourceTree == _root.SyntaxTree).ToArray();
+        var unused = _model.GetDiagnostics().Where(d => d.Id == UnusedImportDiagnosticId && d.Location.SourceTree == _root.SyntaxTree).ToArray();
         var imports = CollectNormalImports(_root);
         _usedImports = BindImports(imports.Where(u => !unused.Any(d => d.Location.SourceSpan.IntersectsWith(u.Span))));
         // Activation has a narrower environment than established import use. An

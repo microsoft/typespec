@@ -284,6 +284,26 @@ public class BoundedPostReducerWorkspaceTests
     }
 
     [Test]
+    public void MemberRemoverRewriterHandlesNestedAndFileScopedNamespaces()
+    {
+        const string unchanged = "namespace Sample { public class C { public int Value; } }";
+        var unchangedRoot = CSharpSyntaxTree.ParseText(unchanged).GetRoot();
+        Assert.That(new MemberRemoverRewriter().Visit(unchangedRoot), Is.SameAs(unchangedRoot));
+
+        const string emptyBlock = "using System; namespace Empty { namespace NestedEmpty { } }";
+        var emptyBlockRoot = CSharpSyntaxTree.ParseText(emptyBlock).GetRoot();
+        Assert.That(new MemberRemoverRewriter().Visit(emptyBlockRoot)?.ToFullString(), Is.EqualTo(string.Empty));
+
+        const string fileScoped = "namespace Sample; public class C {}";
+        var fileScopedRoot = CSharpSyntaxTree.ParseText(fileScoped).GetRoot();
+        Assert.That(new MemberRemoverRewriter().Visit(fileScopedRoot), Is.SameAs(fileScopedRoot));
+
+        const string emptyFileScoped = "namespace Sample;";
+        var emptyFileScopedRoot = CSharpSyntaxTree.ParseText(emptyFileScoped).GetRoot();
+        Assert.That(new MemberRemoverRewriter().Visit(emptyFileScopedRoot), Is.SameAs(emptyFileScopedRoot));
+    }
+
+    [Test]
     public async Task NamedTupleExpressionAndNullableReferenceUnderNullableDisableMatchNative()
     {
         const string source = """

@@ -36,57 +36,57 @@ internal static class BoundedPostReducer
         var generics = new GenericTypeNameReduction(model, imports);
         var edits = new Dictionary<SyntaxNode, SyntaxNode>();
 
-        if (buckets.Fields.Count > 0 || buckets.Properties.Count > 0 || buckets.Arrays.Count > 0 || buckets.Nullables.Count > 0)
+        if (buckets.Fields is not null || buckets.Properties is not null || buckets.Arrays is not null || buckets.Nullables is not null)
         {
             DeclarationTypeReductionRule.CollectEdits(buckets, model, names, generics, edits);
         }
-        if (buckets.Methods.Count > 0)
+        if (buckets.Methods is not null)
         {
             MethodSignatureReductionRule.CollectEdits(buckets.Methods, model, names, generics, edits);
         }
-        if (buckets.EventFields.Count > 0 || buckets.Events.Count > 0)
+        if (buckets.EventFields is not null || buckets.Events is not null)
         {
             EventTypeReductionRule.CollectEdits(buckets.EventFields, buckets.Events, model, names, edits);
         }
-        if (buckets.Constructors.Count > 0)
+        if (buckets.Constructors is not null)
         {
             ConstructorSignatureReductionRule.CollectEdits(buckets.Constructors, model, names, edits);
         }
-        if (buckets.Delegates.Count > 0)
+        if (buckets.Delegates is not null)
         {
             DelegateSignatureReductionRule.CollectEdits(buckets.Delegates, model, names, edits);
         }
-        if (buckets.BaseTypes.Count > 0 || buckets.Constraints.Count > 0)
+        if (buckets.BaseTypes is not null || buckets.Constraints is not null)
         {
             InheritanceTypeReductionRule.CollectEdits(buckets.BaseTypes, buckets.Constraints, model, names, edits);
         }
-        if (buckets.Operators.Count > 0 || buckets.Conversions.Count > 0)
+        if (buckets.Operators is not null || buckets.Conversions is not null)
         {
             OperatorSignatureReductionRule.CollectEdits(buckets.Operators, buckets.Conversions, model, names, edits);
         }
-        if (buckets.Locals.Count > 0)
+        if (buckets.Locals is not null)
         {
             LocalDeclarationReductionRule.CollectEdits(buckets.Locals, model, names, edits);
         }
-        if (buckets.Methods.Count > 0)
+        if (buckets.Methods is not null)
         {
             ReturnTypeOfBodyReductionRule.CollectEdits(buckets.Methods, model, names, edits);
         }
-        if (buckets.StaticMemberCandidates.Count > 0)
+        if (buckets.StaticMemberCandidates is not null)
         {
             StaticMemberReceiverReductionRule.CollectEdits(buckets.StaticMemberCandidates, model, imports, edits);
         }
-        if (buckets.ObjectCreationCandidates.Count > 0)
+        if (buckets.ObjectCreationCandidates is not null)
         {
             ObjectCreationTypeReductionRule.CollectEdits(buckets.ObjectCreationCandidates, model, imports, edits);
         }
-        if (buckets.TypeArgumentLists.Count > 0)
+        if (buckets.TypeArgumentLists is not null)
         {
             GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);
         }
-        if (root.HasStructuredTrivia)
+        if (buckets.QualifiedCrefs is not null)
         {
-            XmlCrefTypeReductionRule.CollectEdits(root, model, imports, edits);
+            XmlCrefTypeReductionRule.CollectEdits(buckets.QualifiedCrefs, root, model, imports, edits);
         }
 
         // Every decision uses the original snapshot; install the batch only once.
@@ -216,7 +216,7 @@ internal static class BoundedPostReducer
     private static bool IsUnusedImportCode(ExpressionSyntax code) => code switch
     {
         IdentifierNameSyntax identifier =>
-            identifier.Identifier.ValueText.Equals("CS8019", StringComparison.OrdinalIgnoreCase),
+            identifier.Identifier.ValueText.Equals(ExistingNamespaceImportSafety.UnusedImportDiagnosticId, StringComparison.OrdinalIgnoreCase),
         LiteralExpressionSyntax { Token.Value: int number } => number == 8019,
         _ => false
     };
