@@ -23,16 +23,20 @@ internal static class MethodSignatureReductionRule
     {
         foreach (var method in methods)
         {
-            if (method.ExplicitInterfaceSpecifier != null)
-            {
-                continue;
-            }
             var symbol = model.GetDeclaredSymbol(method);
             if (symbol == null)
             {
                 continue;
             }
             var ownerNamespace = symbol.ContainingNamespace;
+            ExplicitInterfaceAndIndexerReductionRule.TryCollectExplicitInterfaceEdit(
+                method.ExplicitInterfaceSpecifier,
+                symbol.ExplicitInterfaceImplementations,
+                ownerNamespace,
+                model,
+                names,
+                generics,
+                edits);
             TryReduceSignatureType(method.ReturnType, symbol.ReturnType, ownerNamespace, model, names, generics, edits);
 
             var parameters = method.ParameterList.Parameters;
@@ -66,6 +70,11 @@ internal static class MethodSignatureReductionRule
         else if (ConstructedTypeNameReduction.TryShortenSignatureWrapper(type, declaredType, ownerNamespace, model, names) is { } wrapper)
         {
             edits.Add(type, wrapper);
+        }
+        else if (type is ArrayTypeSyntax or NullableTypeSyntax)
+        {
+            ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                type, [declaredType], ownerNamespace, model, names, generics, edits);
         }
     }
 }

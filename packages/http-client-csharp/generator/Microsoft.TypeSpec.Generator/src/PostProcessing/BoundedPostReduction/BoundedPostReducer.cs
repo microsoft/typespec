@@ -46,23 +46,31 @@ internal static class BoundedPostReducer
         }
         if (buckets.EventFields is not null || buckets.Events is not null)
         {
-            EventTypeReductionRule.CollectEdits(buckets.EventFields, buckets.Events, model, names, edits);
+            EventTypeReductionRule.CollectEdits(buckets.EventFields, buckets.Events, model, names, generics, edits);
         }
         if (buckets.Constructors is not null)
         {
-            ConstructorSignatureReductionRule.CollectEdits(buckets.Constructors, model, names, edits);
+            ConstructorSignatureReductionRule.CollectEdits(buckets.Constructors, model, names, generics, edits);
         }
         if (buckets.Delegates is not null)
         {
-            DelegateSignatureReductionRule.CollectEdits(buckets.Delegates, model, names, edits);
+            DelegateSignatureReductionRule.CollectEdits(buckets.Delegates, model, names, generics, edits);
         }
         if (buckets.BaseTypes is not null || buckets.Constraints is not null)
         {
-            InheritanceTypeReductionRule.CollectEdits(buckets.BaseTypes, buckets.Constraints, model, names, edits);
+            InheritanceTypeReductionRule.CollectEdits(buckets.BaseTypes, buckets.Constraints, model, names, generics, edits);
         }
         if (buckets.Operators is not null || buckets.Conversions is not null)
         {
-            OperatorSignatureReductionRule.CollectEdits(buckets.Operators, buckets.Conversions, model, names, edits);
+            OperatorSignatureReductionRule.CollectEdits(buckets.Operators, buckets.Conversions, model, names, generics, edits);
+        }
+        if (buckets.Indexers is not null)
+        {
+            ExplicitInterfaceAndIndexerReductionRule.CollectIndexerEdits(buckets.Indexers, model, names, generics, edits);
+        }
+        if (buckets.TupleTypes is not null)
+        {
+            ExplicitInterfaceAndIndexerReductionRule.CollectTupleTypeEdits(buckets.TupleTypes, model, names, generics, edits);
         }
         if (buckets.Locals is not null)
         {

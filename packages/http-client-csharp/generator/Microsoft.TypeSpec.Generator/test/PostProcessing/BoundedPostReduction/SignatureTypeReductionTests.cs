@@ -18,13 +18,13 @@ public class SignatureTypeReductionTests
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected, nullableContext: NullableContextOptions.Enable);
     }
 
-    [TestCase("namespace Example { public class D {} public interface I { D M(D value); } public class C : I { global::Example.D I.M(global::Example.D value) => value; } }")]
-    [TestCase("namespace Example { public class D {} public interface I { D[] M(D[] value); } public class C : I { global::Example.D[] I.M(global::Example.D[] value) => value; } }")]
-    [TestCase("namespace Example { public delegate void H(); public interface I { event H? E; } public class C : I { event global::Example.H? I.E { add {} remove {} } } }")]
-    [TestCase("namespace Example { public class D {} public interface I<T> where T : I<T> { static abstract D operator +(T l, D r); } public class C : I<C> { static global::Example.D I<C>.operator +(C l, global::Example.D r) => r; } }")]
-    public void ExplicitInterfaceSignaturesAreRetained(string source)
+    [TestCase("namespace Example { public class D {} public interface I { D M(D value); } public class C : I { global::Example.D I.M(global::Example.D value) => value; } }", "namespace Example { public class D {} public interface I { D M(D value); } public class C : I { D I.M(D value) => value; } }")]
+    [TestCase("namespace Example { public class D {} public interface I { D[] M(D[] value); } public class C : I { global::Example.D[] I.M(global::Example.D[] value) => value; } }", "namespace Example { public class D {} public interface I { D[] M(D[] value); } public class C : I { D[] I.M(D[] value) => value; } }")]
+    [TestCase("namespace Example { public delegate void H(); public interface I { event H? E; } public class C : I { event global::Example.H? I.E { add {} remove {} } } }", "namespace Example { public delegate void H(); public interface I { event H? E; } public class C : I { event H? I.E { add {} remove {} } } }")]
+    [TestCase("namespace Example { public class D {} public interface I<T> where T : I<T> { static abstract D operator +(T l, D r); } public class C : I<C> { static global::Example.D I<C>.operator +(C l, global::Example.D r) => r; } }", "namespace Example { public class D {} public interface I<T> where T : I<T> { static abstract D operator +(T l, D r); } public class C : I<C> { static D I<C>.operator +(C l, D r) => r; } }")]
+    public void ExplicitInterfaceSignaturesAreReduced(string source, string expected)
     {
-        BoundedPostReductionTestHelpers.AssertRewrite(source, source, nullableContext: NullableContextOptions.Enable);
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected, nullableContext: NullableContextOptions.Enable);
     }
 
     [Test]

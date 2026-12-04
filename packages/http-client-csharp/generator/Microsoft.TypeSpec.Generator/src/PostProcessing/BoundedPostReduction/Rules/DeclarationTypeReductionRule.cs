@@ -68,13 +68,23 @@ internal static class DeclarationTypeReductionRule
         {
             foreach (var property in buckets.Properties)
             {
-                var type = property.Type;
-                if (property.ExplicitInterfaceSpecifier != null || !SyntaxNodeBuckets.HasGlobalRoot(type))
+                var symbol = model.GetDeclaredSymbol(property);
+                if (symbol is null)
                 {
                     continue;
                 }
-                var symbol = model.GetDeclaredSymbol(property);
-                if (symbol is null)
+
+                ExplicitInterfaceAndIndexerReductionRule.TryCollectExplicitInterfaceEdit(
+                    property.ExplicitInterfaceSpecifier,
+                    symbol.ExplicitInterfaceImplementations,
+                    symbol.ContainingNamespace,
+                    model,
+                    names,
+                    generics,
+                    edits);
+
+                var type = property.Type;
+                if (!SyntaxNodeBuckets.HasGlobalRoot(type))
                 {
                     continue;
                 }
@@ -93,11 +103,19 @@ internal static class DeclarationTypeReductionRule
         {
             foreach (var array in buckets.Arrays)
             {
-                var (_, ownerNamespace) = GetDeclarationTarget(array.Parent, model);
-                if (ownerNamespace is not null &&
-                    ConstructedTypeNameReduction.TryShortenArray(array, ownerNamespace, model, names) is { } shortened)
+                var (declaredTypes, ownerNamespace) = GetDeclarationTarget(array.Parent, model);
+                if (ownerNamespace is null)
+                {
+                    continue;
+                }
+                if (ConstructedTypeNameReduction.TryShortenArray(array, ownerNamespace, model, names) is { } shortened)
                 {
                     edits.Add(array, shortened);
+                }
+                else
+                {
+                    ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                        array, declaredTypes, ownerNamespace, model, names, generics, edits);
                 }
             }
         }
@@ -107,10 +125,18 @@ internal static class DeclarationTypeReductionRule
             foreach (var nullable in buckets.Nullables)
             {
                 var (declaredTypes, ownerNamespace) = GetDeclarationTarget(nullable.Parent, model);
-                if (ownerNamespace is not null &&
-                    ConstructedTypeNameReduction.TryShortenNullable(nullable, declaredTypes, ownerNamespace, model, names) is { } shortened)
+                if (ownerNamespace is null)
+                {
+                    continue;
+                }
+                if (ConstructedTypeNameReduction.TryShortenNullable(nullable, declaredTypes, ownerNamespace, model, names) is { } shortened)
                 {
                     edits.Add(nullable, shortened);
+                }
+                else
+                {
+                    ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                        nullable, declaredTypes, ownerNamespace, model, names, generics, edits);
                 }
             }
         }
@@ -125,7 +151,7 @@ internal static class DeclarationTypeReductionRule
             fields.All(f => f is not null)
                 ? (fields.Select(f => f!.Type).ToArray(), fields[0]!.ContainingNamespace)
                 : ([], null),
-        PropertyDeclarationSyntax { ExplicitInterfaceSpecifier: null } property when model.GetDeclaredSymbol(property) is { } symbol =>
+        PropertyDeclarationSyntax property when model.GetDeclaredSymbol(property) is { } symbol =>
             ([symbol.Type], symbol.ContainingNamespace),
         _ => ([], null)
     };

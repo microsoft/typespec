@@ -30,10 +30,15 @@ public class DeclarationTypeReductionTests
             nullableContext: NullableContextOptions.Enable);
     }
 
-    [TestCase("namespace Example { public class D {} public interface I { D Value { get; } } public class C : I { global::Example.D I.Value => null; } }")]
-    [TestCase("namespace Example { public class D {} public class C { public global::Example.D[][] Jagged; } }")]
+    [TestCase("namespace Example { public class D {} public interface I { D Value { get; } } public class C : I { global::Example.D I.Value => null; } }", "namespace Example { public class D {} public interface I { D Value { get; } } public class C : I { D I.Value => null; } }")]
+    [TestCase("namespace Example { public class D {} public class C { public global::Example.D[][] Jagged; } }", "namespace Example { public class D {} public class C { public D[][] Jagged; } }")]
+    public void ExplicitInterfacePropertiesAndJaggedArraysAreReduced(string source, string expected)
+    {
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
+    }
+
     [TestCase("namespace Example { public class Box<T> {} public class C { public global::Example.Box</* keep */int> Value; } }")]
-    public void ExplicitInterfacePropertiesJaggedArraysAndGenericInnerTriviaAreRetained(string source)
+    public void GenericInnerTriviaIsRetained(string source)
     {
         BoundedPostReductionTestHelpers.AssertRewrite(source, source);
     }

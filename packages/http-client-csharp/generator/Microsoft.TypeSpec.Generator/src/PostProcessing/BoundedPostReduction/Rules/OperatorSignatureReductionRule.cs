@@ -16,28 +16,33 @@ internal static class OperatorSignatureReductionRule
         List<ConversionOperatorDeclarationSyntax>? conversions,
         SemanticModel model,
         QualifiedTypeNameReduction names,
+        GenericTypeNameReduction generics,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         if (operators is not null)
         {
             foreach (var op in operators)
             {
-                if (op.ExplicitInterfaceSpecifier != null)
-                {
-                    continue;
-                }
                 var symbol = model.GetDeclaredSymbol(op);
                 if (symbol == null)
                 {
                     continue;
                 }
-                TryReduce(op.ReturnType, symbol.ReturnType, symbol.ContainingNamespace, model, names, edits);
+                ExplicitInterfaceAndIndexerReductionRule.TryCollectExplicitInterfaceEdit(
+                    op.ExplicitInterfaceSpecifier,
+                    symbol.ExplicitInterfaceImplementations,
+                    symbol.ContainingNamespace,
+                    model,
+                    names,
+                    generics,
+                    edits);
+                TryReduce(op.ReturnType, symbol.ReturnType, symbol.ContainingNamespace, model, names, generics, edits);
                 var parameters = op.ParameterList.Parameters;
                 for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
                 {
                     if (parameters[i].Type is { } paramType)
                     {
-                        TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, edits);
+                        TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, generics, edits);
                     }
                 }
             }
@@ -47,22 +52,26 @@ internal static class OperatorSignatureReductionRule
         {
             foreach (var conversion in conversions)
             {
-                if (conversion.ExplicitInterfaceSpecifier != null)
-                {
-                    continue;
-                }
                 var symbol = model.GetDeclaredSymbol(conversion);
                 if (symbol == null)
                 {
                     continue;
                 }
-                TryReduce(conversion.Type, symbol.ReturnType, symbol.ContainingNamespace, model, names, edits);
+                ExplicitInterfaceAndIndexerReductionRule.TryCollectExplicitInterfaceEdit(
+                    conversion.ExplicitInterfaceSpecifier,
+                    symbol.ExplicitInterfaceImplementations,
+                    symbol.ContainingNamespace,
+                    model,
+                    names,
+                    generics,
+                    edits);
+                TryReduce(conversion.Type, symbol.ReturnType, symbol.ContainingNamespace, model, names, generics, edits);
                 var parameters = conversion.ParameterList.Parameters;
                 for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
                 {
                     if (parameters[i].Type is { } paramType)
                     {
-                        TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, edits);
+                        TryReduce(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names, generics, edits);
                     }
                 }
             }
@@ -75,15 +84,25 @@ internal static class OperatorSignatureReductionRule
         INamespaceSymbol ownerNamespace,
         SemanticModel model,
         QualifiedTypeNameReduction names,
+        GenericTypeNameReduction generics,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         if (names.TryShorten(type, ownerNamespace) is { } scalar)
         {
             edits.Add(type, scalar);
         }
+        else if (generics.TryShorten(type, [declaredType], ownerNamespace) is { } generic)
+        {
+            edits.Add(type, generic);
+        }
         else if (ConstructedTypeNameReduction.TryShortenSignatureWrapper(type, declaredType, ownerNamespace, model, names) is { } wrapper)
         {
             edits.Add(type, wrapper);
+        }
+        else if (type is ArrayTypeSyntax or NullableTypeSyntax)
+        {
+            ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                type, [declaredType], ownerNamespace, model, names, generics, edits);
         }
     }
 }

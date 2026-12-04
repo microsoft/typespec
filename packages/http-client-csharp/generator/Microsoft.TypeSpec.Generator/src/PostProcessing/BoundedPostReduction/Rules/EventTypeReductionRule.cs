@@ -16,6 +16,7 @@ internal static class EventTypeReductionRule
         List<EventDeclarationSyntax>? events,
         SemanticModel model,
         QualifiedTypeNameReduction names,
+        GenericTypeNameReduction generics,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         if (eventFields is not null)
@@ -49,10 +50,19 @@ internal static class EventTypeReductionRule
                 {
                     edits.Add(type, scalar);
                 }
+                else if (generics.TryShorten(type, declaredTypes, ownerNamespace) is { } generic)
+                {
+                    edits.Add(type, generic);
+                }
                 else if (type is NullableTypeSyntax nullable &&
                     ConstructedTypeNameReduction.TryShortenNullable(nullable, declaredTypes, ownerNamespace, model, names) is { } shortenedNullable)
                 {
                     edits.Add(nullable, shortenedNullable);
+                }
+                else if (type is NullableTypeSyntax)
+                {
+                    ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                        type, declaredTypes, ownerNamespace, model, names, generics, edits);
                 }
             }
         }
@@ -61,12 +71,22 @@ internal static class EventTypeReductionRule
         {
             foreach (var eventDecl in events)
             {
-                if (eventDecl.ExplicitInterfaceSpecifier != null)
+                var symbol = model.GetDeclaredSymbol(eventDecl);
+                if (symbol == null)
                 {
                     continue;
                 }
-                var symbol = model.GetDeclaredSymbol(eventDecl);
-                if (symbol == null || symbol.Type.TypeKind != TypeKind.Delegate)
+
+                ExplicitInterfaceAndIndexerReductionRule.TryCollectExplicitInterfaceEdit(
+                    eventDecl.ExplicitInterfaceSpecifier,
+                    symbol.ExplicitInterfaceImplementations,
+                    symbol.ContainingNamespace,
+                    model,
+                    names,
+                    generics,
+                    edits);
+
+                if (symbol.Type.TypeKind != TypeKind.Delegate)
                 {
                     continue;
                 }
@@ -75,10 +95,19 @@ internal static class EventTypeReductionRule
                 {
                     edits.Add(type, scalar);
                 }
+                else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
+                {
+                    edits.Add(type, generic);
+                }
                 else if (type is NullableTypeSyntax nullable &&
                     ConstructedTypeNameReduction.TryShortenNullable(nullable, [symbol.Type], symbol.ContainingNamespace, model, names) is { } shortenedNullable)
                 {
                     edits.Add(nullable, shortenedNullable);
+                }
+                else if (type is NullableTypeSyntax)
+                {
+                    ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                        type, [symbol.Type], symbol.ContainingNamespace, model, names, generics, edits);
                 }
             }
         }

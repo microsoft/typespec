@@ -15,6 +15,7 @@ internal static class ConstructorSignatureReductionRule
         List<ConstructorDeclarationSyntax> constructors,
         SemanticModel model,
         QualifiedTypeNameReduction names,
+        GenericTypeNameReduction generics,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         foreach (var constructor in constructors)
@@ -35,9 +36,18 @@ internal static class ConstructorSignatureReductionRule
                 {
                     edits.Add(paramType, scalar);
                 }
+                else if (generics.TryShorten(paramType, [symbol.Parameters[i].Type], symbol.ContainingNamespace) is { } generic)
+                {
+                    edits.Add(paramType, generic);
+                }
                 else if (ConstructedTypeNameReduction.TryShortenSignatureWrapper(paramType, symbol.Parameters[i].Type, symbol.ContainingNamespace, model, names) is { } wrapper)
                 {
                     edits.Add(paramType, wrapper);
+                }
+                else if (paramType is ArrayTypeSyntax or NullableTypeSyntax)
+                {
+                    ConstructedTypeNameReduction.TryCollectWrappedTypeEdit(
+                        paramType, [symbol.Parameters[i].Type], symbol.ContainingNamespace, model, names, generics, edits);
                 }
             }
         }

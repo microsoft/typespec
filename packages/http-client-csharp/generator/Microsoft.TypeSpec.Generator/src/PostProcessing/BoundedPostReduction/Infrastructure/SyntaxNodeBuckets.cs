@@ -32,6 +32,8 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<IndexerDeclarationSyntax>? Indexers { get; private set; }
+    internal List<TupleTypeSyntax>? TupleTypes { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -109,6 +111,12 @@ internal sealed class SyntaxNodeBuckets
                 case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     (buckets.TypeArgumentLists ??= []).Add(argList);
                     break;
+                case IndexerDeclarationSyntax indexer:
+                    (buckets.Indexers ??= []).Add(indexer);
+                    break;
+                case TupleTypeSyntax tuple when HasAnyGlobalTupleElement(tuple):
+                    (buckets.TupleTypes ??= []).Add(tuple);
+                    break;
             }
         }
         return buckets;
@@ -145,6 +153,23 @@ internal sealed class SyntaxNodeBuckets
         foreach (var arg in argList.Arguments)
         {
             if (HasGlobalRoot(arg))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasAnyGlobalTupleElement(TupleTypeSyntax tuple)
+    {
+        foreach (var element in tuple.Elements)
+        {
+            TypeSyntax t = element.Type;
+            while (t is ArrayTypeSyntax or NullableTypeSyntax)
+            {
+                t = t is ArrayTypeSyntax a ? a.ElementType : ((NullableTypeSyntax)t).ElementType;
+            }
+            if (HasGlobalRoot(t))
             {
                 return true;
             }

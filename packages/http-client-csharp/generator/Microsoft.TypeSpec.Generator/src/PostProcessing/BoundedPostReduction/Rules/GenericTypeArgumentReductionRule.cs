@@ -28,7 +28,8 @@ internal static class GenericTypeArgumentReductionRule
                 continue;
             }
 
-            var ownerNamespace = model.GetEnclosingSymbol(typeArgList.SpanStart)?.ContainingNamespace;
+            var enclosing = model.GetEnclosingSymbol(typeArgList.SpanStart);
+            var ownerNamespace = enclosing is INamespaceSymbol ns ? ns : enclosing?.ContainingNamespace;
             if (ownerNamespace is null)
             {
                 continue;

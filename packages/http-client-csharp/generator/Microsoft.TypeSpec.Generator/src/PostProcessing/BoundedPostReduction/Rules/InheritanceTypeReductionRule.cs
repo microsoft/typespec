@@ -17,6 +17,7 @@ internal static class InheritanceTypeReductionRule
         List<TypeParameterConstraintClauseSyntax>? constraints,
         SemanticModel model,
         QualifiedTypeNameReduction names,
+        GenericTypeNameReduction generics,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         if (baseTypes is not null)
@@ -24,10 +25,18 @@ internal static class InheritanceTypeReductionRule
             foreach (var baseType in baseTypes)
             {
                 if (baseType.Parent is BaseListSyntax { Parent: BaseTypeDeclarationSyntax ownerDecl } &&
-                    model.GetDeclaredSymbol(ownerDecl) is { } owner &&
-                    names.TryShorten(baseType.Type, owner.ContainingNamespace) is { } shortened)
+                    model.GetDeclaredSymbol(ownerDecl) is { } owner)
                 {
-                    edits.Add(baseType.Type, shortened);
+                    if (names.TryShorten(baseType.Type, owner.ContainingNamespace) is { } shortened)
+                    {
+                        edits.Add(baseType.Type, shortened);
+                    }
+                    else if (model.GetTypeInfo(baseType.Type).Type is INamedTypeSymbol target &&
+                        target.Arity > 0 &&
+                        generics.TryShortenTypeReference(baseType.Type, target, owner.ContainingNamespace) is { } generic)
+                    {
+                        edits.Add(baseType.Type, generic);
+                    }
                 }
             }
         }
@@ -52,6 +61,12 @@ internal static class InheritanceTypeReductionRule
                     if (names.TryShorten(constraint.Type, owner.ContainingNamespace) is { } shortened)
                     {
                         edits.Add(constraint.Type, shortened);
+                    }
+                    else if (model.GetTypeInfo(constraint.Type).Type is INamedTypeSymbol target &&
+                        target.Arity > 0 &&
+                        generics.TryShortenTypeReference(constraint.Type, target, owner.ContainingNamespace) is { } generic)
+                    {
+                        edits.Add(constraint.Type, generic);
                     }
                 }
             }

@@ -23,21 +23,42 @@ internal sealed class GenericTypeNameReduction
 
     internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace)
     {
+        if (declaredTypes.Length == 0 ||
+            _model.GetTypeInfo(original).Type is not INamedTypeSymbol target ||
+            !DeclaredContractsMatch(original, target, declaredTypes))
+        {
+            return null;
+        }
+        return TryShortenCore(original, target, ownerNamespace, normalizeTopLevelNullability: false);
+    }
+
+    /// <summary>
+    /// Shortens a constructed generic outer name in type-reference contexts (explicit interfaces,
+    /// base types, type constraints, wrapped elements, tuple elements) where top-level nullability
+    /// is determined by enclosing syntax rather than a declared symbol contract.
+    /// </summary>
+    internal NameSyntax? TryShortenTypeReference(TypeSyntax original, INamedTypeSymbol target, INamespaceSymbol ownerNamespace) =>
+        TryShortenCore(original, target, ownerNamespace, normalizeTopLevelNullability: true);
+
+    private NameSyntax? TryShortenCore(
+        TypeSyntax original,
+        INamedTypeSymbol target,
+        INamespaceSymbol ownerNamespace,
+        bool normalizeTopLevelNullability)
+    {
         var terminal = original switch
         {
             QualifiedNameSyntax { Right: GenericNameSyntax name } => name,
             AliasQualifiedNameSyntax { Name: GenericNameSyntax name } => name,
             _ => null
         };
-        if (terminal is null || original.ContainsAnnotations || declaredTypes.Length == 0 ||
+        if (terminal is null || original.ContainsAnnotations ||
             !SyntaxNodeBuckets.HasGlobalRoot(original) ||
             original.DescendantTrivia().Any(t => original.Span.Contains(t.Span) &&
                 !(terminal.TypeArgumentList.FullSpan.Contains(t.Span) &&
                     (t.IsKind(SyntaxKind.WhitespaceTrivia) || t.IsKind(SyntaxKind.EndOfLineTrivia)))) ||
-            _model.GetTypeInfo(original).Type is not INamedTypeSymbol target || target.Arity == 0 ||
-            target.IsUnboundGenericType || target.ContainingType != null || !ValidType(target) ||
-            HasErrorConstraint(target) && HasDeclarationErrors(original) ||
-            !DeclaredContractsMatch(original, target, declaredTypes))
+            target.Arity == 0 || target.IsUnboundGenericType || target.ContainingType != null || !ValidType(target) ||
+            HasErrorConstraint(target) && HasDeclarationErrors(original))
         {
             return null;
         }
@@ -56,7 +77,14 @@ internal sealed class GenericTypeNameReduction
         var candidate = terminal.WithTriviaFrom(original);
         var originalBinding = _model.GetSpeculativeTypeInfo(original.SpanStart, SyntaxFactory.ParseTypeName(original.ToString()), SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
         var candidateBinding = _model.GetSpeculativeTypeInfo(original.SpanStart, candidate, SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
-        return SymbolEqualityComparer.IncludeNullability.Equals(target, originalBinding) &&
+        if (originalBinding is null)
+        {
+            return null;
+        }
+        var expectedTarget = normalizeTopLevelNullability
+            ? target.WithNullableAnnotation(originalBinding.NullableAnnotation)
+            : target;
+        return SymbolEqualityComparer.IncludeNullability.Equals(expectedTarget, originalBinding) &&
             SymbolEqualityComparer.IncludeNullability.Equals(originalBinding, candidateBinding) ? candidate : null;
     }
 
@@ -85,6 +113,30 @@ internal sealed class GenericTypeNameReduction
                     goto Check;
                 case ObjectCreationExpressionSyntax creation:
                     span = creation.Span;
+                    goto Check;
+                case IndexerDeclarationSyntax indexer when indexer.Type.Span.Contains(original.Span):
+                    span = TextSpan.FromBounds(indexer.Type.SpanStart, indexer.ParameterList.Span.End);
+                    goto Check;
+                case DelegateDeclarationSyntax delegateDecl:
+                    span = delegateDecl.Span;
+                    goto Check;
+                case EventFieldDeclarationSyntax eventField:
+                    span = eventField.Span;
+                    goto Check;
+                case EventDeclarationSyntax eventDecl when eventDecl.Type.Span.Contains(original.Span):
+                    span = TextSpan.FromBounds(eventDecl.Type.SpanStart, eventDecl.Identifier.Span.End);
+                    goto Check;
+                case OperatorDeclarationSyntax op when op.ReturnType.Span.Contains(original.Span):
+                    span = TextSpan.FromBounds(op.ReturnType.SpanStart, op.ParameterList.Span.End);
+                    goto Check;
+                case ConversionOperatorDeclarationSyntax conv when conv.Type.Span.Contains(original.Span):
+                    span = TextSpan.FromBounds(conv.Type.SpanStart, conv.ParameterList.Span.End);
+                    goto Check;
+                case SimpleBaseTypeSyntax baseType:
+                    span = baseType.Span;
+                    goto Check;
+                case TypeConstraintSyntax constraint:
+                    span = constraint.Span;
                     goto Check;
             }
         }

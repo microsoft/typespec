@@ -124,4 +124,100 @@ internal static class ConstructedTypeNameReduction
             named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
             named.TypeArguments.Length == 1 && SymbolEqualityComparer.Default.Equals(named.TypeArguments[0], leaf);
     }
+
+    /// <summary>
+    /// Shortens the leaf qualified type name inside composed array/nullable wrappers
+    /// (e.g. <c>Box&lt;T&gt;?</c>, <c>Box&lt;T&gt;[]</c>, <c>T[][]</c>, <c>T?[]</c>, <c>T[]?</c>)
+    /// in declarations and signatures, recording the leaf edit so <c>ApplyEdit</c> preserves
+    /// inner generic type-argument reductions.
+    /// </summary>
+    internal static bool TryCollectWrappedTypeEdit(
+        TypeSyntax wrapper,
+        IReadOnlyList<ITypeSymbol> declaredTypes,
+        INamespaceSymbol ownerNamespace,
+        SemanticModel model,
+        QualifiedTypeNameReduction names,
+        GenericTypeNameReduction generics,
+        IDictionary<SyntaxNode, SyntaxNode> edits)
+    {
+        if (wrapper is not (ArrayTypeSyntax or NullableTypeSyntax) ||
+            wrapper.ContainsAnnotations ||
+            declaredTypes.Count == 0)
+        {
+            return false;
+        }
+
+        // Unwrap nested ArrayTypeSyntax / NullableTypeSyntax layers to the leaf NameSyntax.
+        TypeSyntax current = wrapper;
+        while (current is ArrayTypeSyntax or NullableTypeSyntax)
+        {
+            if (current.ContainsAnnotations)
+            {
+                return false;
+            }
+            current = current switch
+            {
+                ArrayTypeSyntax array => array.ElementType,
+                NullableTypeSyntax nullable => nullable.ElementType,
+                _ => current
+            };
+        }
+
+        if (current is not NameSyntax leaf || edits.ContainsKey(leaf) || leaf.ContainsAnnotations ||
+            !SyntaxNodeBuckets.HasGlobalRoot(leaf))
+        {
+            return false;
+        }
+
+        var originalWrapperType = model.GetTypeInfo(wrapper).Type;
+        var leafType = model.GetTypeInfo(leaf).Type as INamedTypeSymbol;
+        if (originalWrapperType is null || leafType is null ||
+            leafType.TypeKind == TypeKind.Error || leafType.IsRefLikeType || leafType.IsStatic || leafType.IsUnboundGenericType ||
+            !IsValidWrappedSymbol(originalWrapperType))
+        {
+            return false;
+        }
+
+        foreach (var declared in declaredTypes)
+        {
+            if (!SymbolEqualityComparer.Default.Equals(declared, originalWrapperType))
+            {
+                return false;
+            }
+        }
+
+        var shortenedLeaf = leafType.Arity == 0
+            ? names.TryShorten(leaf, ownerNamespace)
+            : generics.TryShortenTypeReference(leaf, leafType, ownerNamespace);
+        if (shortenedLeaf is null)
+        {
+            return false;
+        }
+
+        var candidateWrapper = wrapper.ReplaceNode(leaf, shortenedLeaf);
+        var specOriginal = model.GetSpeculativeTypeInfo(
+            wrapper.SpanStart, SyntaxFactory.ParseTypeName(wrapper.ToString()), SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
+        var specCandidate = model.GetSpeculativeTypeInfo(
+            wrapper.SpanStart, candidateWrapper, SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
+        if (specOriginal is null || specCandidate is null ||
+            !SymbolEqualityComparer.Default.Equals(originalWrapperType, specOriginal) ||
+            !SymbolEqualityComparer.IncludeNullability.Equals(specOriginal, specCandidate))
+        {
+            return false;
+        }
+
+        edits.Add(leaf, shortenedLeaf);
+        return true;
+    }
+
+    private static bool IsValidWrappedSymbol(ITypeSymbol type) => type switch
+    {
+        IArrayTypeSymbol array => IsValidWrappedSymbol(array.ElementType),
+        INamedTypeSymbol named when named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && named.TypeArguments.Length == 1 =>
+            named.TypeArguments[0].IsValueType &&
+            named.TypeArguments[0].OriginalDefinition.SpecialType != SpecialType.System_Nullable_T &&
+            IsValidWrappedSymbol(named.TypeArguments[0]),
+        INamedTypeSymbol named => GenericTypeNameReduction.ValidType(named),
+        _ => false
+    };
 }

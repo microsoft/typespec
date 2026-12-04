@@ -308,6 +308,13 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("using System.Collections.Generic; namespace Example { public class D {} public interface I<T> { void Write(T value); T this[int index] { get; } } public class C : global::Example.I<global::Example.D> { public C(global::System.Collections.Generic.IList<global::Example.D> items) {} void global::Example.I<global::Example.D>.Write(global::Example.D value) {} global::Example.D global::Example.I<global::Example.D>.this[int index] => null; public global::System.Collections.Generic.IList<global::Example.D>[] Arrays; public global::Example.D[][] Jagged; public (global::Example.D First, int Second) Pair() => default; } }")]
+    [TestCase("namespace Example { public interface I { void M(); } public class C : I { private interface I {} void global::Example.I.M() {} } }")]
+    public async Task ExplicitInterfacesIndexersAndWrappersMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();
