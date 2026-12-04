@@ -72,6 +72,10 @@ internal static class BoundedPostReducer
         {
             ReturnTypeOfBodyReductionRule.CollectEdits(buckets.Methods, model, names, edits);
         }
+        if (buckets.EnclosingStaticMemberCandidates is not null)
+        {
+            EnclosingStaticQualifierReductionRule.CollectEdits(buckets.EnclosingStaticMemberCandidates, model, edits);
+        }
         if (buckets.StaticMemberCandidates is not null)
         {
             StaticMemberReceiverReductionRule.CollectEdits(buckets.StaticMemberCandidates, model, imports, edits);
@@ -172,17 +176,18 @@ internal static class BoundedPostReducer
 
     private static SyntaxNode ApplyEdit(SyntaxNode original, SyntaxNode rewritten, SyntaxNode replacement)
     {
-        if (!ReferenceEquals(original, rewritten) && replacement is GenericNameSyntax)
+        if (!ReferenceEquals(original, rewritten) && replacement is GenericNameSyntax replacementGeneric)
         {
             var terminal = rewritten switch
             {
                 QualifiedNameSyntax { Right: GenericNameSyntax generic } => generic,
                 AliasQualifiedNameSyntax { Name: GenericNameSyntax generic } => generic,
+                MemberAccessExpressionSyntax { Name: GenericNameSyntax generic } => generic,
                 _ => null
             };
             if (terminal is not null)
             {
-                return terminal.WithTriviaFrom(rewritten);
+                return terminal.WithIdentifier(replacementGeneric.Identifier).WithTriviaFrom(rewritten);
             }
         }
         return replacement;

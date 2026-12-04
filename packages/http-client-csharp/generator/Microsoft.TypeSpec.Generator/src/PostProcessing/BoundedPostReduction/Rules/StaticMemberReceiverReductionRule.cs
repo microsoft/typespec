@@ -30,7 +30,7 @@ internal static class StaticMemberReceiverReductionRule
             }
 
             var receiver = member.Expression;
-            if (edits.ContainsKey(receiver) || receiver.ContainsAnnotations || !SyntaxNodeBuckets.HasGlobalRoot(receiver))
+            if (edits.ContainsKey(member) || edits.ContainsKey(receiver) || receiver.ContainsAnnotations || !SyntaxNodeBuckets.HasGlobalRoot(receiver))
             {
                 continue;
             }

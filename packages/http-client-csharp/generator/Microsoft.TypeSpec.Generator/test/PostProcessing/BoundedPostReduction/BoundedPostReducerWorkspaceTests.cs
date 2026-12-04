@@ -308,6 +308,15 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("namespace Example { public class Base { public static void Validate(string id) {} public static int Tag => 1; } public class Derived : Base { public new static int Tag => 2; public void M(string id) { Base.Validate(id); global::Example.Base.Validate(id); _ = Base.Tag; _ = Derived.Tag; } } }")]
+    [TestCase("namespace Example { public class C { public static int Tag => 1; public int M(bool b) { int a = C.Tag; if (b) { int Tag = 2; a += Tag; } return a; } } }")]
+    [TestCase("using System; namespace Example { public class Base { public static void Handle(object o) {} } public class Derived : Base { public static void Handle(string s) {} public Action<string> F() => Base.Handle; } }")]
+    [TestCase("using System; namespace Example { public class C { public static Func<int, string> nameof = x => \"called\"; public string M(int x) => C.nameof(x); } }")]
+    public async Task EnclosingStaticQualifiersMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();
