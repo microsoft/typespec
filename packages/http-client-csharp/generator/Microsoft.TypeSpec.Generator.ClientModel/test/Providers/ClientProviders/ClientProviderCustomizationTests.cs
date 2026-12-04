@@ -374,6 +374,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
             using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(providers);
             Assert.IsTrue(session.ShouldWriteProvider(client));
+            Assert.AreEqual(keepAll || customReference, generator.Object.OutputLibrary.TypeProviders.Contains(collections), collections.RelativeFilePath);
+            Assert.AreEqual(keepAll, generator.Object.OutputLibrary.TypeProviders.Contains(otherClient.CollectionResultProviders), otherClient.CollectionResultProviders.RelativeFilePath);
             Assert.AreEqual(keepAll || customReference, session.ShouldWriteProvider(collections), collections.RelativeFilePath);
             Assert.AreEqual(keepAll, session.ShouldWriteProvider(otherClient.CollectionResultProviders), otherClient.CollectionResultProviders.RelativeFilePath);
             foreach (var helper in helpers)
@@ -389,7 +391,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var pageProvider = generator.Object.TypeFactory.CreateModel(page)!;
             Assert.AreEqual(keepAll || customReference, session.ShouldWriteProvider(pageProvider), pageProvider.Type.ToString());
             var output = new TypeProviderWriter(collections).Write().Content;
-            Assert.AreEqual(!(keepAll || customReference), string.IsNullOrEmpty(output));
             Assert.AreEqual(keepAll, output.Contains("class GetItemsAsyncCollectionResult :"));
             Assert.AreEqual(keepAll, output.Contains("class GetItemsCollectionResultOfT :"));
             Assert.AreEqual(keepAll || customReference, output.Contains("class GetItemsCollectionResult :"));
@@ -432,7 +433,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
             try
             {
-                await MockHelpers.LoadMockGeneratorAsync(
+                var generator = await MockHelpers.LoadMockGeneratorAsync(
                     inputModels: () => [item, page],
                     clients: () => [inputClient],
                     configuration: keepAll
@@ -442,10 +443,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
                 await new CSharpGen().ExecuteAsync();
 
+                var expectCollections = keepAll || reference == "True";
+                Assert.AreEqual(
+                    expectCollections,
+                    generator.Object.OutputLibrary.TypeProviders.Any(p => p is ClientCollectionsProvider));
                 var generatedDir = Path.Combine(sourceDir, "Generated");
                 Assert.IsTrue(File.Exists(Path.Combine(generatedDir, "TestClient.cs")));
                 Assert.AreEqual(
-                    keepAll || reference == "True",
+                    expectCollections,
                     File.Exists(Path.Combine(generatedDir, "TestClient.Collections.cs")));
             }
             finally

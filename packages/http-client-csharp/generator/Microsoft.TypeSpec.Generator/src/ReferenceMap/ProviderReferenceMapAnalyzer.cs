@@ -289,6 +289,27 @@ namespace Microsoft.TypeSpec.Generator
                     }
                 }
             }
+
+            RemoveEmptySiblingPartials(generatedProviders);
+        }
+
+        private static void RemoveEmptySiblingPartials(IReadOnlyList<TypeProvider> generatedProviders)
+        {
+            foreach (var provider in generatedProviders)
+            {
+                if (provider.SerializationProviders.Count > 0)
+                {
+                    var serializations = provider.SerializationProviders
+                        .Where(p => !(p.IsSiblingPartial && p.IsEmpty))
+                        .ToArray();
+                    if (serializations.Length != provider.SerializationProviders.Count)
+                    {
+                        provider.Update(serializations: serializations);
+                    }
+                }
+            }
+
+            CodeModelGenerator.Instance.OutputLibrary.RemoveTypeProviders(p => p.IsSiblingPartial && p.IsEmpty);
         }
 
         private static (HashSet<string> InternalizeCandidates, HashSet<string> PublicCandidates, HashSet<string> Nodes) GetPreWriteAccessibilityCandidates(IReadOnlyList<TypeProvider> providers)

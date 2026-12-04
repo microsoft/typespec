@@ -19,11 +19,6 @@ namespace Microsoft.TypeSpec.Generator.Primitives
 
         public virtual CodeFile Write()
         {
-            if (_provider.IsSiblingPartial && _provider.IsEmpty)
-            {
-                return new CodeFile(string.Empty, _provider.RelativeFilePath);
-            }
-
             using var writer = new CodeWriter();
             using var containment = writer.SuppressWarnings(GetExperimentalContextSuppressions(), emitDirectives: false);
 

@@ -1779,10 +1779,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
-        public void EmptySiblingPartialIsSkippedWhileEmptyPrimaryAndNonEmptySiblingsAreWritten()
+        public void EmptySiblingPartialIsRemovedFromOutputLibraryWhileEmptyPrimaryAndNonEmptySiblingsRemain()
         {
             var client = new ClientTestTypeProvider("SampleClient", "Sample");
             var emptySibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var trimmedSibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var unreferencedHelper = new UnrootedNestedTestTypeProvider("UnusedHelper", trimmedSibling, "Sample");
+            trimmedSibling.NestedTypesInternal = [unreferencedHelper];
             var customBaseView = new TestTypeProvider(
                 "SampleClient",
                 TypeSignatureModifiers.Public,
@@ -1796,21 +1799,44 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
                 "SampleClient",
                 "Sample",
                 attributes: [new AttributeStatement(typeof(ObsoleteAttribute))]);
-            var outputLibrary = new TestOutputLibrary(client, emptySibling, emptySiblingWithCustomBase, nonEmptySibling);
+            var outputLibrary = new TestOutputLibrary(
+                client,
+                emptySibling,
+                trimmedSibling,
+                emptySiblingWithCustomBase,
+                nonEmptySibling);
             MockHelpers.LoadMockGenerator(
                 createOutputLibrary: () => outputLibrary,
                 configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
 
             using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
 
+            Assert.IsTrue(outputLibrary.TypeProviders.Contains(client));
+            Assert.IsFalse(outputLibrary.TypeProviders.Contains(emptySibling));
+            Assert.IsFalse(outputLibrary.TypeProviders.Contains(trimmedSibling));
+            Assert.IsEmpty(trimmedSibling.NestedTypes);
+            Assert.IsFalse(outputLibrary.TypeProviders.Contains(emptySiblingWithCustomBase));
+            Assert.IsTrue(outputLibrary.TypeProviders.Contains(nonEmptySibling));
             Assert.IsTrue(session.ShouldWriteProvider(client));
-            Assert.IsNotEmpty(new TypeProviderWriter(client).Write().Content);
             Assert.IsFalse(session.ShouldWriteProvider(emptySibling));
-            Assert.IsEmpty(new TypeProviderWriter(emptySibling).Write().Content);
+            Assert.IsFalse(session.ShouldWriteProvider(trimmedSibling));
             Assert.IsFalse(session.ShouldWriteProvider(emptySiblingWithCustomBase));
-            Assert.IsEmpty(new TypeProviderWriter(emptySiblingWithCustomBase).Write().Content);
             Assert.IsTrue(session.ShouldWriteProvider(nonEmptySibling));
-            Assert.IsNotEmpty(new TypeProviderWriter(nonEmptySibling).Write().Content);
+        }
+
+        private sealed class UnrootedNestedTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider _declaringTypeProvider;
+
+            public UnrootedNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
+                : base(name, TypeSignatureModifiers.Internal, ns: ns)
+            {
+                _declaringTypeProvider = declaringTypeProvider;
+            }
+
+            protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
+
+            protected internal override bool IsRootedByDeclaringType => false;
         }
 
         private sealed class SiblingPartialTestTypeProvider : TestTypeProvider
