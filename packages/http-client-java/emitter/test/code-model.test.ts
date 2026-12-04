@@ -2045,6 +2045,57 @@ describe("code model characterization", () => {
     },
   );
 
+  it("transfers identical operation examples when only samples or tests are enabled", async () => {
+    const buildOperationExamples = async (options: {
+      flavor: string;
+      "generate-samples": boolean;
+      "generate-tests": boolean;
+    }) => {
+      const program = await compile(
+        NodeHost,
+        fileURLToPath(
+          new URL("../../generator/http-client-generator-test/tsp/lro.tsp", import.meta.url),
+        ),
+        { noEmit: true },
+      );
+      const model = await new CodeModelBuilder(program, {
+        program,
+        emitterOutputDir: "/code-model-test-output",
+        options,
+        perf: {
+          startTimer: () => ({ end: () => 0 }),
+          time: (_label, callback) => callback(),
+          timeAsync: (_label, callback) => callback(),
+          report: () => {},
+        },
+      }).build();
+      expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+
+      return model.clients.flatMap((client) =>
+        client.operationGroups.flatMap((group) =>
+          (group.operations ?? []).flatMap((operation) => {
+            const examples = operation.extensions?.["x-ms-examples"];
+            return examples ? [{ operationId: operation.operationId, examples }] : [];
+          }),
+        ),
+      );
+    };
+
+    const sampleExamples = await buildOperationExamples({
+      flavor: "azure",
+      "generate-samples": true,
+      "generate-tests": false,
+    });
+    const testExamples = await buildOperationExamples({
+      flavor: "azure",
+      "generate-samples": false,
+      "generate-tests": true,
+    });
+
+    expect(sampleExamples.length).toBeGreaterThan(0);
+    expect(testExamples).toEqual(sampleExamples);
+  });
+
   it.each(["standard", "azure", "azurev2"])(
     "honors response replacements in %s clients",
     async (flavor) => {
