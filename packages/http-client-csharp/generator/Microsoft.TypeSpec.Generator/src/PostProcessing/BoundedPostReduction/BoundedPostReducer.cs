@@ -80,6 +80,17 @@ internal static class BoundedPostReducer
         {
             ObjectCreationTypeReductionRule.CollectEdits(buckets.ObjectCreationCandidates, model, imports, edits);
         }
+        if (buckets.TypeOfExpressions is not null || buckets.DefaultExpressions is not null || buckets.ArrayCreations is not null)
+        {
+            TypeOfDefaultArrayReductionRule.CollectEdits(
+                buckets.TypeOfExpressions,
+                buckets.DefaultExpressions,
+                buckets.ArrayCreations,
+                model,
+                imports,
+                names,
+                edits);
+        }
         if (buckets.TypeArgumentLists is not null)
         {
             GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);

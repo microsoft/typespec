@@ -308,6 +308,14 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("namespace Example { class D {} class Inner {} class G<T> {} class C { System.Type T() => typeof(global::Example.G<global::Example.Inner>); D F() => default(global::Example.D); object A() => new global::Example.G<global::Example.Inner>[1, 2]; } }")]
+    [TestCase("namespace Example { struct D<T> {} class C { System.Type T() => typeof(global::Example.D<int>); D<int> F() => default(global::Example.D<int>); object A() => new global::Example.D<int>[2][]; } }")]
+    [TestCase("using System.Runtime.CompilerServices; namespace Example { class D {} class C { string M() => Cap(typeof(global::Example.D), default(global::Example.D), new global::Example.D[1]); static string Cap(object a, object b, object c, [CallerArgumentExpression(\"a\")] string e = null) => e; } }")]
+    public async Task TypeOfDefaultAndArrayCreationMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();

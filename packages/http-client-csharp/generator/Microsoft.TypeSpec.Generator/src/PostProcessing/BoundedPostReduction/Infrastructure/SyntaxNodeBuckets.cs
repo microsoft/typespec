@@ -32,6 +32,9 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<TypeOfExpressionSyntax>? TypeOfExpressions { get; private set; }
+    internal List<DefaultExpressionSyntax>? DefaultExpressions { get; private set; }
+    internal List<ArrayCreationExpressionSyntax>? ArrayCreations { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -108,6 +111,15 @@ internal sealed class SyntaxNodeBuckets
                     break;
                 case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     (buckets.TypeArgumentLists ??= []).Add(argList);
+                    break;
+                case TypeOfExpressionSyntax typeOf when HasGlobalRoot(typeOf.Type):
+                    (buckets.TypeOfExpressions ??= []).Add(typeOf);
+                    break;
+                case DefaultExpressionSyntax defaultExpr when HasGlobalRoot(defaultExpr.Type):
+                    (buckets.DefaultExpressions ??= []).Add(defaultExpr);
+                    break;
+                case ArrayCreationExpressionSyntax arrayCreation when HasGlobalRoot(arrayCreation.Type.ElementType):
+                    (buckets.ArrayCreations ??= []).Add(arrayCreation);
                     break;
             }
         }
