@@ -32,6 +32,7 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<MemberAccessExpressionSyntax>? ThisMemberCandidates { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -102,6 +103,9 @@ internal sealed class SyntaxNodeBuckets
                     break;
                 case MemberAccessExpressionSyntax member when member.IsKind(SyntaxKind.SimpleMemberAccessExpression) && HasGlobalRoot(member.Expression):
                     (buckets.StaticMemberCandidates ??= []).Add(member);
+                    break;
+                case MemberAccessExpressionSyntax member when member.IsKind(SyntaxKind.SimpleMemberAccessExpression) && member.Expression is ThisExpressionSyntax:
+                    (buckets.ThisMemberCandidates ??= []).Add(member);
                     break;
                 case ObjectCreationExpressionSyntax creation when HasGlobalRoot(creation.Type):
                     (buckets.ObjectCreationCandidates ??= []).Add(creation);
