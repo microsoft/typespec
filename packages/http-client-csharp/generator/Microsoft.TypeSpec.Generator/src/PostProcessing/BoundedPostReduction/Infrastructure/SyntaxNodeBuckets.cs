@@ -37,6 +37,7 @@ internal sealed class SyntaxNodeBuckets
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
         var buckets = new SyntaxNodeBuckets();
+        HashSet<string>? enclosingOrBaseTypeNames = null;
         foreach (var node in root.DescendantNodes(
             static n => n is not DirectiveTriviaSyntax,
             descendIntoTrivia: root.HasStructuredTrivia))
@@ -59,6 +60,20 @@ internal sealed class SyntaxNodeBuckets
 
             switch (node)
             {
+                case TypeDeclarationSyntax typeDecl:
+                    enclosingOrBaseTypeNames ??= [];
+                    enclosingOrBaseTypeNames.Add(typeDecl.Identifier.ValueText);
+                    if (typeDecl.BaseList is not null)
+                    {
+                        foreach (var bt in typeDecl.BaseList.Types)
+                        {
+                            if (TryGetTerminalTypeName(bt.Type) is { } baseName)
+                            {
+                                enclosingOrBaseTypeNames.Add(baseName);
+                            }
+                        }
+                    }
+                    break;
                 case FieldDeclarationSyntax field:
                     (buckets.Fields ??= []).Add(field);
                     break;
@@ -107,7 +122,9 @@ internal sealed class SyntaxNodeBuckets
                         (buckets.StaticMemberCandidates ??= []).Add(member);
                         (buckets.EnclosingStaticMemberCandidates ??= []).Add(member);
                     }
-                    else if (member.Expression is IdentifierNameSyntax)
+                    else if (member.Expression is IdentifierNameSyntax id &&
+                        enclosingOrBaseTypeNames is not null &&
+                        enclosingOrBaseTypeNames.Contains(id.Identifier.ValueText))
                     {
                         (buckets.EnclosingStaticMemberCandidates ??= []).Add(member);
                     }
@@ -160,4 +177,13 @@ internal sealed class SyntaxNodeBuckets
         }
         return false;
     }
+
+    private static string? TryGetTerminalTypeName(TypeSyntax type) => type switch
+    {
+        IdentifierNameSyntax id => id.Identifier.ValueText,
+        GenericNameSyntax generic => generic.Identifier.ValueText,
+        QualifiedNameSyntax qualified => TryGetTerminalTypeName(qualified.Right),
+        AliasQualifiedNameSyntax alias => TryGetTerminalTypeName(alias.Name),
+        _ => null
+    };
 }

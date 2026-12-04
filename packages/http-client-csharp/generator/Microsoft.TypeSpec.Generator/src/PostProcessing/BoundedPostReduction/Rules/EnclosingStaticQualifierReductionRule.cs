@@ -33,18 +33,6 @@ internal static class EnclosingStaticQualifierReductionRule
                 continue;
             }
 
-            if (member.DescendantTrivia().Any(t => member.Span.Contains(t.Span) && !member.Name.Span.Contains(t.Span)) ||
-                member.Ancestors().Any(a => a is AttributeSyntax or CrefSyntax) ||
-                SourceObservationSafety.IsSourceObserved(member, model))
-            {
-                continue;
-            }
-
-            if (member.Name.Identifier.Text == "await" && IsInsideAsyncCallable(member))
-            {
-                continue;
-            }
-
             var receiver = member.Expression;
             var receiverInfo = model.GetSymbolInfo(receiver);
             if (receiverInfo.CandidateReason != CandidateReason.None ||
@@ -59,6 +47,18 @@ internal static class EnclosingStaticQualifierReductionRule
             var enclosingSymbol = model.GetEnclosingSymbol(member.SpanStart);
             var enclosingType = enclosingSymbol as INamedTypeSymbol ?? enclosingSymbol?.ContainingType;
             if (!IsEnclosingOrBaseClassType(receiverType, enclosingType))
+            {
+                continue;
+            }
+
+            if (member.Name.Identifier.Text == "await" && IsInsideAsyncCallable(member))
+            {
+                continue;
+            }
+
+            if (member.DescendantTrivia().Any(t => member.Span.Contains(t.Span) && !member.Name.Span.Contains(t.Span)) ||
+                member.Ancestors().Any(a => a is AttributeSyntax or CrefSyntax) ||
+                SourceObservationSafety.IsSourceObserved(member, model))
             {
                 continue;
             }
