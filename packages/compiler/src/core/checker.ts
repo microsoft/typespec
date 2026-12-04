@@ -76,6 +76,7 @@ import type {
   DiagnosticResult,
   DiagnosticTarget,
   DocContent,
+  DocNode,
   Entity,
   Enum,
   EnumDeclarationExpressionNode,
@@ -9084,15 +9085,17 @@ function linkMapper<T extends Type & TemplatedTypeBase>(typeDef: T, mapper?: Typ
   }
 }
 
+/** Like TypeScript, only the doc comment closest to the declaration applies. */
+function getLastDoc(node: Node | undefined): DocNode | undefined {
+  return node?.docs?.at(-1);
+}
+
 function extractMainDoc(type: Type): string | undefined {
-  if (type.node?.docs === undefined) {
+  const doc = getLastDoc(type.node);
+  if (doc === undefined) {
     return undefined;
   }
-  let mainDoc: string = "";
-  for (const doc of type.node.docs) {
-    mainDoc += getDocContent(doc.content);
-  }
-  const trimmed = mainDoc.trim();
+  const trimmed = getDocContent(doc.content).trim();
   return trimmed === "" ? undefined : trimmed;
 }
 
@@ -9104,32 +9107,22 @@ function extractReturnsDocs(type: Type): {
     returns: undefined,
     errors: undefined,
   };
-  if (type.node?.docs === undefined) {
-    return result;
-  }
-  for (const doc of type.node.docs) {
-    for (const tag of doc.tags) {
-      if (tag.kind === SyntaxKind.DocReturnsTag) {
-        result.returns = getDocContent(tag.content);
-      }
-      if (tag.kind === SyntaxKind.DocErrorsTag) {
-        result.errors = getDocContent(tag.content);
-      }
+  for (const tag of getLastDoc(type.node)?.tags ?? []) {
+    if (tag.kind === SyntaxKind.DocReturnsTag) {
+      result.returns = getDocContent(tag.content);
+    }
+    if (tag.kind === SyntaxKind.DocErrorsTag) {
+      result.errors = getDocContent(tag.content);
     }
   }
   return result;
 }
 
 function extractParamDocs(node: OperationStatementNode): Map<string, string> {
-  if (node.docs === undefined) {
-    return new Map();
-  }
   const paramDocs = new Map();
-  for (const doc of node.docs) {
-    for (const tag of doc.tags) {
-      if (tag.kind === SyntaxKind.DocParamTag) {
-        paramDocs.set(tag.paramName.sv, getDocContent(tag.content));
-      }
+  for (const tag of getLastDoc(node)?.tags ?? []) {
+    if (tag.kind === SyntaxKind.DocParamTag) {
+      paramDocs.set(tag.paramName.sv, getDocContent(tag.content));
     }
   }
   return paramDocs;
@@ -9138,15 +9131,10 @@ function extractParamDocs(node: OperationStatementNode): Map<string, string> {
 function extractPropDocs(
   node: ModelStatementNode | ModelDeclarationExpressionNode,
 ): Map<string, string> {
-  if (node.docs === undefined) {
-    return new Map();
-  }
   const propDocs = new Map();
-  for (const doc of node.docs) {
-    for (const tag of doc.tags) {
-      if (tag.kind === SyntaxKind.DocPropTag) {
-        propDocs.set(tag.propName.sv, getDocContent(tag.content));
-      }
+  for (const tag of getLastDoc(node)?.tags ?? []) {
+    if (tag.kind === SyntaxKind.DocPropTag) {
+      propDocs.set(tag.propName.sv, getDocContent(tag.content));
     }
   }
   return propDocs;
