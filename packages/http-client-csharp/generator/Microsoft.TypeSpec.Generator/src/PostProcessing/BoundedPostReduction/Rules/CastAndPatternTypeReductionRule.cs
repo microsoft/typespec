@@ -57,54 +57,171 @@ internal static class CastAndPatternTypeReductionRule
                 continue;
             }
 
-            // Speculate in a bounded enclosing statement, expression body, or initializer.
-            // Reparse its emitted text first: syntax replacement alone cannot detect cast
-            // versus parenthesized-expression or type-versus-constant pattern grammar changes.
-            var anchor = FindBoundedAnchor(original);
-            if (anchor is null)
+            if (TryVerifyFast(original, candidate, target, model) ||
+                TryVerifyWithSpeculativeModel(original, candidate, target, model))
             {
-                continue;
+                edits.Add(original, candidate);
             }
-
-            var annotation = new SyntaxAnnotation();
-            var replacement = candidate.WithAdditionalAnnotations(annotation);
-            var changed = anchor.ReplaceNode(original, replacement);
-            var options = (CSharpParseOptions)original.SyntaxTree.Options;
-            SemanticModel? speculative = null;
-            var valid = changed switch
-            {
-                IfStatementSyntax ifStatement => TrySpeculateIfCondition(anchor.SpanStart, ifStatement, options, model, out speculative, out changed),
-                StatementSyntax statement =>
-                    SyntaxFactory.ParseStatement(statement.ToFullString(), options: options).IsEquivalentTo(statement) &&
-                    model.TryGetSpeculativeSemanticModel(anchor.SpanStart, statement, out speculative),
-                ArrowExpressionClauseSyntax arrow =>
-                    SyntaxFactory.ParseExpression(arrow.Expression.ToFullString(), options: options).IsEquivalentTo(arrow.Expression) &&
-                    model.TryGetSpeculativeSemanticModel(anchor.SpanStart, arrow, out speculative),
-                EqualsValueClauseSyntax initializer =>
-                    SyntaxFactory.ParseExpression(initializer.Value.ToFullString(), options: options).IsEquivalentTo(initializer.Value) &&
-                    model.TryGetSpeculativeSemanticModel(anchor.SpanStart, initializer, out speculative),
-                _ => false
-            };
-            if (!valid || speculative is null)
-            {
-                continue;
-            }
-
-            var changedType = changed.GetAnnotatedNodes(annotation).OfType<TypeSyntax>().SingleOrDefault();
-            if (changedType?.Parent is null ||
-                !changedType.Parent.IsKind(original.Parent.Kind()) ||
-                !SymbolEqualityComparer.IncludeNullability.Equals(target, speculative.GetTypeInfo(changedType).Type))
-            {
-                continue;
-            }
-
-            if (!OperationsMatch(model.GetOperation(original.Parent), speculative.GetOperation(changedType.Parent)))
-            {
-                continue;
-            }
-
-            edits.Add(original, candidate);
         }
+    }
+
+    private static bool TryVerifyFast(
+        TypeSyntax original,
+        NameSyntax candidate,
+        INamedTypeSymbol target,
+        SemanticModel model)
+    {
+        switch (original.Parent)
+        {
+            case CastExpressionSyntax cast when IsUnambiguousCastOperandStart(cast.Expression.GetFirstToken().Kind()):
+            {
+                if (model.GetOperation(cast) is not IConversionOperation beforeCast ||
+                    beforeCast.IsTryCast ||
+                    beforeCast.Operand.Type?.TypeKind == TypeKind.Error)
+                {
+                    return false;
+                }
+
+                var candidateCast = cast.WithType(candidate);
+                var specType = model.GetSpeculativeTypeInfo(
+                    cast.SpanStart, candidateCast, SpeculativeBindingOption.BindAsExpression);
+                if (!SymbolEqualityComparer.IncludeNullability.Equals(beforeCast.Type, specType.Type))
+                {
+                    return false;
+                }
+
+                var specSymbol = model.GetSpeculativeSymbolInfo(
+                    cast.SpanStart, candidateCast, SpeculativeBindingOption.BindAsExpression);
+                return specSymbol.CandidateReason == CandidateReason.None &&
+                    SymbolEqualityComparer.IncludeNullability.Equals(beforeCast.OperatorMethod, specSymbol.Symbol);
+            }
+
+            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.AsExpression):
+            {
+                if (model.GetOperation(binary) is not IConversionOperation beforeAs ||
+                    !beforeAs.IsTryCast ||
+                    beforeAs.Operand.Type?.TypeKind == TypeKind.Error)
+                {
+                    return false;
+                }
+
+                var candidateBinary = binary.WithRight(candidate);
+                var specType = model.GetSpeculativeTypeInfo(
+                    binary.SpanStart, candidateBinary, SpeculativeBindingOption.BindAsExpression);
+                return SymbolEqualityComparer.IncludeNullability.Equals(beforeAs.Type, specType.Type);
+            }
+
+            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.IsExpression):
+            {
+                if (model.GetOperation(binary) is not IIsTypeOperation beforeIs ||
+                    beforeIs.ValueOperand.Type?.TypeKind == TypeKind.Error)
+                {
+                    return false;
+                }
+
+                // In expression position, if candidate still binds directly to the target type
+                // (not shadowed by a constant, local, field, or property), `expr is T` cannot
+                // turn into a constant pattern.
+                var specName = model.GetSpeculativeSymbolInfo(
+                    original.SpanStart, candidate, SpeculativeBindingOption.BindAsExpression);
+                if (specName.CandidateReason != CandidateReason.None ||
+                    specName.Symbol is not INamedTypeSymbol specNamed ||
+                    !SymbolEqualityComparer.IncludeNullability.Equals(target, specNamed))
+                {
+                    return false;
+                }
+
+                var candidateBinary = binary.WithRight(candidate);
+                var specType = model.GetSpeculativeTypeInfo(
+                    binary.SpanStart, candidateBinary, SpeculativeBindingOption.BindAsExpression);
+                return SymbolEqualityComparer.IncludeNullability.Equals(beforeIs.Type, specType.Type);
+            }
+
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsUnambiguousCastOperandStart(SyntaxKind kind) => kind switch
+    {
+        SyntaxKind.IdentifierToken or
+        SyntaxKind.OpenParenToken or
+        SyntaxKind.TildeToken or
+        SyntaxKind.ExclamationToken or
+        SyntaxKind.NumericLiteralToken or
+        SyntaxKind.StringLiteralToken or
+        SyntaxKind.CharacterLiteralToken or
+        SyntaxKind.InterpolatedStringStartToken or
+        SyntaxKind.InterpolatedVerbatimStringStartToken or
+        SyntaxKind.MultiLineRawStringLiteralToken or
+        SyntaxKind.SingleLineRawStringLiteralToken or
+        SyntaxKind.Utf8StringLiteralToken or
+        SyntaxKind.NewKeyword or
+        SyntaxKind.ThisKeyword or
+        SyntaxKind.BaseKeyword or
+        SyntaxKind.NullKeyword or
+        SyntaxKind.DefaultKeyword or
+        SyntaxKind.TrueKeyword or
+        SyntaxKind.FalseKeyword or
+        SyntaxKind.TypeOfKeyword or
+        SyntaxKind.NameOfKeyword or
+        SyntaxKind.SizeOfKeyword or
+        SyntaxKind.AwaitKeyword or
+        SyntaxKind.CheckedKeyword or
+        SyntaxKind.UncheckedKeyword or
+        SyntaxKind.StackAllocKeyword or
+        SyntaxKind.SwitchKeyword => true,
+        _ => false
+    };
+
+    private static bool TryVerifyWithSpeculativeModel(
+        TypeSyntax original,
+        NameSyntax candidate,
+        INamedTypeSymbol target,
+        SemanticModel model)
+    {
+        // Speculate in a bounded enclosing statement, expression body, or initializer.
+        // Reparse its emitted text first: syntax replacement alone cannot detect cast
+        // versus parenthesized-expression or type-versus-constant pattern grammar changes.
+        var anchor = FindBoundedAnchor(original);
+        if (anchor is null)
+        {
+            return false;
+        }
+
+        var annotation = new SyntaxAnnotation();
+        var replacement = candidate.WithAdditionalAnnotations(annotation);
+        var changed = anchor.ReplaceNode(original, replacement);
+        var options = (CSharpParseOptions)original.SyntaxTree.Options;
+        SemanticModel? speculative = null;
+        var valid = changed switch
+        {
+            IfStatementSyntax ifStatement => TrySpeculateIfCondition(anchor.SpanStart, ifStatement, options, model, out speculative, out changed),
+            StatementSyntax statement =>
+                SyntaxFactory.ParseStatement(statement.ToFullString(), options: options).IsEquivalentTo(statement) &&
+                model.TryGetSpeculativeSemanticModel(anchor.SpanStart, statement, out speculative),
+            ArrowExpressionClauseSyntax arrow =>
+                SyntaxFactory.ParseExpression(arrow.Expression.ToFullString(), options: options).IsEquivalentTo(arrow.Expression) &&
+                model.TryGetSpeculativeSemanticModel(anchor.SpanStart, arrow, out speculative),
+            EqualsValueClauseSyntax initializer =>
+                SyntaxFactory.ParseExpression(initializer.Value.ToFullString(), options: options).IsEquivalentTo(initializer.Value) &&
+                model.TryGetSpeculativeSemanticModel(anchor.SpanStart, initializer, out speculative),
+            _ => false
+        };
+        if (!valid || speculative is null)
+        {
+            return false;
+        }
+
+        var changedType = changed.GetAnnotatedNodes(annotation).OfType<TypeSyntax>().SingleOrDefault();
+        if (changedType?.Parent is null ||
+            !changedType.Parent.IsKind(original.Parent!.Kind()) ||
+            !SymbolEqualityComparer.IncludeNullability.Equals(target, speculative.GetTypeInfo(changedType).Type))
+        {
+            return false;
+        }
+
+        return OperationsMatch(model.GetOperation(original.Parent!), speculative.GetOperation(changedType.Parent));
     }
 
     private static SyntaxNode? FindBoundedAnchor(TypeSyntax original)
