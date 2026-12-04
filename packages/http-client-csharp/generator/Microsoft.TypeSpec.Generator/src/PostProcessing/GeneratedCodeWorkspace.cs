@@ -143,8 +143,11 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        internal Func<SyntaxNode, SemanticModel, SyntaxNode> PrepassReducer { get; set; } = BoundedPostReducer.Reduce;
+
         private async Task<Document[]> ProcessDocumentsHybridBatchedAsync()
         {
+            var prepassReducer = PrepassReducer;
             var prepassTasks = _project.Documents.Where(IsGeneratedDocument).Select(document => Task.Run(async () =>
             {
                 var originalRoot = await document.GetSyntaxRootAsync();
@@ -177,7 +180,7 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     try
                     {
-                        reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel);
+                        reducedRoot = prepassReducer(currentRoot, currentModel);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException and not StackOverflowException)
                     {
