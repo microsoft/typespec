@@ -1784,7 +1784,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             var client = new ClientTestTypeProvider("SampleClient", "Sample");
             var emptySibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
             var trimmedSibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
-            var unreferencedHelper = new UnrootedNestedTestTypeProvider("UnusedHelper", trimmedSibling, "Sample");
+            var unreferencedHelper = new NonRootedNestedTestTypeProvider("UnusedHelper", trimmedSibling, "Sample");
             trimmedSibling.NestedTypesInternal = [unreferencedHelper];
             var customBaseView = new TestTypeProvider(
                 "SampleClient",
@@ -1839,11 +1839,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             Assert.IsTrue(session.ShouldWriteProvider(nonEmptySerializationSibling));
         }
 
-        private sealed class UnrootedNestedTestTypeProvider : TestTypeProvider
+        private sealed class NonRootedNestedTestTypeProvider : TestTypeProvider
         {
             private readonly TypeProvider _declaringTypeProvider;
 
-            public UnrootedNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
+            public NonRootedNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
                 : base(name, TypeSignatureModifiers.Internal, ns: ns)
             {
                 _declaringTypeProvider = declaringTypeProvider;
