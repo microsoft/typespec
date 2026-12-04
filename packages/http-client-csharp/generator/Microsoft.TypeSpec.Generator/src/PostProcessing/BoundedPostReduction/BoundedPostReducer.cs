@@ -24,7 +24,8 @@ internal static class BoundedPostReducer
         }
         if (HasUnsupportedDirectives(root) || root.ContainsDiagnostics ||
             root.SyntaxTree.Options is not CSharpParseOptions { Kind: SourceCodeKind.Regular } ||
-            model.Compilation.Options.OutputKind != OutputKind.DynamicallyLinkedLibrary)
+            model.Compilation.Options.OutputKind != OutputKind.DynamicallyLinkedLibrary ||
+            ExistingNamespaceImportSafety.HasApplicableUsingAlias(root, model.Compilation))
         {
             return root;
         }
@@ -125,6 +126,8 @@ internal static class BoundedPostReducer
                 case AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null }:
                 case TupleElementSyntax { Identifier.RawKind: not 0 }:
                 case ArgumentSyntax { NameColon: not null, Parent: TupleExpressionSyntax }:
+                case ParameterSyntax { Type: not null, Parent.Parent: ParenthesizedLambdaExpressionSyntax }:
+                case UsingDirectiveSyntax { Alias: not null }:
                     return true;
                 case QualifiedNameSyntax qualified when !IsUsingOrNamespaceDeclarationName(qualified):
                     return true;
@@ -132,7 +135,7 @@ internal static class BoundedPostReducer
                     attrId.Identifier.ValueText.EndsWith("Attribute", StringComparison.Ordinal):
                     return true;
                 case GenericNameSyntax generic when generic.Identifier.ValueText == "Nullable" ||
-                    generic.Parent is InvocationExpressionSyntax or MemberAccessExpressionSyntax:
+                    !SyntaxFacts.IsInTypeOnlyContext(generic):
                     return true;
                 case IdentifierNameSyntax id when IsFrameworkTypeAliasName(id.Identifier.ValueText):
                     return true;
@@ -210,10 +213,11 @@ internal static class BoundedPostReducer
         _ => false
     };
 
-    private static bool IsUnusedImportCode(ExpressionSyntax code)
+    private static bool IsUnusedImportCode(ExpressionSyntax code) => code switch
     {
-        var text = code.ToString().Trim();
-        return text.Equals("CS8019", StringComparison.OrdinalIgnoreCase) ||
-            int.TryParse(text, out var number) && number == 8019;
-    }
+        IdentifierNameSyntax identifier =>
+            identifier.Identifier.ValueText.Equals("CS8019", StringComparison.OrdinalIgnoreCase),
+        LiteralExpressionSyntax { Token.Value: int number } => number == 8019,
+        _ => false
+    };
 }

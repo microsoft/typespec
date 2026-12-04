@@ -28,11 +28,34 @@ public class BoundedPostReducerWorkspaceTests
 
     [TestCase("#region R\nnamespace Example { public class D {} public class C { public global::Example.D Value; } }\n#endregion")]
     [TestCase("#pragma warning disable CS8019\nusing System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
+    [TestCase("#pragma warning disable \\u0043S8019\nusing System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
+    [TestCase("#pragma warning restore \\u0043S8019\nnamespace Example { public class D {} public class C { public global::Example.D Value; } }")]
+    [TestCase("#pragma warning disable 8019\nusing System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
+    [TestCase("#pragma warning disable 8_019\nusing System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
+    [TestCase("#pragma warning disable 0x1F53\nusing System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
+    [TestCase("#pragma warning disable CS0168, \\u0043S8019\nusing System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
     [TestCase("#nullable enable\nnamespace Example { public class D {} public class C { public global::Example.D Value; } }")]
     public void UnsupportedDirectivesRetainWholeDocument(string source)
     {
         var actual = BoundedPostReductionTestHelpers.Reduce(source);
         Assert.That(actual, Is.EqualTo(source));
+    }
+
+    [Test]
+    public void EscapedPragmaSuppressesUnusedImportDiagnostic()
+    {
+        const string body = "using System;\nnamespace Example { public class C { public global::System.DateTimeOffset Value; } }";
+        var baseline = BoundedPostReductionTestHelpers.CreateCompilation(body, out var baselineTree);
+        var suppressed = BoundedPostReductionTestHelpers.CreateCompilation("#pragma warning disable \\u0043S8019\n" + body, out var suppressedTree);
+        Assert.That(baseline.GetSemanticModel(baselineTree).GetDiagnostics().Any(d => d.Id == "CS8019"), Is.True);
+        Assert.That(suppressed.GetSemanticModel(suppressedTree).GetDiagnostics().Any(d => d.Id == "CS8019"), Is.False);
+    }
+
+    [Test]
+    public void UnrelatedPragmaStillAllowsReduction()
+    {
+        const string source = "#pragma warning disable CS0168\nnamespace Example { public class D {} public class C { public global::Example.D Value; } }";
+        Assert.That(BoundedPostReductionTestHelpers.Reduce(source), Is.EqualTo(source.Replace("global::Example.D", "D")));
     }
 
     [Test]
@@ -213,10 +236,51 @@ public class BoundedPostReducerWorkspaceTests
     [TestCase("namespace Sample { /// <summary><see cref=\"Sample.C\"/></summary>\npublic class C { } }")]
     [TestCase("namespace Sample { public class C { public (int, int) M(int x, int y) => (x: x, y: y); } }")]
     [TestCase("#nullable disable\nnamespace Sample { public class D { } public class C { public D? Value; } }")]
+    [TestCase("using System; namespace Sample { public class C { public Func<int, int> F = (int x) => x; } }")]
+    [TestCase("namespace Sample { public class C { public C Next; public T Echo<T>(T value) => value; public void M() { Next?.Echo<int>(1); } } }")]
+    [TestCase("using System; namespace Sample { public class C { static T Id<T>(T value) => value; public Func<int, int> F = Id<int>; } }")]
+    [TestCase("using Alias = Sample.Dep; namespace Sample { public class Dep {} public class C { public Dep Field; } }")]
     public void NeedsRoslynSimplificationReturnsTrueWhenReducibleSyntaxRemains(string source)
     {
         var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(documentationMode: DocumentationMode.Parse));
         Assert.That(BoundedPostReducer.NeedsRoslynSimplification(tree.GetRoot()), Is.True);
+    }
+
+    [Test]
+    public void TypeOnlyGenericDoesNotRequireRoslyn()
+    {
+        const string source = "using System.Collections.Generic; namespace Sample { public class C { public List<int> Field; } }";
+        var tree = CSharpSyntaxTree.ParseText(source);
+        Assert.That(BoundedPostReducer.NeedsRoslynSimplification(tree.GetRoot()), Is.False);
+    }
+
+    [TestCase("using System; namespace Sample { public class C { public Func<int, int> F = (int x) => x; } }")]
+    [TestCase("namespace Sample { public class C { public C Next; public T Echo<T>(T value) => value; public void M() { Next?.Echo<int>(1); } } }")]
+    [TestCase("using System; namespace Sample { public class C { static T Id<T>(T value) => value; public Func<int, int> F = Id<int>; } }")]
+    [TestCase("using Alias = Sample.Dep; namespace Sample { public class Dep {} public class C { public global::Sample.Dep Field; } }")]
+    public async Task RemainingSyntaxAndAliasesMatchNative(string source)
+    {
+        var nativeText = await RunPureRoslynAsync(source);
+        var workspaceText = await RunWorkspaceAsync(source);
+        Assert.That(workspaceText, Is.EqualTo(nativeText));
+    }
+
+    [Test]
+    public async Task GlobalAliasInAnotherDocumentMatchesNative()
+    {
+        const string source = "namespace Sample { public class Dep {} public class C { public global::Sample.Dep Field; } }";
+        const string additionalSource = "global using Alias = Sample.Dep;";
+        Assert.That(BoundedPostReductionTestHelpers.Reduce(source, additionalSource: additionalSource), Is.EqualTo(source));
+        var nativeText = await RunPureRoslynAsync(source, additionalSource);
+        var workspaceText = await RunWorkspaceAsync(source, additionalSource: additionalSource);
+        Assert.That(workspaceText, Is.EqualTo(nativeText));
+    }
+
+    [Test]
+    public void DirectReduceRetainsLocalAliasSpellingForRoslyn()
+    {
+        const string source = "using Alias = Sample.Dep; namespace Sample { public class Dep {} public class C { public global::Sample.Dep Field; } }";
+        Assert.That(BoundedPostReductionTestHelpers.Reduce(source), Is.EqualTo(source));
     }
 
     [Test]
@@ -242,7 +306,7 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
-    private static async Task<string> RunPureRoslynAsync(string source)
+    private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -253,6 +317,10 @@ public class BoundedPostReducerWorkspaceTests
             .AddMetadataReferences(references)
             .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
             .WithParseOptions(new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.Parse));
+        if (additionalSource is not null)
+        {
+            project = project.AddDocument("Additional.cs", SourceText.From(additionalSource)).Project;
+        }
         var doc = project.AddDocument("Host.cs", SourceText.From(source));
         var root = (await doc.GetSyntaxRootAsync())!;
         var reduced = await Simplifier.ReduceAsync(doc.WithSyntaxRoot(root.WithAdditionalAnnotations(Simplifier.Annotation)));
@@ -262,7 +330,8 @@ public class BoundedPostReducerWorkspaceTests
     private static async Task<string> RunWorkspaceAsync(
         string source,
         bool disableRoslynReduce = false,
-        LibraryRewriter? customRewriter = null)
+        LibraryRewriter? customRewriter = null,
+        string? additionalSource = null)
     {
         await MockHelpers.LoadMockGeneratorAsync(
             configuration: disableRoslynReduce ? """{"disable-roslyn-reduce": true}""" : null);
@@ -273,6 +342,10 @@ public class BoundedPostReducerWorkspaceTests
 
         var workspace = await GeneratedCodeWorkspace.Create(false);
         await workspace.AddGeneratedFile(new CodeFile(source, "Host.cs"));
+        if (additionalSource is not null)
+        {
+            await workspace.AddGeneratedFile(new CodeFile(additionalSource, "Additional.cs"));
+        }
 
         await foreach (var (name, text) in workspace.GetGeneratedFilesAsync())
         {

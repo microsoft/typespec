@@ -65,14 +65,25 @@ internal sealed class ExistingNamespaceImportSafety
             _model.LookupNamespacesAndTypes(occurrence.SpanStart, name: typeName).Any(s => s is IAliasSymbol);
     }
 
+    internal static bool HasApplicableUsingAlias(SyntaxNode root, Compilation compilation) =>
+        HasLocalUsingAlias(root) || GetEnvironment(compilation).HasGlobalUsingAlias;
+
+    private static bool HasLocalUsingAlias(SyntaxNode root)
+    {
+        var ignored = false;
+        var hasAlias = false;
+        var ignoredGlobalAlias = false;
+        var ignoredExtern = false;
+        CompilationImportEnvironment.ScanContainer(root, ref ignored, ref hasAlias, ref ignoredGlobalAlias, ref ignoredExtern);
+        return hasAlias;
+    }
+
     private bool HasLocalUsingAlias()
     {
         if (!_localAliasChecked)
         {
             _localAliasChecked = true;
-            var ignored = false;
-            var ignoredExtern = false;
-            CompilationImportEnvironment.ScanContainer(_root, ref ignored, ref _hasLocalUsingAlias, ref ignoredExtern);
+            _hasLocalUsingAlias = HasLocalUsingAlias(_root);
         }
         return _hasLocalUsingAlias;
     }
@@ -101,10 +112,12 @@ internal sealed class ExistingNamespaceImportSafety
             HasImport(_activatableImports, occurrence, targetNamespace);
     }
 
-    private CompilationImportEnvironment GetEnvironment() =>
-        _environment ??= s_environments.GetValue(
-            _model.Compilation,
-            static compilation => new Lazy<CompilationImportEnvironment>(() => CompilationImportEnvironment.Analyze(compilation))).Value;
+    private CompilationImportEnvironment GetEnvironment() => _environment ??= GetEnvironment(_model.Compilation);
+
+    private static CompilationImportEnvironment GetEnvironment(Compilation compilation) =>
+        s_environments.GetValue(
+            compilation,
+            static c => new Lazy<CompilationImportEnvironment>(() => CompilationImportEnvironment.Analyze(c))).Value;
 
     private (SyntaxNode Scope, INamespaceSymbol Namespace)[]? TryGetFastPathImports()
     {
@@ -281,12 +294,14 @@ internal sealed class ExistingNamespaceImportSafety
     {
         internal bool HasUnsupportedDirectives { get; }
         internal bool HasAnyUsingAlias { get; }
+        internal bool HasGlobalUsingAlias { get; }
         internal bool HasExternAliases { get; }
 
-        private CompilationImportEnvironment(bool hasUnsupportedDirectives, bool hasAnyUsingAlias, bool hasExternAliases)
+        private CompilationImportEnvironment(bool hasUnsupportedDirectives, bool hasAnyUsingAlias, bool hasGlobalUsingAlias, bool hasExternAliases)
         {
             HasUnsupportedDirectives = hasUnsupportedDirectives;
             HasAnyUsingAlias = hasAnyUsingAlias;
+            HasGlobalUsingAlias = hasGlobalUsingAlias;
             HasExternAliases = hasExternAliases;
         }
 
@@ -294,19 +309,20 @@ internal sealed class ExistingNamespaceImportSafety
         {
             var hasUnsupported = false;
             var hasAlias = false;
+            var hasGlobalAlias = false;
             var hasExtern = false;
             foreach (var tree in compilation.SyntaxTrees)
             {
-                ScanContainer(tree.GetRoot(), ref hasUnsupported, ref hasAlias, ref hasExtern);
-                if (hasUnsupported && hasAlias && hasExtern)
+                ScanContainer(tree.GetRoot(), ref hasUnsupported, ref hasAlias, ref hasGlobalAlias, ref hasExtern);
+                if (hasUnsupported && hasAlias && hasGlobalAlias && hasExtern)
                 {
                     break;
                 }
             }
-            return new CompilationImportEnvironment(hasUnsupported, hasAlias, hasExtern);
+            return new CompilationImportEnvironment(hasUnsupported, hasAlias, hasGlobalAlias, hasExtern);
         }
 
-        internal static void ScanContainer(SyntaxNode node, ref bool hasUnsupported, ref bool hasAlias, ref bool hasExtern)
+        internal static void ScanContainer(SyntaxNode node, ref bool hasUnsupported, ref bool hasAlias, ref bool hasGlobalAlias, ref bool hasExtern)
         {
             switch (node)
             {
@@ -316,12 +332,12 @@ internal sealed class ExistingNamespaceImportSafety
                         hasUnsupported = true;
                         hasExtern = true;
                     }
-                    ScanUsings(unit.Usings, ref hasUnsupported, ref hasAlias);
+                    ScanUsings(unit.Usings, ref hasUnsupported, ref hasAlias, ref hasGlobalAlias);
                     foreach (var member in unit.Members)
                     {
                         if (member is BaseNamespaceDeclarationSyntax ns)
                         {
-                            ScanContainer(ns, ref hasUnsupported, ref hasAlias, ref hasExtern);
+                            ScanContainer(ns, ref hasUnsupported, ref hasAlias, ref hasGlobalAlias, ref hasExtern);
                         }
                     }
                     break;
@@ -331,29 +347,34 @@ internal sealed class ExistingNamespaceImportSafety
                         hasUnsupported = true;
                         hasExtern = true;
                     }
-                    ScanUsings(ns.Usings, ref hasUnsupported, ref hasAlias);
+                    ScanUsings(ns.Usings, ref hasUnsupported, ref hasAlias, ref hasGlobalAlias);
                     foreach (var member in ns.Members)
                     {
                         if (member is BaseNamespaceDeclarationSyntax nested)
                         {
-                            ScanContainer(nested, ref hasUnsupported, ref hasAlias, ref hasExtern);
+                            ScanContainer(nested, ref hasUnsupported, ref hasAlias, ref hasGlobalAlias, ref hasExtern);
                         }
                     }
                     break;
             }
         }
 
-        private static void ScanUsings(SyntaxList<UsingDirectiveSyntax> usings, ref bool hasUnsupported, ref bool hasAlias)
+        private static void ScanUsings(SyntaxList<UsingDirectiveSyntax> usings, ref bool hasUnsupported, ref bool hasAlias, ref bool hasGlobalAlias)
         {
             foreach (var u in usings)
             {
-                if (u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword) || u.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+                var isGlobal = u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword);
+                if (isGlobal || u.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
                 {
                     hasUnsupported = true;
                 }
                 if (u.Alias != null)
                 {
                     hasAlias = true;
+                    if (isGlobal)
+                    {
+                        hasGlobalAlias = true;
+                    }
                 }
             }
         }
