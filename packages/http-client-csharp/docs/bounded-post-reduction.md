@@ -53,12 +53,13 @@ Every rule enforces the following before emitting an edit:
 | `ReturnTypeOfBodyReductionRule`     | Two-statement `T seed = default; return PrivateHelper(typeof(T));` member method bodies. | Retains `typeof(...)` operand when the helper can observe argument source text.                                         |
 | `StaticMemberReceiverReductionRule` | `global::Ns.Type.Member` static method, field, property, and enum receivers.             | Verifies receiver, member, and invocation overload binding; excludes source-observed contexts.                          |
 | `ObjectCreationTypeReductionRule`   | `new global::Ns.Type(...)` and `new global::Ns.Box<T>(...)` expressions.                 | Verifies constructor overload binding; excludes source-observed contexts.                                               |
+| `CastAndPatternTypeReductionRule`   | Scalar and generic cast, `as`, `is`, and type/declaration pattern types in bounded statement, expression-body, and initializer contexts. | Reparses and speculatively binds the enclosing context; verifies operation equivalence; retains source-observed and overlapping generic cases. |
 | `GenericTypeArgumentReductionRule`  | `global::`-rooted scalar and generic type arguments inside `TypeArgumentListSyntax`.     | Excludes source-observed contexts; composes with outer generic edits via `ApplyEdit`.                                   |
 | `XmlCrefTypeReductionRule`          | XML documentation `cref` type and `Type.Member` references.                              | Uses `TryGetSpeculativeSemanticModel` for cref binding verification.                                                    |
 
 ## Residual Constructs Left to Roslyn Fallback
 
-Constructs intentionally outside the bounded rule set—such as explicit interface implementations, nested type qualifications, generic static receivers, cast/pattern/attribute expressions, redundant parentheses, and `this.` qualifications—are left unchanged by the prepass and simplified by `Simplifier.ReduceAsync`.
+Constructs intentionally outside the bounded rule set—such as explicit interface implementations, nested type qualifications, generic static receivers, unsupported cast/pattern forms, attribute expressions, redundant parentheses, and `this.` qualifications—are left unchanged by the prepass and simplified by `Simplifier.ReduceAsync`.
 
 ## Known Inherited Limitations (Native Roslyn Parity)
 

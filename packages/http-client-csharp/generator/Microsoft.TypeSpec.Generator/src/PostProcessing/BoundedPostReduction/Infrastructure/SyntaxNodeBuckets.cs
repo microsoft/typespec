@@ -32,6 +32,7 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<TypeSyntax>? CastAndPatternTypes { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -108,6 +109,18 @@ internal sealed class SyntaxNodeBuckets
                     break;
                 case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     (buckets.TypeArgumentLists ??= []).Add(argList);
+                    break;
+                case CastExpressionSyntax cast when HasGlobalRoot(cast.Type):
+                    (buckets.CastAndPatternTypes ??= []).Add(cast.Type);
+                    break;
+                case BinaryExpressionSyntax binary when (binary.IsKind(SyntaxKind.IsExpression) || binary.IsKind(SyntaxKind.AsExpression)) && binary.Right is TypeSyntax type && HasGlobalRoot(type):
+                    (buckets.CastAndPatternTypes ??= []).Add(type);
+                    break;
+                case TypePatternSyntax pattern when HasGlobalRoot(pattern.Type):
+                    (buckets.CastAndPatternTypes ??= []).Add(pattern.Type);
+                    break;
+                case DeclarationPatternSyntax pattern when HasGlobalRoot(pattern.Type):
+                    (buckets.CastAndPatternTypes ??= []).Add(pattern.Type);
                     break;
             }
         }

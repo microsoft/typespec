@@ -308,6 +308,16 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [TestCase("namespace Example { class D {} class C { object M(object value) => (global::Example.D)value; object A(object value) => value as global::Example.D; bool P(object value) => value is global::Example.D d && d != null; } }")]
+    [TestCase("namespace Example { class D {} class C { const D D = null; bool M(object value) => value is global::Example.D; bool S(object value) => value switch { global::Example.D => true, _ => false }; } }")]
+    [TestCase("namespace Example { class D {} class C { bool M(object value) { if (value is global::Example.D d) { return d != null; } return false; } } }")]
+    [TestCase("namespace Example { struct D { public static explicit operator D(int x) => default; } class C { object M(int value) { int D = 1; return (global::Example.D)(-value); } } }")]
+    [TestCase("using System.Runtime.CompilerServices; namespace Example { class D {} class C { string M(object value) => Capture((global::Example.D)value, value as global::Example.D, value is global::Example.D); static string Capture(object x, object a, bool y, [CallerArgumentExpression(\"x\")] string text = null) => text; } }")]
+    public async Task CastAndPatternTypesMatchNativeRoslyn(string source)
+    {
+        Assert.That(await RunWorkspaceAsync(source), Is.EqualTo(await RunPureRoslynAsync(source)));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();
