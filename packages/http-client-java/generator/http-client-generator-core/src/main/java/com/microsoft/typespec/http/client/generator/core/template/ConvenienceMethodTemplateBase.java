@@ -580,6 +580,8 @@ abstract class ConvenienceMethodTemplateBase {
             writeValidationForVersioning(convenienceMethod, parametersMap.keySet(), methodBlock);
             Set<String> usedNames = new HashSet<>(MethodUtil.getMethodVariableNames(convenienceMethod));
             String lastEventIdName = MethodUtil.getAvailableVariableName("lastEventId", usedNames);
+            usedNames.add(lastEventIdName);
+            String requestCallbackName = MethodUtil.getAvailableVariableName("httpRequest", usedNames);
             writeReconnectingSseMultipartInvocation(convenienceMethod, protocolMethod, lastEventIdName, methodBlock,
                 lambdaBlock -> {
                     createEmptyRequestOptions(lambdaBlock);
@@ -640,8 +642,9 @@ abstract class ConvenienceMethodTemplateBase {
                                 setBlock -> setBlock
                                     .line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
                                         + lastEventIdName + ");"))
-                            .elseBlock(clearBlock -> clearBlock.line(
-                                "requestOptions.addRequestCallback(request -> request.getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
+                            .elseBlock(clearBlock -> clearBlock.line("requestOptions.addRequestCallback("
+                                + requestCallbackName + " -> " + requestCallbackName
+                                + ".getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
                     });
                     String invocationExpression = protocolMethod.getMethodInputParameters().stream().map(p -> {
                         String parameterName = p.getName();
@@ -688,6 +691,7 @@ abstract class ConvenienceMethodTemplateBase {
         usedNames.add(factoryName);
         String lastEventIdName = MethodUtil.getAvailableVariableName("lastEventId", usedNames);
         usedNames.add(lastEventIdName);
+        String requestCallbackName = MethodUtil.getAvailableVariableName("httpRequest", usedNames);
 
         methodBlock.line("Function<String, RequestOptions> " + factoryName + " = " + lastEventIdName + " -> {");
         methodBlock.indent(() -> {
@@ -746,8 +750,9 @@ abstract class ConvenienceMethodTemplateBase {
                 ifBlock.ifBlock("!" + lastEventIdName + ".isEmpty()",
                     setBlock -> setBlock.line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
                         + lastEventIdName + ");"))
-                    .elseBlock(clearBlock -> clearBlock.line(
-                        "requestOptions.addRequestCallback(request -> request.getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
+                    .elseBlock(clearBlock -> clearBlock
+                        .line("requestOptions.addRequestCallback(" + requestCallbackName + " -> " + requestCallbackName
+                            + ".getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
             });
             methodBlock.methodReturn("requestOptions");
         });

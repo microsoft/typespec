@@ -178,8 +178,13 @@ public final class ProtocolClient {
     public CloseableIterableStream<ProtocolEvent> id() {
         Function<String, RequestOptions> requestOptionsFactory = lastEventId -> {
             RequestOptions requestOptions = new RequestOptions();
-            if (lastEventId != null && !lastEventId.isEmpty()) {
-                requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+            if (lastEventId != null) {
+                if (!lastEventId.isEmpty()) {
+                    requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+                } else {
+                    requestOptions.addRequestCallback(
+                        httpRequest -> httpRequest.getHeaders().remove(HttpHeaderName.fromString("Last-Event-ID")));
+                }
             }
             return requestOptions;
         };
@@ -210,8 +215,13 @@ public final class ProtocolClient {
     public CloseableIterableStream<ProtocolEvent> invalidId() {
         Function<String, RequestOptions> requestOptionsFactory = lastEventId -> {
             RequestOptions requestOptions = new RequestOptions();
-            if (lastEventId != null && !lastEventId.isEmpty()) {
-                requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+            if (lastEventId != null) {
+                if (!lastEventId.isEmpty()) {
+                    requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+                } else {
+                    requestOptions.addRequestCallback(
+                        httpRequest -> httpRequest.getHeaders().remove(HttpHeaderName.fromString("Last-Event-ID")));
+                }
             }
             return requestOptions;
         };
@@ -242,8 +252,13 @@ public final class ProtocolClient {
     public CloseableIterableStream<ProtocolEvent> retry() {
         Function<String, RequestOptions> requestOptionsFactory = lastEventId -> {
             RequestOptions requestOptions = new RequestOptions();
-            if (lastEventId != null && !lastEventId.isEmpty()) {
-                requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+            if (lastEventId != null) {
+                if (!lastEventId.isEmpty()) {
+                    requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+                } else {
+                    requestOptions.addRequestCallback(
+                        httpRequest -> httpRequest.getHeaders().remove(HttpHeaderName.fromString("Last-Event-ID")));
+                }
             }
             return requestOptions;
         };
@@ -274,8 +289,13 @@ public final class ProtocolClient {
     public CloseableIterableStream<ProtocolEvent> invalidRetry() {
         Function<String, RequestOptions> requestOptionsFactory = lastEventId -> {
             RequestOptions requestOptions = new RequestOptions();
-            if (lastEventId != null && !lastEventId.isEmpty()) {
-                requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+            if (lastEventId != null) {
+                if (!lastEventId.isEmpty()) {
+                    requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+                } else {
+                    requestOptions.addRequestCallback(
+                        httpRequest -> httpRequest.getHeaders().remove(HttpHeaderName.fromString("Last-Event-ID")));
+                }
             }
             return requestOptions;
         };
@@ -306,8 +326,13 @@ public final class ProtocolClient {
     public CloseableIterableStream<ProtocolEvent> reconnect() {
         Function<String, RequestOptions> requestOptionsFactory = lastEventId -> {
             RequestOptions requestOptions = new RequestOptions();
-            if (lastEventId != null && !lastEventId.isEmpty()) {
-                requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+            if (lastEventId != null) {
+                if (!lastEventId.isEmpty()) {
+                    requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+                } else {
+                    requestOptions.addRequestCallback(
+                        httpRequest -> httpRequest.getHeaders().remove(HttpHeaderName.fromString("Last-Event-ID")));
+                }
             }
             return requestOptions;
         };

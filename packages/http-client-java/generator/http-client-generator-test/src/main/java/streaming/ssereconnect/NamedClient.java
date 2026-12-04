@@ -86,8 +86,13 @@ public final class NamedClient {
     public CloseableIterableStream<ResponseEvent> receive() {
         Function<String, RequestOptions> requestOptionsFactory = lastEventId -> {
             RequestOptions requestOptions = new RequestOptions();
-            if (lastEventId != null && !lastEventId.isEmpty()) {
-                requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+            if (lastEventId != null) {
+                if (!lastEventId.isEmpty()) {
+                    requestOptions.setHeader(HttpHeaderName.fromString("Last-Event-ID"), lastEventId);
+                } else {
+                    requestOptions.addRequestCallback(
+                        httpRequest -> httpRequest.getHeaders().remove(HttpHeaderName.fromString("Last-Event-ID")));
+                }
             }
             return requestOptions;
         };
