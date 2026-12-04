@@ -1799,15 +1799,32 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
                 "SampleClient",
                 "Sample",
                 attributes: [new AttributeStatement(typeof(ObsoleteAttribute))]);
+            var baseModelType = CreateNamedType("BaseModel", "Sample");
+            var derivedModel = new TestTypeProvider(
+                "DerivedModel",
+                TypeSignatureModifiers.Public,
+                ns: "Sample",
+                baseType: baseModelType);
+            var emptySerializationSibling = new SiblingPartialTestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: baseModelType);
+            var nonEmptySerializationSibling = new SiblingPartialTestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: CreateNamedType("OtherBaseModel", "Sample"));
+            derivedModel.Update(serializations: [emptySerializationSibling, nonEmptySerializationSibling]);
             var outputLibrary = new TestOutputLibrary(
                 client,
                 emptySibling,
                 trimmedSibling,
                 emptySiblingWithCustomBase,
-                nonEmptySibling);
+                nonEmptySibling,
+                derivedModel);
             MockHelpers.LoadMockGenerator(
                 createOutputLibrary: () => outputLibrary,
                 configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+            CodeModelGenerator.Instance.AddTypeToKeep(derivedModel.Type.FullyQualifiedName);
 
             using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
 
@@ -1817,6 +1834,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             Assert.IsFalse(session.ShouldWriteProvider(trimmedSibling));
             Assert.IsFalse(session.ShouldWriteProvider(emptySiblingWithCustomBase));
             Assert.IsTrue(session.ShouldWriteProvider(nonEmptySibling));
+            Assert.IsTrue(session.ShouldWriteProvider(derivedModel));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySerializationSibling));
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptySerializationSibling));
         }
 
         private sealed class UnrootedNestedTestTypeProvider : TestTypeProvider
@@ -1843,8 +1863,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
                 string name,
                 string ns,
                 TypeProvider? customCodeView = null,
-                MethodBodyStatement[]? attributes = null)
-                : base(name, TypeSignatureModifiers.Public, ns: ns)
+                MethodBodyStatement[]? attributes = null,
+                CSharpType? baseType = null)
+                : base(name, TypeSignatureModifiers.Public, ns: ns, baseType: baseType)
             {
                 _customCodeView = customCodeView;
                 _attributes = attributes ?? [];

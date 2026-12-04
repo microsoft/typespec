@@ -218,7 +218,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             Implements.Count == 0 &&
             Attributes.Count == 0 &&
             WhereClause is null &&
-            (BaseType is null || (CustomCodeView?.BaseType is { } customBaseType && BaseType.Equals(customBaseType)));
+            (BaseType is null ||
+                (CustomCodeView?.BaseType is { } customBaseType && BaseType.Equals(customBaseType)) ||
+                (SerializationProviderOwner?.BaseType is { } ownerBaseType && BaseType.Equals(ownerBaseType)));
 
         protected internal virtual bool IsClientProvider => false;
 
