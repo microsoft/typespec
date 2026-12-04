@@ -81,7 +81,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writer.WriteStartArray(),
                 new ForEachStatement("item", enumerableParameter.As(enumerableParameter.Type), out var item)
                 {
-                    writer.WriteObjectValue(item.As(tType), ModelSerializationExtensionsSnippets.Wire)
+                    // The loop item has type T, so C# can infer the generic overload.
+                    writer.Invoke(ModelSerializationExtensionsSnippets.WriteObjectValueMethodName, [item, ModelSerializationExtensionsSnippets.Wire]).Terminate()
                 },
                 writer.WriteEndArray(),
                 MethodBodyStatement.EmptyLine,
@@ -151,7 +152,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Declare("i", Int(0), out var i),
                 new ForStatement(null, i.LessThan(spanParameter.Property(nameof(ReadOnlySpan<byte>.Length))), i.Increment())
                 {
-                    writer.WriteObjectValue(new IndexerExpression(spanParameter, i).As(tType), ModelSerializationExtensionsSnippets.Wire)
+                    writer.Invoke(ModelSerializationExtensionsSnippets.WriteObjectValueMethodName, [new IndexerExpression(spanParameter, i), ModelSerializationExtensionsSnippets.Wire]).Terminate()
                 },
                 writer.WriteEndArray(),
                 MethodBodyStatement.EmptyLine,
@@ -187,7 +188,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 new ForEachStatement("item", dictionaryParameter.As(dictionaryParameter.Type), out var item)
                 {
                     writer.WritePropertyName(item.Property("Key")),
-                    writer.WriteObjectValue(item.Property("Value").As(valueType), ModelSerializationExtensionsSnippets.Wire)
+                    writer.Invoke(ModelSerializationExtensionsSnippets.WriteObjectValueMethodName, [item.Property("Value"), ModelSerializationExtensionsSnippets.Wire]).Terminate()
                 },
                 writer.WriteEndObject(),
                 MethodBodyStatement.EmptyLine,
@@ -304,7 +305,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 xmlWriter.WriteStartElement(rootNameHintParameter),
                 new ForEachStatement("item", enumerableParameter.As(enumerableParameter.Type), out var item)
                 {
-                    xmlWriter.WriteObjectValue(item.As(tType), ModelSerializationExtensionsSnippets.Wire, childNameHintParameter)
+                    xmlWriter.Invoke(ModelSerializationExtensionsSnippets.WriteObjectValueMethodName, [item, ModelSerializationExtensionsSnippets.Wire, childNameHintParameter]).Terminate()
                 },
                 xmlWriter.WriteEndElement(),
             ]);
