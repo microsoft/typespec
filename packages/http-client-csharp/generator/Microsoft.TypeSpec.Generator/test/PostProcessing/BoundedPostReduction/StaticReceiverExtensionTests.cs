@@ -35,10 +35,16 @@ public class StaticReceiverExtensionTests
     [TestCase(
         "using System.Runtime.CompilerServices; namespace Example { public enum Mode { Fast } public class C { public string M() => Cap(observed: 1, unobserved: global::Example.Mode.Fast); static string Cap(Mode unobserved, int observed, [CallerArgumentExpression(\"observed\")] string e = \"\") => e; } }",
         "using System.Runtime.CompilerServices; namespace Example { public enum Mode { Fast } public class C { public string M() => Cap(observed: 1, unobserved: Mode.Fast); static string Cap(Mode unobserved, int observed, [CallerArgumentExpression(\"observed\")] string e = \"\") => e; } }")]
+    [TestCase(
+        "namespace Example { public class Clock { public static int Now() => 1; } public class C { public string T() => nameof(global::Example.Clock); public string M() => nameof(global::Example.Clock.Now); } }",
+        "namespace Example { public class Clock { public static int Now() => 1; } public class C { public string T() => nameof(Clock); public string M() => nameof(Clock.Now); } }")]
     public void ReducesGenericReceiversMethodGroupsAndUnobservedSiblingArguments(string source, string expected)
     {
         BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
+
+    [TestCase("namespace Example { public class Clock {} public class C { class Clock {} public string T() => nameof(global::Example.Clock); } }")]
+    [TestCase("using System.Runtime.CompilerServices; namespace Example { public class Clock {} public class C { public string T() => Cap(nameof(global::Example.Clock)); static string Cap(string v, [CallerArgumentExpression(\"v\")] string e = \"\") => e; } }")]
 
     [TestCase("using System.Runtime.CompilerServices; namespace Example { public enum Mode { Fast } public class C { public string M() => Cap(global::Example.Mode.Fast, 1); static string Cap(Mode observed, int other, [CallerArgumentExpression(\"observed\")] string e = \"\") => e; } }")]
     [TestCase("using System.Runtime.CompilerServices; namespace Example { public enum Mode { Fast } public class C { public string M() => Cap(unobserved: 1, observed: global::Example.Mode.Fast); static string Cap(int unobserved, Mode observed, [CallerArgumentExpression(\"observed\")] string e = \"\") => e; } }")]

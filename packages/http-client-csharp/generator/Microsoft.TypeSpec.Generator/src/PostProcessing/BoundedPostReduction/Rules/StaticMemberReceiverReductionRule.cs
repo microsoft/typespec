@@ -205,4 +205,118 @@ internal static class StaticMemberReceiverReductionRule
             edits.Add(receiver, candidateReceiver);
         }
     }
+
+    internal static void CollectNameOfEdits(
+        IReadOnlyList<InvocationExpressionSyntax> nameOfExpressions,
+        SemanticModel model,
+        ExistingNamespaceImportSafety imports,
+        IDictionary<SyntaxNode, SyntaxNode> edits)
+    {
+        foreach (var invocation in nameOfExpressions)
+        {
+            if (SourceObservationSafety.IsSourceObserved(invocation, model) ||
+                model.GetOperation(invocation) is not INameOfOperation origOp ||
+                origOp.ConstantValue is not { HasValue: true, Value: string origName })
+            {
+                continue;
+            }
+
+            var argExpr = invocation.ArgumentList.Arguments[0].Expression;
+            if (edits.ContainsKey(argExpr) || argExpr.ContainsAnnotations)
+            {
+                continue;
+            }
+
+            var enclosing = model.GetEnclosingSymbol(invocation.SpanStart);
+            var ownerNamespace = enclosing is INamespaceSymbol ns ? ns : enclosing?.ContainingNamespace;
+            if (ownerNamespace is null)
+            {
+                continue;
+            }
+
+            // Case 1: nameof(global::Ns.Type) -> nameof(Type)
+            var argInfo = model.GetSymbolInfo(argExpr);
+            if (argInfo.CandidateReason == CandidateReason.None &&
+                argInfo.Symbol is INamedTypeSymbol targetType &&
+                targetType.TypeKind != TypeKind.Error && targetType.Arity == 0 && targetType.ContainingType == null &&
+                targetType.Name == origName)
+            {
+                var isSimple = argExpr is MemberAccessExpressionSyntax { Name: IdentifierNameSyntax } or
+                    QualifiedNameSyntax { Right: IdentifierNameSyntax } or
+                    AliasQualifiedNameSyntax { Name: IdentifierNameSyntax };
+                if (!isSimple || argExpr.DescendantTrivia().Any(t => argExpr.Span.Contains(t.Span)) ||
+                    imports.HasAliasConflict(argExpr, targetType.Name))
+                {
+                    continue;
+                }
+
+                if (!SymbolEqualityComparer.Default.Equals(
+                    model.Compilation.GetCompilationNamespace(targetType.ContainingNamespace),
+                    model.Compilation.GetCompilationNamespace(ownerNamespace)) &&
+                    !imports.HasUsedOrActivatableImport(argExpr, targetType.ContainingNamespace))
+                {
+                    continue;
+                }
+
+                var candidate = SyntaxFactory.IdentifierName(
+                    SyntaxFactory.ParseToken(SyntaxNodeBuckets.EscapeIdentifier(targetType.Name)))
+                    .WithTriviaFrom(argExpr);
+                var spec = model.GetSpeculativeSymbolInfo(
+                    argExpr.SpanStart, candidate, SpeculativeBindingOption.BindAsExpression);
+                if (spec.CandidateReason == CandidateReason.None &&
+                    spec.Symbol is INamedTypeSymbol specType &&
+                    SymbolEqualityComparer.IncludeNullability.Equals(targetType, specType))
+                {
+                    edits.Add(argExpr, candidate);
+                }
+                continue;
+            }
+
+            // Case 2: nameof(global::Ns.Type.Member) -> nameof(Type.Member)
+            if (argExpr is MemberAccessExpressionSyntax member &&
+                member.IsKind(SyntaxKind.SimpleMemberAccessExpression) &&
+                !edits.ContainsKey(member.Expression) &&
+                !member.Expression.ContainsAnnotations &&
+                SyntaxNodeBuckets.HasGlobalRoot(member.Expression))
+            {
+                var receiver = member.Expression;
+                var isSimple = receiver is MemberAccessExpressionSyntax { Name: IdentifierNameSyntax } or
+                    QualifiedNameSyntax { Right: IdentifierNameSyntax } or
+                    AliasQualifiedNameSyntax { Name: IdentifierNameSyntax };
+                if (!isSimple || receiver.DescendantTrivia().Any(t => receiver.Span.Contains(t.Span)))
+                {
+                    continue;
+                }
+
+                var receiverInfo = model.GetSymbolInfo(receiver);
+                if (receiverInfo.CandidateReason != CandidateReason.None ||
+                    receiverInfo.Symbol is not INamedTypeSymbol receiverType ||
+                    receiverType.TypeKind == TypeKind.Error || receiverType.Arity != 0 || receiverType.ContainingType != null ||
+                    imports.HasAliasConflict(receiver, receiverType.Name))
+                {
+                    continue;
+                }
+
+                if (!SymbolEqualityComparer.Default.Equals(
+                    model.Compilation.GetCompilationNamespace(receiverType.ContainingNamespace),
+                    model.Compilation.GetCompilationNamespace(ownerNamespace)) &&
+                    !imports.HasUsedOrActivatableImport(receiver, receiverType.ContainingNamespace))
+                {
+                    continue;
+                }
+
+                var candidateReceiver = SyntaxFactory.IdentifierName(
+                    SyntaxFactory.ParseToken(SyntaxNodeBuckets.EscapeIdentifier(receiverType.Name)))
+                    .WithTriviaFrom(receiver);
+                var specReceiver = model.GetSpeculativeSymbolInfo(
+                    receiver.SpanStart, candidateReceiver, SpeculativeBindingOption.BindAsExpression);
+                if (specReceiver.CandidateReason == CandidateReason.None &&
+                    specReceiver.Symbol is INamedTypeSymbol specType &&
+                    SymbolEqualityComparer.IncludeNullability.Equals(receiverType, specType))
+                {
+                    edits.Add(receiver, candidateReceiver);
+                }
+            }
+        }
+    }
 }

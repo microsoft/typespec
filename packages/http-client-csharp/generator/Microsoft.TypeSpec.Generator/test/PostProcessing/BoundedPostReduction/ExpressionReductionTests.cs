@@ -32,7 +32,7 @@ public class ExpressionReductionTests
 
     [TestCase("using System.Runtime.CompilerServices; namespace Example { public class Clock { public static int Now() => 1; } public class C { public string M() => Cap(global::Example.Clock.Now()); private static string Cap(int v, [CallerArgumentExpression(\"v\")] string e = null) => e; } }")]
     [TestCase("using System.Linq.Expressions; namespace Example { public class Clock { public static int Now() => 1; } public class C { public Expression<System.Func<int>> M() => () => global::Example.Clock.Now(); } }")]
-    [TestCase("namespace Example { public class Clock { public static int Now() => 1; } public class C { public string M() => nameof(global::Example.Clock.Now); } }")]
+    [TestCase("using System.Runtime.CompilerServices; namespace Example { public class Clock { public static int Now() => 1; } public class C { public string M() => Cap(nameof(global::Example.Clock.Now)); private static string Cap(string v, [CallerArgumentExpression(\"v\")] string e = null) => e; } }")]
     [TestCase("using System.Runtime.CompilerServices; namespace Example { public class D {} public class C { public string M() => Cap(new global::Example.D()); private static string Cap(object v, [CallerArgumentExpression(\"v\")] string e = null) => e; } }")]
     [TestCase("namespace Example { public class D {} public class C { public object M() => new global::Example./* keep */D(); } }")]
     public void SourceObservedAndTriviaProtectedExpressionsAreRetained(string source)

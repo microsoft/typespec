@@ -32,6 +32,7 @@ internal sealed class SyntaxNodeBuckets
     internal List<ObjectCreationExpressionSyntax>? ObjectCreationCandidates { get; private set; }
     internal List<TypeArgumentListSyntax>? TypeArgumentLists { get; private set; }
     internal List<QualifiedCrefSyntax>? QualifiedCrefCandidates { get; private set; }
+    internal List<InvocationExpressionSyntax>? NameOfExpressions { get; private set; }
 
     internal static SyntaxNodeBuckets Collect(SyntaxNode root)
     {
@@ -108,6 +109,11 @@ internal sealed class SyntaxNodeBuckets
                     break;
                 case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
                     (buckets.TypeArgumentLists ??= []).Add(argList);
+                    break;
+                case InvocationExpressionSyntax inv when inv.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" } &&
+                    inv.ArgumentList.Arguments.Count == 1 &&
+                    HasGlobalRoot(inv.ArgumentList.Arguments[0].Expression):
+                    (buckets.NameOfExpressions ??= []).Add(inv);
                     break;
             }
         }

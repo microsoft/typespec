@@ -76,6 +76,10 @@ internal static class BoundedPostReducer
         {
             StaticMemberReceiverReductionRule.CollectEdits(buckets.StaticMemberCandidates, model, imports, edits);
         }
+        if (buckets.NameOfExpressions is not null)
+        {
+            StaticMemberReceiverReductionRule.CollectNameOfEdits(buckets.NameOfExpressions, model, imports, edits);
+        }
         if (buckets.ObjectCreationCandidates is not null)
         {
             ObjectCreationTypeReductionRule.CollectEdits(buckets.ObjectCreationCandidates, model, imports, edits);
