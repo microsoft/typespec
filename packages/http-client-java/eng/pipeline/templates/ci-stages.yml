@@ -1,3 +1,5 @@
+# cspell:ignore Dmaven
+
 parameters:
   - name: Condition
     type: string
@@ -19,8 +21,7 @@ stages:
         - name: typespec-http-client-java
           file: typespec-http-client-java-*.tgz
           type: npm
-      RunTestsInBuild: true
-      UnitTestArgs: -UnitTests -UseExistingBuild
+      UnitTestArgs: -UnitTests
       AdditionalInitializeSteps:
         - pwsh: |
             $repo = "$(Pipeline.Workspace)/.m2/repository"

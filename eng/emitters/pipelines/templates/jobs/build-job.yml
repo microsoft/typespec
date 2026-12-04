@@ -58,18 +58,6 @@ parameters:
     type: boolean
     default: false
 
-  - name: TestArgs
-    type: string
-    default: ""
-
-  - name: CadlRanchName
-    type: string
-    default: ""
-
-  - name: EnableCadlRanchReport
-    type: boolean
-    default: true
-
 jobs:
   - job: Build_${{ parameters.Os }}_${{ split(parameters.NodeVersion, '.')[0] }}
     templateContext:
@@ -87,10 +75,6 @@ jobs:
           - output: pipelineArtifact
             path: $(Build.ArtifactStagingDirectory)
             artifact: ${{ parameters.BuildArtifactName }}
-          - ${{ if parameters.TestArgs }}:
-              - output: pipelineArtifact
-                path: $(Build.ArtifactStagingDirectory)
-                artifact: test_artifacts_${{ parameters.LanguageShortName }}
 
     ${{ if eq(parameters.Os, 'linux') }}:
       pool:
@@ -114,13 +98,3 @@ jobs:
           PackagePath: ${{ parameters.PackagePath }}
           NodeVersion: ${{ parameters.NodeVersion }}
           PythonVersion: ${{ parameters.PythonVersion }}
-      - ${{ if parameters.TestArgs }}:
-          - template: /eng/emitters/pipelines/templates/steps/test-step.yml
-            parameters:
-              Initialize: false
-              PackagePath: ${{ parameters.PackagePath }}
-              LanguageShortName: ${{ parameters.LanguageShortName }}
-              TestArgs: ${{ parameters.TestArgs }}
-              EmitArtifacts: ${{ parameters.EmitArtifacts }}
-              CadlRanchName: ${{ parameters.CadlRanchName }}
-              EnableCadlRanchReport: ${{ parameters.EnableCadlRanchReport }}

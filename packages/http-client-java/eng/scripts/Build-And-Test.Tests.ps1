@@ -96,8 +96,8 @@ try {
         Assert-Equal $false ($builds[0].Arguments -contains 'maven.test.skip=true')
 
         $global:JavaBuildCommands.Clear()
-        & './eng/scripts/Test-Packages.ps1' -UnitTests -UseExistingBuild
-        $builds = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'install' -or $_.Arguments -contains 'package' })
+        & './eng/scripts/Test-Packages.ps1' -UnitTests
+        $builds = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'install' })
         Assert-Equal 0 $builds.Count
         $spectorTests = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'test' })
         Assert-Equal 2 $spectorTests.Count

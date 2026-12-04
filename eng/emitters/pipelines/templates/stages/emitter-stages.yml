@@ -41,11 +41,6 @@ parameters:
     type: string
     default: ""
 
-  # Run unit and functional tests in the build jobs instead of a separate stage.
-  - name: RunTestsInBuild
-    type: boolean
-    default: false
-
   # Indicates the build matrix to use for post-build autorest validation
   - name: TestMatrix
     type: object
@@ -132,10 +127,7 @@ stages:
   #   overrides.json: Contains npm package version overrides for the emitter and generator
   #   packages/: Contains the packages to publish
   - stage: ${{ parameters.StagePrefix }}_Build
-    ${{ if parameters.RunTestsInBuild }}:
-      displayName: ${{ parameters.StagePrefix }} - Build and Test
-    ${{ else }}:
-      displayName: ${{ parameters.StagePrefix }} - Build
+    displayName: ${{ parameters.StagePrefix }} - Build
     condition: and(succeeded(), ${{ parameters.Condition }})
     dependsOn: ${{ parameters.DependsOn }}
     variables:
@@ -156,10 +148,6 @@ stages:
           EmitArtifacts: true # Emit artifacts only for the first job
           PythonVersion: ${{ parameters.PythonVersion }}
           RunSDLTools: true
-          ${{ if parameters.RunTestsInBuild }}:
-            TestArgs: ${{ parameters.UnitTestArgs }}
-            CadlRanchName: ${{ parameters.CadlRanchName }}
-            EnableCadlRanchReport: ${{ parameters.EnableCadlRanchReport }}
       - template: /eng/emitters/pipelines/templates/jobs/build-job.yml
         parameters:
           BuildPrereleaseVersion: ${{ parameters.BuildPrereleaseVersion }}
@@ -172,8 +160,6 @@ stages:
           NodeVersion: ${{ parameters.SecondaryNodeVersion }}
           Os: linux
           PythonVersion: ${{ parameters.PythonVersion }}
-          ${{ if parameters.RunTestsInBuild }}:
-            TestArgs: ${{ parameters.UnitTestArgs }}
       - template: /eng/emitters/pipelines/templates/jobs/build-job.yml
         parameters:
           BuildPrereleaseVersion: ${{ parameters.BuildPrereleaseVersion }}
@@ -186,8 +172,6 @@ stages:
           NodeVersion: ${{ parameters.PrimaryNodeVersion }}
           Os: windows
           PythonVersion: ${{ parameters.PythonVersion }}
-          ${{ if parameters.RunTestsInBuild }}:
-            TestArgs: ${{ parameters.UnitTestArgs }}
       - template: /eng/emitters/pipelines/templates/jobs/build-job.yml
         parameters:
           BuildPrereleaseVersion: ${{ parameters.BuildPrereleaseVersion }}
@@ -200,8 +184,6 @@ stages:
           NodeVersion: ${{ parameters.SecondaryNodeVersion }}
           Os: windows
           PythonVersion: ${{ parameters.PythonVersion }}
-          ${{ if parameters.RunTestsInBuild }}:
-            TestArgs: ${{ parameters.UnitTestArgs }}
       - ${{ if eq(parameters.Publish, 'none') }}:
           - template: /eng/emitters/pipelines/templates/jobs/detect-api-changes.yml
             parameters:
@@ -216,7 +198,7 @@ stages:
   # Responsible for running unit and functional tests using a matrix passed in as the parameter `TestMatrix`.
   # Will only run if the parameter `TestMatrix` is not empty.
   # The contents of the artifact `build_artifacts` are available under the path `$(buildArtifactsPath)`.
-  - ${{ if and(not(parameters.RunTestsInBuild), or(parameters.UnitTestArgs, ne(length(parameters.TestMatrix), 0))) }}:
+  - ${{ if or(parameters.UnitTestArgs, ne(length(parameters.TestMatrix), 0)) }}:
       - stage: ${{ parameters.StagePrefix }}_Test
         displayName: ${{ parameters.StagePrefix }} - Test
         condition: and(succeeded(), ${{ parameters.Condition }})
@@ -324,8 +306,7 @@ stages:
           - ${{ parameters.DependsOn }}
           - ${{ parameters.StagePrefix }}_Build
           - ${{ if parameters.PublishDependsOnTest }}:
-              - ${{ if not(parameters.RunTestsInBuild) }}:
-                  - ${{ parameters.StagePrefix }}_Test
+              - ${{ parameters.StagePrefix }}_Test
               - ${{ if ne(length(parameters.TestMatrix), 0) }}:
                   - ${{ parameters.StagePrefix }}_Regen_Test
         variables:
