@@ -5,6 +5,10 @@ parameters:
   - name: DependsOn
     type: object
     default: []
+  # Spector coverage only runs in the Linux test job for this Node version, which is also the job that uploads coverage.
+  - name: PrimaryNodeVersion
+    type: string
+    default: "24.x"
 
 stages:
   - template: /eng/emitters/pipelines/templates/stages/emitter-stages.yml
@@ -37,25 +41,28 @@ stages:
           TestArguments: -GenerationChecks
       Condition: ${{ parameters.Condition }}
       DependsOn: ${{ parameters.DependsOn }}
+      PrimaryNodeVersion: ${{ parameters.PrimaryNodeVersion }}
       LanguageShortName: "csharp"
       AdditionalInitializeSteps:
-        - task: UseDotNet@2
+        - pwsh: |
+            Write-Host "##vso[task.setvariable variable=NUGET_PACKAGES]$(Pipeline.Workspace)/.nuget/packages"
+            Write-Host "##vso[task.setvariable variable=DOTNET_NOLOGO]true"
+            Write-Host "##vso[task.setvariable variable=DOTNET_CLI_TELEMETRY_OPTOUT]true"
+            Write-Host "##vso[task.setvariable variable=DOTNET_SKIP_FIRST_TIME_EXPERIENCE]true"
+            $coverageJob = "Test_linux_${{ split(parameters.PrimaryNodeVersion, '.')[0] }}"
+            if ("$(System.PhaseName)" -eq $coverageJob -or "$(Agent.JobName)" -eq $coverageJob) {
+              Write-Host "##vso[task.setvariable variable=CSHARP_RUN_SPECTOR_COVERAGE]true"
+            }
+          displayName: "Configure NuGet cache and .NET CLI"
+        - task: Cache@2
+          displayName: "Cache NuGet packages"
           inputs:
-            displayName: "Install .NET 8"
-            performMultiLevelLookup: true
-            useGlobalJson: false
-            version: 8.x
-            workingDirectory: $(Build.SourcesDirectory)/packages/http-client-csharp
+            key: '"nuget" | "$(Agent.OS)" | eng/nuget.config | packages/http-client-csharp/generator/Packages.Data.props | packages/http-client-csharp/generator/Directory.Build.targets | packages/http-client-csharp/**/*.csproj, !packages/http-client-csharp/node_modules/**'
+            restoreKeys: |
+              "nuget" | "$(Agent.OS)"
+            path: $(NUGET_PACKAGES)
         - task: UseDotNet@2
+          displayName: "Install .NET 10"
           inputs:
-            displayName: "Install .NET 9"
-            performMultiLevelLookup: true
-            useGlobalJson: false
-            version: 9.x
-            workingDirectory: $(Build.SourcesDirectory)/packages/http-client-csharp
-        - task: UseDotNet@2
-          inputs:
-            displayName: "Install .NET 10"
-            performMultiLevelLookup: true
             useGlobalJson: true
             workingDirectory: $(Build.SourcesDirectory)/packages/http-client-csharp
