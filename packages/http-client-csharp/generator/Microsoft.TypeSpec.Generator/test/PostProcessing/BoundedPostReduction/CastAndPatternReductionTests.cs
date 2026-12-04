@@ -75,10 +75,12 @@ public class CastAndPatternReductionTests
     }
 
     [Test]
-    public void NestedGenericArgumentReductionDoesNotComposeAnUnprovedOuterEdit()
+    public void NestedGenericArgumentReductionComposesOuterAndInnerGenericCast()
     {
         const string source = "namespace Example { class D<T> {} class Inner {} class C { object M(object value) => (global::Example.D<global::Example.Inner>)value; } }";
-        BoundedPostReductionTestHelpers.AssertRewrite(source, source.Replace("global::Example.Inner", "Inner"));
+        BoundedPostReductionTestHelpers.AssertRewrite(
+            source,
+            source.Replace("global::Example.D", "D").Replace("global::Example.Inner", "Inner"));
     }
 
     [Test]

@@ -42,13 +42,6 @@ internal static class CastAndPatternTypeReductionRule
                 continue;
             }
 
-            if (target.Arity > 0 &&
-                original.DescendantNodes().OfType<TypeArgumentListSyntax>()
-                    .SelectMany(list => list.Arguments).Any(SyntaxNodeBuckets.HasGlobalRoot))
-            {
-                continue;
-            }
-
             var candidate = target.Arity == 0
                 ? names.TryShorten(original, owner)
                 : generics.TryShorten(original, [target], owner);
