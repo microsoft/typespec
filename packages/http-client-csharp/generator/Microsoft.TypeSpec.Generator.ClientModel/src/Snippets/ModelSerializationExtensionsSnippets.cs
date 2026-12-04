@@ -17,7 +17,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
         private const string WriteBase64StringValueMethodName = "WriteBase64StringValue";
         private const string WriteBase64UrlStringValueMethodName = "WriteBase64UrlStringValue";
         private const string WriteNumberValueMethodName = "WriteNumberValue";
-        private const string WriteObjectValueMethodName = "WriteObjectValue";
+        internal const string WriteObjectValueMethodName = "WriteObjectValue";
         private const string GetCharMethodName = "GetChar";
         private const string GetObjectMethodName = "GetObject";
         private const string GetBytesFromBase64MethodName = "GetBytesFromBase64";
