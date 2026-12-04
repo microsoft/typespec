@@ -47,10 +47,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             var generator = MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel]);
             var providers = generator.Object.OutputLibrary.TypeProviders.Where(p => p.Name is
                 "BinaryContentHelper" or "Utf8JsonBinaryContent" or "ModelSerializationExtensions" or "TypeFormatters" or "SerializationFormat");
-            // Raw typed-default casts in unrelated cancellation-token defaults require post-reduction
-            // to compile; normalize only those defaults so the binding test can compile the helpers.
-            var trees = providers.Select(p => CSharpSyntaxTree.ParseText(new TypeProviderWriter(p).Write().Content
-                .Replace("((global::System.Threading.CancellationToken)default)", "default"), path: p.Name + ".cs")).ToArray();
+            var trees = providers.Select(p => CSharpSyntaxTree.ParseText(new TypeProviderWriter(p).Write().Content, path: p.Name + ".cs")).ToArray();
             Assert.AreEqual(5, trees.Length);
             var contextStub = CSharpSyntaxTree.ParseText("namespace Sample { internal static class SampleContext { internal static System.ClientModel.Primitives.ModelReaderWriterContext Default => null; } }");
             var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
