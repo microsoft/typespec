@@ -11,7 +11,7 @@ using System.ClientModel.Primitives;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> This is a sample typespec project. </summary>
     public partial class SampleTypeSpecClient
     {
         private static PipelineMessageClassifier _pipelineMessageClassifier200;

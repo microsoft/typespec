@@ -10,7 +10,7 @@ using System.ClientModel.Primitives;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> The ConstructorRequirements sub-client. </summary>
     public partial class ConstructorRequirements
     {
         private static PipelineMessageClassifier _pipelineMessageClassifier200;
