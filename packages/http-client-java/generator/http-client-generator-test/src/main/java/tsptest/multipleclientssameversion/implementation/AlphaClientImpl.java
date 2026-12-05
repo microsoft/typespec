@@ -163,6 +163,8 @@ public final class AlphaClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getAlpha operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -186,9 +188,8 @@ public final class AlphaClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAlphaWithResponseAsync(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getAlpha(this.getEndpoint(), id, accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAlpha(this.getEndpoint(), id, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -214,7 +215,6 @@ public final class AlphaClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAlphaWithResponse(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getAlphaSync(this.getEndpoint(), id, accept, requestOptions, Context.NONE);
+        return service.getAlphaSync(this.getEndpoint(), id, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

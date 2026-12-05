@@ -1,21 +1,21 @@
 package encode.bytes.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
-import io.clientcore.core.annotations.ServiceInterface;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.annotations.HeaderParam;
-import io.clientcore.core.http.annotations.HostParam;
-import io.clientcore.core.http.annotations.HttpRequestInformation;
-import io.clientcore.core.http.annotations.UnexpectedResponseExceptionDetail;
+import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
+import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
 import io.clientcore.core.http.models.RequestContext;
 import io.clientcore.core.http.models.Response;
 import io.clientcore.core.http.pipeline.HttpPipeline;
 import io.clientcore.core.instrumentation.Instrumentation;
+import io.clientcore.core.instrumentation.logging.ClientLogger;
 import io.clientcore.core.models.binarydata.BinaryData;
+import io.clientcore.core.serialization.json.JsonSerializer;
+import io.clientcore.core.serialization.xml.XmlSerializer;
 import io.clientcore.core.utils.Base64Uri;
-import java.lang.reflect.InvocationTargetException;
+import io.clientcore.core.utils.GeneratedCodeUtils;
 
 /**
  * An instance of this class provides access to all the operations defined in ResponseBodies.
@@ -48,64 +48,144 @@ public final class ResponseBodiesImpl {
     }
 
     /**
-     * The interface defining all the services for BytesClientResponseBodies to be used by the proxy service to perform
-     * REST calls.
+     * The HTTP operations for BytesClientResponseBodies.
      */
-    @ServiceInterface(name = "BytesClientResponseBodies", host = "{endpoint}")
     public interface ResponseBodiesService {
         static ResponseBodiesService getNewInstance(HttpPipeline pipeline) {
-            try {
-                Class<?> clazz = Class.forName("encode.bytes.implementation.ResponseBodiesServiceImpl");
-                return (ResponseBodiesService) clazz.getMethod("getNewInstance", HttpPipeline.class)
-                    .invoke(null, pipeline);
-            } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException
-                | InvocationTargetException e) {
-                throw new RuntimeException(e);
-            }
-
+            return new ResponseBodiesServiceImpl(pipeline);
         }
 
-        @HttpRequestInformation(
-            method = HttpMethod.GET,
-            path = "/encode/bytes/body/response/default",
-            expectedStatusCodes = { 200 })
-        @UnexpectedResponseExceptionDetail
-        Response<BinaryData> defaultMethod(@HostParam("endpoint") String endpoint, @HeaderParam("Accept") String accept,
-            RequestContext requestContext);
+        Response<BinaryData> defaultMethod(String endpoint, String accept, RequestContext requestContext);
 
-        @HttpRequestInformation(
-            method = HttpMethod.GET,
-            path = "/encode/bytes/body/response/octet-stream",
-            expectedStatusCodes = { 200 })
-        @UnexpectedResponseExceptionDetail
-        Response<BinaryData> octetStream(@HostParam("endpoint") String endpoint, @HeaderParam("Accept") String accept,
-            RequestContext requestContext);
+        Response<BinaryData> octetStream(String endpoint, String accept, RequestContext requestContext);
 
-        @HttpRequestInformation(
-            method = HttpMethod.GET,
-            path = "/encode/bytes/body/response/custom-content-type",
-            expectedStatusCodes = { 200 })
-        @UnexpectedResponseExceptionDetail
-        Response<BinaryData> customContentType(@HostParam("endpoint") String endpoint,
-            @HeaderParam("Accept") String accept, RequestContext requestContext);
+        Response<BinaryData> customContentType(String endpoint, String accept, RequestContext requestContext);
 
-        @HttpRequestInformation(
-            method = HttpMethod.GET,
-            path = "/encode/bytes/body/response/base64",
-            expectedStatusCodes = { 200 })
-        @UnexpectedResponseExceptionDetail
-        Response<byte[]> base64(@HostParam("endpoint") String endpoint, @HeaderParam("Accept") String accept,
-            RequestContext requestContext);
+        Response<byte[]> base64(String endpoint, String accept, RequestContext requestContext);
 
-        @HttpRequestInformation(
-            method = HttpMethod.GET,
-            path = "/encode/bytes/body/response/base64url",
-            expectedStatusCodes = { 200 },
-            returnValueWireType = Base64Uri.class)
-        @UnexpectedResponseExceptionDetail
-        Response<byte[]> base64url(@HostParam("endpoint") String endpoint, @HeaderParam("Accept") String accept,
-            RequestContext requestContext);
+        Response<byte[]> base64url(String endpoint, String accept, RequestContext requestContext);
     }
+
+    private static final class ResponseBodiesServiceImpl implements ResponseBodiesService {
+        private static final ClientLogger HTTP_LOG = new ClientLogger(ResponseBodiesService.class);
+
+        private final HttpPipeline httpPipeline;
+
+        private final JsonSerializer jsonSerializer = JsonSerializer.getInstance();
+
+        private final XmlSerializer xmlSerializer = XmlSerializer.getInstance();
+
+        private ResponseBodiesServiceImpl(HttpPipeline httpPipeline) {
+            this.httpPipeline = httpPipeline;
+        }
+
+        @Override
+        public Response<BinaryData> defaultMethod(String endpoint, String accept, RequestContext requestContext) {
+            HttpRequest httpRequest
+                = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/body/response/default");
+            if (accept != null) {
+                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest);
+            int responseCode = networkResponse.getStatusCode();
+            boolean expectedResponse = responseCode == 200;
+            if (!expectedResponse) {
+                GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                    this.xmlSerializer, null, null, HTTP_LOG);
+            }
+            return networkResponse;
+        }
+
+        @Override
+        public Response<BinaryData> octetStream(String endpoint, String accept, RequestContext requestContext) {
+            HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
+                .setUri(endpoint + "/encode/bytes/body/response/octet-stream");
+            if (accept != null) {
+                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest);
+            int responseCode = networkResponse.getStatusCode();
+            boolean expectedResponse = responseCode == 200;
+            if (!expectedResponse) {
+                GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                    this.xmlSerializer, null, null, HTTP_LOG);
+            }
+            return networkResponse;
+        }
+
+        @Override
+        public Response<BinaryData> customContentType(String endpoint, String accept, RequestContext requestContext) {
+            HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
+                .setUri(endpoint + "/encode/bytes/body/response/custom-content-type");
+            if (accept != null) {
+                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest);
+            int responseCode = networkResponse.getStatusCode();
+            boolean expectedResponse = responseCode == 200;
+            if (!expectedResponse) {
+                GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                    this.xmlSerializer, null, null, HTTP_LOG);
+            }
+            return networkResponse;
+        }
+
+        @Override
+        public Response<byte[]> base64(String endpoint, String accept, RequestContext requestContext) {
+            HttpRequest httpRequest
+                = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/body/response/base64");
+            if (accept != null) {
+                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
+                int responseCode = networkResponse.getStatusCode();
+                boolean expectedResponse = responseCode == 200;
+                if (!expectedResponse) {
+                    GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                        this.xmlSerializer, null, null, HTTP_LOG);
+                }
+                BinaryData responseBody = networkResponse.getValue();
+                return new Response<>(networkResponse.getRequest(), responseCode, networkResponse.getHeaders(),
+                    responseBody == null ? null : responseBody.toBytes());
+            }
+        }
+
+        @Override
+        public Response<byte[]> base64url(String endpoint, String accept, RequestContext requestContext) {
+            HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
+                .setUri(endpoint + "/encode/bytes/body/response/base64url");
+            if (accept != null) {
+                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+            }
+            httpRequest.setContext(requestContext);
+            httpRequest.getContext().getRequestCallback().accept(httpRequest);
+            try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
+                int responseCode = networkResponse.getStatusCode();
+                boolean expectedResponse = responseCode == 200;
+                if (!expectedResponse) {
+                    GeneratedCodeUtils.handleUnexpectedResponse(responseCode, networkResponse, this.jsonSerializer,
+                        this.xmlSerializer, null, null, HTTP_LOG);
+                }
+                BinaryData responseBody = networkResponse.getValue();
+                return new Response<>(networkResponse.getRequest(), responseCode, networkResponse.getHeaders(),
+                    responseBody == null ? null : new Base64Uri(responseBody.toBytes()).decodedBytes());
+            }
+        }
+    }
+
+    private static final String APPLICATION_OCTET_STREAM = "application/octet-stream";
+
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
 
     /**
      * The defaultMethod operation.
@@ -120,8 +200,7 @@ public final class ResponseBodiesImpl {
     public Response<BinaryData> defaultMethodWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.ResponseBody.default", requestContext,
             updatedContext -> {
-                final String accept = "application/octet-stream";
-                return service.defaultMethod(this.client.getEndpoint(), accept, updatedContext);
+                return service.defaultMethod(this.client.getEndpoint(), APPLICATION_OCTET_STREAM, updatedContext);
             });
     }
 
@@ -138,8 +217,7 @@ public final class ResponseBodiesImpl {
     public Response<BinaryData> octetStreamWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.ResponseBody.octetStream", requestContext,
             updatedContext -> {
-                final String accept = "application/octet-stream";
-                return service.octetStream(this.client.getEndpoint(), accept, updatedContext);
+                return service.octetStream(this.client.getEndpoint(), APPLICATION_OCTET_STREAM, updatedContext);
             });
     }
 
@@ -156,8 +234,7 @@ public final class ResponseBodiesImpl {
     public Response<BinaryData> customContentTypeWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.ResponseBody.customContentType",
             requestContext, updatedContext -> {
-                final String accept = "image/png";
-                return service.customContentType(this.client.getEndpoint(), accept, updatedContext);
+                return service.customContentType(this.client.getEndpoint(), IMAGE_PNG, updatedContext);
             });
     }
 
@@ -174,8 +251,7 @@ public final class ResponseBodiesImpl {
     public Response<byte[]> base64WithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.ResponseBody.base64", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.base64(this.client.getEndpoint(), accept, updatedContext);
+                return service.base64(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -192,8 +268,7 @@ public final class ResponseBodiesImpl {
     public Response<byte[]> base64urlWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.ResponseBody.base64url", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.base64url(this.client.getEndpoint(), accept, updatedContext);
+                return service.base64url(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

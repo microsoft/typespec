@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.Extensions.Configuration;
+using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -426,7 +428,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // if (section is null || !section.Exists()) { return; }
-            var guardCondition = sectionParam.Is(Null).Or(Not(sectionParam.Invoke("Exists")));
+            var guardCondition = sectionParam.Is(Null).Or(Not(sectionParam.As<IConfigurationSection>().Exists()));
             var guardStatement = new IfStatement(guardCondition) { Return() };
 
             body.Add(guardStatement);

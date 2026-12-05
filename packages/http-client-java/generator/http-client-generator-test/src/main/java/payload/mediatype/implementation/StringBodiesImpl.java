@@ -136,6 +136,10 @@ public final class StringBodiesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_PLAIN = "text/plain";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The sendAsText operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -156,9 +160,8 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendAsTextWithResponseAsync(BinaryData text, RequestOptions requestOptions) {
-        final String contentType = "text/plain";
         return FluxUtil.withContext(
-            context -> service.sendAsText(this.client.getEndpoint(), contentType, text, requestOptions, context));
+            context -> service.sendAsText(this.client.getEndpoint(), TEXT_PLAIN, text, requestOptions, context));
     }
 
     /**
@@ -181,8 +184,7 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendAsTextWithResponse(BinaryData text, RequestOptions requestOptions) {
-        final String contentType = "text/plain";
-        return service.sendAsTextSync(this.client.getEndpoint(), contentType, text, requestOptions, Context.NONE);
+        return service.sendAsTextSync(this.client.getEndpoint(), TEXT_PLAIN, text, requestOptions, Context.NONE);
     }
 
     /**
@@ -204,9 +206,8 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAsTextWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/plain";
         return FluxUtil
-            .withContext(context -> service.getAsText(this.client.getEndpoint(), accept, requestOptions, context));
+            .withContext(context -> service.getAsText(this.client.getEndpoint(), TEXT_PLAIN, requestOptions, context));
     }
 
     /**
@@ -228,8 +229,7 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAsTextWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/plain";
-        return service.getAsTextSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAsTextSync(this.client.getEndpoint(), TEXT_PLAIN, requestOptions, Context.NONE);
     }
 
     /**
@@ -252,9 +252,8 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendAsJsonWithResponseAsync(BinaryData text, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.sendAsJson(this.client.getEndpoint(), contentType, text, requestOptions, context));
+            context -> service.sendAsJson(this.client.getEndpoint(), APPLICATION_JSON, text, requestOptions, context));
     }
 
     /**
@@ -277,8 +276,7 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendAsJsonWithResponse(BinaryData text, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.sendAsJsonSync(this.client.getEndpoint(), contentType, text, requestOptions, Context.NONE);
+        return service.sendAsJsonSync(this.client.getEndpoint(), APPLICATION_JSON, text, requestOptions, Context.NONE);
     }
 
     /**
@@ -300,9 +298,8 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAsJsonWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getAsJson(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAsJson(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -324,7 +321,6 @@ public final class StringBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAsJsonWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getAsJsonSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAsJsonSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

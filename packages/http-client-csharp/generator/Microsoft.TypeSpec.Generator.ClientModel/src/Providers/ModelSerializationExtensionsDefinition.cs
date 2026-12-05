@@ -835,8 +835,51 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildSliceToStartOfPropertyNameMethodProvider(),
                 BuildGetFirstPropertyNameMethodProvider(),
                 BuildTryGetIndexMethodProvider(),
-                BuildGetRemainderMethodProvider()
+                BuildGetRemainderMethodProvider(),
+                BuildGetJsonPatchPathMethodProvider()
             ];
+        }
+
+        // Builds a JsonPatch path for a JSON property name so that the name is treated literally rather than as path syntax.
+        // The quoted-bracket form ($['name']) preserves names containing '.', but JsonPatch cannot address names that are empty,
+        // contain '[' or ']', or start with '$' without containing '.', so those names keep the previous $.name path handling.
+        private MethodProvider BuildGetJsonPatchPathMethodProvider()
+        {
+            var signature = new MethodSignature(
+                Name: JsonPropertySnippets.GetJsonPatchPathMethodName,
+                Modifiers: _methodModifiers,
+                Parameters: [_propertyParameter],
+                ReturnType: typeof(byte[]),
+                Description: null,
+                ReturnDescription: null);
+
+            var declareName = Declare("name", _propertyParameter.As<JsonProperty>().Name(), out var nameVariable);
+            var name = nameVariable.As<string>();
+            var fallbackPath = IndexerExpression.FromCollection(
+                Spread(LiteralU8("$.")),
+                Spread(Utf8Snippets.GetBytes(name)));
+            var body = new MethodBodyStatement[]
+            {
+                declareName,
+                new IfStatement(name.Length().Equal(Int(0))
+                    .Or(name.IndexOf(Literal('[')).GreaterThanOrEqual(Int(0)))
+                    .Or(name.IndexOf(Literal(']')).GreaterThanOrEqual(Int(0))))
+                {
+                    Return(fallbackPath)
+                },
+                new IfStatement(name.Index(Int(0)).Equal(Literal('$'))
+                    .And(name.IndexOf(Literal('.')).LessThan(Int(0))))
+                {
+                    Return(fallbackPath)
+                },
+                MethodBodyStatement.EmptyLine,
+                Return(IndexerExpression.FromCollection(
+                    Spread(LiteralU8("$['")),
+                    Spread(Utf8Snippets.GetBytes(name)),
+                    Spread(LiteralU8("']"))))
+            };
+
+            return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
         }
 
         private MethodProvider BuildSliceToStartOfPropertyNameMethodProvider()

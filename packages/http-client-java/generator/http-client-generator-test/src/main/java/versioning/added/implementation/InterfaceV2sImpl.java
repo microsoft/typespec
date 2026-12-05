@@ -91,6 +91,8 @@ public final class InterfaceV2sImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The v2InInterface operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -128,10 +130,9 @@ public final class InterfaceV2sImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> v2InInterfaceWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.v2InInterface(this.client.getEndpoint(),
-            this.client.getServiceVersion().getVersion(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.v2InInterface(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
+                APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -170,9 +171,7 @@ public final class InterfaceV2sImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> v2InInterfaceWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.v2InInterfaceSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
-            contentType, accept, body, requestOptions, Context.NONE);
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

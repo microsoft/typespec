@@ -15,11 +15,11 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IType
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IterableType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ListType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ParameterSynthesizedOrigin;
-import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PrimitiveType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter;
 import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import com.microsoft.typespec.http.client.generator.core.util.CollectionFormat;
 import com.microsoft.typespec.http.client.generator.core.util.MethodUtil;
+import com.microsoft.typespec.http.client.generator.core.util.ModelNamer;
 import com.microsoft.typespec.http.client.generator.core.util.SchemaUtil;
 
 public class ProxyParameterMapper implements IMapper<Parameter, ProxyMethodParameter> {
@@ -126,28 +126,13 @@ public class ProxyParameterMapper implements IMapper<Parameter, ProxyMethodParam
         if (Parameter.ImplementationLocation.CLIENT.equals(parameter.getImplementation())) {
             String operationGroupName = parameter.getOperation().getOperationGroup().getLanguage().getJava().getName();
             String caller = (operationGroupName == null || operationGroupName.isEmpty()) ? "this" : "this.client";
-            String clientPropertyName = parameter.getLanguage().getJava().getName();
-            boolean isServiceVersion = false;
             if ((settings.isDataPlaneClient() || !settings.isAzureV1() || settings.isAzureV2())
                 && ParameterSynthesizedOrigin.fromValue(parameter.getOrigin())
                     == ParameterSynthesizedOrigin.API_VERSION) {
-                isServiceVersion = true;
-                clientPropertyName = "serviceVersion";
-            }
-            if (clientPropertyName != null && !clientPropertyName.isEmpty()) {
-                clientPropertyName = CodeNamer.toPascalCase(CodeNamer.removeInvalidCharacters(clientPropertyName));
-            }
-            String prefix = "get";
-            if (clientType == PrimitiveType.BOOLEAN || clientType == ClassType.BOOLEAN) {
-                prefix = "is";
-                if (CodeNamer.toCamelCase(parameterReference).startsWith(prefix)) {
-                    prefix = "";
-                    clientPropertyName = CodeNamer.toCamelCase(clientPropertyName);
-                }
-            }
-            parameterReference = String.format("%s.%s%s()", caller, prefix, clientPropertyName);
-            if (isServiceVersion) {
-                parameterReference += ".getVersion()";
+                parameterReference = caller + ".getServiceVersion().getVersion()";
+            } else {
+                String getter = new ModelNamer().modelPropertyGetterName(clientType, CodeNamer.getPropertyName(name));
+                parameterReference = caller + "." + getter + "()";
             }
         }
         builder.parameterReference(parameterReference);

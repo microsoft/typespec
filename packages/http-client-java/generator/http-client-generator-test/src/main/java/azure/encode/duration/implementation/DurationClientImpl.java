@@ -144,6 +144,8 @@ public final class DurationClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Test duration with azure specific encoding.
      * <p><strong>Request Body Schema</strong></p>
@@ -166,9 +168,8 @@ public final class DurationClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> durationConstantWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.durationConstant(this.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.durationConstant(this.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -193,7 +194,6 @@ public final class DurationClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> durationConstantWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.durationConstantSync(this.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.durationConstantSync(this.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

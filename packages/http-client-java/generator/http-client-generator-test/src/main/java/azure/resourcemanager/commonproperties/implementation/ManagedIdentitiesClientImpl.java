@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.commonproperties.implementation;
 
+import static azure.resourcemanager.commonproperties.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.commonproperties.fluent.ManagedIdentitiesClient;
 import azure.resourcemanager.commonproperties.fluent.models.ManagedIdentityTrackedResourceInner;
 import com.azure.core.annotation.BodyParam;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -125,6 +126,8 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
             @BodyParam("application/json") ManagedIdentityTrackedResourceInner properties, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a ManagedIdentityTrackedResource.
      * 
@@ -138,12 +141,9 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ManagedIdentityTrackedResourceInner>>
         getByResourceGroupWithResponseAsync(String resourceGroupName, String managedIdentityTrackedResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, managedIdentityTrackedResourceName, accept,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, managedIdentityTrackedResourceName, APPLICATION_JSON,
+            context), () -> this.client.getContext());
     }
 
     /**
@@ -163,35 +163,16 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a ManagedIdentityTrackedResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param managedIdentityTrackedResourceName arm resource name for path.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ManagedIdentityTrackedResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ManagedIdentityTrackedResourceInner> getByResourceGroupWithResponse(String resourceGroupName,
         String managedIdentityTrackedResourceName, Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, managedIdentityTrackedResourceName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, managedIdentityTrackedResourceName, APPLICATION_JSON,
+            context);
     }
 
-    /**
-     * Get a ManagedIdentityTrackedResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param managedIdentityTrackedResourceName arm resource name for path.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ManagedIdentityTrackedResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagedIdentityTrackedResourceInner getByResourceGroup(String resourceGroupName,
         String managedIdentityTrackedResourceName) {
@@ -215,13 +196,10 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
     private Mono<Response<ManagedIdentityTrackedResourceInner>> createWithSystemAssignedWithResponseAsync(
         String resourceGroupName, String managedIdentityTrackedResourceName,
         ManagedIdentityTrackedResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createWithSystemAssigned(this.client.getEndpoint(),
-                this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName,
-                managedIdentityTrackedResourceName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createWithSystemAssigned(this.client.getEndpoint(),
+            this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName,
+            managedIdentityTrackedResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -243,40 +221,16 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
             resource).flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a ManagedIdentityTrackedResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param managedIdentityTrackedResourceName arm resource name for path.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ManagedIdentityTrackedResourceInner> createWithSystemAssignedWithResponse(String resourceGroupName,
         String managedIdentityTrackedResourceName, ManagedIdentityTrackedResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createWithSystemAssignedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, managedIdentityTrackedResourceName, contentType, accept,
-            resource, context);
+            this.client.getSubscriptionId(), resourceGroupName, managedIdentityTrackedResourceName, APPLICATION_JSON,
+            APPLICATION_JSON, resource, context);
     }
 
-    /**
-     * Create a ManagedIdentityTrackedResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param managedIdentityTrackedResourceName arm resource name for path.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagedIdentityTrackedResourceInner createWithSystemAssigned(String resourceGroupName,
         String managedIdentityTrackedResourceName, ManagedIdentityTrackedResourceInner resource) {
@@ -300,13 +254,11 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
     private Mono<Response<ManagedIdentityTrackedResourceInner>>
         updateWithUserAssignedAndSystemAssignedWithResponseAsync(String resourceGroupName,
             String managedIdentityTrackedResourceName, ManagedIdentityTrackedResourceInner properties) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.updateWithUserAssignedAndSystemAssigned(this.client.getEndpoint(),
+        return withContext(
+            context -> service.updateWithUserAssignedAndSystemAssigned(this.client.getEndpoint(),
                 this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName,
-                managedIdentityTrackedResourceName, contentType, accept, properties, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+                managedIdentityTrackedResourceName, APPLICATION_JSON, APPLICATION_JSON, properties, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -329,41 +281,17 @@ public final class ManagedIdentitiesClientImpl implements ManagedIdentitiesClien
             managedIdentityTrackedResourceName, properties).flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Update a ManagedIdentityTrackedResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param managedIdentityTrackedResourceName arm resource name for path.
-     * @param properties The resource properties to be updated.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ManagedIdentityTrackedResourceInner> updateWithUserAssignedAndSystemAssignedWithResponse(
         String resourceGroupName, String managedIdentityTrackedResourceName,
         ManagedIdentityTrackedResourceInner properties, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.updateWithUserAssignedAndSystemAssignedSync(this.client.getEndpoint(),
             this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName,
-            managedIdentityTrackedResourceName, contentType, accept, properties, context);
+            managedIdentityTrackedResourceName, APPLICATION_JSON, APPLICATION_JSON, properties, context);
     }
 
-    /**
-     * Update a ManagedIdentityTrackedResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param managedIdentityTrackedResourceName arm resource name for path.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagedIdentityTrackedResourceInner updateWithUserAssignedAndSystemAssigned(String resourceGroupName,
         String managedIdentityTrackedResourceName, ManagedIdentityTrackedResourceInner properties) {
