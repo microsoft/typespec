@@ -42,12 +42,19 @@ public class ImportAndBindingSafetyTests
 
     [TestCase("using D = Other.D; namespace Other { public class D {} } namespace Example { public class D {} public class C { public global::Example.D Value; } }")]
     [TestCase("using A; using B; namespace A { public class D {} } namespace B { public class D {} } namespace Example { public class C { public global::A.D Value; } }")]
-    [TestCase("namespace Example { public class D {} public class C { public class D {} public global::Example.D Value; } }")]
     [TestCase("global using System; namespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
     [TestCase("using static System.Math; using System; namespace Example { public class C { public global::System.DateTimeOffset Value; } }")]
     public void AliasShadowingAmbiguityAndUnsupportedImportEnvironmentsRetainSource(string source)
     {
         BoundedPostReductionTestHelpers.AssertRewrite(source, source);
+    }
+
+    [Test]
+    public void ShadowedSimpleNameRetainsNamespaceQualification()
+    {
+        const string source = "namespace Example { public class D {} public class C { public class D {} public global::Example.D Value; } }";
+        const string expected = "namespace Example { public class D {} public class C { public class D {} public Example.D Value; } }";
+        BoundedPostReductionTestHelpers.AssertRewrite(source, expected);
     }
 
     [Test]

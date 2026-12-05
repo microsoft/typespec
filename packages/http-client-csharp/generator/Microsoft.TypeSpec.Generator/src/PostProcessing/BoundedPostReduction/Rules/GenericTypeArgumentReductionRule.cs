@@ -18,6 +18,7 @@ internal static class GenericTypeArgumentReductionRule
         SemanticModel model,
         QualifiedTypeNameReduction names,
         GenericTypeNameReduction generics,
+        PartialTypeNameReduction partialNames,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         foreach (var typeArgList in typeArgumentLists)
@@ -44,6 +45,12 @@ internal static class GenericTypeArgumentReductionRule
                 if (names.TryShorten(argument, ownerNamespace) is { } scalarShortened)
                 {
                     edits.Add(argument, scalarShortened);
+                    continue;
+                }
+
+                if (partialNames.TryShorten(argument, ownerNamespace) is { } partialShortened)
+                {
+                    edits.Add(argument, partialShortened);
                     continue;
                 }
 

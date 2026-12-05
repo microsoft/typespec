@@ -50,6 +50,8 @@ internal sealed class ExistingNamespaceImportSafety
         }
     }
 
+    internal bool HasUnsupportedImportDirectives => GetEnvironment().HasUnsupportedDirectives;
+
     internal bool HasAliasConflict(SyntaxNode occurrence, string typeName)
     {
         if (HasNoAliasesOrExternsInCompilation)

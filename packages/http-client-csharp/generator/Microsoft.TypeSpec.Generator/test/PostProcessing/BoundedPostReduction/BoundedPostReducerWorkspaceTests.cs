@@ -97,6 +97,25 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Does.Not.Contain("global::System.DateTimeOffset"));
     }
 
+    [TestCase("namespace Example { public class Outer { public class Inner {} } public class Box<T> where T : struct {} public class C { public global::Example.Box<global::Example.Outer.Inner> Value; } }")]
+    [TestCase("namespace Example { [System.Obsolete] public class Outer { public class Inner {} } public class C : Outer { public global::Example.Outer.Inner Value; } }")]
+    [TestCase("namespace Example { public class Outer { public class Inner {} } public class Box<T> {} public class C { public global::Example.Box<global::Example.Outer.Inner> Value; } }")]
+    [TestCase("namespace Example { public class Outer { public class Inner {} } public class C { class Outer {} public global::Example.Outer.Inner Value; } }")]
+    [TestCase("namespace Example { public class Item {} public class C { class Item {} public global::Example.Item Value; } }")]
+    [TestCase("using Example; namespace Example { public class Outer { public class Inner {} } } namespace Consumer { public class C { public global::Example.Outer.Inner Value; } }")]
+    [TestCase("using Alias = Example.Outer; namespace Example { public class Outer { public class Inner {} } public class C { public global::Example.Outer.Inner Value; } }")]
+    public async Task NestedAndPartialNamesMatchNativeTextAndDiagnostics(string source)
+    {
+        var native = await RunPureRoslynAsync(source);
+        var hybrid = await RunWorkspaceAsync(source);
+        Assert.That(hybrid, Is.EqualTo(native));
+        var nativeCompilation = BoundedPostReductionTestHelpers.CreateCompilation(native, out var nativeTree);
+        var hybridCompilation = BoundedPostReductionTestHelpers.CreateCompilation(hybrid, out var hybridTree);
+        var nativeDiagnostics = nativeCompilation.GetSemanticModel(nativeTree).GetDiagnostics().Select(d => d.ToString()).ToArray();
+        var hybridDiagnostics = hybridCompilation.GetSemanticModel(hybridTree).GetDiagnostics().Select(d => d.ToString()).ToArray();
+        Assert.That(hybridDiagnostics, Is.EqualTo(nativeDiagnostics));
+    }
+
     [Test]
     public async Task WorkspaceRespectsDisableRoslynReduceAndCustomRewriterGuards()
     {

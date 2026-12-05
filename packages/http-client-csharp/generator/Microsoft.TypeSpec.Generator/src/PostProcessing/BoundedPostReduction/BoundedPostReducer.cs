@@ -34,11 +34,12 @@ internal static class BoundedPostReducer
         var imports = new ExistingNamespaceImportSafety(root, model);
         var names = new QualifiedTypeNameReduction(model, imports);
         var generics = new GenericTypeNameReduction(model, imports);
+        var partialNames = new PartialTypeNameReduction(model, imports);
         var edits = new Dictionary<SyntaxNode, SyntaxNode>();
 
         if (buckets.Fields is not null || buckets.Properties is not null || buckets.Arrays is not null || buckets.Nullables is not null)
         {
-            DeclarationTypeReductionRule.CollectEdits(buckets, model, names, generics, edits);
+            DeclarationTypeReductionRule.CollectEdits(buckets, model, names, generics, partialNames, edits);
         }
         if (buckets.Methods is not null)
         {
@@ -82,7 +83,7 @@ internal static class BoundedPostReducer
         }
         if (buckets.TypeArgumentLists is not null)
         {
-            GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);
+            GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, partialNames, edits);
         }
         if (buckets.QualifiedCrefCandidates is not null)
         {

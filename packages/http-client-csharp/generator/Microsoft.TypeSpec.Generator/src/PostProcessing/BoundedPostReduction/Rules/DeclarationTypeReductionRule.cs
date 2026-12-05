@@ -20,6 +20,7 @@ internal static class DeclarationTypeReductionRule
         SemanticModel model,
         QualifiedTypeNameReduction names,
         GenericTypeNameReduction generics,
+        PartialTypeNameReduction partialNames,
         Dictionary<SyntaxNode, SyntaxNode> edits)
     {
         if (buckets.Fields is not null)
@@ -61,6 +62,10 @@ internal static class DeclarationTypeReductionRule
                 {
                     edits.Add(type, generic);
                 }
+                else if (partialNames.TryShorten(type, ownerNamespace) is { } partial)
+                {
+                    edits.Add(type, partial);
+                }
             }
         }
 
@@ -85,6 +90,10 @@ internal static class DeclarationTypeReductionRule
                 else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
                 {
                     edits.Add(type, generic);
+                }
+                else if (partialNames.TryShorten(type, symbol.ContainingNamespace) is { } partial)
+                {
+                    edits.Add(type, partial);
                 }
             }
         }
