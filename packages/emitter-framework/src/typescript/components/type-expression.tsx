@@ -104,7 +104,7 @@ const intrinsicNameToTSType = new Map<string, string | null>([
   ["null", "null"], // Matches TypeScript's `null`
   ["void", "void"], // Matches TypeScript's `void`
   ["never", "never"], // Matches TypeScript's `never`
-  ["bytes", "Uint8Array"], // Matches TypeScript's `Uint8Array`
+  ["bytes", "Uint8Array<ArrayBuffer>"], // Compatible with DOM APIs such as fetch
 
   // Numeric types
   ["numeric", "number"], // Parent type for all numeric types
