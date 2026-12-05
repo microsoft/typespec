@@ -35,6 +35,18 @@ export const $lib = createTypeSpecLibrary({
         default: `Namespace ${"namespace"} is not a valid URI.`,
       },
     },
+    "invalid-xml-name": {
+      severity: "error",
+      messages: {
+        default: paramMessage`'${"name"}' is not a valid XML name.`,
+      },
+    },
+    "invalid-xml-prefix": {
+      severity: "error",
+      messages: {
+        default: paramMessage`'${"prefix"}' is not a valid XML namespace prefix. It must be a valid XML NCName (no colon).`,
+      },
+    },
   },
   state: {
     attribute: { description: "Mark a model property to be serialized as xml attribute" },
