@@ -45,6 +45,11 @@ function mvn {
         Directory = (Get-Location).Path
     })
     $global:LASTEXITCODE = [int]$global:JavaBuildFailMaven
+    if ($LASTEXITCODE -eq 0 -and $args -contains 'verify') {
+        $null = New-Item -ItemType Directory -Path 'target' -Force
+        Set-Content -LiteralPath 'target/checkstyle-result.xml' -Value '<checkstyle />'
+        Set-Content -LiteralPath 'target/spotbugsXml.xml' -Value '<BugCollection />'
+    }
 }
 
 function java { $global:LASTEXITCODE = 0 }
@@ -99,10 +104,14 @@ try {
         & './eng/scripts/Test-Packages.ps1' -UnitTests
         $builds = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'install' })
         Assert-Equal 0 $builds.Count
-        $spectorTests = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'test' })
+        $spectorTests = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'verify' -or $_.Arguments -contains 'test' })
         Assert-Equal 2 $spectorTests.Count
         Assert-Equal (Join-Path $fixture 'generator/http-client-generator-test') $spectorTests[0].Directory
+        Assert-Equal $true ($spectorTests[0].Arguments -contains 'verify')
+        Assert-Equal $false ($spectorTests[0].Arguments -contains 'test')
         Assert-Equal (Join-Path $fixture 'generator/http-client-generator-clientcore-test') $spectorTests[1].Directory
+        Assert-Equal $true ($spectorTests[1].Arguments -contains 'test')
+        Assert-Equal $false ($spectorTests[1].Arguments -contains 'verify')
 
         $global:JavaBuildCommands.Clear()
         $global:JavaBuildFailMaven = $true
