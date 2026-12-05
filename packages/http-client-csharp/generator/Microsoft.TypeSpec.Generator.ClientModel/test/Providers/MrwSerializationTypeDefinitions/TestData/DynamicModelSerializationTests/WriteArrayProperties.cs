@@ -31,8 +31,8 @@ namespace Sample
 
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.DynamicModel)} does not support writing '{format}' format.");
             }
@@ -50,9 +50,9 @@ namespace Sample
                 writer.WritePropertyName("cats"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "cats"u8);
-                for (int i = 0; (i < Cats.Count); i++)
+                for (int i = 0; i < Cats.Count; i++)
                 {
-                    if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.cats[{i}]"))))
+                    if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.cats[{i}]")))
                     {
                         continue;
                     }
@@ -74,13 +74,13 @@ namespace Sample
                 writer.WritePropertyName("names"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "names"u8);
-                for (int i = 0; (i < Names.Count); i++)
+                for (int i = 0; i < Names.Count; i++)
                 {
-                    if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.names[{i}]"))))
+                    if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.names[{i}]")))
                     {
                         continue;
                     }
-                    if ((Names[i] == null))
+                    if (Names[i] == null)
                     {
                         writer.WriteNullValue();
                         continue;
@@ -103,13 +103,13 @@ namespace Sample
                 writer.WritePropertyName("optionalNames"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "optionalNames"u8);
-                for (int i = 0; (i < OptionalNames.Count); i++)
+                for (int i = 0; i < OptionalNames.Count; i++)
                 {
-                    if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.optionalNames[{i}]"))))
+                    if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.optionalNames[{i}]")))
                     {
                         continue;
                     }
-                    if ((OptionalNames[i] == null))
+                    if (OptionalNames[i] == null)
                     {
                         writer.WriteNullValue();
                         continue;

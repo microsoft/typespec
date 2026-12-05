@@ -32,7 +32,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
             using (writer.AmbientScope())
             {
                 writer.Append($"switch (");
-                MatchExpression.Write(writer);
+                MatchExpression.Write(writer, ExpressionPrecedence.Root);
                 writer.WriteRawLine(")");
                 using var scope = writer.Scope();
                 foreach (var switchCase in Cases)

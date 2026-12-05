@@ -7,9 +7,9 @@ namespace Microsoft.TypeSpec.Generator.Expressions
     {
         internal override void Write(CodeWriter writer)
         {
-            Case.Write(writer);
+            Case.Write(writer, ExpressionPrecedence.Root);
             writer.AppendRaw(" when ");
-            Condition.Write(writer);
+            Condition.Write(writer, ExpressionPrecedence.Root);
         }
     }
 }

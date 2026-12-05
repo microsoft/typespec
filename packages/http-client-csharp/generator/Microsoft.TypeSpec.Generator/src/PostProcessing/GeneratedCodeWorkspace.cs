@@ -107,18 +107,27 @@ namespace Microsoft.TypeSpec.Generator
 
         public async IAsyncEnumerable<(string Name, string Text)> GetGeneratedFilesAsync()
         {
-            List<Task<Document>> documents = new List<Task<Document>>();
-            var memberRemover = new MemberRemoverRewriter();
-            foreach (Document document in _project.Documents)
+            Document[] docs;
+            if (CodeModelGenerator.Instance.Rewriters.Count == 0 &&
+                !CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
             {
-                if (!IsGeneratedDocument(document))
-                {
-                    continue;
-                }
-
-                documents.Add(ProcessDocument(document, memberRemover));
+                docs = await ProcessDocumentsHybridBatchedAsync();
             }
-            var docs = await Task.WhenAll(documents);
+            else
+            {
+                var memberRemover = new MemberRemoverRewriter();
+                List<Task<Document>> documents = new List<Task<Document>>();
+                foreach (Document document in _project.Documents)
+                {
+                    if (!IsGeneratedDocument(document))
+                    {
+                        continue;
+                    }
+
+                    documents.Add(ProcessDocument(document, memberRemover));
+                }
+                docs = await Task.WhenAll(documents);
+            }
 
             LoggingHelpers.LogElapsedTime("Roslyn document processing complete");
 
@@ -132,6 +141,86 @@ namespace Microsoft.TypeSpec.Generator
             {
                 yield return (file, content);
             }
+        }
+
+        private async Task<Document[]> ProcessDocumentsHybridBatchedAsync()
+        {
+            var generatedDocs = _project.Documents.Where(IsGeneratedDocument).ToArray();
+            var prepassTasks = generatedDocs.Select(document => Task.Run(async () =>
+            {
+                var originalRoot = await document.GetSyntaxRootAsync();
+                var semanticModel = await document.GetSemanticModelAsync();
+                if (semanticModel == null || originalRoot == null)
+                {
+                    return (document.Id, Root: originalRoot, Changed: false, MemberRemoved: false);
+                }
+
+                // Create a per-worker rewriter because CSharpSyntaxRewriter mutates an instance recursion-depth counter.
+                var memberRemover = new MemberRemoverRewriter();
+                var currentRoot = memberRemover.Visit(originalRoot);
+                var memberRemoved = !ReferenceEquals(currentRoot, originalRoot);
+                var currentModel = semanticModel;
+                if (memberRemoved)
+                {
+                    var updated = document.WithSyntaxRoot(currentRoot);
+                    currentRoot = await updated.GetSyntaxRootAsync() ?? currentRoot;
+                    currentModel = await updated.GetSemanticModelAsync() ?? semanticModel;
+                }
+
+                var reducedRoot = BoundedPostReducer.Reduce(currentRoot, currentModel);
+                return (document.Id, Root: (SyntaxNode?)reducedRoot, Changed: !ReferenceEquals(reducedRoot, originalRoot), MemberRemoved: memberRemoved);
+            })).ToArray();
+
+            var prepassResults = await Task.WhenAll(prepassTasks);
+
+            // Install prepass-only edits into one shared Project snapshot so residual
+            // Roslyn simplification reuses a single Compilation instead of per-document forks.
+            // Keep member-removed documents isolated on their own fork so removing an empty
+            // namespace in one file does not alter the compilation seen when simplifying others.
+            var updatedSolution = _project.Solution;
+            Dictionary<DocumentId, SyntaxNode>? memberRemovedRoots = null;
+            foreach (var (id, root, changed, memberRemoved) in prepassResults)
+            {
+                if (root == null)
+                {
+                    continue;
+                }
+                if (memberRemoved)
+                {
+                    memberRemovedRoots ??= new Dictionary<DocumentId, SyntaxNode>();
+                    memberRemovedRoots[id] = root;
+                }
+                else if (changed)
+                {
+                    updatedSolution = updatedSolution.WithDocumentSyntaxRoot(id, root);
+                }
+            }
+            var updatedProject = updatedSolution.GetProject(_project.Id)!;
+
+            var prepassRootById = new Dictionary<DocumentId, SyntaxNode>(prepassResults.Length);
+            foreach (var (id, root, _, _) in prepassResults)
+            {
+                if (root != null)
+                {
+                    prepassRootById[id] = root;
+                }
+            }
+
+            var fallbackTasks = generatedDocs.Select(d =>
+            {
+                var doc = updatedProject.GetDocument(d.Id)!;
+                if (memberRemovedRoots != null && memberRemovedRoots.TryGetValue(d.Id, out var isolatedRoot))
+                {
+                    doc = doc.WithSyntaxRoot(isolatedRoot);
+                }
+                if (prepassRootById.TryGetValue(d.Id, out var postPrepassRoot) &&
+                    !BoundedPostReducer.NeedsRoslynSimplification(postPrepassRoot))
+                {
+                    return Task.FromResult(doc);
+                }
+                return Simplifier.ReduceAsync(doc);
+            }).ToArray();
+            return await Task.WhenAll(fallbackTasks);
         }
 
         private async Task<Document> ProcessDocument(Document document, MemberRemoverRewriter memberRemover)

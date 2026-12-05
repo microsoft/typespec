@@ -31,8 +31,8 @@ namespace Sample.Models
 
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.DynamicModel)} does not support writing '{format}' format.");
             }
@@ -45,14 +45,14 @@ namespace Sample.Models
                     Patch.WriteTo(writer, "$.someSpan"u8);
                 }
             }
-            else if (((options.Format != "W") && global::Sample.Optional.IsDefined(SomeSpan)))
+            else if (options.Format != "W" && global::Sample.Optional.IsDefined(SomeSpan))
             {
                 writer.WritePropertyName("someSpan"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "someSpan"u8);
-                for (int i = 0; (i < SomeSpan.Span.Length); i++)
+                for (int i = 0; i < SomeSpan.Span.Length; i++)
                 {
-                    if ((hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.someSpan[{i}]"))))
+                    if (hasPatch && Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.someSpan[{i}]")))
                     {
                         continue;
                     }

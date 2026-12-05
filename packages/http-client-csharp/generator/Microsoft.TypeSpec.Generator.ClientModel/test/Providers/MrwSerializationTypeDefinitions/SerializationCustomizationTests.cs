@@ -807,7 +807,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var deserializationStatements = deserializationMethod!.BodyStatements;
 
             Assert.IsTrue(deserializationStatements!.ToDisplayString().Contains(
-                "if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))"));
+                "if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)"));
             // since the customized property is non-nullable, the assignment to null should not be present
             Assert.IsFalse(deserializationStatements!.ToDisplayString().Contains("prop1 = null;"));
         }

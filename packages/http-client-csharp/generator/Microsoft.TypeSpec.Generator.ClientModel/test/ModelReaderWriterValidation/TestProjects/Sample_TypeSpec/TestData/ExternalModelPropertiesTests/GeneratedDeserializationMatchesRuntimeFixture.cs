@@ -9,7 +9,7 @@ namespace SampleTypeSpec
     {
         internal static global::SampleTypeSpec.ExternalModelProperties DeserializeExternalModelProperties(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
@@ -21,7 +21,7 @@ namespace SampleTypeSpec
             {
                 if (prop.NameEquals("scalar"u8))
                 {
-                    if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                    if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                     {
                         scalar = null;
                         continue;
@@ -34,7 +34,7 @@ namespace SampleTypeSpec
                     global::System.Collections.Generic.List<global::ExternalModels.PersistableExternalModel> array = new global::System.Collections.Generic.List<global::ExternalModels.PersistableExternalModel>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             array.Add(null);
                         }
@@ -51,7 +51,7 @@ namespace SampleTypeSpec
                     global::System.Collections.Generic.Dictionary<string, global::ExternalModels.PersistableExternalModel> dictionary0 = new global::System.Collections.Generic.Dictionary<string, global::ExternalModels.PersistableExternalModel>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if ((prop0.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (prop0.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             dictionary0.Add(prop0.Name, null);
                         }
@@ -63,12 +63,12 @@ namespace SampleTypeSpec
                     dictionary = dictionary0;
                     continue;
                 }
-                if ((options.Format != "W"))
+                if (options.Format != "W")
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
             }
-            return new global::SampleTypeSpec.ExternalModelProperties(scalar, (list ?? new global::SampleTypeSpec.ChangeTrackingList<global::ExternalModels.PersistableExternalModel>()), (dictionary ?? new global::SampleTypeSpec.ChangeTrackingDictionary<string, global::ExternalModels.PersistableExternalModel>()), additionalBinaryDataProperties);
+            return new global::SampleTypeSpec.ExternalModelProperties(scalar, list ?? new global::SampleTypeSpec.ChangeTrackingList<global::ExternalModels.PersistableExternalModel>(), dictionary ?? new global::SampleTypeSpec.ChangeTrackingDictionary<string, global::ExternalModels.PersistableExternalModel>(), additionalBinaryDataProperties);
         }
     }
 }

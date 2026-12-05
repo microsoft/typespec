@@ -31,13 +31,13 @@ namespace Sample
 
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.DynamicModel)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if ((global::Sample.Optional.IsCollectionDefined(PropertyWithNestedDictionary) && !Patch.Contains("$.propertyWithNestedDictionary"u8)))
+            if (global::Sample.Optional.IsCollectionDefined(PropertyWithNestedDictionary) && !Patch.Contains("$.propertyWithNestedDictionary"u8))
             {
                 writer.WritePropertyName("propertyWithNestedDictionary"u8);
                 writer.WriteStartObject();
@@ -51,14 +51,14 @@ namespace Sample
                     {
 #if NET8_0_OR_GREATER
                         int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key.AsSpan(), buffer);
-                        bool patchContains = (bytesWritten == 256) ? Patch.Contains("$.propertyWithNestedDictionary"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.propertyWithNestedDictionary"u8, buffer.Slice(0, bytesWritten));
+                        bool patchContains = bytesWritten == 256 ? Patch.Contains("$.propertyWithNestedDictionary"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.propertyWithNestedDictionary"u8, buffer.Slice(0, bytesWritten));
 #else
                         bool patchContains = Patch.Contains("$.propertyWithNestedDictionary"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key));
 #endif
                         if (!patchContains)
                         {
                             writer.WritePropertyName(item.Key);
-                            if ((item.Value == null))
+                            if (item.Value == null)
                             {
                                 writer.WriteNullValue();
                                 continue;
@@ -73,14 +73,14 @@ namespace Sample
                                 {
 #if NET8_0_OR_GREATER
                                     int bytesWritten0 = global::System.Text.Encoding.UTF8.GetBytes(item0.Key.AsSpan(), buffer0);
-                                    bool patchContains0 = (bytesWritten0 == 256) ? Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"]"), global::System.Text.Encoding.UTF8.GetBytes(item0.Key)) : Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"]"), buffer0.Slice(0, bytesWritten0));
+                                    bool patchContains0 = bytesWritten0 == 256 ? Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"]"), global::System.Text.Encoding.UTF8.GetBytes(item0.Key)) : Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"]"), buffer0.Slice(0, bytesWritten0));
 #else
                                     bool patchContains0 = Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"]"), global::System.Text.Encoding.UTF8.GetBytes(item0.Key));
 #endif
                                     if (!patchContains0)
                                     {
                                         writer.WritePropertyName(item0.Key);
-                                        if ((item0.Value == null))
+                                        if (item0.Value == null)
                                         {
                                             writer.WriteNullValue();
                                             continue;
@@ -95,14 +95,14 @@ namespace Sample
                                             {
 #if NET8_0_OR_GREATER
                                                 int bytesWritten1 = global::System.Text.Encoding.UTF8.GetBytes(item1.Key.AsSpan(), buffer1);
-                                                bool patchContains1 = (bytesWritten1 == 256) ? Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"][\"{item0.Key}\"]"), global::System.Text.Encoding.UTF8.GetBytes(item1.Key)) : Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"][\"{item0.Key}\"]"), buffer1.Slice(0, bytesWritten1));
+                                                bool patchContains1 = bytesWritten1 == 256 ? Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"][\"{item0.Key}\"]"), global::System.Text.Encoding.UTF8.GetBytes(item1.Key)) : Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"][\"{item0.Key}\"]"), buffer1.Slice(0, bytesWritten1));
 #else
                                                 bool patchContains1 = Patch.Contains(global::System.Text.Encoding.UTF8.GetBytes($"$.propertyWithNestedDictionary[\"{item.Key}\"][\"{item0.Key}\"]"), global::System.Text.Encoding.UTF8.GetBytes(item1.Key));
 #endif
                                                 if (!patchContains1)
                                                 {
                                                     writer.WritePropertyName(item1.Key);
-                                                    if ((item1.Value == null))
+                                                    if (item1.Value == null)
                                                     {
                                                         writer.WriteNullValue();
                                                         continue;
@@ -118,7 +118,7 @@ namespace Sample
                                             foreach (var item1 in item0.Value)
                                             {
                                                 writer.WritePropertyName(item1.Key);
-                                                if ((item1.Value == null))
+                                                if (item1.Value == null)
                                                 {
                                                     writer.WriteNullValue();
                                                     continue;
@@ -137,7 +137,7 @@ namespace Sample
                                 foreach (var item0 in item.Value)
                                 {
                                     writer.WritePropertyName(item0.Key);
-                                    if ((item0.Value == null))
+                                    if (item0.Value == null)
                                     {
                                         writer.WriteNullValue();
                                         continue;
@@ -146,7 +146,7 @@ namespace Sample
                                     foreach (var item1 in item0.Value)
                                     {
                                         writer.WritePropertyName(item1.Key);
-                                        if ((item1.Value == null))
+                                        if (item1.Value == null)
                                         {
                                             writer.WriteNullValue();
                                             continue;
@@ -167,7 +167,7 @@ namespace Sample
                     foreach (var item in PropertyWithNestedDictionary)
                     {
                         writer.WritePropertyName(item.Key);
-                        if ((item.Value == null))
+                        if (item.Value == null)
                         {
                             writer.WriteNullValue();
                             continue;
@@ -176,7 +176,7 @@ namespace Sample
                         foreach (var item0 in item.Value)
                         {
                             writer.WritePropertyName(item0.Key);
-                            if ((item0.Value == null))
+                            if (item0.Value == null)
                             {
                                 writer.WriteNullValue();
                                 continue;
@@ -185,7 +185,7 @@ namespace Sample
                             foreach (var item1 in item0.Value)
                             {
                                 writer.WritePropertyName(item1.Key);
-                                if ((item1.Value == null))
+                                if (item1.Value == null)
                                 {
                                     writer.WriteNullValue();
                                     continue;

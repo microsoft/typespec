@@ -11,7 +11,7 @@ namespace Sample
     {
         public virtual global::Sample.Published.Ipv4Client GetIpv4Client()
         {
-            return (global::System.Threading.Volatile.Read(ref _cachedIPv4Client) ?? (global::System.Threading.Interlocked.CompareExchange(ref _cachedIPv4Client, new global::Sample.Published.Ipv4Client(), null) ?? _cachedIPv4Client));
+            return global::System.Threading.Volatile.Read(ref _cachedIPv4Client) ?? (global::System.Threading.Interlocked.CompareExchange(ref _cachedIPv4Client, new global::Sample.Published.Ipv4Client(), null) ?? _cachedIPv4Client);
         }
     }
 }

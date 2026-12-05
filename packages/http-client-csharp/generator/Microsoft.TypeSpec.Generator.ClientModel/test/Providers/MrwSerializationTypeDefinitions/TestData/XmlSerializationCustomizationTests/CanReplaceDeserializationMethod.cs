@@ -15,7 +15,7 @@ namespace Sample.Models
     {
         protected virtual global::Sample.Models.MockInputModel PersistableModelCreateCore(global::System.BinaryData data, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "X":
@@ -30,7 +30,7 @@ namespace Sample.Models
 
         protected virtual global::System.BinaryData PersistableModelWriteCore(global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "X":
@@ -40,13 +40,13 @@ namespace Sample.Models
                         {
                             this.WriteXml(writer, options, "MockInputModel");
                         }
-                        if ((stream.Position > int.MaxValue))
+                        if (stream.Position > int.MaxValue)
                         {
                             return global::System.BinaryData.FromStream(stream);
                         }
                         else
                         {
-                            return new global::System.BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position)));
+                            return new global::System.BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position));
                         }
                     }
                 default:
@@ -62,14 +62,14 @@ namespace Sample.Models
 
         private void WriteXml(global::System.Xml.XmlWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options, string nameHint)
         {
-            if ((nameHint != null))
+            if (nameHint != null)
             {
                 writer.WriteStartElement(nameHint);
             }
 
             this.XmlModelWriteCore(writer, options);
 
-            if ((nameHint != null))
+            if (nameHint != null)
             {
                 writer.WriteEndElement();
             }
@@ -77,8 +77,8 @@ namespace Sample.Models
 
         internal virtual void XmlModelWriteCore(global::System.Xml.XmlWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "X"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.MockInputModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "X")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.MockInputModel)} does not support writing '{format}' format.");
             }

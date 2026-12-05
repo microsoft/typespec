@@ -2,6 +2,6 @@
 {
     global::System.ClientModel.ClientResult result = this.GetEnum(cancellationToken.ToRequestOptions());
     using global::System.Text.Json.JsonDocument document = global::System.Text.Json.JsonDocument.Parse(result.GetRawResponse().Content);
-    global::Sample.Models.TestEnum? value = (document.RootElement.ValueKind == global::System.Text.Json.JsonValueKind.Null) ? ((global::Sample.Models.TestEnum?)null) : new global::Sample.Models.TestEnum(document.RootElement.GetString());
+    global::Sample.Models.TestEnum? value = document.RootElement.ValueKind == global::System.Text.Json.JsonValueKind.Null ? (global::Sample.Models.TestEnum?)null : new global::Sample.Models.TestEnum(document.RootElement.GetString());
     return global::System.ClientModel.ClientResult.FromValue(value, result.GetRawResponse());
 }

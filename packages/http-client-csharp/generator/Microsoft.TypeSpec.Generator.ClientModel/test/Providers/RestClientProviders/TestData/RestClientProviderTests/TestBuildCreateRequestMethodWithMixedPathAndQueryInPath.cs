@@ -16,7 +16,7 @@ namespace Sample
             uri.AppendPath(p1, true);
             uri.AppendQuery("comp", "copy", true);
             uri.AppendQuery("restype", "container", true);
-            if ((optionalParam != null))
+            if (optionalParam != null)
             {
                 uri.AppendQuery("optionalParam", optionalParam, true);
             }

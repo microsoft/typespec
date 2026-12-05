@@ -21,7 +21,7 @@ namespace Sample.Models
         {
             global::System.ClientModel.MultiPartFormContent content = new global::System.ClientModel.MultiPartFormContent();
 
-            global::System.BinaryData addressesByNameData = global::System.ClientModel.Primitives.ModelReaderWriter.Write(((global::System.Collections.Generic.IDictionary<string, global::Sample.Models.Address>)AddressesByName), global::Sample.ModelSerializationExtensions.WireOptions, global::Sample.SampleContext.Default).WithMediaType("application/json");
+            global::System.BinaryData addressesByNameData = global::System.ClientModel.Primitives.ModelReaderWriter.Write((global::System.Collections.Generic.IDictionary<string, global::Sample.Models.Address>)AddressesByName, global::Sample.ModelSerializationExtensions.WireOptions, global::Sample.SampleContext.Default).WithMediaType("application/json");
             content.Add("addressesByName", addressesByNameData);
 
             return content;

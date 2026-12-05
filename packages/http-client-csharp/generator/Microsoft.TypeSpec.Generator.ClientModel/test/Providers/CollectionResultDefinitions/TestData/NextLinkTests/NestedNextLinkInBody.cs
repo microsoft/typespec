@@ -31,7 +31,7 @@ namespace Sample
                 yield return result;
 
                 nextPageUri = ((global::Sample.Models.Page)result).NestedNext?.NextCat;
-                if ((nextPageUri == null))
+                if (nextPageUri == null)
                 {
                     yield break;
                 }
@@ -42,7 +42,7 @@ namespace Sample
         public override global::System.ClientModel.ContinuationToken GetContinuationToken(global::System.ClientModel.ClientResult page)
         {
             global::System.Uri nextPage = ((global::Sample.Models.Page)page).NestedNext?.NextCat;
-            if ((nextPage != null))
+            if (nextPage != null)
             {
                 return global::System.ClientModel.ContinuationToken.FromBytes(global::System.BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
             }

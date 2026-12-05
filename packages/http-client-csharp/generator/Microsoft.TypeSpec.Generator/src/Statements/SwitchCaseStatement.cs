@@ -32,7 +32,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
                 {
                     ValueExpression? match = Matches[i];
                     writer.AppendRaw("case ");
-                    match.Write(writer);
+                    match.Write(writer, ExpressionPrecedence.Root);
                     if (i < Matches.Count - 1)
                     {
                         writer.WriteRawLine(":");

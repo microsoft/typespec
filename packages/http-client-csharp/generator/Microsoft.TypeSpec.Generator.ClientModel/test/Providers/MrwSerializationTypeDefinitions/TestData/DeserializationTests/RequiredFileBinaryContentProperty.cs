@@ -17,7 +17,7 @@ namespace Sample.Models
     {
         internal static global::Sample.Models.TestModel DeserializeTestModel(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
@@ -30,7 +30,7 @@ namespace Sample.Models
                     profileImage = new global::System.ClientModel.FileBinaryContent(new global::System.IO.MemoryStream(prop.Value.GetBytesFromBase64(), false));
                     continue;
                 }
-                if ((options.Format != "W"))
+                if (options.Format != "W")
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

@@ -15,7 +15,7 @@ namespace Sample
             uri.Reset(_endpoint);
             uri.AppendQuery("p1", p1, true);
             uri.AppendQuery("p2", p2, true);
-            if ((maxPageSize != null))
+            if (maxPageSize != null)
             {
                 uri.AppendQuery("maxpagesize", global::Sample.TypeFormatters.ConvertToString(maxPageSize), true);
             }
@@ -39,7 +39,7 @@ namespace Sample
                 uri.Reset(new global::System.Uri(_endpoint, nextPage));
             }
             uri.AppendQuery("p1", p1, true);
-            if ((maxPageSize != null))
+            if (maxPageSize != null)
             {
                 uri.UpdateQuery("maxpagesize", global::Sample.TypeFormatters.ConvertToString(maxPageSize));
             }

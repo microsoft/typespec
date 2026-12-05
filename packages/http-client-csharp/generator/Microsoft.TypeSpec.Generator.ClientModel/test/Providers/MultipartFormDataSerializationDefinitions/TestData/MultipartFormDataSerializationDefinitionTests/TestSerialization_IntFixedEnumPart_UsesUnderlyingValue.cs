@@ -17,7 +17,7 @@ namespace Sample.Models
         {
             global::System.ClientModel.MultiPartFormContent content = new global::System.ClientModel.MultiPartFormContent();
 
-            content.Add("enumPart", ((int)EnumPart));
+            content.Add("enumPart", (int)EnumPart);
 
             return content;
         }

@@ -20,11 +20,11 @@ namespace SampleNamespace
             {
                 this.Endpoint = endpoint;
             }
-            if (bool.TryParse((section["RetryEnabled"] ?? section["EnableRetry"]), out bool enableRetry))
+            if (bool.TryParse(section["RetryEnabled"] ?? section["EnableRetry"], out bool enableRetry))
             {
                 this.RetryEnabled = enableRetry;
             }
-            string connectionString = (section["StorageConnectionString"] ?? section["ConnectionString"]);
+            string connectionString = section["StorageConnectionString"] ?? section["ConnectionString"];
             if (!string.IsNullOrEmpty(connectionString))
             {
                 this.StorageConnectionString = connectionString;

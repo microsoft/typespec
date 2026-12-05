@@ -18,14 +18,14 @@ namespace Sample
         {
             using global::System.ClientModel.Primitives.PipelineResponse response = result.GetRawResponse();
 
-            if ((response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", global::System.StringComparison.OrdinalIgnoreCase)))
+            if (response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", global::System.StringComparison.OrdinalIgnoreCase))
             {
                 using global::System.Text.Json.JsonDocument document = global::System.Text.Json.JsonDocument.Parse(response.Content, global::Sample.ModelSerializationExtensions.JsonDocumentOptions);
                 return global::Sample.Models.TestModel.DeserializeTestModel(document.RootElement, global::Sample.ModelSerializationExtensions.WireOptions);
             }
 
             using global::System.IO.Stream stream = response.ContentStream;
-            if ((stream == null))
+            if (stream == null)
             {
                 return default;
             }

@@ -27,7 +27,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
         internal override void Write(CodeWriter writer)
         {
             writer.Append($"{ParameterName:I}: ");
-            ParameterValue.Write(writer);
+            ParameterValue.Write(writer, ExpressionPrecedence.Root);
         }
     }
 }

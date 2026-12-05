@@ -7,11 +7,11 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray)
         {
             break;
         }
         value.Add(jsonReader.GetInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyList<int>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyList<int>)value, result.GetRawResponse());
 }

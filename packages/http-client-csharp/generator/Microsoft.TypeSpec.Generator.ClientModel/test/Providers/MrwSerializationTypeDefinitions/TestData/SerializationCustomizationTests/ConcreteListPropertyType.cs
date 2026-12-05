@@ -14,8 +14,8 @@ namespace Sample
     {
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.Model>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.Model>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.Model)} does not support writing '{format}' format.");
             }
@@ -23,7 +23,7 @@ namespace Sample
             writer.WriteStartArray();
             foreach (string item in RequiredNames)
             {
-                if ((item == null))
+                if (item == null)
                 {
                     writer.WriteNullValue();
                     continue;
@@ -31,13 +31,13 @@ namespace Sample
                 writer.WriteStringValue(item);
             }
             writer.WriteEndArray();
-            if ((RequiredNullableNames != null))
+            if (RequiredNullableNames != null)
             {
                 writer.WritePropertyName("requiredNullableNames"u8);
                 writer.WriteStartArray();
                 foreach (string item in RequiredNullableNames)
                 {
-                    if ((item == null))
+                    if (item == null)
                     {
                         writer.WriteNullValue();
                         continue;
@@ -50,13 +50,13 @@ namespace Sample
             {
                 writer.WriteNull("requiredNullableNames"u8);
             }
-            if ((OptionalNames != null))
+            if (OptionalNames != null)
             {
                 writer.WritePropertyName("optionalNames"u8);
                 writer.WriteStartArray();
                 foreach (string item in OptionalNames)
                 {
-                    if ((item == null))
+                    if (item == null)
                     {
                         writer.WriteNullValue();
                         continue;
@@ -65,7 +65,7 @@ namespace Sample
                 }
                 writer.WriteEndArray();
             }
-            if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
+            if (options.Format != "W" && _additionalBinaryDataProperties != null)
             {
                 foreach (var item in _additionalBinaryDataProperties)
                 {
@@ -84,7 +84,7 @@ namespace Sample
 
         internal static global::Sample.Models.Model DeserializeModel(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
@@ -99,7 +99,7 @@ namespace Sample
                     global::System.Collections.Generic.List<string> array = new global::System.Collections.Generic.List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             array.Add(null);
                         }
@@ -113,7 +113,7 @@ namespace Sample
                 }
                 if (prop.NameEquals("requiredNullableNames"u8))
                 {
-                    if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                    if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                     {
                         requiredNullableNames = null;
                         continue;
@@ -121,7 +121,7 @@ namespace Sample
                     global::System.Collections.Generic.List<string> array = new global::System.Collections.Generic.List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             array.Add(null);
                         }
@@ -135,14 +135,14 @@ namespace Sample
                 }
                 if (prop.NameEquals("optionalNames"u8))
                 {
-                    if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                    if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                     {
                         continue;
                     }
                     global::System.Collections.Generic.List<string> array = new global::System.Collections.Generic.List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             array.Add(null);
                         }
@@ -154,12 +154,12 @@ namespace Sample
                     optionalNames = array;
                     continue;
                 }
-                if ((options.Format != "W"))
+                if (options.Format != "W")
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
             }
-            return new global::Sample.Models.Model((requiredNames ?? new global::System.Collections.Generic.List<string>()), requiredNullableNames, optionalNames, additionalBinaryDataProperties);
+            return new global::Sample.Models.Model(requiredNames ?? new global::System.Collections.Generic.List<string>(), requiredNullableNames, optionalNames, additionalBinaryDataProperties);
         }
     }
 }

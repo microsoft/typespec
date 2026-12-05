@@ -799,7 +799,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 method.Signature.Name == "SendAsync" &&
                 method.Signature.Parameters.All(parameter => parameter.Name != "content"));
             StringAssert.Contains(
-                "(stream == null) ? null : new global::Sample.JsonLinesBinaryContent<string>(stream)",
+                "stream == null ? null : new global::Sample.JsonLinesBinaryContent<string>(stream)",
                 convenienceMethod.BodyStatements!.ToDisplayString());
         }
 
@@ -1034,7 +1034,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             foreach (var method in convenienceMethods)
             {
                 StringAssert.Contains(
-                    "global::Sample.Models.ListSpreadModel spreadModel = new global::Sample.Models.ListSpreadModel((items?.ToList() as global::System.Collections.Generic.IList<string> ?? new global::Sample.ChangeTrackingList<string>()), default);",
+                    "global::Sample.Models.ListSpreadModel spreadModel = new global::Sample.Models.ListSpreadModel(items?.ToList() as global::System.Collections.Generic.IList<string> ?? new global::Sample.ChangeTrackingList<string>(), default);",
                     method.BodyStatements!.ToDisplayString());
             }
         }
@@ -2141,7 +2141,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         // Enum bodies must be serialized via Utf8JsonWriter (not BinaryData.FromObjectAsJson<T>) to stay AOT/trim safe (IL2026/IL3050).
         [TestCase(false, false, "content.JsonWriter.WriteStringValue(color.ToSerialString())")]
         [TestCase(true, false, "content.JsonWriter.WriteStringValue(color.ToString())")]
-        [TestCase(false, true, "content.JsonWriter.WriteNumberValue(((int)color))")]
+        [TestCase(false, true, "content.JsonWriter.WriteNumberValue((int)color)")]
         [TestCase(true, true, "content.JsonWriter.WriteNumberValue(color.ToSerialInt32())")]
         public void EnumBodySerializedWithUtf8JsonWriter(bool isExtensible, bool useInt, string expectedWriteExpression)
         {

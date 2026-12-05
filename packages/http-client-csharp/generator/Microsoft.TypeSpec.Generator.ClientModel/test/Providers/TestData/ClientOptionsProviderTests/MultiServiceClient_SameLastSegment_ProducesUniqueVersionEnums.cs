@@ -35,15 +35,15 @@ namespace Sample
         {
             ServiceOneTestsApiVersion = "2.0";
             ServiceTwoTestsApiVersion = "4.0";
-            if (((section is null) || !section.Exists()))
+            if (section is null || !section.Exists())
             {
                 return;
             }
-            if ((section["ServiceOneTestsApiVersion"] is string serviceOneTestsApiVersion))
+            if (section["ServiceOneTestsApiVersion"] is string serviceOneTestsApiVersion)
             {
                 this.ServiceOneTestsApiVersion = serviceOneTestsApiVersion;
             }
-            if ((section["ServiceTwoTestsApiVersion"] is string serviceTwoTestsApiVersion))
+            if (section["ServiceTwoTestsApiVersion"] is string serviceTwoTestsApiVersion)
             {
                 this.ServiceTwoTestsApiVersion = serviceTwoTestsApiVersion;
             }

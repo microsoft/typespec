@@ -17,7 +17,7 @@ namespace Sample
 
             if (local.StartsWith("p1"u8))
             {
-                if ((P1 == null))
+                if (P1 == null)
                 {
                     return false;
                 }
@@ -34,7 +34,7 @@ namespace Sample
 
             if (local.StartsWith("p1"u8))
             {
-                if ((P1 == null))
+                if (P1 == null)
                 {
                     return false;
                 }

@@ -10,12 +10,12 @@ using (global::System.IO.MemoryStream stream = new global::System.IO.MemoryStrea
         writer.WriteEndElement();
     }
 
-    if ((stream.Position > int.MaxValue))
+    if (stream.Position > int.MaxValue)
     {
         return global::System.ClientModel.BinaryContent.Create(global::System.BinaryData.FromStream(stream));
     }
     else
     {
-        return global::System.ClientModel.BinaryContent.Create(new global::System.BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position))));
+        return global::System.ClientModel.BinaryContent.Create(new global::System.BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position)));
     }
 }

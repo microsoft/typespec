@@ -22,7 +22,7 @@ namespace Sample
             {
                 int propertyLength = "prop1"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((Prop2 == null))
+                if (Prop2 == null)
                 {
                     return false;
                 }
@@ -30,11 +30,11 @@ namespace Sample
                 {
                     return TryResolveProp2Array(out value);
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= Prop2.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= Prop2.Count)
                 {
                     return false;
                 }
-                if ((Prop2[index] == null))
+                if (Prop2[index] == null)
                 {
                     return false;
                 }
@@ -53,15 +53,15 @@ namespace Sample
             {
                 int propertyLength = "prop1"u8.Length;
                 global::System.ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if ((Prop2 == null))
+                if (Prop2 == null)
                 {
                     return false;
                 }
-                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= Prop2.Count)))
+                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= Prop2.Count)
                 {
                     return false;
                 }
-                if ((Prop2[index] == null))
+                if (Prop2[index] == null)
                 {
                     return false;
                 }
@@ -91,9 +91,9 @@ namespace Sample
                 yield break;
             }
             bool hasPatch = Patch.Contains("$"u8, "prop1"u8);
-            for (int i = 0; (i < Prop2.Count); i++)
+            for (int i = 0; i < Prop2.Count; i++)
             {
-                if (((!hasPatch || !Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.prop1[{i}]"))) && ((Prop2[i] == null) || !Prop2[i].Patch.IsRemoved("$"u8))))
+                if ((!hasPatch || !Patch.IsRemoved(global::System.Text.Encoding.UTF8.GetBytes($"$.prop1[{i}]"))) && (Prop2[i] == null || !Prop2[i].Patch.IsRemoved("$"u8)))
                 {
                     yield return Prop2[i];
                 }

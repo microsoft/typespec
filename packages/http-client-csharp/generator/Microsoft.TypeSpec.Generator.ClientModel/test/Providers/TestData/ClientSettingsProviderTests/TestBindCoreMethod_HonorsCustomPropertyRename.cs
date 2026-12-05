@@ -16,7 +16,7 @@ namespace SampleNamespace
 
         protected override void BindCore(global::Microsoft.Extensions.Configuration.IConfigurationSection section)
         {
-            if (global::System.Uri.TryCreate((section["ServiceUri"] ?? section["Endpoint"]), global::System.UriKind.Absolute, out global::System.Uri endpoint))
+            if (global::System.Uri.TryCreate(section["ServiceUri"] ?? section["Endpoint"], global::System.UriKind.Absolute, out global::System.Uri endpoint))
             {
                 this.ServiceUri = endpoint;
             }

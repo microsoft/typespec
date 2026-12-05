@@ -19,7 +19,7 @@ namespace Sample.Models
 
         protected virtual global::Sample.Models.TestXmlModel PersistableModelCreateCore(global::System.BinaryData data, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.TestXmlModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.TestXmlModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "X":
@@ -34,7 +34,7 @@ namespace Sample.Models
 
         internal static global::Sample.Models.TestXmlModel DeserializeTestXmlModel(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
@@ -44,18 +44,18 @@ namespace Sample.Models
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if ((localName == "counts"))
+                if (localName == "counts")
                 {
                     global::System.Collections.Generic.List<int> array = new global::System.Collections.Generic.List<int>();
                     foreach (var e in child.Elements("int32"))
                     {
-                        array.Add(((int)e));
+                        array.Add((int)e);
                     }
                     counts = array;
                     continue;
                 }
             }
-            return new global::Sample.Models.TestXmlModel((counts ?? new global::Sample.ChangeTrackingList<int>()));
+            return new global::Sample.Models.TestXmlModel(counts ?? new global::Sample.ChangeTrackingList<int>());
         }
     }
 }

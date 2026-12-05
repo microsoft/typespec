@@ -1,5 +1,5 @@
-string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.TestModel>)this).GetFormatFromOptions(options) : options.Format;
-if ((format != "J"))
+string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.TestModel>)this).GetFormatFromOptions(options) : options.Format;
+if (format != "J")
 {
     throw new global::System.FormatException($"The model {nameof(global::Sample.Models.TestModel)} does not support writing '{format}' format.");
 }
@@ -8,7 +8,7 @@ if (global::Sample.Optional.IsDefined(Data))
     writer.WritePropertyName("data"u8);
     writer.WriteBase64StringValue(Data, "U");
 }
-if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
+if (options.Format != "W" && _additionalBinaryDataProperties != null)
 {
     foreach (var item in _additionalBinaryDataProperties)
     {

@@ -31,13 +31,13 @@ namespace Sample
 
         protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "J"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "J")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.DynamicModel)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if ((global::Sample.Optional.IsCollectionDefined(Cats) && !Patch.Contains("$.cats"u8)))
+            if (global::Sample.Optional.IsCollectionDefined(Cats) && !Patch.Contains("$.cats"u8))
             {
                 writer.WritePropertyName("cats"u8);
                 writer.WriteStartObject();
@@ -51,7 +51,7 @@ namespace Sample
                     {
 #if NET8_0_OR_GREATER
                         int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key.AsSpan(), buffer);
-                        bool patchContains = (bytesWritten == 256) ? Patch.Contains("$.cats"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.cats"u8, buffer.Slice(0, bytesWritten));
+                        bool patchContains = bytesWritten == 256 ? Patch.Contains("$.cats"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.cats"u8, buffer.Slice(0, bytesWritten));
 #else
                         bool patchContains = Patch.Contains("$.cats"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key));
 #endif
@@ -88,14 +88,14 @@ namespace Sample
                     {
 #if NET8_0_OR_GREATER
                         int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key.AsSpan(), buffer);
-                        bool patchContains = (bytesWritten == 256) ? Patch.Contains("$.names"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.names"u8, buffer.Slice(0, bytesWritten));
+                        bool patchContains = bytesWritten == 256 ? Patch.Contains("$.names"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.names"u8, buffer.Slice(0, bytesWritten));
 #else
                         bool patchContains = Patch.Contains("$.names"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key));
 #endif
                         if (!patchContains)
                         {
                             writer.WritePropertyName(item.Key);
-                            if ((item.Value == null))
+                            if (item.Value == null)
                             {
                                 writer.WriteNullValue();
                                 continue;
@@ -111,7 +111,7 @@ namespace Sample
                     foreach (var item in Names)
                     {
                         writer.WritePropertyName(item.Key);
-                        if ((item.Value == null))
+                        if (item.Value == null)
                         {
                             writer.WriteNullValue();
                             continue;
@@ -121,7 +121,7 @@ namespace Sample
                 }
                 writer.WriteEndObject();
             }
-            if ((global::Sample.Optional.IsCollectionDefined(OptionalNames) && !Patch.Contains("$.optionalNames"u8)))
+            if (global::Sample.Optional.IsCollectionDefined(OptionalNames) && !Patch.Contains("$.optionalNames"u8))
             {
                 writer.WritePropertyName("optionalNames"u8);
                 writer.WriteStartObject();
@@ -135,14 +135,14 @@ namespace Sample
                     {
 #if NET8_0_OR_GREATER
                         int bytesWritten = global::System.Text.Encoding.UTF8.GetBytes(item.Key.AsSpan(), buffer);
-                        bool patchContains = (bytesWritten == 256) ? Patch.Contains("$.optionalNames"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.optionalNames"u8, buffer.Slice(0, bytesWritten));
+                        bool patchContains = bytesWritten == 256 ? Patch.Contains("$.optionalNames"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key)) : Patch.Contains("$.optionalNames"u8, buffer.Slice(0, bytesWritten));
 #else
                         bool patchContains = Patch.Contains("$.optionalNames"u8, global::System.Text.Encoding.UTF8.GetBytes(item.Key));
 #endif
                         if (!patchContains)
                         {
                             writer.WritePropertyName(item.Key);
-                            if ((item.Value == null))
+                            if (item.Value == null)
                             {
                                 writer.WriteNullValue();
                                 continue;
@@ -158,7 +158,7 @@ namespace Sample
                     foreach (var item in OptionalNames)
                     {
                         writer.WritePropertyName(item.Key);
-                        if ((item.Value == null))
+                        if (item.Value == null)
                         {
                             writer.WriteNullValue();
                             continue;

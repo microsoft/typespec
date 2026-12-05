@@ -15,14 +15,14 @@ namespace Sample
 
         private void WriteXml(global::System.Xml.XmlWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options, string nameHint)
         {
-            if ((nameHint != null))
+            if (nameHint != null)
             {
                 writer.WriteStartElement(nameHint);
             }
 
             this.XmlModelWriteCore(writer, options);
 
-            if ((nameHint != null))
+            if (nameHint != null)
             {
                 writer.WriteEndElement();
             }
@@ -30,8 +30,8 @@ namespace Sample
 
         internal virtual void XmlModelWriteCore(global::System.Xml.XmlWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.Pet>)this).GetFormatFromOptions(options) : options.Format;
-            if ((format != "X"))
+            string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.Pet>)this).GetFormatFromOptions(options) : options.Format;
+            if (format != "X")
             {
                 throw new global::System.FormatException($"The model {nameof(global::Sample.Models.Pet)} does not support writing '{format}' format.");
             }

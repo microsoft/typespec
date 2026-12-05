@@ -1,4 +1,4 @@
-if ((item.Value == null))
+if (item.Value == null)
 {
     writer.WriteNullValue();
     continue;

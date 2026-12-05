@@ -14,7 +14,7 @@ namespace Sample
     {
         internal static global::Sample.Models.DynamicModel DeserializeDynamicModel(global::System.Text.Json.JsonElement element, global::System.BinaryData data, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 return null;
             }
@@ -22,13 +22,13 @@ namespace Sample
             global::System.Collections.Generic.IList<string> names = default;
             global::System.Collections.Generic.IList<string> optionalNames = default;
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            global::System.ClientModel.Primitives.JsonPatch patch = new global::System.ClientModel.Primitives.JsonPatch((data is null) ? global::System.ReadOnlyMemory<byte>.Empty : data.ToMemory());
+            global::System.ClientModel.Primitives.JsonPatch patch = new global::System.ClientModel.Primitives.JsonPatch(data is null ? global::System.ReadOnlyMemory<byte>.Empty : data.ToMemory());
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             foreach (var prop in element.EnumerateObject())
             {
                 if (prop.NameEquals("cats"u8))
                 {
-                    if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                    if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                     {
                         continue;
                     }
@@ -45,7 +45,7 @@ namespace Sample
                     global::System.Collections.Generic.List<string> array = new global::System.Collections.Generic.List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             array.Add(null);
                         }
@@ -59,14 +59,14 @@ namespace Sample
                 }
                 if (prop.NameEquals("optionalNames"u8))
                 {
-                    if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                    if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                     {
                         continue;
                     }
                     global::System.Collections.Generic.List<string> array = new global::System.Collections.Generic.List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                        if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                         {
                             array.Add(null);
                         }
@@ -80,7 +80,7 @@ namespace Sample
                 }
                 patch.Set(prop.GetJsonPatchPath(), prop.Value.GetUtf8Bytes());
             }
-            return new global::Sample.Models.DynamicModel((cats ?? new global::Sample.ChangeTrackingList<global::Sample.Models.Cat>()), (names ?? new global::Sample.ChangeTrackingList<string>()), (optionalNames ?? new global::Sample.ChangeTrackingList<string>()), patch);
+            return new global::Sample.Models.DynamicModel(cats ?? new global::Sample.ChangeTrackingList<global::Sample.Models.Cat>(), names ?? new global::Sample.ChangeTrackingList<string>(), optionalNames ?? new global::Sample.ChangeTrackingList<string>(), patch);
         }
     }
 }

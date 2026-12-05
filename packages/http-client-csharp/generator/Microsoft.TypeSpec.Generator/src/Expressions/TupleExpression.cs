@@ -10,7 +10,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
             writer.AppendRaw("(");
             for (int i = 0; i < ValueExpressions.Length; i++)
             {
-                ValueExpressions[i].Write(writer);
+                ValueExpressions[i].Write(writer, ExpressionPrecedence.Root);
                 if (i < ValueExpressions.Length - 1)
                 {
                     writer.AppendRaw(", ");

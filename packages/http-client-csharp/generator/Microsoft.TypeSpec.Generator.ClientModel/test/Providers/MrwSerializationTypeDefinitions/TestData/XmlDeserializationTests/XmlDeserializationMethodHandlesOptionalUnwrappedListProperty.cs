@@ -13,7 +13,7 @@ namespace Sample
     {
         internal static global::Sample.Models.TestXmlModel DeserializeTestXmlModel(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
@@ -23,17 +23,17 @@ namespace Sample
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if ((localName == "colors"))
+                if (localName == "colors")
                 {
-                    if ((colors == null))
+                    if (colors == null)
                     {
                         colors = new global::System.Collections.Generic.List<string>();
                     }
-                    colors.Add(((string)child));
+                    colors.Add((string)child);
                     continue;
                 }
             }
-            return new global::Sample.Models.TestXmlModel((colors ?? new global::Sample.ChangeTrackingList<string>()));
+            return new global::Sample.Models.TestXmlModel(colors ?? new global::Sample.ChangeTrackingList<string>());
         }
     }
 }

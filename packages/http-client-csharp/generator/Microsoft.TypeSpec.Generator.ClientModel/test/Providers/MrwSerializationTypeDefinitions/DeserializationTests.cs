@@ -63,7 +63,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var deserializationStatements = deserializationMethod!.BodyStatements;
 
             Assert.AreEqual(hasNullCheck, deserializationStatements!.ToDisplayString().Contains(
-               "if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))"));
+               "if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)"));
             Assert.AreEqual(hasNullAssignment, deserializationStatements!.ToDisplayString().Contains("prop1 = null;"));
         }
 

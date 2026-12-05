@@ -15,7 +15,7 @@ namespace Sample
             uri.Reset(_endpoint);
             global::System.ClientModel.Primitives.PipelineMessage message = Pipeline.CreateMessage(uri.ToUri(), "GET", PipelineMessageClassifier200);
             global::System.ClientModel.Primitives.PipelineRequest request = message.Request;
-            if (((metadata != null) && !((metadata is global::Sample.ChangeTrackingDictionary<string, string> changeTrackingDictionary) && changeTrackingDictionary.IsUndefined)))
+            if (metadata != null && !(metadata is global::Sample.ChangeTrackingDictionary<string, string> changeTrackingDictionary && changeTrackingDictionary.IsUndefined))
             {
                 request.Headers.SetDelimited("x-ms-meta", metadata, null);
             }

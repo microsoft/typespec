@@ -5,7 +5,7 @@ global::System.Text.Json.Utf8JsonReader jsonReader = new global::System.Text.Jso
 jsonReader.Read();
 while (jsonReader.Read())
 {
-    if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject))
+    if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject)
     {
         break;
     }
@@ -13,4 +13,4 @@ while (jsonReader.Read())
     jsonReader.Read();
     value.Add(propertyName, jsonReader.GetBoolean());
 }
-return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, bool>)value), result.GetRawResponse());
+return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, bool>)value, result.GetRawResponse());

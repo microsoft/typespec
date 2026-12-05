@@ -497,7 +497,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
             var file = writer.Write();
 
             // Verify the generated code handles URI types correctly (null check is sufficient for Uri type)
-            Assert.IsTrue(file.Content.Contains("if ((nextPageUri == null))"),
+            Assert.IsTrue(file.Content.Contains("if (nextPageUri == null)"),
                 "Generated code should check for null URI");
         }
 

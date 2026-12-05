@@ -7,13 +7,13 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray)
         {
             break;
         }
         value.Add(jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyList<uint>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyList<uint>)value, result.GetRawResponse());
 }
 public virtual async global::System.Threading.Tasks.Task<global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyList<uint>>> GetListAsync(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -24,13 +24,13 @@ public virtual async global::System.Threading.Tasks.Task<global::System.ClientMo
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray)
         {
             break;
         }
         value.Add(jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyList<uint>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyList<uint>)value, result.GetRawResponse());
 }
 public virtual global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyList<uint?>> GetNullableList(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -41,13 +41,13 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray)
         {
             break;
         }
-        value.Add((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null) ? null : jsonReader.GetUInt32());
+        value.Add(jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null ? null : jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyList<uint?>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyList<uint?>)value, result.GetRawResponse());
 }
 public virtual async global::System.Threading.Tasks.Task<global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyList<uint?>>> GetNullableListAsync(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -58,13 +58,13 @@ public virtual async global::System.Threading.Tasks.Task<global::System.ClientMo
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndArray)
         {
             break;
         }
-        value.Add((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null) ? null : jsonReader.GetUInt32());
+        value.Add(jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null ? null : jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyList<uint?>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyList<uint?>)value, result.GetRawResponse());
 }
 public virtual global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyDictionary<string, uint>> GetDictionary(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -75,7 +75,7 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject)
         {
             break;
         }
@@ -83,7 +83,7 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
         jsonReader.Read();
         value.Add(propertyName, jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, uint>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, uint>)value, result.GetRawResponse());
 }
 public virtual async global::System.Threading.Tasks.Task<global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyDictionary<string, uint>>> GetDictionaryAsync(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -94,7 +94,7 @@ public virtual async global::System.Threading.Tasks.Task<global::System.ClientMo
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject)
         {
             break;
         }
@@ -102,7 +102,7 @@ public virtual async global::System.Threading.Tasks.Task<global::System.ClientMo
         jsonReader.Read();
         value.Add(propertyName, jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, uint>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, uint>)value, result.GetRawResponse());
 }
 public virtual global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyDictionary<string, uint?>> GetNullableDictionary(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -113,15 +113,15 @@ public virtual global::System.ClientModel.ClientResult<global::System.Collection
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject)
         {
             break;
         }
         string propertyName = jsonReader.GetString();
         jsonReader.Read();
-        value.Add(propertyName, (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null) ? null : jsonReader.GetUInt32());
+        value.Add(propertyName, jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null ? null : jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, uint?>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, uint?>)value, result.GetRawResponse());
 }
 public virtual async global::System.Threading.Tasks.Task<global::System.ClientModel.ClientResult<global::System.Collections.Generic.IReadOnlyDictionary<string, uint?>>> GetNullableDictionaryAsync(global::System.Threading.CancellationToken cancellationToken = default)
 {
@@ -132,13 +132,13 @@ public virtual async global::System.Threading.Tasks.Task<global::System.ClientMo
     jsonReader.Read();
     while (jsonReader.Read())
     {
-        if ((jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject))
+        if (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.EndObject)
         {
             break;
         }
         string propertyName = jsonReader.GetString();
         jsonReader.Read();
-        value.Add(propertyName, (jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null) ? null : jsonReader.GetUInt32());
+        value.Add(propertyName, jsonReader.TokenType == global::System.Text.Json.JsonTokenType.Null ? null : jsonReader.GetUInt32());
     }
-    return global::System.ClientModel.ClientResult.FromValue(((global::System.Collections.Generic.IReadOnlyDictionary<string, uint?>)value), result.GetRawResponse());
+    return global::System.ClientModel.ClientResult.FromValue((global::System.Collections.Generic.IReadOnlyDictionary<string, uint?>)value, result.GetRawResponse());
 }

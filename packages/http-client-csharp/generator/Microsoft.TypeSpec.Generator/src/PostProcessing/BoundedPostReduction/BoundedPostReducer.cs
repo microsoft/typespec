@@ -1,0 +1,219 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Microsoft.TypeSpec.Generator;
+
+/// <summary>
+/// Coordinates bounded post-writing rules. Unsupported forms keep their spelling;
+/// this is not a general simplifier or a complete replacement for its reductions.
+/// </summary>
+internal static class BoundedPostReducer
+{
+    internal static SyntaxNode Reduce(SyntaxNode root, SemanticModel model)
+    {
+        if (!ReferenceEquals(root.SyntaxTree, model.SyntaxTree))
+        {
+            throw new ArgumentException("The syntax root and semantic model must belong to the same tree.");
+        }
+        if (HasUnsupportedDirectives(root) || root.ContainsDiagnostics ||
+            root.SyntaxTree.Options is not CSharpParseOptions { Kind: SourceCodeKind.Regular } ||
+            model.Compilation.Options.OutputKind != OutputKind.DynamicallyLinkedLibrary)
+        {
+            return root;
+        }
+
+        var buckets = SyntaxNodeBuckets.Collect(root);
+        var imports = new ExistingNamespaceImportSafety(root, model);
+        var names = new QualifiedTypeNameReduction(model, imports);
+        var generics = new GenericTypeNameReduction(model, imports);
+        var edits = new Dictionary<SyntaxNode, SyntaxNode>();
+
+        if (buckets.Fields.Count > 0 || buckets.Properties.Count > 0 || buckets.Arrays.Count > 0 || buckets.Nullables.Count > 0)
+        {
+            DeclarationTypeReductionRule.CollectEdits(buckets, model, names, generics, edits);
+        }
+        if (buckets.Methods.Count > 0)
+        {
+            MethodSignatureReductionRule.CollectEdits(buckets.Methods, model, names, generics, edits);
+        }
+        if (buckets.EventFields.Count > 0 || buckets.Events.Count > 0)
+        {
+            EventTypeReductionRule.CollectEdits(buckets.EventFields, buckets.Events, model, names, edits);
+        }
+        if (buckets.Constructors.Count > 0)
+        {
+            ConstructorSignatureReductionRule.CollectEdits(buckets.Constructors, model, names, edits);
+        }
+        if (buckets.Delegates.Count > 0)
+        {
+            DelegateSignatureReductionRule.CollectEdits(buckets.Delegates, model, names, edits);
+        }
+        if (buckets.BaseTypes.Count > 0 || buckets.Constraints.Count > 0)
+        {
+            InheritanceTypeReductionRule.CollectEdits(buckets.BaseTypes, buckets.Constraints, model, names, edits);
+        }
+        if (buckets.Operators.Count > 0 || buckets.Conversions.Count > 0)
+        {
+            OperatorSignatureReductionRule.CollectEdits(buckets.Operators, buckets.Conversions, model, names, edits);
+        }
+        if (buckets.Locals.Count > 0)
+        {
+            LocalDeclarationReductionRule.CollectEdits(buckets.Locals, model, names, edits);
+        }
+        if (buckets.Methods.Count > 0)
+        {
+            ReturnTypeOfBodyReductionRule.CollectEdits(buckets.Methods, model, names, edits);
+        }
+        if (buckets.StaticMemberCandidates.Count > 0)
+        {
+            StaticMemberReceiverReductionRule.CollectEdits(buckets.StaticMemberCandidates, model, imports, edits);
+        }
+        if (buckets.ObjectCreationCandidates.Count > 0)
+        {
+            ObjectCreationTypeReductionRule.CollectEdits(buckets.ObjectCreationCandidates, model, imports, edits);
+        }
+        if (buckets.TypeArgumentLists.Count > 0)
+        {
+            GenericTypeArgumentReductionRule.CollectEdits(buckets.TypeArgumentLists, model, names, generics, edits);
+        }
+        if (root.HasStructuredTrivia)
+        {
+            XmlCrefTypeReductionRule.CollectEdits(root, model, imports, edits);
+        }
+
+        // Every decision uses the original snapshot; install the batch only once.
+        // Preserve bottom-up descendant edits (e.g. generic type arguments) when an
+        // enclosing outer generic name is also shortened in the same batch.
+        return edits.Count == 0
+            ? root
+            : root.ReplaceNodes(edits.Keys, (original, rewritten) => ApplyEdit(original, rewritten, edits[original]));
+    }
+
+    /// <summary>
+    /// Conservative syntax-only check for whether Roslyn's <c>Simplifier.ReduceAsync</c> could
+    /// still simplify any construct in <paramref name="root"/>. Returns <c>false</c> only when
+    /// no simplifier-relevant syntax remains, allowing fallback to be skipped safely.
+    /// </summary>
+    internal static bool NeedsRoslynSimplification(SyntaxNode root)
+    {
+        if (root.ContainsDiagnostics)
+        {
+            return true;
+        }
+
+        foreach (var node in root.DescendantNodes(descendIntoTrivia: root.HasStructuredTrivia))
+        {
+            switch (node)
+            {
+                case AliasQualifiedNameSyntax:
+                case MemberAccessExpressionSyntax:
+                case ThisExpressionSyntax:
+                case BaseExpressionSyntax:
+                case ParenthesizedExpressionSyntax:
+                case ParenthesizedPatternSyntax:
+                case CastExpressionSyntax:
+                case DefaultExpressionSyntax:
+                case QualifiedCrefSyntax:
+                case NullableTypeSyntax:
+                case AnonymousObjectMemberDeclaratorSyntax { NameEquals: not null }:
+                case TupleElementSyntax { Identifier.RawKind: not 0 }:
+                case ArgumentSyntax { NameColon: not null, Parent: TupleExpressionSyntax }:
+                    return true;
+                case QualifiedNameSyntax qualified when !IsUsingOrNamespaceDeclarationName(qualified):
+                    return true;
+                case AttributeSyntax attribute when attribute.Name is not IdentifierNameSyntax attrId ||
+                    attrId.Identifier.ValueText.EndsWith("Attribute", StringComparison.Ordinal):
+                    return true;
+                case GenericNameSyntax generic when generic.Identifier.ValueText == "Nullable" ||
+                    generic.Parent is InvocationExpressionSyntax or MemberAccessExpressionSyntax:
+                    return true;
+                case IdentifierNameSyntax id when IsFrameworkTypeAliasName(id.Identifier.ValueText):
+                    return true;
+                case TypeCrefSyntax:
+                    return true;
+            }
+        }
+
+        foreach (var token in root.DescendantTokens(descendIntoTrivia: root.HasStructuredTrivia))
+        {
+            if (token.IsKind(SyntaxKind.IdentifierToken) && token.Text.StartsWith("@", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsUsingOrNamespaceDeclarationName(QualifiedNameSyntax qualified)
+    {
+        SyntaxNode? current = qualified;
+        while (current?.Parent is QualifiedNameSyntax parentQualified)
+        {
+            current = parentQualified;
+        }
+        return current?.Parent is UsingDirectiveSyntax or BaseNamespaceDeclarationSyntax;
+    }
+
+    private static bool IsFrameworkTypeAliasName(string name) => name is
+        "Boolean" or "Byte" or "SByte" or "Int16" or "UInt16" or "Int32" or "UInt32" or
+        "Int64" or "UInt64" or "Single" or "Double" or "Decimal" or "Char" or "String" or
+        "Object" or "Void" or "IntPtr" or "UIntPtr" or "Nullable";
+
+    private static SyntaxNode ApplyEdit(SyntaxNode original, SyntaxNode rewritten, SyntaxNode replacement)
+    {
+        if (!ReferenceEquals(original, rewritten) && replacement is GenericNameSyntax)
+        {
+            var terminal = rewritten switch
+            {
+                QualifiedNameSyntax { Right: GenericNameSyntax generic } => generic,
+                AliasQualifiedNameSyntax { Name: GenericNameSyntax generic } => generic,
+                _ => null
+            };
+            if (terminal is not null)
+            {
+                return terminal.WithTriviaFrom(rewritten);
+            }
+        }
+        return replacement;
+    }
+
+    private static bool HasUnsupportedDirectives(SyntaxNode root)
+    {
+        if (!root.ContainsDirectives)
+        {
+            return false;
+        }
+
+        return root.DescendantTrivia(descendIntoTrivia: true)
+            .Where(t => t.IsDirective)
+            .Any(t => !IsAllowedDirective(t.GetStructure()));
+    }
+
+    private static bool IsAllowedDirective(SyntaxNode? structure) => structure switch
+    {
+        NullableDirectiveTriviaSyntax nullable =>
+            nullable.SettingToken.IsKind(SyntaxKind.DisableKeyword) &&
+            nullable.TargetToken.IsKind(SyntaxKind.None),
+        PragmaWarningDirectiveTriviaSyntax pragma =>
+            pragma.ErrorCodes.Count > 0 &&
+            !pragma.ErrorCodes.Any(IsUnusedImportCode),
+        IfDirectiveTriviaSyntax or ElifDirectiveTriviaSyntax or ElseDirectiveTriviaSyntax or EndIfDirectiveTriviaSyntax =>
+            true,
+        _ => false
+    };
+
+    private static bool IsUnusedImportCode(ExpressionSyntax code)
+    {
+        var text = code.ToString().Trim();
+        return text.Equals("CS8019", StringComparison.OrdinalIgnoreCase) ||
+            int.TryParse(text, out var number) && number == 8019;
+    }
+}

@@ -32,7 +32,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
                 writer.AppendRaw("for (");
                 IndexExpression?.Write(writer);
                 writer.AppendRaw("; ");
-                Condition?.Write(writer);
+                Condition?.Write(writer, ExpressionPrecedence.Root);
                 writer.AppendRaw("; ");
                 IncrementExpression?.Write(writer);
                 writer.WriteRawLine(")");

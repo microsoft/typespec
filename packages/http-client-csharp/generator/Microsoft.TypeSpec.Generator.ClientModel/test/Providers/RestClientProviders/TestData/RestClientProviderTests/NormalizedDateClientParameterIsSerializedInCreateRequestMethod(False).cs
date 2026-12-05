@@ -16,7 +16,7 @@ namespace Sample
         {
             global::Sample.ClientUriBuilder uri = new global::Sample.ClientUriBuilder();
             uri.Reset(_endpoint);
-            if ((_clientDate != null))
+            if (_clientDate != null)
             {
                 uri.AppendQuery("request-date", global::Sample.TypeFormatters.ConvertToString(_clientDate, global::Sample.SerializationFormat.DateTime_RFC7231), true);
             }

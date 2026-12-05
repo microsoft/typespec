@@ -10,11 +10,11 @@ namespace Microsoft.TypeSpec.Generator.Expressions
     {
         internal override void Write(CodeWriter writer)
         {
-            Condition.Write(writer);
+            Condition.Write(writer, ExpressionPrecedence.NullCoalesce);
             writer.AppendRaw(" ? ");
-            Consequent.Write(writer);
+            Consequent.Write(writer, ExpressionPrecedence.Ternary);
             writer.AppendRaw(" : ");
-            Alternative.Write(writer);
+            Alternative.Write(writer, ExpressionPrecedence.Ternary);
         }
     }
 }

@@ -15,7 +15,7 @@ namespace Sample
     {
         internal static global::Sample.Models.TestXmlModel DeserializeTestXmlModel(global::System.Xml.Linq.XElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
         {
-            if ((element == null))
+            if (element == null)
             {
                 return null;
             }
@@ -25,7 +25,7 @@ namespace Sample
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if ((localName == "profileImage"))
+                if (localName == "profileImage")
                 {
                     profileImage = new global::System.ClientModel.FileBinaryContent(new global::System.IO.MemoryStream(global::System.Convert.FromBase64String(child.Value), false));
                     continue;

@@ -2,11 +2,11 @@ internal global::System.ClientModel.Primitives.PipelineMessage CreateGetItemsReq
 {
     global::Sample.ClientUriBuilder uri = new global::Sample.ClientUriBuilder();
     uri.Reset(_endpoint);
-    if ((maxPageSize != null))
+    if (maxPageSize != null)
     {
         uri.AppendQuery("maxPageSize", global::Sample.TypeFormatters.ConvertToString(maxPageSize), true);
     }
-    if ((token != null))
+    if (token != null)
     {
         uri.AppendQuery("token", token, true);
     }

@@ -1,7 +1,7 @@
 protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWriter writer, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
-    string format = (options.Format == "W") ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.Container>)this).GetFormatFromOptions(options) : options.Format;
-    if ((format != "J"))
+    string format = options.Format == "W" ? ((global::System.ClientModel.Primitives.IPersistableModel<global::Sample.Models.Container>)this).GetFormatFromOptions(options) : options.Format;
+    if (format != "J")
     {
         throw new global::System.FormatException($"The model {nameof(global::Sample.Models.Container)} does not support writing '{format}' format.");
     }
@@ -32,7 +32,7 @@ protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWrite
         writer.WriteStartArray();
         foreach (global::System.BinaryData item in Pets)
         {
-            if ((item == null))
+            if (item == null)
             {
                 writer.WriteNullValue();
                 continue;
@@ -55,7 +55,7 @@ protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWrite
         foreach (var item in Lookup)
         {
             writer.WritePropertyName(item.Key);
-            if ((item.Value == null))
+            if (item.Value == null)
             {
                 writer.WriteNullValue();
                 continue;
@@ -95,7 +95,7 @@ protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWrite
         }
 #endif
     }
-    if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
+    if (options.Format != "W" && _additionalBinaryDataProperties != null)
     {
         foreach (var item in _additionalBinaryDataProperties)
         {
@@ -113,7 +113,7 @@ protected virtual void JsonModelWriteCore(global::System.Text.Json.Utf8JsonWrite
 }
 internal static global::Sample.Models.Container DeserializeContainer(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
-    if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+    if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
     {
         return null;
     }
@@ -133,7 +133,7 @@ internal static global::Sample.Models.Container DeserializeContainer(global::Sys
         }
         if (prop.NameEquals("nullablePet"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 nullablePet = null;
                 continue;
@@ -143,14 +143,14 @@ internal static global::Sample.Models.Container DeserializeContainer(global::Sys
         }
         if (prop.NameEquals("pets"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
             global::System.Collections.Generic.List<global::System.BinaryData> array = new global::System.Collections.Generic.List<global::System.BinaryData>();
             foreach (var item in prop.Value.EnumerateArray())
             {
-                if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                 {
                     array.Add(null);
                 }
@@ -164,14 +164,14 @@ internal static global::Sample.Models.Container DeserializeContainer(global::Sys
         }
         if (prop.NameEquals("lookup"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
             global::System.Collections.Generic.Dictionary<string, global::System.BinaryData> dictionary = new global::System.Collections.Generic.Dictionary<string, global::System.BinaryData>();
             foreach (var prop0 in prop.Value.EnumerateObject())
             {
-                if ((prop0.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                if (prop0.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                 {
                     dictionary.Add(prop0.Name, null);
                 }
@@ -185,7 +185,7 @@ internal static global::Sample.Models.Container DeserializeContainer(global::Sys
         }
         if (prop.NameEquals("rawPets"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
@@ -194,14 +194,14 @@ internal static global::Sample.Models.Container DeserializeContainer(global::Sys
         }
         if (prop.NameEquals("rawLookup"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
             rawLookup = prop.Value.GetUtf8Bytes();
             continue;
         }
-        if ((options.Format != "W"))
+        if (options.Format != "W")
         {
             additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
         }
@@ -209,8 +209,8 @@ internal static global::Sample.Models.Container DeserializeContainer(global::Sys
     return new global::Sample.Models.Container(
         pet,
         nullablePet,
-        (pets ?? new global::Sample.ChangeTrackingList<global::System.BinaryData>()),
-        (lookup ?? new global::Sample.ChangeTrackingDictionary<string, global::System.BinaryData>()),
+        pets ?? new global::Sample.ChangeTrackingList<global::System.BinaryData>(),
+        lookup ?? new global::Sample.ChangeTrackingDictionary<string, global::System.BinaryData>(),
         rawPets,
         rawLookup,
         additionalBinaryDataProperties);

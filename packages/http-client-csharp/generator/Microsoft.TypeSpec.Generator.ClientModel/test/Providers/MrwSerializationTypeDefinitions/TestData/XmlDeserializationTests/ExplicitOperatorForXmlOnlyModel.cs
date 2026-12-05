@@ -16,7 +16,7 @@ namespace Sample
         {
             using global::System.ClientModel.Primitives.PipelineResponse response = result.GetRawResponse();
             using global::System.IO.Stream stream = response.ContentStream;
-            if ((stream == null))
+            if (stream == null)
             {
                 return default;
             }

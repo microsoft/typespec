@@ -1,6 +1,6 @@
 internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(global::System.Text.Json.JsonElement element, global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
-    if ((element.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+    if (element.ValueKind == global::System.Text.Json.JsonValueKind.Null)
     {
         return null;
     }
@@ -12,7 +12,7 @@ internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(g
     {
         if (prop.NameEquals("scalar"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
@@ -21,14 +21,14 @@ internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(g
         }
         if (prop.NameEquals("list"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
             global::System.Collections.Generic.List<global::System.IO.File> array = new global::System.Collections.Generic.List<global::System.IO.File>();
             foreach (var item in prop.Value.EnumerateArray())
             {
-                if ((item.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                if (item.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                 {
                     array.Add(null);
                 }
@@ -42,14 +42,14 @@ internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(g
         }
         if (prop.NameEquals("dictionary"u8))
         {
-            if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+            if (prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
             {
                 continue;
             }
             global::System.Collections.Generic.Dictionary<string, global::System.IO.File> dictionary0 = new global::System.Collections.Generic.Dictionary<string, global::System.IO.File>();
             foreach (var prop0 in prop.Value.EnumerateObject())
             {
-                if ((prop0.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                if (prop0.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
                 {
                     dictionary0.Add(prop0.Name, null);
                 }
@@ -61,10 +61,10 @@ internal static global::Sample.Models.MockInputModel DeserializeMockInputModel(g
             dictionary = dictionary0;
             continue;
         }
-        if ((options.Format != "W"))
+        if (options.Format != "W")
         {
             additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
         }
     }
-    return new global::Sample.Models.MockInputModel(scalar, (list ?? new global::Sample.ChangeTrackingList<global::System.IO.File>()), (dictionary ?? new global::Sample.ChangeTrackingDictionary<string, global::System.IO.File>()), additionalBinaryDataProperties);
+    return new global::Sample.Models.MockInputModel(scalar, list ?? new global::Sample.ChangeTrackingList<global::System.IO.File>(), dictionary ?? new global::Sample.ChangeTrackingDictionary<string, global::System.IO.File>(), additionalBinaryDataProperties);
 }

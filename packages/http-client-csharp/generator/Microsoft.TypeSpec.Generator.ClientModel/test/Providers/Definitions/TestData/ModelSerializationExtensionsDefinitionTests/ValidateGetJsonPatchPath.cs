@@ -12,11 +12,11 @@ namespace Sample
         public static byte[] GetJsonPatchPath(this global::System.Text.Json.JsonProperty @property)
         {
             string name = @property.Name;
-            if ((((name.Length == 0) || (name.IndexOf('[') >= 0)) || (name.IndexOf(']') >= 0)))
+            if (name.Length == 0 || name.IndexOf('[') >= 0 || name.IndexOf(']') >= 0)
             {
                 return [.. "$."u8, .. global::System.Text.Encoding.UTF8.GetBytes(name)];
             }
-            if (((name[0] == '$') && (name.IndexOf('.') < 0)))
+            if (name[0] == '$' && name.IndexOf('.') < 0)
             {
                 return [.. "$."u8, .. global::System.Text.Encoding.UTF8.GetBytes(name)];
             }
