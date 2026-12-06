@@ -235,13 +235,7 @@ async function writeGitignore(host: SystemHost, config: ScaffoldingConfig) {
     return;
   }
 
-  const extraLines = new Set<string>(
-    Object.values(config.emitters).flatMap((emitter) => emitter?.gitignorePatterns ?? []),
-  );
-  const content = extraLines.size
-    ? [defaultGitignore, "", ...extraLines].join("\n")
-    : defaultGitignore;
-  return host.writeFile(joinPaths(config.directory, ".gitignore"), content);
+  return host.writeFile(joinPaths(config.directory, ".gitignore"), defaultGitignore);
 }
 
 async function writeFiles(host: SystemHost, config: ScaffoldingConfig) {

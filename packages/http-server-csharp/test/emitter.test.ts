@@ -22,6 +22,28 @@ it("uses deterministic default ports for project files", async () => {
   expect(launchSettings).toContain("http://localhost:5000");
 });
 
+it("emits a .gitignore for build output with the project files", async () => {
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-and-project-files",
+    "skip-format": true,
+  });
+
+  const gitignore = [...result.fs.fs.entries()].find(([path]) => path.endsWith("/.gitignore"))?.[1];
+
+  expect(gitignore).toBeDefined();
+  expect(gitignore).toContain("bin/");
+  expect(gitignore).toContain("obj/");
+});
+
+it("does not emit a .gitignore when it does not emit the project files", async () => {
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-only",
+    "skip-format": true,
+  });
+
+  expect([...result.fs.fs.keys()].some((path) => path.endsWith("/.gitignore"))).toBe(false);
+});
+
 it("uses C# type names for generated type files", async () => {
   const [result] = await compileAndDiagnose(
     tester,
