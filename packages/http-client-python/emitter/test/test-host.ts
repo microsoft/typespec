@@ -17,21 +17,33 @@ export const Tester = PythonTester;
 // `@typespec/http-client-python` is intentionally excluded from the pnpm workspace, so it isn't
 // linked into its own `node_modules` and `.emit()` can't resolve it by name. Register a minimal
 // virtual package whose entrypoint re-exports the real `$onEmit`, so the emitter under test runs.
-export const EmitterTester = PythonTester.files({
-  "node_modules/@typespec/http-client-python/package.json": JSON.stringify({
-    name: "@typespec/http-client-python",
-    version: "0.0.0",
-    tspMain: "./lib.tsp",
-    exports: { ".": "./index.js" },
+function withPythonEmitter(tester: typeof PythonTester) {
+  return tester
+    .files({
+      "node_modules/@typespec/http-client-python/package.json": JSON.stringify({
+        name: "@typespec/http-client-python",
+        version: "0.0.0",
+        tspMain: "./lib.tsp",
+        exports: { ".": "./index.js" },
+      }),
+      "node_modules/@typespec/http-client-python/lib.tsp": 'import "./index.js";',
+      "node_modules/@typespec/http-client-python/index.js": mockFile.js({
+        $onEmit,
+        $lib,
+      }),
+    })
+    .emit("@typespec/http-client-python", {
+      "generate-packaging-files": false,
+    });
+}
+
+export const EmitterTester = withPythonEmitter(PythonTester);
+export const UnionExtendsEmitterTester = withPythonEmitter(
+  createTester(resolvePath(import.meta.dirname, "../.."), {
+    libraries: ["@azure-tools/typespec-client-generator-core", "@typespec/http"],
+    features: ["union-extends"],
   }),
-  "node_modules/@typespec/http-client-python/lib.tsp": 'import "./index.js";',
-  "node_modules/@typespec/http-client-python/index.js": mockFile.js({
-    $onEmit,
-    $lib,
-  }),
-}).emit("@typespec/http-client-python", {
-  "generate-packaging-files": false,
-});
+);
 
 /** A type entry in the emitted code model. */
 export interface CodeModelType {
@@ -53,6 +65,7 @@ export interface CodeModel {
 export async function emitCodeModel(
   code: string,
   options: PythonEmitterOptions = {},
+  tester = EmitterTester,
 ): Promise<{
   codeModel: CodeModel;
   commandArgs: Record<string, unknown>;
@@ -61,7 +74,7 @@ export async function emitCodeModel(
   const outputDir = await mkdtemp(join(tmpdir(), "typespec-python-"));
   let yamlPath: string | undefined;
   try {
-    const [, diagnostics] = await EmitterTester.compileAndDiagnose(code, {
+    const [, diagnostics] = await tester.compileAndDiagnose(code, {
       compilerOptions: {
         options: {
           "@typespec/http-client-python": {

@@ -7062,7 +7062,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       // And as interating with the template declaration is not a supported feature we can just drop it.
       return null;
     } else {
-      return { ...defaultValue, type };
+      // Keep the exact type, which tells serializers the union variant a default matches.
+      return copyValue(defaultValue, { type });
     }
   }
 
@@ -7395,6 +7396,18 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
               : links.finalSymbol.flags & SymbolFlags.Union
                 ? "noUnionExpression"
                 : "default",
+          target: node.targetType,
+        }),
+      );
+    } else if (
+      links.finalSymbol?.flags &&
+      links.finalSymbol.flags & SymbolFlags.TemplateParameter
+    ) {
+      // e.g. `Bar.a::type` where `a: T` comes from a template: the decorator would never apply.
+      program.reportDiagnostic(
+        createDiagnostic({
+          code: "augment-decorator-target",
+          messageId: "noTemplateParameter",
           target: node.targetType,
         }),
       );
