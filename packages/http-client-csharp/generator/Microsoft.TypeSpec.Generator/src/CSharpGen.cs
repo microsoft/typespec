@@ -95,6 +95,9 @@ namespace Microsoft.TypeSpec.Generator
             try
             {
                 using var referenceMapSession = ProviderReferenceMapAnalyzer.PrepareForGeneration(output.TypeProviders);
+                using var namespaceShortenerSession = PreWriteNamespaceShortener.PrepareForGeneration(
+                    CodeModelGenerator.Instance.SourceInputModel.Customization,
+                    output.TypeProviders);
                 foreach (var outputType in output.TypeProviders)
                 {
                     if (!referenceMapSession.ShouldWriteProvider(outputType))

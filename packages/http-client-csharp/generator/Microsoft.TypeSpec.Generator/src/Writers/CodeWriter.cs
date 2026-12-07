@@ -29,6 +29,7 @@ namespace Microsoft.TypeSpec.Generator
 
         private readonly Stack<CodeScope> _scopes;
         private string? _currentNamespace;
+        private HashSet<string>? _blockedTypeNames;
         private UnsafeBufferSequence _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
@@ -69,6 +70,29 @@ namespace Microsoft.TypeSpec.Generator
             _currentNamespace = @namespace;
             WriteLine($"namespace {@namespace}");
             return Scope();
+        }
+
+        internal void SetTypeProvider(TypeProvider provider)
+        {
+            _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
+        }
+
+        internal bool IsIdentifierInScope(string identifier)
+        {
+            if (_scopes.TryPeek(out var currentScope) && currentScope.AllDefinedIdentifiers.Contains(identifier))
+            {
+                return true;
+            }
+
+            foreach (CodeScope codeWriterScope in _scopes)
+            {
+                if (codeWriterScope.Identifiers.Contains(identifier))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public CodeWriter Append(FormattableString formattableString)
@@ -658,15 +682,22 @@ namespace Microsoft.TypeSpec.Generator
             {
                 UseNamespace(type.Namespace);
 
-                AppendRaw("global::");
-                AppendRaw(type.Namespace);
-                AppendRaw(".");
-                if (type.DeclaringType is not null)
+                if (PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
                 {
-                    AppendRaw($"{type.DeclaringType.Name}.");
+                    AppendRaw(type.Name);
                 }
+                else
+                {
+                    AppendRaw("global::");
+                    AppendRaw(type.Namespace);
+                    AppendRaw(".");
+                    if (type.DeclaringType is not null)
+                    {
+                        AppendRaw($"{type.DeclaringType.Name}.");
+                    }
 
-                AppendRaw(type.Name);
+                    AppendRaw(type.Name);
+                }
             }
 
             if (type.Arguments.Any())
