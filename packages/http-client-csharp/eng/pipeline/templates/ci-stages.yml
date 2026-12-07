@@ -5,7 +5,7 @@ parameters:
   - name: DependsOn
     type: object
     default: []
-  # Spector coverage only runs in the Linux test job for this Node version, which is also the job that uploads coverage.
+  # Spector tests only run in the Linux and Windows test jobs for this Node version; only the Linux job uploads coverage.
   - name: PrimaryNodeVersion
     type: string
     default: "24.x"
@@ -49,9 +49,10 @@ stages:
             Write-Host "##vso[task.setvariable variable=DOTNET_NOLOGO]true"
             Write-Host "##vso[task.setvariable variable=DOTNET_CLI_TELEMETRY_OPTOUT]true"
             Write-Host "##vso[task.setvariable variable=DOTNET_SKIP_FIRST_TIME_EXPERIENCE]true"
-            $coverageJob = "Test_linux_${{ split(parameters.PrimaryNodeVersion, '.')[0] }}"
-            if ("$(System.PhaseName)" -eq $coverageJob -or "$(Agent.JobName)" -eq $coverageJob) {
-              Write-Host "##vso[task.setvariable variable=CSHARP_RUN_SPECTOR_COVERAGE]true"
+            $primaryNodeMajor = "${{ split(parameters.PrimaryNodeVersion, '.')[0] }}"
+            $spectorJobs = @("Test_linux_$primaryNodeMajor", "Test_windows_$primaryNodeMajor")
+            if ($spectorJobs -contains "$(System.PhaseName)" -or $spectorJobs -contains "$(Agent.JobName)") {
+              Write-Host "##vso[task.setvariable variable=CSHARP_RUN_SPECTOR_TESTS]true"
             }
           displayName: "Configure NuGet cache and .NET CLI"
         - task: Cache@2
