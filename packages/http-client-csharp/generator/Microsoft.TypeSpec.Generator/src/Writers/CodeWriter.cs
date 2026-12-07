@@ -34,6 +34,7 @@ namespace Microsoft.TypeSpec.Generator
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
         private bool _writingNewInstance;
+        private int _preprocessorDepth;
         internal CodeWriter()
         {
             _builder = new UnsafeBufferSequence(1024);
@@ -75,6 +76,12 @@ namespace Microsoft.TypeSpec.Generator
         internal void SetTypeProvider(TypeProvider provider)
         {
             _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
+        }
+
+        internal IDisposable EnterPreprocessorDirective()
+        {
+            _preprocessorDepth++;
+            return Disposable.Create(() => _preprocessorDepth--);
         }
 
         internal bool IsIdentifierInScope(string identifier)
@@ -682,7 +689,9 @@ namespace Microsoft.TypeSpec.Generator
             {
                 UseNamespace(type.Namespace);
 
-                if (PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
+                if (!_writingXmlDocumentation &&
+                    _preprocessorDepth == 0 &&
+                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
                 {
                     AppendRaw(type.Name);
                 }

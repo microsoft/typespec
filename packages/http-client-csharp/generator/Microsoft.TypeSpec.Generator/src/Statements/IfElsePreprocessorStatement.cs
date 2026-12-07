@@ -22,15 +22,18 @@ namespace Microsoft.TypeSpec.Generator.Statements
 
         internal override void Write(CodeWriter writer)
         {
-            writer.WriteLine($"#if {Condition}");
-            If.Write(writer);
-            if (Else is not null)
+            using (writer.EnterPreprocessorDirective())
             {
-                writer.WriteRawLine("#else");
-                Else.Write(writer);
-            }
+                writer.WriteLine($"#if {Condition}");
+                If.Write(writer);
+                if (Else is not null)
+                {
+                    writer.WriteRawLine("#else");
+                    Else.Write(writer);
+                }
 
-            writer.WriteRawLine("#endif");
+                writer.WriteRawLine("#endif");
+            }
         }
 
         internal override MethodBodyStatement? Accept(LibraryVisitor visitor, MethodProvider methodProvider)

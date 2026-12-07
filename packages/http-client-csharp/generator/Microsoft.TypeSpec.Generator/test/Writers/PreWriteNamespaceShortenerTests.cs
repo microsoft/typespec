@@ -6,8 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
+using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 
@@ -295,6 +297,59 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenAttributeEndedNameHasDoubleAttributeCollision()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class MarkerAttribute : System.Attribute {} }",
+                "namespace Beta { public class MarkerAttributeAttribute : System.Attribute {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"[{new CSharpType("MarkerAttribute", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.MarkerAttribute"));
+        }
+
+        [Test]
+        public void KeepsGlobalInsidePreprocessorDirective()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                var stmt = new IfElsePreprocessorStatement(
+                    "NET9_0_OR_GREATER",
+                    new ExpressionStatement(new DeclarationExpression(widgetType, "w")));
+                stmt.Write(writer);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+        }
+
+        [Test]
+        public void KeepsGlobalInsideXmlDocumentation()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Uses {widgetType:C}."]));
+                writer.WriteXmlDocsNoScope(xmlDocs);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
         }
 
         [Test]

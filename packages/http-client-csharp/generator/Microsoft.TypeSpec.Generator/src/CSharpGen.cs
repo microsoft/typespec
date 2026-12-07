@@ -95,8 +95,11 @@ namespace Microsoft.TypeSpec.Generator
             try
             {
                 using var referenceMapSession = ProviderReferenceMapAnalyzer.PrepareForGeneration(output.TypeProviders);
+                var enablePreWriteShortening =
+                    !CodeModelGenerator.Instance.Configuration.DisableRoslynReduce &&
+                    CodeModelGenerator.Instance.Rewriters.Count == 0;
                 using (PreWriteNamespaceShortener.PrepareForGeneration(
-                    CodeModelGenerator.Instance.SourceInputModel.Customization,
+                    enablePreWriteShortening ? CodeModelGenerator.Instance.SourceInputModel.Customization : null,
                     output.TypeProviders))
                 {
                     foreach (var outputType in output.TypeProviders)

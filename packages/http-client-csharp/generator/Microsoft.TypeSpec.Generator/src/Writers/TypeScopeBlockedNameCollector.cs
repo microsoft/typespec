@@ -1,0 +1,145 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
+using System;
+using System.Collections.Generic;
+using Microsoft.TypeSpec.Generator.Primitives;
+using Microsoft.TypeSpec.Generator.Providers;
+
+namespace Microsoft.TypeSpec.Generator
+{
+    /// <summary>
+    /// Collects identifier names declared on or inherited by a <see cref="TypeProvider"/>
+    /// (members, parameters, type parameters, nested types, custom views, and base hierarchies)
+    /// that could shadow an unqualified type name inside that type's scope.
+    /// </summary>
+    internal static class TypeScopeBlockedNameCollector
+    {
+        internal static HashSet<string> Collect(TypeProvider provider, CompilationTypeNameIndex index)
+        {
+            var blocked = new HashSet<string>(index.ObjectMemberNames, StringComparer.Ordinal);
+            var visitedProviders = new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
+            var visitedMetadataNames = new HashSet<string>(StringComparer.Ordinal);
+
+            var owner = provider.SerializationProviderOwner ?? provider;
+            CollectProviderWithHierarchy(owner, index, blocked, visitedProviders, visitedMetadataNames);
+            CollectProviderWithHierarchy(provider, index, blocked, visitedProviders, visitedMetadataNames);
+
+            for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
+            {
+                CollectProviderWithHierarchy(declaring, index, blocked, visitedProviders, visitedMetadataNames);
+            }
+
+            return blocked;
+        }
+
+        private static void CollectProviderWithHierarchy(
+            TypeProvider? provider,
+            CompilationTypeNameIndex index,
+            HashSet<string> blocked,
+            HashSet<TypeProvider> visitedProviders,
+            HashSet<string> visitedMetadataNames)
+        {
+            if (provider is null || !visitedProviders.Add(provider))
+            {
+                return;
+            }
+
+            CollectDeclaredMembers(provider, blocked);
+
+            foreach (var serialization in provider.SerializationProviders)
+            {
+                CollectProviderWithHierarchy(serialization, index, blocked, visitedProviders, visitedMetadataNames);
+            }
+
+            foreach (var nested in provider.NestedTypes)
+            {
+                blocked.Add(nested.Type.Name);
+                CollectProviderWithHierarchy(nested, index, blocked, visitedProviders, visitedMetadataNames);
+            }
+
+            if (provider.CustomCodeView is { } customView)
+            {
+                CollectProviderWithHierarchy(customView, index, blocked, visitedProviders, visitedMetadataNames);
+            }
+
+            if (provider.BaseTypeProvider is { } baseProvider)
+            {
+                CollectProviderWithHierarchy(baseProvider, index, blocked, visitedProviders, visitedMetadataNames);
+            }
+
+            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
+        }
+
+        private static void CollectDeclaredMembers(TypeProvider provider, HashSet<string> blocked)
+        {
+            if (provider.DeclaringTypeProvider is not null)
+            {
+                blocked.Add(provider.Type.Name);
+            }
+
+            foreach (var typeArg in provider.Type.Arguments)
+            {
+                blocked.Add(typeArg.Name);
+            }
+
+            foreach (var field in provider.Fields)
+            {
+                blocked.Add(field.Name);
+            }
+
+            foreach (var property in provider.Properties)
+            {
+                blocked.Add(property.Name);
+            }
+
+            foreach (var ctor in provider.Constructors)
+            {
+                foreach (var param in ctor.Signature.Parameters)
+                {
+                    blocked.Add(param.Name);
+                }
+            }
+
+            foreach (var method in provider.Methods)
+            {
+                blocked.Add(method.Signature.Name);
+                foreach (var param in method.Signature.Parameters)
+                {
+                    blocked.Add(param.Name);
+                }
+                if (method.Signature.GenericArguments is { } genericArgs)
+                {
+                    foreach (var genericArg in genericArgs)
+                    {
+                        blocked.Add(genericArg.Name);
+                    }
+                }
+            }
+        }
+
+        private static void CollectTypeHierarchyMembers(
+            CSharpType type,
+            CompilationTypeNameIndex index,
+            HashSet<string> blocked,
+            HashSet<TypeProvider> visitedProviders,
+            HashSet<string> visitedMetadataNames)
+        {
+            for (var current = type; current is not null; current = current.BaseType)
+            {
+                var metadataName = CompilationTypeNameIndex.GetFullMetadataName(current);
+                if (!visitedMetadataNames.Add(metadataName))
+                {
+                    continue;
+                }
+
+                if (index.TryGetGeneratedProvider(metadataName, out var generatedProvider))
+                {
+                    CollectProviderWithHierarchy(generatedProvider, index, blocked, visitedProviders, visitedMetadataNames);
+                }
+
+                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName));
+            }
+        }
+    }
+}
