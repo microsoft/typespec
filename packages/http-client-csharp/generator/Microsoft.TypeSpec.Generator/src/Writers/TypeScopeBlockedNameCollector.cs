@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
+using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Statements;
 
 namespace Microsoft.TypeSpec.Generator
@@ -101,6 +102,17 @@ namespace Microsoft.TypeSpec.Generator
             foreach (var property in provider.Properties)
             {
                 blocked.Add(property.Name);
+                switch (property.Body)
+                {
+                    case MethodPropertyBody methodBody:
+                        CollectStatementDeclarations(methodBody.Getter, blocked);
+                        CollectStatementDeclarations(methodBody.Setter, blocked);
+                        break;
+                    case ExpressionPropertyBody exprBody:
+                        CollectExpressionDeclarations(exprBody.Getter, blocked);
+                        CollectExpressionDeclarations(exprBody.Setter, blocked);
+                        break;
+                }
             }
 
             foreach (var ctor in provider.Constructors)
@@ -127,6 +139,7 @@ namespace Microsoft.TypeSpec.Generator
                     }
                 }
                 CollectStatementDeclarations(method.BodyStatements, blocked);
+                CollectExpressionDeclarations(method.BodyExpression, blocked);
             }
         }
 
@@ -152,11 +165,13 @@ namespace Microsoft.TypeSpec.Generator
                         blocked.Add(param.Name);
                     }
                     CollectStatementDeclarations(localFunc.BodyStatement, blocked);
+                    CollectExpressionDeclarations(localFunc.BodyExpression, blocked);
                     break;
                 case ExpressionStatement exprStmt:
                     CollectExpressionDeclarations(exprStmt.Expression, blocked);
                     break;
                 case IfStatement ifStmt:
+                    CollectExpressionDeclarations(ifStmt.Condition, blocked);
                     CollectStatementDeclarations(ifStmt.Body, blocked);
                     break;
                 case IfElseStatement ifElseStmt:
@@ -169,16 +184,21 @@ namespace Microsoft.TypeSpec.Generator
                     break;
                 case ForEachStatement forEachStmt:
                     blocked.Add(forEachStmt.Item.RequestedName);
+                    CollectExpressionDeclarations(forEachStmt.Enumerable, blocked);
                     CollectStatements(forEachStmt.Body, blocked);
                     break;
                 case ForStatement forStmt:
                     CollectExpressionDeclarations(forStmt.IndexExpression, blocked);
+                    CollectExpressionDeclarations(forStmt.Condition, blocked);
+                    CollectExpressionDeclarations(forStmt.IncrementExpression, blocked);
                     CollectStatements(forStmt.Body, blocked);
                     break;
                 case WhileStatement whileStmt:
+                    CollectExpressionDeclarations(whileStmt.Condition, blocked);
                     CollectStatementDeclarations(whileStmt.Body, blocked);
                     break;
                 case SwitchStatement switchStmt:
+                    CollectExpressionDeclarations(switchStmt.MatchExpression, blocked);
                     foreach (var switchCase in switchStmt.Cases)
                     {
                         CollectStatementDeclarations(switchCase.Statement, blocked);
@@ -195,6 +215,7 @@ namespace Microsoft.TypeSpec.Generator
                     break;
                 case UsingScopeStatement usingStmt:
                     blocked.Add(usingStmt.Variable.RequestedName);
+                    CollectExpressionDeclarations(usingStmt.Value, blocked);
                     CollectStatements(usingStmt.Body, blocked);
                     break;
             }
@@ -217,6 +238,44 @@ namespace Microsoft.TypeSpec.Generator
                     break;
                 case AssignmentExpression assign:
                     CollectExpressionDeclarations(assign.Variable, blocked);
+                    CollectExpressionDeclarations(assign.Value, blocked);
+                    break;
+                case InvokeMethodExpression invoke:
+                    CollectExpressionDeclarations(invoke.InstanceReference, blocked);
+                    foreach (var arg in invoke.Arguments)
+                    {
+                        CollectExpressionDeclarations(arg, blocked);
+                    }
+                    break;
+                case NewInstanceExpression newExpr:
+                    foreach (var param in newExpr.Parameters)
+                    {
+                        CollectExpressionDeclarations(param, blocked);
+                    }
+                    break;
+                case BinaryOperatorExpression binary:
+                    CollectExpressionDeclarations(binary.Left, blocked);
+                    CollectExpressionDeclarations(binary.Right, blocked);
+                    break;
+                case UnaryOperatorExpression unary:
+                    CollectExpressionDeclarations(unary.Operand, blocked);
+                    break;
+                case TernaryConditionalExpression ternary:
+                    CollectExpressionDeclarations(ternary.Condition, blocked);
+                    CollectExpressionDeclarations(ternary.Consequent, blocked);
+                    CollectExpressionDeclarations(ternary.Alternative, blocked);
+                    break;
+                case KeywordExpression keyword:
+                    CollectExpressionDeclarations(keyword.Expression, blocked);
+                    break;
+                case CastExpression cast:
+                    CollectExpressionDeclarations(cast.Inner, blocked);
+                    break;
+                case MemberExpression member:
+                    CollectExpressionDeclarations(member.Inner, blocked);
+                    break;
+                case ScopedApi scoped:
+                    CollectExpressionDeclarations(scoped.Original, blocked);
                     break;
             }
         }
