@@ -16,6 +16,10 @@ namespace Microsoft.TypeSpec.Generator;
 /// </summary>
 internal static class SourceObservationSafety
 {
+    private const string ExpressionDelegateTypeName = "global::System.Linq.Expressions.Expression<TDelegate>";
+    private const string CallerArgumentExpressionAttributeName = "global::System.Runtime.CompilerServices.CallerArgumentExpressionAttribute";
+    private const string InterpolatedStringHandlerArgumentAttributeName = "global::System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute";
+
     internal static bool IsSourceObserved(SyntaxNode member, SemanticModel model)
     {
         foreach (var ancestor in member.Ancestors())
@@ -47,26 +51,31 @@ internal static class SourceObservationSafety
 
             if (ancestor is InvocationExpressionSyntax inv)
             {
-                var invOp = model.GetOperation(inv);
-                if (invOp is INameOfOperation)
+                var isPotentialNameOf = inv.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
+                var isMemberAccessReceiver = inv.Expression is MemberAccessExpressionSyntax extAccess &&
+                    extAccess.Expression.Span.Contains(member.Span);
+                if (isPotentialNameOf || isMemberAccessReceiver)
                 {
-                    return true;
-                }
+                    var invOp = model.GetOperation(inv);
+                    if (invOp is INameOfOperation)
+                    {
+                        return true;
+                    }
 
-                if (invOp is IInvocationOperation invocation &&
-                    invocation.TargetMethod.IsExtensionMethod &&
-                    inv.Expression is MemberAccessExpressionSyntax extAccess &&
-                    extAccess.Expression.Span.Contains(member.Span) &&
-                    HasSourceObservingParameters(invocation.TargetMethod, invocation.Arguments))
-                {
-                    return true;
+                    if (isMemberAccessReceiver &&
+                        invOp is IInvocationOperation invocation &&
+                        invocation.TargetMethod.IsExtensionMethod &&
+                        HasSourceObservingParameters(invocation.TargetMethod, invocation.Arguments))
+                    {
+                        return true;
+                    }
                 }
             }
 
             if (ancestor is AnonymousFunctionExpressionSyntax lambda &&
                 model.GetTypeInfo(lambda).ConvertedType is INamedTypeSymbol converted &&
                 converted.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) ==
-                "global::System.Linq.Expressions.Expression<TDelegate>")
+                ExpressionDelegateTypeName)
             {
                 return true;
             }
@@ -126,8 +135,8 @@ internal static class SourceObservationSafety
         foreach (var attribute in parameter.GetAttributes())
         {
             var name = attribute.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            if (name is "global::System.Runtime.CompilerServices.CallerArgumentExpressionAttribute" or
-                "global::System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute")
+            if (name is CallerArgumentExpressionAttributeName or
+                InterpolatedStringHandlerArgumentAttributeName)
             {
                 return true;
             }

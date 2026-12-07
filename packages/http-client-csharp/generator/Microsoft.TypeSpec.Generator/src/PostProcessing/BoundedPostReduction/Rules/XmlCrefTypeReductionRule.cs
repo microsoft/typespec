@@ -45,7 +45,11 @@ internal static class XmlCrefTypeReductionRule
                     continue;
                 }
 
-                var candidateCref = SyntaxFactory.NameMemberCref(SyntaxFactory.IdentifierName(SyntaxNodeBuckets.EscapeIdentifier(targetType.Name)))
+                if (!SyntaxNodeBuckets.TryEscapeIdentifier(targetType.Name, out var escapedName))
+                {
+                    continue;
+                }
+                var candidateCref = SyntaxFactory.NameMemberCref(SyntaxFactory.IdentifierName(escapedName))
                     .WithTriviaFrom(cref);
                 if (SpeculativeCrefMatches(model, cref.SpanStart, candidateCref, origCrefSymbol) && !edits.ContainsKey(cref))
                 {
@@ -80,7 +84,11 @@ internal static class XmlCrefTypeReductionRule
                 continue;
             }
 
-            var candidateContainer = SyntaxFactory.ParseName(SyntaxNodeBuckets.EscapeIdentifier(containerType.Name)).WithTriviaFrom(container);
+            if (!SyntaxNodeBuckets.TryEscapeIdentifier(containerType.Name, out var escapedContainerName))
+            {
+                continue;
+            }
+            var candidateContainer = SyntaxFactory.ParseName(escapedContainerName).WithTriviaFrom(container);
             var candidateQualified = cref.WithContainer(candidateContainer);
             if (SpeculativeCrefMatches(model, cref.SpanStart, candidateQualified, origCrefSymbol) && !edits.ContainsKey(container))
             {

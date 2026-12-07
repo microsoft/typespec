@@ -55,7 +55,12 @@ internal sealed class QualifiedTypeNameReduction
             return null;
         }
 
-        var shortened = SyntaxFactory.ParseName(SyntaxNodeBuckets.EscapeIdentifier(target.Name));
+        if (!SyntaxNodeBuckets.TryEscapeIdentifier(target.Name, out var escapedName))
+        {
+            return null;
+        }
+
+        var shortened = SyntaxFactory.ParseName(escapedName);
         var bound = _model.GetSpeculativeTypeInfo(original.SpanStart, shortened, SpeculativeBindingOption.BindAsTypeOrNamespace);
         return SymbolEqualityComparer.Default.Equals(target, bound.Type)
             ? original.CopyAnnotationsTo(shortened.WithTriviaFrom(original)) : null;

@@ -28,7 +28,7 @@ internal static class LocalDeclarationReductionRule
                 continue;
             }
             var type = local.Declaration.Type;
-            if (!HasGlobalTypeTarget(type))
+            if (!SyntaxNodeBuckets.HasGlobalTypeTarget(type))
             {
                 continue;
             }
@@ -79,11 +79,4 @@ internal static class LocalDeclarationReductionRule
             }
         }
     }
-
-    private static bool HasGlobalTypeTarget(TypeSyntax type) => type switch
-    {
-        ArrayTypeSyntax array => SyntaxNodeBuckets.HasGlobalRoot(array.ElementType),
-        NullableTypeSyntax nullable => SyntaxNodeBuckets.HasGlobalRoot(nullable.ElementType),
-        _ => SyntaxNodeBuckets.HasGlobalRoot(type)
-    };
 }

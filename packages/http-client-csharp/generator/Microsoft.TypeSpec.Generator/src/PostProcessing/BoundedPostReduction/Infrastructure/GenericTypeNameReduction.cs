@@ -21,6 +21,10 @@ internal sealed class GenericTypeNameReduction
         _imports = imports;
     }
 
+    internal static bool IsCandidate(TypeSyntax original) => original is
+        QualifiedNameSyntax { Right: GenericNameSyntax } or
+        AliasQualifiedNameSyntax { Name: GenericNameSyntax };
+
     internal NameSyntax? TryShorten(TypeSyntax original, ITypeSymbol[] declaredTypes, INamespaceSymbol ownerNamespace)
     {
         var terminal = original switch

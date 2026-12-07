@@ -89,7 +89,11 @@ internal static class StaticMemberReceiverReductionRule
                 }
             }
 
-            var candidateReceiver = SyntaxFactory.IdentifierName(SyntaxNodeBuckets.EscapeIdentifier(target.Name))
+            if (!SyntaxNodeBuckets.TryEscapeIdentifier(target.Name, out var escapedName))
+            {
+                continue;
+            }
+            var candidateReceiver = SyntaxFactory.IdentifierName(escapedName)
                 .WithTriviaFrom(receiver);
 
             var specReceiver = model.GetSpeculativeSymbolInfo(

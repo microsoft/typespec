@@ -82,7 +82,8 @@ internal static class DeclarationTypeReductionRule
                 {
                     edits.Add(type, scalar);
                 }
-                else if (generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
+                else if (GenericTypeNameReduction.IsCandidate(type) &&
+                    generics.TryShorten(type, [symbol.Type], symbol.ContainingNamespace) is { } generic)
                 {
                     edits.Add(type, generic);
                 }
@@ -93,7 +94,11 @@ internal static class DeclarationTypeReductionRule
         {
             foreach (var array in buckets.Arrays)
             {
-                var (_, ownerNamespace) = GetDeclarationTarget(array.Parent, model);
+                if (!SyntaxNodeBuckets.HasGlobalRoot(array.ElementType))
+                {
+                    continue;
+                }
+                var ownerNamespace = GetDeclarationOwnerNamespace(array.Parent, model);
                 if (ownerNamespace is not null &&
                     ConstructedTypeNameReduction.TryShortenArray(array, ownerNamespace, model, names) is { } shortened)
                 {
@@ -106,6 +111,10 @@ internal static class DeclarationTypeReductionRule
         {
             foreach (var nullable in buckets.Nullables)
             {
+                if (!SyntaxNodeBuckets.HasGlobalRoot(nullable.ElementType))
+                {
+                    continue;
+                }
                 var (declaredTypes, ownerNamespace) = GetDeclarationTarget(nullable.Parent, model);
                 if (ownerNamespace is not null &&
                     ConstructedTypeNameReduction.TryShortenNullable(nullable, declaredTypes, ownerNamespace, model, names) is { } shortened)
@@ -115,6 +124,17 @@ internal static class DeclarationTypeReductionRule
             }
         }
     }
+
+    private static INamespaceSymbol? GetDeclarationOwnerNamespace(
+        SyntaxNode? parent,
+        SemanticModel model) => parent switch
+    {
+        VariableDeclarationSyntax { Parent: FieldDeclarationSyntax, Variables: { Count: > 0 } variables } =>
+            model.GetDeclaredSymbol(variables[0]) is IFieldSymbol field ? field.ContainingNamespace : null,
+        PropertyDeclarationSyntax { ExplicitInterfaceSpecifier: null } property =>
+            model.GetDeclaredSymbol(property)?.ContainingNamespace,
+        _ => null
+    };
 
     private static (IReadOnlyList<ITypeSymbol> Types, INamespaceSymbol? OwnerNamespace) GetDeclarationTarget(
         SyntaxNode? parent,

@@ -23,7 +23,7 @@ internal static class MethodSignatureReductionRule
     {
         foreach (var method in methods)
         {
-            if (method.ExplicitInterfaceSpecifier != null)
+            if (method.ExplicitInterfaceSpecifier != null || !HasSignatureTypeTarget(method))
             {
                 continue;
             }
@@ -33,17 +33,38 @@ internal static class MethodSignatureReductionRule
                 continue;
             }
             var ownerNamespace = symbol.ContainingNamespace;
-            TryReduceSignatureType(method.ReturnType, symbol.ReturnType, ownerNamespace, model, names, generics, edits);
+            if (SyntaxNodeBuckets.HasGlobalTypeTarget(method.ReturnType))
+            {
+                TryReduceSignatureType(method.ReturnType, symbol.ReturnType, ownerNamespace, model, names, generics, edits);
+            }
 
             var parameters = method.ParameterList.Parameters;
             for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
             {
-                if (parameters[i].Type is { } paramType)
+                if (parameters[i].Type is { } paramType && SyntaxNodeBuckets.HasGlobalTypeTarget(paramType))
                 {
                     TryReduceSignatureType(paramType, symbol.Parameters[i].Type, ownerNamespace, model, names, generics, edits);
                 }
             }
         }
+    }
+
+    private static bool HasSignatureTypeTarget(MethodDeclarationSyntax method)
+    {
+        if (SyntaxNodeBuckets.HasGlobalTypeTarget(method.ReturnType))
+        {
+            return true;
+        }
+
+        foreach (var parameter in method.ParameterList.Parameters)
+        {
+            if (parameter.Type is { } paramType && SyntaxNodeBuckets.HasGlobalTypeTarget(paramType))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void TryReduceSignatureType(
@@ -59,7 +80,8 @@ internal static class MethodSignatureReductionRule
         {
             edits.Add(type, scalar);
         }
-        else if (generics.TryShorten(type, [declaredType], ownerNamespace) is { } generic)
+        else if (GenericTypeNameReduction.IsCandidate(type) &&
+            generics.TryShorten(type, [declaredType], ownerNamespace) is { } generic)
         {
             edits.Add(type, generic);
         }

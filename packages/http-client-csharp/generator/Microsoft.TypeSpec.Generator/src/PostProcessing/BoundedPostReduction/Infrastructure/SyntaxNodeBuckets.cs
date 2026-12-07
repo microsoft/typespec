@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -51,11 +52,6 @@ internal sealed class SyntaxNodeBuckets
                 continue;
             }
 
-            if (node.IsStructuredTrivia || node.IsPartOfStructuredTrivia())
-            {
-                continue;
-            }
-
             switch (node)
             {
                 case FieldDeclarationSyntax field:
@@ -94,19 +90,19 @@ internal sealed class SyntaxNodeBuckets
                 case LocalDeclarationStatementSyntax local:
                     (buckets.Locals ??= []).Add(local);
                     break;
-                case ArrayTypeSyntax array:
+                case ArrayTypeSyntax array when HasGlobalRoot(array.ElementType) && !array.IsPartOfStructuredTrivia():
                     (buckets.Arrays ??= []).Add(array);
                     break;
-                case NullableTypeSyntax nullable:
+                case NullableTypeSyntax nullable when HasGlobalRoot(nullable.ElementType) && !nullable.IsPartOfStructuredTrivia():
                     (buckets.Nullables ??= []).Add(nullable);
                     break;
-                case MemberAccessExpressionSyntax member when member.IsKind(SyntaxKind.SimpleMemberAccessExpression) && HasGlobalRoot(member.Expression):
+                case MemberAccessExpressionSyntax member when member.IsKind(SyntaxKind.SimpleMemberAccessExpression) && HasGlobalRoot(member.Expression) && !member.IsPartOfStructuredTrivia():
                     (buckets.StaticMemberCandidates ??= []).Add(member);
                     break;
-                case ObjectCreationExpressionSyntax creation when HasGlobalRoot(creation.Type):
+                case ObjectCreationExpressionSyntax creation when HasGlobalRoot(creation.Type) && !creation.IsPartOfStructuredTrivia():
                     (buckets.ObjectCreationCandidates ??= []).Add(creation);
                     break;
-                case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList):
+                case TypeArgumentListSyntax argList when HasAnyGlobalArgument(argList) && !argList.IsPartOfStructuredTrivia():
                     (buckets.TypeArgumentLists ??= []).Add(argList);
                     break;
             }
@@ -134,11 +130,26 @@ internal sealed class SyntaxNodeBuckets
         _ => false
     };
 
-    internal static string EscapeIdentifier(string name) =>
-        SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ||
-        SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None
+    internal static bool HasGlobalTypeTarget(TypeSyntax type) => type switch
+    {
+        ArrayTypeSyntax array => HasGlobalRoot(array.ElementType),
+        NullableTypeSyntax nullable => HasGlobalRoot(nullable.ElementType),
+        _ => HasGlobalRoot(type)
+    };
+
+    internal static bool TryEscapeIdentifier(string name, [NotNullWhen(true)] out string? escaped)
+    {
+        if (SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None)
+        {
+            escaped = null;
+            return false;
+        }
+
+        escaped = SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None
             ? "@" + name
             : name;
+        return true;
+    }
 
     private static bool HasAnyGlobalArgument(TypeArgumentListSyntax argList)
     {

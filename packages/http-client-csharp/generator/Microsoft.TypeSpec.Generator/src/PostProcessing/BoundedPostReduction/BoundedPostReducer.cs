@@ -195,7 +195,7 @@ internal static class BoundedPostReducer
             return false;
         }
 
-        return root.DescendantTrivia(descendIntoTrivia: true)
+        return root.DescendantTrivia(static node => node.ContainsDirectives, descendIntoTrivia: true)
             .Where(t => t.IsDirective)
             .Any(t => !IsAllowedDirective(t.GetStructure()));
     }

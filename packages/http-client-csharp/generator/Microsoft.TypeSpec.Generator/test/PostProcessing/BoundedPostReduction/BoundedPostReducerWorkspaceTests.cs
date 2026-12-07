@@ -308,6 +308,35 @@ public class BoundedPostReducerWorkspaceTests
         Assert.That(workspaceText, Is.EqualTo(nativeText));
     }
 
+    [Test]
+    public async Task ContextualKeywordTypeNamesMatchNativeRoslynSimplifier()
+    {
+        const string source = """
+            namespace Z
+            {
+                public class global
+                {
+                    public static int Value => 1;
+                }
+
+                public class Host
+                {
+                    /// <summary><see cref="global::Z.global"/> and <see cref="global::Z.global.Value"/></summary>
+                    public global::Z.global Field;
+                    public global::Z.global Create() => new global::Z.global();
+                    public int Read() => global::Z.global.Value;
+                }
+            }
+            """;
+
+        var prepassText = BoundedPostReductionTestHelpers.Reduce(source);
+        Assert.That(prepassText, Is.EqualTo(source));
+
+        var nativeText = await RunPureRoslynAsync(source);
+        var workspaceText = await RunWorkspaceAsync(source);
+        Assert.That(workspaceText, Is.EqualTo(nativeText));
+    }
+
     private static async Task<string> RunPureRoslynAsync(string source, string? additionalSource = null)
     {
         using var workspace = new AdhocWorkspace();

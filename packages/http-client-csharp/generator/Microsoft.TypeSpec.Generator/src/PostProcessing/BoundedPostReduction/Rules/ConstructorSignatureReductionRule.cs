@@ -19,15 +19,19 @@ internal static class ConstructorSignatureReductionRule
     {
         foreach (var constructor in constructors)
         {
+            var parameters = constructor.ParameterList.Parameters;
+            if (!HasParameterTypeTarget(parameters))
+            {
+                continue;
+            }
             var symbol = model.GetDeclaredSymbol(constructor);
             if (symbol == null)
             {
                 continue;
             }
-            var parameters = constructor.ParameterList.Parameters;
             for (var i = 0; i < parameters.Count && i < symbol.Parameters.Length; i++)
             {
-                if (parameters[i].Type is not { } paramType)
+                if (parameters[i].Type is not { } paramType || !SyntaxNodeBuckets.HasGlobalTypeTarget(paramType))
                 {
                     continue;
                 }
@@ -41,5 +45,18 @@ internal static class ConstructorSignatureReductionRule
                 }
             }
         }
+    }
+
+    private static bool HasParameterTypeTarget(SeparatedSyntaxList<ParameterSyntax> parameters)
+    {
+        foreach (var parameter in parameters)
+        {
+            if (parameter.Type is { } paramType && SyntaxNodeBuckets.HasGlobalTypeTarget(paramType))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

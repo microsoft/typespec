@@ -63,7 +63,12 @@ internal static class ObjectCreationTypeReductionRule
                     continue;
                 }
 
-                candidateType = SyntaxFactory.ParseName(SyntaxNodeBuckets.EscapeIdentifier(target.Name))
+                if (!SyntaxNodeBuckets.TryEscapeIdentifier(target.Name, out var escapedName))
+                {
+                    continue;
+                }
+
+                candidateType = SyntaxFactory.ParseName(escapedName)
                     .WithTriviaFrom(original);
             }
             else
