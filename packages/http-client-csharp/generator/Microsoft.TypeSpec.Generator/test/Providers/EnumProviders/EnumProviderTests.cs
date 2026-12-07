@@ -1423,8 +1423,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 new[]
                 {
                     "And", "Or", "NotFound", "FooNor", "ORbar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
-                    "HTTP2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "Utf16Word", "Vm2", "Io2", "IPV4", "IPV6", "HTTP2Foo", "HTTP3", "IOStream", "CallbackUrlValue",
-                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND",
+                    "HTTP2", "Utf8", "Utf16Le", "Utf16Be", "UTF16LE", "Utf16Word", "Vm2", "IO2", "IPV4", "IPV6", "HTTP2Foo", "HTTP3", "IOStream", "CallbackUrlValue",
+                    "Callbackurl", "CallbackUri", "S3Api", "M3U8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND",
                     "ETag", "XPath"
                 },
                 provider.Properties.Select(p => p.Name).ToArray());
