@@ -124,6 +124,7 @@ namespace Microsoft.TypeSpec.Generator
                 foreach (var field in provider.Fields)
                 {
                     AddDeclarationName(field.Name, typeDeclared, blocked);
+                    CollectExpressionDeclarations(field.InitializationValue, typeDeclared, blocked);
                 }
             }
 
@@ -135,6 +136,10 @@ namespace Microsoft.TypeSpec.Generator
                 var indexerParam = (property as IndexPropertyProvider)?.IndexerParameter;
                 switch (property.Body)
                 {
+                    case AutoPropertyBody { InitializationExpression: { } initExpr }:
+                        typeDeclared ??= new HashSet<string>(StringComparer.Ordinal);
+                        CollectExpressionDeclarations(initExpr, typeDeclared, blocked);
+                        break;
                     case MethodPropertyBody methodBody:
                         ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
                         CollectStatementDeclarations(methodBody.Getter, memberDeclared, blocked);
@@ -155,6 +160,13 @@ namespace Microsoft.TypeSpec.Generator
                 foreach (var param in ctor.Signature.Parameters)
                 {
                     AddParameterName(param, memberDeclared, blocked);
+                }
+                if (ctor.Signature.Initializer is { } initializer)
+                {
+                    foreach (var arg in initializer.Arguments)
+                    {
+                        CollectExpressionDeclarations(arg, memberDeclared, blocked);
+                    }
                 }
                 CollectStatementDeclarations(ctor.BodyStatements, memberDeclared, blocked);
                 CollectExpressionDeclarations(ctor.BodyExpression, memberDeclared, blocked);
@@ -239,6 +251,10 @@ namespace Microsoft.TypeSpec.Generator
                     break;
                 case IfElseStatement ifElseStmt:
                     CollectStatementDeclarations(ifElseStmt.If, scopeDeclared, blocked);
+                    foreach (var elseIf in ifElseStmt.ElseIfs)
+                    {
+                        CollectStatementDeclarations(elseIf, scopeDeclared, blocked);
+                    }
                     CollectStatementDeclarations(ifElseStmt.Else, scopeDeclared, blocked);
                     break;
                 case IfElsePreprocessorStatement preprocStmt:
@@ -271,8 +287,15 @@ namespace Microsoft.TypeSpec.Generator
                     CollectExpressionDeclarations(switchStmt.MatchExpression, scopeDeclared, blocked);
                     foreach (var switchCase in switchStmt.Cases)
                     {
-                        CollectStatementDeclarations(switchCase.Statement, scopeDeclared, blocked);
+                        CollectStatementDeclarations(switchCase, scopeDeclared, blocked);
                     }
+                    break;
+                case SwitchCaseStatement switchCaseStmt:
+                    foreach (var match in switchCaseStmt.Matches)
+                    {
+                        CollectExpressionDeclarations(match, scopeDeclared, blocked);
+                    }
+                    CollectStatementDeclarations(switchCaseStmt.Statement, scopeDeclared, blocked);
                     break;
                 case TryCatchFinallyStatement tryStmt:
                     CollectStatementDeclarations(tryStmt.Try.Body, scopeDeclared, blocked);
@@ -287,6 +310,9 @@ namespace Microsoft.TypeSpec.Generator
                     AddDeclarationName(usingStmt.Variable.RequestedName, scopeDeclared, blocked);
                     CollectExpressionDeclarations(usingStmt.Value, scopeDeclared, blocked);
                     CollectStatements(usingStmt.Body, scopeDeclared, blocked);
+                    break;
+                case YieldReturnStatement yieldStmt:
+                    CollectExpressionDeclarations(yieldStmt.Value, scopeDeclared, blocked);
                     break;
             }
         }
@@ -312,6 +338,16 @@ namespace Microsoft.TypeSpec.Generator
                         AddDeclarationName(variable.Declaration.RequestedName, scopeDeclared, blocked);
                     }
                     break;
+                case FuncExpression funcExpr:
+                    foreach (var param in funcExpr.Parameters)
+                    {
+                        if (param is not null)
+                        {
+                            AddDeclarationName(param.RequestedName, scopeDeclared, blocked);
+                        }
+                    }
+                    CollectExpressionDeclarations(funcExpr.Inner, scopeDeclared, blocked);
+                    break;
                 case AssignmentExpression assign:
                     CollectExpressionDeclarations(assign.Variable, scopeDeclared, blocked);
                     CollectExpressionDeclarations(assign.Value, scopeDeclared, blocked);
@@ -327,6 +363,33 @@ namespace Microsoft.TypeSpec.Generator
                     foreach (var param in newExpr.Parameters)
                     {
                         CollectExpressionDeclarations(param, scopeDeclared, blocked);
+                    }
+                    CollectExpressionDeclarations(newExpr.InitExpression, scopeDeclared, blocked);
+                    break;
+                case ObjectInitializerExpression objInit:
+                    foreach (var kvp in objInit.Values)
+                    {
+                        CollectExpressionDeclarations(kvp.Key, scopeDeclared, blocked);
+                        CollectExpressionDeclarations(kvp.Value, scopeDeclared, blocked);
+                    }
+                    break;
+                case CollectionInitializerExpression collInit:
+                    foreach (var item in collInit.Items)
+                    {
+                        CollectExpressionDeclarations(item, scopeDeclared, blocked);
+                    }
+                    break;
+                case NewArrayExpression newArray:
+                    CollectExpressionDeclarations(newArray.Size, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(newArray.Items, scopeDeclared, blocked);
+                    break;
+                case ArrayInitializerExpression arrayInit:
+                    if (arrayInit.Elements is { } elements)
+                    {
+                        foreach (var element in elements)
+                        {
+                            CollectExpressionDeclarations(element, scopeDeclared, blocked);
+                        }
                     }
                     break;
                 case BinaryOperatorExpression binary:
@@ -347,11 +410,83 @@ namespace Microsoft.TypeSpec.Generator
                 case CastExpression cast:
                     CollectExpressionDeclarations(cast.Inner, scopeDeclared, blocked);
                     break;
+                case AsExpression asExpr:
+                    CollectExpressionDeclarations(asExpr.Inner, scopeDeclared, blocked);
+                    break;
                 case MemberExpression member:
                     CollectExpressionDeclarations(member.Inner, scopeDeclared, blocked);
                     break;
+                case NullConditionalExpression nullCond:
+                    CollectExpressionDeclarations(nullCond.Inner, scopeDeclared, blocked);
+                    break;
+                case ArgumentExpression argExpr:
+                    CollectExpressionDeclarations(argExpr.Expression, scopeDeclared, blocked);
+                    break;
+                case PositionalParameterReferenceExpression posParam:
+                    CollectExpressionDeclarations(posParam.ParameterValue, scopeDeclared, blocked);
+                    break;
+                case IndexerExpression indexer:
+                    CollectExpressionDeclarations(indexer.Inner, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(indexer.Index, scopeDeclared, blocked);
+                    if (indexer.Elements is { } indexerElements)
+                    {
+                        foreach (var element in indexerElements)
+                        {
+                            CollectExpressionDeclarations(element, scopeDeclared, blocked);
+                        }
+                    }
+                    break;
+                case SwitchExpression switchExpr:
+                    CollectExpressionDeclarations(switchExpr.MatchExpression, scopeDeclared, blocked);
+                    foreach (var switchCase in switchExpr.Cases)
+                    {
+                        CollectExpressionDeclarations(switchCase, scopeDeclared, blocked);
+                    }
+                    break;
+                case SwitchCaseExpression switchCaseExpr:
+                    CollectExpressionDeclarations(switchCaseExpr.Case, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(switchCaseExpr.Expression, scopeDeclared, blocked);
+                    break;
+                case SwitchCaseWhenExpression switchWhenExpr:
+                    CollectExpressionDeclarations(switchWhenExpr.Case, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(switchWhenExpr.Condition, scopeDeclared, blocked);
+                    break;
+                case TupleExpression tuple:
+                    foreach (var item in tuple.ValueExpressions)
+                    {
+                        CollectExpressionDeclarations(item, scopeDeclared, blocked);
+                    }
+                    break;
+                case FormattableStringExpression formattable:
+                    foreach (var arg in formattable.Args)
+                    {
+                        CollectExpressionDeclarations(arg, scopeDeclared, blocked);
+                    }
+                    break;
                 case ScopedApi scoped:
                     CollectExpressionDeclarations(scoped.Original, scopeDeclared, blocked);
+                    break;
+                case IndexableExpression indexable:
+                    CollectExpressionDeclarations(indexable.Original, scopeDeclared, blocked);
+                    break;
+                case ListExpression list:
+                    CollectExpressionDeclarations(list.Original, scopeDeclared, blocked);
+                    break;
+                case DictionaryExpression dict:
+                    CollectExpressionDeclarations(dict.Original, scopeDeclared, blocked);
+                    break;
+                case KeyValuePairExpression kvp:
+                    CollectExpressionDeclarations(kvp.Original, scopeDeclared, blocked);
+                    break;
+                case TryExpression tryExpr:
+                    CollectStatementDeclarations(tryExpr.Body, scopeDeclared, blocked);
+                    break;
+                case CatchExpression catchExpr:
+                    CollectExpressionDeclarations(catchExpr.Exception, scopeDeclared, blocked);
+                    CollectStatementDeclarations(catchExpr.Body, scopeDeclared, blocked);
+                    break;
+                case FinallyExpression finallyExpr:
+                    CollectStatementDeclarations(finallyExpr.Body, scopeDeclared, blocked);
                     break;
             }
         }

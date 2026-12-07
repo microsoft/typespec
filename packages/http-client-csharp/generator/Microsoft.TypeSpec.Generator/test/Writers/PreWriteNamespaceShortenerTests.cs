@@ -793,6 +793,192 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalWhenFieldOrAutoPropertyInitializerDeclaresLocal()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class FieldToken { public static object Create() => null; } }",
+                "namespace Alpha { public class PropToken { public static object Create() => null; } }");
+            var fieldTokenType = new CSharpType("FieldToken", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var propTokenType = new CSharpType("PropToken", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var field = new FieldProvider(
+                FieldModifiers.Private,
+                typeof(object),
+                "_field",
+                owner,
+                initializationValue: This.Invoke("Read", [Static(fieldTokenType).Invoke("Create"), new DeclarationExpression(typeof(object), "FieldToken", isOut: true)]));
+            var prop = new PropertyProvider(
+                null,
+                MethodSignatureModifiers.Public,
+                typeof(object),
+                "Value",
+                new AutoPropertyBody(false, InitializationExpression: This.Invoke("Read", [Static(propTokenType).Invoke("Create"), new DeclarationExpression(typeof(object), "PropToken", isOut: true)])),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", fields: [field], properties: [prop]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            var output = new TypeProviderWriter(provider).Write().Content;
+            Assert.That(output, Does.Contain("global::Alpha.FieldToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.PropToken.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenConstructorInitializerDeclaresLocal()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static object Create() => null; } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var ctor = new ConstructorProvider(
+                new ConstructorSignature(
+                    owner.Type,
+                    null,
+                    MethodSignatureModifiers.Public,
+                    Array.Empty<ParameterProvider>(),
+                    initializer: new ConstructorInitializer(
+                        true,
+                        [Static(tokenType).Invoke("Create"), This.Invoke("Read", [new DeclarationExpression(typeof(object), "Token", isOut: true)])])),
+                MethodBodyStatement.Empty,
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", constructors: [ctor]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteConstructor(ctor);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenYieldReturnForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static void Create() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new YieldReturnStatement(This.Invoke("Read", [new DeclarationExpression(typeof(object), "Token", isOut: true)])),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, typeof(IEnumerable<object>), null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenWrapperExpressionsForwardDeclareLocal()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class ArgToken { public static void Create() {} } }",
+                "namespace Alpha { public class IndexToken { public static void Create() {} } }",
+                "namespace Alpha { public class NullCondToken { public static void Create() {} } }",
+                "namespace Alpha { public class ArrayToken { public static void Create() {} } }",
+                "namespace Alpha { public class LambdaToken { public static void Create() {} } }",
+                "namespace Alpha { public class SwitchToken { public static void Create() {} } }",
+                "namespace Alpha { public class InitToken { public static void Create() {} } }");
+            CSharpType AlphaType(string name) => new(name, "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(AlphaType("ArgToken")).Invoke("Create")),
+                new ExpressionStatement(Static(AlphaType("IndexToken")).Invoke("Create")),
+                new ExpressionStatement(Static(AlphaType("NullCondToken")).Invoke("Create")),
+                new ExpressionStatement(Static(AlphaType("ArrayToken")).Invoke("Create")),
+                new ExpressionStatement(Static(AlphaType("LambdaToken")).Invoke("Create")),
+                new ExpressionStatement(Static(AlphaType("SwitchToken")).Invoke("Create")),
+                new ExpressionStatement(Static(AlphaType("InitToken")).Invoke("Create")),
+                new ExpressionStatement(This.Invoke("Call", [new ArgumentExpression(new DeclarationExpression(typeof(object), "ArgToken"), IsOut: true)])),
+                new ExpressionStatement(new IndexerExpression(This, This.Invoke("Read", [new DeclarationExpression(typeof(int), "IndexToken", isOut: true)]))),
+                new ExpressionStatement(new NullConditionalExpression(This.Invoke("Read", [new DeclarationExpression(typeof(object), "NullCondToken", isOut: true)])).Invoke("ToString")),
+                new ExpressionStatement(new NewArrayExpression(typeof(object), new ArrayInitializerExpression([This.Invoke("Read", [new DeclarationExpression(typeof(object), "ArrayToken", isOut: true)])]))),
+                new ExpressionStatement(This.Invoke("Apply", [new FuncExpression([new CodeWriterDeclaration("LambdaToken")], Null)])),
+                new ExpressionStatement(new SwitchExpression(Literal(0), [SwitchCaseExpression.Default(This.Invoke("Read", [new DeclarationExpression(typeof(object), "SwitchToken", isOut: true)]))])),
+                new ExpressionStatement(new NewInstanceExpression(typeof(object), Array.Empty<ValueExpression>(), new ObjectInitializerExpression(new Dictionary<ValueExpression, ValueExpression> { [Identifier("Prop")] = This.Invoke("Read", [new DeclarationExpression(typeof(object), "InitToken", isOut: true)]) }))),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("global::Alpha.ArgToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.IndexToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.NullCondToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.ArrayToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.LambdaToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.SwitchToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.InitToken.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenElseIfBranchForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class CondToken { public static void Create() {} } }",
+                "namespace Alpha { public class BodyToken { public static void Create() {} } }");
+            var condTokenType = new CSharpType("CondToken", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var bodyTokenType = new CSharpType("BodyToken", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var ifElse = new IfElseStatement(
+                new IfStatement(False),
+                [new IfStatement(This.Invoke("Check", [new DeclarationExpression(typeof(object), "CondToken", isOut: true)]))
+                {
+                    new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "BodyToken"), Null))
+                }],
+                MethodBodyStatement.Empty);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(condTokenType).Invoke("Create")),
+                new ExpressionStatement(Static(bodyTokenType).Invoke("Create")),
+                ifElse,
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("global::Alpha.CondToken.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.BodyToken.Create()"));
+        }
+
+        [Test]
         public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
         {
             const string externalSource = """
