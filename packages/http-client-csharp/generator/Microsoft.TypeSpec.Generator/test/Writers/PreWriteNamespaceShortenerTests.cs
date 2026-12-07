@@ -584,20 +584,64 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ShortensMultiNamespaceTypeWhenCollidingNamespaceIsNotImported()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class ResourceType {} }",
+                "namespace Beta { public class ResourceType {} }");
+            var resType = new CSharpType("ResourceType", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, resType, "Kind", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("using Alpha;"));
+            Assert.That(output, Does.Not.Contain("using Beta;"));
+            Assert.That(output, Does.Contain("public ResourceType Kind"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.ResourceType"));
+        }
+
+        [Test]
+        public void RetriesAndKeepsGlobalWhenLaterTypeImportsCollidingNamespace()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class Conflict {} }",
+                "namespace Beta { public class Conflict {} public class Other {} }");
+            var conflictType = new CSharpType("Conflict", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var otherType = new CSharpType("Other", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop1 = new PropertyProvider(null, MethodSignatureModifiers.Public, conflictType, "First", new AutoPropertyBody(false), owner);
+            var prop2 = new PropertyProvider(null, MethodSignatureModifiers.Public, otherType, "Second", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("using Alpha;"));
+            Assert.That(output, Does.Contain("using Beta;"));
+            Assert.That(output, Does.Contain("public global::Alpha.Conflict First"));
+            Assert.That(output, Does.Contain("public Other Second"));
+        }
+
+        [Test]
         public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
         {
             const string externalSource = """
                 namespace Alpha { public class UniqueWidget {} }
                 namespace Beta { public class Conflict {} }
-                namespace Gamma { public class Conflict {} }
+                namespace Gamma { public class Conflict {} public class GammaItem {} }
                 """;
             var compilation = CreateCompilation(externalSource);
             var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
             var conflictType = new CSharpType("Conflict", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var gammaItemType = new CSharpType("GammaItem", "Gamma", false, false, null, Array.Empty<CSharpType>(), true, false);
             var owner = new TestTypeProvider("SampleModel", "Sample");
             var prop1 = new PropertyProvider(null, MethodSignatureModifiers.Public, widgetType, "Widget", new AutoPropertyBody(false), owner);
             var prop2 = new PropertyProvider(null, MethodSignatureModifiers.Public, conflictType, "Item", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
+            var prop3 = new PropertyProvider(null, MethodSignatureModifiers.Public, gammaItemType, "Other", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2, prop3]);
 
             string offRaw = new TypeProviderWriter(provider).Write().Content;
             string onRaw;

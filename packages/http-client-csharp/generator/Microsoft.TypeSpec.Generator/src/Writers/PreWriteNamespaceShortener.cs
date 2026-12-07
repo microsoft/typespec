@@ -74,13 +74,20 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            var isUnambiguous =
+            var isGloballyUnique =
                 _index.IsUniqueInNamespace(name, type.Arguments.Count, type.Namespace) ||
                 string.Equals(type.Namespace, currentNamespace, StringComparison.Ordinal);
 
-            if (!isUnambiguous)
+            var usedOptimisticMultiNamespace = false;
+            if (!isGloballyUnique)
             {
-                return false;
+                if (!writer.AllowMultiNamespaceShortening ||
+                    !_index.CanOptimisticallyShortenMultiNamespace(name, type.Arguments.Count, type.Namespace, currentNamespace, writer.UsingNamespaces))
+                {
+                    return false;
+                }
+
+                usedOptimisticMultiNamespace = true;
             }
 
             if (blockedNames is { } blocked)
@@ -102,7 +109,34 @@ namespace Microsoft.TypeSpec.Generator
                 }
             }
 
-            return isTypeOnlyPosition || !writer.IsIdentifierInScope(name);
+            if (!isTypeOnlyPosition && writer.IsIdentifierInScope(name))
+            {
+                return false;
+            }
+
+            if (usedOptimisticMultiNamespace)
+            {
+                writer.RecordOptimisticShortenedType(name, type.Arguments.Count, type.Namespace);
+            }
+
+            return true;
+        }
+
+        internal bool HasOptimisticConflict(
+            IReadOnlyList<(string Name, int Arity, string Namespace)> optimisticTypes,
+            string? currentNamespace,
+            HashSet<string> usingNamespaces)
+        {
+            for (int i = 0; i < optimisticTypes.Count; i++)
+            {
+                var (name, arity, ns) = optimisticTypes[i];
+                if (_index.HasCollidingNamespaceInScope(name, arity, ns, currentNamespace, usingNamespaces))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

@@ -19,8 +19,19 @@ namespace Microsoft.TypeSpec.Generator.Primitives
 
         public virtual CodeFile Write()
         {
+            var content = WriteContent(allowMultiNamespaceShortening: true, out var hasConflict);
+            if (hasConflict)
+            {
+                content = WriteContent(allowMultiNamespaceShortening: false, out _);
+            }
+
+            return new CodeFile(content, _provider.RelativeFilePath);
+        }
+
+        private string WriteContent(bool allowMultiNamespaceShortening, out bool hasOptimisticConflict)
+        {
             using var writer = new CodeWriter();
-            writer.SetTypeProvider(_provider);
+            writer.SetTypeProvider(_provider, allowMultiNamespaceShortening);
             using var containment = writer.SuppressWarnings(GetExperimentalContextSuppressions(), emitDirectives: false);
 
             using (writer.SuppressWarnings(_provider.DisabledFileWarnings))
@@ -30,7 +41,9 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                     WriteType(writer);
                 }
             }
-            return new CodeFile(writer.ToString(), _provider.RelativeFilePath);
+
+            hasOptimisticConflict = allowMultiNamespaceShortening && writer.HasOptimisticNamespaceConflict();
+            return hasOptimisticConflict ? string.Empty : writer.ToString();
         }
 
         private bool IsPublicContext(TypeProvider provider)

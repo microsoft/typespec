@@ -30,6 +30,7 @@ namespace Microsoft.TypeSpec.Generator
         private readonly Stack<CodeScope> _scopes;
         private string? _currentNamespace;
         private TypeScopeBlockedNames? _blockedTypeNames;
+        private List<(string Name, int Arity, string Namespace)>? _optimisticShortenedTypes;
         private UnsafeBufferSequence _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
@@ -38,6 +39,9 @@ namespace Microsoft.TypeSpec.Generator
         private bool _writingTypeOnlyPosition;
         private bool _writingAttributeType;
         private int _preprocessorDepth;
+
+        internal bool AllowMultiNamespaceShortening { get; set; }
+        internal HashSet<string> UsingNamespaces => _usingNamespaces;
         internal CodeWriter()
         {
             _builder = new UnsafeBufferSequence(1024);
@@ -76,10 +80,21 @@ namespace Microsoft.TypeSpec.Generator
             return Scope();
         }
 
-        internal void SetTypeProvider(TypeProvider provider)
+        internal void SetTypeProvider(TypeProvider provider, bool allowMultiNamespaceShortening = true)
         {
             _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
+            AllowMultiNamespaceShortening = allowMultiNamespaceShortening;
         }
+
+        internal void RecordOptimisticShortenedType(string name, int arity, string @namespace)
+        {
+            _optimisticShortenedTypes ??= new List<(string, int, string)>();
+            _optimisticShortenedTypes.Add((name, arity, @namespace));
+        }
+
+        internal bool HasOptimisticNamespaceConflict() =>
+            _optimisticShortenedTypes is { Count: > 0 } &&
+            PreWriteNamespaceShortener.Current?.HasOptimisticConflict(_optimisticShortenedTypes, _currentNamespace, _usingNamespaces) == true;
 
         internal IDisposable EnterPreprocessorDirective()
         {
