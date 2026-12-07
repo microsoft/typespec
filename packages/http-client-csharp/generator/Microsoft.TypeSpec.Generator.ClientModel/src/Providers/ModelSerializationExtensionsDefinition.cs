@@ -675,10 +675,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildWriteObjectValueSwitchCase(new CSharpType(typeof(IJsonModel<>), _t), "jsonModel",
                     jsonModel => new MethodBodyStatement[]
                     {
-                        options.As<ModelReaderWriterOptions>()
-                            .Invoke("ResolveProxy", jsonModel)
-                            .Invoke(nameof(IJsonModel<object>.Write), writer, options)
-                            .Terminate(),
+                        ModelReaderWriterOptionsSnippets.SuppressModelProxyDiagnostic(
+                            options.As<ModelReaderWriterOptions>()
+                                .Invoke("ResolveProxy", jsonModel)
+                                .Invoke(nameof(IJsonModel<object>.Write), writer, options)
+                                .Terminate()),
                         Break
                     }));
             cases.AddRange(new[]

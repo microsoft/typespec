@@ -32,18 +32,9 @@ namespace Sample
             options ??= new global::Sample.TestClientOptions();
 
             _endpoint = endpoint;
-            if ((options.ModelProxies.Count == 0))
-            {
-                _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
-            }
-            else
-            {
-                _modelReaderWriterOptions = new global::System.ClientModel.Primitives.ModelReaderWriterOptions("W");
-                foreach (var proxy in options.ModelProxies)
-                {
-                    _modelReaderWriterOptions.Proxies.Add(proxy);
-                }
-            }
+#pragma warning disable SCME0007 // This generated code depends on experimental functionality.
+            _modelReaderWriterOptions = options.TryCreateModelReaderWriterOptions("W", out global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions) ? modelReaderWriterOptions : global::Sample.ModelSerializationExtensions.WireOptions;
+#pragma warning restore SCME0007 // This generated code depends on experimental functionality.
             if ((authenticationPolicy != null))
             {
                 Pipeline = global::System.ClientModel.Primitives.ClientPipeline.Create(options, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>(), new global::System.ClientModel.Primitives.PipelinePolicy[] { new global::System.ClientModel.Primitives.UserAgentPolicy(typeof(global::Sample.TestClient).Assembly), authenticationPolicy }, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>());

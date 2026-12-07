@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+#pragma warning disable SCME0007 // Model proxies are experimental.
+
 using System;
 using System.ClientModel;
 using System.ClientModel.Primitives;
@@ -32,7 +34,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
 
             var proxiedOptions = new SampleTypeSpecClientOptions { Transport = proxiedTransport };
             var treeProxy = new TreeProxy();
-            proxiedOptions.ModelProxies.Add(treeProxy);
+            proxiedOptions.AddProxy(treeProxy);
             var proxiedClient = new SampleTypeSpecClient(endpoint, credential, proxiedOptions);
             var unproxiedClient = new SampleTypeSpecClient(
                 endpoint, credential, new SampleTypeSpecClientOptions { Transport = unproxiedTransport });
@@ -70,7 +72,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
             using var transport = new HttpClientPipelineTransport(new HttpClient(handler));
             var options = new SampleTypeSpecClientOptions { Transport = transport };
             var plantProxy = new WriteOnlyPlantProxy();
-            options.ModelProxies.Add(plantProxy);
+            options.AddProxy(plantProxy);
             var client = new SampleTypeSpecClient(new Uri("https://example.test"), new ApiKeyCredential("test-key"), options);
 
             Tree response = (await client.GetPlantOperationsClient()
@@ -97,7 +99,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
             }
         }
 
-        private sealed class TreeProxy : ModelProxy<Tree>
+        private sealed class TreeProxy : PersistableModelProxy<Tree>
         {
             private int _reads;
             private int _writes;
@@ -106,10 +108,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
 
             public int Writes => Volatile.Read(ref _writes);
 
-            public override Tree Create(BinaryData data, ModelReaderWriterOptions options)
+            public override Tree Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
             {
                 Interlocked.Increment(ref _reads);
-                using var document = JsonDocument.Parse(data);
+                using var document = JsonDocument.ParseValue(ref reader);
                 JsonElement root = document.RootElement;
                 return new ExternalTree(
                     root.GetProperty("id").GetString()!,
@@ -117,21 +119,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
                     root.GetProperty("age").GetInt32());
             }
 
-            public override BinaryData Write(ModelReaderWriterOptions options)
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
             {
                 Interlocked.Increment(ref _writes);
                 if (options.ProxiedModel is not IJsonModel<Tree> tree)
                 {
                     throw new InvalidOperationException("A Tree must be present during proxy serialization.");
                 }
-                return WriteJson(writer => tree.Write(writer, options));
+                tree.Write(writer, options);
             }
-
-            public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
         }
 
-        // Registered for the Plant base model; it must be selected when the client writes a Tree.
-        private sealed class WriteOnlyPlantProxy : ModelProxy<Plant>
+        // Added for the Plant base model; it must be selected when the client writes a Tree.
+        private sealed class WriteOnlyPlantProxy : PersistableModelProxy<Plant>
         {
             private int _writes;
 
@@ -139,14 +139,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
 
             public Type? LastProxiedModelType { get; private set; }
 
-            public override bool CanHandle(ReadOnlyMemory<byte> data, ModelReaderWriterOptions options) => false;
+            public override bool CanHandle(Utf8JsonReader reader, ModelReaderWriterOptions options) => false;
 
-            public override bool CanHandle(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => false;
-
-            public override Plant Create(BinaryData data, ModelReaderWriterOptions options)
+            public override Plant Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
                 => throw new InvalidOperationException("This proxy declines reads.");
 
-            public override BinaryData Write(ModelReaderWriterOptions options)
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
             {
                 Interlocked.Increment(ref _writes);
                 if (options.ProxiedModel is not Plant plant)
@@ -156,27 +154,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.ModelReaderWriterValida
                 LastProxiedModelType = plant.GetType();
 
                 // Pass through to the original model's writer, then replace the id to show the proxy output is sent.
-                BinaryData original = WriteJson(writer => ((IJsonModel<Plant>)plant).Write(writer, options));
+                BinaryData original = WriteJson(originalWriter => ((IJsonModel<Plant>)plant).Write(originalWriter, options));
                 using var document = JsonDocument.Parse(original);
-                return WriteJson(writer =>
+                writer.WriteStartObject();
+                foreach (JsonProperty property in document.RootElement.EnumerateObject())
                 {
-                    writer.WriteStartObject();
-                    foreach (JsonProperty property in document.RootElement.EnumerateObject())
+                    if (property.NameEquals("id"))
                     {
-                        if (property.NameEquals("id"))
-                        {
-                            writer.WriteString("id", "proxied:" + property.Value.GetString());
-                        }
-                        else
-                        {
-                            property.WriteTo(writer);
-                        }
+                        writer.WriteString("id", "proxied:" + property.Value.GetString());
                     }
-                    writer.WriteEndObject();
-                });
+                    else
+                    {
+                        property.WriteTo(writer);
+                    }
+                }
+                writer.WriteEndObject();
             }
-
-            public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
         }
 
         private static BinaryData WriteJson(Action<Utf8JsonWriter> write)

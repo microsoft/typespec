@@ -22,7 +22,9 @@ namespace Sample
                     writer.WriteNullValue();
                     break;
                 case global::System.ClientModel.Primitives.IJsonModel<T> jsonModel:
+#pragma warning disable SCME0007 // This generated code depends on experimental functionality.
                     options.ResolveProxy(jsonModel).Write(writer, options);
+#pragma warning restore SCME0007 // This generated code depends on experimental functionality.
                     break;
                 case byte[] bytes:
                     writer.WriteBase64StringValue(bytes);

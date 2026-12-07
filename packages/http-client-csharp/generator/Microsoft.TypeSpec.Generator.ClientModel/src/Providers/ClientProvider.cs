@@ -1398,26 +1398,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return [.. body];
         }
 
-        // Snapshots ClientPipelineOptions.ModelProxies into the client's wire options. Clients without proxies
-        // share the static wire options instance, which must never receive proxies because it is process-wide.
+        // Clients without proxies share the static wire options instance, which must never receive proxies because it is
+        // process-wide. TryCreateModelReaderWriterOptions returns new options with the proxies added to the client options.
         private MethodBodyStatement BuildModelReaderWriterOptionsAssignment(ParameterProvider clientOptionsParameter)
         {
-            var modelProxies = clientOptionsParameter.Property("ModelProxies");
-            var proxyEnumerable = modelProxies.As(new CSharpType(typeof(IEnumerable<>), typeof(object)));
-            var clientModelReaderWriterOptions = ModelReaderWriterOptionsField.As<ModelReaderWriterOptions>();
+            var tryCreate = clientOptionsParameter.Invoke(
+                "TryCreateModelReaderWriterOptions",
+                ModelReaderWriterOptionsSnippets.WireFormat,
+                new DeclarationExpression(typeof(ModelReaderWriterOptions), "modelReaderWriterOptions", out var modelReaderWriterOptions, isOut: true));
 
-            return new IfElseStatement(
-                modelProxies.Property("Count").Equal(Int(0)),
-                ModelReaderWriterOptionsField.Assign(ModelSerializationExtensionsSnippets.Wire).Terminate(),
-                new MethodBodyStatement[]
-                {
-                    ModelReaderWriterOptionsField.Assign(
-                        New.Instance(typeof(ModelReaderWriterOptions), ModelReaderWriterOptionsSnippets.WireFormat)).Terminate(),
-                    new ForEachStatement("proxy", proxyEnumerable, out var proxy)
-                    {
-                        clientModelReaderWriterOptions.Property("Proxies").Invoke("Add", proxy).Terminate()
-                    }
-                });
+            return ModelReaderWriterOptionsSnippets.SuppressModelProxyDiagnostic(
+                ModelReaderWriterOptionsField.Assign(
+                    new TernaryConditionalExpression(tryCreate, modelReaderWriterOptions, ModelSerializationExtensionsSnippets.Wire)).Terminate());
         }
 
         /// <summary>

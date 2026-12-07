@@ -84,18 +84,9 @@ namespace SampleTypeSpec
             options ??= new SampleTypeSpecClientOptions();
 
             _endpoint = endpoint;
-            if (options.ModelProxies.Count == 0)
-            {
-                _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
-            }
-            else
-            {
-                _modelReaderWriterOptions = new ModelReaderWriterOptions("W");
-                foreach (var proxy in options.ModelProxies)
-                {
-                    _modelReaderWriterOptions.Proxies.Add(proxy);
-                }
-            }
+#pragma warning disable SCME0007 // This generated code depends on experimental functionality.
+            _modelReaderWriterOptions = options.TryCreateModelReaderWriterOptions("W", out ModelReaderWriterOptions modelReaderWriterOptions) ? modelReaderWriterOptions : ModelSerializationExtensions.WireOptions;
+#pragma warning restore SCME0007 // This generated code depends on experimental functionality.
             _notebook = notebook;
             if (authenticationPolicy != null)
             {
