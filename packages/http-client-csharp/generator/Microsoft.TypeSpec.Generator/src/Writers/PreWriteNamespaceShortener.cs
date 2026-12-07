@@ -18,7 +18,7 @@ namespace Microsoft.TypeSpec.Generator
     /// Pre-write namespace shortening index built once per generation pass from the
     /// compilation (metadata references + custom/shared code) and generated <see cref="TypeProvider"/>s.
     /// Conservatively allows <see cref="CodeWriter"/> to omit <c>global::Namespace.</c> when a
-    /// type's simple name is unambiguous and unshadowed in the current type scope.
+    /// type's simple name is unambiguous and not shadowed in the current type scope.
     /// </summary>
     internal sealed class PreWriteNamespaceShortener
     {
