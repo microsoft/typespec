@@ -95,35 +95,33 @@ namespace Microsoft.TypeSpec.Generator
             try
             {
                 using var referenceMapSession = ProviderReferenceMapAnalyzer.PrepareForGeneration(output.TypeProviders);
-                using (PreWriteNamespaceShortener.PrepareForGeneration(
+                PreWriteNamespaceShortener.PrepareForGeneration(
                     ShouldEnablePreWriteShortening() ? CodeModelGenerator.Instance.SourceInputModel.Customization : null,
-                    output.TypeProviders))
+                    output.TypeProviders);
+                foreach (var outputType in output.TypeProviders)
                 {
-                    foreach (var outputType in output.TypeProviders)
+                    if (!referenceMapSession.ShouldWriteProvider(outputType))
                     {
-                        if (!referenceMapSession.ShouldWriteProvider(outputType))
+                        continue;
+                    }
+
+                    if (outputType is ModelFactoryProvider && outputType.Methods.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    var writer = CodeModelGenerator.Instance.GetWriter(outputType);
+                    generateFilesTasks.Add(generatedCodeWorkspace.AddGeneratedFile(writer.Write()));
+
+                    foreach (var serialization in outputType.SerializationProviders)
+                    {
+                        if (!referenceMapSession.ShouldWriteProvider(serialization))
                         {
                             continue;
                         }
 
-                        if (outputType is ModelFactoryProvider && outputType.Methods.Count == 0)
-                        {
-                            continue;
-                        }
-
-                        var writer = CodeModelGenerator.Instance.GetWriter(outputType);
+                        writer = CodeModelGenerator.Instance.GetWriter(serialization);
                         generateFilesTasks.Add(generatedCodeWorkspace.AddGeneratedFile(writer.Write()));
-
-                        foreach (var serialization in outputType.SerializationProviders)
-                        {
-                            if (!referenceMapSession.ShouldWriteProvider(serialization))
-                            {
-                                continue;
-                            }
-
-                            writer = CodeModelGenerator.Instance.GetWriter(serialization);
-                            generateFilesTasks.Add(generatedCodeWorkspace.AddGeneratedFile(writer.Write()));
-                        }
                     }
                 }
 

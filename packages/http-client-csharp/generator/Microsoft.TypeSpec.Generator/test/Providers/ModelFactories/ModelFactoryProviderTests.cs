@@ -1687,7 +1687,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
 
             Assert.IsFalse(derivedMethod!.Signature.Parameters.Any(p => p.Name == "type"));
 
-            // Validate the generated factory against the expected TestData snapshot.
+            // This standalone write expects the unshortened snapshot, outside generation.
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
             var content = new TypeProviderWriter(modelFactory).Write().Content;
             Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
         }

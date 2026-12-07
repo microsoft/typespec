@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -24,7 +23,8 @@ namespace Microsoft.TypeSpec.Generator
         private readonly Dictionary<(string Name, int Arity), string> _uniqueTypeNamespace;
         private readonly HashSet<string> _namespaceSegments;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
-        private readonly ConcurrentDictionary<string, HashSet<string>> _hierarchyMembersCache = new(StringComparer.Ordinal);
+        // Writers in a generation session access this lazy cache sequentially.
+        private readonly Dictionary<string, HashSet<string>> _hierarchyMembersCache = new(StringComparer.Ordinal);
 
         internal HashSet<string> ObjectMemberNames { get; }
 
@@ -84,19 +84,25 @@ namespace Microsoft.TypeSpec.Generator
         internal bool TryGetGeneratedProvider(string metadataName, out TypeProvider? provider) =>
             _generatedProvidersByMetadataName.TryGetValue(metadataName, out provider);
 
-        internal HashSet<string> GetCompilationHierarchyMembers(string metadataName) =>
-            _hierarchyMembersCache.GetOrAdd(metadataName, name =>
+        internal HashSet<string> GetCompilationHierarchyMembers(string metadataName)
+        {
+            if (_hierarchyMembersCache.TryGetValue(metadataName, out var members))
             {
-                var members = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var symbol in _compilation.GetTypesByMetadataName(name))
-                {
-                    if (IsTypeAccessible(_compilation, symbol))
-                    {
-                        CollectSymbolHierarchyMembers(symbol, members);
-                    }
-                }
                 return members;
-            });
+            }
+
+            members = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var symbol in _compilation.GetTypesByMetadataName(metadataName))
+            {
+                if (IsTypeAccessible(_compilation, symbol))
+                {
+                    CollectSymbolHierarchyMembers(symbol, members);
+                }
+            }
+
+            _hierarchyMembersCache.Add(metadataName, members);
+            return members;
+        }
 
         internal static string GetFullMetadataName(CSharpType type)
         {

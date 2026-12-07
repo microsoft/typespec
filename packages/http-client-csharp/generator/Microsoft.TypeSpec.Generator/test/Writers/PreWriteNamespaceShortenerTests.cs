@@ -25,6 +25,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             MockHelpers.LoadMockGenerator(includeXmlDocs: true);
         }
 
+        [SetUp]
+        [TearDown]
+        public void ResetShortener() =>
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
+
         private static CSharpCompilation CreateCompilation(params string[] sources)
         {
             var references = new MetadataReference[]
@@ -43,10 +48,37 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void PreparingGenerationReplacesOrDisablesShortener()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            var previous = PreWriteNamespaceShortener.Current;
+            Assert.That(previous, Is.Not.Null);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Not.Null.And.Not.SameAs(previous));
+
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Null);
+        }
+
+        [Test]
+        public void LoadingMockGeneratorClearsPreviousShortener()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Not.Null);
+
+            MockHelpers.LoadMockGenerator();
+
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Null);
+        }
+
+        [Test]
         public void ShortensUniqueTypeAndAddsUsing()
         {
             var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -66,7 +98,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "namespace Alpha { public class Conflict {} }",
                 "namespace Beta { public class Conflict {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -83,7 +115,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "namespace Alpha { public class Box {} }",
                 "namespace Beta { public class Box<T> {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -102,7 +134,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         {
             var compilation = CreateCompilation(
                 "namespace Outer.Models { public class Models {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -119,7 +151,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "namespace Alpha { public class SharedName {} }",
                 "namespace Sample { public class SharedName {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -136,7 +168,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         public void KeepsGlobalWhenShadowedByLocalIdentifierInScope()
         {
             var compilation = CreateCompilation("namespace Alpha { public class Token {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -152,7 +184,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         public void KeepsGlobalForNestedTypes()
         {
             var compilation = CreateCompilation("namespace Alpha { public class Outer { public class Inner {} } }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             var outer = new CSharpType("Outer", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
             var inner = new CSharpType("Inner", "Alpha", false, false, outer, Array.Empty<CSharpType>(), true, false);
@@ -172,7 +204,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "global using AliasWidget = Alpha.UniqueWidget;",
                 "namespace Alpha { public class UniqueWidget {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -189,7 +221,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "global using static System.Math;",
                 "namespace Alpha { public class UniqueWidget {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -204,7 +236,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         public void DoesNotAffectHeaderlessCodeWriterWithoutNamespace()
         {
             var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             writer.Append($"{new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}");
@@ -222,7 +254,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 properties: [new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Foo", new AutoPropertyBody(false), new TestTypeProvider("BaseModel", "Sample"))]);
             var derivedProvider = new TestTypeProvider("DerivedModel", "Sample", baseTypeProvider: baseProvider);
 
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [baseProvider, derivedProvider]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [baseProvider, derivedProvider]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(derivedProvider);
@@ -241,7 +273,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var outerProvider = new TestTypeProvider("Outer", "Sample");
             var nestedProvider = new TestTypeProvider("Inner", "Sample", declaringTypeProvider: outerProvider);
 
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outerProvider, nestedProvider]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outerProvider, nestedProvider]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(nestedProvider);
@@ -274,7 +306,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 ],
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(mainCompilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(mainCompilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -291,7 +323,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "namespace Alpha { public class Marker : System.Attribute {} }",
                 "namespace Beta { public class MarkerAttribute : System.Attribute {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -308,7 +340,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var compilation = CreateCompilation(
                 "namespace Alpha { public class MarkerAttribute : System.Attribute {} }",
                 "namespace Beta { public class MarkerAttributeAttribute : System.Attribute {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -323,7 +355,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         public void KeepsGlobalInsidePreprocessorDirective()
         {
             var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -342,7 +374,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         public void KeepsGlobalInsideXmlDocumentation()
         {
             var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
@@ -360,7 +392,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         {
             var compilation = CreateCompilation("namespace Alpha { public class ToString {} }");
             var provider = new TestTypeProvider("SampleModel", "Sample");
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(provider);
@@ -373,6 +405,31 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ReusesCompilationHierarchyMembersForRepeatedLookups()
+        {
+            var compilation = CreateCompilation("""
+                namespace Sample
+                {
+                    public class Base { public void BaseMember() {} }
+                    public class Derived : Base { public void DerivedMember() {} }
+                    public class Other { public void OtherMember() {} }
+                }
+                """);
+            var index = CompilationTypeNameIndex.TryBuild(compilation, Array.Empty<TypeProvider>())!;
+
+            var derived = index.GetCompilationHierarchyMembers("Sample.Derived");
+            var other = index.GetCompilationHierarchyMembers("Sample.Other");
+            var missing = index.GetCompilationHierarchyMembers("Sample.Missing");
+
+            Assert.That(derived, Does.Contain("BaseMember").And.Contain("DerivedMember"));
+            Assert.That(other, Does.Contain("OtherMember").And.Not.Contain("DerivedMember"));
+            Assert.That(missing, Is.Empty);
+            Assert.That(index.GetCompilationHierarchyMembers("Sample.Derived"), Is.SameAs(derived));
+            Assert.That(index.GetCompilationHierarchyMembers("Sample.Other"), Is.SameAs(other));
+            Assert.That(index.GetCompilationHierarchyMembers("Sample.Missing"), Is.SameAs(missing));
+        }
+
+        [Test]
         public void KeepsGlobalWhenNestedAttributeCollidesInBlockedNames()
         {
             var compilation = CreateCompilation(
@@ -382,7 +439,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 "DerivedModel",
                 "Sample",
                 baseType: new CSharpType("BaseModel", "Sample", false, false, null, Array.Empty<CSharpType>(), true, false));
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(derived);
@@ -405,7 +462,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 "Sample",
                 modifiers: TypeSignatureModifiers.Public | TypeSignatureModifiers.Interface,
                 implements: [new CSharpType("IBase", "BaseNs", false, false, null, Array.Empty<CSharpType>(), true, false)]);
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [iface]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [iface]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(iface);
@@ -433,7 +490,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 new TestTypeProvider("SampleModel", "Sample"));
             var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
 
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(provider);
@@ -460,7 +517,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(int), "Value", new MethodPropertyBody(getterBody), owner);
             var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
 
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(provider);
@@ -488,7 +545,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 new TestTypeProvider("SampleModel", "Sample"));
             var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
 
-            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
 
             using var writer = new CodeWriter();
             writer.SetTypeProvider(provider);
@@ -517,11 +574,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
 
             string offRaw = new TypeProviderWriter(provider).Write().Content;
-            string onRaw;
-            using (PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]))
-            {
-                onRaw = new TypeProviderWriter(provider).Write().Content;
-            }
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            string onRaw = new TypeProviderWriter(provider).Write().Content;
 
             Assert.That(offRaw, Does.Contain("global::Alpha.UniqueWidget"));
             Assert.That(onRaw, Does.Not.Contain("global::Alpha.UniqueWidget"));

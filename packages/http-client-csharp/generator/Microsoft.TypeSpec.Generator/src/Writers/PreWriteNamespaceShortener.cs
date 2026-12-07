@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
@@ -18,25 +17,24 @@ namespace Microsoft.TypeSpec.Generator
     /// </summary>
     internal sealed class PreWriteNamespaceShortener
     {
-        private static readonly AsyncLocal<PreWriteNamespaceShortener?> _current = new();
+        // Independent generation passes must not overlap within the same process.
+        private static PreWriteNamespaceShortener? _current;
 
         private readonly CompilationTypeNameIndex _index;
 
-        internal static PreWriteNamespaceShortener? Current => _current.Value;
+        internal static PreWriteNamespaceShortener? Current => _current;
 
         private PreWriteNamespaceShortener(CompilationTypeNameIndex index)
         {
             _index = index;
         }
 
-        internal static IDisposable PrepareForGeneration(
+        internal static void PrepareForGeneration(
             Compilation? compilation,
             IReadOnlyList<TypeProvider> providers)
         {
-            var previous = _current.Value;
             var index = CompilationTypeNameIndex.TryBuild(compilation, providers);
-            _current.Value = index is not null ? new PreWriteNamespaceShortener(index) : null;
-            return Disposable.Create(() => _current.Value = previous);
+            _current = index is not null ? new PreWriteNamespaceShortener(index) : null;
         }
 
         internal HashSet<string> CollectBlockedNames(TypeProvider provider) =>
