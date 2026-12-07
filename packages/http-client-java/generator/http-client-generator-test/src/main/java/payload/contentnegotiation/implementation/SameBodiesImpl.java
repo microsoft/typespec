@@ -94,6 +94,10 @@ public final class SameBodiesImpl {
             @HeaderParam("accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String IMAGE_JPEG = "image/jpeg";
+
     /**
      * The getAvatarAsPng operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -113,9 +117,8 @@ public final class SameBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAvatarAsPngWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return FluxUtil
-            .withContext(context -> service.getAvatarAsPng(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAvatarAsPng(this.client.getEndpoint(), IMAGE_PNG, requestOptions, context));
     }
 
     /**
@@ -137,8 +140,7 @@ public final class SameBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAvatarAsPngWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return service.getAvatarAsPngSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAvatarAsPngSync(this.client.getEndpoint(), IMAGE_PNG, requestOptions, Context.NONE);
     }
 
     /**
@@ -160,9 +162,8 @@ public final class SameBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAvatarAsJpegWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/jpeg";
         return FluxUtil.withContext(
-            context -> service.getAvatarAsJpeg(this.client.getEndpoint(), accept, requestOptions, context));
+            context -> service.getAvatarAsJpeg(this.client.getEndpoint(), IMAGE_JPEG, requestOptions, context));
     }
 
     /**
@@ -184,7 +185,6 @@ public final class SameBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAvatarAsJpegWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/jpeg";
-        return service.getAvatarAsJpegSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAvatarAsJpegSync(this.client.getEndpoint(), IMAGE_JPEG, requestOptions, Context.NONE);
     }
 }

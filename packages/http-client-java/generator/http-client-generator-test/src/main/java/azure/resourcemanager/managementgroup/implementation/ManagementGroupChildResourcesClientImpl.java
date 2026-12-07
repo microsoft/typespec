@@ -4,6 +4,9 @@
 
 package azure.resourcemanager.managementgroup.implementation;
 
+import static azure.resourcemanager.managementgroup.implementation.ResourceManagerUtils.createPagedResponse;
+import static azure.resourcemanager.managementgroup.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.managementgroup.fluent.ManagementGroupChildResourcesClient;
 import azure.resourcemanager.managementgroup.fluent.models.ManagementGroupChildResourceInner;
 import azure.resourcemanager.managementgroup.implementation.models.ManagementGroupChildResourceListResult;
@@ -26,14 +29,12 @@ import com.azure.core.annotation.UnexpectedResponseExceptionType;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -177,6 +178,8 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             @HeaderParam("Accept") String accept, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a ManagementGroupChildResource.
      * 
@@ -190,11 +193,9 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ManagementGroupChildResourceInner>> getWithResponseAsync(String managementGroupId,
         String managementGroupChildResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
-                managementGroupId, managementGroupChildResourceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
+            managementGroupId, managementGroupChildResourceName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -214,35 +215,15 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ManagementGroupChildResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ManagementGroupChildResourceInner> getWithResponse(String managementGroupId,
         String managementGroupChildResourceName, Context context) {
-        final String accept = "application/json";
         return service.getSync(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
-            managementGroupChildResourceName, accept, context);
+            managementGroupChildResourceName, APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ManagementGroupChildResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagementGroupChildResourceInner get(String managementGroupId, String managementGroupChildResourceName) {
         return getWithResponse(managementGroupId, managementGroupChildResourceName, Context.NONE).getValue();
@@ -263,12 +244,10 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Flux<ByteBuffer>>> createOrUpdateWithResponseAsync(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(),
-                managementGroupId, managementGroupChildResourceName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.createOrUpdate(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
+                managementGroupChildResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -286,10 +265,7 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
-            managementGroupChildResourceName, contentType, accept, resource, Context.NONE);
+        return createOrUpdateWithResponse(managementGroupId, managementGroupChildResourceName, resource, Context.NONE);
     }
 
     /**
@@ -308,10 +284,8 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createOrUpdateSync(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
-            managementGroupChildResourceName, contentType, accept, resource, context);
+            managementGroupChildResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
     /**
@@ -337,41 +311,15 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             ManagementGroupChildResourceInner.class, this.client.getContext());
     }
 
-    /**
-     * Create a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete extension resource types can be created by aliasing this
-     * type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public SyncPoller<PollResult<ManagementGroupChildResourceInner>, ManagementGroupChildResourceInner>
         beginCreateOrUpdate(String managementGroupId, String managementGroupChildResourceName,
             ManagementGroupChildResourceInner resource) {
-        Response<BinaryData> response
-            = createOrUpdateWithResponse(managementGroupId, managementGroupChildResourceName, resource);
-        return this.client.<ManagementGroupChildResourceInner, ManagementGroupChildResourceInner>getLroResult(response,
-            ManagementGroupChildResourceInner.class, ManagementGroupChildResourceInner.class, Context.NONE);
+        return beginCreateOrUpdate(managementGroupId, managementGroupChildResourceName, resource, Context.NONE);
     }
 
-    /**
-     * Create a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link SyncPoller} for polling of concrete extension resource types can be created by aliasing this
-     * type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.LONG_RUNNING_OPERATION)
     public SyncPoller<PollResult<ManagementGroupChildResourceInner>, ManagementGroupChildResourceInner>
         beginCreateOrUpdate(String managementGroupId, String managementGroupChildResourceName,
@@ -401,36 +349,14 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             .flatMap(this.client::getLroFinalResultOrError);
     }
 
-    /**
-     * Create a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagementGroupChildResourceInner createOrUpdate(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner resource) {
-        return this.client.getLroFinalResultOrError(
-            beginCreateOrUpdate(managementGroupId, managementGroupChildResourceName, resource));
+        return createOrUpdate(managementGroupId, managementGroupChildResourceName, resource, Context.NONE);
     }
 
-    /**
-     * Create a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagementGroupChildResourceInner createOrUpdate(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner resource, Context context) {
@@ -453,12 +379,10 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ManagementGroupChildResourceInner>> updateWithResponseAsync(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner properties) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.update(this.client.getEndpoint(), this.client.getApiVersion(),
-                managementGroupId, managementGroupChildResourceName, contentType, accept, properties, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.update(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
+                managementGroupChildResourceName, APPLICATION_JSON, APPLICATION_JSON, properties, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -480,39 +404,15 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Update a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param properties The resource properties to be updated.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type
-     * along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ManagementGroupChildResourceInner> updateWithResponse(String managementGroupId,
         String managementGroupChildResourceName, ManagementGroupChildResourceInner properties, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.updateSync(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
-            managementGroupChildResourceName, contentType, accept, properties, context);
+            managementGroupChildResourceName, APPLICATION_JSON, APPLICATION_JSON, properties, context);
     }
 
-    /**
-     * Update a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param properties The resource properties to be updated.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete extension resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ManagementGroupChildResourceInner update(String managementGroupId, String managementGroupChildResourceName,
         ManagementGroupChildResourceInner properties) {
@@ -533,10 +433,8 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteWithResponseAsync(String managementGroupId,
         String managementGroupChildResourceName) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                managementGroupId, managementGroupChildResourceName, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+            managementGroupId, managementGroupChildResourceName, context), () -> this.client.getContext());
     }
 
     /**
@@ -555,17 +453,7 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             .flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteWithResponse(String managementGroupId, String managementGroupChildResourceName,
         Context context) {
@@ -573,15 +461,7 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
             managementGroupChildResourceName, context);
     }
 
-    /**
-     * Delete a ManagementGroupChildResource.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param managementGroupChildResourceName The name of the ManagementGroupChildResource.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void delete(String managementGroupId, String managementGroupChildResourceName) {
         deleteWithResponse(managementGroupId, managementGroupChildResourceName, Context.NONE);
@@ -600,13 +480,12 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ManagementGroupChildResourceInner>>
         listByManagementGroupSinglePageAsync(String managementGroupId) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.listByManagementGroup(this.client.getEndpoint(),
-                this.client.getApiVersion(), managementGroupId, accept, context))
-            .<PagedResponse<ManagementGroupChildResourceInner>>map(res -> new PagedResponseBase<>(res.getRequest(),
-                res.getStatusCode(), res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service
+                .listByManagementGroup(this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId,
+                    APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -629,24 +508,6 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
      * List ManagementGroupChildResource resources by scope.
      * 
      * @param managementGroupId The management group ID.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response of a ManagementGroupChildResource list operation along with {@link PagedResponse}.
-     */
-    @ServiceMethod(returns = ReturnType.SINGLE)
-    private PagedResponse<ManagementGroupChildResourceInner> listByManagementGroupSinglePage(String managementGroupId) {
-        final String accept = "application/json";
-        Response<ManagementGroupChildResourceListResult> res = service.listByManagementGroupSync(
-            this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId, accept, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
-    }
-
-    /**
-     * List ManagementGroupChildResource resources by scope.
-     * 
-     * @param managementGroupId The management group ID.
      * @param context The context to associate with this operation.
      * @throws IllegalArgumentException thrown if parameters fail the validation.
      * @throws ManagementException thrown if the request is rejected by server.
@@ -656,40 +517,18 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ManagementGroupChildResourceInner> listByManagementGroupSinglePage(String managementGroupId,
         Context context) {
-        final String accept = "application/json";
         Response<ManagementGroupChildResourceListResult> res = service.listByManagementGroupSync(
-            this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId, accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            this.client.getEndpoint(), this.client.getApiVersion(), managementGroupId, APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 
-    /**
-     * List ManagementGroupChildResource resources by scope.
-     * 
-     * @param managementGroupId The management group ID.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response of a ManagementGroupChildResource list operation as paginated response with
-     * {@link PagedIterable}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedIterable<ManagementGroupChildResourceInner> listByManagementGroup(String managementGroupId) {
-        return new PagedIterable<>(() -> listByManagementGroupSinglePage(managementGroupId),
-            nextLink -> listByManagementGroupNextSinglePage(nextLink));
+        return listByManagementGroup(managementGroupId, Context.NONE);
     }
 
-    /**
-     * List ManagementGroupChildResource resources by scope.
-     * 
-     * @param managementGroupId The management group ID.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response of a ManagementGroupChildResource list operation as paginated response with
-     * {@link PagedIterable}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.COLLECTION)
     public PagedIterable<ManagementGroupChildResourceInner> listByManagementGroup(String managementGroupId,
         Context context) {
@@ -710,13 +549,10 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<ManagementGroupChildResourceInner>>
         listByManagementGroupNextSinglePageAsync(String nextLink) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.listByManagementGroupNext(nextLink, this.client.getEndpoint(), accept, context))
-            .<PagedResponse<ManagementGroupChildResourceInner>>map(res -> new PagedResponseBase<>(res.getRequest(),
-                res.getStatusCode(), res.getHeaders(), res.getValue().value(), res.getValue().nextLink(), null))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.listByManagementGroupNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context)
+                .map(res -> createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null)),
+            () -> this.client.getContext());
     }
 
     /**
@@ -730,11 +566,7 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ManagementGroupChildResourceInner> listByManagementGroupNextSinglePage(String nextLink) {
-        final String accept = "application/json";
-        Response<ManagementGroupChildResourceListResult> res
-            = service.listByManagementGroupNextSync(nextLink, this.client.getEndpoint(), accept, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+        return listByManagementGroupNextSinglePage(nextLink, Context.NONE);
     }
 
     /**
@@ -750,10 +582,8 @@ public final class ManagementGroupChildResourcesClientImpl implements Management
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<ManagementGroupChildResourceInner> listByManagementGroupNextSinglePage(String nextLink,
         Context context) {
-        final String accept = "application/json";
         Response<ManagementGroupChildResourceListResult> res
-            = service.listByManagementGroupNextSync(nextLink, this.client.getEndpoint(), accept, context);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(), res.getValue().value(),
-            res.getValue().nextLink(), null);
+            = service.listByManagementGroupNextSync(nextLink, this.client.getEndpoint(), APPLICATION_JSON, context);
+        return createPagedResponse(res, res.getValue().value(), res.getValue().nextLink(), null);
     }
 }

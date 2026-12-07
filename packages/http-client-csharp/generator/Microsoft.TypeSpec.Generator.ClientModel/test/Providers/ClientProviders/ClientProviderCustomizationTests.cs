@@ -4,6 +4,7 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.TypeSpec.Generator;
@@ -311,14 +312,148 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
             // The paging helpers (collection result definitions) are still emitted so that the custom code
             // referencing them continues to compile.
-            var collectionResultDefinitions = mockGenerator.Object.OutputLibrary.TypeProviders
+            var collectionResultDefinitions = mockGenerator.Object.OutputLibrary.TypeProviders.SelectMany(t => t.NestedTypes)
                 .OfType<CollectionResultDefinition>()
                 .Select(t => t.Name)
                 .ToList();
-            CollectionAssert.Contains(collectionResultDefinitions, "TestClientGetItemsCollectionResult");
-            CollectionAssert.Contains(collectionResultDefinitions, "TestClientGetItemsAsyncCollectionResult");
-            CollectionAssert.Contains(collectionResultDefinitions, "TestClientGetItemsCollectionResultOfT");
-            CollectionAssert.Contains(collectionResultDefinitions, "TestClientGetItemsAsyncCollectionResultOfT");
+            CollectionAssert.Contains(collectionResultDefinitions, "GetItemsCollectionResult");
+            CollectionAssert.Contains(collectionResultDefinitions, "GetItemsAsyncCollectionResult");
+            CollectionAssert.Contains(collectionResultDefinitions, "GetItemsCollectionResultOfT");
+            CollectionAssert.Contains(collectionResultDefinitions, "GetItemsAsyncCollectionResultOfT");
+        }
+
+        [TestCase("False", false)]
+        [TestCase("True", false)]
+        [TestCase("False", true)]
+        [TestCase("True", true)]
+        [TestCase("Qualified", false)]
+        [TestCase("Qualified", true)]
+        [TestCase("StaticImport", false)]
+        [TestCase("StaticImport", true)]
+        [TestCase("GlobalStaticImport", false)]
+        [TestCase("GlobalStaticImport", true)]
+        [TestCase("RelativeStaticImport", false)]
+        [TestCase("RelativeStaticImport", true)]
+        [TestCase("CompilationStaticImport", false)]
+        [TestCase("CompilationStaticImport", true)]
+        [TestCase("OtherFileStaticImport", false)]
+        [TestCase("OtherFileStaticImport", true)]
+        public async Task SuppressedPagingMethodsPruneUnreferencedHelpers(string reference, bool keepAll)
+        {
+            var customReference = reference != "False" && reference != "OtherFileStaticImport";
+            var item = InputFactory.Model("item", properties: [InputFactory.Property("color", InputPrimitiveType.String)]);
+            var page = InputFactory.Model("page", access: "internal", usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json, properties:
+            [
+                InputFactory.Property("items", InputFactory.Array(item)),
+                InputFactory.Property("nextLink", InputPrimitiveType.Url),
+            ]);
+            var operation = InputFactory.Operation("GetItems", responses: [InputFactory.OperationResponse(bodytype: page)]);
+            var method = InputFactory.PagingServiceMethod("GetItems", operation,
+                pagingMetadata: InputFactory.NextLinkPagingMetadata(["items"], ["nextLink"], InputResponseLocation.Body));
+            var inputClient = InputFactory.Client("TestClient", methods: [method]);
+            var otherOperation = InputFactory.Operation("GetItems", responses: [InputFactory.OperationResponse(bodytype: page)]);
+            var otherMethod = InputFactory.PagingServiceMethod("GetItems", otherOperation,
+                pagingMetadata: InputFactory.NextLinkPagingMetadata(["items"], ["nextLink"], InputResponseLocation.Body));
+            var otherInputClient = InputFactory.Client("OtherClient", methods: [otherMethod]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [item, page],
+                clients: () => [inputClient, otherInputClient],
+                configuration: keepAll
+                    ? """{"unreferenced-types-handling":"keepAll"}"""
+                    : """{"unreferenced-types-handling":"removeOrInternalize"}""",
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(reference));
+            var providers = generator.Object.OutputLibrary.TypeProviders;
+            var client = providers.OfType<ClientProvider>().Single(p => p.Name == "TestClient");
+            var otherClient = providers.OfType<ClientProvider>().Single(p => p.Name == "OtherClient");
+            otherClient.Update(methods: []);
+            Assert.IsFalse(client.Methods.Any(m => m.Signature.Name is "GetItems" or "GetItemsAsync"));
+            var collections = client.CollectionResultProviders;
+            var helpers = collections.NestedTypes;
+            var otherHelpers = otherClient.CollectionResultProviders.NestedTypes;
+            Assert.AreEqual(4, helpers.Count);
+
+            using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(providers);
+            Assert.IsTrue(session.ShouldWriteProvider(client));
+            Assert.AreEqual(keepAll || customReference, session.ShouldWriteProvider(collections), collections.RelativeFilePath);
+            Assert.AreEqual(keepAll, session.ShouldWriteProvider(otherClient.CollectionResultProviders), otherClient.CollectionResultProviders.RelativeFilePath);
+            foreach (var helper in helpers)
+            {
+                Assert.AreEqual(keepAll || customReference && helper.Name == "GetItemsCollectionResult", session.ShouldWriteProvider(helper), helper.Name);
+            }
+            foreach (var helper in otherHelpers)
+            {
+                Assert.AreEqual(keepAll, session.ShouldWriteProvider(helper), $"OtherClient.{helper.Name}");
+            }
+            CollectionAssert.AreEqual(helpers.Where(session.ShouldWriteProvider), collections.NestedTypes);
+            CollectionAssert.AreEqual(otherHelpers.Where(session.ShouldWriteProvider), otherClient.CollectionResultProviders.NestedTypes);
+            var pageProvider = generator.Object.TypeFactory.CreateModel(page)!;
+            Assert.AreEqual(keepAll || customReference, session.ShouldWriteProvider(pageProvider), pageProvider.Type.ToString());
+            var output = new TypeProviderWriter(collections).Write().Content;
+            Assert.AreEqual(keepAll, output.Contains("class GetItemsAsyncCollectionResult :"));
+            Assert.AreEqual(keepAll, output.Contains("class GetItemsCollectionResultOfT :"));
+            Assert.AreEqual(keepAll || customReference, output.Contains("class GetItemsCollectionResult :"));
+        }
+
+        [TestCase("False", false)]
+        [TestCase("True", false)]
+        [TestCase("False", true)]
+        public async Task SuppressedPagingMethodsSkipEmptyCollectionsFile(string reference, bool keepAll)
+        {
+            var outputPath = Path.Combine(
+                TestContext.CurrentContext.WorkDirectory,
+                nameof(ClientProviderCustomizationTests),
+                $"{nameof(SuppressedPagingMethodsSkipEmptyCollectionsFile)}_{reference}_{keepAll}");
+            if (Directory.Exists(outputPath))
+            {
+                Directory.Delete(outputPath, recursive: true);
+            }
+
+            var sourceDir = Path.Combine(outputPath, "src");
+            Directory.CreateDirectory(sourceDir);
+            var testDataDir = Helpers.GetAssetFileOrDirectoryPath(
+                false,
+                reference,
+                nameof(SuppressedPagingMethodsPruneUnreferencedHelpers));
+            File.Copy(
+                Path.Combine(testDataDir, "TestClient.cs"),
+                Path.Combine(sourceDir, "TestClient.cs"));
+
+            var item = InputFactory.Model("item", properties: [InputFactory.Property("color", InputPrimitiveType.String)]);
+            var page = InputFactory.Model("page", access: "internal", usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json, properties:
+            [
+                InputFactory.Property("items", InputFactory.Array(item)),
+                InputFactory.Property("nextLink", InputPrimitiveType.Url),
+            ]);
+            var operation = InputFactory.Operation("GetItems", responses: [InputFactory.OperationResponse(bodytype: page)]);
+            var method = InputFactory.PagingServiceMethod("GetItems", operation,
+                pagingMetadata: InputFactory.NextLinkPagingMetadata(["items"], ["nextLink"], InputResponseLocation.Body));
+            var inputClient = InputFactory.Client("TestClient", methods: [method]);
+
+            try
+            {
+                await MockHelpers.LoadMockGeneratorAsync(
+                    inputModels: () => [item, page],
+                    clients: () => [inputClient],
+                    configuration: keepAll
+                        ? """{"unreferenced-types-handling":"keepAll"}"""
+                        : """{"unreferenced-types-handling":"removeOrInternalize"}""",
+                    outputPath: outputPath);
+
+                await new CSharpGen().ExecuteAsync();
+
+                var generatedDir = Path.Combine(sourceDir, "Generated");
+                Assert.IsTrue(File.Exists(Path.Combine(generatedDir, "TestClient.cs")));
+                Assert.AreEqual(
+                    keepAll || reference == "True",
+                    File.Exists(Path.Combine(generatedDir, "TestClient.Collections.cs")));
+            }
+            finally
+            {
+                if (Directory.Exists(outputPath))
+                {
+                    Directory.Delete(outputPath, recursive: true);
+                }
+            }
         }
 
         // Validates that a method with a struct parameter can be replaced

@@ -73,6 +73,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly Lazy<IReadOnlyList<ParameterProvider>> _subClientInternalConstructorParams;
         private readonly Lazy<IReadOnlyList<ClientProvider>> _subClients;
         private RestClientProvider? _restClient;
+        private ClientCollectionsProvider? _collectionResultProviders;
         private readonly IReadOnlyList<InputParameter> _allClientParameters;
         private readonly Lazy<IReadOnlyList<FieldProvider>> _additionalClientFields;
 
@@ -620,6 +621,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// Gets the corresponding <see cref="RestClientProvider"/> for this client.
         /// </summary>
         public RestClientProvider RestClient => _restClient ??= new RestClientProvider(_inputClient, this);
+
+        /// <summary>
+        /// Gets the partial client declaration containing this client's nested paging helpers.
+        /// </summary>
+        public ClientCollectionsProvider CollectionResultProviders => _collectionResultProviders ??= new ClientCollectionsProvider(this);
+
+        public override void Reset()
+        {
+            base.Reset();
+            _methodCache = null;
+            _restClient?.Reset();
+            _collectionResultProviders?.Reset();
+        }
+
         public ClientOptionsProvider? ClientOptions { get; }
         public ClientSettingsProvider? ClientSettings { get; }
 
@@ -1071,12 +1086,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 #pragma warning restore SCME0002
 
             // endpoint argument - we know EndpointProperty is not null at this point
-            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), ClientSettings.EndpointProperty.Name));
+            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), ClientSettings.GetSettingPropertyName(ClientSettings.EndpointProperty.Name)));
 
             // other required parameters (non-auth, non-endpoint) in primary constructor order
             foreach (var param in ClientSettings.OtherRequiredParams)
             {
-                var propName = param.Name.ToIdentifierName();
+                var propName = ClientSettings.GetSettingPropertyName(param.Name.ToIdentifierName());
                 var propAccess = new MemberExpression(new NullConditionalExpression(settingsParam), propName);
                 // Value types (enums, primitives) need ?? default since null-conditional returns T?
                 ValueExpression arg = param.Type.IsValueType
@@ -1086,7 +1101,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // options argument
-            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), "Options"));
+            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), ClientSettings.GetSettingPropertyName("Options")));
 
             var settingsConstructor = new ConstructorProvider(
                 new ConstructorSignature(

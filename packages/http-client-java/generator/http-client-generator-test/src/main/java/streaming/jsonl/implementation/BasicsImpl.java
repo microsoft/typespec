@@ -96,6 +96,8 @@ public final class BasicsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSONL = "application/jsonl";
+
     /**
      * The send operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -116,9 +118,8 @@ public final class BasicsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/jsonl";
         return FluxUtil.withContext(
-            context -> service.send(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.send(this.client.getEndpoint(), APPLICATION_JSONL, body, requestOptions, context));
     }
 
     /**
@@ -141,8 +142,7 @@ public final class BasicsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/jsonl";
-        return service.sendSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.sendSync(this.client.getEndpoint(), APPLICATION_JSONL, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -164,9 +164,8 @@ public final class BasicsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> receiveWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/jsonl";
-        return FluxUtil
-            .withContext(context -> service.receive(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.receive(this.client.getEndpoint(), APPLICATION_JSONL, requestOptions, context));
     }
 
     /**
@@ -188,7 +187,6 @@ public final class BasicsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> receiveWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/jsonl";
-        return service.receiveSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.receiveSync(this.client.getEndpoint(), APPLICATION_JSONL, requestOptions, Context.NONE);
     }
 }

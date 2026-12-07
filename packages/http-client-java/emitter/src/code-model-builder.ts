@@ -17,6 +17,7 @@ import type {
   SdkHttpOperation,
   SdkHttpResponse,
   SdkLroPagingServiceMethod,
+  SdkLroServiceMetadata,
   SdkLroServiceMethod,
   SdkMethodResponse,
   SdkModelPropertyType,
@@ -65,7 +66,7 @@ import {
 } from "@typespec/compiler";
 import { $ } from "@typespec/compiler/typekit";
 import type { Authentication, HttpStatusCodeRange, HttpStatusCodesEntry } from "@typespec/http";
-import { Visibility, getAuthentication } from "@typespec/http";
+import { Visibility, getAuthentication, getHeaderFieldName } from "@typespec/http";
 import type {} from "@typespec/http-client/typekit";
 import { getSegment } from "@typespec/rest";
 import { getAddedOnVersions } from "@typespec/versioning";
@@ -83,7 +84,10 @@ import {
 } from "./common/client.js";
 import type { CodeModel } from "./common/code-model.js";
 import { addGlobalParameter, createCodeModel } from "./common/code-model.js";
-import type { LongRunningMetadata } from "./common/long-running-metadata.js";
+import type {
+  LongRunningMetadata,
+  LongRunningOperationIdMetadata,
+} from "./common/long-running-metadata.js";
 import { createLongRunningMetadata } from "./common/long-running-metadata.js";
 import type { Operation as CodeModelOperation, Request, SseMetadata } from "./common/operation.js";
 import {
@@ -299,6 +303,7 @@ export class CodeModelBuilder {
   private namespace: string;
   private baseJavaNamespace!: string;
   private sdkContext!: SdkContext;
+  private includeOperationExamples = false;
   private options: Partial<EmitterOptionsDev>;
   private codeModel: CodeModel;
   private emitterContext: EmitContext<EmitterOptions>;
@@ -395,6 +400,12 @@ export class CodeModelBuilder {
     sdkContextOptions.additionalDecorators = ["Azure\\.ClientGenerator\\.Core\\.@override"];
     this.sdkContext = await createSdkContext(this.emitterContext, LIB_NAME, sdkContextOptions);
     this.program.reportDiagnostics(this.sdkContext.diagnostics);
+    // Samples and tests consume examples only in the Azure data-plane and management generators.
+    // Missing options default to enabled in the Java launcher.
+    this.includeOperationExamples =
+      (this.sdkContext.arm || this.isAzureV1()) &&
+      (optionBoolean(this.options["generate-samples"]) !== false ||
+        optionBoolean(this.options["generate-tests"]) !== false);
 
     // metadata
     if (this.sdkContext.sdkPackage.metadata.apiVersions) {
@@ -1096,7 +1107,9 @@ export class CodeModelBuilder {
     const httpOperation = sdkMethod.operation;
     const operationId = groupName ? `${groupName}_${operationName}` : `${operationName}`;
 
-    const operationExamples = this.getOperationExample(sdkMethod);
+    const operationExamples = this.includeOperationExamples
+      ? this.getOperationExample(sdkMethod)
+      : undefined;
     const codeModelOperation = createOperation(operationName, sdkMethod.doc ?? "", {
       operationId: operationId,
       summary: sdkMethod.summary,
@@ -1786,17 +1799,117 @@ export class CodeModelBuilder {
         }
       }
 
+      // operation ID, only for poll result model (not the PollOperationDetails, which already has it)
+      let operationId: LongRunningOperationIdMetadata | undefined = undefined;
+      if (pollingSchema && pollingSchema !== this._pollResultSchema) {
+        operationId = this.processLroOperationIdMetadata(lroMetadata);
+        if (operationId) {
+          pollingSchema.extensions = pollingSchema.extensions ?? {};
+          const previous = pollingSchema.extensions["x-ms-lro-operation-id"] as
+            LongRunningOperationIdMetadata | undefined;
+          if (
+            previous?.propertySerializedName &&
+            operationId.propertySerializedName &&
+            previous.propertySerializedName !== operationId.propertySerializedName
+          ) {
+            reportDiagnostic(this.program, {
+              code: "generator-error",
+              format: {
+                errorMessage:
+                  "Long-running operations using the same status model select different operation ID properties.",
+              },
+              target: lroMetadata.operation.__raw?.operation ?? NoTarget,
+            });
+          }
+          pollingSchema.extensions["x-ms-lro-operation-id"] = {
+            ...operationId,
+            ...previous,
+          };
+        }
+      }
+
       op.lroMetadata = createLongRunningMetadata(
         true,
         pollingSchema,
         finalSchema,
         pollingStrategy,
         finalResultPropertySerializedName,
+        operationId,
+        this.getLroPollingHeaderName(lroMetadata),
       );
       return op.lroMetadata;
     }
 
     return createLongRunningMetadata(false);
+  }
+
+  private getLroPollingHeaderName(lroMetadata: SdkLroServiceMetadata): string | undefined {
+    const step = lroMetadata.statusMonitorStep;
+    const link = step?.kind === "nextOperationReference" ? step.target.link : step?.target;
+    if (link?.location === "ResponseHeader" && link.property.__raw) {
+      const headerName = getHeaderFieldName(this.program, link.property.__raw).toLowerCase();
+      return headerName === "operation-location" ? undefined : headerName;
+    }
+    return undefined;
+  }
+
+  private processLroOperationIdMetadata(
+    lroMetadata: SdkLroServiceMetadata,
+  ): LongRunningOperationIdMetadata | undefined {
+    if (!lroMetadata.operationId || lroMetadata.operationId.length === 0) {
+      return undefined;
+    }
+    const operationId: LongRunningOperationIdMetadata = {};
+    for (const selection of lroMetadata.operationId) {
+      if (selection.kind === "path") {
+        const statusMonitorStep = lroMetadata.statusMonitorStep;
+        const selectedLink =
+          statusMonitorStep?.kind === "nextOperationReference"
+            ? statusMonitorStep.target.link
+            : statusMonitorStep?.target;
+        const statusMonitorOperation =
+          selectedLink === selection.source
+            ? statusMonitorStep?.kind === "nextOperationReference"
+              ? statusMonitorStep.target.operation
+              : statusMonitorStep?.operation
+            : undefined;
+        const source = selection.source;
+        const header = source.property.__raw;
+        if (
+          statusMonitorOperation &&
+          source.location === "ResponseHeader" &&
+          header &&
+          statusMonitorOperation.path.includes(`{${selection.pathParameter.serializedName}}`)
+        ) {
+          operationId.pathTemplate = statusMonitorOperation.path;
+          operationId.pathParameterSerializedName = selection.pathParameter.serializedName;
+          operationId.pollingHeaderName = getHeaderFieldName(this.program, header).toLowerCase();
+        } else {
+          reportDiagnostic(this.program, {
+            code: "generator-warning",
+            format: {
+              warningMessage:
+                "Cannot expose the long-running operation ID from the selected polling URL: its header or status-monitor path could not be resolved.",
+            },
+            target: selection.pathParameter.__raw ?? NoTarget,
+          });
+        }
+      } else if (selection.kind === "property" && selection.propertySegments.length === 1) {
+        // nested property is not supported, TCGC currently only provides a single segment
+        operationId.propertySerializedName = getPropertySerializedName(
+          selection.propertySegments[0],
+        );
+      } else if (selection.kind === "property") {
+        reportDiagnostic(this.program, {
+          code: "generator-warning",
+          format: {
+            warningMessage: "Nested long-running operation ID properties are not supported.",
+          },
+          target: selection.property.__raw ?? NoTarget,
+        });
+      }
+    }
+    return operationId.pathTemplate || operationId.propertySerializedName ? operationId : undefined;
   }
 
   private processRouteForLongRunning(op: CodeModelOperation, lroMetadata: LongRunningMetadata) {
@@ -2468,6 +2581,12 @@ export class CodeModelBuilder {
     op.requests![0].protocol.http!.mediaTypes = sdkBody.contentTypes;
 
     const sdkType: SdkType = sdkBody.type;
+    this.validateXmlDictionaryBody(
+      sdkType,
+      sdkBody.contentTypes,
+      sdkBody.__raw ?? sdkMethod.__raw ?? this.program.getGlobalNamespaceType(),
+      sdkBody.name,
+    );
 
     let requestBodyIsFile: boolean = false;
     if (
@@ -2811,12 +2930,13 @@ export class CodeModelBuilder {
       // check for File
       responseBodyIsFile = true;
     } else if (bodyType && bodyType.kind === "bytes") {
-      // check for bytes + unknown content-type
+      // TCGC encode "bytes" means raw binary, unlike JSON bytes encoded as "base64"/"base64url".
+      // Preserve raw bytes even when another offered content type is recognized (e.g. Arrow | XML).
       const unknownResponseBody =
         sdkResponse.contentTypes &&
         sdkResponse.contentTypes.length > 0 &&
         !isKnownContentType(sdkResponse.contentTypes);
-      responseBodyIsFile = Boolean(unknownResponseBody);
+      responseBodyIsFile = bodyType.encode === "bytes" || Boolean(unknownResponseBody);
     }
 
     let response: Response;
@@ -2865,7 +2985,16 @@ export class CodeModelBuilder {
         });
         schema = this.stringSchema;
       } else {
-        schema = this.processSchema(bodyType, op.language.default.name + "Response");
+        this.validateXmlDictionaryBody(
+          bodyType,
+          sdkResponse.contentTypes,
+          bodyType.__raw ?? this.program.getGlobalNamespaceType(),
+          op.language.default.name + "Response",
+        );
+        schema = this.processSchema(
+          getNonNullSdkType(bodyType),
+          op.language.default.name + "Response",
+        );
       }
       response = createSchemaResponse(schema, {
         protocol: {
@@ -3156,12 +3285,13 @@ export class CodeModelBuilder {
   }
 
   private processBooleanSchema(type: SdkBuiltInType, name: string): BooleanSchema {
-    return addSchema(
-      this.codeModel.schemas,
-      createBooleanSchema(name, type.doc ?? "", {
-        summary: type.summary,
-      }),
-    );
+    const schema = createBooleanSchema(name, type.doc ?? "", {
+      summary: type.summary,
+    });
+    if (type.encode === "string") {
+      schema.encode = type.encode;
+    }
+    return addSchema(this.codeModel.schemas, schema);
   }
 
   private processArraySchema(type: SdkArrayType, name: string): ArraySchema {
@@ -3485,6 +3615,13 @@ export class CodeModelBuilder {
 
     // xml
     if (type.serializationOptions.xml) {
+      if (type.additionalProperties) {
+        reportDiagnostic(this.program, {
+          code: "xml-additional-properties-not-supported",
+          format: { modelName: type.name ?? name },
+          target: rawModelType ?? NoTarget,
+        });
+      }
       objectSchema.serialization = objectSchema.serialization ?? {};
       objectSchema.serialization.xml = getXmlSerializationFormat(type);
     }
@@ -3550,6 +3687,13 @@ export class CodeModelBuilder {
 
     // xml
     if (modelProperty.serializationOptions.xml) {
+      if (this.hasUnsupportedXmlDictionary(nonNullType)) {
+        reportDiagnostic(this.program, {
+          code: "xml-additional-properties-not-supported",
+          format: { modelName: modelProperty.__raw?.model?.name ?? modelProperty.name },
+          target: modelProperty.__raw ?? NoTarget,
+        });
+      }
       // property.serializedName is set via getPropertySerializedName
 
       // "serialization" is set to the property in TypeSpec emitter, not in the schema
@@ -3560,6 +3704,43 @@ export class CodeModelBuilder {
     }
 
     return codeModelProperty;
+  }
+
+  private hasUnsupportedXmlDictionary(type: SdkType): boolean {
+    const nonNullType = getNonNullSdkType(type);
+    if (nonNullType.kind === "dict") {
+      const valueType = getNonNullSdkType(nonNullType.valueType);
+      return ["unknown", "dict", "array"].includes(valueType.kind);
+    }
+    if (nonNullType.kind === "array") {
+      const valueType = getNonNullSdkType(nonNullType.valueType);
+      return valueType.kind === "dict" || this.hasUnsupportedXmlDictionary(valueType);
+    }
+    return false;
+  }
+
+  private validateXmlDictionaryBody(
+    type: SdkType,
+    contentTypes: string[] | undefined,
+    target: DiagnosticTarget,
+    name: string,
+  ): void {
+    const isXml = contentTypes?.some((contentType) => {
+      const mediaType = contentType.split(";")[0].trim().toLowerCase();
+      return (
+        mediaType === "application/xml" || mediaType === "text/xml" || mediaType.endsWith("+xml")
+      );
+    });
+    if (
+      isXml &&
+      (getNonNullSdkType(type).kind === "dict" || this.hasUnsupportedXmlDictionary(type))
+    ) {
+      reportDiagnostic(this.program, {
+        code: "xml-additional-properties-not-supported",
+        format: { modelName: name },
+        target,
+      });
+    }
   }
 
   private processUnionSchema(type: SdkUnionType, name: string): Schema {

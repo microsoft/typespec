@@ -73,6 +73,8 @@ public final class BarsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String BV2 = "bv2";
+
     /**
      * The test operation.
      * 
@@ -85,9 +87,7 @@ public final class BarsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> testWithResponseAsync(RequestOptions requestOptions) {
-        final String apiVersion = "bv2";
-        return FluxUtil
-            .withContext(context -> service.test(this.client.getEndpoint(), apiVersion, requestOptions, context));
+        return FluxUtil.withContext(context -> service.test(this.client.getEndpoint(), BV2, requestOptions, context));
     }
 
     /**
@@ -102,7 +102,6 @@ public final class BarsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> testWithResponse(RequestOptions requestOptions) {
-        final String apiVersion = "bv2";
-        return service.testSync(this.client.getEndpoint(), apiVersion, requestOptions, Context.NONE);
+        return service.testSync(this.client.getEndpoint(), BV2, requestOptions, Context.NONE);
     }
 }

@@ -365,6 +365,8 @@ export function createStringSchema(
 export interface BooleanSchema extends BaseSchema {
   /** the schema type  */
   type: SchemaType.Boolean;
+  /** The encoded type on the wire. */
+  encode?: string;
 }
 export function createBooleanSchema(
   name: string,

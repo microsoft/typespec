@@ -73,6 +73,8 @@ public final class FoosImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String AV2 = "av2";
+
     /**
      * The test operation.
      * 
@@ -85,9 +87,7 @@ public final class FoosImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> testWithResponseAsync(RequestOptions requestOptions) {
-        final String apiVersion = "av2";
-        return FluxUtil
-            .withContext(context -> service.test(this.client.getEndpoint(), apiVersion, requestOptions, context));
+        return FluxUtil.withContext(context -> service.test(this.client.getEndpoint(), AV2, requestOptions, context));
     }
 
     /**
@@ -102,7 +102,6 @@ public final class FoosImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> testWithResponse(RequestOptions requestOptions) {
-        final String apiVersion = "av2";
-        return service.testSync(this.client.getEndpoint(), apiVersion, requestOptions, Context.NONE);
+        return service.testSync(this.client.getEndpoint(), AV2, requestOptions, Context.NONE);
     }
 }

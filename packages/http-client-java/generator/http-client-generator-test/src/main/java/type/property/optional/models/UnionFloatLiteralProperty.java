@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -73,21 +72,14 @@ public final class UnionFloatLiteralProperty implements JsonSerializable<UnionFl
      */
     @Generated
     public static UnionFloatLiteralProperty fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            UnionFloatLiteralProperty deserializedUnionFloatLiteralProperty = new UnionFloatLiteralProperty();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return type.property.optional.implementation.ClientUtils.readObject(jsonReader, UnionFloatLiteralProperty::new,
+            (deserializedUnionFloatLiteralProperty, fieldName, reader) -> {
                 if ("property".equals(fieldName)) {
                     deserializedUnionFloatLiteralProperty.property
                         = UnionFloatLiteralPropertyProperty.fromDouble(reader.getDouble());
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedUnionFloatLiteralProperty;
-        });
+            });
     }
 }

@@ -125,6 +125,8 @@ public final class FormDataFilesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * The uploadFileSpecificContentType operation.
      * 
@@ -139,9 +141,8 @@ public final class FormDataFilesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadFileSpecificContentTypeWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
         return FluxUtil.withContext(context -> service.uploadFileSpecificContentType(this.client.getEndpoint(),
-            contentType, body, requestOptions, context));
+            MULTIPART_FORM_DATA, body, requestOptions, context));
     }
 
     /**
@@ -158,9 +159,8 @@ public final class FormDataFilesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadFileSpecificContentTypeWithResponseInternal(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.uploadFileSpecificContentTypeSync(this.client.getEndpoint(), contentType, body, requestOptions,
-            Context.NONE);
+        return service.uploadFileSpecificContentTypeSync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -177,9 +177,8 @@ public final class FormDataFilesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadFileRequiredFilenameWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
         return FluxUtil.withContext(context -> service.uploadFileRequiredFilename(this.client.getEndpoint(),
-            contentType, body, requestOptions, context));
+            MULTIPART_FORM_DATA, body, requestOptions, context));
     }
 
     /**
@@ -196,9 +195,8 @@ public final class FormDataFilesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadFileRequiredFilenameWithResponseInternal(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.uploadFileRequiredFilenameSync(this.client.getEndpoint(), contentType, body, requestOptions,
-            Context.NONE);
+        return service.uploadFileRequiredFilenameSync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -215,9 +213,8 @@ public final class FormDataFilesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadFileArrayWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(
-            context -> service.uploadFileArray(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.uploadFileArray(this.client.getEndpoint(), MULTIPART_FORM_DATA,
+            body, requestOptions, context));
     }
 
     /**
@@ -233,7 +230,7 @@ public final class FormDataFilesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadFileArrayWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.uploadFileArraySync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.uploadFileArraySync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, requestOptions,
+            Context.NONE);
     }
 }

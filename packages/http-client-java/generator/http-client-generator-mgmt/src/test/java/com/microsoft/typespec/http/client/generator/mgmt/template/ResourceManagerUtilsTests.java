@@ -6,6 +6,14 @@ package com.microsoft.typespec.http.client.generator.mgmt.template;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.azure.core.http.HttpHeaders;
+import com.azure.core.http.HttpMethod;
+import com.azure.core.http.HttpRequest;
+import com.azure.core.http.rest.PagedFlux;
+import com.azure.core.http.rest.PagedIterable;
+import com.azure.core.http.rest.PagedResponse;
+import com.azure.core.http.rest.PagedResponseBase;
+import com.azure.core.util.logging.ClientLogger;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClassType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientEnumValue;
@@ -23,8 +31,10 @@ import com.microsoft.typespec.http.client.generator.mgmt.model.clientmodel.fluen
 import com.microsoft.typespec.http.client.generator.mgmt.model.clientmodel.fluentmodel.ResourceLocalVariables;
 import com.microsoft.typespec.http.client.generator.mgmt.model.clientmodel.fluentmodel.method.FluentConstructorByInner;
 import com.microsoft.typespec.http.client.generator.mgmt.model.clientmodel.fluentmodel.method.FluentMethodType;
+import com.microsoft.typespec.http.client.generator.mgmt.model.javamodel.FluentJavaPackage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -32,17 +42,30 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import reactor.core.publisher.Mono;
 
+@Isolated("Fluent generation uses shared settings")
 public class ResourceManagerUtilsTests {
     private static final String TEMPLATE = "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}"
         + "/providers/Microsoft.Test/services/{serviceResourceName}";
@@ -53,12 +76,14 @@ public class ResourceManagerUtilsTests {
     static Path compilationDirectory;
     private static URLClassLoader classLoader;
     private static Method parse;
+    private static Method mapPage;
 
     @BeforeAll
     public static void compileGeneratedHelper() throws Exception {
         new TestUtils.MockFluentGen();
         JavaFile file = new JavaFile("ResourceManagerUtils.java");
-        ResourceManagerUtilsTemplate.getInstance().write(file);
+        ResourceManagerUtilsTemplate.getInstance()
+            .write(EnumSet.allOf(ResourceManagerUtilsTemplate.UtilityMethod.class), file);
         Path source = compilationDirectory.resolve("ResourceManagerUtils.java");
         Files.writeString(source, file.getContents().toString());
         compile(source);
@@ -67,6 +92,9 @@ public class ResourceManagerUtilsTests {
         parse = classLoader.loadClass("ResourceManagerUtils")
             .getDeclaredMethod("getValueFromIdByParameterName", String.class, String.class, String.class);
         parse.setAccessible(true);
+        mapPage = classLoader.loadClass("ResourceManagerUtils")
+            .getDeclaredMethod("mapPage", PagedIterable.class, Function.class);
+        mapPage.setAccessible(true);
     }
 
     private static void compile(Path... sources) {
@@ -92,6 +120,175 @@ public class ResourceManagerUtilsTests {
 
     private static String value(String id, String template, String parameter) throws Exception {
         return (String) parse.invoke(null, id, template, parameter);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T, S> PagedIterable<S> mapPage(PagedIterable<T> source, Function<T, S> mapper) throws Exception {
+        return (PagedIterable<S>) mapPage.invoke(null, source, mapper);
+    }
+
+    private static PagedIterable<Integer> pagedSource(boolean async, List<String> requests) {
+        BiFunction<String, Integer, PagedResponse<Integer>> fetch = (token, size) -> {
+            requests.add(token + ":" + size);
+            return new PagedResponseBase<Void, Integer>(
+                new HttpRequest(HttpMethod.GET, "https://example.com/resources"), 206,
+                new HttpHeaders().set("x-ms-request-id", "request-id"), token == null ? List.of(1, 2) : List.of(3, 4),
+                token == null ? "next" : null, null);
+        };
+        return async
+            ? new PagedIterable<>(new PagedFlux<>(size -> Mono.fromSupplier(() -> fetch.apply(null, size)),
+                (token, size) -> Mono.fromSupplier(() -> fetch.apply(token, size))))
+            : new PagedIterable<>(size -> fetch.apply(null, size), fetch);
+    }
+
+    private static Stream<Arguments> pageMappingCases() {
+        return Stream.of(false, true)
+            .flatMap(async -> Stream.of(false, true)
+                .flatMap(useStream -> Stream.of(false, true)
+                    .flatMap(resume -> Stream.of(false, true)
+                        .map(withPageSize -> Arguments.of(async, useStream, resume, withPageSize)))));
+    }
+
+    @ParameterizedTest
+    @MethodSource("pageMappingCases")
+    public void chainedPageMappingPreservesPagingOptionsAndMetadata(boolean async, boolean useStream, boolean resume,
+        boolean withPageSize) throws Exception {
+        List<String> requests = new ArrayList<>();
+        PagedIterable<String> mapped
+            = mapPage(pagedSource(async, requests), value -> value + 10).mapPage(value -> "item-" + value)
+                .mapPage(String::toUpperCase);
+        Assertions.assertTrue(requests.isEmpty());
+
+        List<PagedResponse<String>> pages;
+        if (useStream) {
+            Stream<PagedResponse<String>> stream = resume
+                ? (withPageSize ? mapped.streamByPage("next", 2) : mapped.streamByPage("next"))
+                : (withPageSize ? mapped.streamByPage(2) : mapped.streamByPage());
+            try (stream) {
+                pages = stream.collect(Collectors.toList());
+            }
+        } else {
+            Iterable<PagedResponse<String>> iterable = resume
+                ? (withPageSize ? mapped.iterableByPage("next", 2) : mapped.iterableByPage("next"))
+                : (withPageSize ? mapped.iterableByPage(2) : mapped.iterableByPage());
+            pages = StreamSupport.stream(iterable.spliterator(), false).collect(Collectors.toList());
+        }
+
+        String size = withPageSize ? "2" : "null";
+        Assertions.assertEquals(resume ? List.of("next:" + size) : List.of("null:" + size, "next:" + size), requests);
+        Assertions.assertEquals(resume ? 1 : 2, pages.size());
+        Assertions.assertEquals(resume ? List.of("ITEM-13", "ITEM-14") : List.of("ITEM-11", "ITEM-12"),
+            pages.get(0).getValue());
+        Assertions.assertEquals(List.of("ITEM-13", "ITEM-14"), pages.get(pages.size() - 1).getValue());
+        Assertions.assertEquals(resume ? null : "next", pages.get(0).getContinuationToken());
+        Assertions.assertNull(pages.get(pages.size() - 1).getContinuationToken());
+        pages.forEach(page -> {
+            Assertions.assertEquals("https://example.com/resources", page.getRequest().getUrl().toString());
+            Assertions.assertEquals(206, page.getStatusCode());
+            Assertions.assertEquals("request-id", page.getHeaders().getValue("x-ms-request-id"));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    public void chainedPageMappingIsLazyForItems(boolean async) throws Exception {
+        AtomicInteger mappedItems = new AtomicInteger();
+        AtomicInteger chainedItems = new AtomicInteger();
+        PagedIterable<String> mapped = mapPage(pagedSource(async, new ArrayList<>()), value -> {
+            mappedItems.incrementAndGet();
+            return value;
+        }).mapPage(value -> {
+            chainedItems.incrementAndGet();
+            if (value == 2) {
+                throw new IllegalArgumentException("Unconsumed resource");
+            }
+            return value.toString();
+        });
+        Assertions.assertEquals(0, mappedItems.get());
+        Assertions.assertEquals(0, chainedItems.get());
+        try (Stream<String> stream = mapped.stream()) {
+            Assertions.assertEquals("1", stream.findFirst().orElseThrow());
+        }
+        Assertions.assertEquals(1, mappedItems.get());
+        Assertions.assertEquals(1, chainedItems.get());
+
+        mappedItems.set(0);
+        chainedItems.set(0);
+        Iterator<String> iterator = mapped.iterator();
+        Assertions.assertTrue(iterator.hasNext());
+        Assertions.assertEquals(0, mappedItems.get());
+        Assertions.assertEquals(0, chainedItems.get());
+        Assertions.assertEquals("1", iterator.next());
+        Assertions.assertEquals(1, mappedItems.get());
+        Assertions.assertEquals(1, chainedItems.get());
+        Assertions.assertThrows(IllegalArgumentException.class, iterator::next);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "",
+            "getValueFromIdByParameterName",
+            "getRequiredValueFromIdByParameterName",
+            "mapPage",
+            "readEncodedBoolean",
+            "readEncodedInteger" })
+    public void emitsOnlyReferencedUtilities(String method, @TempDir Path directory) throws Exception {
+        FluentJavaPackage javaPackage = new FluentJavaPackage(new TestUtils.MockFluentGen());
+        JavaFile caller = new JavaFile("Caller.java");
+        caller.line(method.isEmpty()
+            ? "class Caller {}"
+            : "class Caller { void call() { ResourceManagerUtils." + method + "(); } }");
+        javaPackage.getJavaFiles().add(caller);
+        javaPackage.addResourceManagerUtils();
+        var helper = javaPackage.getJavaFiles()
+            .stream()
+            .filter(file -> file.getFilePath().endsWith("ResourceManagerUtils.java"))
+            .findFirst();
+        if (method.isEmpty()) {
+            Assertions.assertTrue(helper.isEmpty());
+            return;
+        }
+        String source = helper.orElseThrow().getContents().toString();
+        boolean required = method.equals("getRequiredValueFromIdByParameterName");
+        boolean encodedReader = method.startsWith("readEncoded");
+        Assertions.assertEquals(required || method.equals("getValueFromIdByParameterName"),
+            source.contains("String getValueFromIdByParameterName("));
+        Assertions.assertEquals(encodedReader, source.contains("public final class ResourceManagerUtils"));
+        Assertions.assertEquals(method.equals("readEncodedBoolean"), source.contains("boolean readEncodedBoolean("));
+        Assertions.assertEquals(method.equals("readEncodedInteger"), source.contains("String readEncodedInteger("));
+        Assertions.assertEquals(required, source.contains("String getRequiredValueFromIdByParameterName("));
+        Assertions.assertEquals(method.equals("mapPage"), source.contains("PagedIterable<S> mapPage("));
+        Assertions.assertEquals(method.equals("mapPage"), source.contains("class PagedIterableImpl"));
+        Assertions.assertEquals(required, source.contains("import com.azure.core.util.logging.ClientLogger;"));
+        Path file = directory.resolve("ResourceManagerUtils.java");
+        Files.writeString(file, source);
+        ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
+        int result = ToolProvider.getSystemJavaCompiler()
+            .run(null, diagnostics, diagnostics, "-classpath",
+                System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), "-d",
+                directory.toString(), file.toString());
+        Assertions.assertEquals(0, result, diagnostics.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void requiredParameterPreservesValuesAndValidationErrors() throws Exception {
+        Method required = classLoader.loadClass("ResourceManagerUtils")
+            .getDeclaredMethod("getRequiredValueFromIdByParameterName", String.class, String.class, String.class,
+                String.class, ClientLogger.class);
+        required.setAccessible(true);
+        ClientLogger logger = new ClientLogger(ResourceManagerUtilsTests.class);
+        Assertions.assertEquals("farm", required.invoke(null, ID, TEMPLATE, "serviceResourceName", "services", logger));
+        for (String id : new String[] { null, ID.replace("Microsoft.Test", "Other"), ID + "/extra" }) {
+            InvocationTargetException error = Assertions.assertThrows(InvocationTargetException.class,
+                () -> required.invoke(null, id, TEMPLATE, "resourceGroupName", "resourceGroups", logger));
+            Assertions.assertInstanceOf(IllegalArgumentException.class, error.getCause());
+            Assertions.assertEquals("The resource ID '" + id + "' is not valid. Missing path segment 'resourceGroups'.",
+                error.getCause().getMessage());
+        }
+        String tenantTemplate = "/{scope}/providers/Microsoft.Authorization/roleAssignments/{name}";
+        Assertions.assertEquals("", required.invoke(null, "/providers/Microsoft.Authorization/roleAssignments/item",
+            tenantTemplate, "scope", "scope", logger));
     }
 
     @Test
