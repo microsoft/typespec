@@ -14,7 +14,8 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
 
         /// <summary>
         /// Converts uppercase words to PascalCase while keeping the existing word boundaries of the name.
-        /// Separators, digits, and the transition from an uppercase run to lowercase text delimit words.
+        /// Separators, digits, and the transition from an uppercase run to lowercase text delimit words,
+        /// and a lone trailing 's' after an uppercase word is treated as a plural suffix.
         /// Only words in the preserved list remain fully uppercase; lowercase and mixed-case words are unchanged.
         /// </summary>
         public static string ToPascalCaseIdentifierName(this string name)
@@ -35,6 +36,14 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                     position++;
                 }
 
+                if (IsPluralSuffix(name, start, position))
+                {
+                    // A lone trailing 's' pluralizes the uppercase word (e.g. APIs -> Apis, IPs -> IPs).
+                    AppendUppercaseRun(result, name, start, position);
+                    result.Append(name[position++]);
+                    continue;
+                }
+
                 if (position < name.Length && char.IsLower(name[position]) && position - start > 1 && char.IsUpper(name[position - 1]))
                 {
                     // The last uppercase character starts the following Pascal-cased word (e.g. ETag, IOStream).
@@ -52,6 +61,11 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
 
             return result.ToString().ToIdentifierName();
         }
+
+        private static bool IsPluralSuffix(string name, int start, int end) =>
+            end - start > 1 && char.IsUpper(name[end - 1]) &&
+            end < name.Length && name[end] == 's' &&
+            (end + 1 == name.Length || !char.IsLower(name[end + 1]));
 
         // Digits split an uppercase run into words (e.g. UTF16LE -> UTF, 16, LE).
         private static void AppendUppercaseRun(StringBuilder result, string name, int start, int end)

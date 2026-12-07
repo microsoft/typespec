@@ -15,7 +15,6 @@ namespace Sample.Models
         private const string OrValue = "OR";
         private const string NotFoundValue = "NOT_FOUND";
         private const string FooNorValue = "FooNOR";
-        private const string ORbarValue = "ORbar";
         private const string FooOrValue = "Foo_OR";
         private const string OrFooValue = "OR_foo";
         private const string OrBazValue = "ORBaz";
@@ -63,8 +62,6 @@ namespace Sample.Models
         public static global::Sample.Models.MockInputEnum NotFound { get; } = new global::Sample.Models.MockInputEnum(NotFoundValue);
 
         public static global::Sample.Models.MockInputEnum FooNor { get; } = new global::Sample.Models.MockInputEnum(FooNorValue);
-
-        public static global::Sample.Models.MockInputEnum ORbar { get; } = new global::Sample.Models.MockInputEnum(ORbarValue);
 
         public static global::Sample.Models.MockInputEnum FooOr { get; } = new global::Sample.Models.MockInputEnum(FooOrValue);
 

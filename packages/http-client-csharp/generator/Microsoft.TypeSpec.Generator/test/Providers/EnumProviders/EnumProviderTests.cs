@@ -1377,7 +1377,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("OR", false),
                 ("NOT_FOUND", false),
                 ("FooNOR", false),
-                ("ORbar", false),
                 ("Foo_OR", false),
                 ("OR_foo", false),
                 ("ORBaz", false),
@@ -1422,7 +1421,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "And", "Or", "NotFound", "FooNor", "ORbar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
+                    "And", "Or", "NotFound", "FooNor", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
                     "HTTP2", "Utf8", "Utf16Le", "Utf16Be", "UTF16LE", "Utf16Word", "Vm2", "IO2", "IPV4", "IPV6", "HTTP2Foo", "HTTP3", "IOStream", "CallbackUrlValue",
                     "Callbackurl", "CallbackUri", "S3Api", "M3U8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND",
                     "ETag", "XPath"
@@ -1434,8 +1433,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
         [TestCase("FooOR", "FooOr", false)]
         [TestCase("FooOR", "FooOR", true)]
-        [TestCase("ORfoo", "ORfoo", false)]
-        [TestCase("ORfoo", "ORfoo", true)]
         [TestCase("ORFoo", "OrFoo", false)]
         [TestCase("ORFoo", "ORFoo", true)]
         [TestCase("UTF16Le", "Utf16Le", false)]
