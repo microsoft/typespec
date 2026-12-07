@@ -356,6 +356,50 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ShortensXmlDocExceptionCref()
+        {
+            var compilation = CreateCompilation();
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var param = new ParameterProvider("value", $"The value.", typeof(string));
+                var stmt = new XmlDocExceptionStatement(typeof(ArgumentNullException), [param]);
+                stmt.Write(writer);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("<exception cref=\"ArgumentNullException\">"));
+            Assert.That(writer.ToString(false), Does.Not.Contain("global::System.ArgumentNullException"));
+        }
+
+        [Test]
+        public void ShortensPropertyShadowedTypeInDeclarationAndGenericMethodArgs()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class SystemData {} }");
+            var sysDataType = new CSharpType("SystemData", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, sysDataType, "SystemData", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                new DeclarationExpression(sysDataType, "systemData").Write(writer);
+                writer.WriteLine();
+                writer.WriteTypeArguments([sysDataType]);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("SystemData systemData"));
+            Assert.That(output, Does.Contain("<SystemData>"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.SystemData"));
+        }
+
+        [Test]
         public void ShortensNonAttributeTypeEvenWhenAttributeSuffixTypeExists()
         {
             var compilation = CreateCompilation(

@@ -101,6 +101,20 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        internal void AppendSimpleTypeCref(CSharpType type)
+        {
+            var previousCref = _writingSimpleTypeCref;
+            _writingSimpleTypeCref = true;
+            try
+            {
+                AppendType(type, false, false);
+            }
+            finally
+            {
+                _writingSimpleTypeCref = previousCref;
+            }
+        }
+
         internal void AppendTypeOnly(CSharpType type)
         {
             var previous = _writingTypeOnlyPosition;
@@ -635,16 +649,7 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             AppendRaw($"<see cref=\"");
-            var previousCref = _writingSimpleTypeCref;
-            _writingSimpleTypeCref = true;
-            try
-            {
-                AppendType(type, false, false);
-            }
-            finally
-            {
-                _writingSimpleTypeCref = previousCref;
-            }
+            AppendSimpleTypeCref(type);
             AppendRaw($"\"/>");
 
             if (isNullable)
@@ -1149,11 +1154,11 @@ namespace Microsoft.TypeSpec.Generator
             var iterator = typeArguments.GetEnumerator();
             if (iterator.MoveNext())
             {
-                Append($"{iterator.Current}");
+                AppendTypeOnly(iterator.Current);
                 while (iterator.MoveNext())
                 {
                     AppendRaw(", ");
-                    Append($"{iterator.Current}");
+                    AppendTypeOnly(iterator.Current);
                 }
             }
             AppendRaw(">");
