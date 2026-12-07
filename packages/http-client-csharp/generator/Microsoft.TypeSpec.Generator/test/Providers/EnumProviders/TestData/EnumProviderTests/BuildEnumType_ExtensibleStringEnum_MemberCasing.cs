@@ -15,7 +15,7 @@ namespace Sample.Models
         private const string OrValue = "OR";
         private const string NotFoundValue = "NOT_FOUND";
         private const string FooNorValue = "FooNOR";
-        private const string OrBarValue = "ORbar";
+        private const string ORbarValue = "ORbar";
         private const string FooOrValue = "Foo_OR";
         private const string OrFooValue = "OR_foo";
         private const string OrBazValue = "ORBaz";
@@ -46,6 +46,8 @@ namespace Sample.Models
         private const string HTTPProtocolValue = "HTTP_PROTOCOL";
         private const string IPVAddressValue = "IPV_ADDRESS";
         private const string ANDValue = "AND";
+        private const string ETagValue = "ETag";
+        private const string XPathValue = "XPath";
 
         public MockInputEnum(string value)
         {
@@ -62,7 +64,7 @@ namespace Sample.Models
 
         public static global::Sample.Models.MockInputEnum FooNor { get; } = new global::Sample.Models.MockInputEnum(FooNorValue);
 
-        public static global::Sample.Models.MockInputEnum OrBar { get; } = new global::Sample.Models.MockInputEnum(OrBarValue);
+        public static global::Sample.Models.MockInputEnum ORbar { get; } = new global::Sample.Models.MockInputEnum(ORbarValue);
 
         public static global::Sample.Models.MockInputEnum FooOr { get; } = new global::Sample.Models.MockInputEnum(FooOrValue);
 
@@ -123,6 +125,10 @@ namespace Sample.Models
         public static global::Sample.Models.MockInputEnum IPVAddress { get; } = new global::Sample.Models.MockInputEnum(IPVAddressValue);
 
         public static global::Sample.Models.MockInputEnum AND { get; } = new global::Sample.Models.MockInputEnum(ANDValue);
+
+        public static global::Sample.Models.MockInputEnum ETag { get; } = new global::Sample.Models.MockInputEnum(ETagValue);
+
+        public static global::Sample.Models.MockInputEnum XPath { get; } = new global::Sample.Models.MockInputEnum(XPathValue);
 
         public static bool operator ==(global::Sample.Models.MockInputEnum left, global::Sample.Models.MockInputEnum right) => left.Equals(right);
 

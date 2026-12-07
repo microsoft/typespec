@@ -11,7 +11,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
         [TestCase("AND", "And")]
         [TestCase("NOT_FOUND", "NotFound")]
         [TestCase("Foo_OR", "FooOr")]
-        [TestCase("ORfoo", "OrFoo")]
+        [TestCase("ORfoo", "ORfoo")]
         [TestCase("FooOR", "FooOr")]
         [TestCase("ORFoo", "OrFoo")]
         [TestCase("FooORBar", "FooOrBar")]
@@ -51,6 +51,11 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
         [TestCase("ÉTÉ_FIN", "ÉtéFin")]
         [TestCase("A\u0301ND", "A\u0301Nd")]
         [TestCase("", "")]
+        [TestCase("ETag", "ETag")]
+        [TestCase("XPath", "XPath")]
+        [TestCase("IDs", "IDs")]
+        [TestCase("VMs", "VMs")]
+        [TestCase("IPv4_address", "IPv4Address")]
         public void TestToPascalCaseIdentifierName(string name, string expected)
         {
             Assert.AreEqual(expected, name.ToPascalCaseIdentifierName());

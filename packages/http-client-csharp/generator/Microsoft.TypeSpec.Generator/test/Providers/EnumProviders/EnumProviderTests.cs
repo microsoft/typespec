@@ -1408,6 +1408,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("HTTP_PROTOCOL", false),
                 ("IPV_ADDRESS", false),
                 ("AND", true),
+                ("ETag", false),
+                ("XPath", false),
             };
             var values = new List<InputEnumTypeValue>();
             var input = InputFactory.Enum("MockInputEnum", InputPrimitiveType.String, values, isExtensible: true);
@@ -1420,9 +1422,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "And", "Or", "NotFound", "FooNor", "OrBar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
+                    "And", "Or", "NotFound", "FooNor", "ORbar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
                     "HTTP2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "Utf16Word", "Vm2", "Io2", "IPV4", "IPV6", "HTTP2Foo", "HTTP3", "IOStream", "CallbackUrlValue",
-                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND"
+                    "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND",
+                    "ETag", "XPath"
                 },
                 provider.Properties.Select(p => p.Name).ToArray());
             var content = new TypeProviderWriter(provider).Write().Content;
@@ -1431,7 +1434,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
         [TestCase("FooOR", "FooOr", false)]
         [TestCase("FooOR", "FooOR", true)]
-        [TestCase("ORfoo", "OrFoo", false)]
+        [TestCase("ORfoo", "ORfoo", false)]
         [TestCase("ORfoo", "ORfoo", true)]
         [TestCase("ORFoo", "OrFoo", false)]
         [TestCase("ORFoo", "ORFoo", true)]
@@ -1666,14 +1669,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var input = InputFactory.StringEnum("mockInputEnum",
             [
                 ("Ip_AND", "and"), ("Ip_OR", "or"), ("Ip_NOT", "not"), ("Ip_NOR", "nor"), ("Db_AND", "db-and"),
-                ("FooOR", "foo-or"), ("ORfoo", "or-foo")
+                ("FooOR", "foo-or"), ("ORFoo", "or-foo")
             ], isExtensible: true);
             var provider = EnumProvider.Create(input);
             provider.EnsureBuilt();
 
             var expectedNames = hasCustomCode
-                ? new[] { "IPAND", "IPOR", "IPNOT", "IPNOR", hasLastContract ? "DB_AND" : "DBAnd", "FooOR", hasLastContract ? "ORfoo" : "OrFoo" }
-                : new[] { hasLastContract ? "IpAND" : "IPAnd", "IPOr", "IPNot", "IPNor", hasLastContract ? "DB_AND" : "DBAnd", "FooOr", hasLastContract ? "ORfoo" : "OrFoo" };
+                ? new[] { "IPAND", "IPOR", "IPNOT", "IPNOR", hasLastContract ? "DB_AND" : "DBAnd", "FooOR", hasLastContract ? "ORFoo" : "OrFoo" }
+                : new[] { hasLastContract ? "IpAND" : "IPAnd", "IPOr", "IPNot", "IPNor", hasLastContract ? "DB_AND" : "DBAnd", "FooOr", hasLastContract ? "ORFoo" : "OrFoo" };
             CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(v => v.Name));
             CollectionAssert.AreEqual(new[] { "and", "or", "not", "nor", "db-and", "foo-or", "or-foo" }, provider.EnumValues.Select(v => v.Value));
 

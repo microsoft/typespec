@@ -38,9 +38,9 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                 }
 
                 bool followedByLowercase = position < name.Length && char.IsLower(name[position]);
-                if (followedByLowercase && position - start > 2 && char.IsUpper(name[position - 1]))
+                if (followedByLowercase && position - start > 1 && char.IsUpper(name[position - 1]))
                 {
-                    // The last uppercase character starts the following Pascal-cased word.
+                    // The last uppercase character starts the following Pascal-cased word (e.g. ETag, IOStream).
                     position--;
                 }
 
@@ -55,10 +55,8 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                     result.Append(word);
                 }
 
-                bool isIpVersion = word == "IP" && position + 1 < name.Length && name[position] == 'v' &&
-                    (name[position + 1] == '4' || name[position + 1] == '6') &&
-                    (position + 2 == name.Length || char.IsUpper(name[position + 2]));
-                if (followedByLowercase && position < name.Length && char.IsLower(name[position]) && word.Length > 1 && !isIpVersion)
+                // Only reachable when the word ends with a digit (e.g. HTTP2foo), so the lowercase text starts a new word.
+                if (followedByLowercase && position < name.Length && char.IsLower(name[position]) && word.Length > 1)
                 {
                     result.Append(char.ToUpperInvariant(name[position++]));
                 }
