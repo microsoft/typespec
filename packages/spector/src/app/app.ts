@@ -18,6 +18,7 @@ import { internalRouter } from "../routes/index.js";
 import { loadScenarioMockApis } from "../scenarios-resolver.js";
 import { MockApiServer } from "../server/index.js";
 import { parseJsonLines } from "../utils/body-utils.js";
+import { escapeLiteralMidSegmentColons } from "../utils/route-utils.js";
 import type { ApiMockAppConfig } from "./config.js";
 import { processRequest } from "./request-processor.js";
 
@@ -78,7 +79,8 @@ export class MockApiApp {
       if (!endpoint.handler) {
         endpoint.handler = createHandler(endpoint, this.resolverConfig);
       }
-      this.router.route(endpoint.uri)[endpoint.method]((req: RequestExt, res: Response) => {
+      const routeUri = escapeLiteralMidSegmentColons(endpoint.uri, endpoint.request?.pathParams);
+      this.router.route(routeUri)[endpoint.method]((req: RequestExt, res: Response) => {
         processRequest(
           this.coverageTracker,
           name,
