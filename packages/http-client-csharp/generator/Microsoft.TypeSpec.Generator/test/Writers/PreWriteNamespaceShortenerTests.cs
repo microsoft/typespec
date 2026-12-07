@@ -177,5 +177,172 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
         }
+
+        [Test]
+        public void DisablesShorteningWhenGlobalUsingStaticExists()
+        {
+            var compilation = CreateCompilation(
+                "global using static System.Math;",
+                "namespace Alpha { public class UniqueWidget {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+        }
+
+        [Test]
+        public void DoesNotAffectHeaderlessCodeWriterWithoutNamespace()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            writer.Append($"{new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}");
+
+            Assert.That(writer.ToString(false), Is.EqualTo("global::Alpha.UniqueWidget"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenShadowedByGeneratedBaseTypeMember()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Foo {} }");
+            var baseProvider = new TestTypeProvider(
+                "BaseModel",
+                "Sample",
+                properties: [new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Foo", new AutoPropertyBody(false), new TestTypeProvider("BaseModel", "Sample"))]);
+            var derivedProvider = new TestTypeProvider("DerivedModel", "Sample", baseTypeProvider: baseProvider);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [baseProvider, derivedProvider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derivedProvider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Foo", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Bar;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Foo"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenNestedProviderNameMatchesTopLevelType()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Inner {} }");
+            var outerProvider = new TestTypeProvider("Outer", "Sample");
+            var nestedProvider = new TestTypeProvider("Inner", "Sample", declaringTypeProvider: outerProvider);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outerProvider, nestedProvider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(nestedProvider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Inner", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Inner"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenFriendAssemblyInternalTypeCollides()
+        {
+            var friendCompilation = CSharpCompilation.Create(
+                "FriendAssembly",
+                [CSharpSyntaxTree.ParseText("""
+                    [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("TestAssembly")]
+                    namespace Friend { internal class SharedInternal {} }
+                    """)],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            var mainCompilation = CSharpCompilation.Create(
+                "TestAssembly",
+                [CSharpSyntaxTree.ParseText("namespace Alpha { public class SharedInternal {} }")],
+                [
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    friendCompilation.ToMetadataReference()
+                ],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(mainCompilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("SharedInternal", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.SharedInternal"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenAttributeSuffixCollides()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class Marker : System.Attribute {} }",
+                "namespace Beta { public class MarkerAttribute : System.Attribute {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"[{new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenShadowedByObjectMember()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class ToString {} }");
+            var provider = new TestTypeProvider("SampleModel", "Sample");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("ToString", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.ToString"));
+        }
+
+        private sealed class TestTypeProvider : TypeProvider
+        {
+            private readonly string _name;
+            private readonly string _namespace;
+            private readonly PropertyProvider[] _properties;
+            private readonly TypeProvider? _baseTypeProvider;
+            private readonly TypeProvider? _declaringTypeProvider;
+
+            public TestTypeProvider(
+                string name,
+                string @namespace,
+                PropertyProvider[]? properties = null,
+                TypeProvider? baseTypeProvider = null,
+                TypeProvider? declaringTypeProvider = null)
+            {
+                _name = name;
+                _namespace = @namespace;
+                _properties = properties ?? Array.Empty<PropertyProvider>();
+                _baseTypeProvider = baseTypeProvider;
+                _declaringTypeProvider = declaringTypeProvider;
+            }
+
+            protected override string BuildRelativeFilePath() => $"{_name}.cs";
+            protected override string BuildName() => _name;
+            protected override string BuildNamespace() => _namespace;
+            protected internal override PropertyProvider[] BuildProperties() => _properties;
+            protected override CSharpType? BuildBaseType() => _baseTypeProvider?.Type;
+            internal override TypeProvider? BaseTypeProvider => _baseTypeProvider;
+            protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
+        }
     }
 }

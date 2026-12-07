@@ -2,7 +2,9 @@
 // Licensed under the MIT License.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -20,69 +22,80 @@ namespace Microsoft.TypeSpec.Generator
     /// </summary>
     internal sealed class PreWriteNamespaceShortener
     {
-        private const string AmbiguousSentinel = "";
+        private const string AmbiguousSentinel = "\0";
 
-        private static PreWriteNamespaceShortener? _current;
+        private static readonly AsyncLocal<PreWriteNamespaceShortener?> _current = new();
 
         private readonly Compilation _compilation;
         private readonly Dictionary<(string Name, int Arity), string> _uniqueTypeNamespace;
         private readonly HashSet<string> _namespaceSegments;
-        private readonly Dictionary<string, HashSet<string>> _hierarchyMembersCache = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
+        private readonly HashSet<string> _objectMemberNames;
+        private readonly ConcurrentDictionary<string, HashSet<string>> _hierarchyMembersCache = new(StringComparer.Ordinal);
 
-        internal static PreWriteNamespaceShortener? Current => _current;
+        internal static PreWriteNamespaceShortener? Current => _current.Value;
 
         private PreWriteNamespaceShortener(
             Compilation compilation,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
-            HashSet<string> namespaceSegments)
+            HashSet<string> namespaceSegments,
+            Dictionary<string, TypeProvider> generatedProvidersByMetadataName,
+            HashSet<string> objectMemberNames)
         {
             _compilation = compilation;
             _uniqueTypeNamespace = uniqueTypeNamespace;
             _namespaceSegments = namespaceSegments;
+            _generatedProvidersByMetadataName = generatedProvidersByMetadataName;
+            _objectMemberNames = objectMemberNames;
         }
 
         internal static IDisposable PrepareForGeneration(
             Compilation? compilation,
             IReadOnlyList<TypeProvider> providers)
         {
-            var previous = _current;
-            if (compilation is null || HasGlobalUsingAlias(compilation))
+            var previous = _current.Value;
+            if (compilation is null || HasGlobalUsingAliasOrStatic(compilation))
             {
-                _current = null;
-                return Disposable.Create(() => _current = previous);
+                _current.Value = null;
+                return Disposable.Create(() => _current.Value = previous);
             }
 
             var uniqueTypeNamespace = new Dictionary<(string Name, int Arity), string>();
             var namespaceSegments = new HashSet<string>(StringComparer.Ordinal);
+            var generatedProvidersByMetadataName = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
 
             CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, namespaceSegments);
-            CollectGeneratedProviders(providers, uniqueTypeNamespace, namespaceSegments);
+            CollectGeneratedProviders(providers, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
 
-            _current = new PreWriteNamespaceShortener(compilation, uniqueTypeNamespace, namespaceSegments);
-            return Disposable.Create(() => _current = previous);
+            var objectMemberNames = new HashSet<string>(StringComparer.Ordinal);
+            if (compilation.GetSpecialType(SpecialType.System_Object) is { } objectSymbol)
+            {
+                CollectSymbolHierarchyMembers(objectSymbol, objectMemberNames);
+            }
+
+            _current.Value = new PreWriteNamespaceShortener(
+                compilation,
+                uniqueTypeNamespace,
+                namespaceSegments,
+                generatedProvidersByMetadataName,
+                objectMemberNames);
+            return Disposable.Create(() => _current.Value = previous);
         }
 
         internal HashSet<string> CollectBlockedNames(TypeProvider provider)
         {
-            var blocked = new HashSet<string>(StringComparer.Ordinal);
+            var blocked = new HashSet<string>(_objectMemberNames, StringComparer.Ordinal);
             var visitedProviders = new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
+            var visitedMetadataNames = new HashSet<string>(StringComparer.Ordinal);
 
             var owner = provider.SerializationProviderOwner ?? provider;
-            CollectProviderMembers(provider, blocked, visitedProviders, isRoot: true);
-            CollectProviderMembers(owner, blocked, visitedProviders, isRoot: ReferenceEquals(owner, provider));
-
-            foreach (var serialization in owner.SerializationProviders)
-            {
-                CollectProviderMembers(serialization, blocked, visitedProviders, isRoot: false);
-            }
+            CollectProviderWithHierarchy(owner, blocked, visitedProviders, visitedMetadataNames);
+            CollectProviderWithHierarchy(provider, blocked, visitedProviders, visitedMetadataNames);
 
             for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
             {
-                CollectProviderMembers(declaring, blocked, visitedProviders, isRoot: false);
+                CollectProviderWithHierarchy(declaring, blocked, visitedProviders, visitedMetadataNames);
             }
-
-            // Collect members from custom partial classes and base types in the compilation.
-            CollectCompilationTypeHierarchyMembers(owner.Type, blocked);
 
             return blocked;
         }
@@ -93,7 +106,9 @@ namespace Microsoft.TypeSpec.Generator
             HashSet<string>? blockedNames,
             CodeWriter writer)
         {
-            if (type.DeclaringType is not null || string.IsNullOrEmpty(type.Namespace))
+            if (string.IsNullOrEmpty(currentNamespace) ||
+                type.DeclaringType is not null ||
+                string.IsNullOrEmpty(type.Namespace))
             {
                 return false;
             }
@@ -106,6 +121,13 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             if (_namespaceSegments.Contains(name))
+            {
+                return false;
+            }
+
+            // Avoid CS1614 when both [Foo] and [FooAttribute] exist across imported namespaces.
+            if (!name.EndsWith("Attribute", StringComparison.Ordinal) &&
+                _uniqueTypeNamespace.ContainsKey((name + "Attribute", type.Arguments.Count)))
             {
                 return false;
             }
@@ -133,7 +155,7 @@ namespace Microsoft.TypeSpec.Generator
             return true;
         }
 
-        private static bool HasGlobalUsingAlias(Compilation compilation)
+        private static bool HasGlobalUsingAliasOrStatic(Compilation compilation)
         {
             foreach (var tree in compilation.SyntaxTrees)
             {
@@ -145,7 +167,7 @@ namespace Microsoft.TypeSpec.Generator
                 foreach (var usingDirective in root.Usings)
                 {
                     if (usingDirective.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword) &&
-                        usingDirective.Alias is not null)
+                        (usingDirective.Alias is not null || usingDirective.StaticKeyword.IsKind(SyntaxKind.StaticKeyword)))
                     {
                         return true;
                     }
@@ -170,8 +192,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var type in ns.GetTypeMembers())
             {
-                if (type.DeclaredAccessibility == Accessibility.Public ||
-                    SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly))
+                if (IsTypeAccessible(compilation, type))
                 {
                     RecordType(type.Name, type.Arity, nsFullName ?? string.Empty, uniqueTypeNamespace);
                 }
@@ -186,14 +207,15 @@ namespace Microsoft.TypeSpec.Generator
         private static void CollectGeneratedProviders(
             IReadOnlyList<TypeProvider> providers,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
-            HashSet<string> namespaceSegments)
+            HashSet<string> namespaceSegments,
+            Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
             foreach (var provider in providers)
             {
-                RecordProvider(provider, uniqueTypeNamespace, namespaceSegments);
+                RecordProvider(provider, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
                 foreach (var serialization in provider.SerializationProviders)
                 {
-                    RecordProvider(serialization, uniqueTypeNamespace, namespaceSegments);
+                    RecordProvider(serialization, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
                 }
             }
         }
@@ -201,7 +223,8 @@ namespace Microsoft.TypeSpec.Generator
         private static void RecordProvider(
             TypeProvider provider,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
-            HashSet<string> namespaceSegments)
+            HashSet<string> namespaceSegments,
+            Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
             var ns = provider.Type.Namespace;
             if (!string.IsNullOrEmpty(ns))
@@ -218,6 +241,17 @@ namespace Microsoft.TypeSpec.Generator
             if (provider.DeclaringTypeProvider is null)
             {
                 RecordType(provider.Type.Name, provider.Type.Arguments.Count, ns, uniqueTypeNamespace);
+            }
+
+            var metadataName = GetFullMetadataName(provider.Type);
+            if (!generatedProvidersByMetadataName.ContainsKey(metadataName))
+            {
+                generatedProvidersByMetadataName[metadataName] = provider;
+            }
+
+            foreach (var nested in provider.NestedTypes)
+            {
+                RecordProvider(nested, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
             }
         }
 
@@ -241,18 +275,18 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private static void CollectProviderMembers(
+        private void CollectProviderWithHierarchy(
             TypeProvider? provider,
             HashSet<string> blocked,
-            HashSet<TypeProvider> visited,
-            bool isRoot)
+            HashSet<TypeProvider> visitedProviders,
+            HashSet<string> visitedMetadataNames)
         {
-            if (provider is null || !visited.Add(provider))
+            if (provider is null || !visitedProviders.Add(provider))
             {
                 return;
             }
 
-            if (!isRoot && provider.DeclaringTypeProvider is not null)
+            if (provider.DeclaringTypeProvider is not null)
             {
                 blocked.Add(provider.Type.Name);
             }
@@ -296,43 +330,80 @@ namespace Microsoft.TypeSpec.Generator
                 }
             }
 
+            foreach (var serialization in provider.SerializationProviders)
+            {
+                CollectProviderWithHierarchy(serialization, blocked, visitedProviders, visitedMetadataNames);
+            }
+
             foreach (var nested in provider.NestedTypes)
             {
                 blocked.Add(nested.Type.Name);
-                CollectProviderMembers(nested, blocked, visited, isRoot: false);
+                CollectProviderWithHierarchy(nested, blocked, visitedProviders, visitedMetadataNames);
             }
 
             if (provider.CustomCodeView is { } customView)
             {
-                CollectProviderMembers(customView, blocked, visited, isRoot: false);
+                CollectProviderWithHierarchy(customView, blocked, visitedProviders, visitedMetadataNames);
             }
+
+            if (provider.BaseTypeProvider is { } baseProvider)
+            {
+                CollectProviderWithHierarchy(baseProvider, blocked, visitedProviders, visitedMetadataNames);
+            }
+
+            CollectTypeHierarchyMembers(provider.Type, blocked, visitedProviders, visitedMetadataNames);
         }
 
-        private void CollectCompilationTypeHierarchyMembers(CSharpType type, HashSet<string> blocked)
+        private void CollectTypeHierarchyMembers(
+            CSharpType type,
+            HashSet<string> blocked,
+            HashSet<TypeProvider> visitedProviders,
+            HashSet<string> visitedMetadataNames)
         {
             var current = type;
-            var visitedTypes = new HashSet<string>(StringComparer.Ordinal);
             while (current is not null)
             {
-                var metadataName = GetMetadataName(current);
-                if (!visitedTypes.Add(metadataName))
+                var metadataName = GetFullMetadataName(current);
+                if (!visitedMetadataNames.Add(metadataName))
                 {
-                    break;
+                    current = current.BaseType;
+                    continue;
                 }
 
-                if (!_hierarchyMembersCache.TryGetValue(metadataName, out var cached))
+                if (_generatedProvidersByMetadataName.TryGetValue(metadataName, out var generatedProvider))
                 {
-                    cached = new HashSet<string>(StringComparer.Ordinal);
-                    if (_compilation.GetTypeByMetadataName(metadataName) is { } symbol)
-                    {
-                        CollectSymbolHierarchyMembers(symbol, cached);
-                    }
-                    _hierarchyMembersCache[metadataName] = cached;
+                    CollectProviderWithHierarchy(generatedProvider, blocked, visitedProviders, visitedMetadataNames);
                 }
+
+                var cached = _hierarchyMembersCache.GetOrAdd(metadataName, name =>
+                {
+                    var members = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var symbol in _compilation.GetTypesByMetadataName(name))
+                    {
+                        if (IsTypeAccessible(_compilation, symbol))
+                        {
+                            CollectSymbolHierarchyMembers(symbol, members);
+                        }
+                    }
+                    return members;
+                });
 
                 blocked.UnionWith(cached);
                 current = current.BaseType;
             }
+        }
+
+        private static bool IsTypeAccessible(Compilation compilation, INamedTypeSymbol type)
+        {
+            if (type.DeclaredAccessibility == Accessibility.Public ||
+                SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly))
+            {
+                return true;
+            }
+
+            return type.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal &&
+                type.ContainingAssembly is { } containingAssembly &&
+                containingAssembly.GivesAccessTo(compilation.Assembly);
         }
 
         private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, HashSet<string> blocked)
@@ -354,10 +425,10 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private static string GetMetadataName(CSharpType type)
+        private static string GetFullMetadataName(CSharpType type)
         {
-            var name = type.Arguments.Count > 0 ? $"{type.Name}`{type.Arguments.Count}" : type.Name;
-            return string.IsNullOrEmpty(type.Namespace) ? name : $"{type.Namespace}.{name}";
+            var clrName = type.ClrMetadataName;
+            return string.IsNullOrEmpty(type.Namespace) ? clrName : $"{type.Namespace}.{clrName}";
         }
     }
 }
