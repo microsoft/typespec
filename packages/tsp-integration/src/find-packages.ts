@@ -103,6 +103,11 @@ export async function findPackagesFromTgzArtifactDir(tgzDir: string): Promise<Pa
  */
 async function extractPackageNameFromTgzFile(tgzFilePath: string): Promise<string | null> {
   try {
+    const { stdout: entries } = await execa("tar", ["-tzf", tgzFilePath]);
+    if (!entries.split(/\r?\n/).includes("package/package.json")) {
+      return null;
+    }
+
     const { stdout } = await execa("tar", ["-xzOf", tgzFilePath, "package/package.json"]);
     return JSON.parse(stdout).name || null;
   } catch (error) {

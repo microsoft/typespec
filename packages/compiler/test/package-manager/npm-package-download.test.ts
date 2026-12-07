@@ -1,5 +1,10 @@
+import { execFileSync } from "child_process";
+import { createHash } from "crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import * as http from "http";
 import type { AddressInfo } from "net";
+import { tmpdir } from "os";
+import { join } from "path";
 import { afterEach, expect, it, vi } from "vitest";
 import { downloadAndExtractPackage } from "../../src/package-manger/npm-package-download.js";
 import type { NpmPackageVersion } from "../../src/package-manger/npm-registry.js";
@@ -16,6 +21,44 @@ const manifest: NpmPackageVersion = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it("extracts a package and hashes the entire downloaded tarball", async () => {
+  const root = await mkdtemp(join(tmpdir(), "tsp-pm-download-"));
+  try {
+    const source = join(root, "package");
+    const dest = join(root, "extracted");
+    const archive = join(root, "package.tgz");
+    await mkdir(source);
+    await mkdir(dest);
+    await writeFile(join(source, "package.json"), '{"name":"example"}');
+    execFileSync("tar", ["-czf", archive, "-C", root, "package"]);
+
+    const bytes = Buffer.concat([await readFile(archive), Buffer.alloc(256 * 1024)]);
+    let offset = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset === bytes.length) {
+          controller.close();
+        } else {
+          const end = Math.min(offset + 1024, bytes.length);
+          controller.enqueue(bytes.subarray(offset, end));
+          offset = end;
+        }
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+
+    const result = await downloadAndExtractPackage(manifest, dest, "sha256");
+
+    expect(await readFile(join(dest, "package.json"), "utf8")).toBe('{"name":"example"}');
+    expect(result).toEqual({
+      dest,
+      hash: { algorithm: "sha256", value: createHash("sha256").update(bytes).digest("hex") },
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("reports tarball network failures", async () => {
@@ -39,6 +82,19 @@ it("reports empty tarball responses", async () => {
 
   await expect(downloadAndExtractPackage(manifest, "/tmp/test")).rejects.toThrow(
     `Request to ${tarballUrl} returned an empty response.`,
+  );
+});
+
+it("reports tarball response stream failures", async () => {
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.error(new Error("connection interrupted"));
+    },
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+
+  await expect(downloadAndExtractPackage(manifest, "/tmp")).rejects.toThrow(
+    `Failed to extract package from ${tarballUrl}: connection interrupted`,
   );
 });
 

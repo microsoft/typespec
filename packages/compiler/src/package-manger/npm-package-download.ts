@@ -45,15 +45,30 @@ async function downloadAndExtractTarball(
     throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
   }
 
-  let tarball: Buffer;
+  const hash = createHash(hashAlgorithm);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
   try {
-    tarball = Buffer.from(await res.arrayBuffer());
-    await extractTarball(tarball, dest, { strip: 1 });
+    let result = await reader.read();
+    while (!result.done) {
+      chunks.push(result.value);
+      hash.update(result.value);
+      result = await reader.read();
+    }
+
+    await extractTarball(Buffer.concat(chunks), dest, { strip: 1 });
   } catch (error) {
     const message = error instanceof Error ? `: ${error.message}` : "";
-    throw new NpmRegistryError(`Failed to extract package from ${url}${message}`);
+    let cause: unknown = error;
+    try {
+      await reader.cancel(error);
+    } catch (cancelError) {
+      cause = new AggregateError([error, cancelError], "Failed to cancel the tarball response.");
+    }
+    throw new NpmRegistryError(`Failed to extract package from ${url}${message}`, { cause });
+  } finally {
+    reader.releaseLock();
   }
 
-  const hash = createHash(hashAlgorithm).update(tarball).digest("hex");
-  return { dest, hash: { algorithm: hashAlgorithm, value: hash } };
+  return { dest, hash: { algorithm: hashAlgorithm, value: hash.digest("hex") } };
 }
