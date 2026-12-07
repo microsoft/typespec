@@ -98,19 +98,37 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void KeepsGlobalWhenNameMatchesNamespaceSegment()
+        public void KeepsGlobalWhenNameMatchesNamespaceInEnclosingScope()
         {
             var compilation = CreateCompilation(
                 "namespace Outer.Models { public class Models {} }");
             using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
-            using (writer.SetNamespace("Sample"))
+            using (writer.SetNamespace("Outer.Sub"))
             {
                 writer.Append($"public {new CSharpType("Models", "Outer.Models", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Outer.Models.Models"));
+        }
+
+        [Test]
+        public void ShortensTypeWhenNameMatchesOnlyUnrelatedNestedNamespaceSegment()
+        {
+            var compilation = CreateCompilation(
+                "namespace Unrelated.Uri { public class Helper {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
+            }
+
+            var output = writer.ToString();
+            Assert.That(output, Does.Contain("using System;"));
+            Assert.That(output, Does.Contain("public Uri Endpoint;"));
         }
 
         [Test]

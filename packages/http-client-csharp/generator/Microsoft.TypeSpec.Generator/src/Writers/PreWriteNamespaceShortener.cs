@@ -63,7 +63,7 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (_index.IsNamespaceSegment(name))
+            if (_index.HasNamespaceCollisionInScope(name, currentNamespace))
             {
                 return false;
             }

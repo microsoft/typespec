@@ -24,7 +24,7 @@ namespace Microsoft.TypeSpec.Generator
         private readonly Dictionary<(string Name, int Arity), string> _uniqueTypeNamespace;
         private readonly Dictionary<(string Name, int Arity), HashSet<string>> _multiNamespaceTypes;
         private readonly HashSet<string> _globalUsingNamespaces;
-        private readonly HashSet<string> _namespaceSegments;
+        private readonly HashSet<string> _allNamespaces;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
         private readonly ConcurrentDictionary<string, TypeScopeBlockedNames> _hierarchyMembersCache = new(StringComparer.Ordinal);
 
@@ -35,7 +35,7 @@ namespace Microsoft.TypeSpec.Generator
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
             HashSet<string> globalUsingNamespaces,
-            HashSet<string> namespaceSegments,
+            HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName,
             TypeScopeBlockedNames objectMemberNames)
         {
@@ -43,7 +43,7 @@ namespace Microsoft.TypeSpec.Generator
             _uniqueTypeNamespace = uniqueTypeNamespace;
             _multiNamespaceTypes = multiNamespaceTypes;
             _globalUsingNamespaces = globalUsingNamespaces;
-            _namespaceSegments = namespaceSegments;
+            _allNamespaces = allNamespaces;
             _generatedProvidersByMetadataName = generatedProvidersByMetadataName;
             ObjectMemberNames = objectMemberNames;
         }
@@ -59,11 +59,11 @@ namespace Microsoft.TypeSpec.Generator
 
             var uniqueTypeNamespace = new Dictionary<(string Name, int Arity), string>();
             var multiNamespaceTypes = new Dictionary<(string Name, int Arity), HashSet<string>>();
-            var namespaceSegments = new HashSet<string>(StringComparer.Ordinal);
+            var allNamespaces = new HashSet<string>(StringComparer.Ordinal);
             var generatedProvidersByMetadataName = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
 
-            CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, multiNamespaceTypes, namespaceSegments);
-            CollectGeneratedProviders(providers, uniqueTypeNamespace, multiNamespaceTypes, namespaceSegments, generatedProvidersByMetadataName);
+            CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces);
+            CollectGeneratedProviders(providers, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
 
             var objectMemberNames = TypeScopeBlockedNames.CreateEmpty();
             if (compilation.GetSpecialType(SpecialType.System_Object) is { } objectSymbol)
@@ -76,12 +76,40 @@ namespace Microsoft.TypeSpec.Generator
                 uniqueTypeNamespace,
                 multiNamespaceTypes,
                 globalUsingNamespaces,
-                namespaceSegments,
+                allNamespaces,
                 generatedProvidersByMetadataName,
                 objectMemberNames);
         }
 
-        internal bool IsNamespaceSegment(string name) => _namespaceSegments.Contains(name);
+        internal bool HasNamespaceCollisionInScope(string name, string? currentNamespace)
+        {
+            if (_allNamespaces.Contains(name))
+            {
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(currentNamespace))
+            {
+                return false;
+            }
+
+            var prefix = currentNamespace;
+            while (true)
+            {
+                if (_allNamespaces.Contains($"{prefix}.{name}"))
+                {
+                    return true;
+                }
+
+                var dot = prefix.LastIndexOf('.');
+                if (dot < 0)
+                {
+                    return false;
+                }
+
+                prefix = prefix.Substring(0, dot);
+            }
+        }
 
         internal bool HasAttributeSuffixCollision(string name, int arity) =>
             _uniqueTypeNamespace.ContainsKey((name + "Attribute", arity));
@@ -216,13 +244,13 @@ namespace Microsoft.TypeSpec.Generator
             INamespaceSymbol ns,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
-            HashSet<string> namespaceSegments)
+            HashSet<string> allNamespaces)
         {
             string? nsFullName = null;
             if (!ns.IsGlobalNamespace)
             {
-                namespaceSegments.Add(ns.Name);
                 nsFullName = ns.ToDisplayString();
+                allNamespaces.Add(nsFullName);
             }
 
             foreach (var type in ns.GetTypeMembers())
@@ -235,7 +263,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var childNs in ns.GetNamespaceMembers())
             {
-                CollectCompilationSymbols(compilation, childNs, uniqueTypeNamespace, multiNamespaceTypes, namespaceSegments);
+                CollectCompilationSymbols(compilation, childNs, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces);
             }
         }
 
@@ -243,15 +271,15 @@ namespace Microsoft.TypeSpec.Generator
             IReadOnlyList<TypeProvider> providers,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
-            HashSet<string> namespaceSegments,
+            HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
             foreach (var provider in providers)
             {
-                RecordProvider(provider, uniqueTypeNamespace, multiNamespaceTypes, namespaceSegments, generatedProvidersByMetadataName);
+                RecordProvider(provider, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
                 foreach (var serialization in provider.SerializationProviders)
                 {
-                    RecordProvider(serialization, uniqueTypeNamespace, multiNamespaceTypes, namespaceSegments, generatedProvidersByMetadataName);
+                    RecordProvider(serialization, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
                 }
             }
         }
@@ -260,18 +288,22 @@ namespace Microsoft.TypeSpec.Generator
             TypeProvider provider,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
-            HashSet<string> namespaceSegments,
+            HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
             var ns = provider.Type.Namespace;
             if (!string.IsNullOrEmpty(ns))
             {
-                foreach (var segment in ns.Split('.'))
+                var prefix = ns;
+                while (true)
                 {
-                    if (segment.Length > 0)
+                    allNamespaces.Add(prefix);
+                    var dot = prefix.LastIndexOf('.');
+                    if (dot < 0)
                     {
-                        namespaceSegments.Add(segment);
+                        break;
                     }
+                    prefix = prefix.Substring(0, dot);
                 }
             }
 
@@ -288,7 +320,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var nested in provider.NestedTypes)
             {
-                RecordProvider(nested, uniqueTypeNamespace, multiNamespaceTypes, namespaceSegments, generatedProvidersByMetadataName);
+                RecordProvider(nested, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
             }
         }
 
