@@ -22,6 +22,374 @@ namespace TestProjects.Local.Tests
     public class ModelSerializationExtensionsTests
     {
         [Test]
+        public void GeneratedFlattenConstructorsAndFactoriesHavePublicNullableTypes()
+        {
+            int? integer = 42;
+            FlattenFixedState? fixedState = FlattenFixedState.Ready;
+            FlattenExtensibleState? extensibleState = new FlattenExtensibleState("future");
+            Assert.AreEqual(integer, new OptionalIntegerFlattenModel { Value = integer }.Value);
+            Assert.AreEqual(fixedState, new OptionalFixedEnumFlattenModel { Value = fixedState }.Value);
+            Assert.AreEqual(extensibleState, new OptionalExtensibleEnumFlattenModel { Value = extensibleState }.Value);
+            Assert.AreEqual(integer, new NullableIntegerFlattenModel(integer).Value);
+            Assert.AreEqual(fixedState, new NullableFixedEnumFlattenModel(fixedState).Value);
+            Assert.AreEqual(extensibleState, new NullableExtensibleEnumFlattenModel(extensibleState).Value);
+            Assert.IsNull(new NullableIntegerFlattenModel(null).Value);
+            Assert.IsNull(new NullableFixedEnumFlattenModel(null).Value);
+            Assert.IsNull(new NullableExtensibleEnumFlattenModel(null).Value);
+            Assert.AreEqual(integer, new MixedIntegerFlattenModel { Value = integer }.Value);
+            Assert.AreEqual(fixedState, new MixedFixedEnumFlattenModel { Value = fixedState }.Value);
+            Assert.AreEqual(extensibleState, new MixedExtensibleEnumFlattenModel { Value = extensibleState }.Value);
+            Assert.AreEqual(integer, SampleTypeSpecModelFactory.OptionalIntegerFlattenModel(value: integer).Value);
+            Assert.AreEqual(fixedState, SampleTypeSpecModelFactory.OptionalFixedEnumFlattenModel(value: fixedState).Value);
+            Assert.AreEqual(extensibleState, SampleTypeSpecModelFactory.OptionalExtensibleEnumFlattenModel(value: extensibleState).Value);
+            Assert.AreEqual(integer, SampleTypeSpecModelFactory.NullableIntegerFlattenModel(value: integer).Value);
+            Assert.AreEqual(fixedState, SampleTypeSpecModelFactory.NullableFixedEnumFlattenModel(value: fixedState).Value);
+            Assert.AreEqual(extensibleState, SampleTypeSpecModelFactory.NullableExtensibleEnumFlattenModel(value: extensibleState).Value);
+            Assert.AreEqual(integer, SampleTypeSpecModelFactory.MixedIntegerFlattenModel(value: integer).Value);
+            Assert.AreEqual(fixedState, SampleTypeSpecModelFactory.MixedFixedEnumFlattenModel(value: fixedState).Value);
+            Assert.AreEqual(extensibleState, SampleTypeSpecModelFactory.MixedExtensibleEnumFlattenModel(value: extensibleState).Value);
+            Assert.AreEqual(42, new SafeFlattenSample.AutomaticIntegerFlattenModel(detailsValue: 42).DetailsValue);
+            Assert.AreEqual(42, SafeFlattenSample.SafeFlattenSampleModelFactory.AutomaticIntegerFlattenModel(detailsValue: 42).DetailsValue);
+        }
+
+        [TestCase("OptionalIntegerFlattenModel", "optional", "integer")]
+        [TestCase("OptionalFixedEnumFlattenModel", "optional", "fixed")]
+        [TestCase("OptionalExtensibleEnumFlattenModel", "optional", "extensible")]
+        [TestCase("NullableIntegerFlattenModel", "nullable", "integer")]
+        [TestCase("NullableFixedEnumFlattenModel", "nullable", "fixed")]
+        [TestCase("NullableExtensibleEnumFlattenModel", "nullable", "extensible")]
+        [TestCase("MixedIntegerFlattenModel", "mixed", "integer")]
+        [TestCase("MixedFixedEnumFlattenModel", "mixed", "fixed")]
+        [TestCase("MixedExtensibleEnumFlattenModel", "mixed", "extensible")]
+        public void GeneratedExplicitFlattenMatrixPreservesWireState(string name, string shape, string kind)
+        {
+            var type = typeof(ExplicitFlattenModel).Assembly.GetType("SampleTypeSpec." + name);
+            Assert.IsNotNull(type, "The TypeSpec example must be generated into the local SDK.");
+            var valueProperty = type!.GetProperty("Value")!;
+            var scalarType = Nullable.GetUnderlyingType(valueProperty.PropertyType);
+            Assert.IsNotNull(scalarType, "Public scalar and enum leaves must be lifted to nullable.");
+            Assert.IsNull(type.GetProperty("Details"));
+            if (kind == "integer")
+            {
+                Assert.AreEqual(typeof(int), scalarType);
+            }
+            var value = kind == "integer" ? (object)42 : EnumValue(scalarType!, kind, "Ready", "ready");
+            var response = kind == "integer" ? (object)(-7) : EnumValue(scalarType!, kind, "Busy", kind == "extensible" ? "future" : "busy");
+            var wire = kind == "integer" ? "42" : "\"ready\"";
+            var responseWire = kind == "integer" ? "-7" : kind == "extensible" ? "\"future\"" : "\"busy\"";
+            var constructor = type.GetConstructors().Single();
+            Assert.AreEqual(shape == "nullable" ? 1 : 0, constructor.GetParameters().Length);
+            if (shape == "nullable")
+            {
+                Assert.AreEqual(valueProperty.PropertyType, constructor.GetParameters()[0].ParameterType);
+                Assert.AreEqual("value", constructor.GetParameters()[0].Name);
+            }
+            var constructed = constructor.Invoke(shape == "nullable" ? new[] { value } : Array.Empty<object>());
+            if (shape != "nullable")
+            {
+                Assert.IsNull(valueProperty.GetValue(constructed));
+                valueProperty.SetValue(constructed, value);
+            }
+            var factory = typeof(SampleTypeSpecModelFactory).GetMethod(name)!;
+            Assert.AreEqual("value", factory.GetParameters()[0].Name);
+            Assert.AreEqual(valueProperty.PropertyType, factory.GetParameters()[0].ParameterType);
+            var created = factory.Invoke(null, new[] { value, "keep" })!;
+            var defaults = factory.Invoke(null, factory.GetParameters().Select(p => p.DefaultValue).ToArray())!;
+            var absent = shape == "nullable" ? "{\"details\":null}" : shape == "mixed" ? "{\"details\":{}}" : "{}";
+            Assert.IsNull(valueProperty.GetValue(defaults));
+            AssertGeneratedJson(absent, defaults);
+            foreach (var model in new[] { constructed, created })
+            {
+                Assert.AreEqual(value, valueProperty.GetValue(model));
+                type.GetProperty("Sibling")!.SetValue(model, "keep");
+                AssertGeneratedJson(FlattenPayload(shape, wire, true), model);
+                var read = ReadGenerated(type, FlattenPayload(shape, wire, true));
+                Assert.AreEqual(value, valueProperty.GetValue(read));
+                valueProperty.SetValue(read, null);
+                Assert.IsNull(valueProperty.GetValue(read));
+                Assert.AreEqual("keep", type.GetProperty("Sibling")!.GetValue(read));
+                AssertGeneratedJson(absent[..^1] + (absent == "{}" ? "" : ",") + "\"sibling\":\"keep\"}", read);
+                valueProperty.SetValue(read, response);
+                AssertGeneratedJson(FlattenPayload(shape, responseWire, true), read);
+                Assert.AreEqual(response, valueProperty.GetValue(ReadGenerated(type, FlattenPayload(shape, responseWire, true))));
+            }
+            var validEmptyStates = shape == "mixed"
+                ? new[] { absent, "{\"details\":{\"settings\":{\"payload\":null}}}" }
+                : new[] { absent };
+            foreach (var json in validEmptyStates)
+            {
+                var read = ReadGenerated(type, json);
+                Assert.IsNull(valueProperty.GetValue(read));
+                AssertGeneratedJson(json, read);
+                valueProperty.SetValue(read, null);
+                // Clearing intentionally removes the first clearable subtree. A present
+                // optional settings object containing a nullable payload is not retained.
+                AssertGeneratedJson(absent, read);
+                valueProperty.SetValue(read, value);
+                AssertGeneratedJson(FlattenPayload(shape, wire, false), read);
+            }
+        }
+
+        [TestCase("AutomaticIntegerFlattenModel", true)]
+        [TestCase("StaticHelperFlattenModel", true)]
+        [TestCase("InternalSiblingFlattenModel", false)]
+        [TestCase("PrivateSiblingFlattenModel", false)]
+        public void GeneratedAutomaticFlattenPolicyCountsIndependentCustomMembers(string name, bool eligible)
+        {
+            foreach (var enabled in new[] { false, true })
+            {
+                var ns = enabled ? "SafeFlattenSample" : "SampleTypeSpec";
+                var assembly = enabled ? typeof(SafeFlattenSample.AutomaticIntegerFlattenModel).Assembly : typeof(ExplicitFlattenModel).Assembly;
+                var type = assembly.GetType(ns + "." + name);
+                Assert.IsNotNull(type, "Both default-off and independently opted-in SDKs must be generated.");
+                var flattened = enabled && eligible;
+                var constructor = type!.GetConstructors().Single();
+                var parameter = constructor.GetParameters().Single();
+                Assert.AreEqual(flattened ? "detailsValue" : "details", parameter.Name);
+                object argument;
+                if (flattened)
+                {
+                    Assert.IsNull(type.GetProperty("Details"));
+                    Assert.AreEqual(typeof(int), type.GetProperty("DetailsValue")!.PropertyType);
+                    argument = 42;
+                }
+                else
+                {
+                    Assert.IsNull(type.GetProperty("DetailsValue"));
+                    argument = Activator.CreateInstance(parameter.ParameterType, 42)!;
+                }
+                var model = constructor.Invoke(new[] { argument });
+                var factoryType = type.Assembly.GetType(ns + "." + ns + "ModelFactory")!;
+                var factory = factoryType.GetMethod(name)!;
+                Assert.AreEqual(parameter.Name, factory.GetParameters()[0].Name);
+                // Do not share a mutable nested wrapper with the constructor sample.
+                var factoryArgument = flattened ? (object)42 : Activator.CreateInstance(parameter.ParameterType, 42)!;
+                var created = factory.Invoke(null, new[] { factoryArgument })!;
+                foreach (var instance in new[] { model, created, ReadGenerated(type, "{\"details\":{\"value\":42}}") })
+                {
+                    var owner = flattened ? instance : type.GetProperty("Details")!.GetValue(instance)!;
+                    var property = owner.GetType().GetProperty(flattened ? "DetailsValue" : "Value")!;
+                    var siblingProperty = owner.GetType().GetProperty("Sibling", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    siblingProperty?.SetValue(owner, 99);
+                    Assert.AreEqual(42, property.GetValue(owner));
+                    property.SetValue(owner, -7);
+                    if (siblingProperty != null)
+                    {
+                        Assert.AreEqual(99, siblingProperty.GetValue(owner), "Updating the wire leaf must retain independent custom state.");
+                    }
+                    AssertGeneratedJson("{\"details\":{\"value\":-7}}", instance);
+                }
+                var inner = type.Assembly.GetType(ns + "." + name.Replace("Model", "Details"))!;
+                if (name.Contains("Sibling", StringComparison.Ordinal))
+                {
+                    var sibling = inner.GetProperty("Sibling", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    Assert.IsNotNull(sibling, "The independent non-wire customization must actually exist.");
+                    Assert.AreEqual(name.StartsWith("Private", StringComparison.Ordinal), sibling!.GetMethod!.IsPrivate);
+                }
+                if (name.StartsWith("Static", StringComparison.Ordinal))
+                {
+                    Assert.IsNotNull(inner.GetProperty("Helper", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public));
+                }
+            }
+        }
+
+        [TestCase("OptionalNullableFlattenControl")]
+        [TestCase("ClearableMultipleLeavesFlattenControl")]
+        [TestCase("OptionalLeafFlattenControl")]
+        public void GeneratedUnsupportedFlattenControlsRemainNested(string name)
+        {
+            var type = typeof(ExplicitFlattenModel).Assembly.GetType("SampleTypeSpec." + name);
+            Assert.IsNotNull(type);
+            Assert.IsNotNull(type!.GetProperty("Details"));
+            Assert.IsNull(type.GetProperty("Value"));
+            var json = name == "ClearableMultipleLeavesFlattenControl"
+                ? "{\"details\":{\"name\":\"keep\",\"count\":42}}" : "{\"details\":{\"value\":42}}";
+            AssertGeneratedJson(json, ReadGenerated(type, json));
+        }
+
+        [Test]
+        public void GeneratedAutomaticChainedFlattenPreservesOptionalWrapperState()
+        {
+            var nested = new AutomaticChainedIntegerFlattenModel
+            {
+                Details = new AutomaticChainedIntegerFlattenDetails(new IntegerFlattenLeaf(42))
+            };
+            Assert.IsNull(typeof(AutomaticChainedIntegerFlattenModel).GetProperty("DetailsValue"));
+            AssertGeneratedJson("{\"details\":{\"settings\":{\"value\":42}}}", nested);
+            AssertGeneratedJson("{}", SampleTypeSpecModelFactory.AutomaticChainedIntegerFlattenModel());
+
+            var constructed = new SafeFlattenSample.AutomaticChainedIntegerFlattenModel();
+            var factoryCreated = SafeFlattenSample.SafeFlattenSampleModelFactory.AutomaticChainedIntegerFlattenModel(detailsValue: 42);
+            Assert.IsNull(typeof(SafeFlattenSample.AutomaticChainedIntegerFlattenModel).GetProperty("Details"));
+            Assert.AreEqual(typeof(int?), typeof(SafeFlattenSample.AutomaticChainedIntegerFlattenModel).GetProperty("DetailsValue")!.PropertyType);
+            Assert.IsNull(constructed.DetailsValue);
+            AssertGeneratedJson("{}", constructed);
+            AssertGeneratedJson("{}", SafeFlattenSample.SafeFlattenSampleModelFactory.AutomaticChainedIntegerFlattenModel());
+            constructed.DetailsValue = 42;
+            foreach (var model in new[] { constructed, factoryCreated })
+            {
+                AssertGeneratedJson("{\"details\":{\"settings\":{\"value\":42}}}", model);
+                var read = ModelReaderWriter.Read<SafeFlattenSample.AutomaticChainedIntegerFlattenModel>(
+                    BinaryData.FromString("{\"details\":{\"settings\":{\"value\":-7}}}"), new ModelReaderWriterOptions("W"))!;
+                Assert.AreEqual(-7, read.DetailsValue);
+                read.DetailsValue = null;
+                AssertGeneratedJson("{}", read);
+                read.DetailsValue = 91;
+                AssertGeneratedJson("{\"details\":{\"settings\":{\"value\":91}}}", read);
+                model.DetailsValue = null;
+                AssertGeneratedJson("{}", model);
+            }
+        }
+
+        private static object EnumValue(Type type, string kind, string member, string wire)
+            => kind == "fixed" ? Enum.Parse(type, member) : Activator.CreateInstance(type, wire)!;
+
+        private static string FlattenPayload(string shape, string value, bool sibling)
+            => (shape == "mixed" ? "{\"details\":{\"settings\":{\"payload\":{\"value\":" + value + "}}}" : "{\"details\":{\"value\":" + value + "}")
+                + (sibling ? ",\"sibling\":\"keep\"}" : "}");
+
+        private static object ReadGenerated(Type type, string json)
+            => ModelReaderWriter.Read(BinaryData.FromString(json), type, new ModelReaderWriterOptions("W"))!;
+
+        private static void AssertGeneratedJson(string expected, object model)
+        {
+            using var expectedDocument = JsonDocument.Parse(expected);
+            using var actualDocument = JsonDocument.Parse(ModelReaderWriter.Write(model, new ModelReaderWriterOptions("W")));
+            Assert.AreEqual(expectedDocument.RootElement.GetRawText(), actualDocument.RootElement.GetRawText());
+        }
+
+        [Test]
+        public void ExplicitFlattenModelExposesLeavesAndPreservesNestedWireShape()
+        {
+            var constructed = new ExplicitFlattenModel("constructed", 7);
+            var factoryCreated = SampleTypeSpecModelFactory.ExplicitFlattenModel(
+                count: 42, name: "factory");
+            var options = new ModelReaderWriterOptions("W");
+
+            Assert.IsNull(typeof(ExplicitFlattenModel).GetProperty("Properties"));
+            constructed.Name = "updated";
+            constructed.Count = 9;
+
+            foreach (var (model, name, count) in new[] { (constructed, "updated", 9), (factoryCreated, "factory", 42) })
+            {
+                Assert.AreEqual(name, model.Name);
+                Assert.AreEqual(count, model.Count);
+
+                var json = ModelReaderWriter.Write(model, options);
+                using var document = JsonDocument.Parse(json);
+                var root = document.RootElement;
+                Assert.IsFalse(root.TryGetProperty("name", out _));
+                Assert.IsFalse(root.TryGetProperty("count", out _));
+                Assert.AreEqual(1, root.EnumerateObject().Count());
+                var properties = root.GetProperty("properties");
+                Assert.AreEqual(2, properties.EnumerateObject().Count());
+                Assert.AreEqual(name, properties.GetProperty("name").GetString());
+                Assert.AreEqual(count, properties.GetProperty("count").GetInt32());
+
+                var roundTrip = ModelReaderWriter.Read<ExplicitFlattenModel>(json, options)!;
+                Assert.AreEqual(name, roundTrip.Name);
+                Assert.AreEqual(count, roundTrip.Count);
+                Assert.AreEqual(json.ToString(), ModelReaderWriter.Write(roundTrip, options).ToString());
+            }
+
+            var response = ModelReaderWriter.Read<ExplicitFlattenModel>(
+                BinaryData.FromString("""{"properties":{"name":"response","count":-1}}"""), options)!;
+            Assert.AreEqual("response", response.Name);
+            Assert.AreEqual(-1, response.Count);
+            Assert.Throws<ArgumentNullException>(() => new ExplicitFlattenModel(null!, 0));
+            Assert.Throws<ArgumentNullException>(() => new ExplicitFlattenProperties(null!, 0));
+        }
+
+        [TestCase("{}")]
+        [TestCase("{\"details\":null}")]
+        [TestCase("{\"details\":{}}")]
+        [TestCase("{\"details\":{\"properties\":null}}")]
+        public void ChainedExplicitFlattenPreservesValuesAndNestedWire(string missingPayload)
+        {
+            var constructed = new ChainedExplicitFlattenModel("constructed", 12);
+            var factoryCreated = SampleTypeSpecModelFactory.ChainedExplicitFlattenModel(name: "factory", count: 34);
+            var options = new ModelReaderWriterOptions("W");
+            Assert.IsNull(typeof(ChainedExplicitFlattenModel).GetProperty("Details"));
+            foreach (var model in new[] { constructed, factoryCreated })
+            {
+                var name = model.Name;
+                var count = model.Count;
+                model.Name = name + "-updated";
+                model.Count = count + 1;
+                var json = ModelReaderWriter.Write(model, options);
+                using var document = JsonDocument.Parse(json);
+                var leaf = document.RootElement.GetProperty("details").GetProperty("properties");
+                Assert.AreEqual(name + "-updated", leaf.GetProperty("name").GetString());
+                Assert.AreEqual(count + 1, leaf.GetProperty("count").GetInt32());
+                Assert.IsFalse(document.RootElement.TryGetProperty("name", out _));
+                var roundTrip = ModelReaderWriter.Read<ChainedExplicitFlattenModel>(json, options)!;
+                Assert.AreEqual(model.Name, roundTrip.Name);
+                Assert.AreEqual(model.Count, roundTrip.Count);
+            }
+            Assert.Throws<ArgumentNullException>(() => new ChainedExplicitFlattenModel(null!, 0));
+            var response = ModelReaderWriter.Read<ChainedExplicitFlattenModel>(
+                BinaryData.FromString("""{"details":{"properties":{"name":"response","count":-2}}}"""), options)!;
+            Assert.AreEqual("response", response.Name);
+            Assert.AreEqual(-2, response.Count);
+
+            // A missing response wrapper must not make delegated accessors throw. Setters
+            // reconstruct the chain and retain sibling values on subsequent assignments.
+            var missing = ModelReaderWriter.Read<ChainedExplicitFlattenModel>(BinaryData.FromString(missingPayload), options)!;
+            Assert.IsNull(missing.Name);
+            Assert.AreEqual(0, missing.Count);
+            missing.Count = 78;
+            missing.Name = "created";
+            Assert.AreEqual(78, missing.Count);
+            var recovered = ModelReaderWriter.Read<ChainedExplicitFlattenModel>(ModelReaderWriter.Write(missing, options), options)!;
+            Assert.AreEqual("created", recovered.Name);
+            Assert.AreEqual(78, recovered.Count);
+
+            var defaults = SampleTypeSpecModelFactory.ChainedExplicitFlattenModel();
+            Assert.IsNull(defaults.Name);
+            Assert.AreEqual(0, defaults.Count);
+            defaults.Name = "factory-default";
+            defaults.Count = 91;
+            var defaultRoundTrip = ModelReaderWriter.Read<ChainedExplicitFlattenModel>(ModelReaderWriter.Write(defaults, options), options)!;
+            Assert.AreEqual("factory-default", defaultRoundTrip.Name);
+            Assert.AreEqual(91, defaultRoundTrip.Count);
+
+            var unmarked = new UnflattenedModel(new ExplicitFlattenProperties("nested", 56));
+            Assert.AreEqual("nested", unmarked.Properties.Name);
+            Assert.AreEqual(56, SampleTypeSpecModelFactory.UnflattenedModel(
+                properties: SampleTypeSpecModelFactory.ExplicitFlattenProperties(count: 56)).Properties.Count);
+            Assert.IsNull(typeof(UnflattenedModel).GetProperty("Name"));
+
+            // Automatic safe flattening requires one independent property; this
+            // unmarked two-leaf wrapper must stay public even with the hook enabled.
+            Assert.IsNotNull(typeof(SafeFlattenSample.UnflattenedModel).GetProperty("Properties"));
+            Assert.IsNull(typeof(SafeFlattenSample.UnflattenedModel).GetProperty("Name"));
+            Assert.IsNull(typeof(SafeFlattenSample.UnflattenedModel).GetProperty("Count"));
+            var safeUnmarked = new SafeFlattenSample.UnflattenedModel(
+                new SafeFlattenSample.ExplicitFlattenProperties("nested", 56));
+            var safeFactoryCreated = SafeFlattenSample.SafeFlattenSampleModelFactory.UnflattenedModel(
+                properties: SafeFlattenSample.SafeFlattenSampleModelFactory.ExplicitFlattenProperties(name: "nested", count: 56));
+            foreach (var model in new[] { safeUnmarked, safeFactoryCreated })
+            {
+                Assert.AreEqual("nested", model.Properties.Name);
+                Assert.AreEqual(56, model.Properties.Count);
+                model.Properties.Name = "updated";
+                model.Properties.Count = -7;
+                const string json = "{\"properties\":{\"name\":\"updated\",\"count\":-7}}";
+                AssertGeneratedJson(json, model);
+                var roundTrip = ModelReaderWriter.Read<SafeFlattenSample.UnflattenedModel>(
+                    ModelReaderWriter.Write(model, options), options)!;
+                Assert.AreEqual("updated", roundTrip.Properties.Name);
+                Assert.AreEqual(-7, roundTrip.Properties.Count);
+                AssertGeneratedJson(json, roundTrip);
+            }
+            var safeResponse = ModelReaderWriter.Read<SafeFlattenSample.UnflattenedModel>(
+                BinaryData.FromString("{\"properties\":{\"name\":\"response\",\"count\":91}}"), options)!;
+            Assert.AreEqual("response", safeResponse.Properties.Name);
+            Assert.AreEqual(91, safeResponse.Properties.Count);
+            AssertGeneratedJson("{\"properties\":{\"name\":\"response\",\"count\":91}}", safeResponse);
+        }
+
+        [Test]
         public void XmlWriteObjectValuePreservesAttributesAndContent(
             [Values("<Model attr=\"value\" />", "<Model attr=\"value\"></Model>",
                 "<Model attr=\"value\"><item>text</item></Model>", "<Model attr=\"value\" /><!-- trailing -->")] string xml,

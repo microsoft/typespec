@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
 
 namespace Microsoft.TypeSpec.Generator.Input
@@ -47,6 +48,15 @@ namespace Microsoft.TypeSpec.Generator.Input
         public bool IsHttpMetadata { get; internal set; }
         public ArrayKnownEncoding? Encode { get; internal set; }
         public IReadOnlyList<string> ApiVersions { get; internal set; }
+
+        /// <summary>
+        /// Whether TCGC requests explicit flattening. Older code models can carry the legacy
+        /// decorator instead of the canonical flatten flag. Automatic safe flattening is independent.
+        /// </summary>
+        public bool IsFlatteningRequested => Flatten || Decorators.Any(d => d.Name is
+            "Azure.ResourceManager.@flattenProperty" or "Azure.ClientGenerator.Core.Legacy.@flattenProperty");
+
+        public bool Flatten { get; internal set; }
 
         /// <summary>
         /// Updates the properties of the input model property.

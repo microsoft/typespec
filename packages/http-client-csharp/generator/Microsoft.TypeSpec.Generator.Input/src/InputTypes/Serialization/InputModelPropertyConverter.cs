@@ -68,6 +68,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             InputSerializationOptions? serializationOptions = null;
             string? encodeString = null;
             bool isExactName = false;
+            bool flatten = false;
             IReadOnlyList<string>? apiVersions = null;
             InputExperimentalDetails? experimental = null;
 
@@ -81,6 +82,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                     || reader.TryReadString("doc", ref doc)
                     || reader.TryReadComplexType("type", options, ref propertyType)
                     || reader.TryReadBoolean("readOnly", ref isReadOnly)
+                    || reader.TryReadBoolean("flatten", ref flatten)
                     || reader.TryReadBoolean("isHttpMetadata", ref isHttpMetadata)
                     || reader.TryReadBoolean("optional", ref isOptional)
                     || reader.TryReadInt32("lifecycleVisibility", ref visibility)
@@ -108,6 +110,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             property.IsRequired = !isOptional;
             property.Visibility = (InputVisibility)visibility;
             property.IsReadOnly = isReadOnly;
+            property.Flatten = flatten;
             property.IsHttpMetadata = isHttpMetadata;
             property.Access = access;
             property.IsDiscriminator = isDiscriminator;

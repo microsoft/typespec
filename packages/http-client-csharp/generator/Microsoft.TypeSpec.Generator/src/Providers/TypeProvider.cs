@@ -338,7 +338,27 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private IReadOnlyList<PropertyProvider>? _properties;
 
-        public IReadOnlyList<PropertyProvider> Properties => _properties ??= ApplyCustomizationFilter(BuildProperties());
+        internal bool IsBuildingProperties { get; private set; }
+
+        public IReadOnlyList<PropertyProvider> Properties
+        {
+            get
+            {
+                if (_properties != null)
+                {
+                    return _properties;
+                }
+                IsBuildingProperties = true;
+                try
+                {
+                    return _properties ??= ApplyCustomizationFilter(BuildProperties());
+                }
+                finally
+                {
+                    IsBuildingProperties = false;
+                }
+            }
+        }
 
         private IReadOnlyList<MethodProvider>? _methods;
         private HashSet<AttributeStatement>? _generatedMethodDeprecationAttributes;

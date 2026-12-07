@@ -8,6 +8,7 @@ import "@typespec/http-client";
 import "@typespec/http-client-csharp";
 import "@azure-tools/typespec-client-generator-core";
 import "@azure-tools/typespec-azure-core";
+import "./flatten.tsp";
 
 @versioned(Versions)
 @service(#{ title: "hello world" })

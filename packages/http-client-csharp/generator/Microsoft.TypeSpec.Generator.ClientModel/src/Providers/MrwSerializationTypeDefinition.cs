@@ -2212,6 +2212,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writePropertySerializationStatements,
                 presence);
 
+            if (_model.Properties.FirstOrDefault(p => p.Name == propertyName) is { FlattenedCollectionIsLazy: { } lazy } wrapper)
+            {
+                ValueExpression? defined = null;
+                foreach (var projection in wrapper.FlattenedProperties)
+                {
+                    ValueExpression collection = This;
+                    foreach (var part in projection.Path)
+                    {
+                        collection = collection.NullConditional().Property(part.Name);
+                    }
+                    var present = projection.Path[^1].Type.IsCollection
+                        ? OptionalSnippets.IsCollectionDefined(collection, projection.Path[^1].Type)
+                        : OptionalSnippets.IsDefined(collection);
+                    defined = defined == null ? present : defined.As<bool>().Or(present);
+                }
+                wrapInIsDefinedStatement = new IfStatement(Not(lazy).Or(defined!.As<bool>())) { wrapInIsDefinedStatement };
+            }
             return WrapInVisibility(wireInfo, wrapInIsDefinedStatement);
         }
 

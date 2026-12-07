@@ -200,6 +200,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// <inheritdoc/>
         public override void Reset()
         {
+            // Property providers are cached by the type factory, independently of this
+            // model's member cache. Undo only projection-owned mutations before rebuilding.
+            CodeModelGenerator.Instance.TypeFactory.ResetFlattenedProperties(_inputModel.Properties);
             base.Reset();
             _rawDataField = null;
             _additionalPropertyFields = null;
@@ -241,6 +244,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
         protected virtual bool ShouldSkipDerivedModelProperties => false;
+        protected virtual bool SupportsExplicitPropertyFlattening => false;
+
+        // Policy is evaluated on the inner model of each wrapper, independently of
+        // explicit requests. Structural and source-view eligibility remains separate.
+        protected virtual bool SupportsSafePropertyFlattening(InputModelType model) => false;
+
+        // Getter-only response projections do not need a writable/constructible leaf.
+        // Opt in separately so existing emitter eligibility remains unchanged.
+        protected virtual bool SupportsReadOnlyPropertyFlattening => false;
         private protected virtual bool ShouldUseFullConstructorInDerivedTypes => true;
         /// <summary>
         /// Gets whether derived models should skip overriding serialization methods from this base model.
@@ -832,6 +844,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
+        internal bool IsBuildingFlattenedProperties { get; set; }
+
         protected internal override PropertyProvider[] BuildProperties()
         {
             var propertiesCount = _inputModel.Properties.Count;
@@ -962,7 +976,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 properties.AddRange(AdditionalPropertyProperties);
             }
 
-            return [.. properties];
+            return SupportsExplicitPropertyFlattening ? PropertyFlattening.Apply(this, [.. properties], SupportsSafePropertyFlattening, SupportsReadOnlyPropertyFlattening) : [.. properties];
         }
 
         private IEnumerable<InputModelType> EnumerateBaseModels()
@@ -1442,7 +1456,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var lookup = new Dictionary<string, PropertyProvider>();
             foreach (var property in CanonicalView.Properties)
             {
-                if (!MethodSignatureHelper.IsPublicApi(property.Modifiers) || !property.Body.HasSetter || property.WireInfo == null)
+                if (!MethodSignatureHelper.IsPublicApi(property.Modifiers) || !property.Body.HasSetter ||
+                    property.WireInfo == null && property is not FlattenedPropertyProvider { BaselineProperty: not null })
                 {
                     continue;
                 }
@@ -1855,6 +1870,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             PropertyProvider? property = default,
             FieldProvider? field = default)
         {
+                        if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
+                                !(PropertyFlattening.UsesLegacyFactory(property) && property.EnclosingType is ModelProvider owner &&
+                                    !owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
+            {
+                parameters.AddRange(PropertyFlattening.GetInitializationLeaves(property, leaves)
+                    .Where(p => p.IsRequired && p.Path[^1].WireInfo?.IsReadOnly != true)
+                    .Select(p => p.AsParameter.ToPublicInputParameter()));
+                parameters.AddRange(PropertyFlattening.GetRetainedStorageParameters(property)
+                    .Where(p => p.Property?.WireInfo?.IsRequired == true).Select(p => p.ToPublicInputParameter()));
+                return;
+            }
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             var type = property?.Type ?? field?.Type;
 
@@ -1952,6 +1978,27 @@ namespace Microsoft.TypeSpec.Generator.Providers
             PropertyProvider? property = default,
             FieldProvider? field = default)
         {
+            if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
+                !(SupportsReadOnlyPropertyFlattening && !_inputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
+            {
+                // Leave optional scalar storage absent when initialization supplies no leaf.
+                // Collection initialization and retained required wire slots stay unchanged.
+                if (!leaves.Any(p => parameterMap.ContainsKey(p.AsParameter.Name)) &&
+                    (SupportsReadOnlyPropertyFlattening || leaves.All(p => p.BaselineProperty != null) ||
+                     property.WireInfo?.IsRequired != true && !leaves.Any(p => p.Type.IsCollection) && !PropertyFlattening.GetRetainedStorageParameters(property).Any()))
+                {
+                    if (SupportsReadOnlyPropertyFlattening && property.WireInfo?.IsRequired == true &&
+                        !parameterMap.Values.Any(p => p.Validation != ParameterValidationType.None))
+                    {
+                        methodBodyStatements.Add(MethodBodyStatement.EmptyLine);
+                    }
+                    return;
+                }
+                methodBodyStatements.Add(property.Assign(PropertyFlattening.BuildValue(property, leaves, [.. parameterMap.Values],
+                    constructMissing: property.WireInfo?.IsRequired == true && leaves.Any(p => p.Type.IsCollection) && !leaves.Any(p => parameterMap.ContainsKey(p.AsParameter.Name)),
+                    publicInitialization: SupportsReadOnlyPropertyFlattening)).Terminate());
+                return;
+            }
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             // skip those non-spec properties
             if (wireInfo == null)

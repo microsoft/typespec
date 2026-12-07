@@ -138,6 +138,30 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
+        public void EagerMappedSystemModelsDoNotResolveThemselvesAsTheirBase()
+        {
+            var resource = InputFactory.Model("Resource");
+            var proxy = InputFactory.Model("ProxyResource", baseModel: resource);
+            var systemType = CreateSystemCSharpType("ResourceData", "TestFramework");
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [resource, proxy],
+                createModelCore: model => new SystemObjectModelProvider(systemType, model));
+            generator.Object.AddVisitor(new EagerMappedBaseVisitor());
+
+            var provider = generator.Object.TypeFactory.CreateModel(proxy)!;
+
+            Assert.That(provider.BaseModelProvider, Is.Not.SameAs(provider));
+        }
+
+        private sealed class EagerMappedBaseVisitor : LibraryVisitor
+        {
+            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
+            {
+                Assert.That(type!.BaseModelProvider, Is.Not.SameAs(type));
+                return type;
+            }
+        }
+
+        [Test]
         public void FrameworkInterfacesArePopulated()
         {
             var inputModel = InputFactory.Model("Resource", properties: []);

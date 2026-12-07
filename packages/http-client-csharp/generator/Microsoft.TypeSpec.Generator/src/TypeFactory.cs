@@ -284,9 +284,35 @@ namespace Microsoft.TypeSpec.Generator
             // here, before the overridable CreateModelCore, so all generators share the behavior.
             modelProvider = CreateExternalModel(model) ?? CreateModelCore(model);
 
+            // Construction is complete before pre-visitors run. Publish this identity
+            // now: eager serialization visitors can resolve recursive wire references
+            // without mistaking the construction sentinel for a removed model.
+            InputTypeToModelProvider[model] = modelProvider;
+            if (modelProvider is not null and not SystemObjectModelProvider)
+            {
+                // Recursive eager serialization resolves dynamic children by CLR type.
+                // Publish the completed identity in both maps before a pre-visitor can
+                // cache the absence of patch propagation on a recursive child.
+                // System replacements can map multiple input inheritance levels to the
+                // same CLR type; register those only after their base has been resolved.
+                CSharpTypeMap[modelProvider.Type] = modelProvider;
+            }
             foreach (var visitor in Visitors)
             {
+                var previous = modelProvider;
                 modelProvider = visitor.PreVisitModel(model, modelProvider);
+                InputTypeToModelProvider[model] = modelProvider;
+                if (!ReferenceEquals(previous, modelProvider))
+                {
+                    if (previous != null)
+                    {
+                        CSharpTypeMap.Remove(previous.Type);
+                    }
+                    if (modelProvider != null)
+                    {
+                        CSharpTypeMap[modelProvider.Type] = modelProvider;
+                    }
+                }
             }
 
             InputTypeToModelProvider[model] = modelProvider;
@@ -491,12 +517,28 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             propertyProvider = CreatePropertyCore(property, enclosingType);
-            PropertyCache.Add(property, propertyProvider);
-            return propertyProvider;
+            // Resolving the property's type can run an eager model visitor which
+            // creates this same recursive boundary property. Keep that identity:
+            // flattened paths and constructor parameters already reference it.
+            PropertyCache.TryAdd(property, propertyProvider);
+            return PropertyCache[property];
         }
 
         internal PropertyProvider? CreateUncachedProperty(InputProperty property, TypeProvider enclosingType)
             => CreatePropertyCore(property, enclosingType);
+
+        internal void ResetFlattenedProperties(IEnumerable<InputModelProperty> properties)
+        {
+            foreach (var input in properties)
+            {
+                if (PropertyCache.TryGetValue(input, out var property) && property is { FlattenedProperties.Count: > 0 })
+                {
+                    property.Modifiers = MethodSignatureModifiers.Public;
+                    property.FlattenedProperties = [];
+                    property.FlattenedCollectionIsLazy = null;
+                }
+            }
+        }
 
         internal bool IsPropertyRemoved(InputProperty property, TypeProvider enclosingType)
         {
