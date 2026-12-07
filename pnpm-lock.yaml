@@ -396,9 +396,6 @@ catalogs:
     swagger-ui-express:
       specifier: ^5.0.1
       version: 5.0.1
-    tar:
-      specifier: ^8.0.3
-      version: 8.0.3
     temporal-polyfill:
       specifier: ^1.0.8
       version: 1.0.8
@@ -780,9 +777,6 @@ importers:
       semver:
         specifier: 'catalog:'
         version: 7.8.6
-      tar:
-        specifier: 'catalog:'
-        version: 8.0.3
       temporal-polyfill:
         specifier: 'catalog:'
         version: 1.0.8
@@ -2638,9 +2632,6 @@ importers:
       simple-git:
         specifier: 'catalog:'
         version: 4.0.2
-      tar:
-        specifier: 'catalog:'
-        version: 8.0.3
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -10492,10 +10483,6 @@ packages:
 
   tar-stream@3.2.2:
     resolution: {integrity: sha512-+8NeqHRjQWH9nYlwo2gamAMImZCVzI4UoEgDpWorBt9OEfppiZn+uSkskzQKPWIZyji/C8fpWO7u69G0DX0tbg==}
-
-  tar@8.0.3:
-    resolution: {integrity: sha512-S+Gnl5H2+dD5DF7h4e6BOftgFcCqPv3rDRXCvhPLPeX7o2hnQ/aCax5bjdzRBb886xvBGR1vs+wHComyXbnRhQ==}
-    engines: {node: '>=22'}
 
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
@@ -20392,8 +20379,6 @@ snapshots:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
-
-  tar@8.0.3: {}
 
   teex@1.0.1:
     dependencies:

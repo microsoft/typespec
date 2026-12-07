@@ -1,10 +1,10 @@
+import { execFileSync } from "child_process";
 import { createHash } from "crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import * as http from "http";
 import type { AddressInfo } from "net";
 import { tmpdir } from "os";
 import { join } from "path";
-import * as tar from "tar";
 import { afterEach, expect, it, vi } from "vitest";
 import { downloadAndExtractPackage } from "../../src/package-manger/npm-package-download.js";
 import type { NpmPackageVersion } from "../../src/package-manger/npm-registry.js";
@@ -32,7 +32,7 @@ it("extracts a package and hashes the entire downloaded tarball", async () => {
     await mkdir(source);
     await mkdir(dest);
     await writeFile(join(source, "package.json"), '{"name":"example"}');
-    await tar.c({ cwd: root, file: archive, gzip: true }, ["package"]);
+    execFileSync("tar", ["-czf", archive, "-C", root, "package"]);
 
     const bytes = Buffer.concat([await readFile(archive), Buffer.alloc(256 * 1024)]);
     let offset = 0;
@@ -96,6 +96,28 @@ it("reports tarball response stream failures", async () => {
   await expect(downloadAndExtractPackage(manifest, "/tmp")).rejects.toThrow(
     `Failed to extract package from ${tarballUrl}: connection interrupted`,
   );
+});
+
+it("rejects oversized compressed tarballs and cancels the response", async () => {
+  const chunk = new Uint8Array(1024 * 1024);
+  let chunks = 0;
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (chunks++ === 70) {
+        controller.close();
+      } else {
+        controller.enqueue(chunk);
+      }
+    },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+
+  await expect(downloadAndExtractPackage(manifest, "/tmp/test")).rejects.toThrow(
+    "Compressed tarball exceeds the maximum size",
+  );
+  expect(cancel).toHaveBeenCalledOnce();
 });
 
 it("reports invalid tarball streams", async () => {
