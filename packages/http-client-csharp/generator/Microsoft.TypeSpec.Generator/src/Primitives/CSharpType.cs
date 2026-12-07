@@ -45,11 +45,13 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         private string? _clrMetadataName;
         private CSharpType? _propertyInitializationType;
         private CSharpType? _elementType;
+        private int? _arrayRank;
         private CSharpType? _inputType;
         private CSharpType? _outputType;
         public bool IsReadOnlyMemory => _isReadOnlyMemory ??= TypeIsReadOnlyMemory();
         public bool IsList => _isList ??= TypeIsList();
         public bool IsArray => _isArray ??= TypeIsArray();
+        internal int ArrayRank => _arrayRank ?? FrameworkType.GetArrayRank();
         internal bool IsReadOnlyList => _isReadOnlyList ??= TypeIsReadOnlyList();
         internal bool IsReadWriteList => _isReadWriteList ??= TypeIsReadWriteList();
         public bool IsDictionary => _isDictionary ??= TypeIsDictionary();
@@ -113,7 +115,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             Name = type.IsGenericType ? type.Name.Substring(0, type.Name.IndexOf('`')) : type.Name;
             IsValueType = type.IsValueType;
             Namespace = type.Namespace ?? string.Empty;
-            IsPublic = type.IsPublic && arguments.All(t => t.IsPublic);
+            IsPublic = (type.IsPublic || type.IsNestedPublic) && arguments.All(t => t.IsPublic);
             // open generic parameter such as the `T` in `List<T>` is considered as declared inside the `List<T>` type as well, but we just want this to be the pure nested type, therefore here we exclude the open generic parameter scenario
             // for a closed generic parameter such as the `string` in `List<string>`, it is just an ordinary type without a `DeclaringType`.
             DeclaringType = type.DeclaringType is not null && !type.IsGenericParameter ? new CSharpType(type.DeclaringType) : null;
@@ -121,7 +123,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             Arguments = arguments;
             IsNullable = isNullable;
 
-            IsStruct = type.IsValueType;
+            // A C# enum is a value type, but it is a fixed enum, not an extensible (struct) one.
+            IsStruct = type.IsValueType && !type.IsEnum;
             BaseType = type.BaseType ?? (CSharpType?)null;
             _underlyingType = type.IsEnum ? Enum.GetUnderlyingType(type) : null;
         }
@@ -260,7 +263,27 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             => IsReadOnlyList || IsReadWriteList || IsReadOnlyMemory;
 
         private bool TypeIsArray()
-            => IsFrameworkType && FrameworkType.IsArray;
+            => _arrayRank.HasValue || IsFrameworkType && FrameworkType.IsArray;
+
+        internal CSharpType MakeArrayType(int rank = 1)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(rank, 1);
+            if (IsFrameworkType && Arguments.Count == 0)
+            {
+                var elementType = IsValueType && IsNullable
+                    ? typeof(Nullable<>).MakeGenericType(FrameworkType)
+                    : FrameworkType;
+                return new CSharpType(rank == 1 ? elementType.MakeArrayType() : elementType.MakeArrayType(rank));
+            }
+
+            return new CSharpType(
+                Name + "[" + new string(',', rank - 1) + "]", Namespace, false, false,
+                null, [], IsPublic, false, typeof(Array))
+            {
+                _arrayRank = rank,
+                _elementType = this
+            };
+        }
 
         private bool TypeIsReadOnlyDictionary()
             => IsFrameworkType && _type == typeof(IReadOnlyDictionary<,>);
@@ -489,6 +512,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 IsPublic == other.IsPublic &&
                 _underlyingType == other._underlyingType &&
                 Equals(DeclaringType, other.DeclaringType) &&
+                IsArray == other.IsArray &&
+                (!IsArray || ArrayRank == other.ArrayRank && ElementType.Equals(other.ElementType)) &&
                 (ignoreNullable || IsNullable == other.IsNullable);
 
         [EditorBrowsable(EditorBrowsableState.Never)]
@@ -517,7 +542,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             }
 
             return Name == type.Name && Namespace == type.Namespace && IsValueType == type.IsValueType && AreArgumentsEqual(Arguments, type.GetGenericArguments())
-                && IsEnum == type.IsEnum && IsStruct == type.IsValueType && IsPublic == type.IsPublic
+                && IsEnum == type.IsEnum && IsStruct == (type.IsValueType && !type.IsEnum) && IsPublic == type.IsPublic
                 && ((type.IsEnum && _underlyingType! == type.GetEnumUnderlyingType()) || !type.IsEnum);
         }
 
@@ -553,6 +578,11 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             {
                 hashCode.Add(arg);
             }
+            if (IsArray)
+            {
+                hashCode.Add(ArrayRank);
+                hashCode.Add(ElementType);
+            }
             _hashCode = HashCode.Combine(Name, Namespace, IsValueType, _type, hashCode.ToHashCode(), IsNullable);
 
             return _hashCode.Value;
@@ -585,6 +615,11 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             type._literal = _literal;
             type._unionItemTypes = _unionItemTypes;
             type._unionItemTypeReferenceKind = _unionItemTypeReferenceKind;
+            type._arrayRank = _arrayRank;
+            if (IsArray)
+            {
+                type._elementType = ElementType;
+            }
 
             return type;
         }
@@ -637,6 +672,9 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         /// <param name="other">The instance to compare to.</param>
         /// <returns><c>true</c> if the instance are equal. <c>false</c> otherwise.</returns>
         public bool AreNamesEqual(CSharpType? other)
+            => AreNamesEqual(other, compareValueTypeNullability: false);
+
+        private bool AreNamesEqual(CSharpType? other, bool compareValueTypeNullability)
         {
             if (ReferenceEquals(this, other))
             {
@@ -648,7 +686,14 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 return false;
             }
 
-            if (!IsNameMatch(other))
+            if (IsArray || other.IsArray)
+            {
+                return IsArray && other.IsArray && ArrayRank == other.ArrayRank &&
+                    ElementType.AreNamesEqual(other.ElementType, compareValueTypeNullability: true);
+            }
+
+            if (!IsNameMatch(other) ||
+                compareValueTypeNullability && (IsValueType || other.IsValueType) && IsNullable != other.IsNullable)
             {
                 return false;
             }
@@ -660,7 +705,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
 
             for (int i = 0; i < Arguments.Count; i++)
             {
-                if (!Arguments[i].AreNamesEqual(other.Arguments[i]))
+                if (!Arguments[i].AreNamesEqual(other.Arguments[i], compareValueTypeNullability))
                 {
                     return false;
                 }

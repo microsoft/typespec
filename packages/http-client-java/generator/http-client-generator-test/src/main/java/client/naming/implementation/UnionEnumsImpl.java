@@ -99,6 +99,8 @@ public final class UnionEnumsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The unionEnumName operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -119,9 +121,8 @@ public final class UnionEnumsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> unionEnumNameWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.unionEnumName(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.unionEnumName(this.client.getEndpoint(), APPLICATION_JSON, body,
+            requestOptions, context));
     }
 
     /**
@@ -144,8 +145,8 @@ public final class UnionEnumsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> unionEnumNameWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.unionEnumNameSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.unionEnumNameSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -168,9 +169,8 @@ public final class UnionEnumsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> unionEnumMemberNameWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.unionEnumMemberName(this.client.getEndpoint(), contentType, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.unionEnumMemberName(this.client.getEndpoint(), APPLICATION_JSON,
+            body, requestOptions, context));
     }
 
     /**
@@ -193,8 +193,7 @@ public final class UnionEnumsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> unionEnumMemberNameWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.unionEnumMemberNameSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.unionEnumMemberNameSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
             Context.NONE);
     }
 }

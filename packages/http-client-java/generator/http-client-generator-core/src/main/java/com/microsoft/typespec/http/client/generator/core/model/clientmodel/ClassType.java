@@ -255,6 +255,8 @@ public class ClassType implements IType, ConvertToJsonTypeTrait, ConvertFromJson
                     + TemplateUtil.getContextNone())
             .build();
     public static final ClassType CLIENT_OPTIONS = new ClassType("com.azure.core.util", "ClientOptions");
+    public static final ClassType CLOSEABLE_ITERABLE_STREAM
+        = new ClassType("com.azure.core.util", "CloseableIterableStream");
     public static final ClassType BASE_64_UTIL = new ClassType("com.azure.core.util", "Base64Util");
     public static final ClassType CONFIGURATION = withClientCoreReplacement("com.azure.core.util.Configuration",
         "io.clientcore.core.utils.configuration.Configuration");
@@ -348,6 +350,16 @@ public class ClassType implements IType, ConvertToJsonTypeTrait, ConvertFromJson
         .jsonToken("JsonToken.BOOLEAN")
         .jsonDeserializationMethod("getNullable(JsonReader::getBoolean)")
         .serializationMethodBase("writeBoolean")
+        .xmlElementDeserializationMethod("getNullableElement(Boolean::parseBoolean)")
+        .xmlAttributeDeserializationTemplate("%s.getNullableAttribute(%s, %s, Boolean::parseBoolean)")
+        .build();
+
+    public static final ClassType BOOLEAN_AS_STRING = new Builder(false).knownClass(Boolean.class)
+        .defaultValueExpressionConverter(String::toLowerCase)
+        .jsonToken("JsonToken.STRING")
+        .jsonDeserializationMethod("getNullable(nonNullReader -> Boolean.parseBoolean(nonNullReader.getString()))")
+        .serializationMethodBase("writeString")
+        .serializationValueGetterModifier(valueGetter -> "Objects.toString(" + valueGetter + ", null)")
         .xmlElementDeserializationMethod("getNullableElement(Boolean::parseBoolean)")
         .xmlAttributeDeserializationTemplate("%s.getNullableAttribute(%s, %s, Boolean::parseBoolean)")
         .build();

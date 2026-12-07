@@ -117,6 +117,35 @@ public class ClientMethod {
     private final OperationInstrumentationInfo instrumentationInfo;
 
     private final ClientMethod overloadedClientMethod;
+    private final ClientMethodSseMetadata sseMetadata;
+    private Map<String, String> constantStringNames = Map.of();
+    private Map<Integer, String> clientPropertiesValidationMethodNames = Map.of();
+
+    public String getClientPropertiesValidationMethodName(int requiredParameterIndex) {
+        return clientPropertiesValidationMethodNames.get(requiredParameterIndex);
+    }
+
+    public void setClientPropertiesValidationMethodNames(Map<Integer, String> names) {
+        clientPropertiesValidationMethodNames = Map.copyOf(names);
+    }
+
+    public void setConstantStringNames(Map<String, String> names) {
+        constantStringNames = Map.copyOf(names);
+    }
+
+    public String getConstantStringName(ProxyMethodParameter parameter) {
+        return isHoistableStringConstant(parameter) ? constantStringNames.get(parameter.getDefaultValue()) : null;
+    }
+
+    public static boolean isHoistableStringConstant(ProxyMethodParameter parameter) {
+        JavaSettings settings = JavaSettings.getInstance();
+        return !parameter.isFromClient()
+            && parameter.isConstant()
+            && parameter.getClientType() == ClassType.STRING
+            && parameter.getWireType() == ClassType.STRING
+            && parameter.getDefaultValue() != null
+            && (!settings.isOptionalConstantAsEnum() || parameter.isRequired());
+    }
 
     public ClientMethod.Builder newBuilder() {
         return new ClientMethod.Builder().description(description)
@@ -141,7 +170,8 @@ public class ClientMethod {
             .operationInstrumentationInfo(instrumentationInfo)
             .apiMetadata(apiMetadata)
             .hasWithContextOverload(hasWithContextOverload)
-            .overloadedClientMethod(overloadedClientMethod);
+            .overloadedClientMethod(overloadedClientMethod)
+            .sseMetadata(sseMetadata);
     }
 
     /**
@@ -175,7 +205,7 @@ public class ClientMethod {
         JavaVisibility methodVisibilityInWrapperClient, ImplementationDetails implementationDetails,
         MethodPollingDetails methodPollingDetails, ExternalDocumentation externalDocumentation, ApiMetadata apiMetadata,
         boolean hasWithContextOverload, OperationInstrumentationInfo instrumentationInfo,
-        ClientMethod overloadedClientMethod) {
+        ClientMethod overloadedClientMethod, ClientMethodSseMetadata sseMetadata) {
         this.description = description;
         this.returnValue = returnValue;
         this.name = name;
@@ -221,6 +251,7 @@ public class ClientMethod {
             = getMethodParameters().stream().map(ClientMethodParameter::getName).collect(Collectors.joining(", "));
         this.instrumentationInfo = instrumentationInfo;
         this.overloadedClientMethod = overloadedClientMethod;
+        this.sseMetadata = sseMetadata;
     }
 
     @Override
@@ -375,6 +406,10 @@ public class ClientMethod {
 
     public final List<String> getProxyMethodArguments(JavaSettings settings) {
         return getProxyMethod().getParameters().stream().map(parameter -> {
+            String constantName = getConstantStringName(parameter);
+            if (constantName != null) {
+                return constantName;
+            }
             String parameterName = parameter.getParameterReference();
             IType parameterWireType = parameter.getWireType();
             if (parameter.isNullable()) {
@@ -449,6 +484,10 @@ public class ClientMethod {
      */
     public ClientMethod getOverloadedClientMethod() {
         return overloadedClientMethod;
+    }
+
+    public ClientMethodSseMetadata getSseMetadata() {
+        return sseMetadata;
     }
 
     /**
@@ -642,6 +681,7 @@ public class ClientMethod {
         protected boolean hidePageableParams;
         protected OperationInstrumentationInfo instrumentationInfo;
         protected ClientMethod overloadedClientMethod;
+        protected ClientMethodSseMetadata sseMetadata;
 
         public Builder apiMetadata(ApiMetadata apiMetadata) {
             this.apiMetadata = apiMetadata;
@@ -902,6 +942,11 @@ public class ClientMethod {
             return this;
         }
 
+        public Builder sseMetadata(ClientMethodSseMetadata sseMetadata) {
+            this.sseMetadata = sseMetadata;
+            return this;
+        }
+
         /**
          * @return an immutable ClientMethod instance with the configurations on this builder.
          */
@@ -911,8 +956,8 @@ public class ClientMethod {
                 clientReference, CollectionUtil.toImmutableList(requiredNullableParameterExpressions),
                 isGroupedParameterRequired, groupedParameterTypeName, methodPageDetails, parameterTransformations,
                 methodVisibility, methodVisibilityInWrapperClient, implementationDetails, methodPollingDetails,
-                externalDocumentation, apiMetadata, hasWithContextOverload, instrumentationInfo,
-                overloadedClientMethod);
+                externalDocumentation, apiMetadata, hasWithContextOverload, instrumentationInfo, overloadedClientMethod,
+                sseMetadata);
         }
     }
 }

@@ -49,7 +49,7 @@ namespace SampleTypeSpec
 
         /// <summary> Converts a string to a <see cref="FlattenExtensibleState"/>. </summary>
         /// <param name="value"> The value. </param>
-        public static implicit operator FlattenExtensibleState?(string value) => value == null ? null : new FlattenExtensibleState(value);
+        public static implicit operator FlattenExtensibleState?(string value) => value == null ? (FlattenExtensibleState?)null : new FlattenExtensibleState(value);
 
         /// <inheritdoc/>
         [EditorBrowsable(EditorBrowsableState.Never)]

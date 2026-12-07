@@ -3,6 +3,7 @@
 
 package com.microsoft.typespec.http.client.generator.core.mapper;
 
+import com.azure.core.http.HttpHeaders;
 import com.azure.json.JsonProviders;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
@@ -12,12 +13,14 @@ import com.azure.xml.XmlSerializable;
 import com.azure.xml.XmlToken;
 import com.azure.xml.XmlWriter;
 import com.microsoft.typespec.http.client.generator.core.MockUnitJavagen;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.BooleanSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ChoiceValue;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ConstantSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ConstantValue;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Discriminator;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Language;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Languages;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.NumberSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ObjectSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Property;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Relations;
@@ -25,20 +28,27 @@ import com.microsoft.typespec.http.client.generator.core.extension.model.codemod
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SchemaContext;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SealedChoiceSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SerializationFormats;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseSchemaMetadata;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.StringSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.XmlSerializationFormat;
 import com.microsoft.typespec.http.client.generator.core.extension.model.extensionmodel.XmsExtensions;
 import com.microsoft.typespec.http.client.generator.core.extension.plugin.JavaSettings;
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethodSseMetadata;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientModel;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientModelProperty;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientModels;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.EnumType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ImplementationDetails;
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.SseModelMetadata;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFile;
+import com.microsoft.typespec.http.client.generator.core.template.ClientUtilitiesTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.EnumTemplate;
+import com.microsoft.typespec.http.client.generator.core.template.ModelTestTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.StreamSerializationModelTemplate;
 import io.clientcore.core.utils.IOExceptionCheckedFunction;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -105,6 +115,215 @@ public class ModelMapperTests {
             generated);
     }
 
+    @org.junit.jupiter.api.Test
+    public void encodedBooleanPropertiesUseStringsWithoutChangingOrdinaryBooleans() throws Exception {
+        ObjectSchema schema = object("BooleanValues", null);
+        BooleanSchema encodedBoolean = new BooleanSchema();
+        encodedBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        encodedBoolean.setEncode("string");
+        Property encoded = property("encoded", encodedBoolean);
+        encoded.setRequired(true);
+        BooleanSchema ordinaryBoolean = new BooleanSchema();
+        ordinaryBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        Property ordinary = property("ordinary", ordinaryBoolean);
+        ordinary.setRequired(true);
+        schema.getProperties().add(encoded);
+        schema.getProperties().add(ordinary);
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        JavaFile file = new JavaFile("BooleanValues.java");
+        StreamSerializationModelTemplate.getInstance().write(model, file);
+        String generated = file.getContents().toString();
+
+        Assertions.assertTrue(generated.contains("writeStringField(\"encoded\", Boolean.toString(this.encoded))"),
+            generated);
+        Assertions.assertTrue(generated.contains("writeBooleanField(\"ordinary\", this.ordinary)"), generated);
+        Assertions.assertTrue(generated.contains("reader.getBoolean()"), generated);
+        Assertions.assertTrue(generated.contains("public boolean isEncoded()"), generated);
+
+        compileModels(model);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            Object value;
+            try (JsonReader reader = JsonProviders.createReader("{\"encoded\":\"FaLsE\",\"ordinary\":false}")) {
+                value = modelClass.getMethod("fromJson", JsonReader.class).invoke(null, reader);
+            }
+            Assertions.assertFalse((boolean) modelClass.getMethod("isEncoded").invoke(value));
+            Assertions.assertFalse((boolean) modelClass.getMethod("isOrdinary").invoke(value));
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try (JsonWriter writer = JsonProviders.createWriter(output)) {
+                writer.writeJson((JsonSerializable<?>) value);
+            }
+            Assertions.assertEquals("{\"encoded\":\"false\",\"ordinary\":false}",
+                output.toString(StandardCharsets.UTF_8));
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void stringEncodedResponseHeadersUseBooleanParsing() throws Exception {
+        ObjectSchema schema = object("EncodedBooleanHeaders", null);
+        schema.setStronglyTypedHeader(true);
+        BooleanSchema encodedBoolean = new BooleanSchema();
+        encodedBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        encodedBoolean.setEncode("string");
+        Property required = property("requiredFlag", encodedBoolean);
+        required.setSerializedName("x-required-flag");
+        required.setRequired(true);
+        Property optional = property("optionalFlag", encodedBoolean);
+        optional.setSerializedName("x-optional-flag");
+        schema.getProperties().addAll(List.of(required, optional));
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        String source = compileModels(model);
+        Assertions.assertFalse(source.contains("JacksonAdapter.createDefaultSerializerAdapter()"), source);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            var constructor = modelClass.getConstructor(HttpHeaders.class);
+            HttpHeaders headers = new HttpHeaders().set("x-required-flag", "TrUe");
+            Object decoded = constructor.newInstance(headers);
+            Assertions.assertEquals(true, modelClass.getMethod("isRequiredFlag").invoke(decoded));
+            Assertions.assertNull(modelClass.getMethod("isOptionalFlag").invoke(decoded));
+
+            headers.set("x-optional-flag", "FaLsE");
+            decoded = constructor.newInstance(headers);
+            Assertions.assertEquals(false, modelClass.getMethod("isOptionalFlag").invoke(decoded));
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void stringEncodedModelPropertiesRejectInvalidValues() throws Exception {
+        ObjectSchema schema = object("EncodedScalars", null);
+        BooleanSchema booleanSchema = new BooleanSchema();
+        booleanSchema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        booleanSchema.setEncode("string");
+        NumberSchema intSchema = new NumberSchema();
+        intSchema.setType(Schema.AllSchemaTypes.INTEGER);
+        intSchema.setPrecision(32);
+        intSchema.setEncode("string");
+        NumberSchema longSchema = new NumberSchema();
+        longSchema.setType(Schema.AllSchemaTypes.INTEGER);
+        longSchema.setPrecision(64);
+        longSchema.setEncode("string");
+
+        schema.getProperties()
+            .addAll(List.of(property("enabled", booleanSchema), property("count", intSchema),
+                property("total", longSchema)));
+        schema.getProperties().forEach(p -> p.setRequired(true));
+        Property nullable = property("nullableEnabled", booleanSchema);
+        nullable.setNullable(true);
+        schema.getProperties().add(nullable);
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        compileModels(model);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            var fromJson = modelClass.getMethod("fromJson", JsonReader.class);
+            Map<String, String> invalidValues
+                = Map.of("{\"enabled\":null}", "Expected a JSON string containing true or false.", "{\"enabled\":true}",
+                    "Expected a JSON string containing true or false.", "{\"enabled\":\"not-boolean\"}",
+                    "Expected the encoded boolean to be true or false.", "{\"nullableEnabled\":\"not-boolean\"}",
+                    "Expected the encoded boolean to be true or false.", "{\"count\":null}",
+                    "Expected a non-null encoded integer.", "{\"total\":null}", "Expected a non-null encoded integer.");
+            for (Map.Entry<String, String> invalid : invalidValues.entrySet()) {
+                try (JsonReader reader = JsonProviders.createReader(invalid.getKey())) {
+                    Throwable cause
+                        = Assertions.assertThrows(InvocationTargetException.class, () -> fromJson.invoke(null, reader))
+                            .getCause();
+                    Assertions.assertInstanceOf(IOException.class, cause);
+                    Assertions.assertEquals(invalid.getValue(), cause.getMessage(), invalid.getKey());
+                }
+            }
+            try (JsonReader reader = JsonProviders.createReader("{\"count\":\"not-integer\"}")) {
+                Throwable cause
+                    = Assertions.assertThrows(InvocationTargetException.class, () -> fromJson.invoke(null, reader))
+                        .getCause();
+                Assertions.assertInstanceOf(NumberFormatException.class, cause);
+            }
+            try (JsonReader reader = JsonProviders.createReader(
+                "{\"enabled\":\"TrUe\",\"count\":\"42\",\"total\":\"2147483648\",\"nullableEnabled\":null}")) {
+                Object decoded = fromJson.invoke(null, reader);
+                Assertions.assertEquals(true, modelClass.getMethod("isEnabled").invoke(decoded));
+                Assertions.assertEquals(42, modelClass.getMethod("getCount").invoke(decoded));
+                Assertions.assertEquals(2147483648L, modelClass.getMethod("getTotal").invoke(decoded));
+                Assertions.assertNull(modelClass.getMethod("isNullableEnabled").invoke(decoded));
+            }
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void boxedEncodedBooleanAloneEmitsReader() throws Exception {
+        ObjectSchema schema = object("BoxedEncodedBoolean", null);
+        BooleanSchema booleanSchema = new BooleanSchema();
+        booleanSchema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        booleanSchema.setEncode("string");
+        Property nullable = property("enabled", booleanSchema);
+        nullable.setNullable(true);
+        schema.getProperties().add(nullable);
+
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        compileModels(model);
+        try (
+            URLClassLoader loader
+                = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader());
+            JsonReader reader = JsonProviders.createReader("{\"enabled\":\"FaLsE\"}")) {
+            Class<?> modelClass = loader.loadClass(model.getFullName());
+            Object decoded = modelClass.getMethod("fromJson", JsonReader.class).invoke(null, reader);
+            Assertions.assertEquals(false, modelClass.getMethod("isEnabled").invoke(decoded));
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void generatedModelTestsIncludeRequiredEncodedBooleans() throws Exception {
+        new MockUnitJavagen() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T getValue(String key, IOExceptionCheckedFunction<String, T> converter) {
+                return "required-fields-as-ctor-args".equals(key) ? (T) Boolean.TRUE : super.getValue(key, converter);
+            }
+        };
+        JavaSettings.clear();
+        ObjectSchema schema = object("EncodedValues", null);
+        BooleanSchema encodedBoolean = new BooleanSchema();
+        encodedBoolean.setType(Schema.AllSchemaTypes.BOOLEAN);
+        encodedBoolean.setEncode("string");
+        Property encoded = property("enabled", encodedBoolean);
+        encoded.setRequired(true);
+        schema.getProperties().add(encoded);
+        ClientModel model = ModelMapper.getInstance().map(schema);
+        String modelSource = compileModels(model);
+        Assertions.assertTrue(modelSource.contains("Missing required property: enabled"), modelSource);
+
+        JavaFile test = new JavaFile("EncodedValuesTests.java");
+        String testPackage = model.getPackage() + ".generated";
+        test.declarePackage(testPackage);
+        ModelTestTemplate.getInstance()
+            .write(new ModelTestTemplate.ModelUnitTestInfo("EncodedValuesTests", model), test);
+        String source = test.getContents().toString();
+        Assertions.assertTrue(source.contains("\\\"enabled\\\":\\\""), source);
+        Assertions.assertTrue(source.contains("model.isEnabled()"), source);
+        Path testPath = compilationDirectory.resolve("EncodedValuesTests.java");
+        Files.writeString(testPath, source);
+        ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
+        String classpath
+            = System.getProperty("java.class.path") + System.getProperty("path.separator") + compilationDirectory;
+        Assertions.assertEquals(0,
+            ToolProvider.getSystemJavaCompiler()
+                .run(null, diagnostics, diagnostics, "-classpath", classpath, "-d", compilationDirectory.toString(),
+                    testPath.toString()),
+            diagnostics.toString(StandardCharsets.UTF_8));
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { compilationDirectory.toUri().toURL() }, getClass().getClassLoader())) {
+            Class<?> generatedTest = loader.loadClass(testPackage + ".EncodedValuesTests");
+            Object instance = generatedTest.getConstructor().newInstance();
+            generatedTest.getMethod("testDeserialize").invoke(instance);
+            generatedTest.getMethod("testSerialize").invoke(instance);
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({ ",true", ",false", "lite,true", "lite,false", "premium,true", "premium,false" })
     public void mergePatchModelsAreOnlyGeneratedForNonFluentInput(String fluent, boolean input) {
@@ -139,6 +358,74 @@ public class ModelMapperTests {
         Assertions.assertEquals(mergePatch, generated.contains("updatedProperties"), generated);
         Assertions.assertEquals(mergePatch, generated.contains("JsonMergePatchHelper"), generated);
         Assertions.assertEquals(mergePatch, generated.contains("toJsonMergePatch"), generated);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+    public void mapsSseSchemasIndependentlyWithCanonicalCacheReuse(boolean eventFirst) {
+        SchemaContext sseContext = SchemaContext.fromValue("sse");
+        ObjectSchema baseSchema = object("EventsEvent", null);
+        baseSchema.setUsage(Set.of(SchemaContext.OUTPUT, SchemaContext.PUBLIC, sseContext));
+        ObjectSchema eventSchema = object("UpdateStreamEvent", null);
+        eventSchema.setUsage(Set.of(SchemaContext.OUTPUT, SchemaContext.PUBLIC, sseContext));
+        Relations children = new Relations();
+        children.setImmediate(List.of(eventSchema));
+        children.setAll(List.of(eventSchema));
+        baseSchema.setChildren(children);
+        Relations parents = new Relations();
+        parents.setImmediate(List.of(baseSchema));
+        parents.setAll(List.of(baseSchema));
+        eventSchema.setParents(parents);
+        ModelMapper mapper = ModelMapper.getInstance();
+        Assertions.assertTrue(Assertions.assertThrows(IllegalStateException.class, () -> mapper.map(baseSchema))
+            .getMessage()
+            .contains("without its rendering metadata"));
+        SseSchemaMetadata baseMetadata = new SseSchemaMetadata();
+        baseMetadata.setStreamName("Events");
+        baseSchema.setSseMetadata(baseMetadata);
+        SseSchemaMetadata eventMetadata = new SseSchemaMetadata();
+        eventMetadata.setStreamName("Events");
+        eventMetadata.setEventName("update");
+        eventSchema.setSseMetadata(eventMetadata);
+        ClientModel first = mapper.map(eventFirst ? eventSchema : baseSchema);
+        ClientModel base = mapper.map(baseSchema);
+        ClientModel mappedEvent = mapper.map(eventSchema);
+        List<ClientModel> models = List.of(base, mappedEvent);
+
+        Assertions.assertSame(eventFirst ? mappedEvent : base, first);
+        Assertions.assertSame(mappedEvent, base.getDerivedModels().get(0));
+        Assertions.assertSame(base, mapper.map(baseSchema));
+        Assertions.assertSame(mappedEvent, mapper.map(eventSchema));
+
+        Assertions.assertEquals("sse", ImplementationDetails.Usage.fromValue("sse").value());
+        Assertions.assertEquals(2, models.size());
+        Assertions.assertTrue(models.stream()
+            .allMatch(model -> model.getImplementationDetails()
+                .getUsages()
+                .contains(ImplementationDetails.Usage.fromSchemaContext(sseContext))));
+        Assertions.assertTrue(models.stream().allMatch(model -> model.getSseMetadata() != null));
+        Assertions.assertSame(base, mapper.map(baseSchema));
+        baseMetadata.setStreamName("ConflictingEvents");
+        Assertions.assertTrue(Assertions.assertThrows(IllegalStateException.class, () -> mapper.map(baseSchema))
+            .getMessage()
+            .contains("Conflicting SSE rendering"));
+
+        ObjectSchema otherBase = object("EventsEvent", null);
+        otherBase.setUsage(baseSchema.getUsage());
+        otherBase.setSseMetadata(baseMetadata);
+        Assertions.assertTrue(Assertions.assertThrows(IllegalStateException.class, () -> mapper.map(otherBase))
+            .getMessage()
+            .contains("existing ModelMapper cache entry"));
+    }
+
+    @org.junit.jupiter.api.Test
+    public void mappedSseMetadataDoesNotRetainCodeModelGraphs() {
+        for (Class<?> metadataType : List.of(ClientMethodSseMetadata.class, SseModelMetadata.class)) {
+            Assertions.assertTrue(
+                java.util.Arrays.stream(metadataType.getDeclaredFields())
+                    .noneMatch(field -> field.getType().getPackageName().contains(".extension.model.codemodel")),
+                metadataType.getName());
+        }
     }
 
     @ParameterizedTest
@@ -555,6 +842,7 @@ public class ModelMapperTests {
     private String compileModels(ClientModel root, EnumType... enums) throws Exception {
         List<String> arguments = new ArrayList<>(
             List.of("-classpath", System.getProperty("java.class.path"), "-d", compilationDirectory.toString()));
+        List<JavaFile> modelFiles = new ArrayList<>();
         for (EnumType enumType : enums) {
             JavaFile file = new JavaFile(enumType.getName() + ".java");
             file.declarePackage(enumType.getPackage());
@@ -568,12 +856,24 @@ public class ModelMapperTests {
             JavaFile file = new JavaFile(model.getName() + ".java");
             file.declarePackage(model.getPackage());
             StreamSerializationModelTemplate.getInstance().write(model, file);
+            modelFiles.add(file);
             String source = file.getContents().toString();
             if (model == root) {
                 rootSource = source;
             }
             Path path = compilationDirectory.resolve(model.getName() + ".java");
             Files.writeString(path, source);
+            arguments.add(path.toString());
+        }
+        Set<ClientUtilitiesTemplate.UtilityMethod> methods = ClientUtilitiesTemplate.getUsedMethods(modelFiles);
+        if (!methods.isEmpty()) {
+            String className = ClientUtilitiesTemplate.getClassName();
+            String qualifiedName = ClientUtilitiesTemplate.getFullClassName();
+            JavaFile file = new JavaFile(className + ".java");
+            file.declarePackage(qualifiedName.substring(0, qualifiedName.lastIndexOf('.')));
+            ClientUtilitiesTemplate.write(methods, file);
+            Path path = compilationDirectory.resolve(className + ".java");
+            Files.writeString(path, file.getContents().toString());
             arguments.add(path.toString());
         }
         ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();

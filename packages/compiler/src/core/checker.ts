@@ -50,6 +50,7 @@ import {
   isNullType,
   isTemplateInstance,
   isType,
+  isTypeRefType,
   isValue,
 } from "./type-utils.js";
 import type {
@@ -168,6 +169,7 @@ import type {
   TypeInstantiationMap,
   TypeMapper,
   TypeOfExpressionNode,
+  TypeRefType,
   TypeReferenceNode,
   TypeSpecScriptNode,
   Union,
@@ -496,6 +498,12 @@ export interface Checker {
 
   /** @internal */
   stats: CheckerStats;
+
+  /**
+   * Get or instantiate the standard `TypeRef<target>` scalar.
+   * @internal
+   */
+  getTypeRefType(target: Type): TypeRefType;
 }
 
 export interface CheckerStats {
@@ -612,6 +620,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     isTypeAssignableTo: undefined!,
     isValueOfType: undefined!,
     stats,
+    getTypeRefType,
   };
   const relation = createTypeRelationChecker(program, checker);
   checker.isTypeAssignableTo = relation.isTypeAssignableTo;
@@ -7053,7 +7062,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       // And as interating with the template declaration is not a supported feature we can just drop it.
       return null;
     } else {
-      return { ...defaultValue, type };
+      // Keep the exact type, which tells serializers the union variant a default matches.
+      return copyValue(defaultValue, { type });
     }
   }
 
@@ -7386,6 +7396,18 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
               : links.finalSymbol.flags & SymbolFlags.Union
                 ? "noUnionExpression"
                 : "default",
+          target: node.targetType,
+        }),
+      );
+    } else if (
+      links.finalSymbol?.flags &&
+      links.finalSymbol.flags & SymbolFlags.TemplateParameter
+    ) {
+      // e.g. `Bar.a::type` where `a: T` comes from a template: the decorator would never apply.
+      program.reportDiagnostic(
+        createDiagnostic({
+          code: "augment-decorator-target",
+          messageId: "noTemplateParameter",
           target: node.targetType,
         }),
       );
@@ -7763,6 +7785,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       case "EnumValue":
       case "NullValue":
       case "ScalarValue":
+      case "TypeRefValue":
       case "Function":
         return value;
     }
@@ -8759,7 +8782,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       !isTypeSpecNamespace(type.namespace)
     )
       return false;
-    if (type.kind === "Scalar") return stdType === undefined || stdType === type.name;
+    if (type.kind === "Scalar") {
+      return !isTypeRefType(program, type) && (stdType === undefined || stdType === type.name);
+    }
     if (stdType === "Array" && type === stdTypes["Array"]) return true;
     if (stdType === "Record" && type === stdTypes["Record"]) return true;
     if (type.kind === "Model") return stdType === undefined || stdType === type.name;
@@ -8768,6 +8793,26 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
   function getValueExactType(value: Value): Type | undefined {
     return valueExactTypes.get(value);
+  }
+
+  function getTypeRefType(target: Type): TypeRefType {
+    const node = typespecNamespaceBinding?.exports?.get("TypeRef")?.declarations[0];
+    compilerAssert(
+      node?.kind === SyntaxKind.ScalarStatement,
+      "The standard TypeRef scalar must have a declaration.",
+    );
+    const parameter = getTypeForNode(node.templateParameters[0]);
+    compilerAssert(parameter.kind === "TemplateParameter", "TypeRef must have a type parameter.");
+    const type = getOrInstantiateTemplate(
+      CheckContext.DEFAULT,
+      node,
+      [parameter],
+      [target],
+      { node, mapper: undefined },
+      undefined,
+    );
+    compilerAssert(isTypeRefType(program, type), "TypeRef must instantiate to a reference scalar.");
+    return type;
   }
 }
 

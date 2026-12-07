@@ -21,7 +21,10 @@ public class ModelNamer {
 
     public String modelPropertyGetterName(IType clientType, String propertyName) {
         String prefix = "get";
-        if (clientType == PrimitiveType.BOOLEAN || clientType == ClassType.BOOLEAN) {
+        if (clientType == PrimitiveType.BOOLEAN
+            || clientType == PrimitiveType.BOOLEAN_AS_STRING
+            || clientType == ClassType.BOOLEAN
+            || clientType == ClassType.BOOLEAN_AS_STRING) {
             prefix = "is";
             if (CodeNamer.toCamelCase(propertyName).startsWith(prefix)) {
                 return CodeNamer.toCamelCase(propertyName);

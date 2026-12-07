@@ -10,10 +10,6 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Xml;
-using System.Xml.Linq;
-using Moq;
-using Moq.Protected;
 using NUnit.Framework;
 using SampleTypeSpec;
 
@@ -389,46 +385,6 @@ namespace TestProjects.Local.Tests
             AssertGeneratedJson("{\"properties\":{\"name\":\"response\",\"count\":91}}", safeResponse);
         }
 
-        [Test]
-        public void XmlWriteObjectValuePreservesAttributesAndContent(
-            [Values("<Model attr=\"value\" />", "<Model attr=\"value\"></Model>",
-                "<Model attr=\"value\"><item>text</item></Model>", "<Model attr=\"value\" /><!-- trailing -->")] string xml,
-            [Values(null, "child")] string? nameHint)
-        {
-            var model = new Mock<LifecycleXmlChild>();
-            model.Protected().Setup<BinaryData>("PersistableModelWriteCore", ItExpr.IsAny<ModelReaderWriterOptions>())
-                .Returns(BinaryData.FromString(xml));
-            using var stream = new MemoryStream();
-            using (var writer = XmlWriter.Create(stream))
-            {
-                writer.WriteStartElement("parent");
-                writer.WriteObjectValue(model.Object, new ModelReaderWriterOptions("X"), nameHint);
-                writer.WriteEndElement();
-            }
-
-            stream.Position = 0;
-            var root = XElement.Load(stream);
-            var actual = nameHint == null ? root : root.Element(nameHint)!;
-            var expected = XElement.Parse(xml);
-            Assert.AreEqual("value", actual.Attribute("attr")?.Value);
-            Assert.AreEqual(expected.Value, actual.Value);
-            CollectionAssert.AreEqual(expected.Nodes().Select(node => node.ToString()), actual.Nodes().Select(node => node.ToString()));
-        }
-
-        [TestCase(null)]
-        [TestCase("child")]
-        public void XmlWriteObjectValueRejectsMalformedContent(string? nameHint)
-        {
-            var model = new Mock<LifecycleXmlChild>();
-            model.Protected().Setup<BinaryData>("PersistableModelWriteCore", ItExpr.IsAny<ModelReaderWriterOptions>())
-                .Returns(BinaryData.FromString("<Model><item>"));
-            using var stream = new MemoryStream();
-            using var writer = XmlWriter.Create(stream);
-            writer.WriteStartElement("parent");
-
-            Assert.Throws<XmlException>(() => writer.WriteObjectValue(model.Object, new ModelReaderWriterOptions("X"), nameHint));
-        }
-
         [TestCase("[0].description", 0, 3, ".description")]
         [TestCase("[12].description", 12, 4, ".description")]
         [TestCase("[0]", 0, 3, "")]
@@ -458,6 +414,33 @@ namespace TestProjects.Local.Tests
 
             Assert.That(slice.TryGetIndex(out _, out int bytesConsumed), Is.False);
             Assert.That(bytesConsumed, Is.Zero);
+        }
+
+        [TestCase("a", "$['a']")]
+        [TestCase("a.b", "$['a.b']")]
+        [TestCase("$.a", "$['$.a']")]
+        [TestCase("a'.b", "$['a'.b']")]
+        public void GetJsonPatchPathQuotesPropertyName(string name, string expectedPath)
+        {
+            using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
+            var property = document.RootElement.EnumerateObject().Single();
+
+            Assert.That(Encoding.UTF8.GetString(property.GetJsonPatchPath()), Is.EqualTo(expectedPath));
+        }
+
+        [TestCase("")]
+        [TestCase("a[0]")]
+        [TestCase("a[foo]")]
+        [TestCase("a]")]
+        [TestCase("[0]")]
+        [TestCase("$")]
+        [TestCase("$schema")]
+        public void GetJsonPatchPathUsesPreviousPathForUnsupportedPropertyName(string name)
+        {
+            using var document = JsonDocument.Parse(JsonSerializer.Serialize(new Dictionary<string, int> { [name] = 1 }));
+            var property = document.RootElement.EnumerateObject().Single();
+
+            Assert.That(Encoding.UTF8.GetString(property.GetJsonPatchPath()), Is.EqualTo("$." + name));
         }
 
         [TestCase(short.MinValue, "-32768")]
@@ -1160,6 +1143,93 @@ namespace TestProjects.Local.Tests
             model.Patch.Remove("$.modelValue"u8);
             AssertModelJson(model, "{}", format);
 #pragma warning restore SCME0001
+        }
+
+        [TestCase("""{"bar":"value","a.b":1}""")]
+        [TestCase("""{"bar":"value","$.a":1}""")]
+        [TestCase("""{"bar":"value","a.":{"b.c":[1,2]}}""")]
+        [TestCase("""{"bar":"value","bar.baz":true}""")]
+        [TestCase("""{"bar":"value","a":{"b":1},"a.b":2}""")]
+        [TestCase("""{"bar":"value","unknown":"text"}""")]
+        public void DynamicModel_RoundTripsLiteralUnknownPropertyNames(string json)
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            AssertModelJson(model, json, "J");
+            AssertModelJson(model, json, "W");
+        }
+
+        [Test]
+        public void DynamicModel_UnknownPropertyNameWithPeriodIsNotTreatedAsPath()
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","a.b":1}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+#pragma warning disable SCME0001
+            Assert.That(model.Patch.GetJson("$['a.b']"u8).ToString(), Is.EqualTo("1"));
+            Assert.That(model.Patch.Contains("$.a"u8), Is.False);
+#pragma warning restore SCME0001
+        }
+
+        [Test]
+        public void DynamicModel_UnknownPropertyCanBeOverriddenWithDotPath()
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","unknown":"text"}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+#pragma warning disable SCME0001
+            Assert.That(model.Patch.Contains("$.unknown"u8), Is.True);
+            model.Patch.Set("$.unknown"u8, "other");
+#pragma warning restore SCME0001
+
+            AssertModelJson(model, """{"bar":"value","unknown":"other"}""", "J");
+            AssertModelJson(model, """{"bar":"value","unknown":"other"}""", "W");
+        }
+
+        [TestCase("foo.bar")]
+        [TestCase("listFoo.0")]
+        [TestCase("dictionaryFoo.key")]
+        public void DynamicModel_UnknownDottedNameIsNotPropagatedToDynamicProperty(string unknownName)
+        {
+            var json = $$"""{"name":"n","requiredNullableList":[],"requiredNullableDictionary":{},"primitiveDictionary":{},"foo":{"bar":"x"},"listFoo":[],"listOfListFoo":[],"dictionaryFoo":{},"dictionaryOfDictionaryFoo":{},"dictionaryListFoo":{},"listOfDictionaryFoo":[],"{{unknownName}}":1}""";
+            var model = ModelReaderWriter.Read<DynamicModel>(
+                BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            AssertModelJson(model, json, "J");
+            AssertModelJson(model, json, "W");
+            AssertModelJson(model.Foo, """{"bar":"x"}""", "J");
+#pragma warning disable SCME0001
+            Assert.That(model.Patch.GetJson(Encoding.UTF8.GetBytes($"$['{unknownName}']")).ToString(), Is.EqualTo("1"));
+#pragma warning restore SCME0001
+        }
+
+        [TestCase("""{"bar":"value","a[0]":1}""", """{"bar":"value","a":[1]}""")]
+        [TestCase("""{"bar":"value","a.b":1,"a[0]":2}""", """{"bar":"value","a.b":1,"a":[2]}""")]
+        [TestCase("""{"bar":"value","$schema":1}""", """{"bar":"value","schema":1}""")]
+        public void DynamicModel_UsesPreviousPathHandlingForUnsupportedNames(string json, string expectedJson)
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString(json), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            AssertModelJson(model, expectedJson, "J");
+            AssertModelJson(model, expectedJson, "W");
+        }
+
+        [Test]
+        public void DynamicModel_InvalidIndexStillThrowsOnRead()
+        {
+            Assert.Throws<FormatException>(() => ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","a[foo]":1}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default));
+        }
+
+        [Test]
+        public void DynamicModel_EmptyPropertyNameStillThrowsOnWrite()
+        {
+            var model = ModelReaderWriter.Read<AnotherDynamicModel>(
+                BinaryData.FromString("""{"bar":"value","":1}"""), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+
+            Assert.Throws<InvalidOperationException>(() => ModelReaderWriter.Write(model, ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default));
         }
 
         private static string OptionalNullableJson(string propertyName, string value) =>

@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import tsptest.experimental.annotations.Preview;
@@ -260,7 +259,7 @@ public final class PreviewModel implements JsonSerializable<PreviewModel> {
 
     /**
      * Get the customized property: The customized property.
-     *
+     * 
      * @return the customized value.
      */
     @Generated
@@ -270,7 +269,7 @@ public final class PreviewModel implements JsonSerializable<PreviewModel> {
 
     /**
      * Set the customized property: The customized property.
-     *
+     * 
      * @param customized the customized value to set.
      * @return the PreviewModel object itself.
      */
@@ -309,12 +308,8 @@ public final class PreviewModel implements JsonSerializable<PreviewModel> {
      */
     @Generated
     public static PreviewModel fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            PreviewModel deserializedPreviewModel = new PreviewModel();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.experimental.implementation.ClientUtils.readObject(jsonReader, PreviewModel::new,
+            (deserializedPreviewModel, fieldName, reader) -> {
                 if ("value".equals(fieldName)) {
                     deserializedPreviewModel.value = reader.getString();
                 } else if ("stableValue".equals(fieldName)) {
@@ -336,9 +331,6 @@ public final class PreviewModel implements JsonSerializable<PreviewModel> {
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedPreviewModel;
-        });
+            });
     }
 }

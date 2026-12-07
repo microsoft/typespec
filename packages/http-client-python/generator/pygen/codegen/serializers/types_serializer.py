@@ -10,7 +10,7 @@ from typing import Any, Optional
 from ..models import ModelType, CodeModel
 from ..models.enum_type import EnumType
 from ..models.imports import FileImport, ImportType
-from ..models.utils import NamespaceType
+from ..models.utils import NamespaceType, python_string_literal
 from ..models.property import Property
 from .model_serializer import _documentation_string
 from .import_serializer import FileImportSerializer
@@ -247,11 +247,9 @@ class TypesSerializer(BaseSerializer):
     def needs_flat_typeddict(model: ModelType) -> bool:
         """Whether a TypedDict must be emitted in flat (non-inheriting) form.
 
-        PEP 589 forbids changing an inherited TypedDict field's requiredness in a subclass. When a
-        child redeclares an inherited field with a different requiredness (e.g. the parent renders it
-        as optional via ``total=False`` while the child needs ``Required[...]``), subclassing would
-        emit an illegal ``Overwriting TypedDict field ... while extending`` construct. Such models are
-        instead rendered as a flat TypedDict that lists every field (inherited + own) directly.
+        TypedDict subclasses cannot redeclare inherited fields, including when a discriminator
+        narrows a string to a literal or changes its requiredness. Render those models flat,
+        listing every field (inherited + own) directly.
 
         Models with keyword wire_names already flatten all fields via the functional form, so they
         never hit this path.
@@ -267,12 +265,17 @@ class TypesSerializer(BaseSerializer):
                     (p for p in model.properties if p.client_name == parent_prop.client_name),
                     None,
                 )
-                if child_prop is None or child_prop is parent_prop:
-                    # Not overridden by the child (same object is reused when inherited unchanged).
+                if child_prop is None:
                     continue
                 parent_required = not (parent_prop.optional or parent_prop.client_default_value is not None)
                 child_required = not (child_prop.optional or child_prop.client_default_value is not None)
-                if parent_required != child_required:
+                if (
+                    parent_required != child_required
+                    or child_prop.is_base_discriminator
+                    or child_prop.type_annotation() != parent_prop.type_annotation()
+                    or child_prop.type_annotation(serialize_namespace_type=NamespaceType.TYPES_FILE)
+                    != parent_prop.type_annotation(serialize_namespace_type=NamespaceType.TYPES_FILE)
+                ):
                     return True
         return False
 
@@ -362,13 +365,17 @@ class TypesSerializer(BaseSerializer):
 
         Uses functional form when any property wire_name is a Python keyword
         (e.g. 'and', 'class') since keywords can't be identifiers in class bodies.
+
+        Subclasses also get ``total=False``: TypedDict totality is not inherited and only applies
+        to the keys declared in that class body, so without it every optional field a subclass adds
+        would become required. Required fields are always wrapped in ``Required[...]``.
         """
         if self.has_keyword_wire_names(model):
             return ""  # functional form is rendered separately
         non_discriminated_parents = [p for p in model.parents if not p.discriminated_subtypes]
         if non_discriminated_parents and not self.needs_flat_typeddict(model):
             basename = ", ".join([m.name for m in non_discriminated_parents])
-            return f"class {model.name}({basename}):{model.pylint_disable()}"
+            return f"class {model.name}({basename}, total=False):{model.pylint_disable()}"
         return f"class {model.name}(TypedDict, total=False):{model.pylint_disable()}"
 
     def declare_functional_model(self, model: ModelType) -> str:
@@ -388,9 +395,9 @@ class TypesSerializer(BaseSerializer):
             type_annotation = _qualify_shadowed_builtins(type_annotation, shadowed)
             is_optional = prop.optional or prop.client_default_value is not None
             if is_optional:
-                entries.append(f'    "{prop.wire_name}": {type_annotation},')
+                entries.append(f"    {python_string_literal(prop.wire_name)}: {type_annotation},")
             else:
-                entries.append(f'    "{prop.wire_name}": Required[{type_annotation}],')
+                entries.append(f"    {python_string_literal(prop.wire_name)}: Required[{type_annotation}],")
         fields = "\n".join(entries)
         return f'{model.name} = TypedDict("{model.name}", {{\n{fields}\n}}, total=False)'
 

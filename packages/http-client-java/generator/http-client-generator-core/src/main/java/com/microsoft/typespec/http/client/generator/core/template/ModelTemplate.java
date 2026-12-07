@@ -27,6 +27,7 @@ import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaIfB
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaJavadocComment;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaModifier;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaVisibility;
+import com.microsoft.typespec.http.client.generator.core.template.util.LroOperationIdModelHelper;
 import com.microsoft.typespec.http.client.generator.core.template.util.ModelTemplateHeaderHelper;
 import com.microsoft.typespec.http.client.generator.core.util.ClientModelUtil;
 import com.microsoft.typespec.http.client.generator.core.util.ExperimentalAnnotationUtil;
@@ -69,6 +70,11 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
     }
 
     public final void write(ClientModel model, JavaFile javaFile) {
+        if (model.hasUsage(ImplementationDetails.Usage.SSE)) {
+            SseEventModelTemplate.getInstance().write(model, javaFile);
+            return;
+        }
+
         if (model.getParentModelName() != null && model.getParentModelName().equals(model.getName())) {
             throw new IllegalStateException("Parent model name is same as model name: " + model.getName());
         }
@@ -77,9 +83,11 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
 
         JavaSettings settings = JavaSettings.getInstance();
         ClientModelPropertiesManager propertiesManager = new ClientModelPropertiesManager(model, settings);
+        LroOperationIdModelHelper lroOperationId = new LroOperationIdModelHelper(model, this::addGeneratedAnnotation);
         Set<String> imports = settings.isStreamStyleSerialization() ? new StreamStyleImports() : new LinkedHashSet<>();
 
         addImports(imports, model, settings);
+        lroOperationId.addImports(imports, settings);
 
         List<ClientModelPropertyReference> propertyReferences = this.getClientModelPropertyReferences(model);
         propertyReferences.forEach(p -> p.addImportsTo(imports, false));
@@ -148,7 +156,8 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
                 discriminator -> addFieldAnnotations(model, discriminator, classBlock, settings), settings);
 
             // properties
-            addProperties(propertiesManager, classBlock);
+            addProperties(propertiesManager, classBlock, requireSerialization);
+            lroOperationId.addField(classBlock);
 
             // add jsonMergePatch related properties and accessors
             if (ClientModelUtil.isJsonMergePatchModel(model, settings)) {
@@ -171,7 +180,9 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
 
                 if (!property.isPolymorphicDiscriminator()
                     || PolymorphicDiscriminatorHandler.generateGetter(model, property, settings)) {
-                    generateGetterJavadoc(classBlock, property);
+                    if (!lroOperationId.writeGetterJavadoc(classBlock, property)) {
+                        generateGetterJavadoc(classBlock, property);
+                    }
                     addGeneratedAnnotation(classBlock);
                     if (property.isAdditionalProperties() && !settings.isStreamStyleSerialization()) {
                         classBlock.annotation("JsonAnyGetter");
@@ -186,9 +197,12 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
                     }
                     ExperimentalAnnotationUtil.write(classBlock, property.getApiMetadata());
                     classBlock.method(methodVisibility, null,
-                        propertyClientType + " " + getGetterName(model, property) + "()",
-                        methodBlock -> addGetterMethod(propertyWireType, propertyClientType, property, treatAsXml,
-                            methodBlock, settings));
+                        propertyClientType + " " + getGetterName(model, property) + "()", methodBlock -> {
+                            if (!lroOperationId.writeGetterBody(methodBlock, property)) {
+                                addGetterMethod(propertyWireType, propertyClientType, property, treatAsXml, methodBlock,
+                                    settings);
+                            }
+                        });
                 }
 
                 if (ClientModelUtil.needsPublicSetter(property, settings) && !immutableModel) {
@@ -254,6 +268,8 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
                     });
                 }
             }
+
+            lroOperationId.addAccessors(classBlock);
 
             if (settings.getClientFlattenAnnotationTarget() == JavaSettings.ClientFlattenAnnotationTarget.NONE) {
                 // reference to properties from flattened client model
@@ -605,14 +621,26 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
      *
      * @param classBlock The Java class.
      */
-    private void addProperties(ClientModelPropertiesManager propertiesManager, JavaClass classBlock) {
+    private void addProperties(ClientModelPropertiesManager propertiesManager, JavaClass classBlock,
+        boolean requireSerialization) {
+        ClientModel model = propertiesManager.getModel();
+        JavaSettings settings = propertiesManager.getSettings();
+        boolean standaloneImmutableXmlModel = requireSerialization
+            && settings.isStreamStyleSerialization()
+            && model.getXmlName() != null
+            && !model.isStronglyTypedHeader()
+            && !model.isPolymorphic()
+            && model.getParentModelName() == null
+            && model.getDerivedModels().isEmpty()
+            && ClientModelUtil.isImmutableOutputModel(model, settings);
         for (ClientModelProperty property : getFieldProperties(propertiesManager)) {
-            addProperty(property, propertiesManager.getModel(), classBlock, propertiesManager.getSettings());
+            addProperty(property, model, classBlock, settings, standaloneImmutableXmlModel,
+                propertiesManager.hasConstructorArguments());
         }
     }
 
     private void addProperty(ClientModelProperty property, ClientModel model, JavaClass classBlock,
-        JavaSettings settings) {
+        JavaSettings settings, boolean standaloneImmutableXmlModel, boolean hasConstructorArguments) {
         String propertyName = property.getName();
         IType propertyType = property.getWireType();
 
@@ -624,6 +652,7 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
         defaultValue = property.getDefaultValue();
 
         String fieldSignature;
+        boolean finalUnwrappedList = false;
         if (model.isUsedInXml()) {
             if (property.isXmlWrapper()) {
                 if (!settings.isStreamStyleSerialization()) {
@@ -639,6 +668,17 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
                 if (property.isRequired() && settings.isRequiredFieldsAsConstructorArgs()) {
                     // required property is initialized via constructor
                     fieldSignature = propertyType + " " + propertyName;
+                } else if (standaloneImmutableXmlModel
+                    && !property.isRequired()
+                    && !property.isConstant()
+                    && !property.isAdditionalProperties()
+                    && !property.isXmlAttribute()
+                    && !property.isXmlText()
+                    && !property.getNeedsFlatten()) {
+                    // fromXml either replaces the field with a populated local or appends to the initialized field.
+                    finalUnwrappedList = !hasConstructorArguments;
+                    fieldSignature
+                        = propertyType + " " + propertyName + (finalUnwrappedList ? " = new ArrayList<>()" : "");
                 } else {
                     fieldSignature = propertyType + " " + propertyName + " = new ArrayList<>()";
                 }
@@ -688,7 +728,9 @@ public class ModelTemplate implements IJavaTemplate<ClientModel, JavaFile> {
         if (model.isStronglyTypedHeader() && ClientModelUtil.isImmutableOutputModel(model, settings)) {
             // a shortcut for Headers class
             classBlock.privateFinalMemberVariable(fieldSignature);
-        } else if (ClientModelUtil.includePropertyInConstructor(property, settings) || property.isConstant()) {
+        } else if (finalUnwrappedList
+            || ClientModelUtil.includePropertyInConstructor(property, settings)
+            || property.isConstant()) {
             classBlock.privateFinalMemberVariable(fieldSignature);
         } else {
             classBlock.privateMemberVariable(fieldSignature);

@@ -365,6 +365,8 @@ export function createStringSchema(
 export interface BooleanSchema extends BaseSchema {
   /** the schema type  */
   type: SchemaType.Boolean;
+  /** The encoded type on the wire. */
+  encode?: string;
 }
 export function createBooleanSchema(
   name: string,
@@ -585,6 +587,13 @@ export function createDiscriminator(property: Property): Discriminator {
   return { property, immediate: {}, all: {} };
 }
 
+/** Source rendering information for a synthetic SSE envelope. */
+export interface SseSchemaMetadata {
+  streamName: string;
+  eventName?: string;
+  terminal?: boolean;
+}
+
 /** a schema that represents a type with child properties. */
 export interface ObjectSchema extends BaseSchema {
   /** the schema type  */
@@ -600,6 +609,7 @@ export interface ObjectSchema extends BaseSchema {
   parents?: Relations;
   children?: Relations;
   discriminatorValue?: string;
+  sseMetadata?: SseSchemaMetadata;
 }
 export function createObjectSchema(
   name: string,

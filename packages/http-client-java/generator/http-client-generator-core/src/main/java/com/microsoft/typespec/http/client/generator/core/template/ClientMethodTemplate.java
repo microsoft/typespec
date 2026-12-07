@@ -41,7 +41,6 @@ import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.utils.CoreUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -134,7 +133,13 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         // Parameter expressions to validate for non-null value.
         final List<String> paramReferenceExpressions = clientMethod.getRequiredNullableParameterExpressions();
         // Parameter expressions for custom validation (key is the expression, value is the validation).
-        final Map<String, String> validateParamExpressions = new LinkedHashMap<>(clientMethod.getValidateExpressions());
+        final Map<String, String> validateParamExpressions = TemplateUtil.getValidationExpressions(clientMethod);
+
+        if (settings.isAzureV1()) {
+            addSharedValidations(function, clientMethod, settings, paramReferenceExpressions, validateParamExpressions,
+                isSync);
+            return;
+        }
 
         for (String paramReferenceExpression : paramReferenceExpressions) {
             final JavaIfBlock nullCheck = function.ifBlock(paramReferenceExpression + " == null", ifBlock -> {
@@ -165,6 +170,65 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         }
     }
 
+    private static void addSharedValidations(JavaBlock function, ClientMethod method, JavaSettings settings,
+        List<String> required, Map<String, String> validations, boolean sync) {
+        Set<String> parameterNames
+            = method.getParameters().stream().map(ClientMethodParameter::getName).collect(Collectors.toSet());
+        if (method.getProxyMethod() != null) {
+            method.getProxyMethod().getParameters().forEach(parameter -> parameterNames.add(parameter.getName()));
+        }
+        String errorName = "validationError";
+        for (int suffix = 2; parameterNames.contains(errorName); suffix++) {
+            errorName = "validationError" + suffix;
+        }
+        final String error = errorName;
+        if (!required.isEmpty()) {
+            function.line("IllegalArgumentException %s;", error);
+        }
+        Set<String> clientProperties = method.getProxyMethod() == null
+            ? Set.of()
+            : method.getProxyMethod()
+                .getParameters()
+                .stream()
+                .filter(ProxyMethodParameter::isFromClient)
+                .map(ProxyMethodParameter::getParameterReference)
+                .collect(Collectors.toSet());
+        for (int index = 0; index < required.size(); index++) {
+            String expression = required.get(index);
+            String check;
+            String validation;
+            String validatorName = method.getClientPropertiesValidationMethodName(index);
+            if (validatorName != null) {
+                do {
+                    String property = required.get(index);
+                    validations.remove(property);
+                    index++;
+                } while (index < required.size() && clientProperties.contains(required.get(index)));
+                index--;
+                check = validatorName + "()";
+                validation = null;
+            } else {
+                check = ClientUtilitiesTemplate.reference(function,
+                    ClientUtilitiesTemplate.UtilityMethod.VALIDATE_NOT_NULL) + "(" + expression + ", "
+                    + ClassType.STRING.defaultValueExpression(expression) + ")";
+                validation = validations.remove(expression);
+            }
+            JavaIfBlock invalid = function.ifBlock("(" + error + " = " + check + ") != null", block -> {
+                if (sync) {
+                    block.line("throw " + (settings.isUseClientLogger() ? "LOGGER.atError().log(" + error + ")" : error)
+                        + ";");
+                } else {
+                    block.methodReturn("Mono.error(" + error + ")");
+                }
+            });
+            if (validation != null) {
+                invalid.elseBlock(block -> block.line(validation + ";"));
+            }
+        }
+        validations.forEach((expression, validation) -> function.ifBlock(expression + " != null",
+            block -> block.line(validation + ";")));
+    }
+
     /**
      * Adds optional variable instantiations into the client method.
      *
@@ -172,13 +236,37 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
      * @param clientMethod The client method.
      */
     protected static void addOptionalVariables(JavaBlock function, ClientMethod clientMethod) {
-        if (!clientMethod.getOnlyRequiredParameters()) {
+        addOptionalVariables(function, clientMethod, false);
+    }
+
+    private static void addOptionalVariables(JavaBlock function, ClientMethod clientMethod,
+        boolean includeNextPageParameters) {
+        ClientMethod overloadedMethod = clientMethod.getOverloadedClientMethod();
+        if (!clientMethod.getOnlyRequiredParameters() && overloadedMethod == null) {
             return;
         }
 
-        for (ClientMethodParameter parameter : clientMethod.getMethodParameters()) {
-            if (parameter.isRequired()) {
-                // Parameter is required and will be part of the method signature.
+        Set<String> referencedParameters = clientMethod.getMethodParameters()
+            .stream()
+            .map(ClientMethodParameter::getName)
+            .collect(Collectors.toSet());
+        if (includeNextPageParameters) {
+            clientMethod.getMethodPageDetails()
+                .getNextMethod()
+                .getMethodParameters()
+                .stream()
+                .map(ClientMethodParameter::getName)
+                // The next-link argument is supplied by the paging lambda, not by an omitted parameter local.
+                .filter(name -> !"nextLink".equals(name))
+                .forEach(referencedParameters::add);
+        }
+
+        List<ClientMethodParameter> parameters
+            = overloadedMethod == null ? clientMethod.getMethodParameters() : overloadedMethod.getMethodParameters();
+        for (ClientMethodParameter parameter : parameters) {
+            if (parameter.isRequired()
+                || (!clientMethod.getOnlyRequiredParameters() && clientMethod.getMethodParameters().contains(parameter))
+                || !referencedParameters.contains(parameter.getName())) {
                 continue;
             }
             if (clientMethod.isPageStreamingType()
@@ -214,7 +302,7 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
                 : MethodUtil.getParameters(clientMethod.getOverloadedClientMethod(), false);
 
         for (ProxyMethodParameter parameter : proxyMethodParameters) {
-            if (parameter.isFromClient()) {
+            if (parameter.isFromClient() || clientMethod.getConstantStringName(parameter) != null) {
                 // parameter is scoped to the client, hence no local variable instantiation for it.
                 continue;
             }
@@ -748,6 +836,14 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
 
     @Override
     public void write(ClientMethod clientMethod, JavaType typeBlock) {
+        write(clientMethod, typeBlock, false);
+    }
+
+    public void writeWithInheritedDocumentation(ClientMethod clientMethod, JavaType typeBlock) {
+        write(clientMethod, typeBlock, true);
+    }
+
+    private void write(ClientMethod clientMethod, JavaType typeBlock, boolean inheritsDocumentation) {
         final boolean writingInterface = typeBlock instanceof JavaInterface;
         if (clientMethod.getMethodVisibility() != JavaVisibility.Public && writingInterface) {
             return;
@@ -756,8 +852,16 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         JavaSettings settings = JavaSettings.getInstance();
 
         ProxyMethod restAPIMethod = clientMethod.getProxyMethod();
-        generateJavadoc(clientMethod, typeBlock, restAPIMethod, writingInterface);
+        if (inheritsDocumentation && !writingInterface && clientMethod.getMethodVisibility() == JavaVisibility.Public) {
+            typeBlock.annotation("Override");
+        } else {
+            generateJavadoc(clientMethod, typeBlock, restAPIMethod, writingInterface);
+        }
         ExperimentalAnnotationUtil.write(typeBlock, clientMethod.getApiMetadata());
+
+        if (generateContextOverload(clientMethod, typeBlock, settings)) {
+            return;
+        }
 
         switch (clientMethod.getType()) {
             case PagingSync:
@@ -870,6 +974,10 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         }
     }
 
+    protected boolean generateContextOverload(ClientMethod clientMethod, JavaType typeBlock, JavaSettings settings) {
+        return false;
+    }
+
     protected void generateProtocolPagingSync(ClientMethod clientMethod, JavaType typeBlock, JavaSettings settings) {
         generatePagingSync(clientMethod, typeBlock, settings);
     }
@@ -883,7 +991,7 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         addServiceMethodAnnotation(typeBlock, ReturnType.COLLECTION);
         if (clientMethod.getMethodPageDetails().nonNullNextLink()) {
             writeMethod(typeBlock, clientMethod.getMethodVisibility(), clientMethod.getDeclaration(), function -> {
-                addOptionalVariables(function, clientMethod);
+                addOptionalVariables(function, clientMethod, true);
 
                 String nextOptions
                     = availablePagingVariableName("requestOptionsForNextPage", pagingVariableNames(clientMethod));
@@ -1051,10 +1159,8 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
 
     protected void pagedSinglePageResponseConversion(ProxyMethod restAPIMethod, ClientMethod clientMethod,
         JavaSettings settings, JavaBlock function) {
-        function.line("return new PagedResponseBase<>(");
-        function.line("res.getRequest(),");
-        function.line("res.getStatusCode(),");
-        function.line("res.getHeaders(),");
+        function.line("return %s(res,",
+            ClientUtilitiesTemplate.reference(function, ClientUtilitiesTemplate.UtilityMethod.CREATE_PAGED_RESPONSE));
         if (isXmlPagingResponse(clientMethod, settings)) {
             function.line("%s,", xmlPageItemsExpression(clientMethod));
         } else if (settings.isDataPlaneClient()) {
@@ -1109,7 +1215,7 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         addServiceMethodAnnotation(typeBlock, ReturnType.COLLECTION);
         if (clientMethod.getMethodPageDetails().nonNullNextLink()) {
             writeMethod(typeBlock, clientMethod.getMethodVisibility(), clientMethod.getDeclaration(), function -> {
-                addOptionalVariables(function, clientMethod);
+                addOptionalVariables(function, clientMethod, true);
                 if (settings.isDataPlaneClient()) {
                     String nextOptions
                         = availablePagingVariableName("requestOptionsForNextPage", pagingVariableNames(clientMethod));
@@ -1156,7 +1262,7 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
         addServiceMethodAnnotation(typeBlock, ReturnType.COLLECTION);
         if (clientMethod.getMethodPageDetails().nonNullNextLink()) {
             writeMethod(typeBlock, clientMethod.getMethodVisibility(), clientMethod.getDeclaration(), function -> {
-                addOptionalVariables(function, clientMethod);
+                addOptionalVariables(function, clientMethod, true);
                 if (settings.isDataPlaneClient()) {
                     String nextOptions
                         = availablePagingVariableName("requestOptionsForNextPage", pagingVariableNames(clientMethod));
@@ -1649,11 +1755,9 @@ public class ClientMethodTemplate extends ClientMethodTemplateBase {
                 function.line("return FluxUtil.withContext(context -> " + serviceMethodCall + ")");
             }
             function.indent(() -> {
-                function.line(".map(res -> new PagedResponseBase<>(");
+                function.line(".map(res -> %s(res,", ClientUtilitiesTemplate.reference(function,
+                    ClientUtilitiesTemplate.UtilityMethod.CREATE_PAGED_RESPONSE));
                 function.indent(() -> {
-                    function.line("res.getRequest(),");
-                    function.line("res.getStatusCode(),");
-                    function.line("res.getHeaders(),");
                     if (isXmlPagingResponse(clientMethod, settings)) {
                         function.line("%s,", xmlPageItemsExpression(clientMethod));
                     } else if (settings.isDataPlaneClient() && settings.isAzureV1()) {

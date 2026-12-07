@@ -160,6 +160,8 @@ public final class OverloadClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The list operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -185,8 +187,8 @@ public final class OverloadClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> listWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.list(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.list(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -214,8 +216,7 @@ public final class OverloadClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> listWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.listSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.listSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -244,9 +245,8 @@ public final class OverloadClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> listByScopeWithResponseAsync(String scope, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.listByScope(this.getEndpoint(), scope, accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.listByScope(this.getEndpoint(), scope, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -275,7 +275,6 @@ public final class OverloadClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> listByScopeWithResponse(String scope, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.listByScopeSync(this.getEndpoint(), scope, accept, requestOptions, Context.NONE);
+        return service.listByScopeSync(this.getEndpoint(), scope, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

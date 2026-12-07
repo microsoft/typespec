@@ -159,6 +159,8 @@ public final class ServiceClientNameConflictClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_PLAIN = "text/plain";
+
     /**
      * The ping operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -178,8 +180,7 @@ public final class ServiceClientNameConflictClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> pingWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/plain";
-        return FluxUtil.withContext(context -> service.ping(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.ping(this.getEndpoint(), TEXT_PLAIN, requestOptions, context));
     }
 
     /**
@@ -201,7 +202,6 @@ public final class ServiceClientNameConflictClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> pingWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/plain";
-        return service.pingSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.pingSync(this.getEndpoint(), TEXT_PLAIN, requestOptions, Context.NONE);
     }
 }
