@@ -1687,7 +1687,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
 
             Assert.IsFalse(derivedMethod!.Signature.Parameters.Any(p => p.Name == "type"));
 
-            // This standalone write expects the unshortened snapshot, outside generation.
+            // This standalone write expects fully qualified names, outside generation.
             PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
             var content = new TypeProviderWriter(modelFactory).Write().Content;
             Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
