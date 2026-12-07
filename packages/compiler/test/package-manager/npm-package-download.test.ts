@@ -98,6 +98,28 @@ it("reports tarball response stream failures", async () => {
   );
 });
 
+it("rejects oversized compressed tarballs and cancels the response", async () => {
+  const chunk = new Uint8Array(1024 * 1024);
+  let chunks = 0;
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (chunks++ === 70) {
+        controller.close();
+      } else {
+        controller.enqueue(chunk);
+      }
+    },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+
+  await expect(downloadAndExtractPackage(manifest, "/tmp/test")).rejects.toThrow(
+    "Compressed tarball exceeds the maximum size",
+  );
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
 it("reports invalid tarball streams", async () => {
   const server = http.createServer((_req, res) => {
     res.writeHead(200);

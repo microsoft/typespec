@@ -7,6 +7,8 @@ import { promisify } from "util";
 import { gunzip } from "zlib";
 
 const BLOCK_SIZE = 512;
+const MAX_DECOMPRESSED_SIZE = 128 * 1024 * 1024;
+const MAX_DECOMPRESSION_RATIO = 1000;
 const decoder = new TextDecoder();
 
 export interface TarEntry {
@@ -29,7 +31,24 @@ export async function extractTarball(
   dest: string,
   options: ExtractTarballOptions = {},
 ): Promise<void> {
-  const data = await promisify(gunzip)(gzipped);
+  const maxOutputLength = Math.max(
+    1,
+    Math.min(MAX_DECOMPRESSED_SIZE, gzipped.byteLength * MAX_DECOMPRESSION_RATIO),
+  );
+  let data: Buffer;
+  try {
+    data = await promisify(gunzip)(gzipped, { maxOutputLength });
+  } catch (error) {
+    if (error instanceof RangeError && "code" in error && error.code === "ERR_BUFFER_TOO_LARGE") {
+      throw new Error(
+        `Tar archive exceeds the maximum decompressed size of ${maxOutputLength} bytes.`,
+        {
+          cause: error,
+        },
+      );
+    }
+    throw error;
+  }
   const root = resolve(dest);
   const strip = options.strip ?? 0;
   const createdDirs = new Set<string>();
@@ -76,6 +95,7 @@ export function* readTarEntries(data: Uint8Array): Generator<TarEntry> {
   let paxPath: string | undefined;
   let paxSize: number | undefined;
   let longName: string | undefined;
+  let hasPaxHeader = false;
 
   while (offset + BLOCK_SIZE <= data.length) {
     const header = data.subarray(offset, offset + BLOCK_SIZE);
@@ -83,20 +103,33 @@ export function* readTarEntries(data: Uint8Array): Generator<TarEntry> {
     validateChecksum(header);
 
     const typeFlag = String.fromCharCode(header[156]);
-    const size = paxSize ?? readNumber(header, 124, 12);
+    const isMetadata = typeFlag === "x" || typeFlag === "g" || typeFlag === "K" || typeFlag === "L";
+    const size = validateSize((isMetadata ? undefined : paxSize) ?? readNumber(header, 124, 12));
     const contentStart = offset + BLOCK_SIZE;
-    const contentEnd = contentStart + size;
-    if (contentEnd > data.length) {
+    if (size > data.length - contentStart) {
       throw new Error("Unexpected end of tar archive.");
     }
+    const contentEnd = contentStart + size;
     const content = data.subarray(contentStart, contentEnd);
     offset = contentStart + Math.ceil(size / BLOCK_SIZE) * BLOCK_SIZE;
 
     switch (typeFlag) {
       case "x": {
+        // Multiple local PAX headers are interpreted inconsistently by tar readers.
+        if (hasPaxHeader) {
+          throw new Error("Multiple PAX headers for the same tar entry.");
+        }
+        hasPaxHeader = true;
         const records = parsePaxRecords(content);
         paxPath = records.path;
-        paxSize = records.size === undefined ? undefined : Number(records.size);
+        if (records.size === undefined) {
+          paxSize = undefined;
+        } else {
+          if (!/^[0-9]+$/.test(records.size)) {
+            throw new Error("Invalid tar entry size.");
+          }
+          paxSize = validateSize(Number(records.size));
+        }
         continue;
       }
       case "g":
@@ -111,6 +144,7 @@ export function* readTarEntries(data: Uint8Array): Generator<TarEntry> {
     paxPath = undefined;
     paxSize = undefined;
     longName = undefined;
+    hasPaxHeader = false;
 
     yield {
       path,
@@ -124,6 +158,13 @@ export function* readTarEntries(data: Uint8Array): Generator<TarEntry> {
       content,
     };
   }
+}
+
+function validateSize(size: number): number {
+  if (!Number.isSafeInteger(size) || size < 0) {
+    throw new Error("Invalid tar entry size.");
+  }
+  return size;
 }
 
 function readHeaderPath(header: Uint8Array): string {
@@ -161,7 +202,7 @@ function readNumber(buffer: Uint8Array, offset: number, length: number): number 
     return value;
   }
   const value = readString(buffer, offset, length).trim();
-  return value === "" ? 0 : parseInt(value, 8);
+  return value === "" ? 0 : /^[0-7]+$/.test(value) ? parseInt(value, 8) : NaN;
 }
 
 function parsePaxRecords(content: Uint8Array): Record<string, string> {

@@ -4,7 +4,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { gzipSync } from "zlib";
-import { extractTarball } from "../../src/package-manger/tar.js";
+import { extractTarball, readTarEntries } from "../../src/package-manger/tar.js";
 
 let root: string;
 beforeEach(async () => {
@@ -58,12 +58,90 @@ it("rejects corrupted headers", async () => {
   );
 });
 
-function tarEntry(name: string, content: string): Buffer {
+it("rejects archives that expand beyond the decompression limit", async () => {
+  const tarball = gzipSync(Buffer.alloc(8 * 1024 * 1024));
+
+  await expect(extractTarball(tarball, join(root, "out"))).rejects.toThrow(
+    "Tar archive exceeds the maximum decompressed size",
+  );
+  expect(await readdir(root)).toEqual([]);
+});
+
+it("rejects negative entry sizes before attempting to process them", () => {
+  const entry = tarEntry("package/invalid", "", { size: "-0000001000\0" });
+
+  expect(() => readTarEntries(entry).next()).toThrow("Invalid tar entry size.");
+});
+
+it("rejects negative metadata sizes without processing subsequent entries", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("pax", "", { type: "x", size: "-0000000001\0" }),
+      tarEntry("package/ok.txt", "ok"),
+      Buffer.alloc(1024),
+    ]),
+  );
+
+  await expect(extractTarball(tarball, join(root, "out"), { strip: 1 })).rejects.toThrow(
+    "Invalid tar entry size.",
+  );
+});
+
+it.each(["11 size=-1\n", "17 size=Infinity\n"])("rejects invalid PAX size %s", async (record) => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("pax", record, { type: "x" }),
+      tarEntry("package/ok.txt", ""),
+      Buffer.alloc(1024),
+    ]),
+  );
+
+  await expect(extractTarball(tarball, join(root, "out"), { strip: 1 })).rejects.toThrow(
+    "Invalid tar entry size.",
+  );
+});
+
+it("does not apply PAX file sizes to intervening GNU long-name headers", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("pax", "9 size=4\n", { type: "x" }),
+      tarEntry("longname", "package/renamed.txt\0", { type: "L" }),
+      tarEntry("package/ignored.txt", "data"),
+      Buffer.alloc(1024),
+    ]),
+  );
+  const dest = join(root, "out");
+
+  await extractTarball(tarball, dest, { strip: 1 });
+
+  expect(await readFile(join(dest, "renamed.txt"), "utf8")).toBe("data");
+});
+
+it("rejects multiple PAX headers for the same entry", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("pax1", "29 path=package/from-pax.txt\n", { type: "x" }),
+      tarEntry("pax2", "9 size=4\n", { type: "x" }),
+      tarEntry("package/header.txt", "data"),
+      Buffer.alloc(1024),
+    ]),
+  );
+
+  await expect(extractTarball(tarball, join(root, "out"), { strip: 1 })).rejects.toThrow(
+    "Multiple PAX headers for the same tar entry.",
+  );
+});
+
+function tarEntry(
+  name: string,
+  content: string,
+  options: { type?: string; size?: string } = {},
+): Buffer {
   const header = Buffer.alloc(512);
   header.write(name, 0);
   header.write("0000644\0", 100);
-  header.write(content.length.toString(8).padStart(11, "0") + "\0", 124);
-  header.write("0", 156);
+  header.write(options.size ?? content.length.toString(8).padStart(11, "0") + "\0", 124);
+  header.write(options.type ?? "0", 156);
   header.write("ustar\x0000", 257);
   header.fill(0x20, 148, 156);
   const checksum = header.reduce((sum, byte) => sum + byte, 0);
