@@ -20,8 +20,6 @@ $previousRestoreConfigFile = $env:RestoreConfigFile
 $previousNuGetAudit = $env:NuGetAudit
 # On CI, oversubscribe generation since each job spends much of its time on process startup and I/O.
 $generationParallelism = $env:TF_BUILD ? [Environment]::ProcessorCount * 2 : 0
-# On CI, Spector tests only run in jobs that set CSHARP_RUN_SPECTOR_TESTS (see eng/pipeline/templates/ci-stages.yml).
-$runSpectorTests = (-not $env:TF_BUILD) -or ($env:CSHARP_RUN_SPECTOR_TESTS -eq 'true')
 try {
     # Ensure all dotnet processes, including those spawned by npm scripts and generation,
     # restore through the repository's Azure DevOps feed instead of nuget.org.
@@ -49,12 +47,7 @@ try {
 
             Invoke-LoggedCommand "node --test ./playground-server.Tests/install-azure-generators.node-test.mjs ./playground-server.Tests/deploy.node-test.mjs" -GroupOutput
 
-            if ($runSpectorTests) {
-                Invoke-LoggedCommand "./eng/scripts/Get-Spector-Coverage.ps1 -SkipBuild -GenerationParallelism $generationParallelism" -GroupOutput
-            }
-            else {
-                Write-Host "Skipping Spector tests; they run in the primary Node Linux and Windows CI jobs." -ForegroundColor Yellow
-            }
+            Invoke-LoggedCommand "./eng/scripts/Get-Spector-Coverage.ps1 -SkipBuild -GenerationParallelism $generationParallelism" -GroupOutput
         }
         finally {
             Pop-Location

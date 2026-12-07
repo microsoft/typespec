@@ -5,10 +5,6 @@ parameters:
   - name: DependsOn
     type: object
     default: []
-  # Spector tests only run in the Linux and Windows test jobs for this Node version; only the Linux job uploads coverage.
-  - name: PrimaryNodeVersion
-    type: string
-    default: "24.x"
 
 stages:
   - template: /eng/emitters/pipelines/templates/stages/emitter-stages.yml
@@ -41,7 +37,6 @@ stages:
           TestArguments: -GenerationChecks
       Condition: ${{ parameters.Condition }}
       DependsOn: ${{ parameters.DependsOn }}
-      PrimaryNodeVersion: ${{ parameters.PrimaryNodeVersion }}
       LanguageShortName: "csharp"
       AdditionalInitializeSteps:
         - pwsh: |
@@ -49,16 +44,11 @@ stages:
             Write-Host "##vso[task.setvariable variable=DOTNET_NOLOGO]true"
             Write-Host "##vso[task.setvariable variable=DOTNET_CLI_TELEMETRY_OPTOUT]true"
             Write-Host "##vso[task.setvariable variable=DOTNET_SKIP_FIRST_TIME_EXPERIENCE]true"
-            $primaryNodeMajor = "${{ split(parameters.PrimaryNodeVersion, '.')[0] }}"
-            $spectorJobs = @("Test_linux_$primaryNodeMajor", "Test_windows_$primaryNodeMajor")
-            if ($spectorJobs -contains "$(System.PhaseName)" -or $spectorJobs -contains "$(Agent.JobName)") {
-              Write-Host "##vso[task.setvariable variable=CSHARP_RUN_SPECTOR_TESTS]true"
-            }
           displayName: "Configure NuGet cache and .NET CLI"
         - task: Cache@2
           displayName: "Cache NuGet packages"
           inputs:
-            key: '"nuget" | "$(Agent.OS)" | eng/nuget.config | packages/http-client-csharp/generator/Packages.Data.props | packages/http-client-csharp/generator/Directory.Build.targets | packages/http-client-csharp/**/*.csproj, !packages/http-client-csharp/node_modules/**'
+            key: '"nuget" | "$(Agent.OS)" | eng/nuget.config | packages/http-client-csharp/generator/Packages.Data.props | packages/http-client-csharp/generator/Directory.Build.targets | packages/http-client-csharp/**/*.csproj, !packages/http-client-csharp/node_modules/**, !packages/http-client-csharp/generator/artifacts/**'
             restoreKeys: |
               "nuget" | "$(Agent.OS)"
             path: $(NUGET_PACKAGES)
