@@ -153,6 +153,60 @@ describe("ARM internal access", () => {
   });
 });
 
+describe("boolean string encoding", () => {
+  it("preserves string encoding without changing ordinary booleans", async () => {
+    const entrypoint = fileURLToPath(
+      new URL("./fixtures/boolean-string-encoding.tsp", import.meta.url),
+    );
+    const program = await compile(NodeHost, entrypoint, { noEmit: true });
+    expectDiagnosticEmpty(program.diagnostics);
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure", "dev-options": {} },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+    const booleanValues = model.schemas.objects!.find(
+      (schema) => schema.language.default.name === "BooleanValues",
+    )!;
+    const encoded = booleanValues.properties!.find(
+      (property) => property.language.default.name === "encoded",
+    )!;
+    const ordinary = booleanValues.properties!.find(
+      (property) => property.language.default.name === "ordinary",
+    )!;
+
+    expect(encoded.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+    expect(ordinary.schema).toMatchObject({ type: SchemaType.Boolean });
+    expect(ordinary.schema).not.toHaveProperty("encode");
+
+    const operations = model.clients.flatMap((client) =>
+      client.operationGroups.flatMap((group) => group.operations ?? []),
+    );
+    for (const name of ["roundTrip", "scalarRoundTrip"]) {
+      const operation = operations.find((operation) => operation.language.default.name === name)!;
+      const body = operation.parameters!.find(
+        (parameter) => parameter.language.default.name === "body",
+      )!;
+      expect(body.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+      expect(operation.responses!.find(isSchemaResponse)!.schema).toMatchObject({
+        type: SchemaType.Boolean,
+        encode: "string",
+      });
+    }
+    const optionalBody = operations
+      .find((operation) => operation.language.default.name === "optionalBody")!
+      .parameters!.find((parameter) => parameter.language.default.name === "body")!;
+    expect(optionalBody.required).toBe(false);
+    expect(optionalBody.schema).toMatchObject({ type: SchemaType.Boolean, encode: "string" });
+  });
+});
+
 describe("LRO operation ID metadata", () => {
   it("uses the selected polling link and preserves both operation ID sources", async () => {
     const program = await compile(
@@ -2007,6 +2061,94 @@ describe("code model characterization", () => {
       expect(stringify(sortGraph(model), { version: "1.1" })).toMatchSnapshot();
     },
   );
+
+  it.each([
+    [{ flavor: "azure" }, true],
+    [{ flavor: "azure", "generate-tests": false }, true],
+    [{ flavor: "azure", "generate-samples": false }, true],
+    [{ flavor: "azure", "generate-samples": false, "generate-tests": false }, false],
+    [{ flavor: "generic" }, false],
+  ] as const)(
+    "only transfers LRO examples for enabled artifacts (%j)",
+    async (options, expected) => {
+      const program = await compile(
+        NodeHost,
+        fileURLToPath(
+          new URL("../../generator/http-client-generator-test/tsp/lro.tsp", import.meta.url),
+        ),
+        { noEmit: true },
+      );
+      const model = await new CodeModelBuilder(program, {
+        program,
+        emitterOutputDir: "/code-model-test-output",
+        options,
+        perf: {
+          startTimer: () => ({ end: () => 0 }),
+          time: (_label, callback) => callback(),
+          timeAsync: (_label, callback) => callback(),
+          report: () => {},
+        },
+      }).build();
+      expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      const operations = model.clients.flatMap((client) =>
+        client.operationGroups.flatMap((group) => group.operations ?? []),
+      );
+      expect(operations.some((operation) => operation.extensions?.["x-ms-examples"])).toBe(
+        expected,
+      );
+    },
+  );
+
+  it("transfers identical operation examples when only samples or tests are enabled", async () => {
+    const buildOperationExamples = async (options: {
+      flavor: string;
+      "generate-samples": boolean;
+      "generate-tests": boolean;
+    }) => {
+      const program = await compile(
+        NodeHost,
+        fileURLToPath(
+          new URL("../../generator/http-client-generator-test/tsp/lro.tsp", import.meta.url),
+        ),
+        { noEmit: true },
+      );
+      const model = await new CodeModelBuilder(program, {
+        program,
+        emitterOutputDir: "/code-model-test-output",
+        options,
+        perf: {
+          startTimer: () => ({ end: () => 0 }),
+          time: (_label, callback) => callback(),
+          timeAsync: (_label, callback) => callback(),
+          report: () => {},
+        },
+      }).build();
+      expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+
+      return model.clients.flatMap((client) =>
+        client.operationGroups.flatMap((group) =>
+          (group.operations ?? []).flatMap((operation) => {
+            const examples = operation.extensions?.["x-ms-examples"];
+            return examples ? [{ operationId: operation.operationId, examples }] : [];
+          }),
+        ),
+      );
+    };
+
+    const sampleExamples = await buildOperationExamples({
+      flavor: "azure",
+      "generate-samples": true,
+      "generate-tests": false,
+    });
+    const testExamples = await buildOperationExamples({
+      flavor: "azure",
+      "generate-samples": false,
+      "generate-tests": true,
+    });
+
+    expect(sampleExamples.length).toBeGreaterThan(0);
+    expect(testExamples).toEqual(sampleExamples);
+  });
 
   it.each(["standard", "azure", "azurev2"])(
     "honors response replacements in %s clients",

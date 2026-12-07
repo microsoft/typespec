@@ -192,6 +192,8 @@ public final class StringOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getKnownValue operation.
      * 
@@ -205,8 +207,7 @@ public final class StringOperationsImpl {
     public Response<DaysOfWeekExtensibleEnum> getKnownValueWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Extensible.String.getKnownValue", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getKnownValue(this.client.getEndpoint(), accept, updatedContext);
+                return service.getKnownValue(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -223,8 +224,7 @@ public final class StringOperationsImpl {
     public Response<DaysOfWeekExtensibleEnum> getUnknownValueWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Extensible.String.getUnknownValue",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getUnknownValue(this.client.getEndpoint(), accept, updatedContext);
+                return service.getUnknownValue(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -242,8 +242,7 @@ public final class StringOperationsImpl {
     public Response<Void> putKnownValueWithResponse(DaysOfWeekExtensibleEnum body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Extensible.String.putKnownValue", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putKnownValue(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putKnownValue(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -261,8 +260,7 @@ public final class StringOperationsImpl {
     public Response<Void> putUnknownValueWithResponse(DaysOfWeekExtensibleEnum body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Enum.Extensible.String.putUnknownValue",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putUnknownValue(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.putUnknownValue(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

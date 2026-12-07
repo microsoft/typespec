@@ -303,6 +303,7 @@ export class CodeModelBuilder {
   private namespace: string;
   private baseJavaNamespace!: string;
   private sdkContext!: SdkContext;
+  private includeOperationExamples = false;
   private options: Partial<EmitterOptionsDev>;
   private codeModel: CodeModel;
   private emitterContext: EmitContext<EmitterOptions>;
@@ -399,6 +400,12 @@ export class CodeModelBuilder {
     sdkContextOptions.additionalDecorators = ["Azure\\.ClientGenerator\\.Core\\.@override"];
     this.sdkContext = await createSdkContext(this.emitterContext, LIB_NAME, sdkContextOptions);
     this.program.reportDiagnostics(this.sdkContext.diagnostics);
+    // Samples and tests consume examples only in the Azure data-plane and management generators.
+    // Missing options default to enabled in the Java launcher.
+    this.includeOperationExamples =
+      (this.sdkContext.arm || this.isAzureV1()) &&
+      (optionBoolean(this.options["generate-samples"]) !== false ||
+        optionBoolean(this.options["generate-tests"]) !== false);
 
     // metadata
     if (this.sdkContext.sdkPackage.metadata.apiVersions) {
@@ -1100,7 +1107,9 @@ export class CodeModelBuilder {
     const httpOperation = sdkMethod.operation;
     const operationId = groupName ? `${groupName}_${operationName}` : `${operationName}`;
 
-    const operationExamples = this.getOperationExample(sdkMethod);
+    const operationExamples = this.includeOperationExamples
+      ? this.getOperationExample(sdkMethod)
+      : undefined;
     const codeModelOperation = createOperation(operationName, sdkMethod.doc ?? "", {
       operationId: operationId,
       summary: sdkMethod.summary,
@@ -3276,12 +3285,13 @@ export class CodeModelBuilder {
   }
 
   private processBooleanSchema(type: SdkBuiltInType, name: string): BooleanSchema {
-    return addSchema(
-      this.codeModel.schemas,
-      createBooleanSchema(name, type.doc ?? "", {
-        summary: type.summary,
-      }),
-    );
+    const schema = createBooleanSchema(name, type.doc ?? "", {
+      summary: type.summary,
+    });
+    if (type.encode === "string") {
+      schema.encode = type.encode;
+    }
+    return addSchema(this.codeModel.schemas, schema);
   }
 
   private processArraySchema(type: SdkArrayType, name: string): ArraySchema {

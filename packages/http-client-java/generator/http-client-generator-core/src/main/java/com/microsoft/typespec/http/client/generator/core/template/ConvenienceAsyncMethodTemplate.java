@@ -229,7 +229,9 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
         String expressionMapFromBinaryData
             = expressionMapFromBinaryData(responseBodyType, rawType, mediaTypes, typeReferenceStaticClasses);
         if (expressionMapFromBinaryData != null) {
-            return String.format(".map(%s)", expressionMapFromBinaryData);
+            boolean nullableBoolean = SupportedMimeType.getResponseKnownMimeType(mediaTypes) == SupportedMimeType.JSON
+                && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType));
+            return String.format(nullableBoolean ? ".mapNotNull(%s)" : ".map(%s)", expressionMapFromBinaryData);
         } else {
             // no need to do the map
             return "";
@@ -242,6 +244,11 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
             return null;
         }
         SupportedMimeType mimeType = SupportedMimeType.getResponseKnownMimeType(mediaTypes);
+        if ((mimeType == SupportedMimeType.JSON || mimeType == SupportedMimeType.TEXT)
+            && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType))) {
+            return "protocolMethodData -> " + expressionConvertFromBinaryData(responseBodyType, rawType,
+                "protocolMethodData", mediaTypes, typeReferenceStaticClasses);
+        }
         String serializerArgument = xmlSerializerArgument(mimeType, responseBodyType);
         switch (mimeType) {
             case TEXT:

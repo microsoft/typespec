@@ -138,6 +138,8 @@ public final class StringAndArraysImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class StringAndArraysImpl {
     public Response<GetResponse7> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.StringAndArray.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class StringAndArraysImpl {
     public Response<Void> sendWithResponse(StringAndArrayCases prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.StringAndArray.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest7 sendRequest7 = new SendRequest7(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest7, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest7, updatedContext);
             });
     }
 }

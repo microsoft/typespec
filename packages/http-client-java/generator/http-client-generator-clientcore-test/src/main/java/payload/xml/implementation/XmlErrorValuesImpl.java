@@ -112,6 +112,8 @@ public final class XmlErrorValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -125,8 +127,7 @@ public final class XmlErrorValuesImpl {
     public Response<SimpleModel> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.XmlErrorValue.get", requestContext,
             updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 }

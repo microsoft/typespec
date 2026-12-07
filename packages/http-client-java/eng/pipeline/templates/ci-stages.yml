@@ -1,3 +1,5 @@
+# cspell:ignore Dmaven
+
 parameters:
   - name: Condition
     type: string
@@ -20,6 +22,20 @@ stages:
           file: typespec-http-client-java-*.tgz
           type: npm
       UnitTestArgs: -UnitTests
+      AdditionalInitializeSteps:
+        - pwsh: |
+            $repo = "$(Pipeline.Workspace)/.m2/repository"
+            $mavenOptions = "$env:MAVEN_OPTS -Dmaven.repo.local=$repo -Dorg.slf4j.simpleLogger.defaultLogLevel=warn".Trim()
+            Write-Host "##vso[task.setvariable variable=MAVEN_CACHE_FOLDER]$repo"
+            Write-Host "##vso[task.setvariable variable=MAVEN_OPTS]$mavenOptions"
+          displayName: "Configure Maven cache and logging"
+        - task: Cache@2
+          displayName: "Cache Maven dependencies"
+          inputs:
+            key: '"maven" | "$(Agent.OS)" | packages/http-client-java/generator/pom.xml'
+            restoreKeys: |
+              "maven" | "$(Agent.OS)"
+            path: $(MAVEN_CACHE_FOLDER)
       TestMatrix:
         RegenCheck:
           TestArguments: -GenerationChecks

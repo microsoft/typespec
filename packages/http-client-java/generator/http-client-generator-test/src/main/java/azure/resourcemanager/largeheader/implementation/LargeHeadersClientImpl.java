@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.largeheader.implementation;
 
+import static azure.resourcemanager.largeheader.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.largeheader.fluent.LargeHeadersClient;
 import azure.resourcemanager.largeheader.fluent.models.CancelResultInner;
 import com.azure.core.annotation.ExpectedResponses;
@@ -24,7 +26,6 @@ import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -84,6 +85,8 @@ public final class LargeHeadersClientImpl implements LargeHeadersClient {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The two6k operation.
      * 
@@ -96,11 +99,10 @@ public final class LargeHeadersClientImpl implements LargeHeadersClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Flux<ByteBuffer>>> two6kWithResponseAsync(String resourceGroupName, String largeHeaderName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.two6k(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, largeHeaderName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.two6k(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, largeHeaderName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -131,9 +133,8 @@ public final class LargeHeadersClientImpl implements LargeHeadersClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> two6kWithResponse(String resourceGroupName, String largeHeaderName, Context context) {
-        final String accept = "application/json";
         return service.two6kSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, largeHeaderName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, largeHeaderName, APPLICATION_JSON, context);
     }
 
     /**

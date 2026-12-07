@@ -118,6 +118,8 @@ public final class ExtensibleStringsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The putExtensibleStringValue operation.
      * 
@@ -134,10 +136,8 @@ public final class ExtensibleStringsImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("SpecialWords.ExtensibleStrings.putExtensibleStringValue",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.putExtensibleStringValue(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.putExtensibleStringValue(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+                    body, updatedContext);
             });
     }
 }

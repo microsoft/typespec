@@ -276,6 +276,8 @@ public final class EnumDiscriminatorClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Receive model with extensible enum discriminator type.
      * <p><strong>Response Body Schema</strong></p>
@@ -299,9 +301,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getExtensibleModelWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getExtensibleModel(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getExtensibleModel(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -326,8 +327,7 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getExtensibleModelWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getExtensibleModelSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getExtensibleModelSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -353,9 +353,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putExtensibleModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.putExtensibleModel(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putExtensibleModel(this.getEndpoint(), APPLICATION_JSON, input,
+            requestOptions, context));
     }
 
     /**
@@ -381,8 +380,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putExtensibleModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putExtensibleModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putExtensibleModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -408,9 +407,8 @@ public final class EnumDiscriminatorClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>>
         getExtensibleModelMissingDiscriminatorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getExtensibleModelMissingDiscriminator(this.getEndpoint(),
-            accept, requestOptions, context));
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -435,8 +433,7 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getExtensibleModelMissingDiscriminatorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getExtensibleModelMissingDiscriminatorSync(this.getEndpoint(), accept, requestOptions,
+        return service.getExtensibleModelMissingDiscriminatorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions,
             Context.NONE);
     }
 
@@ -464,9 +461,8 @@ public final class EnumDiscriminatorClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>>
         getExtensibleModelWrongDiscriminatorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getExtensibleModelWrongDiscriminator(this.getEndpoint(), accept,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.getExtensibleModelWrongDiscriminator(this.getEndpoint(),
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -491,8 +487,7 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getExtensibleModelWrongDiscriminatorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getExtensibleModelWrongDiscriminatorSync(this.getEndpoint(), accept, requestOptions,
+        return service.getExtensibleModelWrongDiscriminatorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions,
             Context.NONE);
     }
 
@@ -519,9 +514,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getFixedModelWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getFixedModel(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getFixedModel(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -546,8 +540,7 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getFixedModelWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getFixedModelSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getFixedModelSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -573,9 +566,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putFixedModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putFixedModel(this.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.putFixedModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -601,8 +593,7 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putFixedModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putFixedModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putFixedModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -628,9 +619,8 @@ public final class EnumDiscriminatorClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>>
         getFixedModelMissingDiscriminatorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.getFixedModelMissingDiscriminator(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.getFixedModelMissingDiscriminator(this.getEndpoint(),
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -655,8 +645,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getFixedModelMissingDiscriminatorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getFixedModelMissingDiscriminatorSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getFixedModelMissingDiscriminatorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -682,9 +672,8 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getFixedModelWrongDiscriminatorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.getFixedModelWrongDiscriminator(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.getFixedModelWrongDiscriminator(this.getEndpoint(),
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -709,7 +698,7 @@ public final class EnumDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getFixedModelWrongDiscriminatorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getFixedModelWrongDiscriminatorSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getFixedModelWrongDiscriminatorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 }

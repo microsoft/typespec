@@ -79,6 +79,8 @@ public final class VisibilityWritesImpl {
             @BodyParam("application/json") BinaryData dog, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The create operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -114,10 +116,8 @@ public final class VisibilityWritesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> createWithResponseAsync(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.create(this.client.getEndpoint(), contentType, accept, dog, requestOptions, context));
+        return FluxUtil.withContext(context -> service.create(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, dog, requestOptions, context));
     }
 
     /**
@@ -155,8 +155,7 @@ public final class VisibilityWritesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> createWithResponse(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createSync(this.client.getEndpoint(), contentType, accept, dog, requestOptions, Context.NONE);
+        return service.createSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, dog, requestOptions,
+            Context.NONE);
     }
 }

@@ -222,6 +222,8 @@ public final class LongRunningClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The longRunning operation.
      * 
@@ -385,9 +387,8 @@ public final class LongRunningClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getJobWithResponseAsync(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getJob(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            id, accept, requestOptions, context));
+            id, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -439,9 +440,8 @@ public final class LongRunningClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getJobWithResponse(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getJobSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, accept, requestOptions,
-            Context.NONE);
+        return service.getJobSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, APPLICATION_JSON,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -504,8 +504,6 @@ public final class LongRunningClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> createJobWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
@@ -520,8 +518,9 @@ public final class LongRunningClientImpl {
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return FluxUtil.withContext(context -> service.createJob(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), contentType, accept, body, requestOptionsLocal, context));
+        return FluxUtil
+            .withContext(context -> service.createJob(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                APPLICATION_JSON, APPLICATION_JSON, body, requestOptionsLocal, context));
     }
 
     /**
@@ -584,8 +583,6 @@ public final class LongRunningClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createJobWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
@@ -600,8 +597,8 @@ public final class LongRunningClientImpl {
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return service.createJobSync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType, accept,
-            body, requestOptionsLocal, Context.NONE);
+        return service.createJobSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptionsLocal, Context.NONE);
     }
 
     /**

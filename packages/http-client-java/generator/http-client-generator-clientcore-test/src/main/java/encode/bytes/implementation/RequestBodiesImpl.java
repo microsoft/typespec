@@ -209,6 +209,12 @@ public final class RequestBodiesImpl {
         }
     }
 
+    private static final String APPLICATION_OCTET_STREAM = "application/octet-stream";
+
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The defaultMethod operation.
      * 
@@ -225,8 +231,7 @@ public final class RequestBodiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.RequestBody.default", requestContext,
             updatedContext -> {
-                final String contentType = "application/octet-stream";
-                return service.defaultMethod(this.client.getEndpoint(), contentType, value, contentLength,
+                return service.defaultMethod(this.client.getEndpoint(), APPLICATION_OCTET_STREAM, value, contentLength,
                     updatedContext);
             });
     }
@@ -246,8 +251,7 @@ public final class RequestBodiesImpl {
     public Response<Void> octetStreamWithResponse(BinaryData value, long contentLength, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.RequestBody.octetStream", requestContext,
             updatedContext -> {
-                final String contentType = "application/octet-stream";
-                return service.octetStream(this.client.getEndpoint(), contentType, value, contentLength,
+                return service.octetStream(this.client.getEndpoint(), APPLICATION_OCTET_STREAM, value, contentLength,
                     updatedContext);
             });
     }
@@ -268,8 +272,7 @@ public final class RequestBodiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.RequestBody.customContentType", requestContext,
             updatedContext -> {
-                final String contentType = "image/png";
-                return service.customContentType(this.client.getEndpoint(), contentType, value, contentLength,
+                return service.customContentType(this.client.getEndpoint(), IMAGE_PNG, value, contentLength,
                     updatedContext);
             });
     }
@@ -288,8 +291,7 @@ public final class RequestBodiesImpl {
     public Response<Void> base64WithResponse(byte[] value, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.RequestBody.base64", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.base64(this.client.getEndpoint(), contentType, value, updatedContext);
+                return service.base64(this.client.getEndpoint(), APPLICATION_JSON, value, updatedContext);
             });
     }
 
@@ -307,9 +309,8 @@ public final class RequestBodiesImpl {
     public Response<Void> base64urlWithResponse(byte[] value, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.RequestBody.base64url", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 Base64Uri valueConverted = Base64Uri.encode(value);
-                return service.base64url(this.client.getEndpoint(), contentType, valueConverted, updatedContext);
+                return service.base64url(this.client.getEndpoint(), APPLICATION_JSON, valueConverted, updatedContext);
             });
     }
 }

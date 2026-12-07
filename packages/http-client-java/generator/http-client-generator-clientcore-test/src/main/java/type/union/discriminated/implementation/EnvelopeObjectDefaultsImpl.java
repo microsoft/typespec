@@ -124,6 +124,8 @@ public final class EnvelopeObjectDefaultsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -140,8 +142,7 @@ public final class EnvelopeObjectDefaultsImpl {
     public Response<BinaryData> getWithResponse(String kind, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Envelope.Object.Default.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), kind, accept, updatedContext);
+                return service.get(this.client.getEndpoint(), kind, APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -161,9 +162,8 @@ public final class EnvelopeObjectDefaultsImpl {
     public Response<BinaryData> putWithResponse(BinaryData input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Envelope.Object.Default.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, accept, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+                    updatedContext);
             });
     }
 }

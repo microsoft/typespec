@@ -99,6 +99,8 @@ public final class AnimalOperationsImpl {
             @BodyParam("application/json") BinaryData animal, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Update a pet as an animal.
      * <p><strong>Request Body Schema</strong></p>
@@ -134,10 +136,8 @@ public final class AnimalOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updatePetAsAnimalWithResponseAsync(BinaryData animal,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.updatePetAsAnimal(this.client.getEndpoint(), contentType, accept,
-            animal, requestOptions, context));
+        return FluxUtil.withContext(context -> service.updatePetAsAnimal(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, animal, requestOptions, context));
     }
 
     /**
@@ -174,10 +174,8 @@ public final class AnimalOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updatePetAsAnimalWithResponse(BinaryData animal, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.updatePetAsAnimalSync(this.client.getEndpoint(), contentType, accept, animal, requestOptions,
-            Context.NONE);
+        return service.updatePetAsAnimalSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, animal,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -215,10 +213,8 @@ public final class AnimalOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateDogAsAnimalWithResponseAsync(BinaryData animal,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.updateDogAsAnimal(this.client.getEndpoint(), contentType, accept,
-            animal, requestOptions, context));
+        return FluxUtil.withContext(context -> service.updateDogAsAnimal(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, animal, requestOptions, context));
     }
 
     /**
@@ -255,9 +251,7 @@ public final class AnimalOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateDogAsAnimalWithResponse(BinaryData animal, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.updateDogAsAnimalSync(this.client.getEndpoint(), contentType, accept, animal, requestOptions,
-            Context.NONE);
+        return service.updateDogAsAnimalSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, animal,
+            requestOptions, Context.NONE);
     }
 }

@@ -201,7 +201,10 @@ public final class ModelTemplateHeaderHelper {
 
         boolean needsTryCatch = false;
         String setter;
-        if (wireType == PrimitiveType.BOOLEAN || wireType == ClassType.BOOLEAN) {
+        if (wireType == PrimitiveType.BOOLEAN
+            || wireType == ClassType.BOOLEAN
+            || wireType == PrimitiveType.BOOLEAN_AS_STRING
+            || wireType == ClassType.BOOLEAN_AS_STRING) {
             setter = "Boolean.parseBoolean(" + rawHeaderAccess + ")";
         } else if (wireType == PrimitiveType.DOUBLE || wireType == ClassType.DOUBLE) {
             setter = "Double.parseDouble(" + rawHeaderAccess + ")";

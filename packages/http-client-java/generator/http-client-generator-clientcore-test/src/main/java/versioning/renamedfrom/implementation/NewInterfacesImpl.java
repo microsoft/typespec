@@ -128,6 +128,8 @@ public final class NewInterfacesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The newOpInNewInterface operation.
      * 
@@ -142,10 +144,9 @@ public final class NewInterfacesImpl {
     public Response<NewModel> newOpInNewInterfaceWithResponse(NewModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.RenamedFrom.NewInterface.newOpInNewInterface",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
                 return service.newOpInNewInterface(this.client.getEndpoint(),
-                    this.client.getServiceVersion().getVersion(), contentType, accept, body, updatedContext);
+                    this.client.getServiceVersion().getVersion(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 }

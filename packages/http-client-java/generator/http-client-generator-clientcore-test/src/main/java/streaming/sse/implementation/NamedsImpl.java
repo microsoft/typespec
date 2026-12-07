@@ -90,6 +90,8 @@ public final class NamedsImpl {
         }
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The receive operation.
      * 
@@ -103,8 +105,7 @@ public final class NamedsImpl {
     public Response<BinaryData> receiveWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Named.receive", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.receive(this.client.getEndpoint(), accept, updatedContext);
+                return service.receive(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 }

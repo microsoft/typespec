@@ -37,13 +37,17 @@ export function HttpResponses(props: HttpResponsesProps) {
 
         let expression: Children = code`return;`;
 
+        // Compare the media type (type/subtype) exactly and case-insensitively, ignoring
+        // parameters, so that e.g. "application/json-patch+json" or a parameter value that
+        // contains "application/json" does not select the "application/json" branch.
+        const mediaType = contentType?.split(";")[0].trim().toLowerCase();
         const contentTypeCheck = body
-          ? ` && response.headers["content-type"]?.includes("${contentType}")`
+          ? ` && response.headers["content-type"]?.split(";")[0].trim().toLowerCase() === "${mediaType}"`
           : " && !response.body";
 
         if (body && (body.bodyKind === "single" || (type && !isVoidType(type)))) {
           expression = (
-            <ContentTypeEncodingProvider contentType={contentType}>
+            <ContentTypeEncodingProvider contentType={mediaType}>
               return{" "}
               <JsonTransform itemRef={"response.body"} target="application" type={body.type} />
               !;
