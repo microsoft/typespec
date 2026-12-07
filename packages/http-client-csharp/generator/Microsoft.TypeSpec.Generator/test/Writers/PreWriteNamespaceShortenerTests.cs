@@ -296,7 +296,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
             {
-                writer.Append($"[{new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
+                new AttributeStatement(new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));
@@ -313,7 +313,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
             {
-                writer.Append($"[{new CSharpType("MarkerAttribute", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
+                new AttributeStatement(new CSharpType("MarkerAttribute", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.MarkerAttribute"));
@@ -339,7 +339,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void KeepsGlobalInsideXmlDocumentation()
+        public void ShortensSimpleTypeCrefInsideXmlDocumentation()
         {
             var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
             using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
@@ -352,7 +352,46 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.WriteXmlDocsNoScope(xmlDocs);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+            Assert.That(writer.ToString(false), Does.Contain("<see cref=\"UniqueWidget\"/>"));
+        }
+
+        [Test]
+        public void ShortensNonAttributeTypeEvenWhenAttributeSuffixTypeExists()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class Optional {} }",
+                "namespace Beta { public class OptionalAttribute : System.Attribute {} }");
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Optional", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("public Optional Value;"));
+        }
+
+        [Test]
+        public void ShortensPropertyShadowedTypeInTypeOnlyPosition()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class ResourceType {} }");
+            var resType = new CSharpType("ResourceType", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, resType, "ResourceType", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteProperty(prop);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("public ResourceType ResourceType"));
+            Assert.That(writer.ToString(false), Does.Not.Contain("global::Alpha.ResourceType"));
         }
 
         [Test]
@@ -388,7 +427,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             writer.SetTypeProvider(derived);
             using (writer.SetNamespace("Sample"))
             {
-                writer.Append($"[{new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
+                new AttributeStatement(new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));

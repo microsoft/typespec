@@ -39,14 +39,16 @@ namespace Microsoft.TypeSpec.Generator
             return Disposable.Create(() => _current.Value = previous);
         }
 
-        internal HashSet<string> CollectBlockedNames(TypeProvider provider) =>
+        internal TypeScopeBlockedNames CollectBlockedNames(TypeProvider provider) =>
             TypeScopeBlockedNameCollector.Collect(provider, _index);
 
         internal bool CanShorten(
             CSharpType type,
             string? currentNamespace,
-            HashSet<string>? blockedNames,
-            CodeWriter writer)
+            TypeScopeBlockedNames? blockedNames,
+            CodeWriter writer,
+            bool isTypeOnlyPosition,
+            bool isAttributeType)
         {
             if (string.IsNullOrEmpty(currentNamespace) ||
                 type.DeclaringType is not null ||
@@ -66,8 +68,8 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            // Avoid CS1614 when both [Foo] and [FooAttribute] (or [FooAttribute] and [FooAttributeAttribute]) exist.
-            if (_index.HasAttributeSuffixCollision(name, type.Arguments.Count))
+            // Avoid CS1614 inside [Attribute] syntax when both [Foo] and [FooAttribute] exist.
+            if (isAttributeType && _index.HasAttributeSuffixCollision(name, type.Arguments.Count))
             {
                 return false;
             }
@@ -81,13 +83,26 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (blockedNames is not null &&
-                (blockedNames.Contains(name) || blockedNames.Contains(name + "Attribute")))
+            if (blockedNames is { } blocked)
             {
-                return false;
+                if (blocked.TypeNames.Contains(name))
+                {
+                    return false;
+                }
+
+                if (isAttributeType &&
+                    (blocked.TypeNames.Contains(name + "Attribute") || blocked.ValueNames.Contains(name + "Attribute")))
+                {
+                    return false;
+                }
+
+                if (!isTypeOnlyPosition && blocked.ValueNames.Contains(name))
+                {
+                    return false;
+                }
             }
 
-            return !writer.IsIdentifierInScope(name);
+            return isTypeOnlyPosition || !writer.IsIdentifierInScope(name);
         }
     }
 }

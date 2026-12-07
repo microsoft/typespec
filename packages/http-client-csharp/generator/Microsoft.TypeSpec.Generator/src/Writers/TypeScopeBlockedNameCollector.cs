@@ -18,9 +18,9 @@ namespace Microsoft.TypeSpec.Generator
     /// </summary>
     internal static class TypeScopeBlockedNameCollector
     {
-        internal static HashSet<string> Collect(TypeProvider provider, CompilationTypeNameIndex index)
+        internal static TypeScopeBlockedNames Collect(TypeProvider provider, CompilationTypeNameIndex index)
         {
-            var blocked = new HashSet<string>(index.ObjectMemberNames, StringComparer.Ordinal);
+            var blocked = TypeScopeBlockedNames.CloneFrom(index.ObjectMemberNames);
             var visitedProviders = new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
             var visitedMetadataNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -39,7 +39,7 @@ namespace Microsoft.TypeSpec.Generator
         private static void CollectProviderWithHierarchy(
             TypeProvider? provider,
             CompilationTypeNameIndex index,
-            HashSet<string> blocked,
+            TypeScopeBlockedNames blocked,
             HashSet<TypeProvider> visitedProviders,
             HashSet<string> visitedMetadataNames)
         {
@@ -57,7 +57,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var nested in provider.NestedTypes)
             {
-                blocked.Add(nested.Type.Name);
+                blocked.TypeNames.Add(nested.Type.Name);
                 CollectProviderWithHierarchy(nested, index, blocked, visitedProviders, visitedMetadataNames);
             }
 
@@ -82,35 +82,35 @@ namespace Microsoft.TypeSpec.Generator
             CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
         }
 
-        private static void CollectDeclaredMembers(TypeProvider provider, HashSet<string> blocked)
+        private static void CollectDeclaredMembers(TypeProvider provider, TypeScopeBlockedNames blocked)
         {
             if (provider.DeclaringTypeProvider is not null)
             {
-                blocked.Add(provider.Type.Name);
+                blocked.TypeNames.Add(provider.Type.Name);
             }
 
             foreach (var typeArg in provider.Type.Arguments)
             {
-                blocked.Add(typeArg.Name);
+                blocked.TypeNames.Add(typeArg.Name);
             }
 
             foreach (var field in provider.Fields)
             {
-                blocked.Add(field.Name);
+                blocked.ValueNames.Add(field.Name);
             }
 
             foreach (var property in provider.Properties)
             {
-                blocked.Add(property.Name);
+                blocked.ValueNames.Add(property.Name);
                 switch (property.Body)
                 {
                     case MethodPropertyBody methodBody:
-                        CollectStatementDeclarations(methodBody.Getter, blocked);
-                        CollectStatementDeclarations(methodBody.Setter, blocked);
+                        CollectStatementDeclarations(methodBody.Getter, blocked.ValueNames);
+                        CollectStatementDeclarations(methodBody.Setter, blocked.ValueNames);
                         break;
                     case ExpressionPropertyBody exprBody:
-                        CollectExpressionDeclarations(exprBody.Getter, blocked);
-                        CollectExpressionDeclarations(exprBody.Setter, blocked);
+                        CollectExpressionDeclarations(exprBody.Getter, blocked.ValueNames);
+                        CollectExpressionDeclarations(exprBody.Setter, blocked.ValueNames);
                         break;
                 }
             }
@@ -119,27 +119,27 @@ namespace Microsoft.TypeSpec.Generator
             {
                 foreach (var param in ctor.Signature.Parameters)
                 {
-                    blocked.Add(param.Name);
+                    blocked.ValueNames.Add(param.Name);
                 }
-                CollectStatementDeclarations(ctor.BodyStatements, blocked);
+                CollectStatementDeclarations(ctor.BodyStatements, blocked.ValueNames);
             }
 
             foreach (var method in provider.Methods)
             {
-                blocked.Add(method.Signature.Name);
+                blocked.ValueNames.Add(method.Signature.Name);
                 foreach (var param in method.Signature.Parameters)
                 {
-                    blocked.Add(param.Name);
+                    blocked.ValueNames.Add(param.Name);
                 }
                 if (method.Signature.GenericArguments is { } genericArgs)
                 {
                     foreach (var genericArg in genericArgs)
                     {
-                        blocked.Add(genericArg.Name);
+                        blocked.TypeNames.Add(genericArg.Name);
                     }
                 }
-                CollectStatementDeclarations(method.BodyStatements, blocked);
-                CollectExpressionDeclarations(method.BodyExpression, blocked);
+                CollectStatementDeclarations(method.BodyStatements, blocked.ValueNames);
+                CollectExpressionDeclarations(method.BodyExpression, blocked.ValueNames);
             }
         }
 
@@ -283,7 +283,7 @@ namespace Microsoft.TypeSpec.Generator
         private static void CollectTypeHierarchyMembers(
             CSharpType type,
             CompilationTypeNameIndex index,
-            HashSet<string> blocked,
+            TypeScopeBlockedNames blocked,
             HashSet<TypeProvider> visitedProviders,
             HashSet<string> visitedMetadataNames)
         {

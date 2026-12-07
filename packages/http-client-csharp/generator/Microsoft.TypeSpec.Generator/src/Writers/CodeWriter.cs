@@ -29,11 +29,14 @@ namespace Microsoft.TypeSpec.Generator
 
         private readonly Stack<CodeScope> _scopes;
         private string? _currentNamespace;
-        private HashSet<string>? _blockedTypeNames;
+        private TypeScopeBlockedNames? _blockedTypeNames;
         private UnsafeBufferSequence _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
+        private bool _writingSimpleTypeCref;
         private bool _writingNewInstance;
+        private bool _writingTypeOnlyPosition;
+        private bool _writingAttributeType;
         private int _preprocessorDepth;
         internal CodeWriter()
         {
@@ -82,6 +85,34 @@ namespace Microsoft.TypeSpec.Generator
         {
             _preprocessorDepth++;
             return Disposable.Create(() => _preprocessorDepth--);
+        }
+
+        internal void WriteAttributeType(CSharpType type)
+        {
+            var previous = _writingAttributeType;
+            _writingAttributeType = true;
+            try
+            {
+                AppendType(type, false, false);
+            }
+            finally
+            {
+                _writingAttributeType = previous;
+            }
+        }
+
+        internal void AppendTypeOnly(CSharpType type)
+        {
+            var previous = _writingTypeOnlyPosition;
+            _writingTypeOnlyPosition = true;
+            try
+            {
+                AppendType(type, false, false);
+            }
+            finally
+            {
+                _writingTypeOnlyPosition = previous;
+            }
         }
 
         internal bool IsIdentifierInScope(string identifier)
@@ -350,7 +381,8 @@ namespace Microsoft.TypeSpec.Generator
 
             AppendRawIf("ref ", property.IsRef);
 
-            Append($"{property.Type} ");
+            AppendTypeOnly(property.Type);
+            AppendRaw(" ");
 
             if (property.ExplicitInterface is not null)
             {
@@ -489,7 +521,8 @@ namespace Microsoft.TypeSpec.Generator
             AppendRawIf("ref ", parameter.IsRef);
             AppendRawIf("params ", parameter.IsParams);
 
-            Append($"{parameter.Type} {parameter.AsVariable().Declaration}");
+            AppendTypeOnly(parameter.Type);
+            Append($" {parameter.AsVariable().Declaration}");
             if (parameter.DefaultValue != null)
             {
                 AppendRaw(" = ");
@@ -523,11 +556,13 @@ namespace Microsoft.TypeSpec.Generator
 
             if (field.Declaration.HasBeenDeclared(_scopes))
             {
-                Append($"{field.Type} {field.Declaration:I}");
+                AppendTypeOnly(field.Type);
+                Append($" {field.Declaration:I}");
             }
             else
             {
-                Append($"{field.Type} {field.Declaration:D}");
+                AppendTypeOnly(field.Type);
+                Append($" {field.Declaration:D}");
             }
 
             if (field.InitializationValue != null)
@@ -600,7 +635,16 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             AppendRaw($"<see cref=\"");
-            AppendType(type, false, false);
+            var previousCref = _writingSimpleTypeCref;
+            _writingSimpleTypeCref = true;
+            try
+            {
+                AppendType(type, false, false);
+            }
+            finally
+            {
+                _writingSimpleTypeCref = previousCref;
+            }
             AppendRaw($"\"/>");
 
             if (isNullable)
@@ -689,9 +733,13 @@ namespace Microsoft.TypeSpec.Generator
             {
                 UseNamespace(type.Namespace);
 
-                if (!_writingXmlDocumentation &&
+                var allowInXml = !_writingXmlDocumentation || _writingSimpleTypeCref;
+                var isTypeOnlyPosition = !_writingXmlDocumentation &&
+                    (genericDepth > 0 || _writingNewInstance || _writingTypeOnlyPosition);
+                var isAttributeType = _writingAttributeType && genericDepth == 0;
+                if (allowInXml &&
                     _preprocessorDepth == 0 &&
-                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
+                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType) == true)
                 {
                     AppendRaw(type.Name);
                 }
@@ -880,7 +928,8 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     if (method.ReturnType != null)
                     {
-                        Append($"{method.ReturnType} ");
+                        AppendTypeOnly(method.ReturnType);
+                        AppendRaw(" ");
                     }
                     else
                     {

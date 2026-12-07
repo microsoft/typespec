@@ -24,16 +24,16 @@ namespace Microsoft.TypeSpec.Generator
         private readonly Dictionary<(string Name, int Arity), string> _uniqueTypeNamespace;
         private readonly HashSet<string> _namespaceSegments;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
-        private readonly ConcurrentDictionary<string, HashSet<string>> _hierarchyMembersCache = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, TypeScopeBlockedNames> _hierarchyMembersCache = new(StringComparer.Ordinal);
 
-        internal HashSet<string> ObjectMemberNames { get; }
+        internal TypeScopeBlockedNames ObjectMemberNames { get; }
 
         private CompilationTypeNameIndex(
             Compilation compilation,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             HashSet<string> namespaceSegments,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName,
-            HashSet<string> objectMemberNames)
+            TypeScopeBlockedNames objectMemberNames)
         {
             _compilation = compilation;
             _uniqueTypeNamespace = uniqueTypeNamespace;
@@ -58,7 +58,7 @@ namespace Microsoft.TypeSpec.Generator
             CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, namespaceSegments);
             CollectGeneratedProviders(providers, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
 
-            var objectMemberNames = new HashSet<string>(StringComparer.Ordinal);
+            var objectMemberNames = TypeScopeBlockedNames.CreateEmpty();
             if (compilation.GetSpecialType(SpecialType.System_Object) is { } objectSymbol)
             {
                 CollectSymbolHierarchyMembers(objectSymbol, objectMemberNames);
@@ -84,10 +84,10 @@ namespace Microsoft.TypeSpec.Generator
         internal bool TryGetGeneratedProvider(string metadataName, out TypeProvider? provider) =>
             _generatedProvidersByMetadataName.TryGetValue(metadataName, out provider);
 
-        internal HashSet<string> GetCompilationHierarchyMembers(string metadataName) =>
+        internal TypeScopeBlockedNames GetCompilationHierarchyMembers(string metadataName) =>
             _hierarchyMembersCache.GetOrAdd(metadataName, name =>
             {
-                var members = new HashSet<string>(StringComparer.Ordinal);
+                var members = TypeScopeBlockedNames.CreateEmpty();
                 foreach (var symbol in _compilation.GetTypesByMetadataName(name))
                 {
                     if (IsTypeAccessible(_compilation, symbol))
@@ -224,7 +224,7 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, HashSet<string> blocked)
+        private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, TypeScopeBlockedNames blocked)
         {
             for (var current = symbol; current is not null; current = current.BaseType)
             {
@@ -240,19 +240,27 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, HashSet<string> blocked)
+        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, TypeScopeBlockedNames blocked)
         {
             foreach (var typeParam in symbol.TypeParameters)
             {
-                blocked.Add(typeParam.Name);
+                blocked.TypeNames.Add(typeParam.Name);
             }
 
             foreach (var member in symbol.GetMembers())
             {
-                if (!member.IsImplicitlyDeclared &&
-                    member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event or SymbolKind.NamedType)
+                if (member.IsImplicitlyDeclared)
                 {
-                    blocked.Add(member.Name);
+                    continue;
+                }
+
+                if (member.Kind == SymbolKind.NamedType)
+                {
+                    blocked.TypeNames.Add(member.Name);
+                }
+                else if (member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event)
+                {
+                    blocked.ValueNames.Add(member.Name);
                 }
             }
         }
