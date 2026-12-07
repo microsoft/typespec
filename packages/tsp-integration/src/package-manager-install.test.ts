@@ -1,8 +1,7 @@
 import { execa } from "execa";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "pathe";
-import * as tar from "tar";
+import { dirname, join, relative } from "pathe";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Packages } from "./find-packages.js";
 import { validateGitClean } from "./git.js";
@@ -45,12 +44,10 @@ async function createPackage(
 }
 
 async function pack(dir: string): Promise<string> {
-  const destination = `${dir}.tgz`;
-  await tar.c({ cwd: dir, file: destination, gzip: true, prefix: "package/" }, [
-    "package.json",
-    "index.js",
-  ]);
-  return destination;
+  const { stdout } = await execa("npm", ["pack", "--json", "--pack-destination", dirname(dir)], {
+    cwd: dir,
+  });
+  return join(dirname(dir), JSON.parse(stdout)[0].filename);
 }
 
 async function commitTarget() {

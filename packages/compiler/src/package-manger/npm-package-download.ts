@@ -1,10 +1,9 @@
 // Node.js-specific helpers for downloading and extracting npm packages.
 // For browser-safe registry types and fetch functions, use ./npm-registry.js
 import { createHash } from "crypto";
-import { Readable } from "stream";
-import { extract as tarX } from "tar/extract";
 import type { Hash } from "../install/spec.js";
 import { fetchPackageManifest, NpmRegistryError, type NpmPackageVersion } from "./npm-registry.js";
+import { extractTarball } from "./tar.js";
 
 export async function downloadPackageVersion(
   packageName: string,
@@ -46,32 +45,15 @@ async function downloadAndExtractTarball(
     throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
   }
 
-  const tarballStream = Readable.fromWeb(res.body as any);
-  const hash = tarballStream.pipe(createHash(hashAlgorithm));
-  const extractor = tarX({
-    strip: 1,
-    cwd: dest,
-  });
-
-  const p = new Promise<void>((resolve, reject) => {
-    extractor.on("end", () => {
-      resolve();
-    });
-
-    extractor.on("error", (er) => {
-      reject(er);
-    });
-
-    tarballStream.on("error", (er) => reject(er));
-  });
-
-  tarballStream.pipe(extractor);
+  let tarball: Buffer;
   try {
-    await p;
+    tarball = Buffer.from(await res.arrayBuffer());
+    await extractTarball(tarball, dest, { strip: 1 });
   } catch (error) {
     const message = error instanceof Error ? `: ${error.message}` : "";
     throw new NpmRegistryError(`Failed to extract package from ${url}${message}`);
   }
 
-  return { dest, hash: { algorithm: hashAlgorithm, value: hash.digest("hex") } };
+  const hash = createHash(hashAlgorithm).update(tarball).digest("hex");
+  return { dest, hash: { algorithm: hashAlgorithm, value: hash } };
 }
