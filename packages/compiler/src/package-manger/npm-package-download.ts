@@ -2,7 +2,7 @@
 // For browser-safe registry types and fetch functions, use ./npm-registry.js
 import { createHash } from "crypto";
 import { Readable } from "stream";
-import { extract as tarX } from "tar/extract";
+import { Unpack } from "tar";
 import type { Hash } from "../install/spec.js";
 import { fetchPackageManifest, NpmRegistryError, type NpmPackageVersion } from "./npm-registry.js";
 
@@ -48,7 +48,7 @@ async function downloadAndExtractTarball(
 
   const tarballStream = Readable.fromWeb(res.body as any);
   const hash = tarballStream.pipe(createHash(hashAlgorithm));
-  const extractor = tarX({
+  const extractor = new Unpack({
     strip: 1,
     cwd: dest,
   });
