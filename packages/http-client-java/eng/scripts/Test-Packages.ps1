@@ -15,7 +15,6 @@ Set-ConsoleEncoding
 
 Write-Host "PATH: $env:PATH"
 Invoke-LoggedCommand "java -version"
-Invoke-LoggedCommand "mvn -version"
 
 Push-Location $packageRoot
 try {

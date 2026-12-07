@@ -83,3 +83,7 @@
             super().__setattr__(key, value)
         {% endif %}
     {% endif %}
+
+{% for registration in serializer.transitive_discriminator_registrations(model) %}
+{{ registration }}
+{% endfor %}
