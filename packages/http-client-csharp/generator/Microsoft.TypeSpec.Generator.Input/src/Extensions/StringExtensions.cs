@@ -45,7 +45,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
                 }
 
                 var word = name[start..position];
-                if (Array.IndexOf(_preservedUppercaseWords, word) < 0)
+                if (Array.IndexOf(_preservedUppercaseWords, word) < 0 && !IsHttpWithNumericSuffix(word))
                 {
                     result.Append(word[0]);
                     result.Append(word[1..].ToLowerInvariant());
@@ -65,6 +65,24 @@ namespace Microsoft.TypeSpec.Generator.Input.Extensions
             }
 
             return result.ToString().ToIdentifierName();
+        }
+
+        private static bool IsHttpWithNumericSuffix(string word)
+        {
+            if (word.Length <= 4 || !word.StartsWith("HTTP", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            for (int i = 4; i < word.Length; i++)
+            {
+                if (!char.IsNumber(word[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool IsWordCharacter(char c) =>

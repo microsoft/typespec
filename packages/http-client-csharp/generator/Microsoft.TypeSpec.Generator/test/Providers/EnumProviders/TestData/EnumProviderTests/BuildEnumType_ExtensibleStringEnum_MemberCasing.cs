@@ -21,7 +21,7 @@ namespace Sample.Models
         private const string OrBazValue = "ORBaz";
         private const string FooHTTPValue = "FooHTTP";
         private const string HTTPStatusValue = "HTTPStatus";
-        private const string Http2Value = "HTTP2";
+        private const string HTTP2Value = "HTTP2";
         private const string Utf8Value = "UTF8";
         private const string Utf16leValue = "UTF16LE";
         private const string Utf16beValue = "UTF16BE";
@@ -31,8 +31,8 @@ namespace Sample.Models
         private const string Io2Value = "IO2";
         private const string IPV4Value = "IPV4";
         private const string IPV6Value = "IPV6";
-        private const string Http2FooValue = "HTTP2foo";
-        private const string HTTP2Value = "HTTP2";
+        private const string HTTP2FooValue = "HTTP2foo";
+        private const string HTTP3Value = "HTTP3";
         private const string IOStreamValue = "IOStream";
         private const string CallbackUrlValueValue = "CallbackURLValue";
         private const string CallbackurlValue = "CALLBACKURL";
@@ -74,7 +74,7 @@ namespace Sample.Models
 
         public static global::Sample.Models.MockInputEnum HTTPStatus { get; } = new global::Sample.Models.MockInputEnum(HTTPStatusValue);
 
-        public static global::Sample.Models.MockInputEnum Http2 { get; } = new global::Sample.Models.MockInputEnum(Http2Value);
+        public static global::Sample.Models.MockInputEnum HTTP2 { get; } = new global::Sample.Models.MockInputEnum(HTTP2Value);
 
         public static global::Sample.Models.MockInputEnum Utf8 { get; } = new global::Sample.Models.MockInputEnum(Utf8Value);
 
@@ -94,9 +94,9 @@ namespace Sample.Models
 
         public static global::Sample.Models.MockInputEnum IPV6 { get; } = new global::Sample.Models.MockInputEnum(IPV6Value);
 
-        public static global::Sample.Models.MockInputEnum Http2Foo { get; } = new global::Sample.Models.MockInputEnum(Http2FooValue);
+        public static global::Sample.Models.MockInputEnum HTTP2Foo { get; } = new global::Sample.Models.MockInputEnum(HTTP2FooValue);
 
-        public static global::Sample.Models.MockInputEnum HTTP2 { get; } = new global::Sample.Models.MockInputEnum(HTTP2Value);
+        public static global::Sample.Models.MockInputEnum HTTP3 { get; } = new global::Sample.Models.MockInputEnum(HTTP3Value);
 
         public static global::Sample.Models.MockInputEnum IOStream { get; } = new global::Sample.Models.MockInputEnum(IOStreamValue);
 

@@ -1394,7 +1394,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 ("IPV4", false),
                 ("IPV6", false),
                 ("HTTP2foo", false),
-                ("HTTP2", true),
+                ("HTTP3", true),
                 ("IOStream", false),
                 ("CallbackURLValue", false),
                 ("CALLBACKURL", false),
@@ -1421,7 +1421,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 new[]
                 {
                     "And", "Or", "NotFound", "FooNor", "OrBar", "FooOr", "OrFoo", "OrBaz", "FooHTTP", "HTTPStatus",
-                    "Http2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "Utf16Word", "Vm2", "Io2", "IPV4", "IPV6", "Http2Foo", "HTTP2", "IOStream", "CallbackUrlValue",
+                    "HTTP2", "Utf8", "Utf16le", "Utf16be", "UTF16LE", "Utf16Word", "Vm2", "Io2", "IPV4", "IPV6", "HTTP2Foo", "HTTP3", "IOStream", "CallbackUrlValue",
                     "Callbackurl", "CallbackUri", "S3api", "M3u8", "IO", "IP", "DB", "OS", "HTTPProtocol", "IPVAddress", "AND"
                 },
                 provider.Properties.Select(p => p.Name).ToArray());
@@ -1439,6 +1439,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("UTF16Le", "UTF16Le", true)]
         [TestCase("CallbackURL", "CallbackUri", false)]
         [TestCase("CallbackURL", "CallbackURL", true)]
+        [TestCase("HTTP2", "HTTP2", false)]
+        [TestCase("HTTP2foo", "HTTP2Foo", false)]
+        [TestCase("HTTP2foo", "HTTP2foo", true)]
         public void BuildEnumType_ExtensibleMixedCaseMember(string name, string expected, bool isExactName)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(string));
