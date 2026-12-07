@@ -558,6 +558,241 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalWhenExpressionBodiedConstructorDeclaresLocal()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static void Create() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var ctor = new ConstructorProvider(
+                new ConstructorSignature(owner.Type, null, MethodSignatureModifiers.Public, Array.Empty<ParameterProvider>()),
+                This.Invoke("Init", [Static(tokenType).Invoke("Create"), new DeclarationExpression(typeof(object), "Token", isOut: true)]),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", constructors: [ctor]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteConstructor(ctor);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenSuppressionStatementForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static void Create() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var suppressedDecl = new SuppressionStatement(
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "Token"), Null)),
+                Literal("CS0219"),
+                "test");
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                suppressedDecl,
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenDoWhileStatementForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class Token { public static void Create() {} } }",
+                "namespace Alpha { public class Cond { public static void Check() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var condType = new CSharpType("Cond", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var doWhile = new DoWhileStatement(This.Invoke("TryNext", [new DeclarationExpression(typeof(object), "Cond", isOut: true)]))
+            {
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "Token"), Null)),
+            };
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new ExpressionStatement(Static(condType).Invoke("Check")),
+                doWhile,
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("global::Alpha.Token.Create()"));
+            Assert.That(output, Does.Contain("global::Alpha.Cond.Check()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenVariableTupleExpressionForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static void Create() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var tupleExpr = new VariableTupleExpression(
+                false,
+                new VariableExpression(typeof(int), "first"),
+                new VariableExpression(typeof(object), "Token"));
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(tupleExpr, This.Invoke("GetPair"))),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenDisambiguatedDuplicateDeclarationShadowsType()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token0 { public static void Create() {} } }");
+            var token0Type = new CSharpType("Token0", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(token0Type).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "Token"), Null)),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "Token"), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("Token0 = null;"));
+            Assert.That(output, Does.Contain("global::Alpha.Token0.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenFieldAndParameterShiftLocalDisambiguation()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class token1 { public static void Create() {} } }");
+            var token1Type = new CSharpType("token1", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var field = new FieldProvider(FieldModifiers.Private, typeof(object), "token", owner);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(token1Type).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "token"), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, [new ParameterProvider("token", $"", typeof(object))]),
+                methodBody,
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", fields: [field], methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            var output = new TypeProviderWriter(provider).Write().Content;
+            Assert.That(output, Does.Contain("object token0"));
+            Assert.That(output, Does.Contain("object token1 = null;"));
+            Assert.That(output, Does.Contain("global::Alpha.token1.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenNormalizedParameterShiftsLocalDisambiguation()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class token0 { public static void Create() {} } }");
+            var token0Type = new CSharpType("token0", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(token0Type).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "token"), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, [new ParameterProvider("Token", $"", typeof(object))]),
+                methodBody,
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            var output = new TypeProviderWriter(provider).Write().Content;
+            Assert.That(output, Does.Contain("object token)"));
+            Assert.That(output, Does.Contain("object token0 = null;"));
+            Assert.That(output, Does.Contain("global::Alpha.token0.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenEnclosingTypeFieldShiftsNestedLocalDisambiguation()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class token0 { public static void Create() {} } }");
+            var token0Type = new CSharpType("token0", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var nestedMethodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(token0Type).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "token"), Null)),
+            ]);
+            var nestedOwner = new TestTypeProvider("Nested", "Sample");
+            var nestedMethod = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                nestedMethodBody,
+                nestedOwner);
+            var outerOwner = new TestTypeProvider("Outer", "Sample");
+            var nested = new TestTypeProvider("Nested", "Sample", methods: [nestedMethod], declaringTypeProvider: outerOwner);
+            var outerField = new FieldProvider(FieldModifiers.Private, typeof(object), "token", outerOwner);
+            var outer = new TestTypeProvider("Outer", "Sample", fields: [outerField], nestedTypes: [nested]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outer]);
+
+            var output = new TypeProviderWriter(outer).Write().Content;
+            Assert.That(output, Does.Contain("object token0 = null;"));
+            Assert.That(output, Does.Contain("global::Alpha.token0.Create()"));
+        }
+
+        [Test]
         public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
         {
             const string externalSource = """
@@ -630,8 +865,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         {
             private readonly string _name;
             private readonly string _namespace;
+            private readonly FieldProvider[] _fields;
             private readonly PropertyProvider[] _properties;
+            private readonly ConstructorProvider[] _constructors;
             private readonly MethodProvider[] _methods;
+            private readonly TypeProvider[] _nestedTypes;
             private readonly TypeProvider? _baseTypeProvider;
             private readonly CSharpType? _baseType;
             private readonly TypeProvider? _declaringTypeProvider;
@@ -641,8 +879,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             public TestTypeProvider(
                 string name,
                 string @namespace,
+                FieldProvider[]? fields = null,
                 PropertyProvider[]? properties = null,
+                ConstructorProvider[]? constructors = null,
                 MethodProvider[]? methods = null,
+                TypeProvider[]? nestedTypes = null,
                 TypeProvider? baseTypeProvider = null,
                 CSharpType? baseType = null,
                 TypeProvider? declaringTypeProvider = null,
@@ -651,8 +892,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             {
                 _name = name;
                 _namespace = @namespace;
+                _fields = fields ?? Array.Empty<FieldProvider>();
                 _properties = properties ?? Array.Empty<PropertyProvider>();
+                _constructors = constructors ?? Array.Empty<ConstructorProvider>();
                 _methods = methods ?? Array.Empty<MethodProvider>();
+                _nestedTypes = nestedTypes ?? Array.Empty<TypeProvider>();
                 _baseTypeProvider = baseTypeProvider;
                 _baseType = baseType;
                 _declaringTypeProvider = declaringTypeProvider;
@@ -664,8 +908,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             protected override string BuildName() => _name;
             protected override string BuildNamespace() => _namespace;
             protected override TypeSignatureModifiers BuildDeclarationModifiers() => _modifiers;
+            protected internal override FieldProvider[] BuildFields() => _fields;
             protected internal override PropertyProvider[] BuildProperties() => _properties;
+            protected internal override ConstructorProvider[] BuildConstructors() => _constructors;
             protected internal override MethodProvider[] BuildMethods() => _methods;
+            protected override TypeProvider[] BuildNestedTypes() => _nestedTypes;
             protected override CSharpType? BuildBaseType() => _baseType ?? _baseTypeProvider?.Type;
             internal override TypeProvider? BaseTypeProvider => _baseTypeProvider;
             protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;

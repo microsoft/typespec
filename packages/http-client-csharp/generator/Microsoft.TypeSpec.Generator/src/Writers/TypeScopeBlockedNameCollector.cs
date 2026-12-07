@@ -25,40 +25,57 @@ namespace Microsoft.TypeSpec.Generator
             var visitedMetadataNames = new HashSet<string>(StringComparer.Ordinal);
 
             var owner = provider.SerializationProviderOwner ?? provider;
-            CollectProviderWithHierarchy(owner, index, blocked, visitedProviders, visitedMetadataNames);
-            CollectProviderWithHierarchy(provider, index, blocked, visitedProviders, visitedMetadataNames);
-
-            for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
+            HashSet<string>? enclosingDeclared = null;
+            if (owner.DeclaringTypeProvider is not null)
             {
-                CollectProviderWithHierarchy(declaring, index, blocked, visitedProviders, visitedMetadataNames);
+                var declaringChain = new List<TypeProvider>();
+                for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
+                {
+                    declaringChain.Add(declaring);
+                }
+
+                for (int i = declaringChain.Count - 1; i >= 0; i--)
+                {
+                    enclosingDeclared = CollectProviderWithHierarchy(
+                        declaringChain[i],
+                        index,
+                        blocked,
+                        visitedProviders,
+                        visitedMetadataNames,
+                        enclosingDeclared);
+                }
             }
+
+            CollectProviderWithHierarchy(owner, index, blocked, visitedProviders, visitedMetadataNames, enclosingDeclared);
+            CollectProviderWithHierarchy(provider, index, blocked, visitedProviders, visitedMetadataNames, enclosingDeclared);
 
             return blocked;
         }
 
-        private static void CollectProviderWithHierarchy(
+        private static HashSet<string>? CollectProviderWithHierarchy(
             TypeProvider? provider,
             CompilationTypeNameIndex index,
             HashSet<string> blocked,
             HashSet<TypeProvider> visitedProviders,
-            HashSet<string> visitedMetadataNames)
+            HashSet<string> visitedMetadataNames,
+            HashSet<string>? enclosingDeclared = null)
         {
             if (provider is null || !visitedProviders.Add(provider))
             {
-                return;
+                return enclosingDeclared;
             }
 
-            CollectDeclaredMembers(provider, blocked);
+            var typeDeclared = CollectDeclaredMembers(provider, blocked, enclosingDeclared);
 
             foreach (var serialization in provider.SerializationProviders)
             {
-                CollectProviderWithHierarchy(serialization, index, blocked, visitedProviders, visitedMetadataNames);
+                CollectProviderWithHierarchy(serialization, index, blocked, visitedProviders, visitedMetadataNames, enclosingDeclared);
             }
 
             foreach (var nested in provider.NestedTypes)
             {
                 blocked.Add(nested.Type.Name);
-                CollectProviderWithHierarchy(nested, index, blocked, visitedProviders, visitedMetadataNames);
+                CollectProviderWithHierarchy(nested, index, blocked, visitedProviders, visitedMetadataNames, typeDeclared);
             }
 
             if (provider.CustomCodeView is { } customView)
@@ -80,9 +97,13 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
+            return typeDeclared;
         }
 
-        private static void CollectDeclaredMembers(TypeProvider provider, HashSet<string> blocked)
+        private static HashSet<string>? CollectDeclaredMembers(
+            TypeProvider provider,
+            HashSet<string> blocked,
+            HashSet<string>? enclosingDeclared)
         {
             if (provider.DeclaringTypeProvider is not null)
             {
@@ -94,42 +115,58 @@ namespace Microsoft.TypeSpec.Generator
                 blocked.Add(typeArg.Name);
             }
 
-            foreach (var field in provider.Fields)
+            HashSet<string>? typeDeclared = enclosingDeclared is not null
+                ? new HashSet<string>(enclosingDeclared, StringComparer.Ordinal)
+                : null;
+            if (provider.Fields.Count > 0)
             {
-                blocked.Add(field.Name);
+                typeDeclared ??= new HashSet<string>(StringComparer.Ordinal);
+                foreach (var field in provider.Fields)
+                {
+                    AddDeclarationName(field.Name, typeDeclared, blocked);
+                }
             }
+
+            var memberDeclared = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var property in provider.Properties)
             {
                 blocked.Add(property.Name);
+                var indexerParam = (property as IndexPropertyProvider)?.IndexerParameter;
                 switch (property.Body)
                 {
                     case MethodPropertyBody methodBody:
-                        CollectStatementDeclarations(methodBody.Getter, blocked);
-                        CollectStatementDeclarations(methodBody.Setter, blocked);
+                        ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
+                        CollectStatementDeclarations(methodBody.Getter, memberDeclared, blocked);
+                        ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
+                        CollectStatementDeclarations(methodBody.Setter, memberDeclared, blocked);
                         break;
                     case ExpressionPropertyBody exprBody:
-                        CollectExpressionDeclarations(exprBody.Getter, blocked);
-                        CollectExpressionDeclarations(exprBody.Setter, blocked);
+                        ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
+                        CollectExpressionDeclarations(exprBody.Getter, memberDeclared, blocked);
+                        CollectExpressionDeclarations(exprBody.Setter, memberDeclared, blocked);
                         break;
                 }
             }
 
             foreach (var ctor in provider.Constructors)
             {
+                ResetMemberScope(memberDeclared, typeDeclared);
                 foreach (var param in ctor.Signature.Parameters)
                 {
-                    blocked.Add(param.Name);
+                    AddParameterName(param, memberDeclared, blocked);
                 }
-                CollectStatementDeclarations(ctor.BodyStatements, blocked);
+                CollectStatementDeclarations(ctor.BodyStatements, memberDeclared, blocked);
+                CollectExpressionDeclarations(ctor.BodyExpression, memberDeclared, blocked);
             }
 
             foreach (var method in provider.Methods)
             {
                 blocked.Add(method.Signature.Name);
+                ResetMemberScope(memberDeclared, typeDeclared);
                 foreach (var param in method.Signature.Parameters)
                 {
-                    blocked.Add(param.Name);
+                    AddParameterName(param, memberDeclared, blocked);
                 }
                 if (method.Signature.GenericArguments is { } genericArgs)
                 {
@@ -138,12 +175,38 @@ namespace Microsoft.TypeSpec.Generator
                         blocked.Add(genericArg.Name);
                     }
                 }
-                CollectStatementDeclarations(method.BodyStatements, blocked);
-                CollectExpressionDeclarations(method.BodyExpression, blocked);
+                CollectStatementDeclarations(method.BodyStatements, memberDeclared, blocked);
+                CollectExpressionDeclarations(method.BodyExpression, memberDeclared, blocked);
+            }
+
+            return typeDeclared;
+        }
+
+        private static void ResetMemberScope(
+            HashSet<string> memberDeclared,
+            HashSet<string>? typeDeclared,
+            ParameterProvider? indexerParameter = null,
+            HashSet<string>? blocked = null)
+        {
+            memberDeclared.Clear();
+            if (typeDeclared is not null)
+            {
+                memberDeclared.UnionWith(typeDeclared);
+            }
+
+            if (indexerParameter is not null && blocked is not null)
+            {
+                AddParameterName(indexerParameter, memberDeclared, blocked);
             }
         }
 
-        private static void CollectStatementDeclarations(MethodBodyStatement? statement, HashSet<string> blocked)
+        private static void AddParameterName(ParameterProvider parameter, HashSet<string> scopeDeclared, HashSet<string> blocked)
+        {
+            blocked.Add(parameter.Name);
+            AddDeclarationName(parameter.AsVariable().Declaration.RequestedName, scopeDeclared, blocked);
+        }
+
+        private static void CollectStatementDeclarations(MethodBodyStatement? statement, HashSet<string> scopeDeclared, HashSet<string> blocked)
         {
             if (statement is null)
             {
@@ -155,128 +218,161 @@ namespace Microsoft.TypeSpec.Generator
                 case MethodBodyStatements statements:
                     foreach (var child in statements.Statements)
                     {
-                        CollectStatementDeclarations(child, blocked);
+                        CollectStatementDeclarations(child, scopeDeclared, blocked);
                     }
                     break;
                 case DeclareLocalFunctionStatement localFunc:
-                    blocked.Add(localFunc.Name.RequestedName);
+                    AddDeclarationName(localFunc.Name.RequestedName, scopeDeclared, blocked);
                     foreach (var param in localFunc.Parameters)
                     {
-                        blocked.Add(param.Name);
+                        AddDeclarationName(param.Name, scopeDeclared, blocked);
                     }
-                    CollectStatementDeclarations(localFunc.BodyStatement, blocked);
-                    CollectExpressionDeclarations(localFunc.BodyExpression, blocked);
+                    CollectStatementDeclarations(localFunc.BodyStatement, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(localFunc.BodyExpression, scopeDeclared, blocked);
                     break;
                 case ExpressionStatement exprStmt:
-                    CollectExpressionDeclarations(exprStmt.Expression, blocked);
+                    CollectExpressionDeclarations(exprStmt.Expression, scopeDeclared, blocked);
                     break;
                 case IfStatement ifStmt:
-                    CollectExpressionDeclarations(ifStmt.Condition, blocked);
-                    CollectStatementDeclarations(ifStmt.Body, blocked);
+                    CollectExpressionDeclarations(ifStmt.Condition, scopeDeclared, blocked);
+                    CollectStatementDeclarations(ifStmt.Body, scopeDeclared, blocked);
                     break;
                 case IfElseStatement ifElseStmt:
-                    CollectStatementDeclarations(ifElseStmt.If, blocked);
-                    CollectStatementDeclarations(ifElseStmt.Else, blocked);
+                    CollectStatementDeclarations(ifElseStmt.If, scopeDeclared, blocked);
+                    CollectStatementDeclarations(ifElseStmt.Else, scopeDeclared, blocked);
                     break;
                 case IfElsePreprocessorStatement preprocStmt:
-                    CollectStatementDeclarations(preprocStmt.If, blocked);
-                    CollectStatementDeclarations(preprocStmt.Else, blocked);
+                    CollectStatementDeclarations(preprocStmt.If, scopeDeclared, blocked);
+                    CollectStatementDeclarations(preprocStmt.Else, scopeDeclared, blocked);
                     break;
                 case ForEachStatement forEachStmt:
-                    blocked.Add(forEachStmt.Item.RequestedName);
-                    CollectExpressionDeclarations(forEachStmt.Enumerable, blocked);
-                    CollectStatements(forEachStmt.Body, blocked);
+                    AddDeclarationName(forEachStmt.Item.RequestedName, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(forEachStmt.Enumerable, scopeDeclared, blocked);
+                    CollectStatements(forEachStmt.Body, scopeDeclared, blocked);
                     break;
                 case ForStatement forStmt:
-                    CollectExpressionDeclarations(forStmt.IndexExpression, blocked);
-                    CollectExpressionDeclarations(forStmt.Condition, blocked);
-                    CollectExpressionDeclarations(forStmt.IncrementExpression, blocked);
-                    CollectStatements(forStmt.Body, blocked);
+                    CollectExpressionDeclarations(forStmt.IndexExpression, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(forStmt.Condition, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(forStmt.IncrementExpression, scopeDeclared, blocked);
+                    CollectStatements(forStmt.Body, scopeDeclared, blocked);
                     break;
                 case WhileStatement whileStmt:
-                    CollectExpressionDeclarations(whileStmt.Condition, blocked);
-                    CollectStatementDeclarations(whileStmt.Body, blocked);
+                    CollectExpressionDeclarations(whileStmt.Condition, scopeDeclared, blocked);
+                    CollectStatementDeclarations(whileStmt.Body, scopeDeclared, blocked);
+                    break;
+                case DoWhileStatement doWhileStmt:
+                    CollectStatementDeclarations(doWhileStmt.Body, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(doWhileStmt.Condition, scopeDeclared, blocked);
+                    break;
+                case SuppressionStatement suppressionStmt:
+                    CollectStatementDeclarations(suppressionStmt.Inner, scopeDeclared, blocked);
                     break;
                 case SwitchStatement switchStmt:
-                    CollectExpressionDeclarations(switchStmt.MatchExpression, blocked);
+                    CollectExpressionDeclarations(switchStmt.MatchExpression, scopeDeclared, blocked);
                     foreach (var switchCase in switchStmt.Cases)
                     {
-                        CollectStatementDeclarations(switchCase.Statement, blocked);
+                        CollectStatementDeclarations(switchCase.Statement, scopeDeclared, blocked);
                     }
                     break;
                 case TryCatchFinallyStatement tryStmt:
-                    CollectStatementDeclarations(tryStmt.Try.Body, blocked);
+                    CollectStatementDeclarations(tryStmt.Try.Body, scopeDeclared, blocked);
                     foreach (var catchStmt in tryStmt.Catches)
                     {
-                        CollectExpressionDeclarations(catchStmt.Exception, blocked);
-                        CollectStatementDeclarations(catchStmt.Body, blocked);
+                        CollectExpressionDeclarations(catchStmt.Exception, scopeDeclared, blocked);
+                        CollectStatementDeclarations(catchStmt.Body, scopeDeclared, blocked);
                     }
-                    CollectStatementDeclarations(tryStmt.Finally?.Body, blocked);
+                    CollectStatementDeclarations(tryStmt.Finally?.Body, scopeDeclared, blocked);
                     break;
                 case UsingScopeStatement usingStmt:
-                    blocked.Add(usingStmt.Variable.RequestedName);
-                    CollectExpressionDeclarations(usingStmt.Value, blocked);
-                    CollectStatements(usingStmt.Body, blocked);
+                    AddDeclarationName(usingStmt.Variable.RequestedName, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(usingStmt.Value, scopeDeclared, blocked);
+                    CollectStatements(usingStmt.Body, scopeDeclared, blocked);
                     break;
             }
         }
 
-        private static void CollectStatements(IEnumerable<MethodBodyStatement> statements, HashSet<string> blocked)
+        private static void CollectStatements(IEnumerable<MethodBodyStatement> statements, HashSet<string> scopeDeclared, HashSet<string> blocked)
         {
             foreach (var child in statements)
             {
-                CollectStatementDeclarations(child, blocked);
+                CollectStatementDeclarations(child, scopeDeclared, blocked);
             }
         }
 
-        private static void CollectExpressionDeclarations(ValueExpression? expression, HashSet<string> blocked)
+        private static void CollectExpressionDeclarations(ValueExpression? expression, HashSet<string> scopeDeclared, HashSet<string> blocked)
         {
             switch (expression)
             {
                 case DeclarationExpression decl:
-                    blocked.Add(decl.Variable.Declaration.RequestedName);
+                    AddDeclarationName(decl.Variable.Declaration.RequestedName, scopeDeclared, blocked);
+                    break;
+                case VariableTupleExpression tupleExpr:
+                    foreach (var variable in tupleExpr.Variables)
+                    {
+                        AddDeclarationName(variable.Declaration.RequestedName, scopeDeclared, blocked);
+                    }
                     break;
                 case AssignmentExpression assign:
-                    CollectExpressionDeclarations(assign.Variable, blocked);
-                    CollectExpressionDeclarations(assign.Value, blocked);
+                    CollectExpressionDeclarations(assign.Variable, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(assign.Value, scopeDeclared, blocked);
                     break;
                 case InvokeMethodExpression invoke:
-                    CollectExpressionDeclarations(invoke.InstanceReference, blocked);
+                    CollectExpressionDeclarations(invoke.InstanceReference, scopeDeclared, blocked);
                     foreach (var arg in invoke.Arguments)
                     {
-                        CollectExpressionDeclarations(arg, blocked);
+                        CollectExpressionDeclarations(arg, scopeDeclared, blocked);
                     }
                     break;
                 case NewInstanceExpression newExpr:
                     foreach (var param in newExpr.Parameters)
                     {
-                        CollectExpressionDeclarations(param, blocked);
+                        CollectExpressionDeclarations(param, scopeDeclared, blocked);
                     }
                     break;
                 case BinaryOperatorExpression binary:
-                    CollectExpressionDeclarations(binary.Left, blocked);
-                    CollectExpressionDeclarations(binary.Right, blocked);
+                    CollectExpressionDeclarations(binary.Left, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(binary.Right, scopeDeclared, blocked);
                     break;
                 case UnaryOperatorExpression unary:
-                    CollectExpressionDeclarations(unary.Operand, blocked);
+                    CollectExpressionDeclarations(unary.Operand, scopeDeclared, blocked);
                     break;
                 case TernaryConditionalExpression ternary:
-                    CollectExpressionDeclarations(ternary.Condition, blocked);
-                    CollectExpressionDeclarations(ternary.Consequent, blocked);
-                    CollectExpressionDeclarations(ternary.Alternative, blocked);
+                    CollectExpressionDeclarations(ternary.Condition, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(ternary.Consequent, scopeDeclared, blocked);
+                    CollectExpressionDeclarations(ternary.Alternative, scopeDeclared, blocked);
                     break;
                 case KeywordExpression keyword:
-                    CollectExpressionDeclarations(keyword.Expression, blocked);
+                    CollectExpressionDeclarations(keyword.Expression, scopeDeclared, blocked);
                     break;
                 case CastExpression cast:
-                    CollectExpressionDeclarations(cast.Inner, blocked);
+                    CollectExpressionDeclarations(cast.Inner, scopeDeclared, blocked);
                     break;
                 case MemberExpression member:
-                    CollectExpressionDeclarations(member.Inner, blocked);
+                    CollectExpressionDeclarations(member.Inner, scopeDeclared, blocked);
                     break;
                 case ScopedApi scoped:
-                    CollectExpressionDeclarations(scoped.Original, blocked);
+                    CollectExpressionDeclarations(scoped.Original, scopeDeclared, blocked);
                     break;
+            }
+        }
+
+        private static void AddDeclarationName(string requestedName, HashSet<string> scopeDeclared, HashSet<string> blocked)
+        {
+            if (scopeDeclared.Add(requestedName))
+            {
+                blocked.Add(requestedName);
+                return;
+            }
+
+            // CodeWriter.GetTemporaryVariable disambiguates duplicate CodeWriterDeclarations by appending 0..99.
+            for (int i = 0; i < 100; i++)
+            {
+                var candidate = requestedName + i;
+                if (scopeDeclared.Add(candidate))
+                {
+                    blocked.Add(candidate);
+                    return;
+                }
             }
         }
 
