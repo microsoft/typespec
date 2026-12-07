@@ -331,11 +331,55 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
                 var stmt = new IfElsePreprocessorStatement(
                     "NET9_0_OR_GREATER",
-                    new ExpressionStatement(new DeclarationExpression(widgetType, "w")));
+                    new ExpressionStatement(new DeclarationExpression(widgetType, "w")),
+                    new ExpressionStatement(new DeclarationExpression(widgetType, "wElse")));
                 stmt.Write(writer);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("global::Alpha.UniqueWidget w"));
+            Assert.That(output, Does.Contain("UniqueWidget wElse"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.UniqueWidget wElse"));
+        }
+
+        [Test]
+        public void ShortensFrameworkTypeAbsentFromCompilationReferencesWhenNoCollisionExists()
+        {
+            var minimalCompilation = CSharpCompilation.Create(
+                "MinimalAssembly",
+                Array.Empty<SyntaxTree>(),
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            using (PreWriteNamespaceShortener.PrepareForGeneration(minimalCompilation, Array.Empty<TypeProvider>()))
+            {
+                using var writer = new CodeWriter();
+                using (writer.SetNamespace("Sample"))
+                {
+                    writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
+                }
+
+                var output = writer.ToString();
+                Assert.That(output, Does.Contain("using System;"));
+                Assert.That(output, Does.Contain("public Uri Endpoint;"));
+            }
+
+            var collidingCompilation = CSharpCompilation.Create(
+                "CollidingAssembly",
+                [CSharpSyntaxTree.ParseText("namespace Custom { public class Uri {} }")],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            using (PreWriteNamespaceShortener.PrepareForGeneration(collidingCompilation, Array.Empty<TypeProvider>()))
+            {
+                using var writer = new CodeWriter();
+                using (writer.SetNamespace("Sample"))
+                {
+                    writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
+                }
+
+                Assert.That(writer.ToString(false), Does.Contain("global::System.Uri Endpoint;"));
+            }
         }
 
         [Test]

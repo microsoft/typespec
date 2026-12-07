@@ -22,18 +22,56 @@ namespace Microsoft.TypeSpec.Generator.Statements
 
         internal override void Write(CodeWriter writer)
         {
+            var isSimpleSymbol = IsSimplePreprocessorSymbol(Condition);
+            writer.WriteLine($"#if {Condition}");
             using (writer.EnterPreprocessorDirective())
             {
-                writer.WriteLine($"#if {Condition}");
                 If.Write(writer);
-                if (Else is not null)
+            }
+
+            if (Else is not null)
+            {
+                writer.WriteRawLine("#else");
+                if (isSimpleSymbol)
                 {
-                    writer.WriteRawLine("#else");
                     Else.Write(writer);
                 }
-
-                writer.WriteRawLine("#endif");
+                else
+                {
+                    using (writer.EnterPreprocessorDirective())
+                    {
+                        Else.Write(writer);
+                    }
+                }
             }
+
+            writer.WriteRawLine("#endif");
+        }
+
+        private static bool IsSimplePreprocessorSymbol(string condition)
+        {
+            if (string.IsNullOrEmpty(condition) ||
+                string.Equals(condition, "true", StringComparison.Ordinal) ||
+                string.Equals(condition, "false", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!(char.IsAsciiLetter(condition[0]) || condition[0] == '_'))
+            {
+                return false;
+            }
+
+            for (int i = 1; i < condition.Length; i++)
+            {
+                var c = condition[i];
+                if (!(char.IsAsciiLetterOrDigit(c) || c == '_'))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         internal override MethodBodyStatement? Accept(LibraryVisitor visitor, MethodProvider methodProvider)

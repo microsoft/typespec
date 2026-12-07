@@ -90,6 +90,9 @@ namespace Microsoft.TypeSpec.Generator
             _uniqueTypeNamespace.TryGetValue((name, arity), out var uniqueNs) &&
             string.Equals(uniqueNs, @namespace, StringComparison.Ordinal);
 
+        internal bool ContainsTypeName(string name, int arity) =>
+            _uniqueTypeNamespace.ContainsKey((name, arity));
+
         internal bool CanOptimisticallyShortenMultiNamespace(
             string name,
             int arity,

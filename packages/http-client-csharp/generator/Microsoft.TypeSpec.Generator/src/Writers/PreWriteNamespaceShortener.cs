@@ -76,7 +76,8 @@ namespace Microsoft.TypeSpec.Generator
 
             var isGloballyUnique =
                 _index.IsUniqueInNamespace(name, type.Arguments.Count, type.Namespace) ||
-                string.Equals(type.Namespace, currentNamespace, StringComparison.Ordinal);
+                string.Equals(type.Namespace, currentNamespace, StringComparison.Ordinal) ||
+                (type.IsFrameworkType && !_index.ContainsTypeName(name, type.Arguments.Count));
 
             var usedOptimisticMultiNamespace = false;
             if (!isGloballyUnique)
