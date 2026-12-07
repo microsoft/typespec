@@ -228,18 +228,31 @@ namespace Microsoft.TypeSpec.Generator
         {
             for (var current = symbol; current is not null; current = current.BaseType)
             {
-                foreach (var typeParam in current.TypeParameters)
-                {
-                    blocked.Add(typeParam.Name);
-                }
+                CollectSingleSymbolMembers(current, blocked);
 
-                foreach (var member in current.GetMembers())
+                if (current.TypeKind == TypeKind.Interface)
                 {
-                    if (!member.IsImplicitlyDeclared &&
-                        member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event or SymbolKind.NamedType)
+                    foreach (var baseInterface in current.AllInterfaces)
                     {
-                        blocked.Add(member.Name);
+                        CollectSingleSymbolMembers(baseInterface, blocked);
                     }
+                }
+            }
+        }
+
+        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, HashSet<string> blocked)
+        {
+            foreach (var typeParam in symbol.TypeParameters)
+            {
+                blocked.Add(typeParam.Name);
+            }
+
+            foreach (var member in symbol.GetMembers())
+            {
+                if (!member.IsImplicitlyDeclared &&
+                    member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event or SymbolKind.NamedType)
+                {
+                    blocked.Add(member.Name);
                 }
             }
         }

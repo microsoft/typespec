@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
+using Microsoft.TypeSpec.Generator.Statements;
 
 namespace Microsoft.TypeSpec.Generator
 {
@@ -68,6 +70,14 @@ namespace Microsoft.TypeSpec.Generator
                 CollectProviderWithHierarchy(baseProvider, index, blocked, visitedProviders, visitedMetadataNames);
             }
 
+            if (provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Interface))
+            {
+                foreach (var implemented in provider.Implements)
+                {
+                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames);
+                }
+            }
+
             CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
         }
 
@@ -99,6 +109,7 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     blocked.Add(param.Name);
                 }
+                CollectStatementDeclarations(ctor.BodyStatements, blocked);
             }
 
             foreach (var method in provider.Methods)
@@ -115,6 +126,98 @@ namespace Microsoft.TypeSpec.Generator
                         blocked.Add(genericArg.Name);
                     }
                 }
+                CollectStatementDeclarations(method.BodyStatements, blocked);
+            }
+        }
+
+        private static void CollectStatementDeclarations(MethodBodyStatement? statement, HashSet<string> blocked)
+        {
+            if (statement is null)
+            {
+                return;
+            }
+
+            switch (statement)
+            {
+                case MethodBodyStatements statements:
+                    foreach (var child in statements.Statements)
+                    {
+                        CollectStatementDeclarations(child, blocked);
+                    }
+                    break;
+                case DeclareLocalFunctionStatement localFunc:
+                    blocked.Add(localFunc.Name.RequestedName);
+                    foreach (var param in localFunc.Parameters)
+                    {
+                        blocked.Add(param.Name);
+                    }
+                    CollectStatementDeclarations(localFunc.BodyStatement, blocked);
+                    break;
+                case ExpressionStatement exprStmt:
+                    CollectExpressionDeclarations(exprStmt.Expression, blocked);
+                    break;
+                case IfStatement ifStmt:
+                    CollectStatementDeclarations(ifStmt.Body, blocked);
+                    break;
+                case IfElseStatement ifElseStmt:
+                    CollectStatementDeclarations(ifElseStmt.If, blocked);
+                    CollectStatementDeclarations(ifElseStmt.Else, blocked);
+                    break;
+                case IfElsePreprocessorStatement preprocStmt:
+                    CollectStatementDeclarations(preprocStmt.If, blocked);
+                    CollectStatementDeclarations(preprocStmt.Else, blocked);
+                    break;
+                case ForEachStatement forEachStmt:
+                    blocked.Add(forEachStmt.Item.RequestedName);
+                    CollectStatements(forEachStmt.Body, blocked);
+                    break;
+                case ForStatement forStmt:
+                    CollectExpressionDeclarations(forStmt.IndexExpression, blocked);
+                    CollectStatements(forStmt.Body, blocked);
+                    break;
+                case WhileStatement whileStmt:
+                    CollectStatementDeclarations(whileStmt.Body, blocked);
+                    break;
+                case SwitchStatement switchStmt:
+                    foreach (var switchCase in switchStmt.Cases)
+                    {
+                        CollectStatementDeclarations(switchCase.Statement, blocked);
+                    }
+                    break;
+                case TryCatchFinallyStatement tryStmt:
+                    CollectStatementDeclarations(tryStmt.Try.Body, blocked);
+                    foreach (var catchStmt in tryStmt.Catches)
+                    {
+                        CollectExpressionDeclarations(catchStmt.Exception, blocked);
+                        CollectStatementDeclarations(catchStmt.Body, blocked);
+                    }
+                    CollectStatementDeclarations(tryStmt.Finally?.Body, blocked);
+                    break;
+                case UsingScopeStatement usingStmt:
+                    blocked.Add(usingStmt.Variable.RequestedName);
+                    CollectStatements(usingStmt.Body, blocked);
+                    break;
+            }
+        }
+
+        private static void CollectStatements(IEnumerable<MethodBodyStatement> statements, HashSet<string> blocked)
+        {
+            foreach (var child in statements)
+            {
+                CollectStatementDeclarations(child, blocked);
+            }
+        }
+
+        private static void CollectExpressionDeclarations(ValueExpression? expression, HashSet<string> blocked)
+        {
+            switch (expression)
+            {
+                case DeclarationExpression decl:
+                    blocked.Add(decl.Variable.Declaration.RequestedName);
+                    break;
+                case AssignmentExpression assign:
+                    CollectExpressionDeclarations(assign.Variable, blocked);
+                    break;
             }
         }
 

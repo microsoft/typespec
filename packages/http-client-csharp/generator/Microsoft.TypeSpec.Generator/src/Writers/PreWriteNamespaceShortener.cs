@@ -81,7 +81,8 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (blockedNames is not null && blockedNames.Contains(name))
+            if (blockedNames is not null &&
+                (blockedNames.Contains(name) || blockedNames.Contains(name + "Attribute")))
             {
                 return false;
             }

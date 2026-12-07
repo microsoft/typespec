@@ -4,14 +4,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Simplification;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
+using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Writers
 {
@@ -369,35 +372,195 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.ToString"));
         }
 
+        [Test]
+        public void KeepsGlobalWhenNestedAttributeCollidesInBlockedNames()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class Marker : System.Attribute {} }",
+                "namespace Sample { public class BaseModel { public class MarkerAttribute : System.Attribute {} } }");
+            var derived = new TestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: new CSharpType("BaseModel", "Sample", false, false, null, Array.Empty<CSharpType>(), true, false));
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"[{new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenInheritedInterfaceNestedTypeShadows()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class Token {} }",
+                "namespace BaseNs { public interface IBase { public class Token {} } }");
+            var iface = new TestTypeProvider(
+                "IDerived",
+                "Sample",
+                modifiers: TypeSignatureModifiers.Public | TypeSignatureModifiers.Interface,
+                implements: [new CSharpType("IBase", "BaseNs", false, false, null, Array.Empty<CSharpType>(), true, false)]);
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [iface]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(iface);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"{new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Get();");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenForwardDeclaredLocalOrLocalFunctionShadows()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static void Create() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "Token"), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
+        {
+            const string externalSource = """
+                namespace Alpha { public class UniqueWidget {} }
+                namespace Beta { public class Conflict {} }
+                namespace Gamma { public class Conflict {} }
+                """;
+            var compilation = CreateCompilation(externalSource);
+            var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var conflictType = new CSharpType("Conflict", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop1 = new PropertyProvider(null, MethodSignatureModifiers.Public, widgetType, "Widget", new AutoPropertyBody(false), owner);
+            var prop2 = new PropertyProvider(null, MethodSignatureModifiers.Public, conflictType, "Item", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
+
+            string offRaw = new TypeProviderWriter(provider).Write().Content;
+            string onRaw;
+            using (PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]))
+            {
+                onRaw = new TypeProviderWriter(provider).Write().Content;
+            }
+
+            Assert.That(offRaw, Does.Contain("global::Alpha.UniqueWidget"));
+            Assert.That(onRaw, Does.Not.Contain("global::Alpha.UniqueWidget"));
+            Assert.That(onRaw, Does.Contain("global::Beta.Conflict"));
+
+            string offReduced = await SimplifyWithRoslynAsync(offRaw, externalSource);
+            string onReduced = await SimplifyWithRoslynAsync(onRaw, externalSource);
+
+            Assert.That(onReduced, Is.EqualTo(offReduced));
+        }
+
+        [Test]
+        public void GateDisablesShorteningWhenDisableRoslynReduceOrCustomRewriterIsConfigured()
+        {
+            MockHelpers.LoadMockGenerator(configuration: """{ "disable-roslyn-reduce": true }""");
+            Assert.That(CSharpGen.ShouldEnablePreWriteShortening(), Is.False);
+
+            MockHelpers.LoadMockGenerator(includeXmlDocs: true);
+            Assert.That(CSharpGen.ShouldEnablePreWriteShortening(), Is.True);
+
+            CodeModelGenerator.Instance.AddRewriter(new NoOpRewriter());
+            Assert.That(CSharpGen.ShouldEnablePreWriteShortening(), Is.False);
+
+            // Restore clean mock generator for subsequent tests.
+            MockHelpers.LoadMockGenerator(includeXmlDocs: true);
+        }
+
+        private static async Task<string> SimplifyWithRoslynAsync(string generatedSource, string externalSource)
+        {
+            using var workspace = new AdhocWorkspace();
+            var project = workspace.AddProject("ParityTest", LanguageNames.CSharp)
+                .AddMetadataReferences(
+                [
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    MetadataReference.CreateFromFile(typeof(List<>).Assembly.Location),
+                    MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
+                ])
+                .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            project = project.AddDocument("External.cs", externalSource).Project;
+            var doc = project.AddDocument("Generated.cs", generatedSource);
+            var root = (await doc.GetSyntaxRootAsync())!.WithAdditionalAnnotations(Simplifier.Annotation);
+            doc = doc.WithSyntaxRoot(root);
+            var reduced = await Simplifier.ReduceAsync(doc);
+            return (await reduced.GetTextAsync()).ToString();
+        }
+
+        private sealed class NoOpRewriter : LibraryRewriter
+        {
+        }
+
         private sealed class TestTypeProvider : TypeProvider
         {
             private readonly string _name;
             private readonly string _namespace;
             private readonly PropertyProvider[] _properties;
+            private readonly MethodProvider[] _methods;
             private readonly TypeProvider? _baseTypeProvider;
+            private readonly CSharpType? _baseType;
             private readonly TypeProvider? _declaringTypeProvider;
+            private readonly TypeSignatureModifiers _modifiers;
+            private readonly CSharpType[] _implements;
 
             public TestTypeProvider(
                 string name,
                 string @namespace,
                 PropertyProvider[]? properties = null,
+                MethodProvider[]? methods = null,
                 TypeProvider? baseTypeProvider = null,
-                TypeProvider? declaringTypeProvider = null)
+                CSharpType? baseType = null,
+                TypeProvider? declaringTypeProvider = null,
+                TypeSignatureModifiers modifiers = TypeSignatureModifiers.Public | TypeSignatureModifiers.Partial | TypeSignatureModifiers.Class,
+                CSharpType[]? implements = null)
             {
                 _name = name;
                 _namespace = @namespace;
                 _properties = properties ?? Array.Empty<PropertyProvider>();
+                _methods = methods ?? Array.Empty<MethodProvider>();
                 _baseTypeProvider = baseTypeProvider;
+                _baseType = baseType;
                 _declaringTypeProvider = declaringTypeProvider;
+                _modifiers = modifiers;
+                _implements = implements ?? Array.Empty<CSharpType>();
             }
 
             protected override string BuildRelativeFilePath() => $"{_name}.cs";
             protected override string BuildName() => _name;
             protected override string BuildNamespace() => _namespace;
+            protected override TypeSignatureModifiers BuildDeclarationModifiers() => _modifiers;
             protected internal override PropertyProvider[] BuildProperties() => _properties;
-            protected override CSharpType? BuildBaseType() => _baseTypeProvider?.Type;
+            protected internal override MethodProvider[] BuildMethods() => _methods;
+            protected override CSharpType? BuildBaseType() => _baseType ?? _baseTypeProvider?.Type;
             internal override TypeProvider? BaseTypeProvider => _baseTypeProvider;
             protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
+            protected internal override CSharpType[] BuildImplements() => _implements;
         }
     }
 }
