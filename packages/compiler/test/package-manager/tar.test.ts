@@ -1,3 +1,4 @@
+// cspell:ignore ustar
 import { execFileSync } from "child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";

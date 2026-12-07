@@ -1,3 +1,4 @@
+// cspell:ignore ustar
 // Minimal tar reader/extractor used to unpack npm package tarballs.
 // Supports ustar, pax extended headers and GNU long names. Only regular files and directories are
 // extracted; links and other special entries are ignored.
