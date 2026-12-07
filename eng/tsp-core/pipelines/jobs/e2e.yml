@@ -62,17 +62,20 @@ jobs:
         - output: pipelineArtifact
           path: $(Build.ArtifactStagingDirectory)/uitestresults-e2e
           artifact: "uitestresults-e2e"
+          sbomEnabled: false
           displayName: Publish UI tests artifacts
           condition: ne(variables['Agent.OS'], 'Windows_NT')
 
         - output: pipelineArtifact
           path: $(Build.ArtifactStagingDirectory)/screenshots
           artifact: "screenshots"
+          sbomEnabled: false
           displayName: Publish screenshots
           condition: ne(variables['Agent.OS'], 'Windows_NT')
 
         - output: pipelineArtifact
           path: $(Build.ArtifactStagingDirectory)/trace-results
           artifact: "trace-results"
+          sbomEnabled: false
           displayName: Publish trace results
           condition: ne(variables['Agent.OS'], 'Windows_NT')
