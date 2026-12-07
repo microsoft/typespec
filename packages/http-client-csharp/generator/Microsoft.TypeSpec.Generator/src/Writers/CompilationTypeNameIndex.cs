@@ -111,6 +111,81 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        internal bool TryGetSingleSegmentPartialQualifier(
+            string targetNamespace,
+            string? currentNamespace,
+            out string lastSegment)
+        {
+            lastSegment = string.Empty;
+            if (string.IsNullOrEmpty(currentNamespace))
+            {
+                return false;
+            }
+
+            var lastDot = targetNamespace.LastIndexOf('.');
+            if (lastDot <= 0 || lastDot >= targetNamespace.Length - 1)
+            {
+                return false;
+            }
+
+            var parentNamespace = targetNamespace.Substring(0, lastDot);
+            var segment = targetNamespace.Substring(lastDot + 1);
+            if (Utilities.StringExtensions.IsCSharpKeyword(segment))
+            {
+                return false;
+            }
+
+            // Walk enclosing prefixes of currentNamespace from innermost to outermost.
+            // Ensure no inner prefix shadows `segment` with a closer child namespace or type,
+            // and stop when we reach `parentNamespace`.
+            var prefix = currentNamespace;
+            while (true)
+            {
+                if (HasTypeInNamespace(segment, 0, prefix))
+                {
+                    return false;
+                }
+
+                if (string.Equals(prefix, parentNamespace, StringComparison.Ordinal))
+                {
+                    lastSegment = segment;
+                    return true;
+                }
+
+                if (_allNamespaces.Contains($"{prefix}.{segment}"))
+                {
+                    return false;
+                }
+
+                var dot = prefix.LastIndexOf('.');
+                if (dot < 0)
+                {
+                    return false;
+                }
+
+                prefix = prefix.Substring(0, dot);
+            }
+        }
+
+        private bool HasTypeInNamespace(string name, int arity, string @namespace)
+        {
+            if (_uniqueTypeNamespace.TryGetValue((name, arity), out var uniqueNs))
+            {
+                if (string.Equals(uniqueNs, @namespace, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                if (string.Equals(uniqueNs, AmbiguousSentinel, StringComparison.Ordinal) &&
+                    _multiNamespaceTypes.TryGetValue((name, arity), out var set))
+                {
+                    return set.Contains(@namespace);
+                }
+            }
+
+            return false;
+        }
+
         internal bool HasAttributeSuffixCollision(string name, int arity) =>
             _uniqueTypeNamespace.ContainsKey((name + "Attribute", arity));
 

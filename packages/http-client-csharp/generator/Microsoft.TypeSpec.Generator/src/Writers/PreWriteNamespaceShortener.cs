@@ -42,14 +42,16 @@ namespace Microsoft.TypeSpec.Generator
         internal TypeScopeBlockedNames CollectBlockedNames(TypeProvider provider) =>
             TypeScopeBlockedNameCollector.Collect(provider, _index);
 
-        internal bool CanShorten(
+        internal bool TryGetShortenedName(
             CSharpType type,
             string? currentNamespace,
             TypeScopeBlockedNames? blockedNames,
             CodeWriter writer,
             bool isTypeOnlyPosition,
-            bool isAttributeType)
+            bool isAttributeType,
+            out string shortenedName)
         {
+            shortenedName = string.Empty;
             if (string.IsNullOrEmpty(currentNamespace) ||
                 type.DeclaringType is not null ||
                 string.IsNullOrEmpty(type.Namespace))
@@ -63,6 +65,32 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
+            if (CanShortenUnqualified(type, name, currentNamespace, blockedNames, writer, isTypeOnlyPosition, isAttributeType))
+            {
+                shortenedName = name;
+                return true;
+            }
+
+            if (!isAttributeType &&
+                _index.TryGetSingleSegmentPartialQualifier(type.Namespace, currentNamespace, out var lastSegment) &&
+                !IsQualifierShadowed(lastSegment, blockedNames, writer, isTypeOnlyPosition))
+            {
+                shortenedName = $"{lastSegment}.{name}";
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool CanShortenUnqualified(
+            CSharpType type,
+            string name,
+            string currentNamespace,
+            TypeScopeBlockedNames? blockedNames,
+            CodeWriter writer,
+            bool isTypeOnlyPosition,
+            bool isAttributeType)
+        {
             if (_index.HasNamespaceCollisionInScope(name, currentNamespace))
             {
                 return false;
@@ -121,6 +149,28 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             return true;
+        }
+
+        private static bool IsQualifierShadowed(
+            string qualifier,
+            TypeScopeBlockedNames? blockedNames,
+            CodeWriter writer,
+            bool isTypeOnlyPosition)
+        {
+            if (blockedNames is { } blocked)
+            {
+                if (blocked.TypeNames.Contains(qualifier))
+                {
+                    return true;
+                }
+
+                if (!isTypeOnlyPosition && blocked.ValueNames.Contains(qualifier))
+                {
+                    return true;
+                }
+            }
+
+            return !isTypeOnlyPosition && writer.IsIdentifierInScope(qualifier);
         }
 
         internal bool HasOptimisticConflict(

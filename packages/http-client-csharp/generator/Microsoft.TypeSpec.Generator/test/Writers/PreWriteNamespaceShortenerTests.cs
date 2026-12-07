@@ -98,7 +98,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void KeepsGlobalWhenNameMatchesNamespaceInEnclosingScope()
+        public void UsesPartialQualificationWhenNameMatchesNamespaceInEnclosingScope()
         {
             var compilation = CreateCompilation(
                 "namespace Outer.Models { public class Models {} }");
@@ -110,7 +110,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Models", "Outer.Models", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Outer.Models.Models"));
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("public Models.Models Value;"));
+            Assert.That(output, Does.Not.Contain("public Models Value;"));
         }
 
         [Test]
@@ -663,6 +665,56 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             Assert.That(output, Does.Not.Contain("using Beta;"));
             Assert.That(output, Does.Contain("public ResourceType Kind"));
             Assert.That(output, Does.Not.Contain("global::Alpha.ResourceType"));
+        }
+
+        [Test]
+        public void UsesSingleSegmentPartialQualificationForShadowedModelFactoryCref()
+        {
+            var compilation = CreateCompilation(
+                "namespace Azure.Network.Models { public class Widget {} }",
+                "namespace Azure.Network { public class WidgetData {} }");
+            var widgetType = new CSharpType("Widget", "Azure.Network.Models", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var widgetDataType = new CSharpType("WidgetData", "Azure.Network", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var factory = new TestTypeProvider(
+                "NetworkModelFactory",
+                "Azure.Network.Models",
+                methods:
+                [
+                    new MethodProvider(new MethodSignature("Widget", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, widgetType, null, Array.Empty<ParameterProvider>()), MethodBodyStatement.Empty, new TestTypeProvider("NetworkModelFactory", "Azure.Network.Models")),
+                    new MethodProvider(new MethodSignature("WidgetData", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, widgetDataType, null, Array.Empty<ParameterProvider>()), MethodBodyStatement.Empty, new TestTypeProvider("NetworkModelFactory", "Azure.Network.Models")),
+                ]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [factory]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(factory);
+            using (writer.SetNamespace("Azure.Network.Models"))
+            {
+                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Creates {widgetType:C} and {widgetDataType:C}."]));
+                writer.WriteXmlDocsNoScope(xmlDocs);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("<see cref=\"Models.Widget\"/>"));
+            Assert.That(output, Does.Contain("<see cref=\"Network.WidgetData\"/>"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
+
+        [Test]
+        public void UsesSingleSegmentPartialQualificationWhenEnclosingNamespaceHasSameNamedType()
+        {
+            var compilation = CreateCompilation(
+                "namespace Azure.Network { public class Status {} }",
+                "namespace Azure.Network.Models { public class Status {} }");
+            var modelStatus = new CSharpType("Status", "Azure.Network.Models", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("StatusCollection", "Azure.Network");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, modelStatus, "Current", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("StatusCollection", "Azure.Network", properties: [prop]);
+
+            using var session = PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("public Models.Status Current"));
+            Assert.That(output, Does.Not.Contain("global::Azure.Network.Models.Status"));
         }
 
         [Test]

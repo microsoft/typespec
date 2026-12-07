@@ -759,9 +759,9 @@ namespace Microsoft.TypeSpec.Generator
                 var isAttributeType = _writingAttributeType && genericDepth == 0;
                 if (allowInXml &&
                     _preprocessorDepth == 0 &&
-                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType) == true)
+                    PreWriteNamespaceShortener.Current?.TryGetShortenedName(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType, out var shortenedName) == true)
                 {
-                    AppendRaw(type.Name);
+                    AppendRaw(shortenedName);
                 }
                 else
                 {
