@@ -41,6 +41,8 @@ import com.microsoft.typespec.http.client.generator.core.template.ServiceSyncCli
 import com.microsoft.typespec.http.client.generator.core.template.SseEventSerializerTemplate;
 import com.microsoft.typespec.http.client.generator.core.template.Templates;
 import com.microsoft.typespec.http.client.generator.core.template.TestProxyAssetsTemplate;
+import com.microsoft.typespec.http.client.generator.core.template.example.ClientMethodExampleWriter;
+import com.microsoft.typespec.http.client.generator.core.template.example.ProtocolExampleWriter;
 import com.microsoft.typespec.http.client.generator.core.util.ClassNameUtil;
 import com.microsoft.typespec.http.client.generator.core.util.ClientModelUtil;
 import com.microsoft.typespec.http.client.generator.core.util.ConstantStringTooLongException;
@@ -53,9 +55,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 
@@ -70,6 +74,9 @@ public class JavaPackage {
     private final JavaFileFactory javaFileFactory;
 
     private final Set<String> filePaths = new LinkedHashSet<>();
+    private final Map<ProtocolExample, ProtocolExampleWriter> protocolExampleWriters = new IdentityHashMap<>();
+    private final Map<ClientMethodExample, ClientMethodExampleWriter> clientMethodExampleWriters
+        = new IdentityHashMap<>();
 
     public JavaPackage(NewPlugin host) {
         this.settings = JavaSettings.getInstance();
@@ -301,7 +308,8 @@ public class JavaPackage {
     public void addProtocolExamples(ProtocolExample protocolExample) {
         JavaFile javaFile
             = javaFileFactory.createSampleFile(settings.getPackage("generated"), protocolExample.getFilename());
-        Templates.getProtocolSampleTemplate().write(protocolExample, javaFile);
+        Templates.getProtocolSampleTemplate()
+            .write(protocolExample, javaFile, getProtocolExampleWriter(protocolExample));
         this.checkDuplicateFile(javaFile.getFilePath());
         addJavaFile(javaFile);
     }
@@ -309,7 +317,8 @@ public class JavaPackage {
     public void addClientMethodExamples(ClientMethodExample clientMethodExample) {
         JavaFile javaFile
             = javaFileFactory.createSampleFile(settings.getPackage("generated"), clientMethodExample.getFilename());
-        Templates.getClientMethodSampleTemplate().write(clientMethodExample, javaFile);
+        Templates.getClientMethodSampleTemplate()
+            .write(clientMethodExample, javaFile, getClientMethodExampleWriter(clientMethodExample));
         this.checkDuplicateFile(javaFile.getFilePath());
         addJavaFile(javaFile);
     }
@@ -332,7 +341,8 @@ public class JavaPackage {
     public void addProtocolTest(TestContext<ProtocolExample> testContext) {
         String className = testContext.getTestCase().getFilename() + "Tests";
         JavaFile javaFile = javaFileFactory.createTestFile(testContext.getPackageName(), className);
-        ProtocolTestTemplate.getInstance().write(testContext, javaFile);
+        ProtocolTestTemplate.getInstance()
+            .write(testContext, javaFile, getProtocolExampleWriter(testContext.getTestCase()));
         this.checkDuplicateFile(javaFile.getFilePath());
         addJavaFile(javaFile);
     }
@@ -340,9 +350,24 @@ public class JavaPackage {
     public void addClientMethodTest(TestContext<ClientMethodExample> testContext) {
         String className = testContext.getTestCase().getFilename() + "Tests";
         JavaFile javaFile = javaFileFactory.createTestFile(testContext.getPackageName(), className);
-        ClientMethodTestTemplate.getInstance().write(testContext, javaFile);
+        ClientMethodTestTemplate.getInstance()
+            .write(testContext, javaFile, getClientMethodExampleWriter(testContext.getTestCase()));
         this.checkDuplicateFile(javaFile.getFilePath());
         addJavaFile(javaFile);
+    }
+
+    private ProtocolExampleWriter getProtocolExampleWriter(ProtocolExample example) {
+        if (settings.isGenerateSamples() && settings.isGenerateTests()) {
+            return protocolExampleWriters.computeIfAbsent(example, ProtocolExampleWriter::new);
+        }
+        return new ProtocolExampleWriter(example);
+    }
+
+    private ClientMethodExampleWriter getClientMethodExampleWriter(ClientMethodExample example) {
+        if (settings.isGenerateSamples() && settings.isGenerateTests()) {
+            return clientMethodExampleWriters.computeIfAbsent(example, ClientMethodExampleWriter::new);
+        }
+        return new ClientMethodExampleWriter(example);
     }
 
     public void addModelUnitTest(ClientModel model) {
