@@ -6,7 +6,7 @@ import { createStateSymbol } from "../lib/utils.js";
 import { useStateMap } from "../utils/state-accessor.js";
 import { isNumeric, type Numeric } from "./numeric.js";
 import type { Program } from "./program.js";
-import type { Model, ScalarValue, Type, Union } from "./types.js";
+import type { DiagnosticTarget, Model, ScalarValue, Type, Union } from "./types.js";
 
 const stateKeys = {
   minValues: createStateSymbol("minValues"),
@@ -265,6 +265,13 @@ export interface DocData {
    * - `comment` means it was set from a `/** comment * /`
    */
   source: "decorator" | "comment";
+
+  /**
+   * Diagnostic target for the comment or decorator that supplied the documentation,
+   * including when copied from another type. If several comments contributed, this
+   * targets the containing declaration. Absent when the source is unavailable.
+   */
+  sourceTarget?: DiagnosticTarget;
 }
 
 /** @internal */
