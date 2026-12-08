@@ -286,7 +286,7 @@ namespace Microsoft.TypeSpec.Generator
         internal IDisposable WriteXmlDocs(XmlDocProvider? docs)
         {
             var scope = AmbientScope();
-            if (_collectedDeclarations is not null || CodeModelGenerator.Instance.Configuration.DisableXmlDocs || docs is null)
+            if (CodeModelGenerator.Instance.Configuration.DisableXmlDocs || docs is null)
             {
                 return scope;
             }
@@ -297,7 +297,7 @@ namespace Microsoft.TypeSpec.Generator
 
         internal void WriteXmlDocsNoScope(XmlDocProvider? docs)
         {
-            if (_collectedDeclarations is not null || CodeModelGenerator.Instance.Configuration.DisableXmlDocs || docs is null)
+            if (CodeModelGenerator.Instance.Configuration.DisableXmlDocs || docs is null)
             {
                 return;
             }

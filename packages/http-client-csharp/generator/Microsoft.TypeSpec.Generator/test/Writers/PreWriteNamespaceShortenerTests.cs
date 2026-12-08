@@ -1046,19 +1046,59 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         [Test]
         public void KeepsGlobalInCastExpression()
         {
-            var compilation = CreateCompilation("namespace Alpha { public enum Token { Default = 0 } }");
+            var compilation = CreateCompilation(
+                "namespace Alpha { public enum Token { Default = 0 } }",
+                "namespace Alpha { public struct Box<T> { public static explicit operator Box<T>(int x) => default; } }");
             var tokenType = new CSharpType("Token", "Alpha", false, true, null, Array.Empty<CSharpType>(), true, false);
-            var cast = new CastExpression(Literal(-1), tokenType);
+            var genericBoxType = new CSharpType("Box", "Alpha", false, true, null, [typeof(int)], true, false);
+            var negativeCast = new CastExpression(Literal(-1), tokenType);
+            var negativeGenericCast = new CastExpression(Literal(-1), genericBoxType);
+            var safeCast = new CastExpression(This, tokenType);
 
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
             {
-                cast.Write(writer);
+                negativeCast.Write(writer);
+                writer.WriteLine();
+                negativeGenericCast.Write(writer);
+                writer.WriteLine();
+                safeCast.Write(writer);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("((global::Alpha.Token)-1)"));
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("((global::Alpha.Token)-1)"));
+            Assert.That(output, Does.Contain("((global::Alpha.Box<int>)-1)"));
+            Assert.That(output, Does.Contain("((Token)this)"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenProtectedNestedBaseFromReferencedAssemblyShadows()
+        {
+            var externalCompilation = CreateCompilation(
+                "namespace External { public class Outer { protected class Base { public class Token {} } } }");
+            using var peStream = new System.IO.MemoryStream();
+            var emitResult = externalCompilation.Emit(peStream);
+            Assert.That(emitResult.Success, Is.True);
+            peStream.Position = 0;
+
+            var compilation = CreateCompilation("namespace Alpha { public class Token {} }")
+                .AddReferences(MetadataReference.CreateFromStream(peStream));
+            var outerType = new CSharpType("Outer", "External", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var protectedBaseType = new CSharpType("Base", "External", false, false, outerType, Array.Empty<CSharpType>(), true, false);
+            var derived = new TestTypeProvider("Derived", "Sample", baseType: protectedBaseType);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
         }
 
         [Test]

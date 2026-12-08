@@ -94,10 +94,7 @@ namespace Microsoft.TypeSpec.Generator
             members = new HashSet<string>(StringComparer.Ordinal);
             foreach (var symbol in _compilation.GetTypesByMetadataName(metadataName))
             {
-                if (IsTypeAccessible(_compilation, symbol))
-                {
-                    CollectSymbolHierarchyMembers(symbol, members);
-                }
+                CollectSymbolHierarchyMembers(symbol, members);
             }
 
             _hierarchyMembersCache.Add(metadataName, members);
