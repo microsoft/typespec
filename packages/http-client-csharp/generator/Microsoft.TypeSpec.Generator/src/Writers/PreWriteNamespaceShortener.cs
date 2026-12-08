@@ -33,6 +33,14 @@ namespace Microsoft.TypeSpec.Generator
             Compilation? compilation,
             IReadOnlyList<TypeProvider> providers)
         {
+            if (compilation is null ||
+                CodeModelGenerator.Instance.Configuration.DisableRoslynReduce ||
+                CodeModelGenerator.Instance.Rewriters.Count > 0)
+            {
+                _current = null;
+                return;
+            }
+
             var index = CompilationTypeNameIndex.TryBuild(compilation, providers);
             _current = index is not null ? new PreWriteNamespaceShortener(index) : null;
         }

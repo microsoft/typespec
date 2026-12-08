@@ -979,6 +979,71 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalWhenVerbatimIdentifierForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token { public static void Create() {} } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "@Token"), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenPropertySetterShadowsImplicitValueParameter()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class value { public static int Create() => 0; } }");
+            var valueType = new CSharpType("value", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var blockProp = new PropertyProvider(
+                null,
+                MethodSignatureModifiers.Public,
+                typeof(int),
+                "BlockProp",
+                new MethodPropertyBody(Return(Literal(0)), new ExpressionStatement(Static(valueType).Invoke("Create"))),
+                owner);
+            var exprProp = new PropertyProvider(
+                null,
+                MethodSignatureModifiers.Public,
+                typeof(int),
+                "ExprProp",
+                new ExpressionPropertyBody(Literal(0), Static(valueType).Invoke("Create")),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [blockProp, exprProp]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteProperty(blockProp);
+                writer.WriteProperty(exprProp);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Not.Contain(" value.Create()"));
+            Assert.That(output.Split("global::Alpha.value.Create()").Length - 1, Is.EqualTo(2));
+        }
+
+        [Test]
         public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
         {
             const string externalSource = """
@@ -1011,14 +1076,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         [Test]
         public void GateDisablesShorteningWhenDisableRoslynReduceOrCustomRewriterIsConfigured()
         {
+            var compilation = CreateCompilation("namespace Alpha { public class UniqueWidget {} }");
+
             MockHelpers.LoadMockGenerator(configuration: """{ "disable-roslyn-reduce": true }""");
-            Assert.That(CSharpGen.ShouldEnablePreWriteShortening(), Is.False);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Null);
 
             MockHelpers.LoadMockGenerator(includeXmlDocs: true);
-            Assert.That(CSharpGen.ShouldEnablePreWriteShortening(), Is.True);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Not.Null);
 
             CodeModelGenerator.Instance.AddRewriter(new NoOpRewriter());
-            Assert.That(CSharpGen.ShouldEnablePreWriteShortening(), Is.False);
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            Assert.That(PreWriteNamespaceShortener.Current, Is.Null);
 
             // Restore clean mock generator for subsequent tests.
             MockHelpers.LoadMockGenerator(includeXmlDocs: true);

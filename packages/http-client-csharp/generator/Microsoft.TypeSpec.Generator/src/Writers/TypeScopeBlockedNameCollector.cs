@@ -74,7 +74,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var nested in provider.NestedTypes)
             {
-                blocked.Add(nested.Type.Name);
+                AddBlockedName(nested.Type.Name, blocked);
                 CollectProviderWithHierarchy(nested, index, blocked, visitedProviders, visitedMetadataNames, typeDeclared);
             }
 
@@ -107,12 +107,12 @@ namespace Microsoft.TypeSpec.Generator
         {
             if (provider.DeclaringTypeProvider is not null)
             {
-                blocked.Add(provider.Type.Name);
+                AddBlockedName(provider.Type.Name, blocked);
             }
 
             foreach (var typeArg in provider.Type.Arguments)
             {
-                blocked.Add(typeArg.Name);
+                AddBlockedName(typeArg.Name, blocked);
             }
 
             HashSet<string>? typeDeclared = enclosingDeclared is not null
@@ -132,7 +132,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var property in provider.Properties)
             {
-                blocked.Add(property.Name);
+                AddBlockedName(property.Name, blocked);
                 var indexerParam = (property as IndexPropertyProvider)?.IndexerParameter;
                 switch (property.Body)
                 {
@@ -143,13 +143,21 @@ namespace Microsoft.TypeSpec.Generator
                     case MethodPropertyBody methodBody:
                         ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
                         CollectStatementDeclarations(methodBody.Getter, memberDeclared, blocked);
-                        ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
-                        CollectStatementDeclarations(methodBody.Setter, memberDeclared, blocked);
+                        if (methodBody.Setter is not null)
+                        {
+                            blocked.Add("value");
+                            ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
+                            CollectStatementDeclarations(methodBody.Setter, memberDeclared, blocked);
+                        }
                         break;
                     case ExpressionPropertyBody exprBody:
                         ResetMemberScope(memberDeclared, typeDeclared, indexerParam, blocked);
                         CollectExpressionDeclarations(exprBody.Getter, memberDeclared, blocked);
-                        CollectExpressionDeclarations(exprBody.Setter, memberDeclared, blocked);
+                        if (exprBody.Setter is not null)
+                        {
+                            blocked.Add("value");
+                            CollectExpressionDeclarations(exprBody.Setter, memberDeclared, blocked);
+                        }
                         break;
                 }
             }
@@ -174,7 +182,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var method in provider.Methods)
             {
-                blocked.Add(method.Signature.Name);
+                AddBlockedName(method.Signature.Name, blocked);
                 ResetMemberScope(memberDeclared, typeDeclared);
                 foreach (var param in method.Signature.Parameters)
                 {
@@ -184,7 +192,7 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     foreach (var genericArg in genericArgs)
                     {
-                        blocked.Add(genericArg.Name);
+                        AddBlockedName(genericArg.Name, blocked);
                     }
                 }
                 CollectStatementDeclarations(method.BodyStatements, memberDeclared, blocked);
@@ -214,7 +222,7 @@ namespace Microsoft.TypeSpec.Generator
 
         private static void AddParameterName(ParameterProvider parameter, HashSet<string> scopeDeclared, HashSet<string> blocked)
         {
-            blocked.Add(parameter.Name);
+            AddBlockedName(parameter.Name, blocked);
             AddDeclarationName(parameter.AsVariable().Declaration.RequestedName, scopeDeclared, blocked);
         }
 
@@ -495,20 +503,25 @@ namespace Microsoft.TypeSpec.Generator
         {
             if (scopeDeclared.Add(requestedName))
             {
-                blocked.Add(requestedName);
+                AddBlockedName(requestedName, blocked);
                 return;
             }
 
-            // CodeWriter.GetTemporaryVariable disambiguates duplicate CodeWriterDeclarations by appending 0..99.
-            for (int i = 0; i < 100; i++)
+            // CodeWriter.GetTemporaryVariable disambiguates duplicate CodeWriterDeclarations by appending 0..(MaxTemporaryVariableSuffix - 1).
+            for (int i = 0; i < CodeWriter.MaxTemporaryVariableSuffix; i++)
             {
                 var candidate = requestedName + i;
                 if (scopeDeclared.Add(candidate))
                 {
-                    blocked.Add(candidate);
+                    AddBlockedName(candidate, blocked);
                     return;
                 }
             }
+        }
+
+        private static void AddBlockedName(string name, HashSet<string> blocked)
+        {
+            blocked.Add(name.Length > 0 && name[0] == '@' ? name[1..] : name);
         }
 
         private static void CollectTypeHierarchyMembers(

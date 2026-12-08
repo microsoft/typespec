@@ -539,6 +539,8 @@ namespace Microsoft.TypeSpec.Generator
             return WriteLine($";");
         }
 
+        internal const int MaxTemporaryVariableSuffix = 100;
+
         internal string GetTemporaryVariable(string s)
         {
             if (IsAvailable(s))
@@ -546,7 +548,7 @@ namespace Microsoft.TypeSpec.Generator
                 return s;
             }
 
-            for (int i = 0; i < 100; i++)
+            for (int i = 0; i < MaxTemporaryVariableSuffix; i++)
             {
                 var name = s + i;
                 if (IsAvailable(name))

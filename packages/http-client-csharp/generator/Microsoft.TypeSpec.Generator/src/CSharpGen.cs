@@ -96,7 +96,7 @@ namespace Microsoft.TypeSpec.Generator
             {
                 using var referenceMapSession = ProviderReferenceMapAnalyzer.PrepareForGeneration(output.TypeProviders);
                 PreWriteNamespaceShortener.PrepareForGeneration(
-                    ShouldEnablePreWriteShortening() ? CodeModelGenerator.Instance.SourceInputModel.Customization : null,
+                    CodeModelGenerator.Instance.SourceInputModel.Customization,
                     output.TypeProviders);
                 foreach (var outputType in output.TypeProviders)
                 {
@@ -173,10 +173,6 @@ namespace Microsoft.TypeSpec.Generator
 
             LoggingHelpers.LogElapsedTime("All files have been written to disk");
         }
-
-        internal static bool ShouldEnablePreWriteShortening() =>
-            !CodeModelGenerator.Instance.Configuration.DisableRoslynReduce &&
-            CodeModelGenerator.Instance.Rewriters.Count == 0;
 
         internal static void FilterAllCustomizedMembers(OutputLibrary output)
         {

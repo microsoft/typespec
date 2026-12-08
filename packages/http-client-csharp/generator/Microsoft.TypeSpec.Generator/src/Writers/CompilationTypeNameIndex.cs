@@ -168,10 +168,6 @@ namespace Microsoft.TypeSpec.Generator
             foreach (var provider in providers)
             {
                 RecordProvider(provider, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
-                foreach (var serialization in provider.SerializationProviders)
-                {
-                    RecordProvider(serialization, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
-                }
             }
         }
 
@@ -202,6 +198,11 @@ namespace Microsoft.TypeSpec.Generator
             if (!generatedProvidersByMetadataName.ContainsKey(metadataName))
             {
                 generatedProvidersByMetadataName[metadataName] = provider;
+            }
+
+            foreach (var serialization in provider.SerializationProviders)
+            {
+                RecordProvider(serialization, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
             }
 
             foreach (var nested in provider.NestedTypes)
