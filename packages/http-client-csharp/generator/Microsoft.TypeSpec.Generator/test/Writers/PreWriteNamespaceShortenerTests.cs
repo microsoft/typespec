@@ -811,6 +811,29 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void UsesEnclosingTopLevelNamespacePartialQualificationForShadowedCref()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Response {} }");
+            var responseType = new CSharpType("Response", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("WorkflowRunData", "Alpha.AppService");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, responseType, "Response", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("WorkflowRunData", "Alpha.AppService", properties: [prop]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Alpha.AppService"))
+            {
+                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Uses {responseType:C}."]));
+                writer.WriteXmlDocsNoScope(xmlDocs);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("<see cref=\"Alpha.Response\"/>"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.Response"));
+        }
+
+        [Test]
         public void UsesSingleSegmentPartialQualificationForShadowedModelFactoryCref()
         {
             var compilation = CreateCompilation(

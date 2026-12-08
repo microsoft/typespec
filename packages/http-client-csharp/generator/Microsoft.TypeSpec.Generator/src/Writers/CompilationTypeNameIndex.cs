@@ -123,9 +123,41 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             var lastDot = targetNamespace.LastIndexOf('.');
-            if (lastDot <= 0 || lastDot >= targetNamespace.Length - 1)
+            if (lastDot == 0 || lastDot >= targetNamespace.Length - 1)
             {
                 return false;
+            }
+
+            if (lastDot < 0)
+            {
+                if (Utilities.StringExtensions.IsCSharpKeyword(targetNamespace) ||
+                    !(currentNamespace.Length > targetNamespace.Length &&
+                      currentNamespace.StartsWith(targetNamespace, StringComparison.Ordinal) &&
+                      currentNamespace[targetNamespace.Length] == '.'))
+                {
+                    return false;
+                }
+
+                // Enclosing top-level namespace (e.g., Azure.Response inside Azure.ResourceManager.AppService):
+                // ensure no enclosing namespace declares a shadowing child namespace or type with the same name.
+                var topPrefix = currentNamespace;
+                while (true)
+                {
+                    if (HasTypeInNamespace(targetNamespace, 0, topPrefix) ||
+                        _allNamespaces.Contains($"{topPrefix}.{targetNamespace}"))
+                    {
+                        return false;
+                    }
+
+                    var dot = topPrefix.LastIndexOf('.');
+                    if (dot < 0)
+                    {
+                        lastSegment = targetNamespace;
+                        return true;
+                    }
+
+                    topPrefix = topPrefix.Substring(0, dot);
+                }
             }
 
             var parentNamespace = targetNamespace.Substring(0, lastDot);
