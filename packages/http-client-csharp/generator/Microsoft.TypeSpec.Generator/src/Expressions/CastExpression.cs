@@ -17,7 +17,10 @@ namespace Microsoft.TypeSpec.Generator.Expressions
             // wrap the cast expression with parenthesis, so that it would not cause ambiguity for leading recursive calls
             // if the parenthesis are not needed, the roslyn reducer will remove it.
             writer.AppendRaw("(");
-            writer.Append($"({Type})");
+            using (writer.SuppressNamespaceShortening())
+            {
+                writer.Append($"({Type})");
+            }
             Inner.Write(writer);
             writer.AppendRaw(")");
         }

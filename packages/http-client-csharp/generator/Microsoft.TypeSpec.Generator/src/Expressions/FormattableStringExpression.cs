@@ -25,7 +25,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
         }
 
         private string Format { get; init; }
-        internal IReadOnlyList<ValueExpression> Args { get; init; }
+        private IReadOnlyList<ValueExpression> Args { get; init; }
 
         internal override void Write(CodeWriter writer)
         {

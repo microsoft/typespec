@@ -1044,6 +1044,53 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalInCastExpression()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public enum Token { Default = 0 } }");
+            var tokenType = new CSharpType("Token", "Alpha", false, true, null, Array.Empty<CSharpType>(), true, false);
+            var cast = new CastExpression(Literal(-1), tokenType);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                cast.Write(writer);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("((global::Alpha.Token)-1)"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenGetterOnlyExpressionPropertiesShareScope()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class Token0 { public static object Create() => null; } }");
+            var token0Type = new CSharpType("Token0", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop1 = new PropertyProvider(
+                null,
+                MethodSignatureModifiers.Public,
+                typeof(object),
+                "First",
+                new ExpressionPropertyBody(This.Invoke("Read", [Static(token0Type).Invoke("Create"), new DeclarationExpression(typeof(object), "Token", isOut: true)])),
+                owner);
+            var prop2 = new PropertyProvider(
+                null,
+                MethodSignatureModifiers.Public,
+                typeof(object),
+                "Second",
+                new ExpressionPropertyBody(This.Invoke("Read", [new DeclarationExpression(typeof(object), "Token", isOut: true)])),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            var output = new TypeProviderWriter(provider).Write().Content;
+            Assert.That(output, Does.Contain("out object Token0"));
+            Assert.That(output, Does.Contain("global::Alpha.Token0.Create()"));
+        }
+
+        [Test]
         public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
         {
             const string externalSource = """

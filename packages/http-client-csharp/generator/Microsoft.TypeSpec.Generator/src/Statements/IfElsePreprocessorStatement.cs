@@ -22,7 +22,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
 
         internal override void Write(CodeWriter writer)
         {
-            using (writer.EnterPreprocessorDirective())
+            using (writer.SuppressNamespaceShortening())
             {
                 writer.WriteLine($"#if {Condition}");
                 If.Write(writer);
