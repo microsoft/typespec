@@ -153,7 +153,8 @@ namespace Microsoft.TypeSpec.Generator
             }
             document = document.WithSyntaxRoot(root);
 
-            if (!CodeModelGenerator.Instance.Configuration.DisableRoslynReduce)
+            if (!CodeModelGenerator.Instance.Configuration.DisableRoslynReduce &&
+                CodeModelGenerator.Instance.Rewriters.Count > 0)
             {
                 document = await Simplifier.ReduceAsync(document);
             }
