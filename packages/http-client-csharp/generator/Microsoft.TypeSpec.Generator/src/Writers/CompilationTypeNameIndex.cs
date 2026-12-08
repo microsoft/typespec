@@ -281,10 +281,23 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
+            var targetIsEnclosing = IsEnclosingNamespace(targetNamespace, currentNamespace);
             foreach (var ns in namespaces)
             {
                 if (string.Equals(ns, targetNamespace, StringComparison.Ordinal))
                 {
+                    continue;
+                }
+
+                // Per ECMA-334 §7.8, an enclosing namespace beats outer enclosing namespaces and using directives;
+                // only a strictly more-inner enclosing namespace can shadow it.
+                if (targetIsEnclosing)
+                {
+                    if (IsEnclosingNamespace(ns, currentNamespace) && ns.Length > targetNamespace.Length)
+                    {
+                        return true;
+                    }
+
                     continue;
                 }
 
