@@ -188,17 +188,6 @@ namespace Microsoft.TypeSpec.Generator
             return false;
         }
 
-        private static bool IsFollowedByQuestionMark(string format, ReadOnlySpan<char> placeholderSpan)
-        {
-            // placeholderSpan is a slice of format (between '{' and '}'); check the char right after '}'.
-            var start = System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref System.Runtime.InteropServices.MemoryMarshal.GetReference(format.AsSpan()), format.Length);
-            var offset = (int)System.Runtime.CompilerServices.Unsafe.ByteOffset(
-                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(start),
-                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(placeholderSpan)) / sizeof(char);
-            var afterCloseBrace = offset + placeholderSpan.Length + 1;
-            return (uint)afterCloseBrace < (uint)format.Length && format[afterCloseBrace] == '?';
-        }
-
         public CodeWriter Append(FormattableString formattableString)
         {
             if (formattableString.ArgumentCount == 0)
@@ -210,8 +199,7 @@ namespace Microsoft.TypeSpec.Generator
             const string declarationFormatString = ":D"; // :D :)
             const string identifierFormatString = ":I";
             const string crefFormatString = ":C"; // wraps content into "see cref" tag, available only in xmlDoc
-            var format = formattableString.Format;
-            foreach ((var span, bool isLiteral, int index) in StringExtensions.GetFormattableStringFormatParts(format))
+            foreach ((var span, bool isLiteral, int index) in StringExtensions.GetFormattableStringFormatParts(formattableString.Format))
             {
                 if (isLiteral)
                 {
@@ -260,24 +248,10 @@ namespace Microsoft.TypeSpec.Generator
                         Append(fs);
                         break;
                     case Type t:
-                        if (_writingXmlDocumentation && !IsFollowedByQuestionMark(format, span))
-                        {
-                            AppendSimpleTypeCref(new CSharpType(t));
-                        }
-                        else
-                        {
-                            AppendType(new CSharpType(t), false, false);
-                        }
+                        AppendType(new CSharpType(t), false, false);
                         break;
                     case CSharpType t:
-                        if (_writingXmlDocumentation && !isDeclaration && !IsFollowedByQuestionMark(format, span))
-                        {
-                            AppendSimpleTypeCref(t);
-                        }
-                        else
-                        {
-                            AppendType(t, isDeclaration, false);
-                        }
+                        AppendType(t, isDeclaration, false);
                         break;
                     case CodeWriterDeclaration declaration when isDeclaration:
                         WriteDeclaration(declaration);
