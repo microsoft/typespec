@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Property.AdditionalProperties
 {
-    public partial class DifferentSpreadModelDerived : global::_Type.Property.AdditionalProperties.DifferentSpreadModelRecord, IJsonModel<DifferentSpreadModelDerived>
+    public partial class DifferentSpreadModelDerived : DifferentSpreadModelRecord, IJsonModel<DifferentSpreadModelDerived>
     {
         internal DifferentSpreadModelDerived() => throw null;
 

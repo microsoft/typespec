@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Property.AdditionalProperties
 {
-    public partial class ExtendsUnknownAdditionalPropertiesDiscriminatedDerived : global::_Type.Property.AdditionalProperties.ExtendsUnknownAdditionalPropertiesDiscriminated
+    public partial class ExtendsUnknownAdditionalPropertiesDiscriminatedDerived : ExtendsUnknownAdditionalPropertiesDiscriminated
     {
         public ExtendsUnknownAdditionalPropertiesDiscriminatedDerived(string name, int index) : base(name, "derived") => throw null;
 

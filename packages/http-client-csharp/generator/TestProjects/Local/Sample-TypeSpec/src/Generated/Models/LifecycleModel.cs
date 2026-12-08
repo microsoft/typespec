@@ -17,7 +17,7 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.LifecycleModel"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="LifecycleModel"/>. </summary>
         /// <param name="choice"></param>
 #pragma warning disable SAMPLE0005 // This generated code depends on experimental functionality.
         internal LifecycleModel(PreviewExtensibleChoice choice)
@@ -26,7 +26,7 @@ namespace SampleTypeSpec
         }
 #pragma warning restore SAMPLE0005 // This generated code depends on experimental functionality.
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.LifecycleModel"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="LifecycleModel"/>. </summary>
         /// <param name="preview"></param>
         /// <param name="choice"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>

@@ -16,7 +16,7 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.GetNotebookResult"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="GetNotebookResult"/>. </summary>
         /// <param name="name"></param>
         /// <param name="content"></param>
         internal GetNotebookResult(string name, string content)
@@ -25,7 +25,7 @@ namespace SampleTypeSpec
             Content = content;
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.GetNotebookResult"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="GetNotebookResult"/>. </summary>
         /// <param name="name"></param>
         /// <param name="content"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>

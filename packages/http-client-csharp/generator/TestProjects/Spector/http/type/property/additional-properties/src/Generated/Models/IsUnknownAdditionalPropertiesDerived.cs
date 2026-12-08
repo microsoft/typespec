@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Property.AdditionalProperties
 {
-    public partial class IsUnknownAdditionalPropertiesDerived : global::_Type.Property.AdditionalProperties.IsUnknownAdditionalProperties
+    public partial class IsUnknownAdditionalPropertiesDerived : IsUnknownAdditionalProperties
     {
         public IsUnknownAdditionalPropertiesDerived(string name, int index) : base(name) => throw null;
 

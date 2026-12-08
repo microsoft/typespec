@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The IntermediateUnionCat. </summary>
     public partial class IntermediateUnionCat : Object, IJsonModel<IntermediateUnionCat>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.IntermediateUnionCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="IntermediateUnionCat"/> for deserialization. </summary>
         internal IntermediateUnionCat()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.IntermediateUnionCat.DeserializeIntermediateUnionCat(document.RootElement, options);
+                        return IntermediateUnionCat.DeserializeIntermediateUnionCat(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.IntermediateUnionCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(IntermediateUnionCat)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.IntermediateUnionCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(IntermediateUnionCat)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -56,17 +56,17 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        IntermediateUnionCat IPersistableModel<IntermediateUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.IntermediateUnionCat)this.PersistableModelCreateCore(data, options));
+        IntermediateUnionCat IPersistableModel<IntermediateUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((IntermediateUnionCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<IntermediateUnionCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.IntermediateUnionCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="IntermediateUnionCat"/> from. </param>
         public static explicit operator IntermediateUnionCat(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return SampleTypeSpec.IntermediateUnionCat.DeserializeIntermediateUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return IntermediateUnionCat.DeserializeIntermediateUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<IntermediateUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.IntermediateUnionCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(IntermediateUnionCat)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
@@ -108,7 +108,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        IntermediateUnionCat IJsonModel<IntermediateUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.IntermediateUnionCat)this.JsonModelCreateCore(ref reader, options));
+        IntermediateUnionCat IJsonModel<IntermediateUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((IntermediateUnionCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -117,10 +117,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<IntermediateUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.IntermediateUnionCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(IntermediateUnionCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.IntermediateUnionCat.DeserializeIntermediateUnionCat(document.RootElement, options);
+            return IntermediateUnionCat.DeserializeIntermediateUnionCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

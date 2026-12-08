@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The DeserializeNamedCat. </summary>
     public partial class DeserializeNamedCat : DeserializePetsUnion, IJsonModel<DeserializeNamedCat>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DeserializeNamedCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="DeserializeNamedCat"/> for deserialization. </summary>
         internal DeserializeNamedCat()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.DeserializeNamedCat.DeserializeDeserializeNamedCat(document.RootElement, options);
+                        return DeserializeNamedCat.DeserializeDeserializeNamedCat(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.DeserializeNamedCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(DeserializeNamedCat)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.DeserializeNamedCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(DeserializeNamedCat)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -56,17 +56,17 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DeserializeNamedCat IPersistableModel<DeserializeNamedCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.DeserializeNamedCat)this.PersistableModelCreateCore(data, options));
+        DeserializeNamedCat IPersistableModel<DeserializeNamedCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((DeserializeNamedCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DeserializeNamedCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.DeserializeNamedCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="DeserializeNamedCat"/> from. </param>
         public static explicit operator DeserializeNamedCat(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return SampleTypeSpec.DeserializeNamedCat.DeserializeDeserializeNamedCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return DeserializeNamedCat.DeserializeDeserializeNamedCat(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,14 +85,14 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<DeserializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.DeserializeNamedCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(DeserializeNamedCat)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DeserializeNamedCat IJsonModel<DeserializeNamedCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.DeserializeNamedCat)this.JsonModelCreateCore(ref reader, options));
+        DeserializeNamedCat IJsonModel<DeserializeNamedCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((DeserializeNamedCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -101,10 +101,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<DeserializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.DeserializeNamedCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(DeserializeNamedCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.DeserializeNamedCat.DeserializeDeserializeNamedCat(document.RootElement, options);
+            return DeserializeNamedCat.DeserializeDeserializeNamedCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

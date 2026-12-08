@@ -62,14 +62,14 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DynamicModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="dynamicModel"> The <see cref="DynamicModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="dynamicModel"> The <see cref="DynamicModel"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(DynamicModel dynamicModel)
         {
             if ((dynamicModel == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(dynamicModel, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(dynamicModel, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>

@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The ConstructorClientNameCollisionLeaf. </summary>
     public partial class ConstructorClientNameCollisionLeaf : ConstructorClientNameCollision, IJsonModel<ConstructorClientNameCollisionLeaf>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.ConstructorClientNameCollisionLeaf"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="ConstructorClientNameCollisionLeaf"/> for deserialization. </summary>
         internal ConstructorClientNameCollisionLeaf()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.ConstructorClientNameCollisionLeaf.DeserializeConstructorClientNameCollisionLeaf(document.RootElement, options);
+                        return ConstructorClientNameCollisionLeaf.DeserializeConstructorClientNameCollisionLeaf(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.ConstructorClientNameCollisionLeaf)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(ConstructorClientNameCollisionLeaf)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.ConstructorClientNameCollisionLeaf)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(ConstructorClientNameCollisionLeaf)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -56,27 +56,27 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorClientNameCollisionLeaf IPersistableModel<ConstructorClientNameCollisionLeaf>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.ConstructorClientNameCollisionLeaf)this.PersistableModelCreateCore(data, options));
+        ConstructorClientNameCollisionLeaf IPersistableModel<ConstructorClientNameCollisionLeaf>.Create(BinaryData data, ModelReaderWriterOptions options) => ((ConstructorClientNameCollisionLeaf)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<ConstructorClientNameCollisionLeaf>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="constructorClientNameCollisionLeaf"> The <see cref="SampleTypeSpec.ConstructorClientNameCollisionLeaf"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="constructorClientNameCollisionLeaf"> The <see cref="ConstructorClientNameCollisionLeaf"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(ConstructorClientNameCollisionLeaf constructorClientNameCollisionLeaf)
         {
             if ((constructorClientNameCollisionLeaf == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(constructorClientNameCollisionLeaf, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(constructorClientNameCollisionLeaf, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.ConstructorClientNameCollisionLeaf"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="ConstructorClientNameCollisionLeaf"/> from. </param>
         public static explicit operator ConstructorClientNameCollisionLeaf(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return SampleTypeSpec.ConstructorClientNameCollisionLeaf.DeserializeConstructorClientNameCollisionLeaf(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return ConstructorClientNameCollisionLeaf.DeserializeConstructorClientNameCollisionLeaf(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -95,14 +95,14 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<ConstructorClientNameCollisionLeaf>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.ConstructorClientNameCollisionLeaf)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(ConstructorClientNameCollisionLeaf)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorClientNameCollisionLeaf IJsonModel<ConstructorClientNameCollisionLeaf>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.ConstructorClientNameCollisionLeaf)this.JsonModelCreateCore(ref reader, options));
+        ConstructorClientNameCollisionLeaf IJsonModel<ConstructorClientNameCollisionLeaf>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((ConstructorClientNameCollisionLeaf)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -111,10 +111,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<ConstructorClientNameCollisionLeaf>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.ConstructorClientNameCollisionLeaf)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(ConstructorClientNameCollisionLeaf)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.ConstructorClientNameCollisionLeaf.DeserializeConstructorClientNameCollisionLeaf(document.RootElement, options);
+            return ConstructorClientNameCollisionLeaf.DeserializeConstructorClientNameCollisionLeaf(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

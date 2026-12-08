@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The SerializeNamedCat. </summary>
     public partial class SerializeNamedCat : SerializePetsUnion
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.SerializeNamedCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SerializeNamedCat"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public SerializeNamedCat(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.SerializeNamedCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SerializeNamedCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal SerializeNamedCat(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(name, additionalBinaryDataProperties)

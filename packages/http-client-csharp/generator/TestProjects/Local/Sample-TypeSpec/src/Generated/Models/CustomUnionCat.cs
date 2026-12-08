@@ -16,14 +16,14 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.CustomUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="CustomUnionCat"/>. </summary>
         /// <param name="meow"></param>
         public CustomUnionCat(bool meow)
         {
             Meow = meow;
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.CustomUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="CustomUnionCat"/>. </summary>
         /// <param name="meow"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal CustomUnionCat(bool meow, IDictionary<string, BinaryData> additionalBinaryDataProperties)

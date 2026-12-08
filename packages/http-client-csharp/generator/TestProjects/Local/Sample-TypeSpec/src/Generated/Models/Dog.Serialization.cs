@@ -14,9 +14,9 @@ using System.Text.Json;
 namespace SampleTypeSpec
 {
     /// <summary> Dog is a specific type of pet with hierarchy building. </summary>
-    public partial class Dog : SampleTypeSpec.Pet, IJsonModel<Dog>
+    public partial class Dog : Pet, IJsonModel<Dog>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Dog"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="Dog"/> for deserialization. </summary>
         internal Dog()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.Dog.DeserializeDog(document.RootElement, options);
+                        return Dog.DeserializeDog(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.Dog)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(Dog)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.Dog)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(Dog)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -56,27 +56,27 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Dog IPersistableModel<Dog>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.Dog)this.PersistableModelCreateCore(data, options));
+        Dog IPersistableModel<Dog>.Create(BinaryData data, ModelReaderWriterOptions options) => ((Dog)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<Dog>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="dog"> The <see cref="SampleTypeSpec.Dog"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="dog"> The <see cref="Dog"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(Dog dog)
         {
             if ((dog == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(dog, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(dog, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.Dog"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="Dog"/> from. </param>
         public static explicit operator Dog(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return SampleTypeSpec.Dog.DeserializeDog(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return Dog.DeserializeDog(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -95,7 +95,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Dog>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.Dog)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(Dog)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("breed"u8);
@@ -104,7 +104,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Dog IJsonModel<Dog>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.Dog)this.JsonModelCreateCore(ref reader, options));
+        Dog IJsonModel<Dog>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((Dog)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -113,10 +113,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Dog>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.Dog)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(Dog)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.Dog.DeserializeDog(document.RootElement, options);
+            return Dog.DeserializeDog(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

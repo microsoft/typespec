@@ -61,14 +61,14 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RequiredRenamedConstructorOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="requiredRenamedConstructorOverride"> The <see cref="RequiredRenamedConstructorOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="requiredRenamedConstructorOverride"> The <see cref="RequiredRenamedConstructorOverride"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(RequiredRenamedConstructorOverride requiredRenamedConstructorOverride)
         {
             if ((requiredRenamedConstructorOverride == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(requiredRenamedConstructorOverride, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(requiredRenamedConstructorOverride, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>

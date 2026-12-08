@@ -26,10 +26,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.RenamedLiteralConstructorOverride.DeserializeRenamedLiteralConstructorOverride(document.RootElement, options);
+                        return RenamedLiteralConstructorOverride.DeserializeRenamedLiteralConstructorOverride(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedLiteralConstructorOverride)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(RenamedLiteralConstructorOverride)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -42,7 +42,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedLiteralConstructorOverride)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(RenamedLiteralConstructorOverride)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -51,27 +51,27 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RenamedLiteralConstructorOverride IPersistableModel<RenamedLiteralConstructorOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.RenamedLiteralConstructorOverride)this.PersistableModelCreateCore(data, options));
+        RenamedLiteralConstructorOverride IPersistableModel<RenamedLiteralConstructorOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => ((RenamedLiteralConstructorOverride)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RenamedLiteralConstructorOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="renamedLiteralConstructorOverride"> The <see cref="SampleTypeSpec.RenamedLiteralConstructorOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="renamedLiteralConstructorOverride"> The <see cref="RenamedLiteralConstructorOverride"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(RenamedLiteralConstructorOverride renamedLiteralConstructorOverride)
         {
             if ((renamedLiteralConstructorOverride == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(renamedLiteralConstructorOverride, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(renamedLiteralConstructorOverride, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.RenamedLiteralConstructorOverride"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="RenamedLiteralConstructorOverride"/> from. </param>
         public static explicit operator RenamedLiteralConstructorOverride(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return SampleTypeSpec.RenamedLiteralConstructorOverride.DeserializeRenamedLiteralConstructorOverride(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return RenamedLiteralConstructorOverride.DeserializeRenamedLiteralConstructorOverride(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -90,7 +90,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RenamedLiteralConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedLiteralConstructorOverride)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(RenamedLiteralConstructorOverride)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("value"u8);
@@ -99,7 +99,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RenamedLiteralConstructorOverride IJsonModel<RenamedLiteralConstructorOverride>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.RenamedLiteralConstructorOverride)this.JsonModelCreateCore(ref reader, options));
+        RenamedLiteralConstructorOverride IJsonModel<RenamedLiteralConstructorOverride>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((RenamedLiteralConstructorOverride)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -108,10 +108,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RenamedLiteralConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedLiteralConstructorOverride)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(RenamedLiteralConstructorOverride)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.RenamedLiteralConstructorOverride.DeserializeRenamedLiteralConstructorOverride(document.RootElement, options);
+            return RenamedLiteralConstructorOverride.DeserializeRenamedLiteralConstructorOverride(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

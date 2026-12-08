@@ -17,7 +17,7 @@ namespace SampleTypeSpec.Models.Custom
     /// <summary> this is not a friendly model but with a friendly name. </summary>
     public partial class Friend : IJsonModel<Friend>
     {
-        /// <summary> Initializes a new instance of <see cref="Custom.Friend"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="Friend"/> for deserialization. </summary>
         internal Friend()
         {
         }
@@ -32,10 +32,10 @@ namespace SampleTypeSpec.Models.Custom
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return Custom.Friend.DeserializeFriend(document.RootElement, options);
+                        return Friend.DeserializeFriend(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(Custom.Friend)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(Friend)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -48,7 +48,7 @@ namespace SampleTypeSpec.Models.Custom
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(Custom.Friend)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(Friend)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -62,22 +62,22 @@ namespace SampleTypeSpec.Models.Custom
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<Friend>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="friend"> The <see cref="Custom.Friend"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="friend"> The <see cref="Friend"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(Friend friend)
         {
             if ((friend == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(friend, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(friend, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="Custom.Friend"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="Friend"/> from. </param>
         public static explicit operator Friend(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return Custom.Friend.DeserializeFriend(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return Friend.DeserializeFriend(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -96,7 +96,7 @@ namespace SampleTypeSpec.Models.Custom
             string format = (options.Format == "W") ? ((IPersistableModel<Friend>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(Custom.Friend)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(Friend)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
@@ -128,10 +128,10 @@ namespace SampleTypeSpec.Models.Custom
             string format = (options.Format == "W") ? ((IPersistableModel<Friend>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(Custom.Friend)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(Friend)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return Custom.Friend.DeserializeFriend(document.RootElement, options);
+            return Friend.DeserializeFriend(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The ConstructorClientNameCollisionLeaf. </summary>
     public partial class ConstructorClientNameCollisionLeaf : ConstructorClientNameCollision
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.ConstructorClientNameCollisionLeaf"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="ConstructorClientNameCollisionLeaf"/>. </summary>
         /// <param name="value"></param>
         /// <param name="valueProperty"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="value"/> or <paramref name="valueProperty"/> is null. </exception>
@@ -24,7 +24,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.ConstructorClientNameCollisionLeaf"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="ConstructorClientNameCollisionLeaf"/>. </summary>
         /// <param name="value"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="valueProperty"></param>

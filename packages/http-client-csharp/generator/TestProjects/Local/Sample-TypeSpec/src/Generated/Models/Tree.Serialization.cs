@@ -19,7 +19,7 @@ namespace SampleTypeSpec
     /// <summary> Tree is a specific type of plant. </summary>
     public partial class Tree : Plant, IJsonModel<Tree>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Tree"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="Tree"/> for deserialization. </summary>
         internal Tree()
         {
         }
@@ -34,15 +34,15 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.Tree.DeserializeTree(document.RootElement, options);
+                        return Tree.DeserializeTree(document.RootElement, options);
                     }
                 case "X":
                     using (Stream dataStream = data.ToStream())
                     {
-                        return SampleTypeSpec.Tree.DeserializeTree(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
+                        return Tree.DeserializeTree(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.Tree)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(Tree)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -71,7 +71,7 @@ namespace SampleTypeSpec
                         }
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.Tree)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(Tree)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -80,19 +80,19 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Tree IPersistableModel<Tree>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.Tree)this.PersistableModelCreateCore(data, options));
+        Tree IPersistableModel<Tree>.Create(BinaryData data, ModelReaderWriterOptions options) => ((Tree)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<Tree>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="tree"> The <see cref="SampleTypeSpec.Tree"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="tree"> The <see cref="Tree"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(Tree tree)
         {
             if ((tree == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(tree, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(tree, ModelSerializationExtensions.WireOptions);
         }
 
         /// <summary> Converts the model to BinaryContent using the specified format. </summary>
@@ -100,10 +100,10 @@ namespace SampleTypeSpec
         internal BinaryContent ToBinaryContent(string format)
         {
             ModelReaderWriterOptions options = new ModelReaderWriterOptions(format);
-            return global::System.ClientModel.BinaryContent.Create(this, options);
+            return BinaryContent.Create(this, options);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.Tree"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="Tree"/> from. </param>
         public static explicit operator Tree(ClientResult result)
         {
             using PipelineResponse response = result.GetRawResponse();
@@ -111,7 +111,7 @@ namespace SampleTypeSpec
             if ((response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase)))
             {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-                return SampleTypeSpec.Tree.DeserializeTree(document.RootElement, ModelSerializationExtensions.WireOptions);
+                return Tree.DeserializeTree(document.RootElement, ModelSerializationExtensions.WireOptions);
             }
 
             using Stream stream = response.ContentStream;
@@ -120,7 +120,7 @@ namespace SampleTypeSpec
                 return default;
             }
 
-            return SampleTypeSpec.Tree.DeserializeTree(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
+            return Tree.DeserializeTree(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -139,7 +139,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.Tree)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(Tree)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("age"u8);
@@ -183,7 +183,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Tree IJsonModel<Tree>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.Tree)this.JsonModelCreateCore(ref reader, options));
+        Tree IJsonModel<Tree>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((Tree)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -192,10 +192,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.Tree)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(Tree)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.Tree.DeserializeTree(document.RootElement, options);
+            return Tree.DeserializeTree(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
@@ -312,7 +312,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "X"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.Tree)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(Tree)} does not support writing '{format}' format.");
             }
 
             base.XmlModelWriteCore(writer, options);

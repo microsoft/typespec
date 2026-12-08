@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Union.Discriminated.Extends._CustomDiscriminator
 {
-    internal partial class UnknownCustomPet : _CustomDiscriminator.CustomPet
+    internal partial class UnknownCustomPet : CustomPet
     {
         internal UnknownCustomPet(string petType, string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base((petType ?? "unknown"), name, additionalBinaryDataProperties) => throw null;
     }

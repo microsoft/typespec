@@ -13,12 +13,12 @@ namespace SampleTypeSpec
     /// <summary> The RenamedLiteralConstructorOverride. </summary>
     public partial class RenamedLiteralConstructorOverride : LiteralConstructorBase
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RenamedLiteralConstructorOverride"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="RenamedLiteralConstructorOverride"/>. </summary>
         public RenamedLiteralConstructorOverride() : base("fixed", default)
         {
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RenamedLiteralConstructorOverride"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="RenamedLiteralConstructorOverride"/>. </summary>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="renamedValue"></param>
         internal RenamedLiteralConstructorOverride(IDictionary<string, BinaryData> additionalBinaryDataProperties, string renamedValue) : base(renamedValue, additionalBinaryDataProperties)

@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The NestedMammal. </summary>
     public partial class NestedMammal : CollisionPetsUnion
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.NestedMammal"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="NestedMammal"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public NestedMammal(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.NestedMammal"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="NestedMammal"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal NestedMammal(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(name, additionalBinaryDataProperties)

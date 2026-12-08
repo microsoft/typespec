@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The CustomIntermediateCat. </summary>
     public partial class CustomIntermediateCat : CustomIntermediateMammal, IJsonModel<CustomIntermediateCat>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.CustomIntermediateCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="CustomIntermediateCat"/> for deserialization. </summary>
         internal CustomIntermediateCat()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.CustomIntermediateCat.DeserializeCustomIntermediateCat(document.RootElement, options);
+                        return CustomIntermediateCat.DeserializeCustomIntermediateCat(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.CustomIntermediateCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(CustomIntermediateCat)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.CustomIntermediateCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(CustomIntermediateCat)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -56,17 +56,17 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        CustomIntermediateCat IPersistableModel<CustomIntermediateCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.CustomIntermediateCat)this.PersistableModelCreateCore(data, options));
+        CustomIntermediateCat IPersistableModel<CustomIntermediateCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((CustomIntermediateCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<CustomIntermediateCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.CustomIntermediateCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="CustomIntermediateCat"/> from. </param>
         public static explicit operator CustomIntermediateCat(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return SampleTypeSpec.CustomIntermediateCat.DeserializeCustomIntermediateCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return CustomIntermediateCat.DeserializeCustomIntermediateCat(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<CustomIntermediateCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.CustomIntermediateCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(CustomIntermediateCat)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("meow"u8);
@@ -94,7 +94,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        CustomIntermediateCat IJsonModel<CustomIntermediateCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.CustomIntermediateCat)this.JsonModelCreateCore(ref reader, options));
+        CustomIntermediateCat IJsonModel<CustomIntermediateCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((CustomIntermediateCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -103,10 +103,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<CustomIntermediateCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.CustomIntermediateCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(CustomIntermediateCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.CustomIntermediateCat.DeserializeCustomIntermediateCat(document.RootElement, options);
+            return CustomIntermediateCat.DeserializeCustomIntermediateCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

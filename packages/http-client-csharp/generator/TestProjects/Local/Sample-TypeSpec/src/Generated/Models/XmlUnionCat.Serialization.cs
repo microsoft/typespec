@@ -17,9 +17,9 @@ using System.Xml.Linq;
 namespace SampleTypeSpec
 {
     /// <summary> The XmlUnionCat. </summary>
-    public partial class XmlUnionCat : SampleTypeSpec.XmlUnionPet, IJsonModel<XmlUnionCat>
+    public partial class XmlUnionCat : XmlUnionPet, IJsonModel<XmlUnionCat>
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.XmlUnionCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="XmlUnionCat"/> for deserialization. </summary>
         internal XmlUnionCat()
         {
         }
@@ -34,15 +34,15 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return SampleTypeSpec.XmlUnionCat.DeserializeXmlUnionCat(document.RootElement, options);
+                        return XmlUnionCat.DeserializeXmlUnionCat(document.RootElement, options);
                     }
                 case "X":
                     using (Stream dataStream = data.ToStream())
                     {
-                        return SampleTypeSpec.XmlUnionCat.DeserializeXmlUnionCat(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
+                        return XmlUnionCat.DeserializeXmlUnionCat(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.XmlUnionCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(XmlUnionCat)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -71,7 +71,7 @@ namespace SampleTypeSpec
                         }
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SampleTypeSpec.XmlUnionCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(XmlUnionCat)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -80,12 +80,12 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        XmlUnionCat IPersistableModel<XmlUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.XmlUnionCat)this.PersistableModelCreateCore(data, options));
+        XmlUnionCat IPersistableModel<XmlUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((XmlUnionCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<XmlUnionCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.XmlUnionCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="XmlUnionCat"/> from. </param>
         public static explicit operator XmlUnionCat(ClientResult result)
         {
             using PipelineResponse response = result.GetRawResponse();
@@ -93,7 +93,7 @@ namespace SampleTypeSpec
             if ((response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase)))
             {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-                return SampleTypeSpec.XmlUnionCat.DeserializeXmlUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+                return XmlUnionCat.DeserializeXmlUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
             }
 
             using Stream stream = response.ContentStream;
@@ -102,7 +102,7 @@ namespace SampleTypeSpec
                 return default;
             }
 
-            return SampleTypeSpec.XmlUnionCat.DeserializeXmlUnionCat(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
+            return XmlUnionCat.DeserializeXmlUnionCat(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -121,7 +121,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.XmlUnionCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(XmlUnionCat)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("meow"u8);
@@ -130,7 +130,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        XmlUnionCat IJsonModel<XmlUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.XmlUnionCat)this.JsonModelCreateCore(ref reader, options));
+        XmlUnionCat IJsonModel<XmlUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((XmlUnionCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -139,10 +139,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.XmlUnionCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(XmlUnionCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return SampleTypeSpec.XmlUnionCat.DeserializeXmlUnionCat(document.RootElement, options);
+            return XmlUnionCat.DeserializeXmlUnionCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
@@ -201,7 +201,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "X"))
             {
-                throw new FormatException($"The model {nameof(SampleTypeSpec.XmlUnionCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(XmlUnionCat)} does not support writing '{format}' format.");
             }
 
             base.XmlModelWriteCore(writer, options);

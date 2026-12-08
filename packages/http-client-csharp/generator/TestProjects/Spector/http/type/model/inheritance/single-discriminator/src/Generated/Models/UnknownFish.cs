@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Model.Inheritance.SingleDiscriminator
 {
-    internal partial class UnknownFish : SingleDiscriminator.Fish
+    internal partial class UnknownFish : Fish
     {
         internal UnknownFish(string kind, int size, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base((kind ?? "unknown"), size, additionalBinaryDataProperties) => throw null;
     }

@@ -11,9 +11,9 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> The RebasedUnionB. </summary>
-    public partial class RebasedUnionB : SampleTypeSpec.RebasedUnionA
+    public partial class RebasedUnionB : RebasedUnionA
     {
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RebasedUnionB"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="RebasedUnionB"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public RebasedUnionB(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RebasedUnionB"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="RebasedUnionB"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal RebasedUnionB(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(name, additionalBinaryDataProperties)

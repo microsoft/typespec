@@ -76,14 +76,14 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<XmlConstructorOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
 
-        /// <param name="xmlConstructorOverride"> The <see cref="XmlConstructorOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="xmlConstructorOverride"> The <see cref="XmlConstructorOverride"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(XmlConstructorOverride xmlConstructorOverride)
         {
             if ((xmlConstructorOverride == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(xmlConstructorOverride, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(xmlConstructorOverride, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The XML writer. </param>

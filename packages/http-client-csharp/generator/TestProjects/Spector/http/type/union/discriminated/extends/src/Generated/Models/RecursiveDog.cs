@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Union.Discriminated.Extends._Recursive
 {
-    public partial class RecursiveDog : _Recursive.RecursivePet
+    public partial class RecursiveDog : RecursivePet
     {
         public RecursiveDog(string name, bool bark) : base("dog", name) => throw null;
 

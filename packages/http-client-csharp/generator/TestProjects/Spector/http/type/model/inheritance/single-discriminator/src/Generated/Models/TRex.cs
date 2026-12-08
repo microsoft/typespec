@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Model.Inheritance.SingleDiscriminator
 {
-    public partial class TRex : SingleDiscriminator.Dinosaur
+    public partial class TRex : Dinosaur
     {
         internal TRex(int size) : base("t-rex", size) => throw null;
 

@@ -61,14 +61,14 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<ModelWithEmbeddedNonBodyParameters>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="modelWithEmbeddedNonBodyParameters"> The <see cref="ModelWithEmbeddedNonBodyParameters"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        /// <param name="modelWithEmbeddedNonBodyParameters"> The <see cref="ModelWithEmbeddedNonBodyParameters"/> to serialize into <see cref="BinaryContent"/>. </param>
         public static implicit operator BinaryContent(ModelWithEmbeddedNonBodyParameters modelWithEmbeddedNonBodyParameters)
         {
             if ((modelWithEmbeddedNonBodyParameters == null))
             {
                 return null;
             }
-            return global::System.ClientModel.BinaryContent.Create(modelWithEmbeddedNonBodyParameters, ModelSerializationExtensions.WireOptions);
+            return BinaryContent.Create(modelWithEmbeddedNonBodyParameters, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>

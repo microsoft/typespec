@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace _Type.Union.Discriminated.Extends._EnumDiscriminator
 {
-    internal partial class UnknownEnumPet : _EnumDiscriminator.EnumPet
+    internal partial class UnknownEnumPet : EnumPet
     {
         internal UnknownEnumPet(PetKind kind, string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(kind, name, additionalBinaryDataProperties) => throw null;
     }
