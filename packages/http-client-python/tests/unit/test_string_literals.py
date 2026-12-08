@@ -29,7 +29,12 @@ from pygen.codegen.models.parameter_list import RequestBuilderParameterList
 from pygen.codegen.models.primitive_types import StringType
 from pygen.codegen.models.utils import python_string_literal
 from pygen.codegen.serializers.enum_serializer import EnumSerializer
-from pygen.codegen.serializers.builder_serializer import OperationSerializer, _get_polymorphic_subtype_template
+from pygen.codegen.serializers.builder_serializer import (
+    OperationSerializer,
+    _get_polymorphic_subtype_template,
+    _serialize_json_model_body,
+    _serialize_multipart_body,
+)
 from pygen.codegen.serializers.model_serializer import DpgModelSerializer
 from pygen.codegen.serializers.general_serializer import GeneralSerializer
 from pygen.codegen.serializers.sample_serializer import SampleSerializer
@@ -868,3 +873,38 @@ def test_kwargs_pop_wire_names_are_literals(code_model, wire_name):
     outer_pop = function.args.defaults[0]
     inner_pop = outer_pop.args[1]
     assert ast.literal_eval(inner_pop.args[0]) == wire_name
+
+
+def _dict_literal(lines):
+    module = ast.parse("\n".join(lines))
+    return next(
+        node.value
+        for node in ast.walk(module)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) and node.value.keys
+    )
+
+
+@pytest.mark.parametrize("wire_name", [name for name in VALUES if name])
+def test_spread_json_body_wire_names_are_literals(wire_name):
+    body_parameter = SimpleNamespace(
+        client_name="body",
+        property_to_parameter_name={"required": "required", wire_name: "value"},
+        type=None,
+    )
+    body = _dict_literal(_serialize_json_model_body(body_parameter, []))
+    assert [ast.literal_eval(key) for key in body.keys] == ["required", wire_name]
+    assert [value.id for value in body.values] == ["required", "value"]
+
+
+@pytest.mark.parametrize("wire_name", [name for name in VALUES if name])
+def test_multipart_body_wire_names_are_literals(wire_name):
+    entries = [
+        SimpleNamespace(wire_name="required", client_name="required"),
+        SimpleNamespace(wire_name=wire_name, client_name="value"),
+    ]
+    builder = SimpleNamespace(
+        parameters=SimpleNamespace(body_parameter=SimpleNamespace(client_name="body", entries=entries))
+    )
+    form_data = _dict_literal(_serialize_multipart_body(builder))
+    assert [ast.literal_eval(key) for key in form_data.keys] == ["required", wire_name]
+    assert [value.id for value in form_data.values] == ["required", "value"]
