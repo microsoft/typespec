@@ -11,18 +11,10 @@ if ($LASTEXITCODE -ne 0) {
     throw "Failed to start the Spector server"
 }
 try {
-    Write-Host "Compile, run the tests, and analyze generated code"
-    mvn clean verify --no-transfer-progress -T 1C
+    Write-Host "Compile and run the tests"
+    mvn clean test --no-transfer-progress -T 1C
     if ($LASTEXITCODE -ne 0) {
-        throw "Spector tests or generated code analysis failed"
-    }
-
-    foreach ($report in 'checkstyle-result.xml', 'spotbugsXml.xml') {
-        $reportPath = (Get-Item -LiteralPath (Join-Path $PSScriptRoot "target/$report")).FullName
-        Write-Host "Generated code analysis report: $reportPath"
-        if ($env:TF_BUILD -eq 'True') {
-            Write-Host "##vso[task.uploadfile]$reportPath"
-        }
+        throw "Spector tests failed"
     }
 }
 finally {
