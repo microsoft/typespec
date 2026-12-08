@@ -795,6 +795,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ShortensTypeFromCloserEnclosingNamespaceOverOuterEnclosingNamespace()
+        {
+            var compilation = CreateCompilation(
+                "namespace Azure.PostgreSql { internal class WirePathAttribute : System.Attribute {} }",
+                "namespace Azure.PostgreSql.FlexibleServers { internal class WirePathAttribute : System.Attribute {} }");
+            var targetAttr = new CSharpType("WirePathAttribute", "Azure.PostgreSql.FlexibleServers", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("AdminModel", "Azure.PostgreSql.FlexibleServers.Models");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Name", new AutoPropertyBody(false), owner, attributes: [new AttributeStatement(targetAttr)]);
+            var provider = new TestTypeProvider("AdminModel", "Azure.PostgreSql.FlexibleServers.Models", properties: [prop]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("[WirePathAttribute]"));
+            Assert.That(output, Does.Not.Contain("global::Azure.PostgreSql.FlexibleServers.WirePathAttribute"));
+        }
+
+        [Test]
         public void ShortensMultiNamespaceTypeWhenCollidingNamespaceIsNotImported()
         {
             var compilation = CreateCompilation(
