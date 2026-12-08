@@ -872,6 +872,49 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void StripsGlobalForMultiSegmentNamespaceWhenRootIsNotShadowed()
+        {
+            var compilation = CreateCompilation(
+                "namespace Azure.ApiManagement { internal class OperationStatus {} }",
+                "namespace System.Buffers { public enum OperationStatus { Done } }");
+            var opStatus = new CSharpType("OperationStatus", "System.Buffers", true, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("ModelSerializationExtensions", "Azure.ApiManagement");
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [owner]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(owner);
+            using (writer.SetNamespace("Azure.ApiManagement"))
+            {
+                writer.Append($"{opStatus} status = {Static(opStatus).Property("Done")};");
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("System.Buffers.OperationStatus status = System.Buffers.OperationStatus.Done;"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
+
+        [Test]
+        public void KeepsGlobalForMultiSegmentNamespaceWhenRootSegmentIsShadowed()
+        {
+            var compilation = CreateCompilation(
+                "namespace Azure.ApiManagement { internal class OperationStatus {} }",
+                "namespace Azure.ApiManagement.System { public class Shadow {} }",
+                "namespace System.Buffers { public enum OperationStatus { Done } }");
+            var opStatus = new CSharpType("OperationStatus", "System.Buffers", true, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("ModelSerializationExtensions", "Azure.ApiManagement");
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [owner]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(owner);
+            using (writer.SetNamespace("Azure.ApiManagement"))
+            {
+                writer.Append($"{opStatus} status = default;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::System.Buffers.OperationStatus status = default;"));
+        }
+
+        [Test]
         public void ShortensTypeFromCloserEnclosingNamespaceOverOuterEnclosingNamespace()
         {
             var compilation = CreateCompilation(

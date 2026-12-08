@@ -168,6 +168,9 @@ namespace Microsoft.TypeSpec.Generator
                 }
             }
 
+            // Walk enclosing prefixes of currentNamespace from innermost to outermost.
+            // Find the closest enclosing prefix that is a strict parent of targetNamespace
+            // (e.g., targetNamespace = A.B.Models.Channels from currentNamespace = A.B -> Models.Channels).
             var prefix = currentNamespace;
             while (true)
             {
@@ -216,10 +219,39 @@ namespace Microsoft.TypeSpec.Generator
                 var dot = prefix.LastIndexOf('.');
                 if (dot < 0)
                 {
-                    return false;
+                    break;
                 }
 
                 prefix = prefix.Substring(0, dot);
+            }
+
+            // Fallback: strip `global::` using the full targetNamespace when its root segment
+            // (e.g., `System` in `System.Buffers.OperationStatus`) is not shadowed in any enclosing namespace.
+            var firstDot = targetNamespace.IndexOf('.');
+            var rootSegment = firstDot < 0 ? targetNamespace : targetNamespace.Substring(0, firstDot);
+            if (Utilities.StringExtensions.IsCSharpKeyword(rootSegment))
+            {
+                return false;
+            }
+
+            var rootCheck = currentNamespace;
+            while (true)
+            {
+                if (HasTypeInNamespace(rootSegment, 0, rootCheck) ||
+                    _allNamespaces.Contains($"{rootCheck}.{rootSegment}"))
+                {
+                    return false;
+                }
+
+                var dot = rootCheck.LastIndexOf('.');
+                if (dot < 0)
+                {
+                    qualifier = targetNamespace;
+                    firstSegment = rootSegment;
+                    return true;
+                }
+
+                rootCheck = rootCheck.Substring(0, dot);
             }
         }
 
