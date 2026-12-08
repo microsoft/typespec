@@ -59,9 +59,7 @@ namespace Microsoft.TypeSpec.Generator
             out string shortenedName)
         {
             shortenedName = string.Empty;
-            if (string.IsNullOrEmpty(currentNamespace) ||
-                type.DeclaringType is not null ||
-                string.IsNullOrEmpty(type.Namespace))
+            if (string.IsNullOrEmpty(currentNamespace) || string.IsNullOrEmpty(type.Namespace))
             {
                 return false;
             }
@@ -72,6 +70,32 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
+            if (type.DeclaringType is { } declaringType)
+            {
+                if (isAttributeType || declaringType.Arguments.Count > 0)
+                {
+                    return false;
+                }
+
+                // Inside the declaring type itself (e.g., ServiceVersion inside ClientOptions,
+                // or CollectionResult inside Client): emit unqualified nested type name when not shadowed.
+                var declaringMetadataName = CompilationTypeNameIndex.GetFullMetadataName(declaringType);
+                if (writer.IsEnclosingType(declaringMetadataName) &&
+                    (isTypeOnlyPosition || ((blockedNames is null || !blockedNames.Value.ValueNames.Contains(name)) && !writer.IsIdentifierInScope(name))))
+                {
+                    shortenedName = name;
+                    return true;
+                }
+
+                if (TryGetShortenedName(declaringType, currentNamespace, blockedNames, writer, isTypeOnlyPosition, isAttributeType: false, isStaticReceiver: false, out var shortenedDeclaring))
+                {
+                    shortenedName = $"{shortenedDeclaring}.{name}";
+                    return true;
+                }
+
+                return false;
+            }
+
             if (CanShortenUnqualified(type, name, currentNamespace, blockedNames, writer, isTypeOnlyPosition, isAttributeType, isStaticReceiver))
             {
                 shortenedName = name;
@@ -79,10 +103,10 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             if (!isAttributeType &&
-                _index.TryGetSingleSegmentPartialQualifier(type.Namespace, currentNamespace, out var lastSegment) &&
-                !IsQualifierShadowed(lastSegment, blockedNames, writer, isTypeOnlyPosition))
+                _index.TryGetRelativeNamespaceQualifier(type.Namespace, currentNamespace, out var qualifier, out var firstSegment) &&
+                !IsQualifierShadowed(firstSegment, blockedNames, writer, isTypeOnlyPosition))
             {
-                shortenedName = $"{lastSegment}.{name}";
+                shortenedName = $"{qualifier}.{name}";
                 return true;
             }
 

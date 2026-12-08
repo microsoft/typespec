@@ -32,6 +32,7 @@ namespace Microsoft.TypeSpec.Generator
         private readonly Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string>? _dryRunActualNames;
         private string? _currentNamespace;
         private TypeScopeBlockedNames? _blockedTypeNames;
+        private HashSet<string>? _enclosingTypeMetadataNames;
         private List<(string Name, int Arity, string Namespace)>? _optimisticShortenedTypes;
         private UnsafeBufferSequence? _builder;
         private bool _atBeginningOfLine;
@@ -96,7 +97,17 @@ namespace Microsoft.TypeSpec.Generator
         {
             _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
             AllowMultiNamespaceShortening = allowMultiNamespaceShortening;
+            _enclosingTypeMetadataNames = new HashSet<string>(StringComparer.Ordinal);
+            var owner = provider.SerializationProviderOwner ?? provider;
+            _enclosingTypeMetadataNames.Add(CompilationTypeNameIndex.GetFullMetadataName(owner.Type));
+            for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
+            {
+                _enclosingTypeMetadataNames.Add(CompilationTypeNameIndex.GetFullMetadataName(declaring.Type));
+            }
         }
+
+        internal bool IsEnclosingType(string metadataName) =>
+            _enclosingTypeMetadataNames is not null && _enclosingTypeMetadataNames.Contains(metadataName);
 
         internal void RecordOptimisticShortenedType(string name, int arity, string @namespace)
         {
@@ -1077,7 +1088,10 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     // Implicit operator method name is just the return type.
                     // But we need to include the actual CSharpType so that the correct namespace using gets written.
-                    AppendIf($"{method.ReturnType}", method.ReturnType is not null);
+                    if (method.ReturnType is not null)
+                    {
+                        AppendTypeOnly(method.ReturnType);
+                    }
                 }
                 else
                 {

@@ -204,21 +204,75 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void KeepsGlobalForNestedTypes()
+        public void ShortensNestedTypesInsideAndOutsideDeclaringType()
         {
             var compilation = CreateCompilation("namespace Alpha { public class Outer { public class Inner {} } }");
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+            var outerProvider = new TestTypeProvider("Outer", "Alpha");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outerProvider]);
 
             var outer = new CSharpType("Outer", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
             var inner = new CSharpType("Inner", "Alpha", false, false, outer, Array.Empty<CSharpType>(), true, false);
 
+            using (var outsideWriter = new CodeWriter())
+            using (outsideWriter.SetNamespace("Sample"))
+            {
+                outsideWriter.Append($"public {inner} Value;");
+                Assert.That(outsideWriter.ToString(false), Does.Contain("public Outer.Inner Value;"));
+            }
+
+            using (var insideWriter = new CodeWriter())
+            {
+                insideWriter.SetTypeProvider(outerProvider);
+                using (insideWriter.SetNamespace("Alpha"))
+                {
+                    insideWriter.Append($"public {inner} Value;");
+                }
+
+                Assert.That(insideWriter.ToString(false), Does.Contain("public Inner Value;"));
+            }
+        }
+
+        [Test]
+        public void ShortensAttributeWhenNonAttributeSameNameClassExists()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class JsonConverter {} public class JsonConverterAttribute : System.Attribute {} }");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
             {
-                writer.Append($"public {inner} Value;");
+                new AttributeStatement(new CSharpType("JsonConverter", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Outer.Inner"));
+            Assert.That(writer.ToString(false), Does.Contain("[JsonConverter]"));
+            Assert.That(writer.ToString(false), Does.Not.Contain("global::Alpha.JsonConverter"));
+        }
+
+        [Test]
+        public void UsesMultiSegmentRelativeNamespaceQualifierForShadowedCref()
+        {
+            var compilation = CreateCompilation(
+                "namespace Azure.Messages.Models.Channels { public class WhatsAppBindings {} }");
+            var bindingsType = new CSharpType("WhatsAppBindings", "Azure.Messages.Models.Channels", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var factory = new TestTypeProvider(
+                "MessagesModelFactory",
+                "Azure.Messages",
+                methods:
+                [
+                    new MethodProvider(new MethodSignature("WhatsAppBindings", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, bindingsType, null, Array.Empty<ParameterProvider>()), MethodBodyStatement.Empty, new TestTypeProvider("MessagesModelFactory", "Azure.Messages")),
+                ]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [factory]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(factory);
+            using (writer.SetNamespace("Azure.Messages"))
+            {
+                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Creates {bindingsType:C}."]));
+                writer.WriteXmlDocsNoScope(xmlDocs);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("<see cref=\"Models.Channels.WhatsAppBindings\"/>"));
         }
 
         [Test]

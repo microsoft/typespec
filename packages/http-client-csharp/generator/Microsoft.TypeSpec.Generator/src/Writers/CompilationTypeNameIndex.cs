@@ -22,6 +22,7 @@ namespace Microsoft.TypeSpec.Generator
         private readonly Compilation _compilation;
         private readonly Dictionary<(string Name, int Arity), string> _uniqueTypeNamespace;
         private readonly Dictionary<(string Name, int Arity), HashSet<string>> _multiNamespaceTypes;
+        private readonly HashSet<(string Name, int Arity)> _attributeTypes;
         private readonly HashSet<string> _globalUsingNamespaces;
         private readonly HashSet<string> _allNamespaces;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
@@ -34,6 +35,7 @@ namespace Microsoft.TypeSpec.Generator
             Compilation compilation,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
+            HashSet<(string Name, int Arity)> attributeTypes,
             HashSet<string> globalUsingNamespaces,
             HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName,
@@ -42,6 +44,7 @@ namespace Microsoft.TypeSpec.Generator
             _compilation = compilation;
             _uniqueTypeNamespace = uniqueTypeNamespace;
             _multiNamespaceTypes = multiNamespaceTypes;
+            _attributeTypes = attributeTypes;
             _globalUsingNamespaces = globalUsingNamespaces;
             _allNamespaces = allNamespaces;
             _generatedProvidersByMetadataName = generatedProvidersByMetadataName;
@@ -59,11 +62,13 @@ namespace Microsoft.TypeSpec.Generator
 
             var uniqueTypeNamespace = new Dictionary<(string Name, int Arity), string>();
             var multiNamespaceTypes = new Dictionary<(string Name, int Arity), HashSet<string>>();
+            var attributeTypes = new HashSet<(string Name, int Arity)>();
             var allNamespaces = new HashSet<string>(StringComparer.Ordinal);
             var generatedProvidersByMetadataName = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
+            var systemAttribute = compilation.GetTypeByMetadataName("System.Attribute");
 
-            CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces);
-            CollectGeneratedProviders(providers, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
+            CollectCompilationSymbols(compilation, compilation.GlobalNamespace, systemAttribute, uniqueTypeNamespace, multiNamespaceTypes, attributeTypes, allNamespaces);
+            CollectGeneratedProviders(providers, uniqueTypeNamespace, multiNamespaceTypes, attributeTypes, allNamespaces, generatedProvidersByMetadataName);
 
             var objectMemberNames = TypeScopeBlockedNames.CreateEmpty();
             if (compilation.GetSpecialType(SpecialType.System_Object) is { } objectSymbol)
@@ -75,6 +80,7 @@ namespace Microsoft.TypeSpec.Generator
                 compilation,
                 uniqueTypeNamespace,
                 multiNamespaceTypes,
+                attributeTypes,
                 globalUsingNamespaces,
                 allNamespaces,
                 generatedProvidersByMetadataName,
@@ -111,35 +117,36 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        internal bool TryGetSingleSegmentPartialQualifier(
+        internal bool TryGetRelativeNamespaceQualifier(
             string targetNamespace,
             string? currentNamespace,
-            out string lastSegment)
+            out string qualifier,
+            out string firstSegment)
         {
-            lastSegment = string.Empty;
-            if (string.IsNullOrEmpty(currentNamespace))
+            qualifier = string.Empty;
+            firstSegment = string.Empty;
+            if (string.IsNullOrEmpty(currentNamespace) || string.IsNullOrEmpty(targetNamespace))
             {
                 return false;
             }
 
-            var lastDot = targetNamespace.LastIndexOf('.');
-            if (lastDot == 0 || lastDot >= targetNamespace.Length - 1)
+            if (targetNamespace.IndexOf('.') < 0)
             {
-                return false;
-            }
-
-            if (lastDot < 0)
-            {
-                if (Utilities.StringExtensions.IsCSharpKeyword(targetNamespace) ||
-                    !(currentNamespace.Length > targetNamespace.Length &&
-                      currentNamespace.StartsWith(targetNamespace, StringComparison.Ordinal) &&
-                      currentNamespace[targetNamespace.Length] == '.'))
+                if (Utilities.StringExtensions.IsCSharpKeyword(targetNamespace))
                 {
                     return false;
                 }
 
-                // Enclosing top-level namespace (e.g., Azure.Response inside Azure.ResourceManager.AppService):
-                // ensure no enclosing namespace declares a shadowing child namespace or type with the same name.
+                var isEnclosingRoot =
+                    string.Equals(currentNamespace, targetNamespace, StringComparison.Ordinal) ||
+                    (currentNamespace.Length > targetNamespace.Length &&
+                     currentNamespace.StartsWith(targetNamespace, StringComparison.Ordinal) &&
+                     currentNamespace[targetNamespace.Length] == '.');
+                if (!isEnclosingRoot)
+                {
+                    return false;
+                }
+
                 var topPrefix = currentNamespace;
                 while (true)
                 {
@@ -152,7 +159,8 @@ namespace Microsoft.TypeSpec.Generator
                     var dot = topPrefix.LastIndexOf('.');
                     if (dot < 0)
                     {
-                        lastSegment = targetNamespace;
+                        qualifier = targetNamespace;
+                        firstSegment = targetNamespace;
                         return true;
                     }
 
@@ -160,33 +168,49 @@ namespace Microsoft.TypeSpec.Generator
                 }
             }
 
-            var parentNamespace = targetNamespace.Substring(0, lastDot);
-            var segment = targetNamespace.Substring(lastDot + 1);
-            if (Utilities.StringExtensions.IsCSharpKeyword(segment))
-            {
-                return false;
-            }
-
-            // Walk enclosing prefixes of currentNamespace from innermost to outermost.
-            // Ensure no inner prefix shadows `segment` with a closer child namespace or type,
-            // and stop when we reach `parentNamespace`.
             var prefix = currentNamespace;
             while (true)
             {
-                if (HasTypeInNamespace(segment, 0, prefix))
+                if (targetNamespace.Length > prefix.Length + 1 &&
+                    targetNamespace.StartsWith(prefix, StringComparison.Ordinal) &&
+                    targetNamespace[prefix.Length] == '.')
                 {
-                    return false;
-                }
+                    var relative = targetNamespace.Substring(prefix.Length + 1);
+                    var nextDot = relative.IndexOf('.');
+                    var leading = nextDot < 0 ? relative : relative.Substring(0, nextDot);
+                    if (Utilities.StringExtensions.IsCSharpKeyword(leading))
+                    {
+                        return false;
+                    }
 
-                if (string.Equals(prefix, parentNamespace, StringComparison.Ordinal))
-                {
-                    lastSegment = segment;
-                    return true;
-                }
+                    var check = currentNamespace;
+                    while (true)
+                    {
+                        if (HasTypeInNamespace(leading, 0, check))
+                        {
+                            return false;
+                        }
 
-                if (_allNamespaces.Contains($"{prefix}.{segment}"))
-                {
-                    return false;
+                        if (string.Equals(check, prefix, StringComparison.Ordinal))
+                        {
+                            qualifier = relative;
+                            firstSegment = leading;
+                            return true;
+                        }
+
+                        if (_allNamespaces.Contains($"{check}.{leading}"))
+                        {
+                            return false;
+                        }
+
+                        var innerDot = check.LastIndexOf('.');
+                        if (innerDot < 0)
+                        {
+                            return false;
+                        }
+
+                        check = check.Substring(0, innerDot);
+                    }
                 }
 
                 var dot = prefix.LastIndexOf('.');
@@ -219,7 +243,8 @@ namespace Microsoft.TypeSpec.Generator
         }
 
         internal bool HasAttributeSuffixCollision(string name, int arity) =>
-            _uniqueTypeNamespace.ContainsKey((name + "Attribute", arity));
+            _attributeTypes.Contains((name, arity)) &&
+            _attributeTypes.Contains((name + "Attribute", arity));
 
         internal bool IsUniqueInNamespace(string name, int arity, string @namespace) =>
             _uniqueTypeNamespace.TryGetValue((name, arity), out var uniqueNs) &&
@@ -352,8 +377,10 @@ namespace Microsoft.TypeSpec.Generator
         private static void CollectCompilationSymbols(
             Compilation compilation,
             INamespaceSymbol ns,
+            INamedTypeSymbol? systemAttribute,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
+            HashSet<(string Name, int Arity)> attributeTypes,
             HashSet<string> allNamespaces)
         {
             string? nsFullName = null;
@@ -368,29 +395,48 @@ namespace Microsoft.TypeSpec.Generator
                 if (IsTypeAccessible(compilation, type))
                 {
                     RecordType(type.Name, type.Arity, nsFullName ?? string.Empty, uniqueTypeNamespace, multiNamespaceTypes);
+                    if (IsAttributeSymbol(type, systemAttribute))
+                    {
+                        attributeTypes.Add((type.Name, type.Arity));
+                    }
                 }
             }
 
             foreach (var childNs in ns.GetNamespaceMembers())
             {
-                CollectCompilationSymbols(compilation, childNs, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces);
+                CollectCompilationSymbols(compilation, childNs, systemAttribute, uniqueTypeNamespace, multiNamespaceTypes, attributeTypes, allNamespaces);
             }
+        }
+
+        private static bool IsAttributeSymbol(INamedTypeSymbol symbol, INamedTypeSymbol? systemAttribute)
+        {
+            if (systemAttribute is null)
+            {
+                return false;
+            }
+
+            for (var current = symbol.BaseType; current is not null; current = current.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current, systemAttribute))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void CollectGeneratedProviders(
             IReadOnlyList<TypeProvider> providers,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
+            HashSet<(string Name, int Arity)> attributeTypes,
             HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
             foreach (var provider in providers)
             {
-                RecordProvider(provider, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
-                foreach (var serialization in provider.SerializationProviders)
-                {
-                    RecordProvider(serialization, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
-                }
+                RecordProvider(provider, uniqueTypeNamespace, multiNamespaceTypes, attributeTypes, allNamespaces, generatedProvidersByMetadataName);
             }
         }
 
@@ -398,6 +444,7 @@ namespace Microsoft.TypeSpec.Generator
             TypeProvider provider,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
             Dictionary<(string Name, int Arity), HashSet<string>> multiNamespaceTypes,
+            HashSet<(string Name, int Arity)> attributeTypes,
             HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
@@ -420,6 +467,10 @@ namespace Microsoft.TypeSpec.Generator
             if (provider.DeclaringTypeProvider is null)
             {
                 RecordType(provider.Type.Name, provider.Type.Arguments.Count, ns, uniqueTypeNamespace, multiNamespaceTypes);
+                if (IsAttributeProvider(provider))
+                {
+                    attributeTypes.Add((provider.Type.Name, provider.Type.Arguments.Count));
+                }
             }
 
             var metadataName = GetFullMetadataName(provider.Type);
@@ -430,13 +481,27 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var serialization in provider.SerializationProviders)
             {
-                RecordProvider(serialization, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
+                RecordProvider(serialization, uniqueTypeNamespace, multiNamespaceTypes, attributeTypes, allNamespaces, generatedProvidersByMetadataName);
             }
 
             foreach (var nested in provider.NestedTypes)
             {
-                RecordProvider(nested, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
+                RecordProvider(nested, uniqueTypeNamespace, multiNamespaceTypes, attributeTypes, allNamespaces, generatedProvidersByMetadataName);
             }
+        }
+
+        private static bool IsAttributeProvider(TypeProvider provider)
+        {
+            for (var current = provider.Type.BaseType; current is not null; current = current.BaseType)
+            {
+                if (string.Equals(current.Namespace, "System", StringComparison.Ordinal) &&
+                    string.Equals(current.Name, "Attribute", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void RecordType(
