@@ -82,7 +82,7 @@ namespace Microsoft.TypeSpec.Generator
 
         private static void CollectDeclaredMemberNames(TypeProvider provider, HashSet<string> blocked)
         {
-            if (provider.DeclaringTypeProvider is not null)
+            if (provider.DeclaringTypeProvider is not null || provider.Type.Arguments.Count > 0)
             {
                 AddBlockedName(provider.Type.Name, blocked);
             }
@@ -92,9 +92,17 @@ namespace Microsoft.TypeSpec.Generator
                 AddBlockedName(typeArg.Name, blocked);
             }
 
-            foreach (var field in provider.Fields)
+            if (provider.Fields.Count == 1)
             {
-                AddBlockedName(field.Name, blocked);
+                AddBlockedName(provider.Fields[0].Name, blocked);
+            }
+            else if (provider.Fields.Count > 1)
+            {
+                using var fieldWriter = new CodeWriter(blocked);
+                foreach (var field in provider.Fields)
+                {
+                    fieldWriter.WriteDeclaration(field.Declaration);
+                }
             }
 
             foreach (var property in provider.Properties)

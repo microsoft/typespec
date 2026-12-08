@@ -280,6 +280,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalWhenEnclosingGenericTypeSharesNameWithNonGenericType()
+        {
+            var compilation = CreateCompilation("Foo.cs");
+            var genericProvider = new TestTypeProvider("Foo", "Sample", typeArguments: [typeof(string)]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [genericProvider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(genericProvider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Foo", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Foo"));
+        }
+
+        [Test]
         public void KeepsGlobalWhenFriendAssemblyInternalTypeCollides()
         {
             var friendCompilation = CSharpCompilation.Create(
@@ -713,6 +731,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             private readonly TypeProvider? _declaringTypeProvider;
             private readonly TypeSignatureModifiers _modifiers;
             private readonly CSharpType[] _implements;
+            private readonly CSharpType[] _typeArguments;
 
             public TestTypeProvider(
                 string name,
@@ -726,7 +745,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 CSharpType? baseType = null,
                 TypeProvider? declaringTypeProvider = null,
                 TypeSignatureModifiers modifiers = TypeSignatureModifiers.Public | TypeSignatureModifiers.Partial | TypeSignatureModifiers.Class,
-                CSharpType[]? implements = null)
+                CSharpType[]? implements = null,
+                CSharpType[]? typeArguments = null)
             {
                 _name = name;
                 _namespace = @namespace;
@@ -740,11 +760,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 _declaringTypeProvider = declaringTypeProvider;
                 _modifiers = modifiers;
                 _implements = implements ?? Array.Empty<CSharpType>();
+                _typeArguments = typeArguments ?? Array.Empty<CSharpType>();
             }
 
             protected override string BuildRelativeFilePath() => $"{_name}.cs";
             protected override string BuildName() => _name;
             protected override string BuildNamespace() => _namespace;
+            protected override CSharpType[] GetTypeArguments() => _typeArguments;
             protected override TypeSignatureModifiers BuildDeclarationModifiers() => _modifiers;
             protected internal override FieldProvider[] BuildFields() => _fields;
             protected internal override PropertyProvider[] BuildProperties() => _properties;
