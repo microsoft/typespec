@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The PageThing. </summary>
     internal partial class PageThing : IJsonModel<PageThing>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.PageThing"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.PageThing"/> for deserialization. </summary>
         internal PageThing()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.PageThing.DeserializePageThing(document.RootElement, options);
+                        return SampleTypeSpec.PageThing.DeserializePageThing(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.PageThing)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.PageThing)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.PageThing)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.PageThing)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,12 +61,12 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<PageThing>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.PageThing"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.PageThing"/> from. </param>
         public static explicit operator PageThing(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.PageThing.DeserializePageThing(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.PageThing.DeserializePageThing(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<PageThing>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.PageThing)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.PageThing)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("items"u8);
             writer.WriteStartArray();
@@ -122,10 +122,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<PageThing>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.PageThing)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.PageThing)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.PageThing.DeserializePageThing(document.RootElement, options);
+            return SampleTypeSpec.PageThing.DeserializePageThing(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

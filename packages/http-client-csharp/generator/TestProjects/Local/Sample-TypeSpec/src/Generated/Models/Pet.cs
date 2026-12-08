@@ -11,9 +11,9 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> Pet is a discriminated animal. </summary>
-    public partial class Pet : global::SampleTypeSpec.Animal
+    public partial class Pet : SampleTypeSpec.Animal
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Pet"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Pet"/>. </summary>
         /// <param name="name"> Name of the animal. </param>
         /// <param name="trained"> Whether the pet is trained. </param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
@@ -24,7 +24,7 @@ namespace SampleTypeSpec
             Trained = trained;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Pet"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Pet"/>. </summary>
         /// <param name="kind"> The kind of animal. </param>
         /// <param name="name"> Name of the animal. </param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
@@ -34,7 +34,7 @@ namespace SampleTypeSpec
             Trained = trained;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Pet"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Pet"/>. </summary>
         /// <param name="kind"> The kind of animal. </param>
         /// <param name="name"> Name of the animal. </param>
         /// <param name="trained"> Whether the pet is trained. </param>

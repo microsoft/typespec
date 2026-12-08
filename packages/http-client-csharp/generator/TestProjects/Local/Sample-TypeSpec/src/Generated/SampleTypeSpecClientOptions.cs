@@ -16,18 +16,18 @@ namespace SampleTypeSpec
     public partial class SampleTypeSpecClientOptions : ClientPipelineOptions
     {
 #pragma warning disable SAMPLE0010 // This generated code depends on experimental functionality.
-        private const global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion LatestVersion = global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion.V2024_08_16_Preview;
+        private const ServiceVersion LatestVersion = ServiceVersion.V2024_08_16_Preview;
 #pragma warning restore SAMPLE0010 // This generated code depends on experimental functionality.
 
         /// <summary> Initializes a new instance of SampleTypeSpecClientOptions. </summary>
         /// <param name="version"> The service version. </param>
-        public SampleTypeSpecClientOptions(global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion version = LatestVersion)
+        public SampleTypeSpecClientOptions(ServiceVersion version = LatestVersion)
         {
 #pragma warning disable SAMPLE0010 // This generated code depends on experimental functionality.
             Version = version switch
             {
-                global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion.V2024_07_16_Preview => "2024-07-16-preview",
-                global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion.V2024_08_16_Preview => "2024-08-16-preview",
+                ServiceVersion.V2024_07_16_Preview => "2024-07-16-preview",
+                ServiceVersion.V2024_08_16_Preview => "2024-08-16-preview",
                 _ => throw new NotSupportedException()
             };
 #pragma warning restore SAMPLE0010 // This generated code depends on experimental functionality.

@@ -18,7 +18,7 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RoundTripModel"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RoundTripModel"/>. </summary>
         /// <param name="requiredString"> Required string, illustrating a reference type property. </param>
         /// <param name="requiredInt"> Required int, illustrating a value type property. </param>
         /// <param name="requiredCollection"> Required collection of enums. </param>
@@ -58,7 +58,7 @@ namespace SampleTypeSpec
             RequiredBytes = requiredBytes;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RoundTripModel"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RoundTripModel"/>. </summary>
         /// <param name="requiredString"> Required string, illustrating a reference type property. </param>
         /// <param name="requiredInt"> Required int, illustrating a value type property. </param>
         /// <param name="requiredCollection"> Required collection of enums. </param>

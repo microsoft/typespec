@@ -23,7 +23,7 @@ namespace Encode.Numeric._Property
 
         string IPersistableModel<SafeintAsStringProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(SafeintAsStringProperty safeintAsStringProperty) => throw null;
+        public static implicit operator BinaryContent(SafeintAsStringProperty safeintAsStringProperty) => throw null;
 
         public static explicit operator SafeintAsStringProperty(ClientResult result) => throw null;
 

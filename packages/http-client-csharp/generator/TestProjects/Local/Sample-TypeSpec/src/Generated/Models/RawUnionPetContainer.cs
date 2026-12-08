@@ -16,7 +16,7 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RawUnionPetContainer"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RawUnionPetContainer"/>. </summary>
         /// <param name="pet"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="pet"/> is null. </exception>
         public RawUnionPetContainer(BinaryData pet)
@@ -28,7 +28,7 @@ namespace SampleTypeSpec
             Lookup = new ChangeTrackingDictionary<string, BinaryData>();
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RawUnionPetContainer"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RawUnionPetContainer"/>. </summary>
         /// <param name="pet"></param>
         /// <param name="nullablePet"></param>
         /// <param name="pets"></param>

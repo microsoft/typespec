@@ -62,7 +62,7 @@ namespace SampleTypeSpec
         string IPersistableModel<ModelWithEmbeddedNonBodyParameters>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
         /// <param name="modelWithEmbeddedNonBodyParameters"> The <see cref="ModelWithEmbeddedNonBodyParameters"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(ModelWithEmbeddedNonBodyParameters modelWithEmbeddedNonBodyParameters)
+        public static implicit operator BinaryContent(ModelWithEmbeddedNonBodyParameters modelWithEmbeddedNonBodyParameters)
         {
             if ((modelWithEmbeddedNonBodyParameters == null))
             {

@@ -23,7 +23,7 @@ namespace _Type.Model.Usage
 
         string IPersistableModel<InputOutputRecord>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(InputOutputRecord inputOutputRecord) => throw null;
+        public static implicit operator BinaryContent(InputOutputRecord inputOutputRecord) => throw null;
 
         public static explicit operator InputOutputRecord(ClientResult result) => throw null;
 

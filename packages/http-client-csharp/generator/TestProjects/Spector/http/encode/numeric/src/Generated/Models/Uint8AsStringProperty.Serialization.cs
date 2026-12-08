@@ -23,7 +23,7 @@ namespace Encode.Numeric._Property
 
         string IPersistableModel<Uint8AsStringProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Uint8AsStringProperty uint8AsStringProperty) => throw null;
+        public static implicit operator BinaryContent(Uint8AsStringProperty uint8AsStringProperty) => throw null;
 
         public static explicit operator Uint8AsStringProperty(ClientResult result) => throw null;
 

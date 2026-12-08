@@ -23,7 +23,7 @@ namespace Encode.Bytes
 
         string IPersistableModel<DefaultBytesProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(DefaultBytesProperty defaultBytesProperty) => throw null;
+        public static implicit operator BinaryContent(DefaultBytesProperty defaultBytesProperty) => throw null;
 
         public static explicit operator DefaultBytesProperty(ClientResult result) => throw null;
 

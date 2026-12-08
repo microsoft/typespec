@@ -23,7 +23,7 @@ namespace Payload.JsonMergePatch
 
         string IPersistableModel<Resource>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Resource resource) => throw null;
+        public static implicit operator BinaryContent(Resource resource) => throw null;
 
         public static explicit operator Resource(ClientResult result) => throw null;
 

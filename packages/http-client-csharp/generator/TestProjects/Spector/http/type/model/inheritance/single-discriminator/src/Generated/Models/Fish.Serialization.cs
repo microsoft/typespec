@@ -24,7 +24,7 @@ namespace _Type.Model.Inheritance.SingleDiscriminator
 
         string IPersistableModel<Fish>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Fish fish) => throw null;
+        public static implicit operator BinaryContent(Fish fish) => throw null;
 
         public static explicit operator Fish(ClientResult result) => throw null;
 

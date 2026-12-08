@@ -21,7 +21,7 @@ namespace _Type.Model.Visibility
 
         string IPersistableModel<VisibilityModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(VisibilityModel visibilityModel) => throw null;
+        public static implicit operator BinaryContent(VisibilityModel visibilityModel) => throw null;
 
         public static explicit operator VisibilityModel(ClientResult result) => throw null;
 

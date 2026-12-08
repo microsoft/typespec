@@ -23,7 +23,7 @@ namespace Encode.Duration._Property
 
         string IPersistableModel<FloatSecondsDurationArrayProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(FloatSecondsDurationArrayProperty floatSecondsDurationArrayProperty) => throw null;
+        public static implicit operator BinaryContent(FloatSecondsDurationArrayProperty floatSecondsDurationArrayProperty) => throw null;
 
         public static explicit operator FloatSecondsDurationArrayProperty(ClientResult result) => throw null;
 

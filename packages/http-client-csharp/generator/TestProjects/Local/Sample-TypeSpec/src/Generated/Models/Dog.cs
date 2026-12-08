@@ -11,9 +11,9 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> Dog is a specific type of pet with hierarchy building. </summary>
-    public partial class Dog : global::SampleTypeSpec.Pet
+    public partial class Dog : SampleTypeSpec.Pet
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Dog"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Dog"/>. </summary>
         /// <param name="name"> Name of the animal. </param>
         /// <param name="trained"> Whether the pet is trained. </param>
         /// <param name="breed"> The breed of the dog. </param>
@@ -26,7 +26,7 @@ namespace SampleTypeSpec
             Breed = breed;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Dog"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Dog"/>. </summary>
         /// <param name="kind"> The kind of animal. </param>
         /// <param name="name"> Name of the animal. </param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>

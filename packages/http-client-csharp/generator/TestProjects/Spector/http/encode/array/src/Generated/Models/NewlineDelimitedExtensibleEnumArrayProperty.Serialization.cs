@@ -23,7 +23,7 @@ namespace Encode._Array
 
         string IPersistableModel<NewlineDelimitedExtensibleEnumArrayProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(NewlineDelimitedExtensibleEnumArrayProperty newlineDelimitedExtensibleEnumArrayProperty) => throw null;
+        public static implicit operator BinaryContent(NewlineDelimitedExtensibleEnumArrayProperty newlineDelimitedExtensibleEnumArrayProperty) => throw null;
 
         public static explicit operator NewlineDelimitedExtensibleEnumArrayProperty(ClientResult result) => throw null;
 

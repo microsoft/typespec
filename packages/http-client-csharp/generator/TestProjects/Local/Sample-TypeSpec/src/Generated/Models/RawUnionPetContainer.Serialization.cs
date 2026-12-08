@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The RawUnionPetContainer. </summary>
     public partial class RawUnionPetContainer : IJsonModel<RawUnionPetContainer>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RawUnionPetContainer"/> for deserialization. </summary>
         internal RawUnionPetContainer()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, options);
+                        return SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.RawUnionPetContainer)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.RawUnionPetContainer)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,8 +61,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RawUnionPetContainer>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="rawUnionPetContainer"> The <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(RawUnionPetContainer rawUnionPetContainer)
+        /// <param name="rawUnionPetContainer"> The <see cref="SampleTypeSpec.RawUnionPetContainer"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(RawUnionPetContainer rawUnionPetContainer)
         {
             if ((rawUnionPetContainer == null))
             {
@@ -71,12 +71,12 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(rawUnionPetContainer, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.RawUnionPetContainer"/> from. </param>
         public static explicit operator RawUnionPetContainer(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -95,7 +95,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.RawUnionPetContainer)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("pet"u8);
 #if NET6_0_OR_GREATER
@@ -215,10 +215,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.RawUnionPetContainer)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, options);
+            return SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

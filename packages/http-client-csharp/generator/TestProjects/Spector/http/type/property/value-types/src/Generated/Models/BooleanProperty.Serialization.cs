@@ -23,7 +23,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<BooleanProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(BooleanProperty booleanProperty) => throw null;
+        public static implicit operator BinaryContent(BooleanProperty booleanProperty) => throw null;
 
         public static explicit operator BooleanProperty(ClientResult result) => throw null;
 

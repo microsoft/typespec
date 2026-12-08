@@ -13,9 +13,9 @@ using System.Text.Json;
 namespace SampleTypeSpec
 {
     /// <summary> Pet is a discriminated animal. </summary>
-    public partial class Pet : global::SampleTypeSpec.Animal, IJsonModel<Pet>
+    public partial class Pet : SampleTypeSpec.Animal, IJsonModel<Pet>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Pet"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Pet"/> for deserialization. </summary>
         internal Pet()
         {
         }
@@ -30,10 +30,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.Pet.DeserializePet(document.RootElement, options);
+                        return SampleTypeSpec.Pet.DeserializePet(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Pet)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.Pet)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -46,7 +46,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Pet)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.Pet)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -55,13 +55,13 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Pet IPersistableModel<Pet>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.Pet)this.PersistableModelCreateCore(data, options));
+        Pet IPersistableModel<Pet>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.Pet)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<Pet>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="pet"> The <see cref="global::SampleTypeSpec.Pet"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(Pet pet)
+        /// <param name="pet"> The <see cref="SampleTypeSpec.Pet"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(Pet pet)
         {
             if ((pet == null))
             {
@@ -70,12 +70,12 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(pet, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.Pet"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.Pet"/> from. </param>
         public static explicit operator Pet(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.Pet.DeserializePet(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.Pet.DeserializePet(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -94,7 +94,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Pet>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Pet)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.Pet)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("trained"u8);
@@ -103,7 +103,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Pet IJsonModel<Pet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.Pet)this.JsonModelCreateCore(ref reader, options));
+        Pet IJsonModel<Pet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.Pet)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -112,10 +112,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Pet>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Pet)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.Pet)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.Pet.DeserializePet(document.RootElement, options);
+            return SampleTypeSpec.Pet.DeserializePet(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

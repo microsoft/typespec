@@ -15,9 +15,9 @@ using SampleTypeSpec.Models.Custom;
 namespace SampleTypeSpec
 {
     /// <summary> this is a model with a client name. </summary>
-    public partial class RenamedModelCustom : global::SampleTypeSpec.Models.Custom.Friend, IJsonModel<RenamedModelCustom>
+    public partial class RenamedModelCustom : Models.Custom.Friend, IJsonModel<RenamedModelCustom>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RenamedModelCustom"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RenamedModelCustom"/> for deserialization. </summary>
         internal RenamedModelCustom()
         {
         }
@@ -32,10 +32,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.RenamedModelCustom.DeserializeRenamedModelCustom(document.RootElement, options);
+                        return SampleTypeSpec.RenamedModelCustom.DeserializeRenamedModelCustom(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RenamedModelCustom)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedModelCustom)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -48,7 +48,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RenamedModelCustom)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedModelCustom)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -57,13 +57,13 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RenamedModelCustom IPersistableModel<RenamedModelCustom>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.RenamedModelCustom)this.PersistableModelCreateCore(data, options));
+        RenamedModelCustom IPersistableModel<RenamedModelCustom>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.RenamedModelCustom)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RenamedModelCustom>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="renamedModelCustom"> The <see cref="global::SampleTypeSpec.RenamedModelCustom"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(RenamedModelCustom renamedModelCustom)
+        /// <param name="renamedModelCustom"> The <see cref="SampleTypeSpec.RenamedModelCustom"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(RenamedModelCustom renamedModelCustom)
         {
             if ((renamedModelCustom == null))
             {
@@ -72,12 +72,12 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(renamedModelCustom, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.RenamedModelCustom"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.RenamedModelCustom"/> from. </param>
         public static explicit operator RenamedModelCustom(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.RenamedModelCustom.DeserializeRenamedModelCustom(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.RenamedModelCustom.DeserializeRenamedModelCustom(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -96,7 +96,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RenamedModelCustom>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RenamedModelCustom)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedModelCustom)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("otherName"u8);
@@ -105,7 +105,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RenamedModelCustom IJsonModel<RenamedModelCustom>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.RenamedModelCustom)this.JsonModelCreateCore(ref reader, options));
+        RenamedModelCustom IJsonModel<RenamedModelCustom>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.RenamedModelCustom)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -114,10 +114,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RenamedModelCustom>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RenamedModelCustom)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.RenamedModelCustom)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.RenamedModelCustom.DeserializeRenamedModelCustom(document.RootElement, options);
+            return SampleTypeSpec.RenamedModelCustom.DeserializeRenamedModelCustom(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

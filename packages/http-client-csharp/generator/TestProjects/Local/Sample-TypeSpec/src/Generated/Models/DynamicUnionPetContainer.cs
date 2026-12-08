@@ -19,7 +19,7 @@ namespace SampleTypeSpec
         [ExperimentalAttribute("SCME0001")]
         private JsonPatch _patch;
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DynamicUnionPetContainer"/>. </summary>
         public DynamicUnionPetContainer()
         {
             Pets = new ChangeTrackingList<UnionPet>();
@@ -28,7 +28,7 @@ namespace SampleTypeSpec
             NestedLookup = new ChangeTrackingList<IDictionary<string, UnionPet>>();
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DynamicUnionPetContainer"/>. </summary>
         /// <param name="pets"></param>
         /// <param name="lookup"></param>
         /// <param name="nested"></param>

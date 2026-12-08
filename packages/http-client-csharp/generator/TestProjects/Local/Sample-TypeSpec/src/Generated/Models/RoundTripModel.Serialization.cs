@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> this is a roundtrip model. </summary>
     public partial class RoundTripModel : IJsonModel<RoundTripModel>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RoundTripModel"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RoundTripModel"/> for deserialization. </summary>
         internal RoundTripModel()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.RoundTripModel.DeserializeRoundTripModel(document.RootElement, options);
+                        return SampleTypeSpec.RoundTripModel.DeserializeRoundTripModel(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RoundTripModel)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.RoundTripModel)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RoundTripModel)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.RoundTripModel)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,8 +61,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RoundTripModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="roundTripModel"> The <see cref="global::SampleTypeSpec.RoundTripModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(RoundTripModel roundTripModel)
+        /// <param name="roundTripModel"> The <see cref="SampleTypeSpec.RoundTripModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(RoundTripModel roundTripModel)
         {
             if ((roundTripModel == null))
             {
@@ -71,12 +71,12 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(roundTripModel, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.RoundTripModel"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.RoundTripModel"/> from. </param>
         public static explicit operator RoundTripModel(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.RoundTripModel.DeserializeRoundTripModel(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.RoundTripModel.DeserializeRoundTripModel(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -95,7 +95,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RoundTripModel>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RoundTripModel)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.RoundTripModel)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("requiredString"u8);
             writer.WriteStringValue(RequiredString);
@@ -103,7 +103,7 @@ namespace SampleTypeSpec
             writer.WriteStringValue(RequiredInt.ToString());
             writer.WritePropertyName("requiredCollection"u8);
             writer.WriteStartArray();
-            foreach (global::SampleTypeSpec.StringFixedEnum item in RequiredCollection)
+            foreach (SampleTypeSpec.StringFixedEnum item in RequiredCollection)
             {
                 writer.WriteStringValue(item.ToSerialString());
             }
@@ -127,7 +127,7 @@ namespace SampleTypeSpec
             {
                 writer.WritePropertyName("intExtensibleEnumCollection"u8);
                 writer.WriteStartArray();
-                foreach (global::SampleTypeSpec.IntExtensibleEnum item in IntExtensibleEnumCollection)
+                foreach (SampleTypeSpec.IntExtensibleEnum item in IntExtensibleEnumCollection)
                 {
                     writer.WriteNumberValue(item.ToSerialInt32());
                 }
@@ -147,7 +147,7 @@ namespace SampleTypeSpec
             {
                 writer.WritePropertyName("floatExtensibleEnumCollection"u8);
                 writer.WriteStartArray();
-                foreach (global::SampleTypeSpec.FloatExtensibleEnum item in FloatExtensibleEnumCollection)
+                foreach (SampleTypeSpec.FloatExtensibleEnum item in FloatExtensibleEnumCollection)
                 {
                     writer.WriteNumberValue(item.ToSerialSingle());
                 }
@@ -167,7 +167,7 @@ namespace SampleTypeSpec
             {
                 writer.WritePropertyName("floatFixedEnumCollection"u8);
                 writer.WriteStartArray();
-                foreach (global::SampleTypeSpec.FloatFixedEnum item in FloatFixedEnumCollection)
+                foreach (SampleTypeSpec.FloatFixedEnum item in FloatFixedEnumCollection)
                 {
                     writer.WriteNumberValue(item.ToSerialSingle());
                 }
@@ -182,7 +182,7 @@ namespace SampleTypeSpec
             {
                 writer.WritePropertyName("intFixedEnumCollection"u8);
                 writer.WriteStartArray();
-                foreach (global::SampleTypeSpec.IntFixedEnum item in IntFixedEnumCollection)
+                foreach (SampleTypeSpec.IntFixedEnum item in IntFixedEnumCollection)
                 {
                     writer.WriteNumberValue(((int)item));
                 }
@@ -335,10 +335,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<RoundTripModel>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RoundTripModel)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.RoundTripModel)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.RoundTripModel.DeserializeRoundTripModel(document.RootElement, options);
+            return SampleTypeSpec.RoundTripModel.DeserializeRoundTripModel(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

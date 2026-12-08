@@ -27,10 +27,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, data, options);
+                        return SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, data, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.DynamicUnionPetContainer)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -43,7 +43,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.DynamicUnionPetContainer)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -57,8 +57,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DynamicUnionPetContainer>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="dynamicUnionPetContainer"> The <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(DynamicUnionPetContainer dynamicUnionPetContainer)
+        /// <param name="dynamicUnionPetContainer"> The <see cref="SampleTypeSpec.DynamicUnionPetContainer"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(DynamicUnionPetContainer dynamicUnionPetContainer)
         {
             if ((dynamicUnionPetContainer == null))
             {
@@ -67,13 +67,13 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(dynamicUnionPetContainer, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.DynamicUnionPetContainer"/> from. </param>
         public static explicit operator DynamicUnionPetContainer(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             BinaryData data = response.Content;
             using JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, data, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, data, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -100,7 +100,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.DynamicUnionPetContainer)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             if (Patch.Contains("$.pets"u8))
@@ -282,10 +282,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.DynamicUnionPetContainer)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, null, options);
+            return SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, null, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

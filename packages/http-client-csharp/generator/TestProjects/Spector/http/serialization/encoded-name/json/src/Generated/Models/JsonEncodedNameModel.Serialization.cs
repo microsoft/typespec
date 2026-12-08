@@ -23,7 +23,7 @@ namespace Serialization.EncodedName.Json._Property
 
         string IPersistableModel<JsonEncodedNameModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(JsonEncodedNameModel jsonEncodedNameModel) => throw null;
+        public static implicit operator BinaryContent(JsonEncodedNameModel jsonEncodedNameModel) => throw null;
 
         public static explicit operator JsonEncodedNameModel(ClientResult result) => throw null;
 

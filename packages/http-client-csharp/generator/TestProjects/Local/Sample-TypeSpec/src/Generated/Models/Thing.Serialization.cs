@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> A model with a few properties of literal types. </summary>
     public partial class Thing : IJsonModel<Thing>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Thing"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Thing"/> for deserialization. </summary>
         internal Thing()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.Thing.DeserializeThing(document.RootElement, options);
+                        return SampleTypeSpec.Thing.DeserializeThing(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Thing)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.Thing)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Thing)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.Thing)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,8 +61,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<Thing>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="thing"> The <see cref="global::SampleTypeSpec.Thing"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(Thing thing)
+        /// <param name="thing"> The <see cref="SampleTypeSpec.Thing"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(Thing thing)
         {
             if ((thing == null))
             {
@@ -71,12 +71,12 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(thing, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.Thing"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.Thing"/> from. </param>
         public static explicit operator Thing(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.Thing.DeserializeThing(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.Thing.DeserializeThing(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -95,7 +95,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Thing>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Thing)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.Thing)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Rename);
@@ -229,10 +229,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Thing>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Thing)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.Thing)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.Thing.DeserializeThing(document.RootElement, options);
+            return SampleTypeSpec.Thing.DeserializeThing(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

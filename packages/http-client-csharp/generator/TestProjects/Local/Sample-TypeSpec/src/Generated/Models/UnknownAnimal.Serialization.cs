@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace SampleTypeSpec
 {
-    internal partial class UnknownAnimal : global::SampleTypeSpec.Animal, IJsonModel<Animal>
+    internal partial class UnknownAnimal : SampleTypeSpec.Animal, IJsonModel<Animal>
     {
         /// <summary> Initializes a new instance of <see cref="UnknownAnimal"/> for deserialization. </summary>
         internal UnknownAnimal()
@@ -29,10 +29,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.Animal.DeserializeAnimal(document.RootElement, options);
+                        return SampleTypeSpec.Animal.DeserializeAnimal(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Animal)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.Animal)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -45,7 +45,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Animal)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.Animal)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -75,7 +75,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Animal>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Animal)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.Animal)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
@@ -91,10 +91,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<Animal>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Animal)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.Animal)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.Animal.DeserializeAnimal(document.RootElement, options);
+            return SampleTypeSpec.Animal.DeserializeAnimal(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The DescendantUnionCat. </summary>
     public partial class DescendantUnionCat : DescendantUnionPet, IJsonModel<DescendantUnionCat>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DescendantUnionCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DescendantUnionCat"/> for deserialization. </summary>
         internal DescendantUnionCat()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, options);
+                        return SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.DescendantUnionCat)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.DescendantUnionCat)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -56,17 +56,17 @@ namespace SampleTypeSpec
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DescendantUnionCat IPersistableModel<DescendantUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.DescendantUnionCat)this.PersistableModelCreateCore(data, options));
+        DescendantUnionCat IPersistableModel<DescendantUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((SampleTypeSpec.DescendantUnionCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DescendantUnionCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.DescendantUnionCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.DescendantUnionCat"/> from. </param>
         public static explicit operator DescendantUnionCat(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.DescendantUnionCat)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             if (Optional.IsDefined(DeserializeDescendantPetsUnion))
@@ -102,7 +102,7 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DescendantUnionCat IJsonModel<DescendantUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.DescendantUnionCat)this.JsonModelCreateCore(ref reader, options));
+        DescendantUnionCat IJsonModel<DescendantUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((SampleTypeSpec.DescendantUnionCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
@@ -111,10 +111,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.DescendantUnionCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, options);
+            return SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

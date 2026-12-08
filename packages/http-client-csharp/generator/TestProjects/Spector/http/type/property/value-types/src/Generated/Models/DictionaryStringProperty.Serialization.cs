@@ -23,7 +23,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<DictionaryStringProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(DictionaryStringProperty dictionaryStringProperty) => throw null;
+        public static implicit operator BinaryContent(DictionaryStringProperty dictionaryStringProperty) => throw null;
 
         public static explicit operator DictionaryStringProperty(ClientResult result) => throw null;
 

@@ -21,7 +21,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<NeverProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(NeverProperty neverProperty) => throw null;
+        public static implicit operator BinaryContent(NeverProperty neverProperty) => throw null;
 
         public static explicit operator NeverProperty(ClientResult result) => throw null;
 

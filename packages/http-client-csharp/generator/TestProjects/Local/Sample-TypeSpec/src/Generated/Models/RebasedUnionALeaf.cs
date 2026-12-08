@@ -11,9 +11,9 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> The RebasedUnionALeaf. </summary>
-    public partial class RebasedUnionALeaf : global::SampleTypeSpec.RebasedUnionA
+    public partial class RebasedUnionALeaf : SampleTypeSpec.RebasedUnionA
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RebasedUnionALeaf"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RebasedUnionALeaf"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public RebasedUnionALeaf(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RebasedUnionALeaf"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.RebasedUnionALeaf"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal RebasedUnionALeaf(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(name, additionalBinaryDataProperties)

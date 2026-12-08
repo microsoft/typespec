@@ -63,7 +63,7 @@ namespace SampleTypeSpec.Models.Custom
         string IPersistableModel<Friend>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
         /// <param name="friend"> The <see cref="Custom.Friend"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(Friend friend)
+        public static implicit operator BinaryContent(Friend friend)
         {
             if ((friend == null))
             {

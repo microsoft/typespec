@@ -23,7 +23,7 @@ namespace Encode.Datetime
 
         string IPersistableModel<UnixTimestampDatetimeProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(UnixTimestampDatetimeProperty unixTimestampDatetimeProperty) => throw null;
+        public static implicit operator BinaryContent(UnixTimestampDatetimeProperty unixTimestampDatetimeProperty) => throw null;
 
         public static explicit operator UnixTimestampDatetimeProperty(ClientResult result) => throw null;
 

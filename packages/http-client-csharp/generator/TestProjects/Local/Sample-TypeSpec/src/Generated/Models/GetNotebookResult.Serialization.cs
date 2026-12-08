@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The GetNotebookResult. </summary>
     public partial class GetNotebookResult : IJsonModel<GetNotebookResult>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.GetNotebookResult"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.GetNotebookResult"/> for deserialization. </summary>
         internal GetNotebookResult()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.GetNotebookResult.DeserializeGetNotebookResult(document.RootElement, options);
+                        return SampleTypeSpec.GetNotebookResult.DeserializeGetNotebookResult(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetNotebookResult)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.GetNotebookResult)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetNotebookResult)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.GetNotebookResult)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,12 +61,12 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<GetNotebookResult>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.GetNotebookResult"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.GetNotebookResult"/> from. </param>
         public static explicit operator GetNotebookResult(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.GetNotebookResult.DeserializeGetNotebookResult(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.GetNotebookResult.DeserializeGetNotebookResult(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<GetNotebookResult>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetNotebookResult)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.GetNotebookResult)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
@@ -119,10 +119,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<GetNotebookResult>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetNotebookResult)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.GetNotebookResult)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.GetNotebookResult.DeserializeGetNotebookResult(document.RootElement, options);
+            return SampleTypeSpec.GetNotebookResult.DeserializeGetNotebookResult(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

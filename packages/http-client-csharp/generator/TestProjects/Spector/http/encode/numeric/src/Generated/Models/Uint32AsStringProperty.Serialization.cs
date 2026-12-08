@@ -21,7 +21,7 @@ namespace Encode.Numeric._Property
 
         string IPersistableModel<Uint32AsStringProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Uint32AsStringProperty uint32AsStringProperty) => throw null;
+        public static implicit operator BinaryContent(Uint32AsStringProperty uint32AsStringProperty) => throw null;
 
         public static explicit operator Uint32AsStringProperty(ClientResult result) => throw null;
 

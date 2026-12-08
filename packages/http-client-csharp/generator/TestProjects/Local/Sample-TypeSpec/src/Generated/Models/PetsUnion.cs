@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The PetsUnion. </summary>
     public partial class PetsUnion : DeserializerPet
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.PetsUnion"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.PetsUnion"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public PetsUnion(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.PetsUnion"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.PetsUnion"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal PetsUnion(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(name, additionalBinaryDataProperties)

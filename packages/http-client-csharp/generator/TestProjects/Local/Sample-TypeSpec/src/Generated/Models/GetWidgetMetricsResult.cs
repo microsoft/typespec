@@ -16,7 +16,7 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.GetWidgetMetricsResult"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.GetWidgetMetricsResult"/>. </summary>
         /// <param name="numSold"></param>
         /// <param name="averagePrice"></param>
         internal GetWidgetMetricsResult(int numSold, float averagePrice)
@@ -25,7 +25,7 @@ namespace SampleTypeSpec
             AveragePrice = averagePrice;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.GetWidgetMetricsResult"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.GetWidgetMetricsResult"/>. </summary>
         /// <param name="numSold"></param>
         /// <param name="averagePrice"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>

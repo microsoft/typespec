@@ -16,7 +16,7 @@ namespace SampleTypeSpec
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DirectUnionPet"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DirectUnionPet"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public DirectUnionPet(string name)
@@ -26,7 +26,7 @@ namespace SampleTypeSpec
             Name = name;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DirectUnionPet"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DirectUnionPet"/>. </summary>
         /// <param name="name"></param>
         /// <param name="deserializeDirectPetsUnion"></param>
         /// <param name="serializeDirectPetsUnion"></param>

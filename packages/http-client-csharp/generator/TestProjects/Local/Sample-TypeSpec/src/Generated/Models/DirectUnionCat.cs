@@ -11,9 +11,9 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> The DirectUnionCat. </summary>
-    public partial class DirectUnionCat : global::SampleTypeSpec.DirectUnionPet
+    public partial class DirectUnionCat : SampleTypeSpec.DirectUnionPet
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DirectUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DirectUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
@@ -24,7 +24,7 @@ namespace SampleTypeSpec
             Meow = meow;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DirectUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.DirectUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="deserializeDirectPetsUnion"></param>
         /// <param name="serializeDirectPetsUnion"></param>

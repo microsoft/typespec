@@ -23,7 +23,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<DecimalProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(DecimalProperty decimalProperty) => throw null;
+        public static implicit operator BinaryContent(DecimalProperty decimalProperty) => throw null;
 
         public static explicit operator DecimalProperty(ClientResult result) => throw null;
 

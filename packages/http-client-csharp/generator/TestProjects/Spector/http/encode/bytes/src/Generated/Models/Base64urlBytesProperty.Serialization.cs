@@ -23,7 +23,7 @@ namespace Encode.Bytes
 
         string IPersistableModel<Base64urlBytesProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Base64urlBytesProperty base64urlBytesProperty) => throw null;
+        public static implicit operator BinaryContent(Base64urlBytesProperty base64urlBytesProperty) => throw null;
 
         public static explicit operator Base64urlBytesProperty(ClientResult result) => throw null;
 

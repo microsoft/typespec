@@ -10,9 +10,9 @@ namespace Versioning.Added
 {
     public partial class AddedClientOptions : ClientPipelineOptions
     {
-        private const global::Versioning.Added.AddedClientOptions.ServiceVersion LatestVersion = global::Versioning.Added.AddedClientOptions.ServiceVersion.V1;
+        private const ServiceVersion LatestVersion = ServiceVersion.V1;
 
-        public AddedClientOptions(global::Versioning.Added.AddedClientOptions.ServiceVersion version = LatestVersion) => throw null;
+        public AddedClientOptions(ServiceVersion version = LatestVersion) => throw null;
 
         [ExperimentalAttribute("SCME0002")]
         internal AddedClientOptions(IConfigurationSection section) : base(section) => throw null;

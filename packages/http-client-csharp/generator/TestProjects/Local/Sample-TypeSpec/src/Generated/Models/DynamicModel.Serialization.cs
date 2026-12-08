@@ -63,7 +63,7 @@ namespace SampleTypeSpec
         string IPersistableModel<DynamicModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
         /// <param name="dynamicModel"> The <see cref="DynamicModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(DynamicModel dynamicModel)
+        public static implicit operator BinaryContent(DynamicModel dynamicModel)
         {
             if ((dynamicModel == null))
             {
@@ -906,7 +906,7 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool PropagateGet(ReadOnlySpan<byte> jsonPath, out global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
+        private bool PropagateGet(ReadOnlySpan<byte> jsonPath, out JsonPatch.EncodedValue value)
         {
             ReadOnlySpan<byte> local = jsonPath.SliceToStartOfPropertyName();
             value = default;
@@ -1081,7 +1081,7 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool PropagateSet(ReadOnlySpan<byte> jsonPath, global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
+        private bool PropagateSet(ReadOnlySpan<byte> jsonPath, JsonPatch.EncodedValue value)
         {
             ReadOnlySpan<byte> local = jsonPath.SliceToStartOfPropertyName();
 
@@ -1257,7 +1257,7 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool TryResolveListFooArray(out global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
+        private bool TryResolveListFooArray(out JsonPatch.EncodedValue value)
         {
             value = default;
             BinaryData data = ModelReaderWriter.Write(ActiveListFoo(), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default);

@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<SpreadStringRecord>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(SpreadStringRecord spreadStringRecord) => throw null;
+        public static implicit operator BinaryContent(SpreadStringRecord spreadStringRecord) => throw null;
 
         public static explicit operator SpreadStringRecord(ClientResult result) => throw null;
 

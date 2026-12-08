@@ -23,7 +23,7 @@ namespace SpecialWords._Models
 
         string IPersistableModel<Return>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Return @return) => throw null;
+        public static implicit operator BinaryContent(Return @return) => throw null;
 
         void IJsonModel<Return>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

@@ -18,7 +18,7 @@ namespace SampleTypeSpec
     /// <summary> An advanced XML model for testing various property types and XML features. </summary>
     public partial class XmlAdvancedModel : IPersistableModel<XmlAdvancedModel>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.XmlAdvancedModel"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.XmlAdvancedModel"/> for deserialization. </summary>
         internal XmlAdvancedModel()
         {
         }
@@ -33,10 +33,10 @@ namespace SampleTypeSpec
                 case "X":
                     using (Stream dataStream = data.ToStream())
                     {
-                        return global::SampleTypeSpec.XmlAdvancedModel.DeserializeXmlAdvancedModel(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
+                        return SampleTypeSpec.XmlAdvancedModel.DeserializeXmlAdvancedModel(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlAdvancedModel)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.XmlAdvancedModel)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -63,7 +63,7 @@ namespace SampleTypeSpec
                         }
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlAdvancedModel)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.XmlAdvancedModel)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -77,8 +77,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<XmlAdvancedModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
 
-        /// <param name="xmlAdvancedModel"> The <see cref="global::SampleTypeSpec.XmlAdvancedModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(XmlAdvancedModel xmlAdvancedModel)
+        /// <param name="xmlAdvancedModel"> The <see cref="SampleTypeSpec.XmlAdvancedModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator BinaryContent(XmlAdvancedModel xmlAdvancedModel)
         {
             if ((xmlAdvancedModel == null))
             {
@@ -87,7 +87,7 @@ namespace SampleTypeSpec
             return global::System.ClientModel.BinaryContent.Create(xmlAdvancedModel, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.XmlAdvancedModel"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.XmlAdvancedModel"/> from. </param>
         public static explicit operator XmlAdvancedModel(ClientResult result)
         {
             using PipelineResponse response = result.GetRawResponse();
@@ -97,7 +97,7 @@ namespace SampleTypeSpec
                 return default;
             }
 
-            return global::SampleTypeSpec.XmlAdvancedModel.DeserializeXmlAdvancedModel(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.XmlAdvancedModel.DeserializeXmlAdvancedModel(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The XML writer. </param>
@@ -125,7 +125,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<XmlAdvancedModel>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "X"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlAdvancedModel)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.XmlAdvancedModel)} does not support writing '{format}' format.");
             }
 
             writer.WriteStartAttribute("id");

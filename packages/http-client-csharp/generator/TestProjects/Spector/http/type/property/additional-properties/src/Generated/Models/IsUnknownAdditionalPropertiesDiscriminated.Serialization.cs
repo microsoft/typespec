@@ -24,7 +24,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<IsUnknownAdditionalPropertiesDiscriminated>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(IsUnknownAdditionalPropertiesDiscriminated isUnknownAdditionalPropertiesDiscriminated) => throw null;
+        public static implicit operator BinaryContent(IsUnknownAdditionalPropertiesDiscriminated isUnknownAdditionalPropertiesDiscriminated) => throw null;
 
         public static explicit operator IsUnknownAdditionalPropertiesDiscriminated(ClientResult result) => throw null;
 

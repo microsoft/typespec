@@ -24,7 +24,7 @@ namespace _Type.Model.Inheritance.EnumDiscriminator
 
         string IPersistableModel<Snake>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(Snake snake) => throw null;
+        public static implicit operator BinaryContent(Snake snake) => throw null;
 
         public static explicit operator Snake(ClientResult result) => throw null;
 

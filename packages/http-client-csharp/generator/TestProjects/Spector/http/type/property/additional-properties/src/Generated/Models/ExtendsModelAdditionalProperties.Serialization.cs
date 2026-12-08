@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<ExtendsModelAdditionalProperties>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(ExtendsModelAdditionalProperties extendsModelAdditionalProperties) => throw null;
+        public static implicit operator BinaryContent(ExtendsModelAdditionalProperties extendsModelAdditionalProperties) => throw null;
 
         public static explicit operator ExtendsModelAdditionalProperties(ClientResult result) => throw null;
 

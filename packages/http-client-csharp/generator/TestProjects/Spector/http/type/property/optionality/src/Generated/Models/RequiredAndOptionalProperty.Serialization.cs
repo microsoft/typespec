@@ -23,7 +23,7 @@ namespace _Type.Property.Optional
 
         string IPersistableModel<RequiredAndOptionalProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(RequiredAndOptionalProperty requiredAndOptionalProperty) => throw null;
+        public static implicit operator BinaryContent(RequiredAndOptionalProperty requiredAndOptionalProperty) => throw null;
 
         public static explicit operator RequiredAndOptionalProperty(ClientResult result) => throw null;
 

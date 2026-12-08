@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The LifecycleModel. </summary>
     public partial class LifecycleModel : IJsonModel<LifecycleModel>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.LifecycleModel"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.LifecycleModel"/> for deserialization. </summary>
         internal LifecycleModel()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.LifecycleModel.DeserializeLifecycleModel(document.RootElement, options);
+                        return SampleTypeSpec.LifecycleModel.DeserializeLifecycleModel(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.LifecycleModel)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.LifecycleModel)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.LifecycleModel)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.LifecycleModel)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,12 +61,12 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<LifecycleModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.LifecycleModel"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.LifecycleModel"/> from. </param>
         public static explicit operator LifecycleModel(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.LifecycleModel.DeserializeLifecycleModel(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.LifecycleModel.DeserializeLifecycleModel(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<LifecycleModel>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.LifecycleModel)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.LifecycleModel)} does not support writing '{format}' format.");
             }
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
 #pragma warning disable SAMPLE0008 // This generated code depends on experimental functionality.
@@ -128,10 +128,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<LifecycleModel>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.LifecycleModel)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.LifecycleModel)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.LifecycleModel.DeserializeLifecycleModel(document.RootElement, options);
+            return SampleTypeSpec.LifecycleModel.DeserializeLifecycleModel(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

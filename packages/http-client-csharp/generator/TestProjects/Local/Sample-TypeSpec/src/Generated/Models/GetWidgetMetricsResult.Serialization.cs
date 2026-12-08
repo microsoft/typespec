@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The GetWidgetMetricsResult. </summary>
     public partial class GetWidgetMetricsResult : IJsonModel<GetWidgetMetricsResult>
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.GetWidgetMetricsResult"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.GetWidgetMetricsResult"/> for deserialization. </summary>
         internal GetWidgetMetricsResult()
         {
         }
@@ -31,10 +31,10 @@ namespace SampleTypeSpec
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return global::SampleTypeSpec.GetWidgetMetricsResult.DeserializeGetWidgetMetricsResult(document.RootElement, options);
+                        return SampleTypeSpec.GetWidgetMetricsResult.DeserializeGetWidgetMetricsResult(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetWidgetMetricsResult)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.GetWidgetMetricsResult)} does not support reading '{options.Format}' format.");
             }
         }
 
@@ -47,7 +47,7 @@ namespace SampleTypeSpec
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetWidgetMetricsResult)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(SampleTypeSpec.GetWidgetMetricsResult)} does not support writing '{options.Format}' format.");
             }
         }
 
@@ -61,12 +61,12 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<GetWidgetMetricsResult>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.GetWidgetMetricsResult"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SampleTypeSpec.GetWidgetMetricsResult"/> from. </param>
         public static explicit operator GetWidgetMetricsResult(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return global::SampleTypeSpec.GetWidgetMetricsResult.DeserializeGetWidgetMetricsResult(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return SampleTypeSpec.GetWidgetMetricsResult.DeserializeGetWidgetMetricsResult(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<GetWidgetMetricsResult>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetWidgetMetricsResult)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.GetWidgetMetricsResult)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("numSold"u8);
             writer.WriteNumberValue(NumSold);
@@ -119,10 +119,10 @@ namespace SampleTypeSpec
             string format = (options.Format == "W") ? ((IPersistableModel<GetWidgetMetricsResult>)this).GetFormatFromOptions(options) : options.Format;
             if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(global::SampleTypeSpec.GetWidgetMetricsResult)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(SampleTypeSpec.GetWidgetMetricsResult)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return global::SampleTypeSpec.GetWidgetMetricsResult.DeserializeGetWidgetMetricsResult(document.RootElement, options);
+            return SampleTypeSpec.GetWidgetMetricsResult.DeserializeGetWidgetMetricsResult(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>

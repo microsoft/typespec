@@ -62,7 +62,7 @@ namespace SampleTypeSpec
         string IPersistableModel<RenamedConstructorLeaf>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
         /// <param name="renamedConstructorLeaf"> The <see cref="RenamedConstructorLeaf"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(RenamedConstructorLeaf renamedConstructorLeaf)
+        public static implicit operator BinaryContent(RenamedConstructorLeaf renamedConstructorLeaf)
         {
             if ((renamedConstructorLeaf == null))
             {

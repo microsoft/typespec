@@ -23,7 +23,7 @@ namespace Encode.Duration._Property
 
         string IPersistableModel<ISO8601DurationProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(ISO8601DurationProperty isO8601DurationProperty) => throw null;
+        public static implicit operator BinaryContent(ISO8601DurationProperty isO8601DurationProperty) => throw null;
 
         public static explicit operator ISO8601DurationProperty(ClientResult result) => throw null;
 

@@ -23,7 +23,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<ExtensibleEnumProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(ExtensibleEnumProperty extensibleEnumProperty) => throw null;
+        public static implicit operator BinaryContent(ExtensibleEnumProperty extensibleEnumProperty) => throw null;
 
         public static explicit operator ExtensibleEnumProperty(ClientResult result) => throw null;
 

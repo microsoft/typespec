@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 namespace SampleTypeSpec
 {
-    internal partial class UnknownPet : global::SampleTypeSpec.Pet
+    internal partial class UnknownPet : SampleTypeSpec.Pet
     {
         /// <summary> Initializes a new instance of <see cref="UnknownPet"/>. </summary>
         /// <param name="kind"> The kind of animal. </param>

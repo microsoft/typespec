@@ -24,7 +24,7 @@ namespace _Type.Union.Discriminated.Extends._ExplicitDiscriminator
 
         string IPersistableModel<ExplicitPet>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(ExplicitPet explicitPet) => throw null;
+        public static implicit operator BinaryContent(ExplicitPet explicitPet) => throw null;
 
         public static explicit operator ExplicitPet(ClientResult result) => throw null;
 

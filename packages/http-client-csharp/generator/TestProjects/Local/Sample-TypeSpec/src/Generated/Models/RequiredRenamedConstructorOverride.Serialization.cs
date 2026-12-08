@@ -62,7 +62,7 @@ namespace SampleTypeSpec
         string IPersistableModel<RequiredRenamedConstructorOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
         /// <param name="requiredRenamedConstructorOverride"> The <see cref="RequiredRenamedConstructorOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
-        public static implicit operator global::System.ClientModel.BinaryContent(RequiredRenamedConstructorOverride requiredRenamedConstructorOverride)
+        public static implicit operator BinaryContent(RequiredRenamedConstructorOverride requiredRenamedConstructorOverride)
         {
             if ((requiredRenamedConstructorOverride == null))
             {

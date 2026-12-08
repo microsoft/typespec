@@ -13,9 +13,9 @@ namespace SampleTypeSpec
 {
     /// <summary> The ExperimentalUnionCat. </summary>
     [ExperimentalAttribute("UNION001")]
-    public partial class ExperimentalUnionCat : global::SampleTypeSpec.NestedMammal
+    public partial class ExperimentalUnionCat : SampleTypeSpec.NestedMammal
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.ExperimentalUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.ExperimentalUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
@@ -26,7 +26,7 @@ namespace SampleTypeSpec
             Meow = meow;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.ExperimentalUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.ExperimentalUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="meow"></param>

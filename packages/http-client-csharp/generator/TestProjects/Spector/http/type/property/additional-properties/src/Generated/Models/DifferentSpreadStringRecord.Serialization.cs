@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<DifferentSpreadStringRecord>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator global::System.ClientModel.BinaryContent(DifferentSpreadStringRecord differentSpreadStringRecord) => throw null;
+        public static implicit operator BinaryContent(DifferentSpreadStringRecord differentSpreadStringRecord) => throw null;
 
         public static explicit operator DifferentSpreadStringRecord(ClientResult result) => throw null;
 

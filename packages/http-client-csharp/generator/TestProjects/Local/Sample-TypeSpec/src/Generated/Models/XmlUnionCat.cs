@@ -11,9 +11,9 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> The XmlUnionCat. </summary>
-    public partial class XmlUnionCat : global::SampleTypeSpec.XmlUnionPet
+    public partial class XmlUnionCat : SampleTypeSpec.XmlUnionPet
     {
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.XmlUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.XmlUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
@@ -24,7 +24,7 @@ namespace SampleTypeSpec
             Meow = meow;
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.XmlUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.XmlUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="meow"></param>

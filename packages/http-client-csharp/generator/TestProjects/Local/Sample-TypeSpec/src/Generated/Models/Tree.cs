@@ -16,7 +16,7 @@ namespace SampleTypeSpec
         private string _nullableText;
         private bool _nullableTextIsDefined;
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Tree"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Tree"/>. </summary>
         /// <param name="id"> The unique identifier of the plant. </param>
         /// <param name="height"> The height of the plant in centimeters. </param>
         /// <param name="age"> The age of the tree in years. </param>
@@ -29,7 +29,7 @@ namespace SampleTypeSpec
             NullableLabels = new ChangeTrackingDictionary<string, string>();
         }
 
-        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Tree"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="SampleTypeSpec.Tree"/>. </summary>
         /// <param name="species"> The species of plant. </param>
         /// <param name="id"> The unique identifier of the plant. </param>
         /// <param name="height"> The height of the plant in centimeters. </param>
