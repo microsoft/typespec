@@ -23,7 +23,7 @@ namespace Encode._Array
 
         string IPersistableModel<CommaDelimitedEnumArrayProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(CommaDelimitedEnumArrayProperty commaDelimitedEnumArrayProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(CommaDelimitedEnumArrayProperty commaDelimitedEnumArrayProperty) => throw null;
 
         public static explicit operator CommaDelimitedEnumArrayProperty(ClientResult result) => throw null;
 

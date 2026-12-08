@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The SerializeNamedCat. </summary>
     public partial class SerializeNamedCat : SerializePetsUnion, IJsonModel<SerializeNamedCat>
     {
-        /// <summary> Initializes a new instance of <see cref="SerializeNamedCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.SerializeNamedCat"/> for deserialization. </summary>
         internal SerializeNamedCat()
         {
         }
@@ -25,48 +25,48 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override SerializePetsUnion PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeSerializeNamedCat(document.RootElement, options);
+                        return global::SampleTypeSpec.SerializeNamedCat.DeserializeSerializeNamedCat(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(SerializeNamedCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.SerializeNamedCat)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(SerializeNamedCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.SerializeNamedCat)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<SerializeNamedCat>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<SerializeNamedCat>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        SerializeNamedCat IPersistableModel<SerializeNamedCat>.Create(BinaryData data, ModelReaderWriterOptions options) => (SerializeNamedCat)PersistableModelCreateCore(data, options);
+        SerializeNamedCat IPersistableModel<SerializeNamedCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.SerializeNamedCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<SerializeNamedCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="SerializeNamedCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.SerializeNamedCat"/> from. </param>
         public static explicit operator SerializeNamedCat(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeSerializeNamedCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.SerializeNamedCat.DeserializeSerializeNamedCat(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -74,7 +74,7 @@ namespace SampleTypeSpec
         void IJsonModel<SerializeNamedCat>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -82,36 +82,36 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SerializeNamedCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.SerializeNamedCat)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        SerializeNamedCat IJsonModel<SerializeNamedCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (SerializeNamedCat)JsonModelCreateCore(ref reader, options);
+        SerializeNamedCat IJsonModel<SerializeNamedCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.SerializeNamedCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override SerializePetsUnion JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<SerializeNamedCat>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(SerializeNamedCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.SerializeNamedCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeSerializeNamedCat(document.RootElement, options);
+            return global::SampleTypeSpec.SerializeNamedCat.DeserializeSerializeNamedCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static SerializeNamedCat DeserializeSerializeNamedCat(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -124,7 +124,7 @@ namespace SampleTypeSpec
                     name = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

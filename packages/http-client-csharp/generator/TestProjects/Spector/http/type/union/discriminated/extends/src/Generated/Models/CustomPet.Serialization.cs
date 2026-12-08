@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Union.Discriminated.Extends._CustomDiscriminator
 {
-    [PersistableModelProxy(typeof(UnknownCustomPet))]
+    [PersistableModelProxyAttribute(typeof(UnknownCustomPet))]
     public abstract partial class CustomPet : IJsonModel<CustomPet>
     {
         internal CustomPet() => throw null;
@@ -24,7 +24,7 @@ namespace _Type.Union.Discriminated.Extends._CustomDiscriminator
 
         string IPersistableModel<CustomPet>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(CustomPet customPet) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(CustomPet customPet) => throw null;
 
         public static explicit operator CustomPet(ClientResult result) => throw null;
 

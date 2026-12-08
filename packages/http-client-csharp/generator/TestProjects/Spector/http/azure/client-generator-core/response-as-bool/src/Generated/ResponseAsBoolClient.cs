@@ -17,7 +17,7 @@ namespace Specs.Azure.ClientGenerator.Core.ResponseAsBool
 
         public ResponseAsBoolClient(Uri endpoint, ResponseAsBoolClientOptions options) : this(null, endpoint, options) => throw null;
 
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         public ResponseAsBoolClient(ResponseAsBoolClientSettings settings) : this(AuthenticationPolicy.Create(settings), settings?.Endpoint, settings?.Options) => throw null;
 
         public ClientPipeline Pipeline => throw null;

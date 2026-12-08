@@ -34,7 +34,7 @@ namespace SampleTypeSpec
         /// This tests:
         /// <list type="bullet"><item><description>Simple bullet point. This bullet point is going to be very long to test how text wrapping is handled in bullet points within documentation comments. It should properly indent the wrapped lines.</description></item><item><description>Another bullet point with <b>bold text</b>. This bullet point is also intentionally long to see how the formatting is preserved when the text wraps onto multiple lines in the generated documentation.</description></item><item><description>Third bullet point with <i>italic text</i>. Similar to the previous points, this one is extended to ensure that the wrapping and formatting are correctly applied in the output.</description></item><item><description>Complex bullet point with <b>bold</b> and <i>italic</i> combined. This bullet point combines both bold and italic formatting and is long enough to test the wrapping behavior in such cases.</description></item><item><description><b>Bold bullet point</b>: A bullet point that is entirely bolded. This point is also made lengthy to observe how the bold formatting is maintained across wrapped lines.</description></item><item><description><i>Italic bullet point</i>: A bullet point that is entirely italicized. This final point is extended to verify that italic formatting is correctly applied even when the text spans multiple lines.</description></item></list>
         /// </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Thing"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Thing"/> instance for mocking. </returns>
         public static Thing Thing(string rename = default, BinaryData requiredUnion = default, string requiredNullableString = default, string optionalNullableString = default, ThingOptionalLiteralString? optionalLiteralString = default, ThingRequiredNullableLiteralString1? requiredNullableLiteralString = default, ThingOptionalLiteralInt? optionalLiteralInt = default, ThingOptionalLiteralFloat? optionalLiteralFloat = default, bool? optionalLiteralBool = default, string requiredBadDescription = default, IEnumerable<int> optionalNullableList = default, IEnumerable<int> requiredNullableList = default, string propertyWithSpecialDocs = default)
         {
             optionalNullableList ??= new ChangeTrackingList<int>();
@@ -86,7 +86,7 @@ namespace SampleTypeSpec
         /// <param name="readOnlyOptionalRecordUnknown"> optional readonly record of unknown. </param>
         /// <param name="modelWithRequiredNullable"> this is a model with required nullable properties. </param>
         /// <param name="requiredBytes"> Required bytes. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.RoundTripModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RoundTripModel"/> instance for mocking. </returns>
         public static RoundTripModel RoundTripModel(string requiredString = default, int requiredInt = default, IEnumerable<StringFixedEnum> requiredCollection = default, IDictionary<string, StringExtensibleEnum> requiredDictionary = default, Thing requiredModel = default, IntExtensibleEnum? intExtensibleEnum = default, IEnumerable<IntExtensibleEnum> intExtensibleEnumCollection = default, FloatExtensibleEnum? floatExtensibleEnum = default, FloatExtensibleEnumWithIntValue? floatExtensibleEnumWithIntValue = default, IEnumerable<FloatExtensibleEnum> floatExtensibleEnumCollection = default, FloatFixedEnum? floatFixedEnum = default, FloatFixedEnumWithIntValue? floatFixedEnumWithIntValue = default, IEnumerable<FloatFixedEnum> floatFixedEnumCollection = default, IntFixedEnum? intFixedEnum = default, IEnumerable<IntFixedEnum> intFixedEnumCollection = default, StringFixedEnum? stringFixedEnum = default, BinaryData requiredUnknown = default, BinaryData optionalUnknown = default, IDictionary<string, BinaryData> requiredRecordUnknown = default, IDictionary<string, BinaryData> optionalRecordUnknown = default, IReadOnlyDictionary<string, BinaryData> readOnlyRequiredRecordUnknown = default, IReadOnlyDictionary<string, BinaryData> readOnlyOptionalRecordUnknown = default, ModelWithRequiredNullableProperties modelWithRequiredNullable = default, BinaryData requiredBytes = default)
         {
             requiredCollection ??= new ChangeTrackingList<StringFixedEnum>();
@@ -134,7 +134,7 @@ namespace SampleTypeSpec
         /// <param name="requiredFixedEnum"> required nullable fixed enum type. </param>
         /// <param name="fixedUnion"></param>
         /// <param name="numericEnum"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ModelWithRequiredNullableProperties"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ModelWithRequiredNullableProperties"/> instance for mocking. </returns>
         public static ModelWithRequiredNullableProperties ModelWithRequiredNullableProperties(int? requiredNullablePrimitive = default, StringExtensibleEnum? requiredExtensibleEnum = default, StringFixedEnum? requiredFixedEnum = default, StringFixedUnion? fixedUnion = default, IntFixedEnum? numericEnum = default)
         {
             return new ModelWithRequiredNullableProperties(
@@ -150,7 +150,7 @@ namespace SampleTypeSpec
         /// <param name="p1"> header parameter. </param>
         /// <param name="action"> body parameter. </param>
         /// <param name="p2"> path parameter. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Wrapper"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Wrapper"/> instance for mocking. </returns>
         public static Wrapper Wrapper(string p1 = default, RoundTripModel action = default, string p2 = default)
         {
             return new Wrapper(p1, action, p2, additionalBinaryDataProperties: null);
@@ -158,7 +158,7 @@ namespace SampleTypeSpec
 
         /// <summary> this is not a friendly model but with a friendly name. </summary>
         /// <param name="name"> name of the NotFriend. </param>
-        /// <returns> A new <see cref="Models.Custom.Friend"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Models.Custom.Friend"/> instance for mocking. </returns>
         public static Friend Friend(string name = default)
         {
             return new Friend(name, additionalBinaryDataProperties: null);
@@ -167,14 +167,14 @@ namespace SampleTypeSpec
         /// <summary> this is a model with a client name. </summary>
         /// <param name="name"> name of the NotFriend. </param>
         /// <param name="otherName"> name of the ModelWithClientName. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.RenamedModelCustom"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RenamedModelCustom"/> instance for mocking. </returns>
         public static RenamedModelCustom RenamedModelCustom(string name = default, string otherName = default)
         {
             return new RenamedModelCustom(name, additionalBinaryDataProperties: null, otherName);
         }
 
         /// <summary> The ReturnsAnonymousModelResult. </summary>
-        /// <returns> A new <see cref="SampleTypeSpec.ReturnsAnonymousModelResult"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ReturnsAnonymousModelResult"/> instance for mocking. </returns>
         public static ReturnsAnonymousModelResult ReturnsAnonymousModelResult()
         {
             return new ReturnsAnonymousModelResult(additionalBinaryDataProperties: null);
@@ -186,7 +186,7 @@ namespace SampleTypeSpec
         /// <param name="optionalHeader"> optional header parameter. </param>
         /// <param name="requiredQuery"> required query parameter. </param>
         /// <param name="optionalQuery"> optional query parameter. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.ModelWithEmbeddedNonBodyParameters"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ModelWithEmbeddedNonBodyParameters"/> instance for mocking. </returns>
         public static ModelWithEmbeddedNonBodyParameters ModelWithEmbeddedNonBodyParameters(string name = default, string requiredHeader = default, string optionalHeader = default, string requiredQuery = default, string optionalQuery = default)
         {
             return new ModelWithEmbeddedNonBodyParameters(
@@ -214,7 +214,7 @@ namespace SampleTypeSpec
         /// <param name="dictionaryOfDictionaryFoo"></param>
         /// <param name="dictionaryListFoo"></param>
         /// <param name="listOfDictionaryFoo"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DynamicModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DynamicModel"/> instance for mocking. </returns>
         public static DynamicModel DynamicModel(string name = default, BinaryData optionalUnknown = default, int? optionalInt = default, IEnumerable<int> optionalNullableList = default, IEnumerable<int> requiredNullableList = default, IDictionary<string, int> optionalNullableDictionary = default, IDictionary<string, int> requiredNullableDictionary = default, IDictionary<string, int> primitiveDictionary = default, AnotherDynamicModel foo = default, IEnumerable<AnotherDynamicModel> listFoo = default, IEnumerable<IList<AnotherDynamicModel>> listOfListFoo = default, IDictionary<string, AnotherDynamicModel> dictionaryFoo = default, IDictionary<string, IDictionary<string, AnotherDynamicModel>> dictionaryOfDictionaryFoo = default, IDictionary<string, IList<AnotherDynamicModel>> dictionaryListFoo = default, IEnumerable<IDictionary<string, AnotherDynamicModel>> listOfDictionaryFoo = default)
         {
             optionalNullableList ??= new ChangeTrackingList<int>();
@@ -250,7 +250,7 @@ namespace SampleTypeSpec
 
         /// <summary> Another sample dynamic model. </summary>
         /// <param name="bar"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.AnotherDynamicModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.AnotherDynamicModel"/> instance for mocking. </returns>
         public static AnotherDynamicModel AnotherDynamicModel(string bar = default)
         {
             return new AnotherDynamicModel(bar, default);
@@ -297,7 +297,7 @@ namespace SampleTypeSpec
         /// <param name="dictionaryOfDictionaryFoo"></param>
         /// <param name="dictionaryListFoo"></param>
         /// <param name="listOfDictionaryFoo"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlAdvancedModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlAdvancedModel"/> instance for mocking. </returns>
         public static XmlAdvancedModel XmlAdvancedModel(string name = default, int age = default, bool enabled = default, float score = default, string optionalString = default, int? optionalInt = default, string nullableString = default, string id = default, int version = default, bool isActive = default, string originalName = default, string xmlIdentifier = default, string content = default, IEnumerable<string> unwrappedStrings = default, IEnumerable<int> unwrappedCounts = default, IEnumerable<XmlItem> unwrappedItems = default, IEnumerable<string> wrappedColors = default, IEnumerable<XmlItem> items = default, XmlNestedModel nestedModel = default, XmlNestedModel optionalNestedModel = default, IDictionary<string, string> metadata = default, DateTimeOffset createdOn = default, TimeSpan duration = default, BinaryData data = default, IDictionary<string, BinaryData> optionalRecordUnknown = default, StringFixedEnum fixedEnum = default, StringExtensibleEnum extensibleEnum = default, IntFixedEnum? optionalFixedEnum = default, IntExtensibleEnum? optionalExtensibleEnum = default, string label = default, int daysUsed = default, IEnumerable<string> fooItems = default, XmlNestedModel anotherModel = default, IEnumerable<XmlModelWithNamespace> modelsWithNamespaces = default, IEnumerable<XmlModelWithNamespace> unwrappedModelsWithNamespaces = default, IEnumerable<IList<XmlItem>> listOfListFoo = default, IDictionary<string, XmlItem> dictionaryFoo = default, IDictionary<string, IDictionary<string, XmlItem>> dictionaryOfDictionaryFoo = default, IDictionary<string, IList<XmlItem>> dictionaryListFoo = default, IEnumerable<IDictionary<string, XmlItem>> listOfDictionaryFoo = default)
         {
             unwrappedStrings ??= new ChangeTrackingList<string>();
@@ -363,7 +363,7 @@ namespace SampleTypeSpec
         /// <param name="itemName"> The item name. </param>
         /// <param name="itemValue"> The item value. </param>
         /// <param name="itemId"> Item ID as attribute. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlItem"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlItem"/> instance for mocking. </returns>
         public static XmlItem XmlItem(string itemName = default, int itemValue = default, string itemId = default)
         {
             return new XmlItem(itemName, itemValue, itemId);
@@ -372,7 +372,7 @@ namespace SampleTypeSpec
         /// <summary> A nested model for XML testing. </summary>
         /// <param name="value"> The value of the nested model. </param>
         /// <param name="nestedId"> An attribute on the nested model. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlNestedModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlNestedModel"/> instance for mocking. </returns>
         public static XmlNestedModel XmlNestedModel(string value = default, int nestedId = default)
         {
             return new XmlNestedModel(value, nestedId);
@@ -380,7 +380,7 @@ namespace SampleTypeSpec
 
         /// <summary> The XmlModelWithNamespace. </summary>
         /// <param name="foo"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlModelWithNamespace"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlModelWithNamespace"/> instance for mocking. </returns>
         public static XmlModelWithNamespace XmlModelWithNamespace(string foo = default)
         {
             return new XmlModelWithNamespace(foo);
@@ -406,8 +406,8 @@ namespace SampleTypeSpec
         /// <param name="fixedEnumPart"></param>
         /// <param name="intExtensibleEnumPart"></param>
         /// <param name="intFixedEnumPart"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.Cat"/> instance for mocking. </returns>
-        [Experimental("SCME0004")]
+        /// <returns> A new <see cref="global::SampleTypeSpec.Cat"/> instance for mocking. </returns>
+        [ExperimentalAttribute("SCME0004")]
         public static Cat Cat(string id = default, bool boolPart = default, int int32Part = default, long int64Part = default, float float32Part = default, double float64Part = default, decimal decimalPart = default, sbyte int8Part = default, byte uint8Part = default, IDictionary<string, string> dictionaryPart = default, IDictionary<string, Thing> dictionaryModelPart = default, IEnumerable<string> listPart = default, IEnumerable<Thing> listModelPart = default, IEnumerable<string> multipleListPart = default, FileBinaryContent profileImage = default, StringExtensibleEnum extensibleEnumPart = default, StringFixedEnum fixedEnumPart = default, IntExtensibleEnum intExtensibleEnumPart = default, IntFixedEnum intFixedEnumPart = default)
         {
             dictionaryPart ??= new ChangeTrackingDictionary<string, string>();
@@ -440,7 +440,7 @@ namespace SampleTypeSpec
 
         /// <summary> The StreamingItem. </summary>
         /// <param name="message"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.StreamingItem"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.StreamingItem"/> instance for mocking. </returns>
         public static StreamingItem StreamingItem(string message = default)
         {
             return new StreamingItem(message, additionalBinaryDataProperties: null);
@@ -449,7 +449,7 @@ namespace SampleTypeSpec
         /// <summary> The ResponseStreamCreated. </summary>
         /// <param name="sequenceNumber"></param>
         /// <param name="id"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ResponseStreamCreated"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ResponseStreamCreated"/> instance for mocking. </returns>
         public static ResponseStreamCreated ResponseStreamCreated(int sequenceNumber = default, string id = default)
         {
             return new ResponseStreamCreated(sequenceNumber, additionalBinaryDataProperties: null, id);
@@ -457,7 +457,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ResponseStreamEvent. </summary>
         /// <param name="sequenceNumber"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ResponseStreamEvent"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ResponseStreamEvent"/> instance for mocking. </returns>
         public static ResponseStreamEvent ResponseStreamEvent(int sequenceNumber = default)
         {
             return new ResponseStreamEvent(sequenceNumber, additionalBinaryDataProperties: null);
@@ -466,7 +466,7 @@ namespace SampleTypeSpec
         /// <summary> The ResponseStreamTextDelta. </summary>
         /// <param name="sequenceNumber"></param>
         /// <param name="delta"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ResponseStreamTextDelta"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ResponseStreamTextDelta"/> instance for mocking. </returns>
         public static ResponseStreamTextDelta ResponseStreamTextDelta(int sequenceNumber = default, string delta = default)
         {
             return new ResponseStreamTextDelta(sequenceNumber, additionalBinaryDataProperties: null, delta);
@@ -474,9 +474,9 @@ namespace SampleTypeSpec
 
         /// <summary> The PreviewDetails. </summary>
         /// <param name="choice"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.PreviewDetails"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.PreviewDetails"/> instance for mocking. </returns>
 #pragma warning disable SAMPLE0004 // This generated code depends on experimental functionality.
-        [Experimental("SAMPLE0003")]
+        [ExperimentalAttribute("SAMPLE0003")]
         public static PreviewDetails PreviewDetails(PreviewChoice choice = default)
         {
             return new PreviewDetails(choice, additionalBinaryDataProperties: null);
@@ -486,7 +486,7 @@ namespace SampleTypeSpec
         /// <summary> The LifecycleModel. </summary>
         /// <param name="preview"></param>
         /// <param name="choice"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.LifecycleModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.LifecycleModel"/> instance for mocking. </returns>
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
 #pragma warning disable SAMPLE0005 // This generated code depends on experimental functionality.
         public static LifecycleModel LifecycleModel(PreviewDetails preview = default, PreviewExtensibleChoice choice = default)
@@ -502,7 +502,7 @@ namespace SampleTypeSpec
         /// </summary>
         /// <param name="kind"> The kind of animal. </param>
         /// <param name="name"> Name of the animal. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Animal"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Animal"/> instance for mocking. </returns>
         public static Animal Animal(string kind = default, string name = default)
         {
             return new UnknownAnimal(kind, name, additionalBinaryDataProperties: null);
@@ -511,7 +511,7 @@ namespace SampleTypeSpec
         /// <summary> Pet is a discriminated animal. </summary>
         /// <param name="name"> Name of the animal. </param>
         /// <param name="trained"> Whether the pet is trained. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Pet"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Pet"/> instance for mocking. </returns>
         public static Pet Pet(string name = default, bool trained = default)
         {
             return new Pet("pet", name, additionalBinaryDataProperties: null, trained);
@@ -521,7 +521,7 @@ namespace SampleTypeSpec
         /// <param name="name"> Name of the animal. </param>
         /// <param name="trained"> Whether the pet is trained. </param>
         /// <param name="breed"> The breed of the dog. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Dog"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Dog"/> instance for mocking. </returns>
         public static Dog Dog(string name = default, bool trained = default, string breed = default)
         {
             return new Dog("pet", name, additionalBinaryDataProperties: null, trained, breed);
@@ -533,7 +533,7 @@ namespace SampleTypeSpec
         /// <param name="age"> The age of the tree in years. </param>
         /// <param name="nullableText"></param>
         /// <param name="nullableLabels"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.Tree"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Tree"/> instance for mocking. </returns>
         public static Tree Tree(string id = default, int height = default, int age = default, string nullableText = default, IDictionary<string, string> nullableLabels = default)
         {
             nullableLabels ??= new ChangeTrackingDictionary<string, string>();
@@ -555,7 +555,7 @@ namespace SampleTypeSpec
         /// <param name="species"> The species of plant. </param>
         /// <param name="id"> The unique identifier of the plant. </param>
         /// <param name="height"> The height of the plant in centimeters. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Plant"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.Plant"/> instance for mocking. </returns>
         public static Plant Plant(string species = default, string id = default, int height = default)
         {
             return new UnknownPlant(species, id, height, additionalBinaryDataProperties: null);
@@ -564,7 +564,7 @@ namespace SampleTypeSpec
         /// <summary> The GetWidgetMetricsResult. </summary>
         /// <param name="numSold"></param>
         /// <param name="averagePrice"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.GetWidgetMetricsResult"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.GetWidgetMetricsResult"/> instance for mocking. </returns>
         public static GetWidgetMetricsResult GetWidgetMetricsResult(int numSold = default, float averagePrice = default)
         {
             return new GetWidgetMetricsResult(numSold, averagePrice, additionalBinaryDataProperties: null);
@@ -573,7 +573,7 @@ namespace SampleTypeSpec
         /// <summary> The GetNotebookResult. </summary>
         /// <param name="name"></param>
         /// <param name="content"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.GetNotebookResult"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.GetNotebookResult"/> instance for mocking. </returns>
         public static GetNotebookResult GetNotebookResult(string name = default, string content = default)
         {
             return new GetNotebookResult(name, content, additionalBinaryDataProperties: null);
@@ -582,7 +582,7 @@ namespace SampleTypeSpec
         /// <summary> The UnionCat. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.UnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.UnionCat"/> instance for mocking. </returns>
         public static UnionCat UnionCat(string name = default, bool meow = default)
         {
             return new UnionCat(name, additionalBinaryDataProperties: null, meow);
@@ -591,7 +591,7 @@ namespace SampleTypeSpec
         /// <summary> The UnionDog. </summary>
         /// <param name="name"></param>
         /// <param name="bark"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.UnionDog"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.UnionDog"/> instance for mocking. </returns>
         public static UnionDog UnionDog(string name = default, bool bark = default)
         {
             return new UnionDog(name, additionalBinaryDataProperties: null, bark);
@@ -600,7 +600,7 @@ namespace SampleTypeSpec
         /// <summary> The XmlUnionCat. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlUnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlUnionCat"/> instance for mocking. </returns>
         public static XmlUnionCat XmlUnionCat(string name = default, bool meow = default)
         {
             return new XmlUnionCat(name, additionalBinaryDataProperties: null, meow);
@@ -608,7 +608,7 @@ namespace SampleTypeSpec
 
         /// <summary> The XmlUnionPet. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlUnionPet"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlUnionPet"/> instance for mocking. </returns>
         public static XmlUnionPet XmlUnionPet(string name = default)
         {
             return new XmlUnionPet(name, additionalBinaryDataProperties: null);
@@ -620,7 +620,7 @@ namespace SampleTypeSpec
         /// <param name="pets"></param>
         /// <param name="lookup"></param>
         /// <param name="alternatePet"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.UnionPetContainer"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.UnionPetContainer"/> instance for mocking. </returns>
         public static UnionPetContainer UnionPetContainer(UnionPet pet = default, UnionPet nullablePet = default, IEnumerable<UnionPet> pets = default, IDictionary<string, UnionPet> lookup = default, UnionPet alternatePet = default)
         {
             pets ??= new ChangeTrackingList<UnionPet>();
@@ -642,7 +642,7 @@ namespace SampleTypeSpec
         /// <param name="lookup"></param>
         /// <param name="rawPets"></param>
         /// <param name="rawLookup"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RawUnionPetContainer"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> instance for mocking. </returns>
         public static RawUnionPetContainer RawUnionPetContainer(BinaryData pet = default, BinaryData nullablePet = default, IEnumerable<BinaryData> pets = default, IDictionary<string, BinaryData> lookup = default, BinaryData rawPets = default, BinaryData rawLookup = default)
         {
             pets ??= new ChangeTrackingList<BinaryData>();
@@ -660,7 +660,7 @@ namespace SampleTypeSpec
 
         /// <summary> The NestedMammal. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.NestedMammal"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.NestedMammal"/> instance for mocking. </returns>
         public static NestedMammal NestedMammal(string name = default)
         {
             return new NestedMammal(name, additionalBinaryDataProperties: null);
@@ -669,8 +669,8 @@ namespace SampleTypeSpec
         /// <summary> The ExperimentalUnionCat. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ExperimentalUnionCat"/> instance for mocking. </returns>
-        [Experimental("UNION001")]
+        /// <returns> A new <see cref="global::SampleTypeSpec.ExperimentalUnionCat"/> instance for mocking. </returns>
+        [ExperimentalAttribute("UNION001")]
         public static ExperimentalUnionCat ExperimentalUnionCat(string name = default, bool meow = default)
         {
             return new ExperimentalUnionCat(name, additionalBinaryDataProperties: null, meow);
@@ -678,7 +678,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ExternalUnionCat. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ExternalUnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ExternalUnionCat"/> instance for mocking. </returns>
         public static ExternalUnionCat ExternalUnionCat(string name = default)
         {
             return new ExternalUnionCat(name, additionalBinaryDataProperties: null);
@@ -688,7 +688,7 @@ namespace SampleTypeSpec
         /// <param name="name"></param>
         /// <param name="deserializeDirectPetsUnion"></param>
         /// <param name="serializeDirectPetsUnion"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DirectUnionPet"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DirectUnionPet"/> instance for mocking. </returns>
         public static DirectUnionPet DirectUnionPet(string name = default, string deserializeDirectPetsUnion = default, string serializeDirectPetsUnion = default)
         {
             return new DirectUnionPet(name, deserializeDirectPetsUnion, serializeDirectPetsUnion, additionalBinaryDataProperties: null);
@@ -699,7 +699,7 @@ namespace SampleTypeSpec
         /// <param name="deserializeDirectPetsUnion"></param>
         /// <param name="serializeDirectPetsUnion"></param>
         /// <param name="meow"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DirectUnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DirectUnionCat"/> instance for mocking. </returns>
         public static DirectUnionCat DirectUnionCat(string name = default, string deserializeDirectPetsUnion = default, string serializeDirectPetsUnion = default, bool meow = default)
         {
             return new DirectUnionCat(name, deserializeDirectPetsUnion, serializeDirectPetsUnion, additionalBinaryDataProperties: null, meow);
@@ -707,7 +707,7 @@ namespace SampleTypeSpec
 
         /// <summary> The DirectUnionPetContainer. </summary>
         /// <param name="pet"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DirectUnionPetContainer"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DirectUnionPetContainer"/> instance for mocking. </returns>
         public static DirectUnionPetContainer DirectUnionPetContainer(DirectUnionPet pet = default)
         {
             return new DirectUnionPetContainer(pet, additionalBinaryDataProperties: null);
@@ -718,7 +718,7 @@ namespace SampleTypeSpec
         /// <param name="lookup"></param>
         /// <param name="nested"></param>
         /// <param name="nestedLookup"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DynamicUnionPetContainer"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/> instance for mocking. </returns>
         public static DynamicUnionPetContainer DynamicUnionPetContainer(IEnumerable<UnionPet> pets = default, IDictionary<string, UnionPet> lookup = default, IEnumerable<IList<UnionPet>> nested = default, IEnumerable<IDictionary<string, UnionPet>> nestedLookup = default)
         {
             pets ??= new ChangeTrackingList<UnionPet>();
@@ -733,7 +733,7 @@ namespace SampleTypeSpec
         /// <param name="name"></param>
         /// <param name="deserializeDescendantPetsUnion"></param>
         /// <param name="serializeDescendantPetsUnion"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DescendantUnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DescendantUnionCat"/> instance for mocking. </returns>
         public static DescendantUnionCat DescendantUnionCat(string name = default, string deserializeDescendantPetsUnion = default, string serializeDescendantPetsUnion = default)
         {
             return new DescendantUnionCat(name, additionalBinaryDataProperties: null, deserializeDescendantPetsUnion, serializeDescendantPetsUnion);
@@ -741,7 +741,7 @@ namespace SampleTypeSpec
 
         /// <summary> The IntermediateUnionCat. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.IntermediateUnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.IntermediateUnionCat"/> instance for mocking. </returns>
         public static IntermediateUnionCat IntermediateUnionCat(string name = default)
         {
             return new IntermediateUnionCat(name, additionalBinaryDataProperties: null);
@@ -749,7 +749,7 @@ namespace SampleTypeSpec
 
         /// <summary> The SerializeNamedCat. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.SerializeNamedCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.SerializeNamedCat"/> instance for mocking. </returns>
         public static SerializeNamedCat SerializeNamedCat(string name = default)
         {
             return new SerializeNamedCat(name, additionalBinaryDataProperties: null);
@@ -757,7 +757,7 @@ namespace SampleTypeSpec
 
         /// <summary> The DeserializeNamedCat. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.DeserializeNamedCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.DeserializeNamedCat"/> instance for mocking. </returns>
         public static DeserializeNamedCat DeserializeNamedCat(string name = default)
         {
             return new DeserializeNamedCat(name, additionalBinaryDataProperties: null);
@@ -765,7 +765,7 @@ namespace SampleTypeSpec
 
         /// <summary> The CustomUnionCat. </summary>
         /// <param name="meow"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.CustomUnionCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.CustomUnionCat"/> instance for mocking. </returns>
         public static CustomUnionCat CustomUnionCat(bool meow = default)
         {
             return new CustomUnionCat(meow, additionalBinaryDataProperties: null);
@@ -774,7 +774,7 @@ namespace SampleTypeSpec
         /// <summary> The CustomUnionPet. </summary>
         /// <param name="name"></param>
         /// <param name="children"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.CustomUnionPet"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.CustomUnionPet"/> instance for mocking. </returns>
         public static CustomUnionPet CustomUnionPet(string name = default, IEnumerable<BinaryData> children = default)
         {
             children ??= new ChangeTrackingList<BinaryData>();
@@ -784,14 +784,14 @@ namespace SampleTypeSpec
 
         /// <summary> The CustomIntermediateCat. </summary>
         /// <param name="meow"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.CustomIntermediateCat"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.CustomIntermediateCat"/> instance for mocking. </returns>
         public static CustomIntermediateCat CustomIntermediateCat(bool meow = default)
         {
             return new CustomIntermediateCat(additionalBinaryDataProperties: null, meow);
         }
 
         /// <summary> The CustomIntermediateMammal. </summary>
-        /// <returns> A new <see cref="SampleTypeSpec.CustomIntermediateMammal"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.CustomIntermediateMammal"/> instance for mocking. </returns>
         public static CustomIntermediateMammal CustomIntermediateMammal()
         {
             return new CustomIntermediateMammal(additionalBinaryDataProperties: null);
@@ -799,7 +799,7 @@ namespace SampleTypeSpec
 
         /// <summary> The RebasedUnionA. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RebasedUnionA"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RebasedUnionA"/> instance for mocking. </returns>
         public static RebasedUnionA RebasedUnionA(string name = default)
         {
             return new RebasedUnionA(name, additionalBinaryDataProperties: null);
@@ -807,7 +807,7 @@ namespace SampleTypeSpec
 
         /// <summary> The RebasedUnionB. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RebasedUnionB"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RebasedUnionB"/> instance for mocking. </returns>
         public static RebasedUnionB RebasedUnionB(string name = default)
         {
             return new RebasedUnionB(name, additionalBinaryDataProperties: null);
@@ -815,7 +815,7 @@ namespace SampleTypeSpec
 
         /// <summary> The RebasedUnionALeaf. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RebasedUnionALeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RebasedUnionALeaf"/> instance for mocking. </returns>
         public static RebasedUnionALeaf RebasedUnionALeaf(string name = default)
         {
             return new RebasedUnionALeaf(name, additionalBinaryDataProperties: null);
@@ -823,7 +823,7 @@ namespace SampleTypeSpec
 
         /// <summary> The RebasedUnionBLeaf. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RebasedUnionBLeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RebasedUnionBLeaf"/> instance for mocking. </returns>
         public static RebasedUnionBLeaf RebasedUnionBLeaf(string name = default)
         {
             return new RebasedUnionBLeaf(name, additionalBinaryDataProperties: null);
@@ -831,7 +831,7 @@ namespace SampleTypeSpec
 
         /// <summary> The PetsUnion. </summary>
         /// <param name="name"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.PetsUnion"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.PetsUnion"/> instance for mocking. </returns>
         public static PetsUnion PetsUnion(string name = default)
         {
             return new PetsUnion(name, additionalBinaryDataProperties: null);
@@ -840,7 +840,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorOverride. </summary>
         /// <param name="items"></param>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorOverride"/> instance for mocking. </returns>
         public static ConstructorOverride ConstructorOverride(IEnumerable<string> items = default, string value = default)
         {
             items ??= new ChangeTrackingList<string>();
@@ -851,7 +851,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorBase. </summary>
         /// <param name="value"></param>
         /// <param name="items"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorBase"/> instance for mocking. </returns>
         public static ConstructorBase ConstructorBase(string value = default, IEnumerable<string> items = default)
         {
             items ??= new ChangeTrackingList<string>();
@@ -861,7 +861,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorReadOnlyOverride. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorReadOnlyOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorReadOnlyOverride"/> instance for mocking. </returns>
         public static ConstructorReadOnlyOverride ConstructorReadOnlyOverride(string value = default)
         {
             return new ConstructorReadOnlyOverride(additionalBinaryDataProperties: null, value);
@@ -869,7 +869,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorReadOnlyBase. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorReadOnlyBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorReadOnlyBase"/> instance for mocking. </returns>
         public static ConstructorReadOnlyBase ConstructorReadOnlyBase(string value = default)
         {
             return new ConstructorReadOnlyBase(value, additionalBinaryDataProperties: null);
@@ -877,7 +877,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorReadOnlyLeaf. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorReadOnlyLeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorReadOnlyLeaf"/> instance for mocking. </returns>
         public static ConstructorReadOnlyLeaf ConstructorReadOnlyLeaf(string value = default)
         {
             return new ConstructorReadOnlyLeaf(additionalBinaryDataProperties: null, value);
@@ -887,7 +887,7 @@ namespace SampleTypeSpec
         /// <param name="title"></param>
         /// <param name="note"></param>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlConstructorOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlConstructorOverride"/> instance for mocking. </returns>
         public static XmlConstructorOverride XmlConstructorOverride(string title = default, string note = default, string value = default)
         {
             return new XmlConstructorOverride(title, note, value);
@@ -897,7 +897,7 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <param name="title"></param>
         /// <param name="note"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlConstructorMiddle"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlConstructorMiddle"/> instance for mocking. </returns>
         public static XmlConstructorMiddle XmlConstructorMiddle(string value = default, string title = default, string note = default)
         {
             return new XmlConstructorMiddle(value, title, note);
@@ -906,7 +906,7 @@ namespace SampleTypeSpec
         /// <summary> The XmlConstructorBase. </summary>
         /// <param name="value"></param>
         /// <param name="title"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.XmlConstructorBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.XmlConstructorBase"/> instance for mocking. </returns>
         public static XmlConstructorBase XmlConstructorBase(string value = default, string title = default)
         {
             return new XmlConstructorBase(value, title);
@@ -915,7 +915,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorInheritedLeaf. </summary>
         /// <param name="items"></param>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorInheritedLeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorInheritedLeaf"/> instance for mocking. </returns>
         public static ConstructorInheritedLeaf ConstructorInheritedLeaf(IEnumerable<string> items = default, string value = default)
         {
             items ??= new ChangeTrackingList<string>();
@@ -926,7 +926,7 @@ namespace SampleTypeSpec
         /// <summary> The RenamedConstructorOverride. </summary>
         /// <param name="title"></param>
         /// <param name="renamedValue"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RenamedConstructorOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RenamedConstructorOverride"/> instance for mocking. </returns>
         public static RenamedConstructorOverride RenamedConstructorOverride(string title = default, string renamedValue = default)
         {
             return new RenamedConstructorOverride(title, additionalBinaryDataProperties: null, renamedValue);
@@ -935,7 +935,7 @@ namespace SampleTypeSpec
         /// <summary> The RenamedConstructorBase. </summary>
         /// <param name="value"></param>
         /// <param name="title"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RenamedConstructorBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RenamedConstructorBase"/> instance for mocking. </returns>
         public static RenamedConstructorBase RenamedConstructorBase(string value = default, string title = default)
         {
             return new RenamedConstructorBase(value, title, additionalBinaryDataProperties: null);
@@ -944,7 +944,7 @@ namespace SampleTypeSpec
         /// <summary> The RenamedConstructorLeaf. </summary>
         /// <param name="title"></param>
         /// <param name="renamedValue"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RenamedConstructorLeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RenamedConstructorLeaf"/> instance for mocking. </returns>
         public static RenamedConstructorLeaf RenamedConstructorLeaf(string title = default, string renamedValue = default)
         {
             return new RenamedConstructorLeaf(title, additionalBinaryDataProperties: null, renamedValue);
@@ -952,7 +952,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorWritableLeaf. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorWritableLeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorWritableLeaf"/> instance for mocking. </returns>
         public static ConstructorWritableLeaf ConstructorWritableLeaf(string value = default)
         {
             return new ConstructorWritableLeaf(additionalBinaryDataProperties: null, value);
@@ -960,7 +960,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorReadOnlyMiddle. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorReadOnlyMiddle"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorReadOnlyMiddle"/> instance for mocking. </returns>
         public static ConstructorReadOnlyMiddle ConstructorReadOnlyMiddle(string value = default)
         {
             return new ConstructorReadOnlyMiddle(additionalBinaryDataProperties: null, value);
@@ -968,7 +968,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorWritableBase. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorWritableBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorWritableBase"/> instance for mocking. </returns>
         public static ConstructorWritableBase ConstructorWritableBase(string value = default)
         {
             return new ConstructorWritableBase(value, additionalBinaryDataProperties: null);
@@ -977,7 +977,7 @@ namespace SampleTypeSpec
         /// <summary> The RenamedConstructorReturnedName. </summary>
         /// <param name="title"></param>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RenamedConstructorReturnedName"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RenamedConstructorReturnedName"/> instance for mocking. </returns>
         public static RenamedConstructorReturnedName RenamedConstructorReturnedName(string title = default, string value = default)
         {
             return new RenamedConstructorReturnedName(title, additionalBinaryDataProperties: null, value);
@@ -986,7 +986,7 @@ namespace SampleTypeSpec
         /// <summary> The RequiredRenamedConstructorOverride. </summary>
         /// <param name="title"></param>
         /// <param name="requiredValue"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.RequiredRenamedConstructorOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RequiredRenamedConstructorOverride"/> instance for mocking. </returns>
         public static RequiredRenamedConstructorOverride RequiredRenamedConstructorOverride(string title = default, string requiredValue = default)
         {
             return new RequiredRenamedConstructorOverride(title, additionalBinaryDataProperties: null, requiredValue);
@@ -995,7 +995,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorReadOnlyCollectionOverride. </summary>
         /// <param name="renamedItems"></param>
         /// <param name="renamedValues"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorReadOnlyCollectionOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorReadOnlyCollectionOverride"/> instance for mocking. </returns>
         public static ConstructorReadOnlyCollectionOverride ConstructorReadOnlyCollectionOverride(IEnumerable<string> renamedItems = default, IDictionary<string, string> renamedValues = default)
         {
             renamedItems ??= new ChangeTrackingList<string>();
@@ -1007,7 +1007,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorReadOnlyCollectionBase. </summary>
         /// <param name="items"></param>
         /// <param name="values"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorReadOnlyCollectionBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorReadOnlyCollectionBase"/> instance for mocking. </returns>
         public static ConstructorReadOnlyCollectionBase ConstructorReadOnlyCollectionBase(IEnumerable<string> items = default, IReadOnlyDictionary<string, string> values = default)
         {
             items ??= new ChangeTrackingList<string>();
@@ -1019,7 +1019,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorRequiredCollectionOverride. </summary>
         /// <param name="requiredItems"></param>
         /// <param name="requiredValues"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorRequiredCollectionOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorRequiredCollectionOverride"/> instance for mocking. </returns>
         public static ConstructorRequiredCollectionOverride ConstructorRequiredCollectionOverride(IEnumerable<string> requiredItems = default, IDictionary<string, string> requiredValues = default)
         {
             requiredItems ??= new ChangeTrackingList<string>();
@@ -1029,7 +1029,7 @@ namespace SampleTypeSpec
         }
 
         /// <summary> The RenamedLiteralConstructorOverride. </summary>
-        /// <returns> A new <see cref="SampleTypeSpec.RenamedLiteralConstructorOverride"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.RenamedLiteralConstructorOverride"/> instance for mocking. </returns>
         public static RenamedLiteralConstructorOverride RenamedLiteralConstructorOverride()
         {
             return new RenamedLiteralConstructorOverride(additionalBinaryDataProperties: null, "fixed");
@@ -1037,7 +1037,7 @@ namespace SampleTypeSpec
 
         /// <summary> The LiteralConstructorBase. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.LiteralConstructorBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.LiteralConstructorBase"/> instance for mocking. </returns>
         public static LiteralConstructorBase LiteralConstructorBase(string value = default)
         {
             return new LiteralConstructorBase(value, additionalBinaryDataProperties: null);
@@ -1046,7 +1046,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorClientNameCollisionLeaf. </summary>
         /// <param name="value"></param>
         /// <param name="valueProperty"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorClientNameCollisionLeaf"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorClientNameCollisionLeaf"/> instance for mocking. </returns>
         public static ConstructorClientNameCollisionLeaf ConstructorClientNameCollisionLeaf(string value = default, string valueProperty = default)
         {
             return new ConstructorClientNameCollisionLeaf(value, additionalBinaryDataProperties: null, valueProperty);
@@ -1055,7 +1055,7 @@ namespace SampleTypeSpec
         /// <summary> The ConstructorClientNameCollision. </summary>
         /// <param name="value"></param>
         /// <param name="valueProperty"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorClientNameCollision"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorClientNameCollision"/> instance for mocking. </returns>
         public static ConstructorClientNameCollision ConstructorClientNameCollision(string value = default, string valueProperty = default)
         {
             return new ConstructorClientNameCollision(value, additionalBinaryDataProperties: null, valueProperty);
@@ -1063,7 +1063,7 @@ namespace SampleTypeSpec
 
         /// <summary> The ConstructorClientNameCollisionBase. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.ConstructorClientNameCollisionBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.ConstructorClientNameCollisionBase"/> instance for mocking. </returns>
         public static ConstructorClientNameCollisionBase ConstructorClientNameCollisionBase(string value = default)
         {
             return new ConstructorClientNameCollisionBase(value, additionalBinaryDataProperties: null);
@@ -1077,7 +1077,7 @@ namespace SampleTypeSpec
         /// <param name="nestedChildDictionary"></param>
         /// <param name="dictionaryChildren"></param>
         /// <param name="listOfDictionaries"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.NullableDynamicModel"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.NullableDynamicModel"/> instance for mocking. </returns>
         public static NullableDynamicModel NullableDynamicModel(AnotherDynamicModel modelValue = default, IEnumerable<AnotherDynamicModel> children = default, IDictionary<string, AnotherDynamicModel> childDictionary = default, IEnumerable<IList<AnotherDynamicModel>> nestedChildren = default, IDictionary<string, IDictionary<string, AnotherDynamicModel>> nestedChildDictionary = default, IDictionary<string, IList<AnotherDynamicModel>> dictionaryChildren = default, IEnumerable<IDictionary<string, AnotherDynamicModel>> listOfDictionaries = default)
         {
             children ??= new ChangeTrackingList<AnotherDynamicModel>();
@@ -1100,7 +1100,7 @@ namespace SampleTypeSpec
 
         /// <summary> The OptionalNullableDynamicProperties. </summary>
         /// <param name="inheritedNullable"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableDynamicProperties"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.OptionalNullableDynamicProperties"/> instance for mocking. </returns>
         public static OptionalNullableDynamicProperties OptionalNullableDynamicProperties(string inheritedNullable = default)
         {
             return new OptionalNullableDynamicProperties(inheritedNullable, default);
@@ -1108,7 +1108,7 @@ namespace SampleTypeSpec
 
         /// <summary> The OptionalNullableBase. </summary>
         /// <param name="inheritedNullable"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableBase"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.OptionalNullableBase"/> instance for mocking. </returns>
         public static OptionalNullableBase OptionalNullableBase(string inheritedNullable = default)
         {
             return new OptionalNullableBase(inheritedNullable, additionalBinaryDataProperties: null);
@@ -1116,7 +1116,7 @@ namespace SampleTypeSpec
 
         /// <summary> The OptionalNullableChild. </summary>
         /// <param name="value"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableChild"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.OptionalNullableChild"/> instance for mocking. </returns>
         public static OptionalNullableChild OptionalNullableChild(string value = default)
         {
             return new OptionalNullableChild(value, additionalBinaryDataProperties: null);
@@ -1137,7 +1137,7 @@ namespace SampleTypeSpec
         /// <param name="requiredNullable"></param>
         /// <param name="optionalNonNullable"></param>
         /// <param name="optionalNonNullableInt"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableProperties"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.OptionalNullableProperties"/> instance for mocking. </returns>
         public static OptionalNullableProperties OptionalNullableProperties(string inheritedNullable = default, OptionalNullableChild nullableModel = default, string nullableString = default, int? nullableInt = default, bool? nullableBoolean = default, StringFixedEnum? nullableEnum = default, DateTimeOffset? nullableOn = default, BinaryData nullableBytes = default, IEnumerable<string> nullableList = default, IDictionary<string, int?> nullableDictionary = default, string readOnlyNullable = default, string requiredNullable = default, string optionalNonNullable = default, int? optionalNonNullableInt = default)
         {
             nullableList ??= new ChangeTrackingList<string>();
@@ -1163,7 +1163,7 @@ namespace SampleTypeSpec
 
         /// <summary> The OptionalNullableContainer. </summary>
         /// <param name="child"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableContainer"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.OptionalNullableContainer"/> instance for mocking. </returns>
         public static OptionalNullableContainer OptionalNullableContainer(OptionalNullableProperties child = default)
         {
             return new OptionalNullableContainer(child, additionalBinaryDataProperties: null);
@@ -1173,7 +1173,7 @@ namespace SampleTypeSpec
         /// <param name="additionalStringProperties"></param>
         /// <param name="additionalStringPropertiesIsDefined"></param>
         /// <param name="additionalProperties"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableFieldNames"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.OptionalNullableFieldNames"/> instance for mocking. </returns>
         public static OptionalNullableFieldNames OptionalNullableFieldNames(string additionalStringProperties = default, string additionalStringPropertiesIsDefined = default, IDictionary<string, string> additionalProperties = default)
         {
             additionalProperties ??= new ChangeTrackingDictionary<string, string>();
@@ -1185,7 +1185,7 @@ namespace SampleTypeSpec
         /// <param name="additionalProperties"></param>
         /// <param name="additionalInt32Properties"></param>
         /// <param name="additionalBooleanProperties"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.UnionAdditionalProperties"/> instance for mocking. </returns>
+        /// <returns> A new <see cref="global::SampleTypeSpec.UnionAdditionalProperties"/> instance for mocking. </returns>
         public static UnionAdditionalProperties UnionAdditionalProperties(IDictionary<string, string> additionalProperties = default, IDictionary<string, int> additionalInt32Properties = default, IDictionary<string, bool> additionalBooleanProperties = default)
         {
             additionalProperties ??= new ChangeTrackingDictionary<string, string>();

@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<IsModelArrayAdditionalProperties>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(IsModelArrayAdditionalProperties isModelArrayAdditionalProperties) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(IsModelArrayAdditionalProperties isModelArrayAdditionalProperties) => throw null;
 
         public static explicit operator IsModelArrayAdditionalProperties(ClientResult result) => throw null;
 

@@ -24,7 +24,7 @@ namespace SampleTypeSpec
             content.JsonWriter.WriteStartArray();
             foreach (var item in enumerable)
             {
-                content.JsonWriter.WriteObjectValue(item, ModelSerializationExtensions.WireOptions);
+                content.JsonWriter.WriteObjectValue<T>(item, ModelSerializationExtensions.WireOptions);
             }
             content.JsonWriter.WriteEndArray();
 
@@ -38,7 +38,7 @@ namespace SampleTypeSpec
             content.JsonWriter.WriteStartArray();
             foreach (var item in enumerable)
             {
-                if (item == null)
+                if ((item == null))
                 {
                     content.JsonWriter.WriteNullValue();
                 }
@@ -66,9 +66,9 @@ namespace SampleTypeSpec
             Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             content.JsonWriter.WriteStartArray();
             int i = 0;
-            for (; i < span.Length; i++)
+            for (; (i < span.Length); i++)
             {
-                content.JsonWriter.WriteObjectValue(span[i], ModelSerializationExtensions.WireOptions);
+                content.JsonWriter.WriteObjectValue<T>(span[i], ModelSerializationExtensions.WireOptions);
             }
             content.JsonWriter.WriteEndArray();
 
@@ -84,7 +84,7 @@ namespace SampleTypeSpec
             foreach (var item in dictionary)
             {
                 content.JsonWriter.WritePropertyName(item.Key);
-                content.JsonWriter.WriteObjectValue(item.Value, ModelSerializationExtensions.WireOptions);
+                content.JsonWriter.WriteObjectValue<TValue>(item.Value, ModelSerializationExtensions.WireOptions);
             }
             content.JsonWriter.WriteEndObject();
 
@@ -99,7 +99,7 @@ namespace SampleTypeSpec
             foreach (var item in dictionary)
             {
                 content.JsonWriter.WritePropertyName(item.Key);
-                if (item.Value == null)
+                if ((item.Value == null))
                 {
                     content.JsonWriter.WriteNullValue();
                 }
@@ -156,18 +156,18 @@ namespace SampleTypeSpec
                     writer.WriteStartElement(rootNameHint);
                     foreach (var item in enumerable)
                     {
-                        writer.WriteObjectValue(item, ModelSerializationExtensions.WireOptions, childNameHint);
+                        writer.WriteObjectValue<T>(item, ModelSerializationExtensions.WireOptions, childNameHint);
                     }
                     writer.WriteEndElement();
                 }
 
-                if (stream.Position > int.MaxValue)
+                if ((stream.Position > int.MaxValue))
                 {
                     return BinaryContent.Create(BinaryData.FromStream(stream));
                 }
                 else
                 {
-                    return BinaryContent.Create(new BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position)));
+                    return BinaryContent.Create(new BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position))));
                 }
             }
         }

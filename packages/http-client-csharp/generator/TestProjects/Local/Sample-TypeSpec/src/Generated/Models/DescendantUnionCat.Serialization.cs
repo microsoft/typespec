@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The DescendantUnionCat. </summary>
     public partial class DescendantUnionCat : DescendantUnionPet, IJsonModel<DescendantUnionCat>
     {
-        /// <summary> Initializes a new instance of <see cref="DescendantUnionCat"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DescendantUnionCat"/> for deserialization. </summary>
         internal DescendantUnionCat()
         {
         }
@@ -25,48 +25,48 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override DescendantUnionPet PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeDescendantUnionCat(document.RootElement, options);
+                        return global::SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(DescendantUnionCat)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(DescendantUnionCat)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<DescendantUnionCat>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<DescendantUnionCat>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DescendantUnionCat IPersistableModel<DescendantUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => (DescendantUnionCat)PersistableModelCreateCore(data, options);
+        DescendantUnionCat IPersistableModel<DescendantUnionCat>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.DescendantUnionCat)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DescendantUnionCat>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="DescendantUnionCat"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.DescendantUnionCat"/> from. </param>
         public static explicit operator DescendantUnionCat(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeDescendantUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -74,7 +74,7 @@ namespace SampleTypeSpec
         void IJsonModel<DescendantUnionCat>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -82,10 +82,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(DescendantUnionCat)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             if (Optional.IsDefined(DeserializeDescendantPetsUnion))
@@ -102,26 +102,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DescendantUnionCat IJsonModel<DescendantUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (DescendantUnionCat)JsonModelCreateCore(ref reader, options);
+        DescendantUnionCat IJsonModel<DescendantUnionCat>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.DescendantUnionCat)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override DescendantUnionPet JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionCat>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(DescendantUnionCat)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DescendantUnionCat)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeDescendantUnionCat(document.RootElement, options);
+            return global::SampleTypeSpec.DescendantUnionCat.DeserializeDescendantUnionCat(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static DescendantUnionCat DeserializeDescendantUnionCat(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -146,7 +146,7 @@ namespace SampleTypeSpec
                     serializeDescendantPetsUnion = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

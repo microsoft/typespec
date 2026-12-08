@@ -21,7 +21,7 @@ namespace Parameters.BodyRoot
 
         string IPersistableModel<BodyRootModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(BodyRootModel bodyRootModel) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(BodyRootModel bodyRootModel) => throw null;
 
         void IJsonModel<BodyRootModel>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

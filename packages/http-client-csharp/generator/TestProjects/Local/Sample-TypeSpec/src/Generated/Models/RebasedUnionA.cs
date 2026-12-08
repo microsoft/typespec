@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The RebasedUnionA. </summary>
     public partial class RebasedUnionA : RebasedUnionPet
     {
-        /// <summary> Initializes a new instance of <see cref="RebasedUnionA"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RebasedUnionA"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public RebasedUnionA(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="RebasedUnionA"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RebasedUnionA"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal RebasedUnionA(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties) : base(name, additionalBinaryDataProperties)

@@ -20,13 +20,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override ConstructorReadOnlyCollectionBase PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeConstructorReadOnlyCollectionOverride(document.RootElement, options);
+                        return ConstructorReadOnlyCollectionOverride.DeserializeConstructorReadOnlyCollectionOverride(document.RootElement, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(ConstructorReadOnlyCollectionOverride)} does not support reading '{options.Format}' format.");
@@ -36,7 +36,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -47,23 +47,23 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<ConstructorReadOnlyCollectionOverride>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<ConstructorReadOnlyCollectionOverride>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorReadOnlyCollectionOverride IPersistableModel<ConstructorReadOnlyCollectionOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => (ConstructorReadOnlyCollectionOverride)PersistableModelCreateCore(data, options);
+        ConstructorReadOnlyCollectionOverride IPersistableModel<ConstructorReadOnlyCollectionOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => ((ConstructorReadOnlyCollectionOverride)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<ConstructorReadOnlyCollectionOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="constructorReadOnlyCollectionOverride"> The <see cref="ConstructorReadOnlyCollectionOverride"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(ConstructorReadOnlyCollectionOverride constructorReadOnlyCollectionOverride)
+        /// <param name="constructorReadOnlyCollectionOverride"> The <see cref="ConstructorReadOnlyCollectionOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(ConstructorReadOnlyCollectionOverride constructorReadOnlyCollectionOverride)
         {
-            if (constructorReadOnlyCollectionOverride == null)
+            if ((constructorReadOnlyCollectionOverride == null))
             {
                 return null;
             }
-            return BinaryContent.Create(constructorReadOnlyCollectionOverride, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(constructorReadOnlyCollectionOverride, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -71,7 +71,7 @@ namespace SampleTypeSpec
         void IJsonModel<ConstructorReadOnlyCollectionOverride>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -79,8 +79,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(ConstructorReadOnlyCollectionOverride)} does not support writing '{format}' format.");
             }
@@ -89,7 +89,7 @@ namespace SampleTypeSpec
             writer.WriteStartArray();
             foreach (string item in RenamedItems)
             {
-                if (item == null)
+                if ((item == null))
                 {
                     writer.WriteNullValue();
                     continue;
@@ -102,7 +102,7 @@ namespace SampleTypeSpec
             foreach (var item in RenamedValues)
             {
                 writer.WritePropertyName(item.Key);
-                if (item.Value == null)
+                if ((item.Value == null))
                 {
                     writer.WriteNullValue();
                     continue;
@@ -114,26 +114,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorReadOnlyCollectionOverride IJsonModel<ConstructorReadOnlyCollectionOverride>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (ConstructorReadOnlyCollectionOverride)JsonModelCreateCore(ref reader, options);
+        ConstructorReadOnlyCollectionOverride IJsonModel<ConstructorReadOnlyCollectionOverride>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((ConstructorReadOnlyCollectionOverride)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override ConstructorReadOnlyCollectionBase JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorReadOnlyCollectionOverride>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(ConstructorReadOnlyCollectionOverride)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeConstructorReadOnlyCollectionOverride(document.RootElement, options);
+            return ConstructorReadOnlyCollectionOverride.DeserializeConstructorReadOnlyCollectionOverride(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static ConstructorReadOnlyCollectionOverride DeserializeConstructorReadOnlyCollectionOverride(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -147,7 +147,7 @@ namespace SampleTypeSpec
                     List<string> array = new List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -164,7 +164,7 @@ namespace SampleTypeSpec
                     Dictionary<string, string> dictionary = new Dictionary<string, string>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -176,12 +176,12 @@ namespace SampleTypeSpec
                     renamedValues = dictionary;
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
             }
-            return new ConstructorReadOnlyCollectionOverride(additionalBinaryDataProperties, renamedItems ?? new ChangeTrackingList<string>(), renamedValues ?? new ChangeTrackingDictionary<string, string>());
+            return new ConstructorReadOnlyCollectionOverride(additionalBinaryDataProperties, (renamedItems ?? new ChangeTrackingList<string>()), (renamedValues ?? new ChangeTrackingDictionary<string, string>()));
         }
     }
 }

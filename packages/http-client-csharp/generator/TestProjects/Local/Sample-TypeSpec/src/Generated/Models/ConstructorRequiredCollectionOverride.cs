@@ -23,15 +23,15 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(requiredItems, nameof(requiredItems));
             Argument.AssertNotNull(requiredValues, nameof(requiredValues));
 
-            _items = requiredItems == null ? null : new ChangeTrackingList<string>((IList<string>)requiredItems.ToList());
-            _values = requiredValues == null ? null : requiredValues as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(requiredValues);
+            _items = (requiredItems == null) ? null : new ChangeTrackingList<string>(((IList<string>)requiredItems.ToList()));
+            _values = (requiredValues == null) ? null : (((IDictionary<string, string>)requiredValues) as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(((IDictionary<string, string>)requiredValues)));
         }
 
         /// <summary> Initializes a new instance of <see cref="ConstructorRequiredCollectionOverride"/>. </summary>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="requiredItems"></param>
         /// <param name="requiredValues"></param>
-        internal ConstructorRequiredCollectionOverride(IDictionary<string, BinaryData> additionalBinaryDataProperties, IList<string> requiredItems, IDictionary<string, string> requiredValues) : base(additionalBinaryDataProperties, requiredItems == null ? null : requiredItems as ChangeTrackingList<string> ?? new ChangeTrackingList<string>(requiredItems), requiredValues == null ? null : requiredValues as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(requiredValues))
+        internal ConstructorRequiredCollectionOverride(IDictionary<string, BinaryData> additionalBinaryDataProperties, IList<string> requiredItems, IDictionary<string, string> requiredValues) : base(additionalBinaryDataProperties, (requiredItems == null) ? null : (((IList<string>)requiredItems) as ChangeTrackingList<string> ?? new ChangeTrackingList<string>(((IList<string>)requiredItems))), (requiredValues == null) ? null : (((IDictionary<string, string>)requiredValues) as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(((IDictionary<string, string>)requiredValues))))
         {
         }
 

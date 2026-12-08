@@ -23,7 +23,7 @@ namespace Streaming.Sse._Retrieve
 
         string IPersistableModel<RetrievalContent>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(RetrievalContent retrievalContent) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(RetrievalContent retrievalContent) => throw null;
 
         void IJsonModel<RetrievalContent>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

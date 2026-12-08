@@ -20,7 +20,7 @@ namespace SampleTypeSpec
         private string _optionalNullableString;
         private bool _optionalNullableStringIsDefined;
 
-        /// <summary> Initializes a new instance of <see cref="Thing"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Thing"/>. </summary>
         /// <param name="rename"> name of the Thing. </param>
         /// <param name="requiredUnion"> required Union. </param>
         /// <param name="requiredNullableString"> required nullable string. </param>
@@ -49,7 +49,7 @@ namespace SampleTypeSpec
             PropertyWithSpecialDocs = propertyWithSpecialDocs;
         }
 
-        /// <summary> Initializes a new instance of <see cref="Thing"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Thing"/>. </summary>
         /// <param name="rename"> name of the Thing. </param>
         /// <param name="requiredUnion"> required Union. </param>
         /// <param name="requiredLiteralString"> required literal string. </param>

@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Property.AdditionalProperties
 {
-    public partial class IsUnknownAdditionalPropertiesDerived : IsUnknownAdditionalProperties, IJsonModel<IsUnknownAdditionalPropertiesDerived>
+    public partial class IsUnknownAdditionalPropertiesDerived : global::_Type.Property.AdditionalProperties.IsUnknownAdditionalProperties, IJsonModel<IsUnknownAdditionalPropertiesDerived>
     {
         internal IsUnknownAdditionalPropertiesDerived() => throw null;
 
@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<IsUnknownAdditionalPropertiesDerived>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(IsUnknownAdditionalPropertiesDerived isUnknownAdditionalPropertiesDerived) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(IsUnknownAdditionalPropertiesDerived isUnknownAdditionalPropertiesDerived) => throw null;
 
         public static explicit operator IsUnknownAdditionalPropertiesDerived(ClientResult result) => throw null;
 

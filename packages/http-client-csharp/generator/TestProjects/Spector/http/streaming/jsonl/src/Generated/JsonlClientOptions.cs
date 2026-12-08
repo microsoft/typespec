@@ -12,7 +12,7 @@ namespace Streaming.Jsonl
     {
         public JsonlClientOptions() => throw null;
 
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         internal JsonlClientOptions(IConfigurationSection section) : base(section) => throw null;
     }
 }

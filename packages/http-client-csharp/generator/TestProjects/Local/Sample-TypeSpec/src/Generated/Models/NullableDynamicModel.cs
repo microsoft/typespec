@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The NullableDynamicModel. </summary>
     public partial class NullableDynamicModel
     {
-        [Experimental("SCME0001")]
+        [ExperimentalAttribute("SCME0001")]
         private JsonPatch _patch;
         private AnotherDynamicModel _modelValue;
         private bool _modelValueIsDefined;
@@ -60,9 +60,9 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
         /// <summary> Gets the Patch. </summary>
-        [JsonIgnore]
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Experimental("SCME0001")]
+        [JsonIgnoreAttribute]
+        [EditorBrowsableAttribute(EditorBrowsableState.Never)]
+        [ExperimentalAttribute("SCME0001")]
         public ref JsonPatch Patch => ref _patch;
 
         /// <summary> Gets or sets the ModelValue. </summary>

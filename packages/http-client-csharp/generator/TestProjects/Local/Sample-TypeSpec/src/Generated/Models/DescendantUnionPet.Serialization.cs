@@ -23,13 +23,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DescendantUnionPet PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeDescendantUnionPet(document.RootElement, options);
+                        return DescendantUnionPet.DeserializeDescendantUnionPet(document.RootElement, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(DescendantUnionPet)} does not support reading '{options.Format}' format.");
@@ -39,7 +39,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -50,11 +50,11 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<DescendantUnionPet>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<DescendantUnionPet>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DescendantUnionPet IPersistableModel<DescendantUnionPet>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        DescendantUnionPet IPersistableModel<DescendantUnionPet>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DescendantUnionPet>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
@@ -64,7 +64,7 @@ namespace SampleTypeSpec
         void IJsonModel<DescendantUnionPet>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -72,14 +72,14 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(DescendantUnionPet)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
-            if (options.Format != "W" && _additionalBinaryDataProperties != null)
+            if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
             {
                 foreach (var item in _additionalBinaryDataProperties)
                 {
@@ -98,26 +98,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DescendantUnionPet IJsonModel<DescendantUnionPet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        DescendantUnionPet IJsonModel<DescendantUnionPet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DescendantUnionPet JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DescendantUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(DescendantUnionPet)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeDescendantUnionPet(document.RootElement, options);
+            return DescendantUnionPet.DeserializeDescendantUnionPet(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static DescendantUnionPet DeserializeDescendantUnionPet(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -129,18 +129,18 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static void SerializeDescendantPetsUnion1(Utf8JsonWriter writer, DescendantUnionPet value, ModelReaderWriterOptions options)
         {
-            if (value == null)
+            if ((value == null))
             {
                 writer.WriteNullValue();
                 return;
             }
-            if (value is DescendantUnionCat variant)
+            if ((value is DescendantUnionCat variant))
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("kind"u8);
                 writer.WriteStringValue("cat");
                 writer.WritePropertyName("value"u8);
-                writer.WriteObjectValue(variant, options);
+                writer.WriteObjectValue<DescendantUnionCat>(variant, options);
                 writer.WriteEndObject();
                 return;
             }
@@ -151,11 +151,11 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static DescendantUnionPet DeserializeDescendantPetsUnion1(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind"u8, out JsonElement discriminator) || !(discriminator.ValueKind == JsonValueKind.String) || !element.TryGetProperty("value"u8, out JsonElement discriminator0) || discriminator0.ValueKind != JsonValueKind.Object)
+            if ((((((element.ValueKind != JsonValueKind.Object) || !element.TryGetProperty("kind"u8, out JsonElement discriminator)) || !(discriminator.ValueKind == JsonValueKind.String)) || !element.TryGetProperty("value"u8, out JsonElement discriminator0)) || (discriminator0.ValueKind != JsonValueKind.Object)))
             {
                 throw new JsonException("Invalid object envelope for union 'DescendantPets'.");
             }

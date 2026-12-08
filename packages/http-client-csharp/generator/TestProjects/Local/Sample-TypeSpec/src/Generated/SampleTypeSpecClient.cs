@@ -68,7 +68,7 @@ namespace SampleTypeSpec
             options ??= new SampleTypeSpecClientOptions();
 
             _endpoint = endpoint;
-            if (authenticationPolicy != null)
+            if ((authenticationPolicy != null))
             {
                 Pipeline = ClientPipeline.Create(options, Array.Empty<PipelinePolicy>(), new PipelinePolicy[] { new UserAgentPolicy(typeof(SampleTypeSpecClient).Assembly), authenticationPolicy }, Array.Empty<PipelinePolicy>());
             }
@@ -99,7 +99,7 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of SampleTypeSpecClient from a <see cref="SampleTypeSpecClientSettings"/>. </summary>
         /// <param name="settings"> The settings for SampleTypeSpecClient. </param>
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         public SampleTypeSpecClient(SampleTypeSpecClientSettings settings) : this(AuthenticationPolicy.Create(settings), settings?.SampleTypeSpecUrl, settings?.Options)
         {
         }
@@ -128,7 +128,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(headParameter, nameof(headParameter));
             Argument.AssertNotNullOrEmpty(queryParameter, nameof(queryParameter));
 
-            using PipelineMessage message = CreateSayHiRequest(headParameter, queryParameter, optionalQuery, options);
+            using PipelineMessage message = this.CreateSayHiRequest(headParameter, queryParameter, optionalQuery, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -153,7 +153,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(headParameter, nameof(headParameter));
             Argument.AssertNotNullOrEmpty(queryParameter, nameof(queryParameter));
 
-            using PipelineMessage message = CreateSayHiRequest(headParameter, queryParameter, optionalQuery, options);
+            using PipelineMessage message = this.CreateSayHiRequest(headParameter, queryParameter, optionalQuery, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -170,8 +170,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(headParameter, nameof(headParameter));
             Argument.AssertNotNullOrEmpty(queryParameter, nameof(queryParameter));
 
-            ClientResult result = SayHi(headParameter, queryParameter, optionalQuery, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.SayHi(headParameter, queryParameter, optionalQuery, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> Return hi. </summary>
@@ -187,8 +187,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(headParameter, nameof(headParameter));
             Argument.AssertNotNullOrEmpty(queryParameter, nameof(queryParameter));
 
-            ClientResult result = await SayHiAsync(headParameter, queryParameter, optionalQuery, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.SayHiAsync(headParameter, queryParameter, optionalQuery, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -213,7 +213,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateHelloAgainRequest(p2, p1, content, options);
+            using PipelineMessage message = this.CreateHelloAgainRequest(p2, p1, content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -239,7 +239,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateHelloAgainRequest(p2, p1, content, options);
+            using PipelineMessage message = this.CreateHelloAgainRequest(p2, p1, content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -257,8 +257,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
             Argument.AssertNotNull(action, nameof(action));
 
-            ClientResult result = HelloAgain(p2, p1, action, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((RoundTripModel)result, result.GetRawResponse());
+            ClientResult result = this.HelloAgain(p2, p1, action, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((RoundTripModel)result), result.GetRawResponse());
         }
 
         /// <summary> Return hi again. </summary>
@@ -275,8 +275,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
             Argument.AssertNotNull(action, nameof(action));
 
-            ClientResult result = await HelloAgainAsync(p2, p1, action, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((RoundTripModel)result, result.GetRawResponse());
+            ClientResult result = await this.HelloAgainAsync(p2, p1, action, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((RoundTripModel)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -301,7 +301,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateNoContentTypeRequest(p2, p1, content, options);
+            using PipelineMessage message = this.CreateNoContentTypeRequest(p2, p1, content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -327,7 +327,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateNoContentTypeRequest(p2, p1, content, options);
+            using PipelineMessage message = this.CreateNoContentTypeRequest(p2, p1, content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -340,8 +340,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(info, nameof(info));
 
-            ClientResult result = NoContentType(info.P2, info.P1, info.Action, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((RoundTripModel)result, result.GetRawResponse());
+            ClientResult result = this.NoContentType(info.P2, info.P1, info.Action, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((RoundTripModel)result), result.GetRawResponse());
         }
 
         /// <summary> Return hi again. </summary>
@@ -353,8 +353,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(info, nameof(info));
 
-            ClientResult result = await NoContentTypeAsync(info.P2, info.P1, info.Action, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((RoundTripModel)result, result.GetRawResponse());
+            ClientResult result = await this.NoContentTypeAsync(info.P2, info.P1, info.Action, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((RoundTripModel)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -368,10 +368,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         /// <returns> The response returned from the service. </returns>
-        [Experimental("SAMPLE0001")]
+        [ExperimentalAttribute("SAMPLE0001")]
         public virtual ClientResult HelloDemo2(RequestOptions options)
         {
-            using PipelineMessage message = CreateHelloDemo2Request(options);
+            using PipelineMessage message = this.CreateHelloDemo2Request(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -386,31 +386,31 @@ namespace SampleTypeSpec
         /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         /// <returns> The response returned from the service. </returns>
-        [Experimental("SAMPLE0001")]
+        [ExperimentalAttribute("SAMPLE0001")]
         public virtual async Task<ClientResult> HelloDemo2Async(RequestOptions options)
         {
-            using PipelineMessage message = CreateHelloDemo2Request(options);
+            using PipelineMessage message = this.CreateHelloDemo2Request(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
         /// <summary> Return hi in demo2. </summary>
         /// <param name="cancellationToken"> The cancellation token that can be used to cancel the operation. </param>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
-        [Experimental("SAMPLE0001")]
+        [ExperimentalAttribute("SAMPLE0001")]
         public virtual ClientResult<Thing> HelloDemo2(CancellationToken cancellationToken = default)
         {
-            ClientResult result = HelloDemo2(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.HelloDemo2(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> Return hi in demo2. </summary>
         /// <param name="cancellationToken"> The cancellation token that can be used to cancel the operation. </param>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
-        [Experimental("SAMPLE0001")]
+        [ExperimentalAttribute("SAMPLE0001")]
         public virtual async Task<ClientResult<Thing>> HelloDemo2Async(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await HelloDemo2Async(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.HelloDemo2Async(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -430,7 +430,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateCreateLiteralRequest(content, options);
+            using PipelineMessage message = this.CreateCreateLiteralRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -451,7 +451,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateCreateLiteralRequest(content, options);
+            using PipelineMessage message = this.CreateCreateLiteralRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -464,8 +464,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = CreateLiteral(body, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.CreateLiteral(body, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> Create with literal value. </summary>
@@ -477,8 +477,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = await CreateLiteralAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.CreateLiteralAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -494,7 +494,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult HelloLiteral(RequestOptions options)
         {
-            using PipelineMessage message = CreateHelloLiteralRequest(options);
+            using PipelineMessage message = this.CreateHelloLiteralRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -511,7 +511,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> HelloLiteralAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateHelloLiteralRequest(options);
+            using PipelineMessage message = this.CreateHelloLiteralRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -520,8 +520,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<Thing> HelloLiteral(CancellationToken cancellationToken = default)
         {
-            ClientResult result = HelloLiteral(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.HelloLiteral(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> Send literal parameters. </summary>
@@ -529,8 +529,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<Thing>> HelloLiteralAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await HelloLiteralAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.HelloLiteralAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -547,7 +547,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult TopAction(DateTimeOffset action, RequestOptions options)
         {
-            using PipelineMessage message = CreateTopActionRequest(action, options);
+            using PipelineMessage message = this.CreateTopActionRequest(action, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -565,7 +565,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> TopActionAsync(DateTimeOffset action, RequestOptions options)
         {
-            using PipelineMessage message = CreateTopActionRequest(action, options);
+            using PipelineMessage message = this.CreateTopActionRequest(action, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -575,8 +575,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<Thing> TopAction(DateTimeOffset action, CancellationToken cancellationToken = default)
         {
-            ClientResult result = TopAction(action, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.TopAction(action, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> top level method. </summary>
@@ -585,8 +585,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<Thing>> TopActionAsync(DateTimeOffset action, CancellationToken cancellationToken = default)
         {
-            ClientResult result = await TopActionAsync(action, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.TopActionAsync(action, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -602,7 +602,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult TopAction2(RequestOptions options = null)
         {
-            using PipelineMessage message = CreateTopAction2Request(options);
+            using PipelineMessage message = this.CreateTopAction2Request(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -619,7 +619,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> TopAction2Async(RequestOptions options = null)
         {
-            using PipelineMessage message = CreateTopAction2Request(options);
+            using PipelineMessage message = this.CreateTopAction2Request(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -640,7 +640,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreatePatchActionRequest(content, options);
+            using PipelineMessage message = this.CreatePatchActionRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -661,7 +661,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreatePatchActionRequest(content, options);
+            using PipelineMessage message = this.CreatePatchActionRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -682,7 +682,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateAnonymousBodyRequest(content, options);
+            using PipelineMessage message = this.CreateAnonymousBodyRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -703,7 +703,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateAnonymousBodyRequest(content, options);
+            using PipelineMessage message = this.CreateAnonymousBodyRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -750,12 +750,12 @@ namespace SampleTypeSpec
                 optionalLiteralFloat,
                 optionalLiteralBool,
                 requiredBadDescription,
-                optionalNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>(),
-                requiredNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>(),
+                (optionalNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>()),
+                (requiredNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>()),
                 propertyWithSpecialDocs,
                 default);
-            ClientResult result = AnonymousBody(spreadModel, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.AnonymousBody(spreadModel, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> body parameter without body decorator. </summary>
@@ -801,12 +801,12 @@ namespace SampleTypeSpec
                 optionalLiteralFloat,
                 optionalLiteralBool,
                 requiredBadDescription,
-                optionalNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>(),
-                requiredNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>(),
+                (optionalNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>()),
+                (requiredNullableList?.ToList() as IList<int> ?? new ChangeTrackingList<int>()),
                 propertyWithSpecialDocs,
                 default);
-            ClientResult result = await AnonymousBodyAsync(spreadModel, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.AnonymousBodyAsync(spreadModel, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -826,7 +826,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateFriendlyModelRequest(content, options);
+            using PipelineMessage message = this.CreateFriendlyModelRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -847,7 +847,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateFriendlyModelRequest(content, options);
+            using PipelineMessage message = this.CreateFriendlyModelRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -862,8 +862,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(name, nameof(name));
 
             Friend spreadModel = new Friend(name, default);
-            ClientResult result = FriendlyModel(spreadModel, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Friend)result, result.GetRawResponse());
+            ClientResult result = this.FriendlyModel(spreadModel, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Friend)result), result.GetRawResponse());
         }
 
         /// <summary> Model can have its friendly name. </summary>
@@ -877,8 +877,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(name, nameof(name));
 
             Friend spreadModel = new Friend(name, default);
-            ClientResult result = await FriendlyModelAsync(spreadModel, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Friend)result, result.GetRawResponse());
+            ClientResult result = await this.FriendlyModelAsync(spreadModel, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Friend)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -894,7 +894,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult AddTimeHeader(RequestOptions options)
         {
-            using PipelineMessage message = CreateAddTimeHeaderRequest(options);
+            using PipelineMessage message = this.CreateAddTimeHeaderRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -911,7 +911,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> AddTimeHeaderAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateAddTimeHeaderRequest(options);
+            using PipelineMessage message = this.CreateAddTimeHeaderRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -920,7 +920,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult AddTimeHeader(CancellationToken cancellationToken = default)
         {
-            return AddTimeHeader(cancellationToken.ToRequestOptions());
+            return this.AddTimeHeader(cancellationToken.ToRequestOptions());
         }
 
         /// <summary> AddTimeHeader. </summary>
@@ -928,7 +928,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult> AddTimeHeaderAsync(CancellationToken cancellationToken = default)
         {
-            return await AddTimeHeaderAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.AddTimeHeaderAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -948,7 +948,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateProjectedNameModelRequest(content, options);
+            using PipelineMessage message = this.CreateProjectedNameModelRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -969,7 +969,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateProjectedNameModelRequest(content, options);
+            using PipelineMessage message = this.CreateProjectedNameModelRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -984,8 +984,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(otherName, nameof(otherName));
 
             RenamedModelCustom spreadModel = new RenamedModelCustom(default, otherName);
-            ClientResult result = ProjectedNameModel(spreadModel, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((RenamedModelCustom)result, result.GetRawResponse());
+            ClientResult result = this.ProjectedNameModel(spreadModel, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((RenamedModelCustom)result), result.GetRawResponse());
         }
 
         /// <summary> Model can have its projected name. </summary>
@@ -999,8 +999,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(otherName, nameof(otherName));
 
             RenamedModelCustom spreadModel = new RenamedModelCustom(default, otherName);
-            ClientResult result = await ProjectedNameModelAsync(spreadModel, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((RenamedModelCustom)result, result.GetRawResponse());
+            ClientResult result = await this.ProjectedNameModelAsync(spreadModel, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((RenamedModelCustom)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1016,7 +1016,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult ReturnsAnonymousModel(RequestOptions options)
         {
-            using PipelineMessage message = CreateReturnsAnonymousModelRequest(options);
+            using PipelineMessage message = this.CreateReturnsAnonymousModelRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1033,7 +1033,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> ReturnsAnonymousModelAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReturnsAnonymousModelRequest(options);
+            using PipelineMessage message = this.CreateReturnsAnonymousModelRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1042,8 +1042,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<ReturnsAnonymousModelResult> ReturnsAnonymousModel(CancellationToken cancellationToken = default)
         {
-            ClientResult result = ReturnsAnonymousModel(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((ReturnsAnonymousModelResult)result, result.GetRawResponse());
+            ClientResult result = this.ReturnsAnonymousModel(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((ReturnsAnonymousModelResult)result), result.GetRawResponse());
         }
 
         /// <summary> return anonymous model. </summary>
@@ -1051,8 +1051,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<ReturnsAnonymousModelResult>> ReturnsAnonymousModelAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await ReturnsAnonymousModelAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((ReturnsAnonymousModelResult)result, result.GetRawResponse());
+            ClientResult result = await this.ReturnsAnonymousModelAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((ReturnsAnonymousModelResult)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1068,7 +1068,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetUnknownValue(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetUnknownValueRequest(options);
+            using PipelineMessage message = this.CreateGetUnknownValueRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1085,7 +1085,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetUnknownValueAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetUnknownValueRequest(options);
+            using PipelineMessage message = this.CreateGetUnknownValueRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1094,7 +1094,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<DaysOfWeekExtensibleEnum> GetUnknownValue(CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetUnknownValue(cancellationToken.ToRequestOptions());
+            ClientResult result = this.GetUnknownValue(cancellationToken.ToRequestOptions());
             DaysOfWeekExtensibleEnum value = new DaysOfWeekExtensibleEnum(result.GetRawResponse().Content.ToString());
             return ClientResult.FromValue(value, result.GetRawResponse());
         }
@@ -1104,7 +1104,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<DaysOfWeekExtensibleEnum>> GetUnknownValueAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetUnknownValueAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.GetUnknownValueAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             DaysOfWeekExtensibleEnum value = new DaysOfWeekExtensibleEnum(result.GetRawResponse().Content.ToString());
             return ClientResult.FromValue(value, result.GetRawResponse());
         }
@@ -1123,7 +1123,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         internal virtual ClientResult InternalProtocol(BinaryContent content, RequestOptions options = null)
         {
-            using PipelineMessage message = CreateInternalProtocolRequest(content, options);
+            using PipelineMessage message = this.CreateInternalProtocolRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1141,7 +1141,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         internal virtual async Task<ClientResult> InternalProtocolAsync(BinaryContent content, RequestOptions options = null)
         {
-            using PipelineMessage message = CreateInternalProtocolRequest(content, options);
+            using PipelineMessage message = this.CreateInternalProtocolRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1154,8 +1154,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = InternalProtocol(body, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = this.InternalProtocol(body, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary> When set protocol false and convenient true, then the protocol method should be internal. </summary>
@@ -1167,8 +1167,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = await InternalProtocolAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Thing)result, result.GetRawResponse());
+            ClientResult result = await this.InternalProtocolAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Thing)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1184,7 +1184,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         internal virtual ClientResult StillConvenient(RequestOptions options)
         {
-            using PipelineMessage message = CreateStillConvenientRequest(options);
+            using PipelineMessage message = this.CreateStillConvenientRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1201,7 +1201,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         internal virtual async Task<ClientResult> StillConvenientAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateStillConvenientRequest(options);
+            using PipelineMessage message = this.CreateStillConvenientRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1210,7 +1210,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult StillConvenient(CancellationToken cancellationToken = default)
         {
-            return StillConvenient(cancellationToken.ToRequestOptions());
+            return this.StillConvenient(cancellationToken.ToRequestOptions());
         }
 
         /// <summary> When set protocol false and convenient true, the convenient method should be generated even it has the same signature as protocol one. </summary>
@@ -1218,7 +1218,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult> StillConvenientAsync(CancellationToken cancellationToken = default)
         {
-            return await StillConvenientAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.StillConvenientAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1239,7 +1239,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(id, nameof(id));
 
-            using PipelineMessage message = CreateHeadAsBooleanRequest(id, options);
+            using PipelineMessage message = this.CreateHeadAsBooleanRequest(id, options);
             return Pipeline.ProcessHeadAsBoolMessage(message, options);
         }
 
@@ -1261,7 +1261,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(id, nameof(id));
 
-            using PipelineMessage message = CreateHeadAsBooleanRequest(id, options);
+            using PipelineMessage message = this.CreateHeadAsBooleanRequest(id, options);
             return await Pipeline.ProcessHeadAsBoolMessageAsync(message, options).ConfigureAwait(false);
         }
 
@@ -1275,7 +1275,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(id, nameof(id));
 
-            return HeadAsBoolean(id, cancellationToken.ToRequestOptions());
+            return this.HeadAsBoolean(id, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> Check whether a resource exists: return true for success, false for 404, and throw for unexpected responses. </summary>
@@ -1288,7 +1288,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(id, nameof(id));
 
-            return await HeadAsBooleanAsync(id, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.HeadAsBooleanAsync(id, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1309,7 +1309,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
 
-            using PipelineMessage message = CreateWithApiVersionRequest(p1, options);
+            using PipelineMessage message = this.CreateWithApiVersionRequest(p1, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1331,7 +1331,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
 
-            using PipelineMessage message = CreateWithApiVersionRequest(p1, options);
+            using PipelineMessage message = this.CreateWithApiVersionRequest(p1, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1345,7 +1345,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
 
-            return WithApiVersion(p1, cancellationToken.ToRequestOptions());
+            return this.WithApiVersion(p1, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> Return hi again. </summary>
@@ -1358,7 +1358,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(p1, nameof(p1));
 
-            return await WithApiVersionAsync(p1, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.WithApiVersionAsync(p1, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1374,7 +1374,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithNextLink(RequestOptions options)
         {
-            return new GetWithNextLinkCollectionResult(this, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithNextLinkCollectionResult(this, options);
         }
 
         /// <summary>
@@ -1390,7 +1390,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithNextLinkAsync(RequestOptions options)
         {
-            return new GetWithNextLinkAsyncCollectionResult(this, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithNextLinkAsyncCollectionResult(this, options);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1398,7 +1398,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithNextLink(CancellationToken cancellationToken = default)
         {
-            return new GetWithNextLinkCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithNextLinkCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1406,7 +1406,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithNextLinkAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithNextLinkAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithNextLinkAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1422,7 +1422,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithStringNextLink(RequestOptions options)
         {
-            return new GetWithStringNextLinkCollectionResult(this, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithStringNextLinkCollectionResult(this, options);
         }
 
         /// <summary>
@@ -1438,7 +1438,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithStringNextLinkAsync(RequestOptions options)
         {
-            return new GetWithStringNextLinkAsyncCollectionResult(this, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithStringNextLinkAsyncCollectionResult(this, options);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1446,7 +1446,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithStringNextLink(CancellationToken cancellationToken = default)
         {
-            return new GetWithStringNextLinkCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithStringNextLinkCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1454,7 +1454,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithStringNextLinkAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithStringNextLinkAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithStringNextLinkAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1471,7 +1471,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithContinuationToken(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenCollectionResult(this, token, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenCollectionResult(this, token, options);
         }
 
         /// <summary>
@@ -1488,7 +1488,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithContinuationTokenAsync(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenAsyncCollectionResult(this, token, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenAsyncCollectionResult(this, token, options);
         }
 
         /// <summary> List things with continuation token. </summary>
@@ -1497,7 +1497,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithContinuationToken(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with continuation token. </summary>
@@ -1506,7 +1506,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithContinuationTokenAsync(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenAsyncCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenAsyncCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1523,7 +1523,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithContinuationTokenHeaderResponse(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenHeaderResponseCollectionResult(this, token, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenHeaderResponseCollectionResult(this, token, options);
         }
 
         /// <summary>
@@ -1540,7 +1540,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithContinuationTokenHeaderResponseAsync(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResult(this, token, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenHeaderResponseAsyncCollectionResult(this, token, options);
         }
 
         /// <summary> List things with continuation token header response. </summary>
@@ -1549,7 +1549,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithContinuationTokenHeaderResponse(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenHeaderResponseCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenHeaderResponseCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with continuation token header response. </summary>
@@ -1558,7 +1558,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithContinuationTokenHeaderResponseAsync(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(this, token, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1574,7 +1574,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithPaging(RequestOptions options)
         {
-            return new GetWithPagingCollectionResult(this, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithPagingCollectionResult(this, options);
         }
 
         /// <summary>
@@ -1590,7 +1590,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithPagingAsync(RequestOptions options)
         {
-            return new GetWithPagingAsyncCollectionResult(this, options);
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithPagingAsyncCollectionResult(this, options);
         }
 
         /// <summary> List things with paging. </summary>
@@ -1598,7 +1598,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithPaging(CancellationToken cancellationToken = default)
         {
-            return new GetWithPagingCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithPagingCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> List things with paging. </summary>
@@ -1606,7 +1606,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithPagingAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithPagingAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.SampleTypeSpecClient.GetWithPagingAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 
         /// <summary>
@@ -1633,7 +1633,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(requiredQuery, nameof(requiredQuery));
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEmbeddedParametersRequest(requiredHeader, requiredQuery, content, optionalHeader, optionalQuery, options);
+            using PipelineMessage message = this.CreateEmbeddedParametersRequest(requiredHeader, requiredQuery, content, optionalHeader, optionalQuery, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1661,7 +1661,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNullOrEmpty(requiredQuery, nameof(requiredQuery));
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEmbeddedParametersRequest(requiredHeader, requiredQuery, content, optionalHeader, optionalQuery, options);
+            using PipelineMessage message = this.CreateEmbeddedParametersRequest(requiredHeader, requiredQuery, content, optionalHeader, optionalQuery, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1674,7 +1674,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return EmbeddedParameters(body.RequiredHeader, body.RequiredQuery, body, body.OptionalHeader, body.OptionalQuery, cancellationToken.ToRequestOptions());
+            return this.EmbeddedParameters(body.RequiredHeader, body.RequiredQuery, body, body.OptionalHeader, body.OptionalQuery, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> An operation with embedded parameters within the body. </summary>
@@ -1686,7 +1686,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await EmbeddedParametersAsync(body.RequiredHeader, body.RequiredQuery, body, body.OptionalHeader, body.OptionalQuery, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.EmbeddedParametersAsync(body.RequiredHeader, body.RequiredQuery, body, body.OptionalHeader, body.OptionalQuery, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1703,12 +1703,12 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         /// <returns> The response returned from the service. </returns>
 #pragma warning disable SCME0001 // This generated code depends on experimental functionality.
-        [Experimental("SAMPLE0002")]
+        [ExperimentalAttribute("SAMPLE0002")]
         public virtual ClientResult DynamicModelOperation(BinaryContent content, RequestOptions options = null)
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateDynamicModelOperationRequest(content, options);
+            using PipelineMessage message = this.CreateDynamicModelOperationRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 #pragma warning restore SCME0001 // This generated code depends on experimental functionality.
@@ -1727,12 +1727,12 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         /// <returns> The response returned from the service. </returns>
 #pragma warning disable SCME0001 // This generated code depends on experimental functionality.
-        [Experimental("SAMPLE0002")]
+        [ExperimentalAttribute("SAMPLE0002")]
         public virtual async Task<ClientResult> DynamicModelOperationAsync(BinaryContent content, RequestOptions options = null)
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateDynamicModelOperationRequest(content, options);
+            using PipelineMessage message = this.CreateDynamicModelOperationRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 #pragma warning restore SCME0001 // This generated code depends on experimental functionality.
@@ -1743,12 +1743,12 @@ namespace SampleTypeSpec
         /// <exception cref="ArgumentNullException"> <paramref name="body"/> is null. </exception>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
 #pragma warning disable SCME0001 // This generated code depends on experimental functionality.
-        [Experimental("SAMPLE0002")]
+        [ExperimentalAttribute("SAMPLE0002")]
         public virtual ClientResult DynamicModelOperation(DynamicModel body, CancellationToken cancellationToken = default)
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return DynamicModelOperation(body, cancellationToken.ToRequestOptions());
+            return this.DynamicModelOperation(body, cancellationToken.ToRequestOptions());
         }
 #pragma warning restore SCME0001 // This generated code depends on experimental functionality.
 
@@ -1758,12 +1758,12 @@ namespace SampleTypeSpec
         /// <exception cref="ArgumentNullException"> <paramref name="body"/> is null. </exception>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
 #pragma warning disable SCME0001 // This generated code depends on experimental functionality.
-        [Experimental("SAMPLE0002")]
+        [ExperimentalAttribute("SAMPLE0002")]
         public virtual async Task<ClientResult> DynamicModelOperationAsync(DynamicModel body, CancellationToken cancellationToken = default)
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await DynamicModelOperationAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.DynamicModelOperationAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 #pragma warning restore SCME0001 // This generated code depends on experimental functionality.
 
@@ -1780,7 +1780,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetXmlAdvancedModel(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetXmlAdvancedModelRequest(options);
+            using PipelineMessage message = this.CreateGetXmlAdvancedModelRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1797,7 +1797,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetXmlAdvancedModelAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetXmlAdvancedModelRequest(options);
+            using PipelineMessage message = this.CreateGetXmlAdvancedModelRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1806,8 +1806,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<XmlAdvancedModel> GetXmlAdvancedModel(CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetXmlAdvancedModel(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((XmlAdvancedModel)result, result.GetRawResponse());
+            ClientResult result = this.GetXmlAdvancedModel(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((XmlAdvancedModel)result), result.GetRawResponse());
         }
 
         /// <summary> Get an advanced XML model with various property types. </summary>
@@ -1815,8 +1815,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<XmlAdvancedModel>> GetXmlAdvancedModelAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetXmlAdvancedModelAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((XmlAdvancedModel)result, result.GetRawResponse());
+            ClientResult result = await this.GetXmlAdvancedModelAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((XmlAdvancedModel)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1836,7 +1836,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateXmlAdvancedModelRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateXmlAdvancedModelRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1857,7 +1857,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateXmlAdvancedModelRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateXmlAdvancedModelRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1870,8 +1870,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = UpdateXmlAdvancedModel(body, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((XmlAdvancedModel)result, result.GetRawResponse());
+            ClientResult result = this.UpdateXmlAdvancedModel(body, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((XmlAdvancedModel)result), result.GetRawResponse());
         }
 
         /// <summary> Update an advanced XML model with various property types. </summary>
@@ -1883,8 +1883,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = await UpdateXmlAdvancedModelAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((XmlAdvancedModel)result, result.GetRawResponse());
+            ClientResult result = await this.UpdateXmlAdvancedModelAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((XmlAdvancedModel)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1907,7 +1907,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(content, nameof(content));
             Argument.AssertNotNullOrEmpty(contentType, nameof(contentType));
 
-            using PipelineMessage message = CreateUploadCatRequest(content, contentType, options);
+            using PipelineMessage message = this.CreateUploadCatRequest(content, contentType, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1931,7 +1931,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(content, nameof(content));
             Argument.AssertNotNullOrEmpty(contentType, nameof(contentType));
 
-            using PipelineMessage message = CreateUploadCatRequest(content, contentType, options);
+            using PipelineMessage message = this.CreateUploadCatRequest(content, contentType, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1940,13 +1940,13 @@ namespace SampleTypeSpec
         /// <param name="cancellationToken"> The cancellation token that can be used to cancel the operation. </param>
         /// <exception cref="ArgumentNullException"> <paramref name="body"/> is null. </exception>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
-        [Experimental("SCME0004")]
+        [ExperimentalAttribute("SCME0004")]
         public virtual ClientResult UploadCat(Cat body, CancellationToken cancellationToken = default)
         {
             Argument.AssertNotNull(body, nameof(body));
 
             using MultiPartFormContent content = body.ToMultipartFormContent();
-            return UploadCat(content, content.MediaType, cancellationToken.ToRequestOptions());
+            return this.UploadCat(content, content.MediaType, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> UploadCat. </summary>
@@ -1954,13 +1954,13 @@ namespace SampleTypeSpec
         /// <param name="cancellationToken"> The cancellation token that can be used to cancel the operation. </param>
         /// <exception cref="ArgumentNullException"> <paramref name="body"/> is null. </exception>
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
-        [Experimental("SCME0004")]
+        [ExperimentalAttribute("SCME0004")]
         public virtual async Task<ClientResult> UploadCatAsync(Cat body, CancellationToken cancellationToken = default)
         {
             Argument.AssertNotNull(body, nameof(body));
 
             using MultiPartFormContent content = body.ToMultipartFormContent();
-            return await UploadCatAsync(content, content.MediaType, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.UploadCatAsync(content, content.MediaType, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1980,7 +1980,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendJsonLinesRequest(content, options);
+            using PipelineMessage message = this.CreateSendJsonLinesRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2001,7 +2001,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendJsonLinesRequest(content, options);
+            using PipelineMessage message = this.CreateSendJsonLinesRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2015,7 +2015,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(stream, nameof(stream));
 
             using BinaryContent content = new JsonLinesBinaryContent<StreamingItem>(stream);
-            return await SendJsonLinesAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendJsonLinesAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -2031,7 +2031,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<AsyncStreamingResult<BinaryData>> ReceiveJsonLinesAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReceiveJsonLinesRequest(options);
+            using PipelineMessage message = this.CreateReceiveJsonLinesRequest(options);
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateJsonLines(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
@@ -2041,7 +2041,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<AsyncStreamingResult<StreamingItem>> ReceiveJsonLinesAsync(CancellationToken cancellationToken = default)
         {
-            using PipelineMessage message = CreateReceiveJsonLinesRequest(cancellationToken.ToRequestOptions());
+            using PipelineMessage message = this.CreateReceiveJsonLinesRequest(cancellationToken.ToRequestOptions());
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateJsonLines<StreamingItem>(await Pipeline.ProcessMessageAsync(message, cancellationToken.ToRequestOptions()).ConfigureAwait(false), data => ModelReaderWriter.Read<StreamingItem>(data, ModelSerializationExtensions.WireOptions, SampleTypeSpecContext.Default), cancellationToken);
         }
@@ -2059,9 +2059,9 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<AsyncStreamingResult<SseItem<BinaryData>>> ReceiveSseAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReceiveSseRequest(options);
+            using PipelineMessage message = this.CreateReceiveSseRequest(options);
             message.BufferResponse = false;
-            return AsyncStreamingResult.CreateSse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false), item => item.Data.ToString() == "[DONE]");
+            return AsyncStreamingResult.CreateSse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false), item => (item.Data.ToString() == "[DONE]"));
         }
 
         /// <summary> ReceiveSse. </summary>
@@ -2069,9 +2069,9 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<AsyncStreamingResult<SseItem<StreamingItem>>> ReceiveSseAsync(CancellationToken cancellationToken = default)
         {
-            using PipelineMessage message = CreateReceiveSseRequest(cancellationToken.ToRequestOptions());
+            using PipelineMessage message = this.CreateReceiveSseRequest(cancellationToken.ToRequestOptions());
             message.BufferResponse = false;
-            return AsyncStreamingResult.CreateSse<StreamingItem>(await Pipeline.ProcessMessageAsync(message, cancellationToken.ToRequestOptions()).ConfigureAwait(false), (@_, data) => ModelReaderWriter.Read<StreamingItem>(BinaryData.FromBytes(data.ToArray()), ModelSerializationExtensions.WireOptions, SampleTypeSpecContext.Default), item => item.Data.ToString() == "[DONE]", cancellationToken);
+            return AsyncStreamingResult.CreateSse<StreamingItem>(await Pipeline.ProcessMessageAsync(message, cancellationToken.ToRequestOptions()).ConfigureAwait(false), (@_, data) => ModelReaderWriter.Read<StreamingItem>(BinaryData.FromBytes(data.ToArray()), ModelSerializationExtensions.WireOptions, SampleTypeSpecContext.Default), item => (item.Data.ToString() == "[DONE]"), cancellationToken);
         }
 
         /// <summary>
@@ -2087,7 +2087,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<AsyncStreamingResult<SseItem<BinaryData>>> ReceiveResponseEventsAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReceiveResponseEventsRequest(options);
+            using PipelineMessage message = this.CreateReceiveResponseEventsRequest(options);
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateSse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
@@ -2097,7 +2097,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<AsyncStreamingResult<SseItem<ResponseStreamEvent>>> ReceiveResponseEventsAsync(CancellationToken cancellationToken = default)
         {
-            using PipelineMessage message = CreateReceiveResponseEventsRequest(cancellationToken.ToRequestOptions());
+            using PipelineMessage message = this.CreateReceiveResponseEventsRequest(cancellationToken.ToRequestOptions());
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateSse<ResponseStreamEvent>(await Pipeline.ProcessMessageAsync(message, cancellationToken.ToRequestOptions()).ConfigureAwait(false), (eventType, data) => eventType switch
             {
@@ -2121,7 +2121,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual async Task<AsyncStreamingResult<BinaryData>> ReceiveExperimentalJsonLinesAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReceiveExperimentalJsonLinesRequest(options);
+            using PipelineMessage message = this.CreateReceiveExperimentalJsonLinesRequest(options);
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateJsonLines(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
@@ -2133,7 +2133,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual async Task<AsyncStreamingResult<PreviewDetails>> ReceiveExperimentalJsonLinesAsync(CancellationToken cancellationToken = default)
         {
-            using PipelineMessage message = CreateReceiveExperimentalJsonLinesRequest(cancellationToken.ToRequestOptions());
+            using PipelineMessage message = this.CreateReceiveExperimentalJsonLinesRequest(cancellationToken.ToRequestOptions());
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateJsonLines<PreviewDetails>(await Pipeline.ProcessMessageAsync(message, cancellationToken.ToRequestOptions()).ConfigureAwait(false), data => ModelReaderWriter.Read<PreviewDetails>(data, ModelSerializationExtensions.WireOptions, SampleTypeSpecContext.Default), cancellationToken);
         }
@@ -2159,7 +2159,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(targetDBName, nameof(targetDBName));
 
-            using PipelineMessage message = CreateGetAcronymParametersRequest(targetDBName, sourceIPAddress, guestOSType, options);
+            using PipelineMessage message = this.CreateGetAcronymParametersRequest(targetDBName, sourceIPAddress, guestOSType, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2183,7 +2183,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(targetDBName, nameof(targetDBName));
 
-            using PipelineMessage message = CreateGetAcronymParametersRequest(targetDBName, sourceIPAddress, guestOSType, options);
+            using PipelineMessage message = this.CreateGetAcronymParametersRequest(targetDBName, sourceIPAddress, guestOSType, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2199,7 +2199,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(targetDBName, nameof(targetDBName));
 
-            return GetAcronymParameters(targetDBName, sourceIPAddress, guestOSType, cancellationToken.ToRequestOptions());
+            return this.GetAcronymParameters(targetDBName, sourceIPAddress, guestOSType, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> Send acronym-named path, query, and header parameters. </summary>
@@ -2214,7 +2214,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(targetDBName, nameof(targetDBName));
 
-            return await GetAcronymParametersAsync(targetDBName, sourceIPAddress, guestOSType, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.GetAcronymParametersAsync(targetDBName, sourceIPAddress, guestOSType, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -2236,7 +2236,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(ipv4Address, nameof(ipv4Address));
 
-            using PipelineMessage message = CreateSetAcronymAddressesRequest(ipv4Address, ipv6Address, options);
+            using PipelineMessage message = this.CreateSetAcronymAddressesRequest(ipv4Address, ipv6Address, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2259,7 +2259,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(ipv4Address, nameof(ipv4Address));
 
-            using PipelineMessage message = CreateSetAcronymAddressesRequest(ipv4Address, ipv6Address, options);
+            using PipelineMessage message = this.CreateSetAcronymAddressesRequest(ipv4Address, ipv6Address, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2274,7 +2274,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(ipv4Address, nameof(ipv4Address));
 
-            return SetAcronymAddresses(ipv4Address, ipv6Address, cancellationToken.ToRequestOptions());
+            return this.SetAcronymAddresses(ipv4Address, ipv6Address, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> Send parameters with leading IP version acronyms. </summary>
@@ -2288,39 +2288,39 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNullOrEmpty(ipv4Address, nameof(ipv4Address));
 
-            return await SetAcronymAddressesAsync(ipv4Address, ipv6Address, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SetAcronymAddressesAsync(ipv4Address, ipv6Address, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary> Initializes a new instance of ExperimentalSamples. </summary>
 #pragma warning disable SAMPLE0009 // This generated code depends on experimental functionality.
         public virtual ExperimentalSamples GetExperimentalSamplesClient()
         {
-            return Volatile.Read(ref _cachedExperimentalSamples) ?? Interlocked.CompareExchange(ref _cachedExperimentalSamples, new ExperimentalSamples(Pipeline, _endpoint), null) ?? _cachedExperimentalSamples;
+            return (Volatile.Read(ref _cachedExperimentalSamples) ?? (Interlocked.CompareExchange(ref _cachedExperimentalSamples, new ExperimentalSamples(Pipeline, _endpoint), null) ?? _cachedExperimentalSamples));
         }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
 
         /// <summary> Initializes a new instance of AnimalOperations. </summary>
         public virtual AnimalOperations GetAnimalOperationsClient()
         {
-            return Volatile.Read(ref _cachedAnimalOperations) ?? Interlocked.CompareExchange(ref _cachedAnimalOperations, new AnimalOperations(Pipeline, _endpoint), null) ?? _cachedAnimalOperations;
+            return (Volatile.Read(ref _cachedAnimalOperations) ?? (Interlocked.CompareExchange(ref _cachedAnimalOperations, new AnimalOperations(Pipeline, _endpoint), null) ?? _cachedAnimalOperations));
         }
 
         /// <summary> Initializes a new instance of PetOperations. </summary>
         public virtual PetOperations GetPetOperationsClient()
         {
-            return Volatile.Read(ref _cachedPetOperations) ?? Interlocked.CompareExchange(ref _cachedPetOperations, new PetOperations(Pipeline, _endpoint), null) ?? _cachedPetOperations;
+            return (Volatile.Read(ref _cachedPetOperations) ?? (Interlocked.CompareExchange(ref _cachedPetOperations, new PetOperations(Pipeline, _endpoint), null) ?? _cachedPetOperations));
         }
 
         /// <summary> Initializes a new instance of DogOperations. </summary>
         public virtual DogOperations GetDogOperationsClient()
         {
-            return Volatile.Read(ref _cachedDogOperations) ?? Interlocked.CompareExchange(ref _cachedDogOperations, new DogOperations(Pipeline, _endpoint), null) ?? _cachedDogOperations;
+            return (Volatile.Read(ref _cachedDogOperations) ?? (Interlocked.CompareExchange(ref _cachedDogOperations, new DogOperations(Pipeline, _endpoint), null) ?? _cachedDogOperations));
         }
 
         /// <summary> Initializes a new instance of PlantOperations. </summary>
         public virtual PlantOperations GetPlantOperationsClient()
         {
-            return Volatile.Read(ref _cachedPlantOperations) ?? Interlocked.CompareExchange(ref _cachedPlantOperations, new PlantOperations(Pipeline, _endpoint), null) ?? _cachedPlantOperations;
+            return (Volatile.Read(ref _cachedPlantOperations) ?? (Interlocked.CompareExchange(ref _cachedPlantOperations, new PlantOperations(Pipeline, _endpoint), null) ?? _cachedPlantOperations));
         }
 
         /// <summary> Initializes a new instance of Metrics. </summary>
@@ -2346,13 +2346,13 @@ namespace SampleTypeSpec
         /// <summary> Initializes a new instance of UnionExtends. </summary>
         public virtual UnionExtends GetUnionExtendsClient()
         {
-            return Volatile.Read(ref _cachedUnionExtends) ?? Interlocked.CompareExchange(ref _cachedUnionExtends, new UnionExtends(Pipeline, _endpoint), null) ?? _cachedUnionExtends;
+            return (Volatile.Read(ref _cachedUnionExtends) ?? (Interlocked.CompareExchange(ref _cachedUnionExtends, new UnionExtends(Pipeline, _endpoint), null) ?? _cachedUnionExtends));
         }
 
         /// <summary> Initializes a new instance of ConstructorRequirements. </summary>
         public virtual ConstructorRequirements GetConstructorRequirementsClient()
         {
-            return Volatile.Read(ref _cachedConstructorRequirements) ?? Interlocked.CompareExchange(ref _cachedConstructorRequirements, new ConstructorRequirements(Pipeline, _endpoint), null) ?? _cachedConstructorRequirements;
+            return (Volatile.Read(ref _cachedConstructorRequirements) ?? (Interlocked.CompareExchange(ref _cachedConstructorRequirements, new ConstructorRequirements(Pipeline, _endpoint), null) ?? _cachedConstructorRequirements));
         }
     }
 }

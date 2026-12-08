@@ -12,7 +12,7 @@ namespace SampleTypeSpec
 {
     /// <summary>
     /// Base plant with discriminator
-    /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="Tree"/>.
+    /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="SampleTypeSpec.Tree"/>.
     /// </summary>
     public abstract partial class Plant
     {

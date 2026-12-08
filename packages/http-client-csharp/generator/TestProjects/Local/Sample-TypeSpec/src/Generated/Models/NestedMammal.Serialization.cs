@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The NestedMammal. </summary>
     public partial class NestedMammal : CollisionPetsUnion, IJsonModel<NestedMammal>
     {
-        /// <summary> Initializes a new instance of <see cref="NestedMammal"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.NestedMammal"/> for deserialization. </summary>
         internal NestedMammal()
         {
         }
@@ -25,48 +25,48 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override CollisionPetsUnion PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeNestedMammal(document.RootElement, options);
+                        return global::SampleTypeSpec.NestedMammal.DeserializeNestedMammal(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(NestedMammal)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.NestedMammal)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(NestedMammal)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.NestedMammal)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<NestedMammal>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<NestedMammal>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        NestedMammal IPersistableModel<NestedMammal>.Create(BinaryData data, ModelReaderWriterOptions options) => (NestedMammal)PersistableModelCreateCore(data, options);
+        NestedMammal IPersistableModel<NestedMammal>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.NestedMammal)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<NestedMammal>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="NestedMammal"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.NestedMammal"/> from. </param>
         public static explicit operator NestedMammal(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeNestedMammal(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.NestedMammal.DeserializeNestedMammal(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -74,7 +74,7 @@ namespace SampleTypeSpec
         void IJsonModel<NestedMammal>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -82,36 +82,36 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(NestedMammal)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.NestedMammal)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        NestedMammal IJsonModel<NestedMammal>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (NestedMammal)JsonModelCreateCore(ref reader, options);
+        NestedMammal IJsonModel<NestedMammal>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.NestedMammal)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override CollisionPetsUnion JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<NestedMammal>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(NestedMammal)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.NestedMammal)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeNestedMammal(document.RootElement, options);
+            return global::SampleTypeSpec.NestedMammal.DeserializeNestedMammal(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static NestedMammal DeserializeNestedMammal(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -124,7 +124,7 @@ namespace SampleTypeSpec
                     name = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
@@ -138,18 +138,18 @@ namespace SampleTypeSpec
 #pragma warning disable UNION001 // This generated code depends on experimental functionality.
         internal static void SerializeNestedPetsUnion(Utf8JsonWriter writer, NestedMammal value, ModelReaderWriterOptions options)
         {
-            if (value == null)
+            if ((value == null))
             {
                 writer.WriteNullValue();
                 return;
             }
-            if (value is ExperimentalUnionCat variant)
+            if ((value is ExperimentalUnionCat variant))
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("kind"u8);
                 writer.WriteStringValue("cat");
                 writer.WritePropertyName("value"u8);
-                writer.WriteObjectValue(variant, options);
+                writer.WriteObjectValue<ExperimentalUnionCat>(variant, options);
                 writer.WriteEndObject();
                 return;
             }
@@ -162,11 +162,11 @@ namespace SampleTypeSpec
 #pragma warning disable UNION001 // This generated code depends on experimental functionality.
         internal static NestedMammal DeserializeNestedPetsUnion(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind"u8, out JsonElement discriminator) || !(discriminator.ValueKind == JsonValueKind.String) || !element.TryGetProperty("value"u8, out JsonElement discriminator0) || discriminator0.ValueKind != JsonValueKind.Object)
+            if ((((((element.ValueKind != JsonValueKind.Object) || !element.TryGetProperty("kind"u8, out JsonElement discriminator)) || !(discriminator.ValueKind == JsonValueKind.String)) || !element.TryGetProperty("value"u8, out JsonElement discriminator0)) || (discriminator0.ValueKind != JsonValueKind.Object)))
             {
                 throw new JsonException("Invalid object envelope for union 'NestedPets'.");
             }
@@ -186,18 +186,18 @@ namespace SampleTypeSpec
 #pragma warning disable UNION001 // This generated code depends on experimental functionality.
         internal static void SerializeCollisionPetsUnion2(Utf8JsonWriter writer, NestedMammal value, ModelReaderWriterOptions options)
         {
-            if (value == null)
+            if ((value == null))
             {
                 writer.WriteNullValue();
                 return;
             }
-            if (value is ExperimentalUnionCat variant)
+            if ((value is ExperimentalUnionCat variant))
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("kind"u8);
                 writer.WriteStringValue("cat");
                 writer.WritePropertyName("value"u8);
-                writer.WriteObjectValue(variant, options);
+                writer.WriteObjectValue<ExperimentalUnionCat>(variant, options);
                 writer.WriteEndObject();
                 return;
             }
@@ -210,11 +210,11 @@ namespace SampleTypeSpec
 #pragma warning disable UNION001 // This generated code depends on experimental functionality.
         internal static NestedMammal DeserializeCollisionPetsUnion2(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind"u8, out JsonElement discriminator) || !(discriminator.ValueKind == JsonValueKind.String) || !element.TryGetProperty("value"u8, out JsonElement discriminator0) || discriminator0.ValueKind != JsonValueKind.Object)
+            if ((((((element.ValueKind != JsonValueKind.Object) || !element.TryGetProperty("kind"u8, out JsonElement discriminator)) || !(discriminator.ValueKind == JsonValueKind.String)) || !element.TryGetProperty("value"u8, out JsonElement discriminator0)) || (discriminator0.ValueKind != JsonValueKind.Object)))
             {
                 throw new JsonException("Invalid object envelope for union 'CollisionPets'.");
             }

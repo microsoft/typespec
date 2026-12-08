@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The DirectUnionPet. </summary>
     public partial class DirectUnionPet : DirectUnionCustomBase, IJsonModel<DirectUnionPet>
     {
-        /// <summary> Initializes a new instance of <see cref="DirectUnionPet"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DirectUnionPet"/> for deserialization. </summary>
         internal DirectUnionPet()
         {
         }
@@ -25,58 +25,58 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DirectUnionPet PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeDirectUnionPet(document.RootElement, options);
+                        return global::SampleTypeSpec.DirectUnionPet.DeserializeDirectUnionPet(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(DirectUnionPet)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DirectUnionPet)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(DirectUnionPet)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DirectUnionPet)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<DirectUnionPet>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<DirectUnionPet>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DirectUnionPet IPersistableModel<DirectUnionPet>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        DirectUnionPet IPersistableModel<DirectUnionPet>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DirectUnionPet>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="directUnionPet"> The <see cref="DirectUnionPet"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(DirectUnionPet directUnionPet)
+        /// <param name="directUnionPet"> The <see cref="global::SampleTypeSpec.DirectUnionPet"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(DirectUnionPet directUnionPet)
         {
-            if (directUnionPet == null)
+            if ((directUnionPet == null))
             {
                 return null;
             }
-            return BinaryContent.Create(directUnionPet, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(directUnionPet, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="DirectUnionPet"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.DirectUnionPet"/> from. </param>
         public static explicit operator DirectUnionPet(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeDirectUnionPet(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.DirectUnionPet.DeserializeDirectUnionPet(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -84,7 +84,7 @@ namespace SampleTypeSpec
         void IJsonModel<DirectUnionPet>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -92,10 +92,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(DirectUnionPet)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DirectUnionPet)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
@@ -109,7 +109,7 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("serializeDirectPetsUnion"u8);
                 writer.WriteStringValue(SerializeDirectPetsUnion);
             }
-            if (options.Format != "W" && _additionalBinaryDataProperties != null)
+            if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
             {
                 foreach (var item in _additionalBinaryDataProperties)
                 {
@@ -128,26 +128,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DirectUnionPet IJsonModel<DirectUnionPet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        DirectUnionPet IJsonModel<DirectUnionPet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DirectUnionPet JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DirectUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(DirectUnionPet)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DirectUnionPet)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeDirectUnionPet(document.RootElement, options);
+            return global::SampleTypeSpec.DirectUnionPet.DeserializeDirectUnionPet(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static DirectUnionPet DeserializeDirectUnionPet(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -172,7 +172,7 @@ namespace SampleTypeSpec
                     serializeDirectPetsUnion = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
@@ -185,18 +185,18 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static void SerializeDirectPetsUnion3(Utf8JsonWriter writer, DirectUnionPet value, ModelReaderWriterOptions options)
         {
-            if (value == null)
+            if ((value == null))
             {
                 writer.WriteNullValue();
                 return;
             }
-            if (value is DirectUnionCat variant)
+            if ((value is DirectUnionCat variant))
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("kind"u8);
                 writer.WriteStringValue("cat");
                 writer.WritePropertyName("value"u8);
-                writer.WriteObjectValue(variant, options);
+                writer.WriteObjectValue<DirectUnionCat>(variant, options);
                 writer.WriteEndObject();
                 return;
             }
@@ -207,11 +207,11 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static DirectUnionPet DeserializeDirectPetsUnion3(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind"u8, out JsonElement discriminator) || !(discriminator.ValueKind == JsonValueKind.String) || !element.TryGetProperty("value"u8, out JsonElement discriminator0) || discriminator0.ValueKind != JsonValueKind.Object)
+            if ((((((element.ValueKind != JsonValueKind.Object) || !element.TryGetProperty("kind"u8, out JsonElement discriminator)) || !(discriminator.ValueKind == JsonValueKind.String)) || !element.TryGetProperty("value"u8, out JsonElement discriminator0)) || (discriminator0.ValueKind != JsonValueKind.Object)))
             {
                 throw new JsonException("Invalid object envelope for union 'DirectPets'.");
             }

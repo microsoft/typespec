@@ -21,7 +21,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<UnionEnumValueProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(UnionEnumValueProperty unionEnumValueProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(UnionEnumValueProperty unionEnumValueProperty) => throw null;
 
         public static explicit operator UnionEnumValueProperty(ClientResult result) => throw null;
 

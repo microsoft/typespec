@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> Another sample dynamic model. </summary>
     public partial class AnotherDynamicModel
     {
-        [Experimental("SCME0001")]
+        [ExperimentalAttribute("SCME0001")]
         private JsonPatch _patch;
 
         /// <summary> Initializes a new instance of <see cref="AnotherDynamicModel"/>. </summary>
@@ -41,9 +41,9 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
         /// <summary> Gets the Patch. </summary>
-        [JsonIgnore]
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Experimental("SCME0001")]
+        [JsonIgnoreAttribute]
+        [EditorBrowsableAttribute(EditorBrowsableState.Never)]
+        [ExperimentalAttribute("SCME0001")]
         public ref JsonPatch Patch => ref _patch;
 
         /// <summary> Gets the Bar. </summary>

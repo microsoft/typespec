@@ -11,12 +11,12 @@ using System.Collections.Generic;
 namespace SampleTypeSpec
 {
     /// <summary> The ExternalUnionCat. </summary>
-    public partial class ExternalUnionCat : object
+    public partial class ExternalUnionCat : Object
     {
         /// <summary> Keeps track of any properties unknown to the library. </summary>
         private protected readonly IDictionary<string, BinaryData> _additionalBinaryDataProperties;
 
-        /// <summary> Initializes a new instance of <see cref="ExternalUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.ExternalUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public ExternalUnionCat(string name)
@@ -26,7 +26,7 @@ namespace SampleTypeSpec
             Name = name;
         }
 
-        /// <summary> Initializes a new instance of <see cref="ExternalUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.ExternalUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal ExternalUnionCat(string name, IDictionary<string, BinaryData> additionalBinaryDataProperties)

@@ -82,7 +82,7 @@ namespace SampleTypeSpec
 
             _endpoint = endpoint;
             _metricsNamespace = metricsNamespace;
-            if (authenticationPolicy != null)
+            if ((authenticationPolicy != null))
             {
                 Pipeline = ClientPipeline.Create(options, Array.Empty<PipelinePolicy>(), new PipelinePolicy[] { new UserAgentPolicy(typeof(Metrics).Assembly), authenticationPolicy }, Array.Empty<PipelinePolicy>());
             }
@@ -116,7 +116,7 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of Metrics from a <see cref="MetricsSettings"/>. </summary>
         /// <param name="settings"> The settings for Metrics. </param>
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         public Metrics(MetricsSettings settings) : this(AuthenticationPolicy.Create(settings), settings?.SampleTypeSpecUrl, settings?.MetricsNamespace, settings?.Options)
         {
         }
@@ -138,7 +138,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetWidgetMetrics(string day, RequestOptions options = null)
         {
-            using PipelineMessage message = CreateGetWidgetMetricsRequest(day, options);
+            using PipelineMessage message = this.CreateGetWidgetMetricsRequest(day, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -156,7 +156,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetWidgetMetricsAsync(string day, RequestOptions options = null)
         {
-            using PipelineMessage message = CreateGetWidgetMetricsRequest(day, options);
+            using PipelineMessage message = this.CreateGetWidgetMetricsRequest(day, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -166,8 +166,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<GetWidgetMetricsResult> GetWidgetMetrics(DaysOfWeekExtensibleEnum day, CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetWidgetMetrics(day.ToString(), cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((GetWidgetMetricsResult)result, result.GetRawResponse());
+            ClientResult result = this.GetWidgetMetrics(day.ToString(), cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((GetWidgetMetricsResult)result), result.GetRawResponse());
         }
 
         /// <summary> Get Widget metrics for given day of week. </summary>
@@ -176,8 +176,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<GetWidgetMetricsResult>> GetWidgetMetricsAsync(DaysOfWeekExtensibleEnum day, CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetWidgetMetricsAsync(day.ToString(), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((GetWidgetMetricsResult)result, result.GetRawResponse());
+            ClientResult result = await this.GetWidgetMetricsAsync(day.ToString(), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((GetWidgetMetricsResult)result), result.GetRawResponse());
         }
     }
 }

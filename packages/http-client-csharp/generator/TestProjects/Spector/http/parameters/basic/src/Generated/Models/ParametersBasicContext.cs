@@ -7,7 +7,7 @@ using Parameters.Basic._ExplicitBody;
 
 namespace Parameters.Basic
 {
-    [ModelReaderWriterBuildable(typeof(User))]
+    [ModelReaderWriterBuildableAttribute(typeof(User))]
     public partial class ParametersBasicContext : ModelReaderWriterContext
     {
     }

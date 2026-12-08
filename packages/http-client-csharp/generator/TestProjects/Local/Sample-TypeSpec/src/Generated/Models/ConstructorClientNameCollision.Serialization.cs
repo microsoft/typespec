@@ -24,13 +24,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override ConstructorClientNameCollisionBase PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeConstructorClientNameCollision(document.RootElement, options);
+                        return ConstructorClientNameCollision.DeserializeConstructorClientNameCollision(document.RootElement, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(ConstructorClientNameCollision)} does not support reading '{options.Format}' format.");
@@ -40,7 +40,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -51,11 +51,11 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<ConstructorClientNameCollision>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<ConstructorClientNameCollision>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorClientNameCollision IPersistableModel<ConstructorClientNameCollision>.Create(BinaryData data, ModelReaderWriterOptions options) => (ConstructorClientNameCollision)PersistableModelCreateCore(data, options);
+        ConstructorClientNameCollision IPersistableModel<ConstructorClientNameCollision>.Create(BinaryData data, ModelReaderWriterOptions options) => ((ConstructorClientNameCollision)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<ConstructorClientNameCollision>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
@@ -65,7 +65,7 @@ namespace SampleTypeSpec
         void IJsonModel<ConstructorClientNameCollision>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -73,8 +73,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(ConstructorClientNameCollision)} does not support writing '{format}' format.");
             }
@@ -85,26 +85,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorClientNameCollision IJsonModel<ConstructorClientNameCollision>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (ConstructorClientNameCollision)JsonModelCreateCore(ref reader, options);
+        ConstructorClientNameCollision IJsonModel<ConstructorClientNameCollision>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((ConstructorClientNameCollision)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override ConstructorClientNameCollisionBase JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorClientNameCollision>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(ConstructorClientNameCollision)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeConstructorClientNameCollision(document.RootElement, options);
+            return ConstructorClientNameCollision.DeserializeConstructorClientNameCollision(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static ConstructorClientNameCollision DeserializeConstructorClientNameCollision(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -123,7 +123,7 @@ namespace SampleTypeSpec
                     valueProperty = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

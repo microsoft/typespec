@@ -23,7 +23,7 @@ namespace Payload.Pageable._ServerDrivenPagination.AlternateInitialVerb
 
         string IPersistableModel<Filter>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(Filter filter) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(Filter filter) => throw null;
 
         void IJsonModel<Filter>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

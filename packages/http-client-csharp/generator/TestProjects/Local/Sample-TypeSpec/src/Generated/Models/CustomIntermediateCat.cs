@@ -13,14 +13,14 @@ namespace SampleTypeSpec
     /// <summary> The CustomIntermediateCat. </summary>
     public partial class CustomIntermediateCat : CustomIntermediateMammal
     {
-        /// <summary> Initializes a new instance of <see cref="CustomIntermediateCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.CustomIntermediateCat"/>. </summary>
         /// <param name="meow"></param>
         public CustomIntermediateCat(bool meow)
         {
             Meow = meow;
         }
 
-        /// <summary> Initializes a new instance of <see cref="CustomIntermediateCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.CustomIntermediateCat"/>. </summary>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="meow"></param>
         internal CustomIntermediateCat(IDictionary<string, BinaryData> additionalBinaryDataProperties, bool meow) : base(additionalBinaryDataProperties)

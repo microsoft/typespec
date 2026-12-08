@@ -22,7 +22,7 @@ namespace SampleTypeSpec
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="renamedItems"></param>
         /// <param name="renamedValues"></param>
-        internal ConstructorReadOnlyCollectionOverride(IDictionary<string, BinaryData> additionalBinaryDataProperties, IList<string> renamedItems, IDictionary<string, string> renamedValues) : base(renamedItems == null ? null : renamedItems as ChangeTrackingList<string> ?? new ChangeTrackingList<string>(renamedItems), renamedValues == null ? null : renamedValues as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(renamedValues), additionalBinaryDataProperties)
+        internal ConstructorReadOnlyCollectionOverride(IDictionary<string, BinaryData> additionalBinaryDataProperties, IList<string> renamedItems, IDictionary<string, string> renamedValues) : base((renamedItems == null) ? null : (((IList<string>)renamedItems) as ChangeTrackingList<string> ?? new ChangeTrackingList<string>(((IList<string>)renamedItems))), (renamedValues == null) ? null : (((IDictionary<string, string>)renamedValues) as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(((IDictionary<string, string>)renamedValues))), additionalBinaryDataProperties)
         {
         }
 

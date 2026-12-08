@@ -23,7 +23,7 @@ namespace Routes
 
         string IPersistableModel<ExpandParameters>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(ExpandParameters expandParameters) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(ExpandParameters expandParameters) => throw null;
 
         void IJsonModel<ExpandParameters>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

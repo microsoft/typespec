@@ -16,10 +16,10 @@ namespace SampleTypeSpec
     /// <summary> The DynamicUnionPetContainer. </summary>
     public partial class DynamicUnionPetContainer
     {
-        [Experimental("SCME0001")]
+        [ExperimentalAttribute("SCME0001")]
         private JsonPatch _patch;
 
-        /// <summary> Initializes a new instance of <see cref="DynamicUnionPetContainer"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/>. </summary>
         public DynamicUnionPetContainer()
         {
             Pets = new ChangeTrackingList<UnionPet>();
@@ -28,7 +28,7 @@ namespace SampleTypeSpec
             NestedLookup = new ChangeTrackingList<IDictionary<string, UnionPet>>();
         }
 
-        /// <summary> Initializes a new instance of <see cref="DynamicUnionPetContainer"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/>. </summary>
         /// <param name="pets"></param>
         /// <param name="lookup"></param>
         /// <param name="nested"></param>
@@ -46,9 +46,9 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
         /// <summary> Gets the Patch. </summary>
-        [JsonIgnore]
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Experimental("SCME0001")]
+        [JsonIgnoreAttribute]
+        [EditorBrowsableAttribute(EditorBrowsableState.Never)]
+        [ExperimentalAttribute("SCME0001")]
         public ref JsonPatch Patch => ref _patch;
 
         /// <summary> Gets the Pets. </summary>

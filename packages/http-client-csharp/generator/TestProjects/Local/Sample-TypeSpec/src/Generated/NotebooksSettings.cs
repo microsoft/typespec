@@ -13,7 +13,7 @@ using Microsoft.Extensions.Configuration;
 namespace SampleTypeSpec
 {
     /// <summary> Represents the settings used to configure a <see cref="Notebooks"/> that can be loaded from an <see cref="IConfigurationSection"/>. </summary>
-    [Experimental("SCME0002")]
+    [ExperimentalAttribute("SCME0002")]
     public partial class NotebooksSettings : ClientSettings
     {
         /// <summary> Gets or sets the SampleTypeSpecUrl. </summary>
@@ -31,17 +31,17 @@ namespace SampleTypeSpec
         {
             if (Uri.TryCreate(section["SampleTypeSpecUrl"], UriKind.Absolute, out Uri sampleTypeSpecUrl))
             {
-                SampleTypeSpecUrl = sampleTypeSpecUrl;
+                this.SampleTypeSpecUrl = sampleTypeSpecUrl;
             }
             string notebook = section["Notebook"];
             if (!string.IsNullOrEmpty(notebook))
             {
-                Notebook = notebook;
+                this.Notebook = notebook;
             }
             IConfigurationSection optionsSection = section.GetSection("Options");
             if (optionsSection.Exists())
             {
-                Options = new SampleTypeSpecClientOptions(optionsSection);
+                this.Options = new SampleTypeSpecClientOptions(optionsSection);
             }
         }
     }

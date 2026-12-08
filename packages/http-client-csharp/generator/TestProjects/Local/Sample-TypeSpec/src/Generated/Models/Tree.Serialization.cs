@@ -19,7 +19,7 @@ namespace SampleTypeSpec
     /// <summary> Tree is a specific type of plant. </summary>
     public partial class Tree : Plant, IJsonModel<Tree>
     {
-        /// <summary> Initializes a new instance of <see cref="Tree"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.Tree"/> for deserialization. </summary>
         internal Tree()
         {
         }
@@ -28,28 +28,28 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override Plant PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeTree(document.RootElement, options);
+                        return global::SampleTypeSpec.Tree.DeserializeTree(document.RootElement, options);
                     }
                 case "X":
                     using (Stream dataStream = data.ToStream())
                     {
-                        return DeserializeTree(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
+                        return global::SampleTypeSpec.Tree.DeserializeTree(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(Tree)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Tree)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -59,40 +59,40 @@ namespace SampleTypeSpec
                     {
                         using (XmlWriter writer = XmlWriter.Create(stream, ModelSerializationExtensions.XmlWriterSettings))
                         {
-                            WriteXml(writer, options, "Tree");
+                            this.WriteXml(writer, options, "Tree");
                         }
-                        if (stream.Position > int.MaxValue)
+                        if ((stream.Position > int.MaxValue))
                         {
                             return BinaryData.FromStream(stream);
                         }
                         else
                         {
-                            return new BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position));
+                            return new BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position)));
                         }
                     }
                 default:
-                    throw new FormatException($"The model {nameof(Tree)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.Tree)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<Tree>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<Tree>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Tree IPersistableModel<Tree>.Create(BinaryData data, ModelReaderWriterOptions options) => (Tree)PersistableModelCreateCore(data, options);
+        Tree IPersistableModel<Tree>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.Tree)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<Tree>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="tree"> The <see cref="Tree"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(Tree tree)
+        /// <param name="tree"> The <see cref="global::SampleTypeSpec.Tree"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(Tree tree)
         {
-            if (tree == null)
+            if ((tree == null))
             {
                 return null;
             }
-            return BinaryContent.Create(tree, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(tree, ModelSerializationExtensions.WireOptions);
         }
 
         /// <summary> Converts the model to BinaryContent using the specified format. </summary>
@@ -100,27 +100,27 @@ namespace SampleTypeSpec
         internal BinaryContent ToBinaryContent(string format)
         {
             ModelReaderWriterOptions options = new ModelReaderWriterOptions(format);
-            return BinaryContent.Create(this, options);
+            return global::System.ClientModel.BinaryContent.Create(this, options);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="Tree"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.Tree"/> from. </param>
         public static explicit operator Tree(ClientResult result)
         {
             using PipelineResponse response = result.GetRawResponse();
 
-            if (response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            if ((response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase)))
             {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-                return DeserializeTree(document.RootElement, ModelSerializationExtensions.WireOptions);
+                return global::SampleTypeSpec.Tree.DeserializeTree(document.RootElement, ModelSerializationExtensions.WireOptions);
             }
 
             using Stream stream = response.ContentStream;
-            if (stream == null)
+            if ((stream == null))
             {
                 return default;
             }
 
-            return DeserializeTree(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.Tree.DeserializeTree(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -128,7 +128,7 @@ namespace SampleTypeSpec
         void IJsonModel<Tree>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -136,17 +136,17 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(Tree)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Tree)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             writer.WritePropertyName("age"u8);
             writer.WriteNumberValue(Age);
             if (Optional.IsDefined(NullableText, _nullableTextIsDefined))
             {
-                if (NullableText != null)
+                if ((NullableText != null))
                 {
                     writer.WritePropertyName("nullableText"u8);
                     writer.WriteStringValue(NullableText);
@@ -158,14 +158,14 @@ namespace SampleTypeSpec
             }
             if (Optional.IsCollectionDefined(NullableLabels))
             {
-                if (NullableLabels != null)
+                if ((NullableLabels != null))
                 {
                     writer.WritePropertyName("nullableLabels"u8);
                     writer.WriteStartObject();
                     foreach (var item in NullableLabels)
                     {
                         writer.WritePropertyName(item.Key);
-                        if (item.Value == null)
+                        if ((item.Value == null))
                         {
                             writer.WriteNullValue();
                             continue;
@@ -183,26 +183,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        Tree IJsonModel<Tree>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (Tree)JsonModelCreateCore(ref reader, options);
+        Tree IJsonModel<Tree>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.Tree)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override Plant JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(Tree)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Tree)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeTree(document.RootElement, options);
+            return global::SampleTypeSpec.Tree.DeserializeTree(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static Tree DeserializeTree(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -239,7 +239,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableText"u8))
                 {
                     nullableTextIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableText = null;
                         continue;
@@ -249,7 +249,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nullableLabels"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableLabels = null;
                         continue;
@@ -257,7 +257,7 @@ namespace SampleTypeSpec
                     Dictionary<string, string> dictionary = new Dictionary<string, string>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -269,7 +269,7 @@ namespace SampleTypeSpec
                     nullableLabels = dictionary;
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
@@ -292,14 +292,14 @@ namespace SampleTypeSpec
         /// <param name="nameHint"> An optional name hint. </param>
         private void WriteXml(XmlWriter writer, ModelReaderWriterOptions options, string nameHint)
         {
-            if (nameHint != null)
+            if ((nameHint != null))
             {
                 writer.WriteStartElement(nameHint);
             }
 
-            XmlModelWriteCore(writer, options);
+            this.XmlModelWriteCore(writer, options);
 
-            if (nameHint != null)
+            if ((nameHint != null))
             {
                 writer.WriteEndElement();
             }
@@ -309,10 +309,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal override void XmlModelWriteCore(XmlWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "X")
+            string format = (options.Format == "W") ? ((IPersistableModel<Tree>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "X"))
             {
-                throw new FormatException($"The model {nameof(Tree)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.Tree)} does not support writing '{format}' format.");
             }
 
             base.XmlModelWriteCore(writer, options);
@@ -325,7 +325,7 @@ namespace SampleTypeSpec
                 writer.WriteValue(NullableText);
                 writer.WriteEndElement();
             }
-            if (NullableLabels != null && Optional.IsCollectionDefined(NullableLabels))
+            if (((NullableLabels != null) && Optional.IsCollectionDefined(NullableLabels)))
             {
                 writer.WriteStartElement("nullableLabels");
                 foreach (var pair in NullableLabels)
@@ -342,7 +342,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static Tree DeserializeTree(XElement element, ModelReaderWriterOptions options)
         {
-            if (element == null)
+            if ((element == null))
             {
                 return null;
             }
@@ -358,37 +358,37 @@ namespace SampleTypeSpec
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if (localName == "species")
+                if ((localName == "species"))
                 {
-                    species = (string)child;
+                    species = ((string)child);
                     continue;
                 }
-                if (localName == "id")
+                if ((localName == "id"))
                 {
-                    id = (string)child;
+                    id = ((string)child);
                     continue;
                 }
-                if (localName == "height")
+                if ((localName == "height"))
                 {
-                    height = (int)child;
+                    height = ((int)child);
                     continue;
                 }
-                if (localName == "age")
+                if ((localName == "age"))
                 {
-                    age = (int)child;
+                    age = ((int)child);
                     continue;
                 }
-                if (localName == "nullableText")
+                if ((localName == "nullableText"))
                 {
-                    nullableText = (string)child;
+                    nullableText = ((string)child);
                     continue;
                 }
-                if (localName == "nullableLabels")
+                if ((localName == "nullableLabels"))
                 {
                     Dictionary<string, string> dictionary = new Dictionary<string, string>();
                     foreach (var e in child.Elements())
                     {
-                        dictionary.Add(e.Name.LocalName, (string)e);
+                        dictionary.Add(e.Name.LocalName, ((string)e));
                     }
                     nullableLabels = dictionary;
                     continue;
@@ -401,7 +401,7 @@ namespace SampleTypeSpec
                 additionalBinaryDataProperties,
                 age,
                 nullableText,
-                nullableLabels ?? new ChangeTrackingDictionary<string, string>());
+                (nullableLabels ?? new ChangeTrackingDictionary<string, string>()));
         }
     }
 }

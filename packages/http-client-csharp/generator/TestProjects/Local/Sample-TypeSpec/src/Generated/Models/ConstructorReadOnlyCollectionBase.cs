@@ -31,8 +31,8 @@ namespace SampleTypeSpec
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         internal ConstructorReadOnlyCollectionBase(IReadOnlyList<string> items, IReadOnlyDictionary<string, string> values, IDictionary<string, BinaryData> additionalBinaryDataProperties)
         {
-            _items = items == null ? null : items as ChangeTrackingList<string> ?? new ChangeTrackingList<string>(items);
-            _values = values == null ? null : values as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(values);
+            _items = (items == null) ? null : (((IReadOnlyList<string>)items) as ChangeTrackingList<string> ?? new ChangeTrackingList<string>(((IReadOnlyList<string>)items)));
+            _values = (values == null) ? null : (((IReadOnlyDictionary<string, string>)values) as ChangeTrackingDictionary<string, string> ?? new ChangeTrackingDictionary<string, string>(((IReadOnlyDictionary<string, string>)values)));
             _additionalBinaryDataProperties = additionalBinaryDataProperties;
         }
 

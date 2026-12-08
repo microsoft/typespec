@@ -25,13 +25,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override ConstructorBase PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeConstructorOverride(document.RootElement, options);
+                        return ConstructorOverride.DeserializeConstructorOverride(document.RootElement, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(ConstructorOverride)} does not support reading '{options.Format}' format.");
@@ -41,7 +41,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -52,23 +52,23 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<ConstructorOverride>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<ConstructorOverride>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorOverride IPersistableModel<ConstructorOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => (ConstructorOverride)PersistableModelCreateCore(data, options);
+        ConstructorOverride IPersistableModel<ConstructorOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => ((ConstructorOverride)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<ConstructorOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="constructorOverride"> The <see cref="ConstructorOverride"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(ConstructorOverride constructorOverride)
+        /// <param name="constructorOverride"> The <see cref="ConstructorOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(ConstructorOverride constructorOverride)
         {
-            if (constructorOverride == null)
+            if ((constructorOverride == null))
             {
                 return null;
             }
-            return BinaryContent.Create(constructorOverride, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(constructorOverride, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -76,7 +76,7 @@ namespace SampleTypeSpec
         void IJsonModel<ConstructorOverride>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -84,8 +84,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(ConstructorOverride)} does not support writing '{format}' format.");
             }
@@ -96,26 +96,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        ConstructorOverride IJsonModel<ConstructorOverride>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (ConstructorOverride)JsonModelCreateCore(ref reader, options);
+        ConstructorOverride IJsonModel<ConstructorOverride>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((ConstructorOverride)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override ConstructorBase JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<ConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(ConstructorOverride)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeConstructorOverride(document.RootElement, options);
+            return ConstructorOverride.DeserializeConstructorOverride(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static ConstructorOverride DeserializeConstructorOverride(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -135,7 +135,7 @@ namespace SampleTypeSpec
                     List<string> array = new List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -152,12 +152,12 @@ namespace SampleTypeSpec
                     value = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
             }
-            return new ConstructorOverride(mode, items ?? new ChangeTrackingList<string>(), additionalBinaryDataProperties, value);
+            return new ConstructorOverride(mode, (items ?? new ChangeTrackingList<string>()), additionalBinaryDataProperties, value);
         }
     }
 }

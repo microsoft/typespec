@@ -23,7 +23,7 @@ namespace Encode.Duration._Property
 
         string IPersistableModel<DefaultDurationProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(DefaultDurationProperty defaultDurationProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(DefaultDurationProperty defaultDurationProperty) => throw null;
 
         public static explicit operator DefaultDurationProperty(ClientResult result) => throw null;
 

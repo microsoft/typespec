@@ -16,18 +16,18 @@ namespace SampleTypeSpec
     public partial class SampleTypeSpecClientOptions : ClientPipelineOptions
     {
 #pragma warning disable SAMPLE0010 // This generated code depends on experimental functionality.
-        private const ServiceVersion LatestVersion = ServiceVersion.V2024_08_16_Preview;
+        private const global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion LatestVersion = global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion.V2024_08_16_Preview;
 #pragma warning restore SAMPLE0010 // This generated code depends on experimental functionality.
 
         /// <summary> Initializes a new instance of SampleTypeSpecClientOptions. </summary>
         /// <param name="version"> The service version. </param>
-        public SampleTypeSpecClientOptions(ServiceVersion version = LatestVersion)
+        public SampleTypeSpecClientOptions(global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion version = LatestVersion)
         {
 #pragma warning disable SAMPLE0010 // This generated code depends on experimental functionality.
             Version = version switch
             {
-                ServiceVersion.V2024_07_16_Preview => "2024-07-16-preview",
-                ServiceVersion.V2024_08_16_Preview => "2024-08-16-preview",
+                global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion.V2024_07_16_Preview => "2024-07-16-preview",
+                global::SampleTypeSpec.SampleTypeSpecClientOptions.ServiceVersion.V2024_08_16_Preview => "2024-08-16-preview",
                 _ => throw new NotSupportedException()
             };
 #pragma warning restore SAMPLE0010 // This generated code depends on experimental functionality.
@@ -35,17 +35,17 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of SampleTypeSpecClientOptions from configuration. </summary>
         /// <param name="section"> The configuration section. </param>
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         internal SampleTypeSpecClientOptions(IConfigurationSection section) : base(section)
         {
             Version = "2024-08-16-preview";
-            if (section is null || !section.Exists())
+            if (((section is null) || !section.Exists()))
             {
                 return;
             }
-            if (section["Version"] is string version)
+            if ((section["Version"] is string version))
             {
-                Version = version;
+                this.Version = version;
             }
         }
 
@@ -58,7 +58,7 @@ namespace SampleTypeSpec
             /// <summary> V2024_07_16_Preview. </summary>
             V2024_07_16_Preview = 1,
             /// <summary> V2024_08_16_Preview. </summary>
-            [Experimental("SAMPLE0010")]
+            [ExperimentalAttribute("SAMPLE0010")]
             V2024_08_16_Preview = 2
         }
     }

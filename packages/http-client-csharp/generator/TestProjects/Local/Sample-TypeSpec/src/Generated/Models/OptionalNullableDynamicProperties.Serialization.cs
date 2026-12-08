@@ -18,13 +18,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override OptionalNullableBase PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeOptionalNullableDynamicProperties(document.RootElement, data, options);
+                        return OptionalNullableDynamicProperties.DeserializeOptionalNullableDynamicProperties(document.RootElement, data, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(OptionalNullableDynamicProperties)} does not support reading '{options.Format}' format.");
@@ -34,7 +34,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -45,11 +45,11 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<OptionalNullableDynamicProperties>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<OptionalNullableDynamicProperties>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        OptionalNullableDynamicProperties IPersistableModel<OptionalNullableDynamicProperties>.Create(BinaryData data, ModelReaderWriterOptions options) => (OptionalNullableDynamicProperties)PersistableModelCreateCore(data, options);
+        OptionalNullableDynamicProperties IPersistableModel<OptionalNullableDynamicProperties>.Create(BinaryData data, ModelReaderWriterOptions options) => ((OptionalNullableDynamicProperties)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<OptionalNullableDynamicProperties>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
@@ -67,7 +67,7 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -75,15 +75,15 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(OptionalNullableDynamicProperties)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if (Optional.IsDefined(InheritedNullable, _inheritedNullableIsDefined) && !Patch.Contains("$.inheritedNullable"u8))
+            if ((Optional.IsDefined(InheritedNullable, _inheritedNullableIsDefined) && !Patch.Contains("$.inheritedNullable"u8)))
             {
-                if (InheritedNullable != null)
+                if ((InheritedNullable != null))
                 {
                     writer.WritePropertyName("inheritedNullable"u8);
                     writer.WriteStringValue(InheritedNullable);
@@ -100,19 +100,19 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        OptionalNullableDynamicProperties IJsonModel<OptionalNullableDynamicProperties>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (OptionalNullableDynamicProperties)JsonModelCreateCore(ref reader, options);
+        OptionalNullableDynamicProperties IJsonModel<OptionalNullableDynamicProperties>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((OptionalNullableDynamicProperties)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override OptionalNullableBase JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableDynamicProperties>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(OptionalNullableDynamicProperties)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeOptionalNullableDynamicProperties(document.RootElement, null, options);
+            return OptionalNullableDynamicProperties.DeserializeOptionalNullableDynamicProperties(document.RootElement, null, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
@@ -120,21 +120,21 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static OptionalNullableDynamicProperties DeserializeOptionalNullableDynamicProperties(JsonElement element, BinaryData data, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
             bool inheritedNullableIsDefined = false;
             string inheritedNullable = default;
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            JsonPatch patch = new JsonPatch(data is null ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
+            JsonPatch patch = new JsonPatch((data is null) ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             foreach (var prop in element.EnumerateObject())
             {
                 if (prop.NameEquals("inheritedNullable"u8))
                 {
                     inheritedNullableIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         inheritedNullable = null;
                         continue;

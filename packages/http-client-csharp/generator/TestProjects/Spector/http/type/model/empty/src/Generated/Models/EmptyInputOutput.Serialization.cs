@@ -21,7 +21,7 @@ namespace _Type.Model.Empty
 
         string IPersistableModel<EmptyInputOutput>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(EmptyInputOutput emptyInputOutput) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(EmptyInputOutput emptyInputOutput) => throw null;
 
         public static explicit operator EmptyInputOutput(ClientResult result) => throw null;
 

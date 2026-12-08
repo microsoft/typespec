@@ -23,7 +23,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<FloatProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(FloatProperty floatProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(FloatProperty floatProperty) => throw null;
 
         public static explicit operator FloatProperty(ClientResult result) => throw null;
 

@@ -23,7 +23,7 @@ namespace Encode.Duration._Property
 
         string IPersistableModel<Int32MillisecondsLargerUnitDurationProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(Int32MillisecondsLargerUnitDurationProperty int32MillisecondsLargerUnitDurationProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(Int32MillisecondsLargerUnitDurationProperty int32MillisecondsLargerUnitDurationProperty) => throw null;
 
         public static explicit operator Int32MillisecondsLargerUnitDurationProperty(ClientResult result) => throw null;
 

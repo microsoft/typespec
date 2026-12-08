@@ -10,13 +10,13 @@ using System.Diagnostics.CodeAnalysis;
 namespace SampleTypeSpec
 {
     /// <summary></summary>
-    [Experimental("SAMPLE0004")]
+    [ExperimentalAttribute("SAMPLE0004")]
     public enum PreviewChoice
     {
         /// <summary> One. </summary>
         One,
         /// <summary> Two. </summary>
-        [Experimental("SAMPLE0007")]
+        [ExperimentalAttribute("SAMPLE0007")]
         Two
     }
 }

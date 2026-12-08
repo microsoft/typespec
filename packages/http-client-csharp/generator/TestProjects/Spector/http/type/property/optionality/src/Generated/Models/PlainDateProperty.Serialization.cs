@@ -21,7 +21,7 @@ namespace _Type.Property.Optional
 
         string IPersistableModel<PlainDateProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(PlainDateProperty plainDateProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(PlainDateProperty plainDateProperty) => throw null;
 
         public static explicit operator PlainDateProperty(ClientResult result) => throw null;
 

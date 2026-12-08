@@ -21,7 +21,7 @@ namespace _Type.Property.Optional
 
         string IPersistableModel<UnionIntLiteralProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(UnionIntLiteralProperty unionIntLiteralProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(UnionIntLiteralProperty unionIntLiteralProperty) => throw null;
 
         public static explicit operator UnionIntLiteralProperty(ClientResult result) => throw null;
 

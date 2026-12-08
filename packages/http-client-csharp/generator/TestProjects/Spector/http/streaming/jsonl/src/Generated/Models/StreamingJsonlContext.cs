@@ -7,7 +7,7 @@ using Streaming.Jsonl._Basic;
 
 namespace Streaming.Jsonl
 {
-    [ModelReaderWriterBuildable(typeof(Info))]
+    [ModelReaderWriterBuildableAttribute(typeof(Info))]
     public partial class StreamingJsonlContext : ModelReaderWriterContext
     {
     }

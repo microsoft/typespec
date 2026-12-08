@@ -17,7 +17,7 @@ namespace SampleTypeSpec
         {
             await pipeline.SendAsync(message).ConfigureAwait(false);
 
-            if (message.Response.IsError && (options?.ErrorOptions & ClientErrorBehaviors.NoThrow) != ClientErrorBehaviors.NoThrow)
+            if ((message.Response.IsError && ((options?.ErrorOptions & ClientErrorBehaviors.NoThrow) != ClientErrorBehaviors.NoThrow)))
             {
                 throw await ClientResultException.CreateAsync(message.Response).ConfigureAwait(false);
             }
@@ -30,7 +30,7 @@ namespace SampleTypeSpec
         {
             pipeline.Send(message);
 
-            if (message.Response.IsError && (options?.ErrorOptions & ClientErrorBehaviors.NoThrow) != ClientErrorBehaviors.NoThrow)
+            if ((message.Response.IsError && ((options?.ErrorOptions & ClientErrorBehaviors.NoThrow) != ClientErrorBehaviors.NoThrow)))
             {
                 throw new ClientResultException(message.Response);
             }
@@ -48,10 +48,10 @@ namespace SampleTypeSpec
             }
             switch (response.Status)
             {
-                case >= 200 and < 300:
-                    return ClientResult.FromValue(true, response);
+                case ((>= 200) and (< 300)):
+                    return ClientResult.FromValue<bool>(true, response);
                 case 404:
-                    return ClientResult.FromValue(false, response);
+                    return ClientResult.FromValue<bool>(false, response);
                 default:
                     return new ErrorResult<bool>(response, new ClientResultException(response));
             }
@@ -66,10 +66,10 @@ namespace SampleTypeSpec
             }
             switch (response.Status)
             {
-                case >= 200 and < 300:
-                    return ClientResult.FromValue(true, response);
+                case ((>= 200) and (< 300)):
+                    return ClientResult.FromValue<bool>(true, response);
                 case 404:
-                    return ClientResult.FromValue(false, response);
+                    return ClientResult.FromValue<bool>(false, response);
                 default:
                     return new ErrorResult<bool>(response, new ClientResultException(response));
             }

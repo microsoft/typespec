@@ -23,7 +23,7 @@ namespace _Type.Model.Inheritance.NotDiscriminated
 
         string IPersistableModel<Siamese>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(Siamese siamese) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(Siamese siamese) => throw null;
 
         public static explicit operator Siamese(ClientResult result) => throw null;
 

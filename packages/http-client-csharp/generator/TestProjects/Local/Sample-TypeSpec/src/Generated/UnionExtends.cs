@@ -54,7 +54,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -75,7 +75,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -90,7 +90,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             UnionPet.SerializeUnionPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = Echo(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.Echo(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(UnionPet.DeserializeUnionPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -107,7 +107,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             UnionPet.SerializeUnionPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(UnionPet.DeserializeUnionPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -130,7 +130,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateReadXmlUnionRequest(content, options);
+            using PipelineMessage message = this.CreateReadXmlUnionRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -151,7 +151,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateReadXmlUnionRequest(content, options);
+            using PipelineMessage message = this.CreateReadXmlUnionRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -164,7 +164,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = ReadXmlUnion(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
+            ClientResult result = this.ReadXmlUnion(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -177,7 +177,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await ReadXmlUnionAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.ReadXmlUnionAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -198,7 +198,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoContainerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -219,7 +219,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoContainerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -232,8 +232,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = EchoContainer(container, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((UnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = this.EchoContainer(container, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((UnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary> EchoContainer. </summary>
@@ -245,8 +245,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = await EchoContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((UnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = await this.EchoContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((UnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -266,7 +266,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRawContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRawContainerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -287,7 +287,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRawContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRawContainerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -300,8 +300,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = EchoRawContainer(container, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((RawUnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = this.EchoRawContainer(container, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((RawUnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary> EchoRawContainer. </summary>
@@ -313,8 +313,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = await EchoRawContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((RawUnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = await this.EchoRawContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((RawUnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -334,7 +334,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoNestedOuterRequest(content, options);
+            using PipelineMessage message = this.CreateEchoNestedOuterRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -355,7 +355,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoNestedOuterRequest(content, options);
+            using PipelineMessage message = this.CreateEchoNestedOuterRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -370,7 +370,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             CollisionPetsUnion.SerializeCollisionPetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoNestedOuter(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoNestedOuter(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(CollisionPetsUnion.DeserializeCollisionPetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -387,7 +387,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             CollisionPetsUnion.SerializeCollisionPetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoNestedOuterAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoNestedOuterAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(CollisionPetsUnion.DeserializeCollisionPetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -411,7 +411,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoNestedInnerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoNestedInnerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 #pragma warning restore UNION001 // This generated code depends on experimental functionality.
@@ -434,7 +434,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoNestedInnerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoNestedInnerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 #pragma warning restore UNION001 // This generated code depends on experimental functionality.
@@ -451,7 +451,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             NestedMammal.SerializeNestedPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoNestedInner(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoNestedInner(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(NestedMammal.DeserializeNestedPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -470,7 +470,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             NestedMammal.SerializeNestedPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoNestedInnerAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoNestedInnerAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(NestedMammal.DeserializeNestedPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -495,7 +495,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoNestedSameNameRequest(content, options);
+            using PipelineMessage message = this.CreateEchoNestedSameNameRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 #pragma warning restore UNION001 // This generated code depends on experimental functionality.
@@ -518,7 +518,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoNestedSameNameRequest(content, options);
+            using PipelineMessage message = this.CreateEchoNestedSameNameRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 #pragma warning restore UNION001 // This generated code depends on experimental functionality.
@@ -535,7 +535,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             NestedMammal.SerializeCollisionPetsUnion2(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoNestedSameName(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoNestedSameName(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(NestedMammal.DeserializeCollisionPetsUnion2(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -554,7 +554,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             NestedMammal.SerializeCollisionPetsUnion2(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoNestedSameNameAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoNestedSameNameAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(NestedMammal.DeserializeCollisionPetsUnion2(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -578,7 +578,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoXmlPetsRequest(content, options);
+            using PipelineMessage message = this.CreateEchoXmlPetsRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -599,7 +599,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoXmlPetsRequest(content, options);
+            using PipelineMessage message = this.CreateEchoXmlPetsRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -614,7 +614,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             XmlUnionPet.SerializeXmlUnionPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoXmlPets(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoXmlPets(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(XmlUnionPet.DeserializeXmlUnionPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -631,7 +631,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             XmlUnionPet.SerializeXmlUnionPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoXmlPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoXmlPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(XmlUnionPet.DeserializeXmlUnionPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -654,7 +654,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoXmlBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoXmlBaseRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -675,7 +675,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoXmlBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoXmlBaseRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -689,8 +689,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(pet, nameof(pet));
 
             using BinaryContent content = pet.ToBinaryContent("X");
-            ClientResult result = EchoXmlBase(content, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((XmlUnionPet)result, result.GetRawResponse());
+            ClientResult result = this.EchoXmlBase(content, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((XmlUnionPet)result), result.GetRawResponse());
         }
 
         /// <summary> EchoXmlBase. </summary>
@@ -703,8 +703,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(pet, nameof(pet));
 
             using BinaryContent content = pet.ToBinaryContent("X");
-            ClientResult result = await EchoXmlBaseAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((XmlUnionPet)result, result.GetRawResponse());
+            ClientResult result = await this.EchoXmlBaseAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((XmlUnionPet)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -724,7 +724,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedUnionRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedUnionRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -745,7 +745,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedUnionRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedUnionRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -757,7 +757,7 @@ namespace SampleTypeSpec
         {
             Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             pet.WriteTo(content.JsonWriter);
-            ClientResult result = EchoMappedUnion(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoMappedUnion(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             JsonElement element = document.RootElement;
@@ -772,7 +772,7 @@ namespace SampleTypeSpec
         {
             Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             pet.WriteTo(content.JsonWriter);
-            ClientResult result = await EchoMappedUnionAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoMappedUnionAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             JsonElement element = document.RootElement;
@@ -796,7 +796,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedBaseRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -817,7 +817,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedBaseRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -830,7 +830,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoMappedBase(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoMappedBase(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -843,7 +843,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoMappedBaseAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoMappedBaseAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -864,7 +864,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedVariantRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedVariantRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -885,7 +885,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedVariantRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedVariantRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -898,7 +898,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoMappedVariant(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoMappedVariant(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -911,7 +911,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoMappedVariantAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoMappedVariantAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -932,7 +932,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDirectBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDirectBaseRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -953,7 +953,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDirectBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDirectBaseRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -966,8 +966,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoDirectBase(pet, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((DirectUnionPet)result, result.GetRawResponse());
+            ClientResult result = this.EchoDirectBase(pet, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((DirectUnionPet)result), result.GetRawResponse());
         }
 
         /// <summary> EchoDirectBase. </summary>
@@ -979,8 +979,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoDirectBaseAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((DirectUnionPet)result, result.GetRawResponse());
+            ClientResult result = await this.EchoDirectBaseAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((DirectUnionPet)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1000,7 +1000,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDirectUnionRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDirectUnionRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1021,7 +1021,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDirectUnionRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDirectUnionRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1036,7 +1036,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DirectUnionPet.SerializeDirectPetsUnion3(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoDirectUnion(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoDirectUnion(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DirectUnionPet.DeserializeDirectPetsUnion3(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1053,7 +1053,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DirectUnionPet.SerializeDirectPetsUnion3(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoDirectUnionAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoDirectUnionAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DirectUnionPet.DeserializeDirectPetsUnion3(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1076,7 +1076,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDirectContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDirectContainerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1097,7 +1097,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDirectContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDirectContainerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1110,8 +1110,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = EchoDirectContainer(container, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((DirectUnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = this.EchoDirectContainer(container, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((DirectUnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary> EchoDirectContainer. </summary>
@@ -1123,8 +1123,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = await EchoDirectContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((DirectUnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = await this.EchoDirectContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((DirectUnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1144,7 +1144,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDynamicContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDynamicContainerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1165,7 +1165,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDynamicContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDynamicContainerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1178,8 +1178,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = EchoDynamicContainer(container, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((DynamicUnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = this.EchoDynamicContainer(container, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((DynamicUnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary> EchoDynamicContainer. </summary>
@@ -1191,8 +1191,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(container, nameof(container));
 
-            ClientResult result = await EchoDynamicContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((DynamicUnionPetContainer)result, result.GetRawResponse());
+            ClientResult result = await this.EchoDynamicContainerAsync(container, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((DynamicUnionPetContainer)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1212,7 +1212,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDescendantMembersRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDescendantMembersRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1233,7 +1233,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDescendantMembersRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDescendantMembersRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1248,7 +1248,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DescendantUnionPet.SerializeDescendantPetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoDescendantMembers(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoDescendantMembers(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DescendantUnionPet.DeserializeDescendantPetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1265,7 +1265,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DescendantUnionPet.SerializeDescendantPetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoDescendantMembersAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoDescendantMembersAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DescendantUnionPet.DeserializeDescendantPetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1288,7 +1288,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedIntermediateRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedIntermediateRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1309,7 +1309,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoMappedIntermediateRequest(content, options);
+            using PipelineMessage message = this.CreateEchoMappedIntermediateRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1322,7 +1322,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoMappedIntermediate(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoMappedIntermediate(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -1335,7 +1335,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoMappedIntermediateAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoMappedIntermediateAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -1356,7 +1356,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoSerializeClassNameRequest(content, options);
+            using PipelineMessage message = this.CreateEchoSerializeClassNameRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1377,7 +1377,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoSerializeClassNameRequest(content, options);
+            using PipelineMessage message = this.CreateEchoSerializeClassNameRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1392,7 +1392,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             SerializePetsUnion.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoSerializeClassName(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoSerializeClassName(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(SerializePetsUnion.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1409,7 +1409,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             SerializePetsUnion.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoSerializeClassNameAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoSerializeClassNameAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(SerializePetsUnion.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1432,7 +1432,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDeserializeClassNameRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDeserializeClassNameRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1453,7 +1453,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDeserializeClassNameRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDeserializeClassNameRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1468,7 +1468,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DeserializePetsUnion.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoDeserializeClassName(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoDeserializeClassName(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DeserializePetsUnion.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1485,7 +1485,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DeserializePetsUnion.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoDeserializeClassNameAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoDeserializeClassNameAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DeserializePetsUnion.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1508,7 +1508,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoCustomBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoCustomBaseRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1529,7 +1529,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoCustomBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoCustomBaseRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1542,7 +1542,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoCustomBase(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoCustomBase(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -1555,7 +1555,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoCustomBaseAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoCustomBaseAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -1576,7 +1576,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoCustomContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoCustomContainerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1597,7 +1597,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoCustomContainerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoCustomContainerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1610,8 +1610,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoCustomContainer(pet, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((CustomUnionPet)result, result.GetRawResponse());
+            ClientResult result = this.EchoCustomContainer(pet, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((CustomUnionPet)result), result.GetRawResponse());
         }
 
         /// <summary> EchoCustomContainer. </summary>
@@ -1623,8 +1623,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoCustomContainerAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((CustomUnionPet)result, result.GetRawResponse());
+            ClientResult result = await this.EchoCustomContainerAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((CustomUnionPet)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -1644,7 +1644,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoCustomIntermediateRequest(content, options);
+            using PipelineMessage message = this.CreateEchoCustomIntermediateRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1665,7 +1665,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoCustomIntermediateRequest(content, options);
+            using PipelineMessage message = this.CreateEchoCustomIntermediateRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1678,7 +1678,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = EchoCustomIntermediate(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoCustomIntermediate(BinaryContent.Create(pet), cancellationToken.ToRequestOptions());
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -1691,7 +1691,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await EchoCustomIntermediateAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoCustomIntermediateAsync(BinaryContent.Create(pet), cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             return ClientResult.FromValue(result.GetRawResponse().Content, result.GetRawResponse());
         }
 
@@ -1712,7 +1712,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRebasedVariantsRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRebasedVariantsRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1733,7 +1733,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRebasedVariantsRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRebasedVariantsRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1748,7 +1748,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             RebasedUnionPet.SerializeRebasedPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoRebasedVariants(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoRebasedVariants(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(RebasedUnionPet.DeserializeRebasedPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1765,7 +1765,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             RebasedUnionPet.SerializeRebasedPetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoRebasedVariantsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoRebasedVariantsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(RebasedUnionPet.DeserializeRebasedPetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1788,7 +1788,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRebasedBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRebasedBaseRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1809,7 +1809,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRebasedBaseRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRebasedBaseRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1824,7 +1824,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             RebasedUnionA.SerializePetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoRebasedBase(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoRebasedBase(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(RebasedUnionA.DeserializePetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1841,7 +1841,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             RebasedUnionA.SerializePetsUnion(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoRebasedBaseAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoRebasedBaseAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(RebasedUnionA.DeserializePetsUnion(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1864,7 +1864,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRebasedDerivedRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRebasedDerivedRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1885,7 +1885,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoRebasedDerivedRequest(content, options);
+            using PipelineMessage message = this.CreateEchoRebasedDerivedRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1900,7 +1900,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             RebasedUnionB.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoRebasedDerived(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoRebasedDerived(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(RebasedUnionB.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1917,7 +1917,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             RebasedUnionB.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoRebasedDerivedAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoRebasedDerivedAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(RebasedUnionB.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1940,7 +1940,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDescendantDeserializerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDescendantDeserializerRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -1961,7 +1961,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoDescendantDeserializerRequest(content, options);
+            using PipelineMessage message = this.CreateEchoDescendantDeserializerRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -1976,7 +1976,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DeserializerPet.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = EchoDescendantDeserializer(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoDescendantDeserializer(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DeserializerPet.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -1993,7 +1993,7 @@ namespace SampleTypeSpec
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
             DeserializerPet.SerializePetsUnion1(content.JsonWriter, pet, ModelSerializationExtensions.WireOptions);
-            ClientResult result = await EchoDescendantDeserializerAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoDescendantDeserializerAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             return ClientResult.FromValue(DeserializerPet.DeserializePetsUnion1(document.RootElement, ModelSerializationExtensions.WireOptions), result.GetRawResponse());
@@ -2016,7 +2016,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendPetsRequest(content, options);
+            using PipelineMessage message = this.CreateSendPetsRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2037,7 +2037,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendPetsRequest(content, options);
+            using PipelineMessage message = this.CreateSendPetsRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2051,7 +2051,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(stream, nameof(stream));
 
             using BinaryContent content = new JsonLinesBinaryContent<BinaryData>(stream, true);
-            return await SendPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -2071,7 +2071,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendBytesRequest(content, options);
+            using PipelineMessage message = this.CreateSendBytesRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2092,7 +2092,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendBytesRequest(content, options);
+            using PipelineMessage message = this.CreateSendBytesRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2106,7 +2106,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(stream, nameof(stream));
 
             using BinaryContent content = new JsonLinesBinaryContent<BinaryData>(stream);
-            return await SendBytesAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendBytesAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -2122,7 +2122,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<AsyncStreamingResult<BinaryData>> ReceivePetsAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReceivePetsRequest(options);
+            using PipelineMessage message = this.CreateReceivePetsRequest(options);
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateJsonLines(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
@@ -2132,7 +2132,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<AsyncStreamingResult<BinaryData>> ReceivePetsAsync(CancellationToken cancellationToken = default)
         {
-            using PipelineMessage message = CreateReceivePetsRequest(cancellationToken.ToRequestOptions());
+            using PipelineMessage message = this.CreateReceivePetsRequest(cancellationToken.ToRequestOptions());
             message.BufferResponse = false;
             return AsyncStreamingResult.CreateJsonLines(await Pipeline.ProcessMessageAsync(message, cancellationToken.ToRequestOptions()).ConfigureAwait(false), cancellationToken);
         }
@@ -2154,7 +2154,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoPetsRequest(content, options);
+            using PipelineMessage message = this.CreateEchoPetsRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2175,7 +2175,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoPetsRequest(content, options);
+            using PipelineMessage message = this.CreateEchoPetsRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2189,7 +2189,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(pets, nameof(pets));
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
-            if (pets == null)
+            if ((pets == null))
             {
                 content.JsonWriter.WriteNullValue();
             }
@@ -2202,7 +2202,7 @@ namespace SampleTypeSpec
                 }
                 content.JsonWriter.WriteEndArray();
             }
-            ClientResult result = EchoPets(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoPets(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             IReadOnlyList<UnionPet> unionValue = null;
@@ -2228,7 +2228,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(pets, nameof(pets));
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
-            if (pets == null)
+            if ((pets == null))
             {
                 content.JsonWriter.WriteNullValue();
             }
@@ -2241,7 +2241,7 @@ namespace SampleTypeSpec
                 }
                 content.JsonWriter.WriteEndArray();
             }
-            ClientResult result = await EchoPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             IReadOnlyList<UnionPet> unionValue = null;
@@ -2274,7 +2274,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoLookupRequest(content, options);
+            using PipelineMessage message = this.CreateEchoLookupRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2295,7 +2295,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateEchoLookupRequest(content, options);
+            using PipelineMessage message = this.CreateEchoLookupRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2309,7 +2309,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(pets, nameof(pets));
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
-            if (pets == null)
+            if ((pets == null))
             {
                 content.JsonWriter.WriteNullValue();
             }
@@ -2323,7 +2323,7 @@ namespace SampleTypeSpec
                 }
                 content.JsonWriter.WriteEndObject();
             }
-            ClientResult result = EchoLookup(content, cancellationToken.ToRequestOptions());
+            ClientResult result = this.EchoLookup(content, cancellationToken.ToRequestOptions());
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             IReadOnlyDictionary<string, UnionPet> unionValue = null;
@@ -2349,7 +2349,7 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(pets, nameof(pets));
 
             using Utf8JsonBinaryContent content = new Utf8JsonBinaryContent();
-            if (pets == null)
+            if ((pets == null))
             {
                 content.JsonWriter.WriteNullValue();
             }
@@ -2363,7 +2363,7 @@ namespace SampleTypeSpec
                 }
                 content.JsonWriter.WriteEndObject();
             }
-            ClientResult result = await EchoLookupAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            ClientResult result = await this.EchoLookupAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
             BinaryData data = result.GetRawResponse().Content;
             using JsonDocument document = JsonDocument.Parse(data);
             IReadOnlyDictionary<string, UnionPet> unionValue = null;
@@ -2392,7 +2392,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetCat(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetCatRequest(options);
+            using PipelineMessage message = this.CreateGetCatRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -2409,7 +2409,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetCatAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetCatRequest(options);
+            using PipelineMessage message = this.CreateGetCatRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -2418,8 +2418,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<UnionCat> GetCat(CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetCat(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((UnionCat)result, result.GetRawResponse());
+            ClientResult result = this.GetCat(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((UnionCat)result), result.GetRawResponse());
         }
 
         /// <summary> GetCat. </summary>
@@ -2427,8 +2427,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<UnionCat>> GetCatAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetCatAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((UnionCat)result, result.GetRawResponse());
+            ClientResult result = await this.GetCatAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((UnionCat)result), result.GetRawResponse());
         }
     }
 }

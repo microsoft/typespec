@@ -48,7 +48,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetTree(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetTreeRequest(options);
+            using PipelineMessage message = this.CreateGetTreeRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -65,7 +65,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetTreeAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetTreeRequest(options);
+            using PipelineMessage message = this.CreateGetTreeRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -74,8 +74,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<Tree> GetTree(CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetTree(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = this.GetTree(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary> Get a tree as a plant. </summary>
@@ -83,8 +83,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<Tree>> GetTreeAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetTreeAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = await this.GetTreeAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -100,7 +100,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetTreeAsJson(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetTreeAsJsonRequest(options);
+            using PipelineMessage message = this.CreateGetTreeAsJsonRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -117,7 +117,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetTreeAsJsonAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetTreeAsJsonRequest(options);
+            using PipelineMessage message = this.CreateGetTreeAsJsonRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -126,8 +126,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<Tree> GetTreeAsJson(CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetTreeAsJson(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = this.GetTreeAsJson(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary> Get a tree as a plant. </summary>
@@ -135,8 +135,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<Tree>> GetTreeAsJsonAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetTreeAsJsonAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = await this.GetTreeAsJsonAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -156,7 +156,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateTreeRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateTreeRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -177,7 +177,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateTreeRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateTreeRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -191,8 +191,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(tree, nameof(tree));
 
             using BinaryContent content = tree.ToBinaryContent("X");
-            ClientResult result = UpdateTree(content, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = this.UpdateTree(content, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary> Update a tree as a plant. </summary>
@@ -205,8 +205,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(tree, nameof(tree));
 
             using BinaryContent content = tree.ToBinaryContent("X");
-            ClientResult result = await UpdateTreeAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = await this.UpdateTreeAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -226,7 +226,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateTreeAsJsonRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateTreeAsJsonRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -247,7 +247,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateTreeAsJsonRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateTreeAsJsonRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -261,8 +261,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(tree, nameof(tree));
 
             using BinaryContent content = tree.ToBinaryContent("J");
-            ClientResult result = UpdateTreeAsJson(content, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = this.UpdateTreeAsJson(content, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
 
         /// <summary> Update a tree as a plant. </summary>
@@ -275,8 +275,8 @@ namespace SampleTypeSpec
             Argument.AssertNotNull(tree, nameof(tree));
 
             using BinaryContent content = tree.ToBinaryContent("J");
-            ClientResult result = await UpdateTreeAsJsonAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Tree)result, result.GetRawResponse());
+            ClientResult result = await this.UpdateTreeAsJsonAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Tree)result), result.GetRawResponse());
         }
     }
 }

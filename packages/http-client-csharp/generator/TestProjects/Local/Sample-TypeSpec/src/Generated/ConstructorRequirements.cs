@@ -52,7 +52,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRequest(content, options);
+            using PipelineMessage message = this.CreateSendRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -73,7 +73,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRequest(content, options);
+            using PipelineMessage message = this.CreateSendRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -86,7 +86,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return Send(body, cancellationToken.ToRequestOptions());
+            return this.Send(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> Send. </summary>
@@ -98,7 +98,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReadOnlyRequest(content, options);
+            using PipelineMessage message = this.CreateSendReadOnlyRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -139,7 +139,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReadOnlyRequest(content, options);
+            using PipelineMessage message = this.CreateSendReadOnlyRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -152,7 +152,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendReadOnly(body, cancellationToken.ToRequestOptions());
+            return this.SendReadOnly(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendReadOnly. </summary>
@@ -164,7 +164,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendReadOnlyAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendReadOnlyAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -184,7 +184,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReadOnlyLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendReadOnlyLeafRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -205,7 +205,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReadOnlyLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendReadOnlyLeafRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -218,7 +218,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendReadOnlyLeaf(body, cancellationToken.ToRequestOptions());
+            return this.SendReadOnlyLeaf(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendReadOnlyLeaf. </summary>
@@ -230,7 +230,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendReadOnlyLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendReadOnlyLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -250,7 +250,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendXmlRequest(content, options);
+            using PipelineMessage message = this.CreateSendXmlRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -271,7 +271,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendXmlRequest(content, options);
+            using PipelineMessage message = this.CreateSendXmlRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -284,7 +284,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendXml(body, cancellationToken.ToRequestOptions());
+            return this.SendXml(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendXml. </summary>
@@ -296,7 +296,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendXmlAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendXmlAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -316,7 +316,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendInheritedLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendInheritedLeafRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -337,7 +337,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendInheritedLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendInheritedLeafRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -350,7 +350,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendInheritedLeaf(body, cancellationToken.ToRequestOptions());
+            return this.SendInheritedLeaf(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendInheritedLeaf. </summary>
@@ -362,7 +362,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendInheritedLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendInheritedLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -382,7 +382,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRenamedRequest(content, options);
+            using PipelineMessage message = this.CreateSendRenamedRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -403,7 +403,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRenamedRequest(content, options);
+            using PipelineMessage message = this.CreateSendRenamedRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -416,7 +416,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendRenamed(body, cancellationToken.ToRequestOptions());
+            return this.SendRenamed(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendRenamed. </summary>
@@ -428,7 +428,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendRenamedAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendRenamedAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -448,7 +448,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRenamedLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendRenamedLeafRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -469,7 +469,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRenamedLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendRenamedLeafRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -482,7 +482,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendRenamedLeaf(body, cancellationToken.ToRequestOptions());
+            return this.SendRenamedLeaf(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendRenamedLeaf. </summary>
@@ -494,7 +494,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendRenamedLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendRenamedLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -514,7 +514,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendWritableLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendWritableLeafRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -535,7 +535,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendWritableLeafRequest(content, options);
+            using PipelineMessage message = this.CreateSendWritableLeafRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -548,7 +548,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendWritableLeaf(body, cancellationToken.ToRequestOptions());
+            return this.SendWritableLeaf(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendWritableLeaf. </summary>
@@ -560,7 +560,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendWritableLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendWritableLeafAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -580,7 +580,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReturnedNameRequest(content, options);
+            using PipelineMessage message = this.CreateSendReturnedNameRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -601,7 +601,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReturnedNameRequest(content, options);
+            using PipelineMessage message = this.CreateSendReturnedNameRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -614,7 +614,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendReturnedName(body, cancellationToken.ToRequestOptions());
+            return this.SendReturnedName(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendReturnedName. </summary>
@@ -626,7 +626,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendReturnedNameAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendReturnedNameAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -646,7 +646,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRequiredRenamedRequest(content, options);
+            using PipelineMessage message = this.CreateSendRequiredRenamedRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -667,7 +667,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRequiredRenamedRequest(content, options);
+            using PipelineMessage message = this.CreateSendRequiredRenamedRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -680,7 +680,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendRequiredRenamed(body, cancellationToken.ToRequestOptions());
+            return this.SendRequiredRenamed(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendRequiredRenamed. </summary>
@@ -692,7 +692,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendRequiredRenamedAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendRequiredRenamedAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -712,7 +712,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReadOnlyCollectionsRequest(content, options);
+            using PipelineMessage message = this.CreateSendReadOnlyCollectionsRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -733,7 +733,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendReadOnlyCollectionsRequest(content, options);
+            using PipelineMessage message = this.CreateSendReadOnlyCollectionsRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -746,7 +746,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendReadOnlyCollections(body, cancellationToken.ToRequestOptions());
+            return this.SendReadOnlyCollections(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendReadOnlyCollections. </summary>
@@ -758,7 +758,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendReadOnlyCollectionsAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendReadOnlyCollectionsAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -778,7 +778,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRequiredCollectionsRequest(content, options);
+            using PipelineMessage message = this.CreateSendRequiredCollectionsRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -799,7 +799,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRequiredCollectionsRequest(content, options);
+            using PipelineMessage message = this.CreateSendRequiredCollectionsRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -812,7 +812,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return SendRequiredCollections(body, cancellationToken.ToRequestOptions());
+            return this.SendRequiredCollections(body, cancellationToken.ToRequestOptions());
         }
 
         /// <summary> SendRequiredCollections. </summary>
@@ -824,7 +824,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            return await SendRequiredCollectionsAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return await this.SendRequiredCollectionsAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -844,7 +844,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRenamedLiteralRequest(content, options);
+            using PipelineMessage message = this.CreateSendRenamedLiteralRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -865,7 +865,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendRenamedLiteralRequest(content, options);
+            using PipelineMessage message = this.CreateSendRenamedLiteralRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -878,8 +878,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = SendRenamedLiteral(body, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((RenamedLiteralConstructorOverride)result, result.GetRawResponse());
+            ClientResult result = this.SendRenamedLiteral(body, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((RenamedLiteralConstructorOverride)result), result.GetRawResponse());
         }
 
         /// <summary> SendRenamedLiteral. </summary>
@@ -891,8 +891,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = await SendRenamedLiteralAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((RenamedLiteralConstructorOverride)result, result.GetRawResponse());
+            ClientResult result = await this.SendRenamedLiteralAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((RenamedLiteralConstructorOverride)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -912,7 +912,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendClientNameCollisionRequest(content, options);
+            using PipelineMessage message = this.CreateSendClientNameCollisionRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -933,7 +933,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateSendClientNameCollisionRequest(content, options);
+            using PipelineMessage message = this.CreateSendClientNameCollisionRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -946,8 +946,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = SendClientNameCollision(body, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((ConstructorClientNameCollisionLeaf)result, result.GetRawResponse());
+            ClientResult result = this.SendClientNameCollision(body, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((ConstructorClientNameCollisionLeaf)result), result.GetRawResponse());
         }
 
         /// <summary> SendClientNameCollision. </summary>
@@ -959,8 +959,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(body, nameof(body));
 
-            ClientResult result = await SendClientNameCollisionAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((ConstructorClientNameCollisionLeaf)result, result.GetRawResponse());
+            ClientResult result = await this.SendClientNameCollisionAsync(body, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((ConstructorClientNameCollisionLeaf)result), result.GetRawResponse());
         }
     }
 }

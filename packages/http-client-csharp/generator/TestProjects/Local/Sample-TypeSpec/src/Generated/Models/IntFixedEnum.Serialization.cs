@@ -14,35 +14,35 @@ namespace SampleTypeSpec
         /// <param name="value"> The value to deserialize. </param>
         public static IntFixedEnum ToIntFixedEnum(this int value)
         {
-            if (value == 1)
+            if ((value == 1))
             {
                 return IntFixedEnum.One;
             }
-            if (value == 2)
+            if ((value == 2))
             {
                 return IntFixedEnum.Two;
             }
-            if (value == 4)
+            if ((value == 4))
             {
                 return IntFixedEnum.Four;
             }
-            if (value == 10)
+            if ((value == 10))
             {
                 return IntFixedEnum.IP;
             }
-            if (value == 20)
+            if ((value == 20))
             {
                 return IntFixedEnum.DB;
             }
-            if (value == 30)
+            if ((value == 30))
             {
                 return IntFixedEnum.OS;
             }
-            if (value == 40)
+            if ((value == 40))
             {
                 return IntFixedEnum.IPv4;
             }
-            if (value == 60)
+            if ((value == 60))
             {
                 return IntFixedEnum.IPv6;
             }

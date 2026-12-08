@@ -23,7 +23,7 @@ namespace Versioning.MadeOptional
 
         string IPersistableModel<TestModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(TestModel testModel) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(TestModel testModel) => throw null;
 
         public static explicit operator TestModel(ClientResult result) => throw null;
 

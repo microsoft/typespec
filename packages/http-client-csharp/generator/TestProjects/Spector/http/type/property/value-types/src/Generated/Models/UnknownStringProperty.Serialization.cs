@@ -23,7 +23,7 @@ namespace _Type.Property.ValueTypes
 
         string IPersistableModel<UnknownStringProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(UnknownStringProperty unknownStringProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(UnknownStringProperty unknownStringProperty) => throw null;
 
         public static explicit operator UnknownStringProperty(ClientResult result) => throw null;
 

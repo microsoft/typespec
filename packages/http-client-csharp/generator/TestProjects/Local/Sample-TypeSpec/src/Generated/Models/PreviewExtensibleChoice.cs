@@ -12,7 +12,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace SampleTypeSpec
 {
     /// <summary></summary>
-    [Experimental("SAMPLE0005")]
+    [ExperimentalAttribute("SAMPLE0005")]
     public readonly partial struct PreviewExtensibleChoice : IEquatable<PreviewExtensibleChoice>
     {
         private readonly string _value;
@@ -33,7 +33,7 @@ namespace SampleTypeSpec
         public static PreviewExtensibleChoice One { get; } = new PreviewExtensibleChoice(OneValue);
 
         /// <summary> Gets the Two. </summary>
-        [Experimental("SAMPLE0006")]
+        [ExperimentalAttribute("SAMPLE0006")]
         public static PreviewExtensibleChoice Two { get; } = new PreviewExtensibleChoice(TwoValue);
 
         /// <summary> Determines if two <see cref="PreviewExtensibleChoice"/> values are the same. </summary>
@@ -52,18 +52,18 @@ namespace SampleTypeSpec
 
         /// <summary> Converts a string to a <see cref="PreviewExtensibleChoice"/>. </summary>
         /// <param name="value"> The value. </param>
-        public static implicit operator PreviewExtensibleChoice?(string value) => value == null ? (PreviewExtensibleChoice?)null : new PreviewExtensibleChoice(value);
+        public static implicit operator PreviewExtensibleChoice?(string value) => (value == null) ? ((PreviewExtensibleChoice?)null) : new PreviewExtensibleChoice(value);
 
         /// <inheritdoc/>
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        public override bool Equals(object obj) => obj is PreviewExtensibleChoice other && Equals(other);
+        [EditorBrowsableAttribute(EditorBrowsableState.Never)]
+        public override bool Equals(object obj) => ((obj is PreviewExtensibleChoice other) && this.Equals(other));
 
         /// <inheritdoc/>
         public bool Equals(PreviewExtensibleChoice other) => string.Equals(_value, other._value, StringComparison.InvariantCultureIgnoreCase);
 
         /// <inheritdoc/>
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        public override int GetHashCode() => _value != null ? StringComparer.InvariantCultureIgnoreCase.GetHashCode(_value) : 0;
+        [EditorBrowsableAttribute(EditorBrowsableState.Never)]
+        public override int GetHashCode() => (_value != null) ? StringComparer.InvariantCultureIgnoreCase.GetHashCode(_value) : 0;
 
         /// <inheritdoc/>
         public override string ToString() => _value;

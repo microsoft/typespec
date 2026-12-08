@@ -22,7 +22,7 @@ namespace Payload.Xml
 
         string IPersistableModel<ModelWithNamespaceOnProperties>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(ModelWithNamespaceOnProperties modelWithNamespaceOnProperties) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(ModelWithNamespaceOnProperties modelWithNamespaceOnProperties) => throw null;
 
         public static explicit operator ModelWithNamespaceOnProperties(ClientResult result) => throw null;
     }

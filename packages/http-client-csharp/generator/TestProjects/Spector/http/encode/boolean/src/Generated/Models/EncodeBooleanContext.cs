@@ -7,7 +7,7 @@ using Encode.Boolean._Property;
 
 namespace Encode.Boolean
 {
-    [ModelReaderWriterBuildable(typeof(BoolAsStringProperty))]
+    [ModelReaderWriterBuildableAttribute(typeof(BoolAsStringProperty))]
     public partial class EncodeBooleanContext : ModelReaderWriterContext
     {
     }

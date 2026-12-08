@@ -40,7 +40,7 @@ namespace SampleTypeSpec
             public override IEnumerable<ClientResult> GetRawPages()
             {
                 PipelineMessage message = _client.CreateGetAllRequest(_options);
-                yield return GetNextResponse(message);
+                yield return this.GetNextResponse(message);
             }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
@@ -94,7 +94,7 @@ namespace SampleTypeSpec
             public override async IAsyncEnumerable<ClientResult> GetRawPagesAsync()
             {
                 PipelineMessage message = _client.CreateGetAllRequest(_options);
-                yield return await GetNextResponseAsync(message).ConfigureAwait(false);
+                yield return await this.GetNextResponseAsync(message).ConfigureAwait(false);
             }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
@@ -148,7 +148,7 @@ namespace SampleTypeSpec
             public override IEnumerable<ClientResult> GetRawPages()
             {
                 PipelineMessage message = _client.CreateGetAllRequest(_options);
-                yield return GetNextResponse(message);
+                yield return this.GetNextResponse(message);
             }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
 
@@ -208,7 +208,7 @@ namespace SampleTypeSpec
             public override async IAsyncEnumerable<ClientResult> GetRawPagesAsync()
             {
                 PipelineMessage message = _client.CreateGetAllRequest(_options);
-                yield return await GetNextResponseAsync(message).ConfigureAwait(false);
+                yield return await this.GetNextResponseAsync(message).ConfigureAwait(false);
             }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
 

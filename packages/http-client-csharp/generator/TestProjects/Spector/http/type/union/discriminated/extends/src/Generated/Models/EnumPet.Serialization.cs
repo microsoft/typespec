@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Union.Discriminated.Extends._EnumDiscriminator
 {
-    [PersistableModelProxy(typeof(UnknownEnumPet))]
+    [PersistableModelProxyAttribute(typeof(UnknownEnumPet))]
     public abstract partial class EnumPet : IJsonModel<EnumPet>
     {
         internal EnumPet() => throw null;
@@ -24,7 +24,7 @@ namespace _Type.Union.Discriminated.Extends._EnumDiscriminator
 
         string IPersistableModel<EnumPet>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(EnumPet enumPet) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(EnumPet enumPet) => throw null;
 
         public static explicit operator EnumPet(ClientResult result) => throw null;
 

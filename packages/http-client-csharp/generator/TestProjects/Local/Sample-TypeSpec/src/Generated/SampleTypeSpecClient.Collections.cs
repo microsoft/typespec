@@ -38,11 +38,11 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
                     nextPageUri = ((ListWithNextLinkResult)result).Next;
-                    if (nextPageUri == null)
+                    if ((nextPageUri == null))
                     {
                         yield break;
                     }
@@ -56,7 +56,7 @@ namespace SampleTypeSpec
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
                 Uri nextPage = ((ListWithNextLinkResult)page).Next;
-                if (nextPage != null)
+                if ((nextPage != null))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
                 }
@@ -96,11 +96,11 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
                     nextPageUri = ((ListWithNextLinkResult)result).Next;
-                    if (nextPageUri == null)
+                    if ((nextPageUri == null))
                     {
                         yield break;
                     }
@@ -114,7 +114,7 @@ namespace SampleTypeSpec
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
                 Uri nextPage = ((ListWithNextLinkResult)page).Next;
-                if (nextPage != null)
+                if ((nextPage != null))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
                 }
@@ -154,11 +154,11 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
                     nextPageUri = ((ListWithNextLinkResult)result).Next;
-                    if (nextPageUri == null)
+                    if ((nextPageUri == null))
                     {
                         yield break;
                     }
@@ -172,7 +172,7 @@ namespace SampleTypeSpec
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
                 Uri nextPage = ((ListWithNextLinkResult)page).Next;
-                if (nextPage != null)
+                if ((nextPage != null))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
                 }
@@ -220,11 +220,11 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
                     nextPageUri = ((ListWithNextLinkResult)result).Next;
-                    if (nextPageUri == null)
+                    if ((nextPageUri == null))
                     {
                         yield break;
                     }
@@ -238,7 +238,7 @@ namespace SampleTypeSpec
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
                 Uri nextPage = ((ListWithNextLinkResult)page).Next;
-                if (nextPage != null)
+                if ((nextPage != null))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
                 }
@@ -290,7 +290,7 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
                     string nextPageString = ((ListWithStringNextLinkResult)result).Next;
@@ -349,7 +349,7 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
                     string nextPageString = ((ListWithStringNextLinkResult)result).Next;
@@ -408,7 +408,7 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
                     string nextPageString = ((ListWithStringNextLinkResult)result).Next;
@@ -475,7 +475,7 @@ namespace SampleTypeSpec
                 Uri nextPageUri = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
                     string nextPageString = ((ListWithStringNextLinkResult)result).Next;
@@ -549,7 +549,7 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
                     nextToken = ((ListWithContinuationTokenResult)result).NextToken;
@@ -610,7 +610,7 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
                     nextToken = ((ListWithContinuationTokenResult)result).NextToken;
@@ -671,7 +671,7 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
                     nextToken = ((ListWithContinuationTokenResult)result).NextToken;
@@ -740,7 +740,7 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
                     nextToken = ((ListWithContinuationTokenResult)result).NextToken;
@@ -813,10 +813,10 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
-                    if (result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                    if ((result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                     {
                         nextToken = value;
                     }
@@ -833,7 +833,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                if (page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                if ((page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(value));
                 }
@@ -876,10 +876,10 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    if (result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                    if ((result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                     {
                         nextToken = value;
                     }
@@ -896,7 +896,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                if (page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                if ((page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(value));
                 }
@@ -939,10 +939,10 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = GetNextResponse(message);
+                    ClientResult result = this.GetNextResponse(message);
                     yield return result;
 
-                    if (result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                    if ((result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                     {
                         nextToken = value;
                     }
@@ -959,7 +959,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                if (page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                if ((page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(value));
                 }
@@ -1010,10 +1010,10 @@ namespace SampleTypeSpec
                 string nextToken = null;
                 while (true)
                 {
-                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    ClientResult result = await this.GetNextResponseAsync(message).ConfigureAwait(false);
                     yield return result;
 
-                    if (result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                    if ((result.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                     {
                         nextToken = value;
                     }
@@ -1030,7 +1030,7 @@ namespace SampleTypeSpec
             /// <returns> The continuation token for the specified page. </returns>
             public override ContinuationToken GetContinuationToken(ClientResult page)
             {
-                if (page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value))
+                if ((page.GetRawResponse().Headers.TryGetValue("next-token", out string value) && !string.IsNullOrEmpty(value)))
                 {
                     return ContinuationToken.FromBytes(BinaryData.FromString(value));
                 }
@@ -1079,7 +1079,7 @@ namespace SampleTypeSpec
             public override IEnumerable<ClientResult> GetRawPages()
             {
                 PipelineMessage message = _client.CreateGetWithPagingRequest(_options);
-                yield return GetNextResponse(message);
+                yield return this.GetNextResponse(message);
             }
 
             /// <summary> Gets the continuation token from the specified page. </summary>
@@ -1117,7 +1117,7 @@ namespace SampleTypeSpec
             public override async IAsyncEnumerable<ClientResult> GetRawPagesAsync()
             {
                 PipelineMessage message = _client.CreateGetWithPagingRequest(_options);
-                yield return await GetNextResponseAsync(message).ConfigureAwait(false);
+                yield return await this.GetNextResponseAsync(message).ConfigureAwait(false);
             }
 
             /// <summary> Gets the continuation token from the specified page. </summary>
@@ -1155,7 +1155,7 @@ namespace SampleTypeSpec
             public override IEnumerable<ClientResult> GetRawPages()
             {
                 PipelineMessage message = _client.CreateGetWithPagingRequest(_options);
-                yield return GetNextResponse(message);
+                yield return this.GetNextResponse(message);
             }
 
             /// <summary> Gets the continuation token from the specified page. </summary>
@@ -1201,7 +1201,7 @@ namespace SampleTypeSpec
             public override async IAsyncEnumerable<ClientResult> GetRawPagesAsync()
             {
                 PipelineMessage message = _client.CreateGetWithPagingRequest(_options);
-                yield return await GetNextResponseAsync(message).ConfigureAwait(false);
+                yield return await this.GetNextResponseAsync(message).ConfigureAwait(false);
             }
 
             /// <summary> Gets the continuation token from the specified page. </summary>

@@ -52,7 +52,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdatePetAsPetRequest(content, options);
+            using PipelineMessage message = this.CreateUpdatePetAsPetRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -73,7 +73,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdatePetAsPetRequest(content, options);
+            using PipelineMessage message = this.CreateUpdatePetAsPetRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -86,8 +86,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = UpdatePetAsPet(pet, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Pet)result, result.GetRawResponse());
+            ClientResult result = this.UpdatePetAsPet(pet, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Pet)result), result.GetRawResponse());
         }
 
         /// <summary> Update a pet as a pet. </summary>
@@ -99,8 +99,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await UpdatePetAsPetAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Pet)result, result.GetRawResponse());
+            ClientResult result = await this.UpdatePetAsPetAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Pet)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -120,7 +120,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateDogAsPetRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateDogAsPetRequest(content, options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -141,7 +141,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(content, nameof(content));
 
-            using PipelineMessage message = CreateUpdateDogAsPetRequest(content, options);
+            using PipelineMessage message = this.CreateUpdateDogAsPetRequest(content, options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -154,8 +154,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = UpdateDogAsPet(pet, cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((Pet)result, result.GetRawResponse());
+            ClientResult result = this.UpdateDogAsPet(pet, cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((Pet)result), result.GetRawResponse());
         }
 
         /// <summary> Update a dog as a pet. </summary>
@@ -167,8 +167,8 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(pet, nameof(pet));
 
-            ClientResult result = await UpdateDogAsPetAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((Pet)result, result.GetRawResponse());
+            ClientResult result = await this.UpdateDogAsPetAsync(pet, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((Pet)result), result.GetRawResponse());
         }
     }
 }

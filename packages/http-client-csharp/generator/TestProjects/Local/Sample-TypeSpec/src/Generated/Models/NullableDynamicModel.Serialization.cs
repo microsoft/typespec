@@ -20,13 +20,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual NullableDynamicModel PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeNullableDynamicModel(document.RootElement, data, options);
+                        return NullableDynamicModel.DeserializeNullableDynamicModel(document.RootElement, data, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(NullableDynamicModel)} does not support reading '{options.Format}' format.");
@@ -36,7 +36,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -47,11 +47,11 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<NullableDynamicModel>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<NullableDynamicModel>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        NullableDynamicModel IPersistableModel<NullableDynamicModel>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        NullableDynamicModel IPersistableModel<NullableDynamicModel>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<NullableDynamicModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
@@ -69,7 +69,7 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -77,18 +77,18 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(NullableDynamicModel)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if (Optional.IsDefined(ModelValue, _modelValueIsDefined) && !Patch.Contains("$.modelValue"u8))
+            if ((Optional.IsDefined(ModelValue, _modelValueIsDefined) && !Patch.Contains("$.modelValue"u8)))
             {
-                if (ModelValue != null)
+                if ((ModelValue != null))
                 {
                     writer.WritePropertyName("modelValue"u8);
-                    writer.WriteObjectValue(ModelValue, options);
+                    writer.WriteObjectValue<AnotherDynamicModel>(ModelValue, options);
                 }
                 else
                 {
@@ -105,18 +105,18 @@ namespace SampleTypeSpec
             }
             else if (Optional.IsCollectionDefined(Children))
             {
-                if (Children != null)
+                if ((Children != null))
                 {
                     writer.WritePropertyName("children"u8);
                     writer.WriteStartArray();
                     bool hasPatch = Patch.Contains("$"u8, "children"u8);
-                    for (int i = 0; i < Children.Count; i++)
+                    for (int i = 0; (i < Children.Count); i++)
                     {
-                        if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.children[{i}]")) || Children[i] != null && Children[i].Patch.IsRemoved("$"u8))
+                        if (((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.children[{i}]"))) || ((Children[i] != null) && Children[i].Patch.IsRemoved("$"u8))))
                         {
                             continue;
                         }
-                        writer.WriteObjectValue(Children[i], options);
+                        writer.WriteObjectValue<AnotherDynamicModel>(Children[i], options);
                     }
                     Patch.WriteTo(writer, "$.children"u8);
                     writer.WriteEndArray();
@@ -126,9 +126,9 @@ namespace SampleTypeSpec
                     writer.WriteNull("children"u8);
                 }
             }
-            if (Optional.IsCollectionDefined(ChildDictionary) && !Patch.Contains("$.childDictionary"u8))
+            if ((Optional.IsCollectionDefined(ChildDictionary) && !Patch.Contains("$.childDictionary"u8)))
             {
-                if (ChildDictionary != null)
+                if ((ChildDictionary != null))
                 {
                     writer.WritePropertyName("childDictionary"u8);
                     writer.WriteStartObject();
@@ -149,7 +149,7 @@ namespace SampleTypeSpec
                             if (!patchContains)
                             {
                                 writer.WritePropertyName(item.Key);
-                                writer.WriteObjectValue(item.Value, options);
+                                writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                             }
                         }
 
@@ -160,7 +160,7 @@ namespace SampleTypeSpec
                         foreach (var item in ChildDictionary)
                         {
                             writer.WritePropertyName(item.Key);
-                            writer.WriteObjectValue(item.Value, options);
+                            writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                         }
                     }
                     writer.WriteEndObject();
@@ -180,30 +180,30 @@ namespace SampleTypeSpec
             }
             else if (Optional.IsCollectionDefined(NestedChildren))
             {
-                if (NestedChildren != null)
+                if ((NestedChildren != null))
                 {
                     writer.WritePropertyName("nestedChildren"u8);
                     writer.WriteStartArray();
                     bool hasPatch = Patch.Contains("$"u8, "nestedChildren"u8);
-                    for (int i = 0; i < NestedChildren.Count; i++)
+                    for (int i = 0; (i < NestedChildren.Count); i++)
                     {
-                        if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nestedChildren[{i}]")))
+                        if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nestedChildren[{i}]"))))
                         {
                             continue;
                         }
-                        if (NestedChildren[i] == null)
+                        if ((NestedChildren[i] == null))
                         {
                             writer.WriteNullValue();
                             continue;
                         }
                         writer.WriteStartArray();
-                        for (int i0 = 0; i0 < NestedChildren[i].Count; i0++)
+                        for (int i0 = 0; (i0 < NestedChildren[i].Count); i0++)
                         {
-                            if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nestedChildren[{i}][{i0}]")) || NestedChildren[i][i0] != null && NestedChildren[i][i0].Patch.IsRemoved("$"u8))
+                            if (((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nestedChildren[{i}][{i0}]"))) || ((NestedChildren[i][i0] != null) && NestedChildren[i][i0].Patch.IsRemoved("$"u8))))
                             {
                                 continue;
                             }
-                            writer.WriteObjectValue(NestedChildren[i][i0], options);
+                            writer.WriteObjectValue<AnotherDynamicModel>(NestedChildren[i][i0], options);
                         }
                         if (hasPatch)
                         {
@@ -219,9 +219,9 @@ namespace SampleTypeSpec
                     writer.WriteNull("nestedChildren"u8);
                 }
             }
-            if (Optional.IsCollectionDefined(NestedChildDictionary) && !Patch.Contains("$.nestedChildDictionary"u8))
+            if ((Optional.IsCollectionDefined(NestedChildDictionary) && !Patch.Contains("$.nestedChildDictionary"u8)))
             {
-                if (NestedChildDictionary != null)
+                if ((NestedChildDictionary != null))
                 {
                     writer.WritePropertyName("nestedChildDictionary"u8);
                     writer.WriteStartObject();
@@ -242,7 +242,7 @@ namespace SampleTypeSpec
                             if (!patchContains)
                             {
                                 writer.WritePropertyName(item.Key);
-                                if (item.Value == null)
+                                if ((item.Value == null))
                                 {
                                     writer.WriteNullValue();
                                     continue;
@@ -264,7 +264,7 @@ namespace SampleTypeSpec
                                         if (!patchContains0)
                                         {
                                             writer.WritePropertyName(item0.Key);
-                                            writer.WriteObjectValue(item0.Value, options);
+                                            writer.WriteObjectValue<AnotherDynamicModel>(item0.Value, options);
                                         }
                                     }
 
@@ -275,7 +275,7 @@ namespace SampleTypeSpec
                                     foreach (var item0 in item.Value)
                                     {
                                         writer.WritePropertyName(item0.Key);
-                                        writer.WriteObjectValue(item0.Value, options);
+                                        writer.WriteObjectValue<AnotherDynamicModel>(item0.Value, options);
                                     }
                                 }
                                 writer.WriteEndObject();
@@ -289,7 +289,7 @@ namespace SampleTypeSpec
                         foreach (var item in NestedChildDictionary)
                         {
                             writer.WritePropertyName(item.Key);
-                            if (item.Value == null)
+                            if ((item.Value == null))
                             {
                                 writer.WriteNullValue();
                                 continue;
@@ -298,7 +298,7 @@ namespace SampleTypeSpec
                             foreach (var item0 in item.Value)
                             {
                                 writer.WritePropertyName(item0.Key);
-                                writer.WriteObjectValue(item0.Value, options);
+                                writer.WriteObjectValue<AnotherDynamicModel>(item0.Value, options);
                             }
                             writer.WriteEndObject();
                         }
@@ -310,9 +310,9 @@ namespace SampleTypeSpec
                     writer.WriteNull("nestedChildDictionary"u8);
                 }
             }
-            if (Optional.IsCollectionDefined(DictionaryChildren) && !Patch.Contains("$.dictionaryChildren"u8))
+            if ((Optional.IsCollectionDefined(DictionaryChildren) && !Patch.Contains("$.dictionaryChildren"u8)))
             {
-                if (DictionaryChildren != null)
+                if ((DictionaryChildren != null))
                 {
                     writer.WritePropertyName("dictionaryChildren"u8);
                     writer.WriteStartObject();
@@ -333,19 +333,19 @@ namespace SampleTypeSpec
                             if (!patchContains)
                             {
                                 writer.WritePropertyName(item.Key);
-                                if (item.Value == null)
+                                if ((item.Value == null))
                                 {
                                     writer.WriteNullValue();
                                     continue;
                                 }
                                 writer.WriteStartArray();
-                                for (int i = 0; i < item.Value.Count; i++)
+                                for (int i = 0; (i < item.Value.Count); i++)
                                 {
-                                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.dictionaryChildren[\"{item.Key}\"][{i}]")) || item.Value[i] != null && item.Value[i].Patch.IsRemoved("$"u8))
+                                    if (((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.dictionaryChildren[\"{item.Key}\"][{i}]"))) || ((item.Value[i] != null) && item.Value[i].Patch.IsRemoved("$"u8))))
                                     {
                                         continue;
                                     }
-                                    writer.WriteObjectValue(item.Value[i], options);
+                                    writer.WriteObjectValue<AnotherDynamicModel>(item.Value[i], options);
                                 }
                                 if (hasPatch)
                                 {
@@ -362,19 +362,19 @@ namespace SampleTypeSpec
                         foreach (var item in DictionaryChildren)
                         {
                             writer.WritePropertyName(item.Key);
-                            if (item.Value == null)
+                            if ((item.Value == null))
                             {
                                 writer.WriteNullValue();
                                 continue;
                             }
                             writer.WriteStartArray();
-                            for (int i = 0; i < item.Value.Count; i++)
+                            for (int i = 0; (i < item.Value.Count); i++)
                             {
-                                if (item.Value[i] != null && item.Value[i].Patch.IsRemoved("$"u8))
+                                if (((item.Value[i] != null) && item.Value[i].Patch.IsRemoved("$"u8)))
                                 {
                                     continue;
                                 }
-                                writer.WriteObjectValue(item.Value[i], options);
+                                writer.WriteObjectValue<AnotherDynamicModel>(item.Value[i], options);
                             }
                             writer.WriteEndArray();
                         }
@@ -396,18 +396,18 @@ namespace SampleTypeSpec
             }
             else if (Optional.IsCollectionDefined(ListOfDictionaries))
             {
-                if (ListOfDictionaries != null)
+                if ((ListOfDictionaries != null))
                 {
                     writer.WritePropertyName("listOfDictionaries"u8);
                     writer.WriteStartArray();
                     bool hasPatch = Patch.Contains("$"u8, "listOfDictionaries"u8);
-                    for (int i = 0; i < ListOfDictionaries.Count; i++)
+                    for (int i = 0; (i < ListOfDictionaries.Count); i++)
                     {
-                        if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfDictionaries[{i}]")))
+                        if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfDictionaries[{i}]"))))
                         {
                             continue;
                         }
-                        if (ListOfDictionaries[i] == null)
+                        if ((ListOfDictionaries[i] == null))
                         {
                             writer.WriteNullValue();
                             continue;
@@ -429,7 +429,7 @@ namespace SampleTypeSpec
                                 if (!patchContains)
                                 {
                                     writer.WritePropertyName(item.Key);
-                                    writer.WriteObjectValue(item.Value, options);
+                                    writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                                 }
                             }
 
@@ -440,7 +440,7 @@ namespace SampleTypeSpec
                             foreach (var item in ListOfDictionaries[i])
                             {
                                 writer.WritePropertyName(item.Key);
-                                writer.WriteObjectValue(item.Value, options);
+                                writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                             }
                         }
                         writer.WriteEndObject();
@@ -460,19 +460,19 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        NullableDynamicModel IJsonModel<NullableDynamicModel>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        NullableDynamicModel IJsonModel<NullableDynamicModel>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual NullableDynamicModel JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<NullableDynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(NullableDynamicModel)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeNullableDynamicModel(document.RootElement, null, options);
+            return NullableDynamicModel.DeserializeNullableDynamicModel(document.RootElement, null, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
@@ -480,7 +480,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static NullableDynamicModel DeserializeNullableDynamicModel(JsonElement element, BinaryData data, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -493,14 +493,14 @@ namespace SampleTypeSpec
             IDictionary<string, IList<AnotherDynamicModel>> dictionaryChildren = new ChangeTrackingDictionary<string, IList<AnotherDynamicModel>>();
             IList<IDictionary<string, AnotherDynamicModel>> listOfDictionaries = new ChangeTrackingList<IDictionary<string, AnotherDynamicModel>>();
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            JsonPatch patch = new JsonPatch(data is null ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
+            JsonPatch patch = new JsonPatch((data is null) ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             foreach (var prop in element.EnumerateObject())
             {
                 if (prop.NameEquals("modelValue"u8))
                 {
                     modelValueIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         modelValue = null;
                         continue;
@@ -510,7 +510,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("children"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         children = null;
                         continue;
@@ -525,7 +525,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("childDictionary"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         childDictionary = null;
                         continue;
@@ -540,7 +540,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nestedChildren"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nestedChildren = null;
                         continue;
@@ -548,7 +548,7 @@ namespace SampleTypeSpec
                     List<IList<AnotherDynamicModel>> array = new List<IList<AnotherDynamicModel>>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -567,7 +567,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nestedChildDictionary"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nestedChildDictionary = null;
                         continue;
@@ -575,7 +575,7 @@ namespace SampleTypeSpec
                     Dictionary<string, IDictionary<string, AnotherDynamicModel>> dictionary = new Dictionary<string, IDictionary<string, AnotherDynamicModel>>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -594,7 +594,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("dictionaryChildren"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         dictionaryChildren = null;
                         continue;
@@ -602,7 +602,7 @@ namespace SampleTypeSpec
                     Dictionary<string, IList<AnotherDynamicModel>> dictionary = new Dictionary<string, IList<AnotherDynamicModel>>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -621,7 +621,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("listOfDictionaries"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         listOfDictionaries = null;
                         continue;
@@ -629,7 +629,7 @@ namespace SampleTypeSpec
                     List<IDictionary<string, AnotherDynamicModel>> array = new List<IDictionary<string, AnotherDynamicModel>>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -667,14 +667,14 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool PropagateGet(ReadOnlySpan<byte> jsonPath, out JsonPatch.EncodedValue value)
+        private bool PropagateGet(ReadOnlySpan<byte> jsonPath, out global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
         {
             ReadOnlySpan<byte> local = jsonPath.SliceToStartOfPropertyName();
             value = default;
 
             if (local.StartsWith("modelValue"u8))
             {
-                if (ModelValue == null)
+                if ((ModelValue == null))
                 {
                     return false;
                 }
@@ -684,7 +684,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "children"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (Children == null)
+                if ((Children == null))
                 {
                     return false;
                 }
@@ -692,11 +692,11 @@ namespace SampleTypeSpec
                 {
                     return TryResolveChildrenArray(out value);
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= Children.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= Children.Count)))
                 {
                     return false;
                 }
-                if (Children[index] == null)
+                if ((Children[index] == null))
                 {
                     return false;
                 }
@@ -706,7 +706,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "childDictionary"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ChildDictionary == null)
+                if ((ChildDictionary == null))
                 {
                     return false;
                 }
@@ -715,7 +715,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -725,24 +725,24 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "nestedChildren"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (NestedChildren == null)
+                if ((NestedChildren == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= NestedChildren.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= NestedChildren.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (NestedChildren[index] == null)
+                if ((NestedChildren[index] == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= NestedChildren[index].Count)
+                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= NestedChildren[index].Count)))
                 {
                     return false;
                 }
-                if (NestedChildren[index][index0] == null)
+                if ((NestedChildren[index][index0] == null))
                 {
                     return false;
                 }
@@ -752,7 +752,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "nestedChildDictionary"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (NestedChildDictionary == null)
+                if ((NestedChildDictionary == null))
                 {
                     return false;
                 }
@@ -762,7 +762,7 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -771,7 +771,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item0 == null)
+                if ((item0 == null))
                 {
                     return false;
                 }
@@ -781,7 +781,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryChildren"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryChildren == null)
+                if ((DictionaryChildren == null))
                 {
                     return false;
                 }
@@ -791,15 +791,15 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= item.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= item.Count)))
                 {
                     return false;
                 }
-                if (item[index] == null)
+                if ((item[index] == null))
                 {
                     return false;
                 }
@@ -809,16 +809,16 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listOfDictionaries"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListOfDictionaries == null)
+                if ((ListOfDictionaries == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListOfDictionaries.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListOfDictionaries.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (ListOfDictionaries[index] == null)
+                if ((ListOfDictionaries[index] == null))
                 {
                     return false;
                 }
@@ -827,7 +827,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -842,13 +842,13 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool PropagateSet(ReadOnlySpan<byte> jsonPath, JsonPatch.EncodedValue value)
+        private bool PropagateSet(ReadOnlySpan<byte> jsonPath, global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
         {
             ReadOnlySpan<byte> local = jsonPath.SliceToStartOfPropertyName();
 
             if (local.StartsWith("modelValue"u8))
             {
-                if (ModelValue == null)
+                if ((ModelValue == null))
                 {
                     return false;
                 }
@@ -859,15 +859,15 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "children"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (Children == null)
+                if ((Children == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= Children.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= Children.Count)))
                 {
                     return false;
                 }
-                if (Children[index] == null)
+                if ((Children[index] == null))
                 {
                     return false;
                 }
@@ -878,7 +878,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "childDictionary"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ChildDictionary == null)
+                if ((ChildDictionary == null))
                 {
                     return false;
                 }
@@ -887,7 +887,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -898,24 +898,24 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "nestedChildren"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (NestedChildren == null)
+                if ((NestedChildren == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= NestedChildren.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= NestedChildren.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (NestedChildren[index] == null)
+                if ((NestedChildren[index] == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= NestedChildren[index].Count)
+                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= NestedChildren[index].Count)))
                 {
                     return false;
                 }
-                if (NestedChildren[index][index0] == null)
+                if ((NestedChildren[index][index0] == null))
                 {
                     return false;
                 }
@@ -926,7 +926,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "nestedChildDictionary"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (NestedChildDictionary == null)
+                if ((NestedChildDictionary == null))
                 {
                     return false;
                 }
@@ -936,7 +936,7 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -945,7 +945,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item0 == null)
+                if ((item0 == null))
                 {
                     return false;
                 }
@@ -956,7 +956,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryChildren"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryChildren == null)
+                if ((DictionaryChildren == null))
                 {
                     return false;
                 }
@@ -966,15 +966,15 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= item.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= item.Count)))
                 {
                     return false;
                 }
-                if (item[index] == null)
+                if ((item[index] == null))
                 {
                     return false;
                 }
@@ -985,16 +985,16 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listOfDictionaries"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListOfDictionaries == null)
+                if ((ListOfDictionaries == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListOfDictionaries.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListOfDictionaries.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (ListOfDictionaries[index] == null)
+                if ((ListOfDictionaries[index] == null))
                 {
                     return false;
                 }
@@ -1003,7 +1003,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -1018,7 +1018,7 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool TryResolveChildrenArray(out JsonPatch.EncodedValue value)
+        private bool TryResolveChildrenArray(out global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
         {
             value = default;
             BinaryData data = ModelReaderWriter.Write(ActiveChildren(), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default);
@@ -1038,9 +1038,9 @@ namespace SampleTypeSpec
                 yield break;
             }
             bool hasPatch = Patch.Contains("$"u8, "children"u8);
-            for (int i = 0; i < Children.Count; i++)
+            for (int i = 0; (i < Children.Count); i++)
             {
-                if ((!hasPatch || !Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.children[{i}]"))) && (Children[i] == null || !Children[i].Patch.IsRemoved("$"u8)))
+                if (((!hasPatch || !Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.children[{i}]"))) && ((Children[i] == null) || !Children[i].Patch.IsRemoved("$"u8))))
                 {
                     yield return Children[i];
                 }

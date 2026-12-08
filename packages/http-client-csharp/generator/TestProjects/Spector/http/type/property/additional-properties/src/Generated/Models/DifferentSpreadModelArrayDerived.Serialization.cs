@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Property.AdditionalProperties
 {
-    public partial class DifferentSpreadModelArrayDerived : DifferentSpreadModelArrayRecord, IJsonModel<DifferentSpreadModelArrayDerived>
+    public partial class DifferentSpreadModelArrayDerived : global::_Type.Property.AdditionalProperties.DifferentSpreadModelArrayRecord, IJsonModel<DifferentSpreadModelArrayDerived>
     {
         internal DifferentSpreadModelArrayDerived() => throw null;
 
@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<DifferentSpreadModelArrayDerived>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(DifferentSpreadModelArrayDerived differentSpreadModelArrayDerived) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(DifferentSpreadModelArrayDerived differentSpreadModelArrayDerived) => throw null;
 
         public static explicit operator DifferentSpreadModelArrayDerived(ClientResult result) => throw null;
 

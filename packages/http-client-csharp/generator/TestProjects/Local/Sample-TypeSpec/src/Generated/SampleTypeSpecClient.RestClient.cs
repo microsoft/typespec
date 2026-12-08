@@ -30,7 +30,7 @@ namespace SampleTypeSpec
             uri.Reset(_endpoint);
             uri.AppendPath("/hello", false);
             uri.AppendQuery("queryParameter", queryParameter, true);
-            if (optionalQuery != null)
+            if ((optionalQuery != null))
             {
                 uri.AppendQuery("optionalQuery", optionalQuery, true);
             }
@@ -276,7 +276,7 @@ namespace SampleTypeSpec
             ClientUriBuilder uri = new ClientUriBuilder();
             uri.Reset(_endpoint);
             uri.AppendPath("/WithApiVersion", false);
-            if (_apiVersion != null)
+            if ((_apiVersion != null))
             {
                 uri.AppendQuery("apiVersion", _apiVersion, true);
             }
@@ -352,7 +352,7 @@ namespace SampleTypeSpec
             ClientUriBuilder uri = new ClientUriBuilder();
             uri.Reset(_endpoint);
             uri.AppendPath("/continuation", false);
-            if (token != null)
+            if ((token != null))
             {
                 uri.AppendQuery("token", token, true);
             }
@@ -368,7 +368,7 @@ namespace SampleTypeSpec
             ClientUriBuilder uri = new ClientUriBuilder();
             uri.Reset(_endpoint);
             uri.AppendPath("/continuation/header", false);
-            if (token != null)
+            if ((token != null))
             {
                 uri.AppendQuery("token", token, true);
             }
@@ -397,14 +397,14 @@ namespace SampleTypeSpec
             uri.Reset(_endpoint);
             uri.AppendPath("/embeddedParameters", false);
             uri.AppendQuery("requiredQuery", requiredQuery, true);
-            if (optionalQuery != null)
+            if ((optionalQuery != null))
             {
                 uri.AppendQuery("optionalQuery", optionalQuery, true);
             }
             PipelineMessage message = Pipeline.CreateMessage(uri.ToUri(), "POST", PipelineMessageClassifier204);
             PipelineRequest request = message.Request;
             request.Headers.Set("required-header", requiredHeader);
-            if (optionalHeader != null)
+            if ((optionalHeader != null))
             {
                 request.Headers.Set("optional-header", optionalHeader);
             }
@@ -537,13 +537,13 @@ namespace SampleTypeSpec
             uri.Reset(_endpoint);
             uri.AppendPath("/acronyms/", false);
             uri.AppendPath(targetDBName, true);
-            if (sourceIPAddress != null)
+            if ((sourceIPAddress != null))
             {
                 uri.AppendQuery("sourceIpAddress", sourceIPAddress, true);
             }
             PipelineMessage message = Pipeline.CreateMessage(uri.ToUri(), "GET", PipelineMessageClassifier204);
             PipelineRequest request = message.Request;
-            if (guestOSType != null)
+            if ((guestOSType != null))
             {
                 request.Headers.Set("X-Guest-OS-Type", guestOSType);
             }
@@ -557,7 +557,7 @@ namespace SampleTypeSpec
             uri.Reset(_endpoint);
             uri.AppendPath("/acronyms/addresses", false);
             uri.AppendQuery("ipV4Address", ipv4Address, true);
-            if (ipv6Address != null)
+            if ((ipv6Address != null))
             {
                 uri.AppendQuery("ipV6Address", ipv6Address, true);
             }

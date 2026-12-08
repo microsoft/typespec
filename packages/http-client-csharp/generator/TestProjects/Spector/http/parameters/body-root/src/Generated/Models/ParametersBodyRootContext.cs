@@ -6,8 +6,8 @@ using System.ClientModel.Primitives;
 
 namespace Parameters.BodyRoot
 {
-    [ModelReaderWriterBuildable(typeof(BodyRootModel))]
-    [ModelReaderWriterBuildable(typeof(NestedParameterBody))]
+    [ModelReaderWriterBuildableAttribute(typeof(BodyRootModel))]
+    [ModelReaderWriterBuildableAttribute(typeof(NestedParameterBody))]
     public partial class ParametersBodyRootContext : ModelReaderWriterContext
     {
     }

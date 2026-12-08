@@ -23,7 +23,7 @@ namespace Parameters.BodyOptionality
 
         string IPersistableModel<BodyModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(BodyModel bodyModel) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(BodyModel bodyModel) => throw null;
 
         void IJsonModel<BodyModel>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

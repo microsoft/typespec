@@ -23,7 +23,7 @@ namespace Encode._Array
 
         string IPersistableModel<SpaceDelimitedArrayProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(SpaceDelimitedArrayProperty spaceDelimitedArrayProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(SpaceDelimitedArrayProperty spaceDelimitedArrayProperty) => throw null;
 
         public static explicit operator SpaceDelimitedArrayProperty(ClientResult result) => throw null;
 

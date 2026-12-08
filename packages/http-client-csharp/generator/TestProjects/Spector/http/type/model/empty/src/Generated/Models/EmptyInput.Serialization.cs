@@ -21,7 +21,7 @@ namespace _Type.Model.Empty
 
         string IPersistableModel<EmptyInput>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(EmptyInput emptyInput) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(EmptyInput emptyInput) => throw null;
 
         void IJsonModel<EmptyInput>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw null;
 

@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Property.AdditionalProperties
 {
-    [PersistableModelProxy(typeof(UnknownExtendsUnknownAdditionalPropertiesDiscriminated))]
+    [PersistableModelProxyAttribute(typeof(UnknownExtendsUnknownAdditionalPropertiesDiscriminated))]
     public abstract partial class ExtendsUnknownAdditionalPropertiesDiscriminated : IJsonModel<ExtendsUnknownAdditionalPropertiesDiscriminated>
     {
         internal ExtendsUnknownAdditionalPropertiesDiscriminated() => throw null;
@@ -24,7 +24,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<ExtendsUnknownAdditionalPropertiesDiscriminated>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(ExtendsUnknownAdditionalPropertiesDiscriminated extendsUnknownAdditionalPropertiesDiscriminated) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(ExtendsUnknownAdditionalPropertiesDiscriminated extendsUnknownAdditionalPropertiesDiscriminated) => throw null;
 
         public static explicit operator ExtendsUnknownAdditionalPropertiesDiscriminated(ClientResult result) => throw null;
 

@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The UnionCat. </summary>
     public partial class UnionCat : UnionPet
     {
-        /// <summary> Initializes a new instance of <see cref="UnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.UnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="meow"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
@@ -24,7 +24,7 @@ namespace SampleTypeSpec
             Meow = meow;
         }
 
-        /// <summary> Initializes a new instance of <see cref="UnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.UnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="meow"></param>

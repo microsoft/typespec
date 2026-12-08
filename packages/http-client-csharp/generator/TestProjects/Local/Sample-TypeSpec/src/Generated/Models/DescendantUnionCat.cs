@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The DescendantUnionCat. </summary>
     public partial class DescendantUnionCat : DescendantUnionPet
     {
-        /// <summary> Initializes a new instance of <see cref="DescendantUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DescendantUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
         public DescendantUnionCat(string name) : base(name)
@@ -22,7 +22,7 @@ namespace SampleTypeSpec
 
         }
 
-        /// <summary> Initializes a new instance of <see cref="DescendantUnionCat"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.DescendantUnionCat"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="deserializeDescendantPetsUnion"></param>

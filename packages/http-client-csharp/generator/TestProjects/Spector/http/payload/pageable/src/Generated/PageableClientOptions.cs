@@ -12,7 +12,7 @@ namespace Payload.Pageable
     {
         public PageableClientOptions() => throw null;
 
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         internal PageableClientOptions(IConfigurationSection section) : base(section) => throw null;
     }
 }

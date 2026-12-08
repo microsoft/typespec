@@ -13,7 +13,7 @@ namespace SampleTypeSpec
     /// <summary> The UnionDog. </summary>
     public partial class UnionDog : UnionPet
     {
-        /// <summary> Initializes a new instance of <see cref="UnionDog"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.UnionDog"/>. </summary>
         /// <param name="name"></param>
         /// <param name="bark"></param>
         /// <exception cref="ArgumentNullException"> <paramref name="name"/> is null. </exception>
@@ -24,7 +24,7 @@ namespace SampleTypeSpec
             Bark = bark;
         }
 
-        /// <summary> Initializes a new instance of <see cref="UnionDog"/>. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.UnionDog"/>. </summary>
         /// <param name="name"></param>
         /// <param name="additionalBinaryDataProperties"> Keeps track of any properties unknown to the library. </param>
         /// <param name="bark"></param>

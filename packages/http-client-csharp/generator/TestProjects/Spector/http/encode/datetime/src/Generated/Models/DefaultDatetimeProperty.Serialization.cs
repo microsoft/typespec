@@ -23,7 +23,7 @@ namespace Encode.Datetime
 
         string IPersistableModel<DefaultDatetimeProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(DefaultDatetimeProperty defaultDatetimeProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(DefaultDatetimeProperty defaultDatetimeProperty) => throw null;
 
         public static explicit operator DefaultDatetimeProperty(ClientResult result) => throw null;
 

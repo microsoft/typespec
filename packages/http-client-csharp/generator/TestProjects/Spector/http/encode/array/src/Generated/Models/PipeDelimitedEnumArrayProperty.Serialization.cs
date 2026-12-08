@@ -23,7 +23,7 @@ namespace Encode._Array
 
         string IPersistableModel<PipeDelimitedEnumArrayProperty>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(PipeDelimitedEnumArrayProperty pipeDelimitedEnumArrayProperty) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(PipeDelimitedEnumArrayProperty pipeDelimitedEnumArrayProperty) => throw null;
 
         public static explicit operator PipeDelimitedEnumArrayProperty(ClientResult result) => throw null;
 

@@ -14,9 +14,9 @@ using System.Text.Json;
 namespace SampleTypeSpec
 {
     /// <summary> The RebasedUnionBLeaf. </summary>
-    public partial class RebasedUnionBLeaf : RebasedUnionB, IJsonModel<RebasedUnionBLeaf>
+    public partial class RebasedUnionBLeaf : global::SampleTypeSpec.RebasedUnionB, IJsonModel<RebasedUnionBLeaf>
     {
-        /// <summary> Initializes a new instance of <see cref="RebasedUnionBLeaf"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RebasedUnionBLeaf"/> for deserialization. </summary>
         internal RebasedUnionBLeaf()
         {
         }
@@ -25,48 +25,48 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override RebasedUnionPet PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeRebasedUnionBLeaf(document.RootElement, options);
+                        return global::SampleTypeSpec.RebasedUnionBLeaf.DeserializeRebasedUnionBLeaf(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(RebasedUnionBLeaf)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionBLeaf)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(RebasedUnionBLeaf)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionBLeaf)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<RebasedUnionBLeaf>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<RebasedUnionBLeaf>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RebasedUnionBLeaf IPersistableModel<RebasedUnionBLeaf>.Create(BinaryData data, ModelReaderWriterOptions options) => (RebasedUnionBLeaf)PersistableModelCreateCore(data, options);
+        RebasedUnionBLeaf IPersistableModel<RebasedUnionBLeaf>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.RebasedUnionBLeaf)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RebasedUnionBLeaf>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="RebasedUnionBLeaf"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.RebasedUnionBLeaf"/> from. </param>
         public static explicit operator RebasedUnionBLeaf(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeRebasedUnionBLeaf(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.RebasedUnionBLeaf.DeserializeRebasedUnionBLeaf(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -74,7 +74,7 @@ namespace SampleTypeSpec
         void IJsonModel<RebasedUnionBLeaf>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -82,36 +82,36 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(RebasedUnionBLeaf)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionBLeaf)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RebasedUnionBLeaf IJsonModel<RebasedUnionBLeaf>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (RebasedUnionBLeaf)JsonModelCreateCore(ref reader, options);
+        RebasedUnionBLeaf IJsonModel<RebasedUnionBLeaf>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.RebasedUnionBLeaf)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override RebasedUnionPet JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionBLeaf>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(RebasedUnionBLeaf)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionBLeaf)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeRebasedUnionBLeaf(document.RootElement, options);
+            return global::SampleTypeSpec.RebasedUnionBLeaf.DeserializeRebasedUnionBLeaf(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static RebasedUnionBLeaf DeserializeRebasedUnionBLeaf(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -124,7 +124,7 @@ namespace SampleTypeSpec
                     name = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

@@ -26,13 +26,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DynamicModel PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeDynamicModel(document.RootElement, data, options);
+                        return DynamicModel.DeserializeDynamicModel(document.RootElement, data, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(DynamicModel)} does not support reading '{options.Format}' format.");
@@ -42,7 +42,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -53,23 +53,23 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<DynamicModel>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<DynamicModel>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DynamicModel IPersistableModel<DynamicModel>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        DynamicModel IPersistableModel<DynamicModel>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DynamicModel>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="dynamicModel"> The <see cref="DynamicModel"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(DynamicModel dynamicModel)
+        /// <param name="dynamicModel"> The <see cref="DynamicModel"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(DynamicModel dynamicModel)
         {
-            if (dynamicModel == null)
+            if ((dynamicModel == null))
             {
                 return null;
             }
-            return BinaryContent.Create(dynamicModel, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(dynamicModel, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -85,7 +85,7 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -93,8 +93,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(DynamicModel)} does not support writing '{format}' format.");
             }
@@ -104,7 +104,7 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("name"u8);
                 writer.WriteStringValue(Name);
             }
-            if (Optional.IsDefined(OptionalUnknown) && !Patch.Contains("$.optionalUnknown"u8))
+            if ((Optional.IsDefined(OptionalUnknown) && !Patch.Contains("$.optionalUnknown"u8)))
             {
                 writer.WritePropertyName("optionalUnknown"u8);
 #if NET6_0_OR_GREATER
@@ -116,7 +116,7 @@ namespace SampleTypeSpec
                 }
 #endif
             }
-            if (Optional.IsDefined(OptionalInt) && !Patch.Contains("$.optionalInt"u8))
+            if ((Optional.IsDefined(OptionalInt) && !Patch.Contains("$.optionalInt"u8)))
             {
                 writer.WritePropertyName("optionalInt"u8);
                 writer.WriteNumberValue(OptionalInt.Value);
@@ -131,14 +131,14 @@ namespace SampleTypeSpec
             }
             else if (Optional.IsCollectionDefined(OptionalNullableList))
             {
-                if (OptionalNullableList != null)
+                if ((OptionalNullableList != null))
                 {
                     writer.WritePropertyName("optionalNullableList"u8);
                     writer.WriteStartArray();
                     bool hasPatch = Patch.Contains("$"u8, "optionalNullableList"u8);
-                    for (int i = 0; i < OptionalNullableList.Count; i++)
+                    for (int i = 0; (i < OptionalNullableList.Count); i++)
                     {
-                        if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.optionalNullableList[{i}]")))
+                        if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.optionalNullableList[{i}]"))))
                         {
                             continue;
                         }
@@ -165,9 +165,9 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("requiredNullableList"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "requiredNullableList"u8);
-                for (int i = 0; i < RequiredNullableList.Count; i++)
+                for (int i = 0; (i < RequiredNullableList.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.requiredNullableList[{i}]")))
+                    if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.requiredNullableList[{i}]"))))
                     {
                         continue;
                     }
@@ -180,9 +180,9 @@ namespace SampleTypeSpec
             {
                 writer.WriteNull("requiredNullableList"u8);
             }
-            if (Optional.IsCollectionDefined(OptionalNullableDictionary) && !Patch.Contains("$.optionalNullableDictionary"u8))
+            if ((Optional.IsCollectionDefined(OptionalNullableDictionary) && !Patch.Contains("$.optionalNullableDictionary"u8)))
             {
-                if (OptionalNullableDictionary != null)
+                if ((OptionalNullableDictionary != null))
                 {
                     writer.WritePropertyName("optionalNullableDictionary"u8);
                     writer.WriteStartObject();
@@ -224,7 +224,7 @@ namespace SampleTypeSpec
                     writer.WriteNull("optionalNullableDictionary"u8);
                 }
             }
-            if (Optional.IsCollectionDefined(RequiredNullableDictionary) && !Patch.Contains("$.requiredNullableDictionary"u8))
+            if ((Optional.IsCollectionDefined(RequiredNullableDictionary) && !Patch.Contains("$.requiredNullableDictionary"u8)))
             {
                 writer.WritePropertyName("requiredNullableDictionary"u8);
                 writer.WriteStartObject();
@@ -305,7 +305,7 @@ namespace SampleTypeSpec
             if (!Patch.Contains("$.foo"u8))
             {
                 writer.WritePropertyName("foo"u8);
-                writer.WriteObjectValue(Foo, options);
+                writer.WriteObjectValue<AnotherDynamicModel>(Foo, options);
             }
             if (Patch.Contains("$.listFoo"u8))
             {
@@ -320,13 +320,13 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("listFoo"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "listFoo"u8);
-                for (int i = 0; i < ListFoo.Count; i++)
+                for (int i = 0; (i < ListFoo.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listFoo[{i}]")) || ListFoo[i] != null && ListFoo[i].Patch.IsRemoved("$"u8))
+                    if (((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listFoo[{i}]"))) || ((ListFoo[i] != null) && ListFoo[i].Patch.IsRemoved("$"u8))))
                     {
                         continue;
                     }
-                    writer.WriteObjectValue(ListFoo[i], options);
+                    writer.WriteObjectValue<AnotherDynamicModel>(ListFoo[i], options);
                 }
                 Patch.WriteTo(writer, "$.listFoo"u8);
                 writer.WriteEndArray();
@@ -344,25 +344,25 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("listOfListFoo"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "listOfListFoo"u8);
-                for (int i = 0; i < ListOfListFoo.Count; i++)
+                for (int i = 0; (i < ListOfListFoo.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfListFoo[{i}]")))
+                    if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfListFoo[{i}]"))))
                     {
                         continue;
                     }
-                    if (ListOfListFoo[i] == null)
+                    if ((ListOfListFoo[i] == null))
                     {
                         writer.WriteNullValue();
                         continue;
                     }
                     writer.WriteStartArray();
-                    for (int i0 = 0; i0 < ListOfListFoo[i].Count; i0++)
+                    for (int i0 = 0; (i0 < ListOfListFoo[i].Count); i0++)
                     {
-                        if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfListFoo[{i}][{i0}]")) || ListOfListFoo[i][i0] != null && ListOfListFoo[i][i0].Patch.IsRemoved("$"u8))
+                        if (((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfListFoo[{i}][{i0}]"))) || ((ListOfListFoo[i][i0] != null) && ListOfListFoo[i][i0].Patch.IsRemoved("$"u8))))
                         {
                             continue;
                         }
-                        writer.WriteObjectValue(ListOfListFoo[i][i0], options);
+                        writer.WriteObjectValue<AnotherDynamicModel>(ListOfListFoo[i][i0], options);
                     }
                     if (hasPatch)
                     {
@@ -394,7 +394,7 @@ namespace SampleTypeSpec
                         if (!patchContains)
                         {
                             writer.WritePropertyName(item.Key);
-                            writer.WriteObjectValue(item.Value, options);
+                            writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                         }
                     }
 
@@ -405,7 +405,7 @@ namespace SampleTypeSpec
                     foreach (var item in DictionaryFoo)
                     {
                         writer.WritePropertyName(item.Key);
-                        writer.WriteObjectValue(item.Value, options);
+                        writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                     }
                 }
                 writer.WriteEndObject();
@@ -431,7 +431,7 @@ namespace SampleTypeSpec
                         if (!patchContains)
                         {
                             writer.WritePropertyName(item.Key);
-                            if (item.Value == null)
+                            if ((item.Value == null))
                             {
                                 writer.WriteNullValue();
                                 continue;
@@ -453,7 +453,7 @@ namespace SampleTypeSpec
                                     if (!patchContains0)
                                     {
                                         writer.WritePropertyName(item0.Key);
-                                        writer.WriteObjectValue(item0.Value, options);
+                                        writer.WriteObjectValue<AnotherDynamicModel>(item0.Value, options);
                                     }
                                 }
 
@@ -464,7 +464,7 @@ namespace SampleTypeSpec
                                 foreach (var item0 in item.Value)
                                 {
                                     writer.WritePropertyName(item0.Key);
-                                    writer.WriteObjectValue(item0.Value, options);
+                                    writer.WriteObjectValue<AnotherDynamicModel>(item0.Value, options);
                                 }
                             }
                             writer.WriteEndObject();
@@ -478,7 +478,7 @@ namespace SampleTypeSpec
                     foreach (var item in DictionaryOfDictionaryFoo)
                     {
                         writer.WritePropertyName(item.Key);
-                        if (item.Value == null)
+                        if ((item.Value == null))
                         {
                             writer.WriteNullValue();
                             continue;
@@ -487,7 +487,7 @@ namespace SampleTypeSpec
                         foreach (var item0 in item.Value)
                         {
                             writer.WritePropertyName(item0.Key);
-                            writer.WriteObjectValue(item0.Value, options);
+                            writer.WriteObjectValue<AnotherDynamicModel>(item0.Value, options);
                         }
                         writer.WriteEndObject();
                     }
@@ -515,19 +515,19 @@ namespace SampleTypeSpec
                         if (!patchContains)
                         {
                             writer.WritePropertyName(item.Key);
-                            if (item.Value == null)
+                            if ((item.Value == null))
                             {
                                 writer.WriteNullValue();
                                 continue;
                             }
                             writer.WriteStartArray();
-                            for (int i = 0; i < item.Value.Count; i++)
+                            for (int i = 0; (i < item.Value.Count); i++)
                             {
-                                if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.dictionaryListFoo[\"{item.Key}\"][{i}]")) || item.Value[i] != null && item.Value[i].Patch.IsRemoved("$"u8))
+                                if (((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.dictionaryListFoo[\"{item.Key}\"][{i}]"))) || ((item.Value[i] != null) && item.Value[i].Patch.IsRemoved("$"u8))))
                                 {
                                     continue;
                                 }
-                                writer.WriteObjectValue(item.Value[i], options);
+                                writer.WriteObjectValue<AnotherDynamicModel>(item.Value[i], options);
                             }
                             if (hasPatch)
                             {
@@ -544,19 +544,19 @@ namespace SampleTypeSpec
                     foreach (var item in DictionaryListFoo)
                     {
                         writer.WritePropertyName(item.Key);
-                        if (item.Value == null)
+                        if ((item.Value == null))
                         {
                             writer.WriteNullValue();
                             continue;
                         }
                         writer.WriteStartArray();
-                        for (int i = 0; i < item.Value.Count; i++)
+                        for (int i = 0; (i < item.Value.Count); i++)
                         {
-                            if (item.Value[i] != null && item.Value[i].Patch.IsRemoved("$"u8))
+                            if (((item.Value[i] != null) && item.Value[i].Patch.IsRemoved("$"u8)))
                             {
                                 continue;
                             }
-                            writer.WriteObjectValue(item.Value[i], options);
+                            writer.WriteObjectValue<AnotherDynamicModel>(item.Value[i], options);
                         }
                         writer.WriteEndArray();
                     }
@@ -576,13 +576,13 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("listOfDictionaryFoo"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "listOfDictionaryFoo"u8);
-                for (int i = 0; i < ListOfDictionaryFoo.Count; i++)
+                for (int i = 0; (i < ListOfDictionaryFoo.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfDictionaryFoo[{i}]")))
+                    if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listOfDictionaryFoo[{i}]"))))
                     {
                         continue;
                     }
-                    if (ListOfDictionaryFoo[i] == null)
+                    if ((ListOfDictionaryFoo[i] == null))
                     {
                         writer.WriteNullValue();
                         continue;
@@ -604,7 +604,7 @@ namespace SampleTypeSpec
                             if (!patchContains)
                             {
                                 writer.WritePropertyName(item.Key);
-                                writer.WriteObjectValue(item.Value, options);
+                                writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                             }
                         }
 
@@ -615,7 +615,7 @@ namespace SampleTypeSpec
                         foreach (var item in ListOfDictionaryFoo[i])
                         {
                             writer.WritePropertyName(item.Key);
-                            writer.WriteObjectValue(item.Value, options);
+                            writer.WriteObjectValue<AnotherDynamicModel>(item.Value, options);
                         }
                     }
                     writer.WriteEndObject();
@@ -630,19 +630,19 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DynamicModel IJsonModel<DynamicModel>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        DynamicModel IJsonModel<DynamicModel>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DynamicModel JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicModel>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(DynamicModel)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeDynamicModel(document.RootElement, null, options);
+            return DynamicModel.DeserializeDynamicModel(document.RootElement, null, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
@@ -650,7 +650,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static DynamicModel DeserializeDynamicModel(JsonElement element, BinaryData data, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -670,7 +670,7 @@ namespace SampleTypeSpec
             IDictionary<string, IList<AnotherDynamicModel>> dictionaryListFoo = default;
             IList<IDictionary<string, AnotherDynamicModel>> listOfDictionaryFoo = default;
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            JsonPatch patch = new JsonPatch(data is null ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
+            JsonPatch patch = new JsonPatch((data is null) ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             foreach (var prop in element.EnumerateObject())
             {
@@ -681,7 +681,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("optionalUnknown"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -690,7 +690,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("optionalInt"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -699,7 +699,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("optionalNullableList"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         optionalNullableList = null;
                         continue;
@@ -714,7 +714,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("requiredNullableList"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         requiredNullableList = new ChangeTrackingList<int>();
                         continue;
@@ -729,7 +729,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("optionalNullableDictionary"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         optionalNullableDictionary = null;
                         continue;
@@ -744,7 +744,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("requiredNullableDictionary"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         requiredNullableDictionary = new ChangeTrackingDictionary<string, int>();
                         continue;
@@ -787,7 +787,7 @@ namespace SampleTypeSpec
                     List<IList<AnotherDynamicModel>> array = new List<IList<AnotherDynamicModel>>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -819,7 +819,7 @@ namespace SampleTypeSpec
                     Dictionary<string, IDictionary<string, AnotherDynamicModel>> dictionary = new Dictionary<string, IDictionary<string, AnotherDynamicModel>>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -841,7 +841,7 @@ namespace SampleTypeSpec
                     Dictionary<string, IList<AnotherDynamicModel>> dictionary = new Dictionary<string, IList<AnotherDynamicModel>>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -863,7 +863,7 @@ namespace SampleTypeSpec
                     List<IDictionary<string, AnotherDynamicModel>> array = new List<IDictionary<string, AnotherDynamicModel>>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -890,14 +890,14 @@ namespace SampleTypeSpec
                 requiredNullableList,
                 optionalNullableDictionary,
                 requiredNullableDictionary,
-                primitiveDictionary ?? new ChangeTrackingDictionary<string, int>(),
+                (primitiveDictionary ?? new ChangeTrackingDictionary<string, int>()),
                 foo,
-                listFoo ?? new ChangeTrackingList<AnotherDynamicModel>(),
-                listOfListFoo ?? new ChangeTrackingList<IList<AnotherDynamicModel>>(),
-                dictionaryFoo ?? new ChangeTrackingDictionary<string, AnotherDynamicModel>(),
-                dictionaryOfDictionaryFoo ?? new ChangeTrackingDictionary<string, IDictionary<string, AnotherDynamicModel>>(),
-                dictionaryListFoo ?? new ChangeTrackingDictionary<string, IList<AnotherDynamicModel>>(),
-                listOfDictionaryFoo ?? new ChangeTrackingList<IDictionary<string, AnotherDynamicModel>>(),
+                (listFoo ?? new ChangeTrackingList<AnotherDynamicModel>()),
+                (listOfListFoo ?? new ChangeTrackingList<IList<AnotherDynamicModel>>()),
+                (dictionaryFoo ?? new ChangeTrackingDictionary<string, AnotherDynamicModel>()),
+                (dictionaryOfDictionaryFoo ?? new ChangeTrackingDictionary<string, IDictionary<string, AnotherDynamicModel>>()),
+                (dictionaryListFoo ?? new ChangeTrackingDictionary<string, IList<AnotherDynamicModel>>()),
+                (listOfDictionaryFoo ?? new ChangeTrackingList<IDictionary<string, AnotherDynamicModel>>()),
                 patch);
         }
 
@@ -906,14 +906,14 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool PropagateGet(ReadOnlySpan<byte> jsonPath, out JsonPatch.EncodedValue value)
+        private bool PropagateGet(ReadOnlySpan<byte> jsonPath, out global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
         {
             ReadOnlySpan<byte> local = jsonPath.SliceToStartOfPropertyName();
             value = default;
 
             if (local.StartsWith("foo"u8))
             {
-                if (Foo == null)
+                if ((Foo == null))
                 {
                     return false;
                 }
@@ -923,7 +923,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListFoo == null)
+                if ((ListFoo == null))
                 {
                     return false;
                 }
@@ -931,11 +931,11 @@ namespace SampleTypeSpec
                 {
                     return TryResolveListFooArray(out value);
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListFoo.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListFoo.Count)))
                 {
                     return false;
                 }
-                if (ListFoo[index] == null)
+                if ((ListFoo[index] == null))
                 {
                     return false;
                 }
@@ -945,24 +945,24 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listOfListFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListOfListFoo == null)
+                if ((ListOfListFoo == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListOfListFoo.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListOfListFoo.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (ListOfListFoo[index] == null)
+                if ((ListOfListFoo[index] == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= ListOfListFoo[index].Count)
+                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= ListOfListFoo[index].Count)))
                 {
                     return false;
                 }
-                if (ListOfListFoo[index][index0] == null)
+                if ((ListOfListFoo[index][index0] == null))
                 {
                     return false;
                 }
@@ -972,7 +972,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryFoo == null)
+                if ((DictionaryFoo == null))
                 {
                     return false;
                 }
@@ -981,7 +981,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -991,7 +991,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryOfDictionaryFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryOfDictionaryFoo == null)
+                if ((DictionaryOfDictionaryFoo == null))
                 {
                     return false;
                 }
@@ -1001,7 +1001,7 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -1010,7 +1010,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item0 == null)
+                if ((item0 == null))
                 {
                     return false;
                 }
@@ -1020,7 +1020,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryListFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryListFoo == null)
+                if ((DictionaryListFoo == null))
                 {
                     return false;
                 }
@@ -1030,15 +1030,15 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= item.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= item.Count)))
                 {
                     return false;
                 }
-                if (item[index] == null)
+                if ((item[index] == null))
                 {
                     return false;
                 }
@@ -1048,16 +1048,16 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listOfDictionaryFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListOfDictionaryFoo == null)
+                if ((ListOfDictionaryFoo == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListOfDictionaryFoo.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListOfDictionaryFoo.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (ListOfDictionaryFoo[index] == null)
+                if ((ListOfDictionaryFoo[index] == null))
                 {
                     return false;
                 }
@@ -1066,7 +1066,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -1081,13 +1081,13 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool PropagateSet(ReadOnlySpan<byte> jsonPath, JsonPatch.EncodedValue value)
+        private bool PropagateSet(ReadOnlySpan<byte> jsonPath, global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
         {
             ReadOnlySpan<byte> local = jsonPath.SliceToStartOfPropertyName();
 
             if (local.StartsWith("foo"u8))
             {
-                if (Foo == null)
+                if ((Foo == null))
                 {
                     return false;
                 }
@@ -1098,15 +1098,15 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListFoo == null)
+                if ((ListFoo == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListFoo.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListFoo.Count)))
                 {
                     return false;
                 }
-                if (ListFoo[index] == null)
+                if ((ListFoo[index] == null))
                 {
                     return false;
                 }
@@ -1117,24 +1117,24 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listOfListFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListOfListFoo == null)
+                if ((ListOfListFoo == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListOfListFoo.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListOfListFoo.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (ListOfListFoo[index] == null)
+                if ((ListOfListFoo[index] == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || index0 >= ListOfListFoo[index].Count)
+                if ((!currentSlice.TryGetIndex(out int index0, out int bytesConsumed0) || (index0 >= ListOfListFoo[index].Count)))
                 {
                     return false;
                 }
-                if (ListOfListFoo[index][index0] == null)
+                if ((ListOfListFoo[index][index0] == null))
                 {
                     return false;
                 }
@@ -1145,7 +1145,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryFoo == null)
+                if ((DictionaryFoo == null))
                 {
                     return false;
                 }
@@ -1154,7 +1154,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -1165,7 +1165,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryOfDictionaryFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryOfDictionaryFoo == null)
+                if ((DictionaryOfDictionaryFoo == null))
                 {
                     return false;
                 }
@@ -1175,7 +1175,7 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -1184,7 +1184,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item0 == null)
+                if ((item0 == null))
                 {
                     return false;
                 }
@@ -1195,7 +1195,7 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "dictionaryListFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (DictionaryListFoo == null)
+                if ((DictionaryListFoo == null))
                 {
                     return false;
                 }
@@ -1205,15 +1205,15 @@ namespace SampleTypeSpec
                     return false;
                 }
                 currentSlice = currentSlice.GetRemainder(i);
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= item.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= item.Count)))
                 {
                     return false;
                 }
-                if (item[index] == null)
+                if ((item[index] == null))
                 {
                     return false;
                 }
@@ -1224,16 +1224,16 @@ namespace SampleTypeSpec
             {
                 int propertyLength = "listOfDictionaryFoo"u8.Length;
                 ReadOnlySpan<byte> currentSlice = local.Slice(propertyLength);
-                if (ListOfDictionaryFoo == null)
+                if ((ListOfDictionaryFoo == null))
                 {
                     return false;
                 }
-                if (!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || index >= ListOfDictionaryFoo.Count)
+                if ((!currentSlice.TryGetIndex(out int index, out int bytesConsumed) || (index >= ListOfDictionaryFoo.Count)))
                 {
                     return false;
                 }
                 currentSlice = currentSlice.Slice(bytesConsumed);
-                if (ListOfDictionaryFoo[index] == null)
+                if ((ListOfDictionaryFoo[index] == null))
                 {
                     return false;
                 }
@@ -1242,7 +1242,7 @@ namespace SampleTypeSpec
                 {
                     return false;
                 }
-                if (item == null)
+                if ((item == null))
                 {
                     return false;
                 }
@@ -1257,7 +1257,7 @@ namespace SampleTypeSpec
         /// <param name="value"></param>
         /// <returns></returns>
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-        private bool TryResolveListFooArray(out JsonPatch.EncodedValue value)
+        private bool TryResolveListFooArray(out global::System.ClientModel.Primitives.JsonPatch.EncodedValue value)
         {
             value = default;
             BinaryData data = ModelReaderWriter.Write(ActiveListFoo(), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default);
@@ -1277,9 +1277,9 @@ namespace SampleTypeSpec
                 yield break;
             }
             bool hasPatch = Patch.Contains("$"u8, "listFoo"u8);
-            for (int i = 0; i < ListFoo.Count; i++)
+            for (int i = 0; (i < ListFoo.Count); i++)
             {
-                if ((!hasPatch || !Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listFoo[{i}]"))) && (ListFoo[i] == null || !ListFoo[i].Patch.IsRemoved("$"u8)))
+                if (((!hasPatch || !Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.listFoo[{i}]"))) && ((ListFoo[i] == null) || !ListFoo[i].Patch.IsRemoved("$"u8))))
                 {
                     yield return ListFoo[i];
                 }

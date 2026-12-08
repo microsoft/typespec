@@ -14,9 +14,9 @@ using System.Text.Json;
 namespace SampleTypeSpec
 {
     /// <summary> The RebasedUnionB. </summary>
-    public partial class RebasedUnionB : RebasedUnionA, IJsonModel<RebasedUnionB>
+    public partial class RebasedUnionB : global::SampleTypeSpec.RebasedUnionA, IJsonModel<RebasedUnionB>
     {
-        /// <summary> Initializes a new instance of <see cref="RebasedUnionB"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RebasedUnionB"/> for deserialization. </summary>
         internal RebasedUnionB()
         {
         }
@@ -25,48 +25,48 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override RebasedUnionPet PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeRebasedUnionB(document.RootElement, options);
+                        return global::SampleTypeSpec.RebasedUnionB.DeserializeRebasedUnionB(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(RebasedUnionB)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionB)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(RebasedUnionB)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionB)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<RebasedUnionB>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<RebasedUnionB>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RebasedUnionB IPersistableModel<RebasedUnionB>.Create(BinaryData data, ModelReaderWriterOptions options) => (RebasedUnionB)PersistableModelCreateCore(data, options);
+        RebasedUnionB IPersistableModel<RebasedUnionB>.Create(BinaryData data, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.RebasedUnionB)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RebasedUnionB>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="RebasedUnionB"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.RebasedUnionB"/> from. </param>
         public static explicit operator RebasedUnionB(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeRebasedUnionB(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.RebasedUnionB.DeserializeRebasedUnionB(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -74,7 +74,7 @@ namespace SampleTypeSpec
         void IJsonModel<RebasedUnionB>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -82,36 +82,36 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(RebasedUnionB)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionB)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
         }
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RebasedUnionB IJsonModel<RebasedUnionB>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (RebasedUnionB)JsonModelCreateCore(ref reader, options);
+        RebasedUnionB IJsonModel<RebasedUnionB>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((global::SampleTypeSpec.RebasedUnionB)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override RebasedUnionPet JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<RebasedUnionB>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(RebasedUnionB)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RebasedUnionB)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeRebasedUnionB(document.RootElement, options);
+            return global::SampleTypeSpec.RebasedUnionB.DeserializeRebasedUnionB(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static RebasedUnionB DeserializeRebasedUnionB(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -124,7 +124,7 @@ namespace SampleTypeSpec
                     name = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
@@ -137,18 +137,18 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static void SerializePetsUnion1(Utf8JsonWriter writer, RebasedUnionB value, ModelReaderWriterOptions options)
         {
-            if (value == null)
+            if ((value == null))
             {
                 writer.WriteNullValue();
                 return;
             }
-            if (value is RebasedUnionBLeaf variant)
+            if ((value is RebasedUnionBLeaf variant))
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("kind"u8);
                 writer.WriteStringValue("b");
                 writer.WritePropertyName("value"u8);
-                writer.WriteObjectValue(variant, options);
+                writer.WriteObjectValue<RebasedUnionBLeaf>(variant, options);
                 writer.WriteEndObject();
                 return;
             }
@@ -159,11 +159,11 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static RebasedUnionB DeserializePetsUnion1(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind"u8, out JsonElement discriminator) || !(discriminator.ValueKind == JsonValueKind.String) || !element.TryGetProperty("value"u8, out JsonElement discriminator0) || discriminator0.ValueKind != JsonValueKind.Object)
+            if ((((((element.ValueKind != JsonValueKind.Object) || !element.TryGetProperty("kind"u8, out JsonElement discriminator)) || !(discriminator.ValueKind == JsonValueKind.String)) || !element.TryGetProperty("value"u8, out JsonElement discriminator0)) || (discriminator0.ValueKind != JsonValueKind.Object)))
             {
                 throw new JsonException("Invalid object envelope for union 'Pets'.");
             }

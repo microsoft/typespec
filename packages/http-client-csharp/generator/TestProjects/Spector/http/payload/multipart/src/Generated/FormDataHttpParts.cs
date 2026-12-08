@@ -26,10 +26,10 @@ namespace Payload.MultiPart._FormData.HttpParts
 
         public virtual Task<ClientResult> JsonArrayAndFileArrayAsync(BinaryContent content, string contentType, RequestOptions options = null) => throw null;
 
-        [Experimental("SCME0004")]
+        [ExperimentalAttribute("SCME0004")]
         public virtual ClientResult JsonArrayAndFileArray(ComplexHttpPartsModelContent body, CancellationToken cancellationToken = default) => throw null;
 
-        [Experimental("SCME0004")]
+        [ExperimentalAttribute("SCME0004")]
         public virtual Task<ClientResult> JsonArrayAndFileArrayAsync(ComplexHttpPartsModelContent body, CancellationToken cancellationToken = default) => throw null;
 
         public virtual FormDataHttpPartsContentType GetFormDataHttpPartsContentTypeClient() => throw null;

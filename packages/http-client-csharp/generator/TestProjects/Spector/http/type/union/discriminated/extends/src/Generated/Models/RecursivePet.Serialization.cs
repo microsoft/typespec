@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Union.Discriminated.Extends._Recursive
 {
-    [PersistableModelProxy(typeof(UnknownRecursivePet))]
+    [PersistableModelProxyAttribute(typeof(UnknownRecursivePet))]
     public abstract partial class RecursivePet : IJsonModel<RecursivePet>
     {
         internal RecursivePet() => throw null;
@@ -24,7 +24,7 @@ namespace _Type.Union.Discriminated.Extends._Recursive
 
         string IPersistableModel<RecursivePet>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(RecursivePet recursivePet) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(RecursivePet recursivePet) => throw null;
 
         public static explicit operator RecursivePet(ClientResult result) => throw null;
 

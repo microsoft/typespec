@@ -24,13 +24,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override OptionalNullableBase PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeOptionalNullableProperties(document.RootElement, options);
+                        return OptionalNullableProperties.DeserializeOptionalNullableProperties(document.RootElement, options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(OptionalNullableProperties)} does not support reading '{options.Format}' format.");
@@ -40,7 +40,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -51,11 +51,11 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<OptionalNullableProperties>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<OptionalNullableProperties>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        OptionalNullableProperties IPersistableModel<OptionalNullableProperties>.Create(BinaryData data, ModelReaderWriterOptions options) => (OptionalNullableProperties)PersistableModelCreateCore(data, options);
+        OptionalNullableProperties IPersistableModel<OptionalNullableProperties>.Create(BinaryData data, ModelReaderWriterOptions options) => ((OptionalNullableProperties)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<OptionalNullableProperties>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
@@ -65,7 +65,7 @@ namespace SampleTypeSpec
         void IJsonModel<OptionalNullableProperties>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -73,18 +73,18 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(OptionalNullableProperties)} does not support writing '{format}' format.");
             }
             base.JsonModelWriteCore(writer, options);
             if (Optional.IsDefined(NullableModel, _nullableModelIsDefined))
             {
-                if (NullableModel != null)
+                if ((NullableModel != null))
                 {
                     writer.WritePropertyName("nullableModel"u8);
-                    writer.WriteObjectValue(NullableModel, options);
+                    writer.WriteObjectValue<OptionalNullableChild>(NullableModel, options);
                 }
                 else
                 {
@@ -93,7 +93,7 @@ namespace SampleTypeSpec
             }
             if (Optional.IsDefined(NullableString, _nullableStringIsDefined))
             {
-                if (NullableString != null)
+                if ((NullableString != null))
                 {
                     writer.WritePropertyName("nullableString"u8);
                     writer.WriteStringValue(NullableString);
@@ -105,7 +105,7 @@ namespace SampleTypeSpec
             }
             if (Optional.IsDefined(NullableInt, _nullableIntIsDefined))
             {
-                if (NullableInt != null)
+                if ((NullableInt != null))
                 {
                     writer.WritePropertyName("nullableInt"u8);
                     writer.WriteNumberValue(NullableInt.Value);
@@ -117,7 +117,7 @@ namespace SampleTypeSpec
             }
             if (Optional.IsDefined(NullableBoolean, _nullableBooleanIsDefined))
             {
-                if (NullableBoolean != null)
+                if ((NullableBoolean != null))
                 {
                     writer.WritePropertyName("nullableBoolean"u8);
                     writer.WriteBooleanValue(NullableBoolean.Value);
@@ -129,7 +129,7 @@ namespace SampleTypeSpec
             }
             if (Optional.IsDefined(NullableEnum, _nullableEnumIsDefined))
             {
-                if (NullableEnum != null)
+                if ((NullableEnum != null))
                 {
                     writer.WritePropertyName("nullableEnum"u8);
                     writer.WriteStringValue(NullableEnum.Value.ToSerialString());
@@ -141,7 +141,7 @@ namespace SampleTypeSpec
             }
             if (Optional.IsDefined(NullableOn, _nullableOnIsDefined))
             {
-                if (NullableOn != null)
+                if ((NullableOn != null))
                 {
                     writer.WritePropertyName("nullableDateTime"u8);
                     writer.WriteStringValue(NullableOn.Value, "O");
@@ -153,7 +153,7 @@ namespace SampleTypeSpec
             }
             if (Optional.IsDefined(NullableBytes, _nullableBytesIsDefined))
             {
-                if (NullableBytes != null)
+                if ((NullableBytes != null))
                 {
                     writer.WritePropertyName("nullableBytes"u8);
                     writer.WriteBase64StringValue(NullableBytes, "D");
@@ -165,13 +165,13 @@ namespace SampleTypeSpec
             }
             if (Optional.IsCollectionDefined(NullableList))
             {
-                if (NullableList != null)
+                if ((NullableList != null))
                 {
                     writer.WritePropertyName("nullableList"u8);
                     writer.WriteStartArray();
                     foreach (string item in NullableList)
                     {
-                        if (item == null)
+                        if ((item == null))
                         {
                             writer.WriteNullValue();
                             continue;
@@ -187,14 +187,14 @@ namespace SampleTypeSpec
             }
             if (Optional.IsCollectionDefined(NullableDictionary))
             {
-                if (NullableDictionary != null)
+                if ((NullableDictionary != null))
                 {
                     writer.WritePropertyName("nullableDictionary"u8);
                     writer.WriteStartObject();
                     foreach (var item in NullableDictionary)
                     {
                         writer.WritePropertyName(item.Key);
-                        if (item.Value == null)
+                        if ((item.Value == null))
                         {
                             writer.WriteNullValue();
                             continue;
@@ -208,9 +208,9 @@ namespace SampleTypeSpec
                     writer.WriteNull("nullableDictionary"u8);
                 }
             }
-            if (options.Format != "W" && Optional.IsDefined(ReadOnlyNullable, _readOnlyNullableIsDefined))
+            if (((options.Format != "W") && Optional.IsDefined(ReadOnlyNullable, _readOnlyNullableIsDefined)))
             {
-                if (ReadOnlyNullable != null)
+                if ((ReadOnlyNullable != null))
                 {
                     writer.WritePropertyName("readOnlyNullable"u8);
                     writer.WriteStringValue(ReadOnlyNullable);
@@ -243,26 +243,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        OptionalNullableProperties IJsonModel<OptionalNullableProperties>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => (OptionalNullableProperties)JsonModelCreateCore(ref reader, options);
+        OptionalNullableProperties IJsonModel<OptionalNullableProperties>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => ((OptionalNullableProperties)this.JsonModelCreateCore(ref reader, options));
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override OptionalNullableBase JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<OptionalNullableProperties>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
                 throw new FormatException($"The model {nameof(OptionalNullableProperties)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeOptionalNullableProperties(document.RootElement, options);
+            return OptionalNullableProperties.DeserializeOptionalNullableProperties(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static OptionalNullableProperties DeserializeOptionalNullableProperties(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -295,7 +295,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("inheritedNullable"u8))
                 {
                     inheritedNullableIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         inheritedNullable = null;
                         continue;
@@ -306,7 +306,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableModel"u8))
                 {
                     nullableModelIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableModel = null;
                         continue;
@@ -317,7 +317,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableString"u8))
                 {
                     nullableStringIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableString = null;
                         continue;
@@ -328,7 +328,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableInt"u8))
                 {
                     nullableIntIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableInt = null;
                         continue;
@@ -339,7 +339,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableBoolean"u8))
                 {
                     nullableBooleanIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableBoolean = null;
                         continue;
@@ -350,7 +350,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableEnum"u8))
                 {
                     nullableEnumIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableEnum = null;
                         continue;
@@ -361,7 +361,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableDateTime"u8))
                 {
                     nullableOnIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableOn = null;
                         continue;
@@ -372,7 +372,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("nullableBytes"u8))
                 {
                     nullableBytesIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableBytes = null;
                         continue;
@@ -382,7 +382,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nullableList"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableList = null;
                         continue;
@@ -390,7 +390,7 @@ namespace SampleTypeSpec
                     List<string> array = new List<string>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -404,7 +404,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nullableDictionary"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullableDictionary = null;
                         continue;
@@ -412,7 +412,7 @@ namespace SampleTypeSpec
                     Dictionary<string, int?> dictionary = new Dictionary<string, int?>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -427,7 +427,7 @@ namespace SampleTypeSpec
                 if (prop.NameEquals("readOnlyNullable"u8))
                 {
                     readOnlyNullableIsDefined = true;
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         readOnlyNullable = null;
                         continue;
@@ -437,7 +437,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("requiredNullable"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         requiredNullable = null;
                         continue;
@@ -452,14 +452,14 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("optionalNonNullableInt"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
                     optionalNonNullableInt = prop.Value.GetInt32();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }

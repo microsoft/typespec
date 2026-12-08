@@ -16,7 +16,7 @@ namespace SampleTypeSpec
     /// <summary> The RawUnionPetContainer. </summary>
     public partial class RawUnionPetContainer : IJsonModel<RawUnionPetContainer>
     {
-        /// <summary> Initializes a new instance of <see cref="RawUnionPetContainer"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> for deserialization. </summary>
         internal RawUnionPetContainer()
         {
         }
@@ -25,58 +25,58 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual RawUnionPetContainer PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeRawUnionPetContainer(document.RootElement, options);
+                        return global::SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(RawUnionPetContainer)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(RawUnionPetContainer)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<RawUnionPetContainer>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<RawUnionPetContainer>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RawUnionPetContainer IPersistableModel<RawUnionPetContainer>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        RawUnionPetContainer IPersistableModel<RawUnionPetContainer>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<RawUnionPetContainer>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="rawUnionPetContainer"> The <see cref="RawUnionPetContainer"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(RawUnionPetContainer rawUnionPetContainer)
+        /// <param name="rawUnionPetContainer"> The <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(RawUnionPetContainer rawUnionPetContainer)
         {
-            if (rawUnionPetContainer == null)
+            if ((rawUnionPetContainer == null))
             {
                 return null;
             }
-            return BinaryContent.Create(rawUnionPetContainer, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(rawUnionPetContainer, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="RawUnionPetContainer"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.RawUnionPetContainer"/> from. </param>
         public static explicit operator RawUnionPetContainer(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeRawUnionPetContainer(document.RootElement, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -84,7 +84,7 @@ namespace SampleTypeSpec
         void IJsonModel<RawUnionPetContainer>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -92,10 +92,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(RawUnionPetContainer)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("pet"u8);
 #if NET6_0_OR_GREATER
@@ -124,7 +124,7 @@ namespace SampleTypeSpec
                 writer.WriteStartArray();
                 foreach (BinaryData item in Pets)
                 {
-                    if (item == null)
+                    if ((item == null))
                     {
                         writer.WriteNullValue();
                         continue;
@@ -147,7 +147,7 @@ namespace SampleTypeSpec
                 foreach (var item in Lookup)
                 {
                     writer.WritePropertyName(item.Key);
-                    if (item.Value == null)
+                    if ((item.Value == null))
                     {
                         writer.WriteNullValue();
                         continue;
@@ -187,7 +187,7 @@ namespace SampleTypeSpec
                 }
 #endif
             }
-            if (options.Format != "W" && _additionalBinaryDataProperties != null)
+            if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
             {
                 foreach (var item in _additionalBinaryDataProperties)
                 {
@@ -206,26 +206,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        RawUnionPetContainer IJsonModel<RawUnionPetContainer>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        RawUnionPetContainer IJsonModel<RawUnionPetContainer>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual RawUnionPetContainer JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<RawUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(RawUnionPetContainer)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.RawUnionPetContainer)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeRawUnionPetContainer(document.RootElement, options);
+            return global::SampleTypeSpec.RawUnionPetContainer.DeserializeRawUnionPetContainer(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static RawUnionPetContainer DeserializeRawUnionPetContainer(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -245,7 +245,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nullablePet"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         nullablePet = null;
                         continue;
@@ -255,14 +255,14 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("pets"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
                     List<BinaryData> array = new List<BinaryData>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.Null)
+                        if ((item.ValueKind == JsonValueKind.Null))
                         {
                             array.Add(null);
                         }
@@ -276,14 +276,14 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("lookup"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
                     Dictionary<string, BinaryData> dictionary = new Dictionary<string, BinaryData>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        if (prop0.Value.ValueKind == JsonValueKind.Null)
+                        if ((prop0.Value.ValueKind == JsonValueKind.Null))
                         {
                             dictionary.Add(prop0.Name, null);
                         }
@@ -297,7 +297,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("rawPets"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -306,14 +306,14 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("rawLookup"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
                     rawLookup = prop.Value.GetUtf8Bytes();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
@@ -321,8 +321,8 @@ namespace SampleTypeSpec
             return new RawUnionPetContainer(
                 pet,
                 nullablePet,
-                pets ?? new ChangeTrackingList<BinaryData>(),
-                lookup ?? new ChangeTrackingDictionary<string, BinaryData>(),
+                (pets ?? new ChangeTrackingList<BinaryData>()),
+                (lookup ?? new ChangeTrackingDictionary<string, BinaryData>()),
                 rawPets,
                 rawLookup,
                 additionalBinaryDataProperties);

@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Property.AdditionalProperties
 {
-    public partial class DifferentSpreadFloatDerived : DifferentSpreadFloatRecord, IJsonModel<DifferentSpreadFloatDerived>
+    public partial class DifferentSpreadFloatDerived : global::_Type.Property.AdditionalProperties.DifferentSpreadFloatRecord, IJsonModel<DifferentSpreadFloatDerived>
     {
         internal DifferentSpreadFloatDerived() => throw null;
 
@@ -23,7 +23,7 @@ namespace _Type.Property.AdditionalProperties
 
         string IPersistableModel<DifferentSpreadFloatDerived>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(DifferentSpreadFloatDerived differentSpreadFloatDerived) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(DifferentSpreadFloatDerived differentSpreadFloatDerived) => throw null;
 
         public static explicit operator DifferentSpreadFloatDerived(ClientResult result) => throw null;
 

@@ -19,7 +19,7 @@ namespace SampleTypeSpec
     /// <summary> The XmlUnionPet. </summary>
     public partial class XmlUnionPet : IJsonModel<XmlUnionPet>
     {
-        /// <summary> Initializes a new instance of <see cref="XmlUnionPet"/> for deserialization. </summary>
+        /// <summary> Initializes a new instance of <see cref="global::SampleTypeSpec.XmlUnionPet"/> for deserialization. </summary>
         internal XmlUnionPet()
         {
         }
@@ -28,28 +28,28 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual XmlUnionPet PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeXmlUnionPet(document.RootElement, options);
+                        return global::SampleTypeSpec.XmlUnionPet.DeserializeXmlUnionPet(document.RootElement, options);
                     }
                 case "X":
                     using (Stream dataStream = data.ToStream())
                     {
-                        return DeserializeXmlUnionPet(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
+                        return global::SampleTypeSpec.XmlUnionPet.DeserializeXmlUnionPet(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(XmlUnionPet)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlUnionPet)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
@@ -59,40 +59,40 @@ namespace SampleTypeSpec
                     {
                         using (XmlWriter writer = XmlWriter.Create(stream, ModelSerializationExtensions.XmlWriterSettings))
                         {
-                            WriteXml(writer, options, "XmlUnionPet");
+                            this.WriteXml(writer, options, "XmlUnionPet");
                         }
-                        if (stream.Position > int.MaxValue)
+                        if ((stream.Position > int.MaxValue))
                         {
                             return BinaryData.FromStream(stream);
                         }
                         else
                         {
-                            return new BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position));
+                            return new BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position)));
                         }
                     }
                 default:
-                    throw new FormatException($"The model {nameof(XmlUnionPet)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlUnionPet)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<XmlUnionPet>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<XmlUnionPet>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        XmlUnionPet IPersistableModel<XmlUnionPet>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        XmlUnionPet IPersistableModel<XmlUnionPet>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<XmlUnionPet>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="xmlUnionPet"> The <see cref="XmlUnionPet"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(XmlUnionPet xmlUnionPet)
+        /// <param name="xmlUnionPet"> The <see cref="global::SampleTypeSpec.XmlUnionPet"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(XmlUnionPet xmlUnionPet)
         {
-            if (xmlUnionPet == null)
+            if ((xmlUnionPet == null))
             {
                 return null;
             }
-            return BinaryContent.Create(xmlUnionPet, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(xmlUnionPet, ModelSerializationExtensions.WireOptions);
         }
 
         /// <summary> Converts the model to BinaryContent using the specified format. </summary>
@@ -100,27 +100,27 @@ namespace SampleTypeSpec
         internal BinaryContent ToBinaryContent(string format)
         {
             ModelReaderWriterOptions options = new ModelReaderWriterOptions(format);
-            return BinaryContent.Create(this, options);
+            return global::System.ClientModel.BinaryContent.Create(this, options);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="XmlUnionPet"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.XmlUnionPet"/> from. </param>
         public static explicit operator XmlUnionPet(ClientResult result)
         {
             using PipelineResponse response = result.GetRawResponse();
 
-            if (response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            if ((response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase)))
             {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
-                return DeserializeXmlUnionPet(document.RootElement, ModelSerializationExtensions.WireOptions);
+                return global::SampleTypeSpec.XmlUnionPet.DeserializeXmlUnionPet(document.RootElement, ModelSerializationExtensions.WireOptions);
             }
 
             using Stream stream = response.ContentStream;
-            if (stream == null)
+            if ((stream == null))
             {
                 return default;
             }
 
-            return DeserializeXmlUnionPet(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.XmlUnionPet.DeserializeXmlUnionPet(XElement.Load(stream, LoadOptions.PreserveWhitespace), ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -128,7 +128,7 @@ namespace SampleTypeSpec
         void IJsonModel<XmlUnionPet>.Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -136,14 +136,14 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(XmlUnionPet)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlUnionPet)} does not support writing '{format}' format.");
             }
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(Name);
-            if (options.Format != "W" && _additionalBinaryDataProperties != null)
+            if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
             {
                 foreach (var item in _additionalBinaryDataProperties)
                 {
@@ -162,26 +162,26 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        XmlUnionPet IJsonModel<XmlUnionPet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        XmlUnionPet IJsonModel<XmlUnionPet>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual XmlUnionPet JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(XmlUnionPet)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlUnionPet)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeXmlUnionPet(document.RootElement, options);
+            return global::SampleTypeSpec.XmlUnionPet.DeserializeXmlUnionPet(document.RootElement, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static XmlUnionPet DeserializeXmlUnionPet(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -194,7 +194,7 @@ namespace SampleTypeSpec
                     name = prop.Value.GetString();
                     continue;
                 }
-                if (options.Format != "W")
+                if ((options.Format != "W"))
                 {
                     additionalBinaryDataProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());
                 }
@@ -207,18 +207,18 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static void SerializeXmlUnionPetsUnion(Utf8JsonWriter writer, XmlUnionPet value, ModelReaderWriterOptions options)
         {
-            if (value == null)
+            if ((value == null))
             {
                 writer.WriteNullValue();
                 return;
             }
-            if (value is XmlUnionCat variant)
+            if ((value is XmlUnionCat variant))
             {
                 writer.WriteStartObject();
                 writer.WritePropertyName("kind"u8);
                 writer.WriteStringValue("cat");
                 writer.WritePropertyName("value"u8);
-                writer.WriteObjectValue(variant, options);
+                writer.WriteObjectValue<XmlUnionCat>(variant, options);
                 writer.WriteEndObject();
                 return;
             }
@@ -229,11 +229,11 @@ namespace SampleTypeSpec
         /// <param name="options"></param>
         internal static XmlUnionPet DeserializeXmlUnionPetsUnion(JsonElement element, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind"u8, out JsonElement discriminator) || !(discriminator.ValueKind == JsonValueKind.String) || !element.TryGetProperty("value"u8, out JsonElement discriminator0) || discriminator0.ValueKind != JsonValueKind.Object)
+            if ((((((element.ValueKind != JsonValueKind.Object) || !element.TryGetProperty("kind"u8, out JsonElement discriminator)) || !(discriminator.ValueKind == JsonValueKind.String)) || !element.TryGetProperty("value"u8, out JsonElement discriminator0)) || (discriminator0.ValueKind != JsonValueKind.Object)))
             {
                 throw new JsonException("Invalid object envelope for union 'XmlUnionPets'.");
             }
@@ -251,14 +251,14 @@ namespace SampleTypeSpec
         /// <param name="nameHint"> An optional name hint. </param>
         private void WriteXml(XmlWriter writer, ModelReaderWriterOptions options, string nameHint)
         {
-            if (nameHint != null)
+            if ((nameHint != null))
             {
                 writer.WriteStartElement(nameHint);
             }
 
-            XmlModelWriteCore(writer, options);
+            this.XmlModelWriteCore(writer, options);
 
-            if (nameHint != null)
+            if ((nameHint != null))
             {
                 writer.WriteEndElement();
             }
@@ -268,10 +268,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal virtual void XmlModelWriteCore(XmlWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "X")
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlUnionPet>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "X"))
             {
-                throw new FormatException($"The model {nameof(XmlUnionPet)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.XmlUnionPet)} does not support writing '{format}' format.");
             }
 
             writer.WriteStartElement("name");
@@ -283,7 +283,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static XmlUnionPet DeserializeXmlUnionPet(XElement element, ModelReaderWriterOptions options)
         {
-            if (element == null)
+            if ((element == null))
             {
                 return null;
             }
@@ -294,9 +294,9 @@ namespace SampleTypeSpec
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if (localName == "name")
+                if ((localName == "name"))
                 {
-                    name = (string)child;
+                    name = ((string)child);
                     continue;
                 }
             }

@@ -13,7 +13,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace SampleTypeSpec
 {
     /// <summary> The PreviewDetails. </summary>
-    [Experimental("SAMPLE0003")]
+    [ExperimentalAttribute("SAMPLE0003")]
     public partial class PreviewDetails
     {
         /// <summary> Keeps track of any properties unknown to the library. </summary>

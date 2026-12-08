@@ -26,13 +26,13 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override XmlConstructorBase PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "X":
                     using (Stream dataStream = data.ToStream())
                     {
-                        return DeserializeXmlConstructorOverride(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
+                        return XmlConstructorOverride.DeserializeXmlConstructorOverride(XElement.Load(dataStream, LoadOptions.PreserveWhitespace), options);
                     }
                 default:
                     throw new FormatException($"The model {nameof(XmlConstructorOverride)} does not support reading '{options.Format}' format.");
@@ -42,7 +42,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "X":
@@ -50,15 +50,15 @@ namespace SampleTypeSpec
                     {
                         using (XmlWriter writer = XmlWriter.Create(stream, ModelSerializationExtensions.XmlWriterSettings))
                         {
-                            WriteXml(writer, options, "XmlConstructorOverride");
+                            this.WriteXml(writer, options, "XmlConstructorOverride");
                         }
-                        if (stream.Position > int.MaxValue)
+                        if ((stream.Position > int.MaxValue))
                         {
                             return BinaryData.FromStream(stream);
                         }
                         else
                         {
-                            return new BinaryData(stream.GetBuffer().AsMemory(0, (int)stream.Position));
+                            return new BinaryData(stream.GetBuffer().AsMemory(0, ((int)stream.Position)));
                         }
                     }
                 default:
@@ -67,23 +67,23 @@ namespace SampleTypeSpec
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<XmlConstructorOverride>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<XmlConstructorOverride>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        XmlConstructorOverride IPersistableModel<XmlConstructorOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => (XmlConstructorOverride)PersistableModelCreateCore(data, options);
+        XmlConstructorOverride IPersistableModel<XmlConstructorOverride>.Create(BinaryData data, ModelReaderWriterOptions options) => ((XmlConstructorOverride)this.PersistableModelCreateCore(data, options));
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<XmlConstructorOverride>.GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
 
-        /// <param name="xmlConstructorOverride"> The <see cref="XmlConstructorOverride"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(XmlConstructorOverride xmlConstructorOverride)
+        /// <param name="xmlConstructorOverride"> The <see cref="XmlConstructorOverride"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(XmlConstructorOverride xmlConstructorOverride)
         {
-            if (xmlConstructorOverride == null)
+            if ((xmlConstructorOverride == null))
             {
                 return null;
             }
-            return BinaryContent.Create(xmlConstructorOverride, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(xmlConstructorOverride, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The XML writer. </param>
@@ -91,14 +91,14 @@ namespace SampleTypeSpec
         /// <param name="nameHint"> An optional name hint. </param>
         private void WriteXml(XmlWriter writer, ModelReaderWriterOptions options, string nameHint)
         {
-            if (nameHint != null)
+            if ((nameHint != null))
             {
                 writer.WriteStartElement(nameHint);
             }
 
-            XmlModelWriteCore(writer, options);
+            this.XmlModelWriteCore(writer, options);
 
-            if (nameHint != null)
+            if ((nameHint != null))
             {
                 writer.WriteEndElement();
             }
@@ -108,8 +108,8 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal override void XmlModelWriteCore(XmlWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<XmlConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "X")
+            string format = (options.Format == "W") ? ((IPersistableModel<XmlConstructorOverride>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "X"))
             {
                 throw new FormatException($"The model {nameof(XmlConstructorOverride)} does not support writing '{format}' format.");
             }
@@ -124,7 +124,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static XmlConstructorOverride DeserializeXmlConstructorOverride(XElement element, ModelReaderWriterOptions options)
         {
-            if (element == null)
+            if ((element == null))
             {
                 return null;
             }
@@ -136,19 +136,19 @@ namespace SampleTypeSpec
             foreach (var child in element.Elements())
             {
                 string localName = child.Name.LocalName;
-                if (localName == "title")
+                if ((localName == "title"))
                 {
-                    title = (string)child;
+                    title = ((string)child);
                     continue;
                 }
-                if (localName == "note")
+                if ((localName == "note"))
                 {
-                    note = (string)child;
+                    note = ((string)child);
                     continue;
                 }
-                if (localName == "value")
+                if ((localName == "value"))
                 {
-                    value = (string)child;
+                    value = ((string)child);
                     continue;
                 }
             }

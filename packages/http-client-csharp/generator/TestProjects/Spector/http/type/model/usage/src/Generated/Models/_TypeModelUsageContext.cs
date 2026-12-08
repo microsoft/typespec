@@ -6,9 +6,9 @@ using System.ClientModel.Primitives;
 
 namespace _Type.Model.Usage
 {
-    [ModelReaderWriterBuildable(typeof(InputOutputRecord))]
-    [ModelReaderWriterBuildable(typeof(InputRecord))]
-    [ModelReaderWriterBuildable(typeof(OutputRecord))]
+    [ModelReaderWriterBuildableAttribute(typeof(InputOutputRecord))]
+    [ModelReaderWriterBuildableAttribute(typeof(InputRecord))]
+    [ModelReaderWriterBuildableAttribute(typeof(OutputRecord))]
     public partial class _TypeModelUsageContext : ModelReaderWriterContext
     {
     }

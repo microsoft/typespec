@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace _Type.Model.Inheritance.SingleDiscriminator
 {
-    [PersistableModelProxy(typeof(UnknownBird))]
+    [PersistableModelProxyAttribute(typeof(UnknownBird))]
     public abstract partial class Bird : IJsonModel<Bird>
     {
         internal Bird() => throw null;
@@ -24,7 +24,7 @@ namespace _Type.Model.Inheritance.SingleDiscriminator
 
         string IPersistableModel<Bird>.GetFormatFromOptions(ModelReaderWriterOptions options) => throw null;
 
-        public static implicit operator BinaryContent(Bird bird) => throw null;
+        public static implicit operator global::System.ClientModel.BinaryContent(Bird bird) => throw null;
 
         public static explicit operator Bird(ClientResult result) => throw null;
 

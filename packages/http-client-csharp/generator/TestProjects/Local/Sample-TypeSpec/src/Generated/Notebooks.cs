@@ -82,7 +82,7 @@ namespace SampleTypeSpec
 
             _endpoint = endpoint;
             _notebook = notebook;
-            if (authenticationPolicy != null)
+            if ((authenticationPolicy != null))
             {
                 Pipeline = ClientPipeline.Create(options, Array.Empty<PipelinePolicy>(), new PipelinePolicy[] { new UserAgentPolicy(typeof(Notebooks).Assembly), authenticationPolicy }, Array.Empty<PipelinePolicy>());
             }
@@ -116,7 +116,7 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of Notebooks from a <see cref="NotebooksSettings"/>. </summary>
         /// <param name="settings"> The settings for Notebooks. </param>
-        [Experimental("SCME0002")]
+        [ExperimentalAttribute("SCME0002")]
         public Notebooks(NotebooksSettings settings) : this(AuthenticationPolicy.Create(settings), settings?.SampleTypeSpecUrl, settings?.Notebook, settings?.Options)
         {
         }
@@ -137,7 +137,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult GetNotebook(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetNotebookRequest(options);
+            using PipelineMessage message = this.CreateGetNotebookRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -154,7 +154,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> GetNotebookAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateGetNotebookRequest(options);
+            using PipelineMessage message = this.CreateGetNotebookRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -163,8 +163,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<GetNotebookResult> GetNotebook(CancellationToken cancellationToken = default)
         {
-            ClientResult result = GetNotebook(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((GetNotebookResult)result, result.GetRawResponse());
+            ClientResult result = this.GetNotebook(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((GetNotebookResult)result), result.GetRawResponse());
         }
 
         /// <summary> Get a notebook by name. </summary>
@@ -172,8 +172,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<GetNotebookResult>> GetNotebookAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await GetNotebookAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((GetNotebookResult)result, result.GetRawResponse());
+            ClientResult result = await this.GetNotebookAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((GetNotebookResult)result), result.GetRawResponse());
         }
     }
 }

@@ -13,7 +13,7 @@ using Microsoft.Extensions.Configuration;
 namespace SampleTypeSpec
 {
     /// <summary> Represents the settings used to configure a <see cref="SampleTypeSpecClient"/> that can be loaded from an <see cref="IConfigurationSection"/>. </summary>
-    [Experimental("SCME0002")]
+    [ExperimentalAttribute("SCME0002")]
     public partial class SampleTypeSpecClientSettings : ClientSettings
     {
         /// <summary> Gets or sets the SampleTypeSpecUrl. </summary>
@@ -28,12 +28,12 @@ namespace SampleTypeSpec
         {
             if (Uri.TryCreate(section["SampleTypeSpecUrl"], UriKind.Absolute, out Uri sampleTypeSpecUrl))
             {
-                SampleTypeSpecUrl = sampleTypeSpecUrl;
+                this.SampleTypeSpecUrl = sampleTypeSpecUrl;
             }
             IConfigurationSection optionsSection = section.GetSection("Options");
             if (optionsSection.Exists())
             {
-                Options = new SampleTypeSpecClientOptions(optionsSection);
+                this.Options = new SampleTypeSpecClientOptions(optionsSection);
             }
         }
     }

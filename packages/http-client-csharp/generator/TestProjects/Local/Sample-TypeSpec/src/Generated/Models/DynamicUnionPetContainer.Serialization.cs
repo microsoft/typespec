@@ -21,59 +21,59 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DynamicUnionPetContainer PersistableModelCreateCore(BinaryData data, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     using (JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions))
                     {
-                        return DeserializeDynamicUnionPetContainer(document.RootElement, data, options);
+                        return global::SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, data, options);
                     }
                 default:
-                    throw new FormatException($"The model {nameof(DynamicUnionPetContainer)} does not support reading '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support reading '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
             switch (format)
             {
                 case "J":
                     return ModelReaderWriter.Write(this, options, SampleTypeSpecContext.Default);
                 default:
-                    throw new FormatException($"The model {nameof(DynamicUnionPetContainer)} does not support writing '{options.Format}' format.");
+                    throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support writing '{options.Format}' format.");
             }
         }
 
         /// <param name="options"> The client options for reading and writing models. </param>
-        BinaryData IPersistableModel<DynamicUnionPetContainer>.Write(ModelReaderWriterOptions options) => PersistableModelWriteCore(options);
+        BinaryData IPersistableModel<DynamicUnionPetContainer>.Write(ModelReaderWriterOptions options) => this.PersistableModelWriteCore(options);
 
         /// <param name="data"> The data to parse. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DynamicUnionPetContainer IPersistableModel<DynamicUnionPetContainer>.Create(BinaryData data, ModelReaderWriterOptions options) => PersistableModelCreateCore(data, options);
+        DynamicUnionPetContainer IPersistableModel<DynamicUnionPetContainer>.Create(BinaryData data, ModelReaderWriterOptions options) => this.PersistableModelCreateCore(data, options);
 
         /// <param name="options"> The client options for reading and writing models. </param>
         string IPersistableModel<DynamicUnionPetContainer>.GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 
-        /// <param name="dynamicUnionPetContainer"> The <see cref="DynamicUnionPetContainer"/> to serialize into <see cref="BinaryContent"/>. </param>
-        public static implicit operator BinaryContent(DynamicUnionPetContainer dynamicUnionPetContainer)
+        /// <param name="dynamicUnionPetContainer"> The <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/> to serialize into <see cref="global::System.ClientModel.BinaryContent"/>. </param>
+        public static implicit operator global::System.ClientModel.BinaryContent(DynamicUnionPetContainer dynamicUnionPetContainer)
         {
-            if (dynamicUnionPetContainer == null)
+            if ((dynamicUnionPetContainer == null))
             {
                 return null;
             }
-            return BinaryContent.Create(dynamicUnionPetContainer, ModelSerializationExtensions.WireOptions);
+            return global::System.ClientModel.BinaryContent.Create(dynamicUnionPetContainer, ModelSerializationExtensions.WireOptions);
         }
 
-        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="DynamicUnionPetContainer"/> from. </param>
+        /// <param name="result"> The <see cref="ClientResult"/> to deserialize the <see cref="global::SampleTypeSpec.DynamicUnionPetContainer"/> from. </param>
         public static explicit operator DynamicUnionPetContainer(ClientResult result)
         {
             PipelineResponse response = result.GetRawResponse();
             BinaryData data = response.Content;
             using JsonDocument document = JsonDocument.Parse(data, ModelSerializationExtensions.JsonDocumentOptions);
-            return DeserializeDynamicUnionPetContainer(document.RootElement, data, ModelSerializationExtensions.WireOptions);
+            return global::SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, data, ModelSerializationExtensions.WireOptions);
         }
 
         /// <param name="writer"> The JSON writer. </param>
@@ -89,7 +89,7 @@ namespace SampleTypeSpec
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
 
             writer.WriteStartObject();
-            JsonModelWriteCore(writer, options);
+            this.JsonModelWriteCore(writer, options);
             writer.WriteEndObject();
         }
 
@@ -97,10 +97,10 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual void JsonModelWriteCore(Utf8JsonWriter writer, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(DynamicUnionPetContainer)} does not support writing '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support writing '{format}' format.");
             }
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             if (Patch.Contains("$.pets"u8))
@@ -116,9 +116,9 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("pets"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "pets"u8);
-                for (int i = 0; i < Pets.Count; i++)
+                for (int i = 0; (i < Pets.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.pets[{i}]")))
+                    if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.pets[{i}]"))))
                     {
                         continue;
                     }
@@ -127,7 +127,7 @@ namespace SampleTypeSpec
                 Patch.WriteTo(writer, "$.pets"u8);
                 writer.WriteEndArray();
             }
-            if (Optional.IsCollectionDefined(Lookup) && !Patch.Contains("$.lookup"u8))
+            if ((Optional.IsCollectionDefined(Lookup) && !Patch.Contains("$.lookup"u8)))
             {
                 writer.WritePropertyName("lookup"u8);
                 writer.WriteStartObject();
@@ -177,21 +177,21 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("nested"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "nested"u8);
-                for (int i = 0; i < Nested.Count; i++)
+                for (int i = 0; (i < Nested.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nested[{i}]")))
+                    if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nested[{i}]"))))
                     {
                         continue;
                     }
-                    if (Nested[i] == null)
+                    if ((Nested[i] == null))
                     {
                         writer.WriteNullValue();
                         continue;
                     }
                     writer.WriteStartArray();
-                    for (int i0 = 0; i0 < Nested[i].Count; i0++)
+                    for (int i0 = 0; (i0 < Nested[i].Count); i0++)
                     {
-                        if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nested[{i}][{i0}]")))
+                        if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nested[{i}][{i0}]"))))
                         {
                             continue;
                         }
@@ -219,13 +219,13 @@ namespace SampleTypeSpec
                 writer.WritePropertyName("nestedLookup"u8);
                 writer.WriteStartArray();
                 bool hasPatch = Patch.Contains("$"u8, "nestedLookup"u8);
-                for (int i = 0; i < NestedLookup.Count; i++)
+                for (int i = 0; (i < NestedLookup.Count); i++)
                 {
-                    if (hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]")))
+                    if ((hasPatch && Patch.IsRemoved(Encoding.UTF8.GetBytes($"$.nestedLookup[{i}]"))))
                     {
                         continue;
                     }
-                    if (NestedLookup[i] == null)
+                    if ((NestedLookup[i] == null))
                     {
                         writer.WriteNullValue();
                         continue;
@@ -273,19 +273,19 @@ namespace SampleTypeSpec
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
-        DynamicUnionPetContainer IJsonModel<DynamicUnionPetContainer>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => JsonModelCreateCore(ref reader, options);
+        DynamicUnionPetContainer IJsonModel<DynamicUnionPetContainer>.Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => this.JsonModelCreateCore(ref reader, options);
 
         /// <param name="reader"> The JSON reader. </param>
         /// <param name="options"> The client options for reading and writing models. </param>
         protected virtual DynamicUnionPetContainer JsonModelCreateCore(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
         {
-            string format = options.Format == "W" ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
-            if (format != "J")
+            string format = (options.Format == "W") ? ((IPersistableModel<DynamicUnionPetContainer>)this).GetFormatFromOptions(options) : options.Format;
+            if ((format != "J"))
             {
-                throw new FormatException($"The model {nameof(DynamicUnionPetContainer)} does not support reading '{format}' format.");
+                throw new FormatException($"The model {nameof(global::SampleTypeSpec.DynamicUnionPetContainer)} does not support reading '{format}' format.");
             }
             using JsonDocument document = JsonDocument.ParseValue(ref reader);
-            return DeserializeDynamicUnionPetContainer(document.RootElement, null, options);
+            return global::SampleTypeSpec.DynamicUnionPetContainer.DeserializeDynamicUnionPetContainer(document.RootElement, null, options);
         }
 
         /// <param name="element"> The JSON element to deserialize. </param>
@@ -293,7 +293,7 @@ namespace SampleTypeSpec
         /// <param name="options"> The client options for reading and writing models. </param>
         internal static DynamicUnionPetContainer DeserializeDynamicUnionPetContainer(JsonElement element, BinaryData data, ModelReaderWriterOptions options)
         {
-            if (element.ValueKind == JsonValueKind.Null)
+            if ((element.ValueKind == JsonValueKind.Null))
             {
                 return null;
             }
@@ -302,13 +302,13 @@ namespace SampleTypeSpec
             IList<IList<UnionPet>> nested = default;
             IList<IDictionary<string, UnionPet>> nestedLookup = default;
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            JsonPatch patch = new JsonPatch(data is null ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
+            JsonPatch patch = new JsonPatch((data is null) ? ReadOnlyMemory<byte>.Empty : data.ToMemory());
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             foreach (var prop in element.EnumerateObject())
             {
                 if (prop.NameEquals("pets"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -327,7 +327,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("lookup"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -346,7 +346,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nested"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -375,7 +375,7 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("nestedLookup"u8))
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    if ((prop.Value.ValueKind == JsonValueKind.Null))
                     {
                         continue;
                     }
@@ -404,7 +404,7 @@ namespace SampleTypeSpec
                 }
                 patch.Set(prop.GetJsonPatchPath(), prop.Value.GetUtf8Bytes());
             }
-            return new DynamicUnionPetContainer(pets ?? new ChangeTrackingList<UnionPet>(), lookup ?? new ChangeTrackingDictionary<string, UnionPet>(), nested ?? new ChangeTrackingList<IList<UnionPet>>(), nestedLookup ?? new ChangeTrackingList<IDictionary<string, UnionPet>>(), patch);
+            return new DynamicUnionPetContainer((pets ?? new ChangeTrackingList<UnionPet>()), (lookup ?? new ChangeTrackingDictionary<string, UnionPet>()), (nested ?? new ChangeTrackingList<IList<UnionPet>>()), (nestedLookup ?? new ChangeTrackingList<IDictionary<string, UnionPet>>()), patch);
         }
     }
 }

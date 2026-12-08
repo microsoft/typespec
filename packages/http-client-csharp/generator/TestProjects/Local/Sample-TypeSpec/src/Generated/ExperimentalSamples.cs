@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 namespace SampleTypeSpec
 {
     /// <summary> The ExperimentalSamples sub-client. </summary>
-    [Experimental("SAMPLE0009")]
+    [ExperimentalAttribute("SAMPLE0009")]
     public partial class ExperimentalSamples
     {
         private readonly Uri _endpoint;
@@ -50,7 +50,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual ClientResult Read(RequestOptions options)
         {
-            using PipelineMessage message = CreateReadRequest(options);
+            using PipelineMessage message = this.CreateReadRequest(options);
             return ClientResult.FromResponse(Pipeline.ProcessMessage(message, options));
         }
 
@@ -67,7 +67,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual async Task<ClientResult> ReadAsync(RequestOptions options)
         {
-            using PipelineMessage message = CreateReadRequest(options);
+            using PipelineMessage message = this.CreateReadRequest(options);
             return ClientResult.FromResponse(await Pipeline.ProcessMessageAsync(message, options).ConfigureAwait(false));
         }
 
@@ -76,8 +76,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual ClientResult<LifecycleModel> Read(CancellationToken cancellationToken = default)
         {
-            ClientResult result = Read(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((LifecycleModel)result, result.GetRawResponse());
+            ClientResult result = this.Read(cancellationToken.ToRequestOptions());
+            return ClientResult.FromValue(((LifecycleModel)result), result.GetRawResponse());
         }
 
         /// <summary> Read. </summary>
@@ -85,8 +85,8 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual async Task<ClientResult<LifecycleModel>> ReadAsync(CancellationToken cancellationToken = default)
         {
-            ClientResult result = await ReadAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((LifecycleModel)result, result.GetRawResponse());
+            ClientResult result = await this.ReadAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
+            return ClientResult.FromValue(((LifecycleModel)result), result.GetRawResponse());
         }
 
         /// <summary>
@@ -102,7 +102,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetAll(RequestOptions options)
         {
-            return new GetAllCollectionResult(this, options);
+            return new global::SampleTypeSpec.ExperimentalSamples.GetAllCollectionResult(this, options);
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetAllAsync(RequestOptions options)
         {
-            return new GetAllAsyncCollectionResult(this, options);
+            return new global::SampleTypeSpec.ExperimentalSamples.GetAllAsyncCollectionResult(this, options);
         }
 
         /// <summary> GetAll. </summary>
@@ -127,7 +127,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual CollectionResult<PreviewDetails> GetAll(CancellationToken cancellationToken = default)
         {
-            return new GetAllCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.ExperimentalSamples.GetAllCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
 
@@ -137,7 +137,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual AsyncCollectionResult<PreviewDetails> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            return new GetAllAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new global::SampleTypeSpec.ExperimentalSamples.GetAllAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
     }
