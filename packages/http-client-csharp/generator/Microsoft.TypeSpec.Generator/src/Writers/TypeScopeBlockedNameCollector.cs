@@ -130,7 +130,10 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var method in provider.Methods)
             {
-                blocked.AddNonColorColorValue(StripVerbatimPrefix(method.Signature.Name));
+                if (!method.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Operator))
+                {
+                    blocked.AddNonColorColorValue(StripVerbatimPrefix(method.Signature.Name));
+                }
                 foreach (var param in method.Signature.Parameters)
                 {
                     blocked.AddNonColorColorValue(StripVerbatimPrefix(param.Name));
