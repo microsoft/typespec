@@ -23,7 +23,6 @@ namespace Microsoft.TypeSpec.Generator
 
             var owner = provider.SerializationProviderOwner ?? provider;
             CollectProviderWithHierarchy(owner, index, blocked, visitedProviders, visitedMetadataNames);
-            CollectProviderWithHierarchy(provider, index, blocked, visitedProviders, visitedMetadataNames);
 
             for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
             {
@@ -88,7 +87,7 @@ namespace Microsoft.TypeSpec.Generator
 
         private static void CollectDeclaredMembers(TypeProvider provider, TypeScopeBlockedNames blocked)
         {
-            if (provider.DeclaringTypeProvider is not null)
+            if (provider.DeclaringTypeProvider is not null || provider.Type.Arguments.Count > 0)
             {
                 AddBlockedName(provider.Type.Name, blocked.TypeNames);
             }
@@ -98,9 +97,24 @@ namespace Microsoft.TypeSpec.Generator
                 AddBlockedName(typeArg.Name, blocked.TypeNames);
             }
 
-            foreach (var field in provider.Fields)
+            if (provider.Fields.Count == 1)
             {
-                blocked.AddNonColorColorValue(StripVerbatimPrefix(field.Name));
+                blocked.AddNonColorColorValue(StripVerbatimPrefix(provider.Fields[0].Name));
+            }
+            else if (provider.Fields.Count > 1)
+            {
+                var fieldNames = new HashSet<string>(StringComparer.Ordinal);
+                using (var fieldWriter = new CodeWriter(fieldNames))
+                {
+                    foreach (var field in provider.Fields)
+                    {
+                        fieldWriter.WriteDeclaration(field.Declaration);
+                    }
+                }
+                foreach (var name in fieldNames)
+                {
+                    blocked.AddNonColorColorValue(name);
+                }
             }
 
             foreach (var property in provider.Properties)
