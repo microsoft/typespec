@@ -283,7 +283,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             var context = outputLibrary.TypeProviders.OfType<ModelReaderWriterContextDefinition>().Single();
             Assert.IsTrue(context.Attributes.Any(attribute => attribute.Type.Equals(typeof(ObsoleteAttribute))));
             var content = await File.ReadAllTextAsync(Path.Combine(outputPath, context.RelativeFilePath));
-            StringAssert.Contains("[Obsolete]", content);
+            StringAssert.Contains("[ObsoleteAttribute]", content);
             StringAssert.DoesNotContain(nameof(RemovedProviderWithFrameworkDependency), content);
         }
 
