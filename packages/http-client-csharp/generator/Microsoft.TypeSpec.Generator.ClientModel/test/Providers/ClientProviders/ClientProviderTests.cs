@@ -1139,6 +1139,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.IsNotNull(mockingConstructor);
         }
 
+        // The mocking constructor skips the constructors that build the client's options, so it assigns the shared wire
+        // options itself instead of the field having an initializer that the other constructors overwrite.
+        [Test]
+        public void MockingConstructorAssignsWireOptions()
+        {
+            var clientProvider = new ClientProvider(InputFactory.Client(TestClientName));
+
+            var mockingConstructor = clientProvider.Constructors.Single(
+                c => c.Signature.Modifiers == MethodSignatureModifiers.Protected && c.Signature.Parameters.Count == 0);
+            Assert.AreEqual(
+                "_modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;\n",
+                mockingConstructor.BodyStatements!.ToDisplayString());
+            Assert.IsNull(clientProvider.ModelReaderWriterOptionsField!.InitializationValue);
+        }
+
         // Pipelines whose client options don't carry model proxies, such as Azure.Core's, keep the cast operators and the
         // shared wire options.
         [Test]

@@ -77,7 +77,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Abstractions
             StringAssert.Contains(
                 "_modelReaderWriterOptions = options.GetFakeModelReaderWriterOptions();",
                 primaryConstructor.BodyStatements!.ToDisplayString());
-            // ToWireOptions reads ClientPipelineOptions.PersistableModelProxies, so pipelines with other options types don't get it.
+            // ToWireOptions reads the proxies added to ClientPipelineOptions, so pipelines with other options types don't get it.
             Assert.IsFalse(new ModelSerializationExtensionsDefinition().Methods.Any(m => m.Signature.Name == "ToWireOptions"));
         }
 

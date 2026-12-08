@@ -14,12 +14,13 @@ namespace Sample
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
-        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
         private readonly string _queryParam;
 
         /// <summary> Initializes a new instance of TestClient for mocking. </summary>
         protected TestClient()
         {
+            _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of TestClient. </summary>

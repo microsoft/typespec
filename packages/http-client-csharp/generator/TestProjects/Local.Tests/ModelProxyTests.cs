@@ -12,6 +12,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using NUnit.Framework;
 using SampleTypeSpec;
 
@@ -134,8 +135,8 @@ namespace TestProjects.Local.Tests
             var nestedProxy = new XmlNestedModelProxy();
             var itemProxy = new XmlItemProxy();
             var options = new ModelReaderWriterOptions("W");
-            options.Proxies.Add(nestedProxy);
-            options.Proxies.Add(itemProxy);
+            options.AddProxy(nestedProxy);
+            options.AddProxy(itemProxy);
 
             var model = ModelReaderWriter.Read<XmlAdvancedModel>(
                 BinaryData.FromString("""<XmlAdvancedModel><name>root</name><ItemCollection><Item itemId="1"><itemName>first</itemName><itemValue>1</itemValue></Item></ItemCollection><nestedModel nestedId="7"><value>nested</value></nestedModel></XmlAdvancedModel>"""),
@@ -201,6 +202,243 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(2, handler.RequestBodies.Count);
         }
 
+        // Continuation token paging reads the token from each page with the client's options too.
+        [Test]
+        public void ClientContinuationTokenPagesUseClientOptionsProxies()
+        {
+            var proxy = new ThingProxy();
+            var handler = new StubHandler(
+                ("""{"things":[{"name":"first"}],"nextToken":"next"}""", "application/json"),
+                ("""{"things":[{"name":"second"}]}""", "application/json"));
+
+            var items = CreateClient(handler, proxy).GetWithContinuationToken().ToArray();
+
+            Assert.AreEqual(new[] { "proxy:first", "proxy:second" }, items.Select(item => item.Rename));
+            Assert.AreEqual(2, handler.RequestBodies.Count);
+        }
+
+        [Test]
+        public void ClientRootRequestBodiesUseClientOptionsProxies()
+        {
+            var proxy = new ThingProxy();
+            var handler = new StubHandler(("""{"name":"response"}""", "application/json"));
+
+            var result = CreateClient(handler, proxy).CreateLiteral(CreateThing("request"));
+
+            using var request = JsonDocument.Parse(handler.RequestBodies.Single());
+            Assert.AreEqual("request", request.RootElement.GetProperty("proxied").GetString());
+            Assert.AreEqual("proxy:response", result.Value.Rename);
+            Assert.AreEqual(1, proxy.WriteCount);
+            Assert.AreEqual(1, proxy.ReadCount);
+        }
+
+        // Spread operations build the body model from the method's parameters, then write it with the client's options.
+        [Test]
+        public void ClientSpreadRequestBodiesUseClientOptionsProxies()
+        {
+            var proxy = new ThingProxy();
+            var handler = new StubHandler(("""{"name":"response"}""", "application/json"));
+
+            CreateClient(handler, proxy).AnonymousBody(
+                "request", BinaryData.FromString("\"union\""), "nullable", null, "description", [1], "docs");
+
+            using var request = JsonDocument.Parse(handler.RequestBodies.Single());
+            Assert.AreEqual("request", request.RootElement.GetProperty("proxied").GetString());
+            Assert.AreEqual(1, proxy.WriteCount);
+        }
+
+        [Test]
+        public void ClientXmlResponsesUseClientOptionsProxiesForNestedModels()
+        {
+            var nestedProxy = new XmlNestedModelProxy();
+            var itemProxy = new XmlItemProxy();
+            var handler = new StubHandler(
+                ("""<XmlAdvancedModel><name>root</name><ItemCollection><Item itemId="1"><itemName>first</itemName><itemValue>1</itemValue></Item></ItemCollection><nestedModel nestedId="7"><value>nested</value></nestedModel></XmlAdvancedModel>""", "application/xml"));
+
+            var result = CreateClient(handler, options =>
+            {
+                options.AddProxy(nestedProxy);
+                options.AddProxy(itemProxy);
+            }).GetXmlAdvancedModel();
+
+            Assert.AreEqual("proxy:nested", result.Value.NestedModel.Value);
+            Assert.AreEqual("proxy:first", result.Value.Items.Single().ItemName);
+            Assert.AreEqual(1, nestedProxy.ReadCount);
+            Assert.AreEqual(1, itemProxy.ReadCount);
+        }
+
+        [Test]
+        public void ClientXmlRequestBodiesUseClientOptionsProxiesForNestedModels()
+        {
+            var proxy = new XmlNestedModelProxy();
+            var handler = new StubHandler(("""<XmlAdvancedModel><name>response</name></XmlAdvancedModel>""", "application/xml"));
+            var body = SampleTypeSpecModelFactory.XmlAdvancedModel(
+                name: "root",
+                id: "id",
+                originalName: "original",
+                xmlIdentifier: "identifier",
+                content: "content",
+                label: "label",
+                data: BinaryData.FromString("data"),
+                nestedModel: SampleTypeSpecModelFactory.XmlNestedModel("nested", 7),
+                anotherModel: SampleTypeSpecModelFactory.XmlNestedModel("another", 8));
+
+            CreateClient(handler, proxy).UpdateXmlAdvancedModel(body);
+
+            var request = XElement.Parse(handler.RequestBodies.Single());
+            Assert.AreEqual("proxied:nested", request.Element("nestedModel")!.Element("value")!.Value);
+            Assert.AreEqual("7", request.Element("nestedModel")!.Attribute("nestedId")!.Value);
+            Assert.AreEqual("proxied:another", request.Element(XName.Get("anotherModel", "http://www.contoso.com/anothermodel.dtd"))!.Element("value")!.Value);
+            Assert.AreEqual(2, proxy.WriteCount);
+        }
+
+        // Sub-clients receive the parent's options, so their JSON and XML reads and writes use the same proxies.
+        [TestCase("application/json")]
+        [TestCase("application/xml")]
+        public void SubClientOperationsUseClientOptionsProxies(string contentType)
+        {
+            var proxy = new TreeProxy();
+            var isXml = contentType == "application/xml";
+            var response = isXml
+                ? """<Tree><species>tree</species><id>response</id><height>10</height><age>5</age></Tree>"""
+                : """{"species":"tree","id":"response","height":10,"age":5}""";
+            var handler = new StubHandler((response, contentType));
+            var plants = CreateClient(handler, proxy).GetPlantOperationsClient();
+
+            var result = isXml ? plants.UpdateTree(new Tree("request", 10, 5)) : plants.UpdateTreeAsJson(new Tree("request", 10, 5));
+
+            StringAssert.Contains("proxied:request", handler.RequestBodies.Single());
+            Assert.AreEqual("proxy:response", result.Value.Id);
+            Assert.AreEqual(isXml ? "X" : "J", proxy.LastWriteFormat);
+            Assert.AreEqual(isXml ? "X" : "J", proxy.LastReadFormat);
+            Assert.AreEqual(1, proxy.WriteCount);
+            Assert.AreEqual(1, proxy.ReadCount);
+        }
+
+        // A proxy registered for a base type also reads and writes the types derived from it, whatever static type the
+        // operation uses.
+        [Test]
+        public void BaseTypeProxyHandlesDerivedModels()
+        {
+            var proxy = new AnimalProxy();
+            var handler = new StubHandler(
+                ("""{"kind":"dog","name":"rex","trained":true,"breed":"lab"}""", "application/json"),
+                ("""{"kind":"pet","name":"tom","trained":true}""", "application/json"));
+            var client = CreateClient(handler, proxy);
+
+            var dog = client.GetAnimalOperationsClient().UpdateDogAsAnimal(new Dog("rex", true, "lab"));
+            var pet = client.GetPetOperationsClient().UpdatePetAsPet(new Pet("tom", true));
+
+            Assert.AreEqual(new[] { "rex", "tom" }, handler.RequestBodies.Select(body => JsonDocument.Parse(body).RootElement.GetProperty("proxied").GetString()));
+            Assert.IsInstanceOf<Dog>(dog.Value);
+            Assert.AreEqual("proxy:rex", dog.Value.Name);
+            Assert.AreEqual("proxy:tom", pet.Value.Name);
+            Assert.AreEqual(2, proxy.WriteCount);
+            Assert.AreEqual(2, proxy.ReadCount);
+        }
+
+        // A proxy for a base type can decline derived models through CanHandle; those keep their own serialization.
+        [Test]
+        public void BaseTypeProxyCanDeclineDerivedModels()
+        {
+            var proxy = new AnimalProxy(handlesDogs: false);
+            var handler = new StubHandler(
+                ("""{"kind":"dog","name":"rex","trained":true,"breed":"lab"}""", "application/json"),
+                ("""{"kind":"pet","name":"tom","trained":true}""", "application/json"));
+            var animals = CreateClient(handler, proxy).GetAnimalOperationsClient();
+
+            var dog = animals.UpdateDogAsAnimal(new Dog("rex", true, "lab"));
+            var pet = animals.UpdatePetAsAnimal(new Pet("tom", true));
+
+            using var dogRequest = JsonDocument.Parse(handler.RequestBodies[0]);
+            Assert.AreEqual("lab", dogRequest.RootElement.GetProperty("breed").GetString());
+            Assert.AreEqual("rex", dog.Value.Name);
+            using var petRequest = JsonDocument.Parse(handler.RequestBodies[1]);
+            Assert.AreEqual("tom", petRequest.RootElement.GetProperty("proxied").GetString());
+            Assert.AreEqual("proxy:tom", pet.Value.Name);
+            Assert.AreEqual(1, proxy.WriteCount);
+            Assert.AreEqual(1, proxy.ReadCount);
+        }
+
+        // A proxy registered for a derived type doesn't handle its base types. Writes pick proxies by the model's runtime
+        // type and reads by the requested type, so a dog sent as a pet is written by the dog proxy but read back as a pet.
+        [Test]
+        public void DerivedTypeProxyDoesNotHandleBaseModels()
+        {
+            var proxy = new DogProxy();
+            var handler = new StubHandler(
+                ("""{"kind":"pet","name":"tom","trained":true}""", "application/json"),
+                ("""{"kind":"dog","name":"rex","trained":true,"breed":"lab"}""", "application/json"),
+                ("""{"kind":"dog","name":"max","trained":true,"breed":"pug"}""", "application/json"));
+            var client = CreateClient(handler, proxy);
+
+            var pet = client.GetPetOperationsClient().UpdatePetAsPet(new Pet("tom", true));
+            var dog = client.GetDogOperationsClient().UpdateDogAsDog(new Dog("rex", true, "lab"));
+            var dogAsPet = client.GetPetOperationsClient().UpdateDogAsPet(new Dog("max", true, "pug"));
+
+            using var petRequest = JsonDocument.Parse(handler.RequestBodies[0]);
+            Assert.AreEqual("tom", petRequest.RootElement.GetProperty("name").GetString());
+            Assert.AreEqual("tom", pet.Value.Name);
+            using var dogRequest = JsonDocument.Parse(handler.RequestBodies[1]);
+            Assert.AreEqual("rex", dogRequest.RootElement.GetProperty("proxied").GetString());
+            Assert.AreEqual("proxy:rex", dog.Value.Name);
+            using var dogAsPetRequest = JsonDocument.Parse(handler.RequestBodies[2]);
+            Assert.AreEqual("max", dogAsPetRequest.RootElement.GetProperty("proxied").GetString());
+            Assert.AreEqual("max", dogAsPet.Value.Name);
+            Assert.AreEqual(2, proxy.WriteCount);
+            Assert.AreEqual(1, proxy.ReadCount);
+        }
+
+        // System.ClientModel doesn't expose whether options have proxies. Proxies can't be added to the shared options, so
+        // nested reads with them keep the static deserializers; any other options may have proxies.
+        [Test]
+        public void ShouldReadThroughProxySkipsSharedOptionsAndUnbuildableModels()
+        {
+            Assert.IsFalse(ModelSerializationExtensions.WireOptions.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default));
+            Assert.IsFalse(ModelReaderWriterOptions.Json.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default));
+            Assert.IsFalse(ModelReaderWriterOptions.Xml.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default));
+
+            var options = CreateOptions(new ThingProxy());
+
+            Assert.IsTrue(options.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default));
+            // Internal models are not registered in the generated context, so they keep the static deserializer.
+            Assert.IsFalse(options.ShouldReadThroughProxy<PageThing>(SampleTypeSpecContext.Default));
+        }
+
+        // Clients create the XML copy of their options along with the wire options, so models that also support JSON keep
+        // the client's proxies when they're read or written as XML.
+        [Test]
+        public void ToXmlOptionsReturnsXmlCopyOfClientOptions()
+        {
+            var proxy = new TreeProxy();
+            var clientOptions = new SampleTypeSpecClientOptions();
+            clientOptions.AddProxy(proxy);
+
+            var options = clientOptions.ToWireOptions();
+            var xmlOptions = options.ToXmlOptions();
+            var tree = ModelReaderWriter.Read<Tree>(
+                BinaryData.FromString("""<Tree><species>tree</species><id>response</id><height>10</height><age>5</age></Tree>"""),
+                xmlOptions,
+                SampleTypeSpecContext.Default);
+
+            Assert.AreEqual("W", options.Format);
+            Assert.AreEqual("X", xmlOptions.Format);
+            Assert.AreSame(xmlOptions, options.ToXmlOptions());
+            Assert.AreSame(xmlOptions, xmlOptions.ToXmlOptions());
+            Assert.AreEqual("proxy:response", tree!.Id);
+            Assert.AreEqual("X", proxy.LastReadFormat);
+        }
+
+        // Clients without proxies keep the shared options, whose XML counterpart is the shared XML options.
+        [Test]
+        public void ClientOptionsWithoutProxiesUseSharedOptions()
+        {
+            var options = new SampleTypeSpecClientOptions().ToWireOptions();
+
+            Assert.AreSame(ModelSerializationExtensions.WireOptions, options);
+            Assert.AreSame(ModelReaderWriterOptions.Xml, options.ToXmlOptions());
+        }
+
         // Multipart bodies write their model parts with the client's options.
         [Test]
         public void ClientMultipartBodiesUseClientOptionsProxies()
@@ -238,51 +476,24 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(2, proxy.WriteCount);
         }
 
-        [Test]
-        public void SubClientResponsesUseClientOptionsProxies()
-        {
-            var proxy = new TreeXmlProxy();
-            var handler = new StubHandler(("""<tree><species>tree</species><id>t1</id><height>10</height><age>5</age></tree>""", "application/xml"));
-
-            var result = CreateClient(handler, proxy).GetPlantOperationsClient().GetTree();
-
-            Assert.AreEqual("proxy:t1", result.Value.Id);
-            Assert.AreEqual(1, proxy.ReadCount);
-            Assert.AreEqual("X", proxy.LastReadFormat);
-        }
-
-        [Test]
-        public void ShouldReadThroughProxyRequiresProxiesAndBuildableModel()
+        private static ModelReaderWriterOptions CreateOptions<T>(PersistableModelProxy<T> proxy)
         {
             var options = new ModelReaderWriterOptions("W");
-            Assert.IsFalse(options.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default));
-
-            options.Proxies.Add(new ThingProxy());
-
-            // Repeat each check so the cached per-type answer is exercised as well as the first lookup.
-            for (int i = 0; i < 2; i++)
-            {
-                Assert.IsTrue(options.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default));
-                // Internal models are not registered in the generated context, so they keep the static deserializer.
-                Assert.IsFalse(options.ShouldReadThroughProxy<PageThing>(SampleTypeSpecContext.Default));
-            }
-        }
-
-        private static ModelReaderWriterOptions CreateOptions(PersistableModelProxy proxy)
-        {
-            var options = new ModelReaderWriterOptions("W");
-            options.Proxies.Add(proxy);
+            options.AddProxy(proxy);
             return options;
         }
 
-        private static SampleTypeSpecClient CreateClient(StubHandler handler, PersistableModelProxy proxy)
+        private static SampleTypeSpecClient CreateClient<T>(StubHandler handler, PersistableModelProxy<T> proxy)
+            => CreateClient(handler, options => options.AddProxy(proxy));
+
+        private static SampleTypeSpecClient CreateClient(StubHandler handler, Action<SampleTypeSpecClientOptions> addProxies)
         {
             var options = new SampleTypeSpecClientOptions
             {
                 Transport = new HttpClientPipelineTransport(new HttpClient(handler)),
                 RetryPolicy = new ClientRetryPolicy(0)
             };
-            options.PersistableModelProxies.Add(proxy);
+            addProxies(options);
             return new SampleTypeSpecClient(new Uri("https://example.com"), new ApiKeyCredential("key"), options);
         }
 
@@ -375,6 +586,9 @@ namespace TestProjects.Local.Tests
                 model.Value = $"proxy:{model.Value}";
                 return model;
             }
+
+            protected override string DescribeXml(XmlNestedModel model)
+                => $"""<XmlNestedModel nestedId="{model.NestedId}"><value>proxied:{model.Value}</value></XmlNestedModel>""";
         }
 
         private sealed class XmlItemProxy : XmlTestProxy<XmlItem>
@@ -386,32 +600,29 @@ namespace TestProjects.Local.Tests
             }
         }
 
-        private sealed class TreeXmlProxy : XmlTestProxy<Tree>
-        {
-            protected override Tree Transform(Tree model)
-            {
-                model.Id = $"proxy:{model.Id}";
-                return model;
-            }
-        }
-
-        // XML proxies override the non-JSON members; reads transform the model's own XML deserialization.
+        // XML proxies override the non-JSON members; reads transform the model's own XML deserialization and writes
+        // emit XML describing the original model.
         private abstract class XmlTestProxy<T> : PersistableModelProxy<T> where T : class
         {
             public int ReadCount { get; private set; }
 
-            public string? LastReadFormat { get; private set; }
+            public int WriteCount { get; private set; }
 
             protected abstract T Transform(T model);
+
+            protected virtual string DescribeXml(T model) => throw new NotSupportedException();
 
             public override T Create(BinaryData data, ModelReaderWriterOptions options)
             {
                 ReadCount++;
-                LastReadFormat = options.Format;
                 return Transform(ModelReaderWriter.Read<T>(data, ModelReaderWriterOptions.Xml, SampleTypeSpecContext.Default)!);
             }
 
-            public override BinaryData Write(ModelReaderWriterOptions options) => throw new NotSupportedException();
+            public override BinaryData Write(ModelReaderWriterOptions options)
+            {
+                WriteCount++;
+                return BinaryData.FromString(DescribeXml((T)options.ProxiedModel!));
+            }
 
             public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
 
@@ -420,6 +631,113 @@ namespace TestProjects.Local.Tests
             public override T Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => throw new NotSupportedException();
         }
 
+        // Tree supports JSON and XML, so its proxy reads and writes whichever format the operation requests and records it.
+        private sealed class TreeProxy : PersistableModelProxy<Tree>
+        {
+            public int ReadCount { get; private set; }
+
+            public int WriteCount { get; private set; }
+
+            public string? LastReadFormat { get; private set; }
+
+            public string? LastWriteFormat { get; private set; }
+
+            public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
+
+            public override Tree Create(BinaryData data, ModelReaderWriterOptions options)
+            {
+                if (options.Format != "X")
+                {
+                    return base.Create(data, options);
+                }
+                ReadCount++;
+                LastReadFormat = "X";
+                return Transform(ModelReaderWriter.Read<Tree>(data, ModelReaderWriterOptions.Xml, SampleTypeSpecContext.Default)!);
+            }
+
+            public override Tree Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
+            {
+                ReadCount++;
+                LastReadFormat = "J";
+                using var document = JsonDocument.ParseValue(ref reader);
+                return Transform(ModelReaderWriter.Read<Tree>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!);
+            }
+
+            public override BinaryData Write(ModelReaderWriterOptions options)
+            {
+                if (options.Format != "X")
+                {
+                    return base.Write(options);
+                }
+                WriteCount++;
+                LastWriteFormat = "X";
+                var tree = (Tree)options.ProxiedModel!;
+                return BinaryData.FromString($"<Tree><species>tree</species><id>proxied:{tree.Id}</id><height>{tree.Height}</height><age>{tree.Age}</age></Tree>");
+            }
+
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
+            {
+                WriteCount++;
+                LastWriteFormat = "J";
+                var tree = (Tree)options.ProxiedModel!;
+                writer.WriteStartObject();
+                writer.WriteString("species", "tree");
+                writer.WriteString("id", $"proxied:{tree.Id}");
+                writer.WriteNumber("height", tree.Height);
+                writer.WriteNumber("age", tree.Age);
+                writer.WriteEndObject();
+            }
+
+            private static Tree Transform(Tree tree)
+            {
+                tree.Id = $"proxy:{tree.Id}";
+                return tree;
+            }
+        }
+
+        // Handles animals and every type derived from them; it can decline dogs so they keep their own serialization.
+        private sealed class AnimalProxy : TestProxy<Animal>
+        {
+            private readonly bool _handlesDogs;
+
+            public AnimalProxy(bool handlesDogs = true)
+            {
+                _handlesDogs = handlesDogs;
+            }
+
+            public override bool CanHandle(Animal model, ModelReaderWriterOptions options) => _handlesDogs || model is not Dog;
+
+            public override bool CanHandle(ReadOnlyMemory<byte> data, ModelReaderWriterOptions options)
+            {
+                using var document = JsonDocument.Parse(data);
+                return _handlesDogs || document.RootElement.GetProperty("kind").GetString() != "dog";
+            }
+
+            public override bool CanHandle(Utf8JsonReader reader, ModelReaderWriterOptions options)
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                return _handlesDogs || document.RootElement.GetProperty("kind").GetString() != "dog";
+            }
+
+            protected override Animal Transform(Animal model)
+            {
+                model.Name = $"proxy:{model.Name}";
+                return model;
+            }
+
+            protected override string? Describe(Animal model) => model.Name;
+        }
+
+        private sealed class DogProxy : TestProxy<Dog>
+        {
+            protected override Dog Transform(Dog model)
+            {
+                model.Name = $"proxy:{model.Name}";
+                return model;
+            }
+
+            protected override string? Describe(Dog model) => model.Name;
+        }
         // Reads by delegating to the model's own serialization and transforming the result, and writes a marker
         // object describing the original model so tests can tell which serializer handled each nested model.
         private abstract class TestProxy<T> : PersistableModelProxy<T> where T : class

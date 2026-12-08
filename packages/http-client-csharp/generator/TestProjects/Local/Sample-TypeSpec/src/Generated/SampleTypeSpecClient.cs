@@ -22,7 +22,7 @@ namespace SampleTypeSpec
     public partial class SampleTypeSpecClient
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
         private const string AuthorizationHeader = "my-api-key";
         /// <summary> The OAuth2 flows supported by the service. </summary>
         private static readonly Dictionary<string, object>[] _flows = new Dictionary<string, object>[] 
@@ -48,6 +48,7 @@ namespace SampleTypeSpec
         /// <summary> Initializes a new instance of SampleTypeSpecClient for mocking. </summary>
         protected SampleTypeSpecClient()
         {
+            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of SampleTypeSpecClient. </summary>

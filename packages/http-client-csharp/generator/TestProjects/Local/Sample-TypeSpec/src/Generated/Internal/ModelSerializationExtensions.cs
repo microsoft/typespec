@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -41,6 +42,7 @@ namespace SampleTypeSpec
             IgnoreProcessingInstructions = true,
             IgnoreComments = true
         };
+        private static readonly ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions> ClientXmlOptions = new ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>();
 
         public static object GetObject(this JsonElement element)
         {
@@ -252,10 +254,7 @@ namespace SampleTypeSpec
                 case IJsonModel<T> jsonModel:
                     options ??= WireOptions;
 #pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                    if (options.Proxies.Count > 0)
-                    {
-                        jsonModel = options.ResolveProxy(jsonModel);
-                    }
+                    jsonModel = options.ResolveProxy(jsonModel);
 #pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     jsonModel.Write(writer, options);
                     break;
@@ -358,25 +357,22 @@ namespace SampleTypeSpec
 
         public static bool ShouldReadThroughProxy<T>(this ModelReaderWriterOptions options, ModelReaderWriterContext context)
         {
-#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            return options.Proxies.Count > 0 && ProxyReadEligibility<T>.IsBuildable(context);
-#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            return options != WireOptions && options != ModelReaderWriterOptions.Json && options != ModelReaderWriterOptions.Xml && context.TryGetTypeBuilder(typeof(T), out _);
         }
 
         public static ModelReaderWriterOptions ToWireOptions(this ClientPipelineOptions clientOptions)
         {
 #pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if (clientOptions.PersistableModelProxies.Count == 0)
+            if (!clientOptions.TryCreateModelReaderWriterOptions("W", out ModelReaderWriterOptions options))
             {
                 return WireOptions;
             }
-            ModelReaderWriterOptions options = new ModelReaderWriterOptions("W");
-            foreach (PersistableModelProxy proxy in clientOptions.PersistableModelProxies)
+            if (clientOptions.TryCreateModelReaderWriterOptions("X", out ModelReaderWriterOptions xmlOptions))
             {
-                options.Proxies.Add(proxy);
+                ClientXmlOptions.Add(options, xmlOptions);
             }
-            return options;
 #pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            return options;
         }
 
         public static ReadOnlySpan<byte> SliceToStartOfPropertyName(this ReadOnlySpan<byte> jsonPath)
@@ -488,14 +484,7 @@ namespace SampleTypeSpec
             {
                 return options;
             }
-            ModelReaderWriterOptions xmlOptions = new ModelReaderWriterOptions("X");
-#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            foreach (PersistableModelProxy proxy in options.Proxies)
-            {
-                xmlOptions.Proxies.Add(proxy);
-            }
-#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            return xmlOptions;
+            return ClientXmlOptions.TryGetValue(options, out ModelReaderWriterOptions xmlOptions) ? xmlOptions : ModelReaderWriterOptions.Xml;
         }
 
         public static void WriteStringValue(this XmlWriter writer, DateTimeOffset value, string format)
@@ -549,22 +538,6 @@ namespace SampleTypeSpec
                     return;
                 default:
                     throw new NotSupportedException($"Not supported type {typeof(T)}");
-            }
-        }
-
-        private static class ProxyReadEligibility<T>
-        {
-            private static int s_state;
-
-            public static bool IsBuildable(ModelReaderWriterContext context)
-            {
-                int state = s_state;
-                if (state == 0)
-                {
-                    state = context.TryGetTypeBuilder(typeof(T), out _) ? 1 : 2;
-                    s_state = state;
-                }
-                return state == 1;
             }
         }
     }

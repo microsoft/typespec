@@ -12,6 +12,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -39,6 +40,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string WriteNumberValueMethodName = "WriteNumberValue";
         private const string WriteObjectValueMethodName = "WriteObjectValue";
         private const string WriteFileBinaryContentMethodName = "WriteFileBinaryContent";
+        internal const string ToWireOptionsMethodName = "ToWireOptions";
+        internal const string ModelProxyDiagnosticId = "SCME0007";
 
         private class WriteObjectValueTemplate<T>
         {
@@ -680,10 +683,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         return new MethodBodyStatement[]
                         {
                             options.Assign(ModelSerializationExtensionsSnippets.Wire, nullCoalesce: true).Terminate(),
-                            SuppressModelProxyDiagnostic(new IfStatement(mrwOptions.ProxiesCount().GreaterThan(Int(0)))
-                            {
-                                jsonModel.Assign(mrwOptions.ResolveProxy(jsonModel)).Terminate()
-                            }),
+                            // ResolveProxy returns the model itself when no registered proxy handles it.
+                            SuppressModelProxyDiagnostic(jsonModel.Assign(mrwOptions.ResolveProxy(jsonModel)).Terminate()),
                             jsonModel.Invoke(nameof(IJsonModel<object>.Write), writer, options).Terminate(),
                             Break
                         };
@@ -955,6 +956,100 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             };
 
             return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
+        }
+
+        private MethodProvider[] BuildModelProxyMethods()
+        {
+            MethodProvider shouldReadThroughProxy = BuildShouldReadThroughProxyMethodProvider();
+            return GeneratesToWireOptions
+                ? [shouldReadThroughProxy, BuildToWireOptionsMethodProvider()]
+                : [shouldReadThroughProxy];
+        }
+
+        // ToWireOptions reads the proxies added to ClientPipelineOptions, so only clients built on those options use it.
+        private static bool GeneratesToWireOptions
+        {
+            get
+            {
+                var clientPipelineApi = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi;
+                return clientPipelineApi.SupportsModelProxies && clientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions));
+            }
+        }
+
+        // System.ClientModel marks the model proxy APIs experimental, so generated code suppresses the diagnostic where it uses them.
+        internal static MethodBodyStatement SuppressModelProxyDiagnostic(MethodBodyStatement statement)
+            => new SuppressionStatement(
+                statement,
+                Literal(ModelProxyDiagnosticId),
+                ScmModelProvider.ScmEvaluationTypeSuppressionJustification);
+
+        // Creates the options a client uses for its operations from the proxies added to its client options, and keeps
+        // the shared wire options when none were added so model reads and writes keep their fast paths. Libraries with
+        // XML models also create the XML copy that ToXmlOptions returns for these options.
+        private MethodProvider BuildToWireOptionsMethodProvider()
+        {
+            var clientOptionsParameter = new ParameterProvider("clientOptions", FormattableStringHelpers.Empty, typeof(ClientPipelineOptions));
+            var signature = new MethodSignature(
+                Name: ToWireOptionsMethodName,
+                Modifiers: _methodModifiers,
+                Parameters: [clientOptionsParameter],
+                ReturnType: typeof(ModelReaderWriterOptions),
+                Description: null,
+                ReturnDescription: null);
+
+            var clientOptions = clientOptionsParameter.As<ClientPipelineOptions>();
+            var createOptions = new List<MethodBodyStatement>
+            {
+                new IfStatement(Not(clientOptions.TryCreateModelReaderWriterOptions(ModelReaderWriterOptionsSnippets.WireFormat, "options", out var options)))
+                {
+                    Return(WireOptionsField)
+                }
+            };
+            if (GeneratesClientXmlOptions)
+            {
+                createOptions.Add(new IfStatement(clientOptions.TryCreateModelReaderWriterOptions(ModelReaderWriterOptionsSnippets.XmlFormat, "xmlOptions", out var xmlOptions))
+                {
+                    ClientXmlOptionsField.Invoke(nameof(ConditionalWeakTable<object, object>.Add), [options, xmlOptions]).Terminate()
+                });
+            }
+
+            var body = new MethodBodyStatement[]
+            {
+                SuppressModelProxyDiagnostic(createOptions.ToArray()),
+                Return(options)
+            };
+
+            return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
+        }
+
+        // ShouldReadThroughProxy<T>(this ModelReaderWriterOptions options, ModelReaderWriterContext context)
+        //     => options != WireOptions && options != ModelReaderWriterOptions.Json && options != ModelReaderWriterOptions.Xml
+        //         && context.TryGetTypeBuilder(typeof(T), out _);
+        // System.ClientModel doesn't expose whether options have proxies. Proxies can't be added to the shared Json and Xml
+        // options, and clients only use WireOptions when no proxies were added, so reads with those options keep the
+        // static deserializers. ModelReaderWriter can only read types the context can build, such as the library's public models.
+        private MethodProvider BuildShouldReadThroughProxyMethodProvider()
+        {
+            var optionsParameter = new ParameterProvider("options", FormattableStringHelpers.Empty, typeof(ModelReaderWriterOptions));
+            var contextParameter = new ParameterProvider("context", FormattableStringHelpers.Empty, typeof(ModelReaderWriterContext));
+            var signature = new MethodSignature(
+                Name: ModelSerializationExtensionsSnippets.ShouldReadThroughProxyMethodName,
+                Modifiers: _methodModifiers,
+                Parameters: [optionsParameter, contextParameter],
+                ReturnType: typeof(bool),
+                Description: null,
+                ReturnDescription: null,
+                GenericArguments: [_t]);
+
+            var options = optionsParameter.As<ModelReaderWriterOptions>();
+            var mayHaveProxies = options.NotEqual(WireOptionsField)
+                .And(options.NotEqual(ModelReaderWriterOptionsSnippets.JsonFormatProperty))
+                .And(options.NotEqual(ModelReaderWriterOptionsSnippets.XmlFormatProperty));
+            var isBuildable = contextParameter.Invoke(
+                nameof(ModelReaderWriterContext.TryGetTypeBuilder),
+                [TypeOf(_t), Identifier("_").AsArgument(isOut: true)]);
+
+            return new MethodProvider(signature, Return(mayHaveProxies.And(isBuildable)), this, XmlDocProvider.Empty);
         }
 
         private MethodProvider BuildTryGetIndexMethodProvider()

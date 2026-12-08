@@ -19,11 +19,12 @@ namespace SampleTypeSpec
     public partial class ExperimentalSamples
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
 
         /// <summary> Initializes a new instance of ExperimentalSamples for mocking. </summary>
         protected ExperimentalSamples()
         {
+            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of ExperimentalSamples. </summary>

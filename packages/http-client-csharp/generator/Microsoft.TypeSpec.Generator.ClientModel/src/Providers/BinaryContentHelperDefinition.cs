@@ -39,7 +39,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         // Clients whose options carry model proxies pass their options so the proxies apply to the items written here.
         // The parameter is optional so existing callers, such as custom code, keep writing with the wire options.
         private static ParameterProvider? CreateOptionsParameter()
-            => ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ToExpression().SupportsModelProxies
+            => ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.SupportsModelProxies
                 ? new ParameterProvider("options", FormattableStringHelpers.Empty, typeof(ModelReaderWriterOptions), defaultValue: Null)
                 : null;
 

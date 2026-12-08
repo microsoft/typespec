@@ -19,11 +19,12 @@ namespace SampleTypeSpec
     public partial class UnionExtends
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
 
         /// <summary> Initializes a new instance of UnionExtends for mocking. </summary>
         protected UnionExtends()
         {
+            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of UnionExtends. </summary>

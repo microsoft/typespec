@@ -17,11 +17,12 @@ namespace SampleTypeSpec
     public partial class DogOperations
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
 
         /// <summary> Initializes a new instance of DogOperations for mocking. </summary>
         protected DogOperations()
         {
+            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of DogOperations. </summary>

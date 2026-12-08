@@ -11,17 +11,12 @@ namespace Sample
         public static global::System.ClientModel.Primitives.ModelReaderWriterOptions ToWireOptions(this global::System.ClientModel.Primitives.ClientPipelineOptions clientOptions)
         {
 #pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            if ((clientOptions.PersistableModelProxies.Count == 0))
+            if (!clientOptions.TryCreateModelReaderWriterOptions("W", out global::System.ClientModel.Primitives.ModelReaderWriterOptions options))
             {
                 return WireOptions;
             }
-            global::System.ClientModel.Primitives.ModelReaderWriterOptions options = new global::System.ClientModel.Primitives.ModelReaderWriterOptions("W");
-            foreach (global::System.ClientModel.Primitives.PersistableModelProxy proxy in clientOptions.PersistableModelProxies)
-            {
-                options.Proxies.Add(proxy);
-            }
-            return options;
 #pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            return options;
         }
     }
 }

@@ -6,6 +6,7 @@
 using System;
 using System.ClientModel.Primitives;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
@@ -777,8 +778,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
         }
 
         // Snapshot of the helper that decides whether nested models are read through ModelReaderWriter:
-        // only when proxies are registered and the context can build the requested type. The per-type cache
-        // keeps the context lookup off the hot path after the first read of each nested model type.
+        // only with options that may have proxies, and when the context can build the requested type.
         [Test]
         public void ValidateShouldReadThroughProxyMethod()
         {
@@ -786,12 +786,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
 
             var definition = new ModelSerializationExtensionsDefinition();
             var helper = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ShouldReadThroughProxy")).Write();
-            var cache = new TypeProviderWriter(definition.NestedTypes.Single(t => t.Name == "ProxyReadEligibility")).Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), helper.Content);
-            Assert.AreEqual(Helpers.GetExpectedFromFile("Cache"), cache.Content);
         }
 
-        // Snapshot of the helper that reads dual-format nested models with XML options while keeping registered proxies.
+        // Snapshot of the helper that reads dual-format nested models with the XML copy of the client's options.
         [Test]
         public void ValidateToXmlOptionsMethod()
         {
@@ -816,6 +814,43 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             var definition = new ModelSerializationExtensionsDefinition();
             var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToWireOptions")).Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+            Assert.IsFalse(definition.Fields.Any(f => f.Name == "ClientXmlOptions"));
+        }
+
+        // Libraries with XML models also create the XML copy of the client's options, which ToXmlOptions returns.
+        [Test]
+        public void ValidateToWireOptionsMethodWithXmlModels()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel]);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToWireOptions")).Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+
+            var clientXmlOptions = definition.Fields.SingleOrDefault(f => f.Name == "ClientXmlOptions");
+            Assert.IsNotNull(clientXmlOptions);
+            Assert.IsTrue(clientXmlOptions!.Type.Equals(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)));
+            Assert.AreEqual(FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly, clientXmlOptions.Modifiers);
+        }
+
+        // Without ToWireOptions nothing creates XML copies of client options, so ToXmlOptions returns the shared XML options.
+        [Test]
+        public void ValidateToXmlOptionsMethodWithoutModelProxies()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToXmlOptions")).Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+            Assert.IsFalse(definition.Fields.Any(f => f.Name == "ClientXmlOptions"));
         }
 
         [Test]

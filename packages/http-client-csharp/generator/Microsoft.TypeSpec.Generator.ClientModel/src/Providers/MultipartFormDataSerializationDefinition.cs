@@ -79,7 +79,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         protected override MethodProvider[] BuildMethods()
         {
             // Clients whose options carry model proxies pass their options so the proxies apply to the model parts.
-            var optionsParameter = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ToExpression().SupportsModelProxies
+            var optionsParameter = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.SupportsModelProxies
                 ? new ParameterProvider("options", $"The options used to write the model parts, including the registered model proxies.", typeof(ModelReaderWriterOptions))
                 : null;
             var options = optionsParameter?.As<ModelReaderWriterOptions>() ?? ModelSerializationExtensionsSnippets.Wire;

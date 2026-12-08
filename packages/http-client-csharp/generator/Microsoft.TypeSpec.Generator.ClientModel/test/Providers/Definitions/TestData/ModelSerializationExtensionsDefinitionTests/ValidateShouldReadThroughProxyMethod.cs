@@ -10,9 +10,7 @@ namespace Sample
     {
         public static bool ShouldReadThroughProxy<T>(this global::System.ClientModel.Primitives.ModelReaderWriterOptions options, global::System.ClientModel.Primitives.ModelReaderWriterContext context)
         {
-#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-            return ((options.Proxies.Count > 0) && global::Sample.ModelSerializationExtensions.ProxyReadEligibility<T>.IsBuildable(context));
-#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            return ((((options != WireOptions) && (options != global::System.ClientModel.Primitives.ModelReaderWriterOptions.Json)) && (options != global::System.ClientModel.Primitives.ModelReaderWriterOptions.Xml)) && context.TryGetTypeBuilder(typeof(T), out _));
         }
     }
 }

@@ -11,10 +11,11 @@ namespace Sample
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
-        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
 
         protected TestClient()
         {
+            _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
         }
 
         public TestClient(global::System.Uri endpoint) : this(endpoint, new global::Sample.TestClientOptions())

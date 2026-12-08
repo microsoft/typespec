@@ -318,7 +318,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return BuildGetPropertyExpression(segments, ToResponseModel(response));
         }
 
-        // The cast operator can't take the client's options, so it would skip the configured model proxies.
+        // FromClientResult reads through the client's proxies and otherwise falls back to the model's deserializer. Clients
+        // whose pipeline doesn't carry model proxies, and response models without a generated FromClientResult, keep the
+        // cast operator.
         private ValueExpression ToResponseModel(ValueExpression response)
             => ModelReaderWriterOptionsField != null && MrwSerializationTypeDefinition.HasResponseConversion(ResponseModelType)
                 ? Static(ResponseModelType).Invoke(MrwSerializationTypeDefinition.FromResponseMethodName, [response, ModelReaderWriterOptionsField])

@@ -13,7 +13,7 @@ namespace Sample
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
-        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
         private readonly string _subscriptionId;
         private readonly string _serviceAApiVersion;
         private readonly string _serviceBApiVersion;
@@ -22,6 +22,7 @@ namespace Sample
 
         protected TestClient()
         {
+            _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
         }
 
         public TestClient(global::System.Uri endpoint, string subscriptionId) : this(endpoint, subscriptionId, new global::Sample.TestClientOptions())

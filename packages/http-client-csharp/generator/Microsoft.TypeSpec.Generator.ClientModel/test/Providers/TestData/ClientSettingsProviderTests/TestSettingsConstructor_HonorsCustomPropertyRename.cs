@@ -12,11 +12,12 @@ namespace SampleNamespace
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
-        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
         private readonly bool _enableRetry;
 
         protected TestClient()
         {
+            _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
         }
 
         public TestClient(global::System.Uri endpoint, bool enableRetry) : this(endpoint, enableRetry, new global::SampleNamespace.TestClientOptions())

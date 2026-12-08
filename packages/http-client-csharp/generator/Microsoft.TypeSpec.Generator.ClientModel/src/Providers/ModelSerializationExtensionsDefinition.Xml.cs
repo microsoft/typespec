@@ -6,6 +6,7 @@ using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
@@ -23,6 +24,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
     {
         private const string XmlWriterSettingsFieldName = "XmlWriterSettings";
         private const string XmlReaderSettingsFieldName = "XmlReaderSettings";
+        private const string ClientXmlOptionsFieldName = "ClientXmlOptions";
 
         private readonly ParameterProvider _xElementParameter =
             new("element", FormattableStringHelpers.Empty, typeof(XElement));
@@ -32,6 +34,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private FieldProvider _xmlWriterSettingsField;
         private FieldProvider _xmlReaderSettingsField;
+        private FieldProvider? _clientXmlOptionsField;
+
+        // The XML copy of the options each client creates from its client options, keyed by the client's wire options.
+        // A model that also supports JSON is read with these when it's nested in an XML payload, so it keeps the proxies.
+        private FieldProvider ClientXmlOptionsField => _clientXmlOptionsField ??= new FieldProvider(
+            modifiers: FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly,
+            type: typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>),
+            name: ClientXmlOptionsFieldName,
+            initializationValue: New.Instance(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)),
+            enclosingType: this);
+
+        private static bool GeneratesClientXmlOptions
+            => ScmCodeModelGenerator.Instance.InputLibrary.HasXmlModelSerialization && GeneratesToWireOptions;
 
         private FieldProvider[] BuildXmlFields()
         {
@@ -40,7 +55,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return [];
             }
 
-            return [_xmlWriterSettingsField, _xmlReaderSettingsField];
+            return GeneratesClientXmlOptions
+                ? [_xmlWriterSettingsField, _xmlReaderSettingsField, ClientXmlOptionsField]
+                : [_xmlWriterSettingsField, _xmlReaderSettingsField];
         }
 
         private MethodProvider[] BuildXmlExtensionMethods()
@@ -83,7 +100,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         // A model that also supports JSON reports "J" for the wire format. When an XML-only parent reads it with "W",
-        // its proxy-aware read must request XML explicitly while keeping the registered proxies.
+        // its proxy-aware read must request XML explicitly while keeping the registered proxies. System.ClientModel
+        // can't copy proxies into options with another format, so clients create the XML copy with their wire options;
+        // other options fall back to the shared XML options.
         private MethodProvider BuildToXmlOptionsMethodProvider()
         {
             var optionsParameter = new ParameterProvider("options", FormattableStringHelpers.Empty, typeof(ModelReaderWriterOptions));
@@ -96,20 +115,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ReturnDescription: null);
 
             var options = optionsParameter.As<ModelReaderWriterOptions>();
+            MethodBodyStatement returnXmlOptions = GeneratesClientXmlOptions
+                ? Return(new TernaryConditionalExpression(
+                    ClientXmlOptionsField.Invoke(
+                        nameof(ConditionalWeakTable<object, object>.TryGetValue),
+                        [options, new DeclarationExpression(typeof(ModelReaderWriterOptions), "xmlOptions", out var xmlOptions, isOut: true)]),
+                    xmlOptions,
+                    ModelReaderWriterOptionsSnippets.XmlFormatProperty))
+                : Return(ModelReaderWriterOptionsSnippets.XmlFormatProperty);
             var body = new MethodBodyStatement[]
             {
                 new IfStatement(options.Format().Equal(ModelReaderWriterOptionsSnippets.XmlFormat))
                 {
                     Return(options)
                 },
-                Declare("xmlOptions", typeof(ModelReaderWriterOptions), New.Instance(typeof(ModelReaderWriterOptions), ModelReaderWriterOptionsSnippets.XmlFormat), out var xmlOptions),
-#pragma warning disable SCME0007 // Model proxies are evaluation-only.
-                SuppressModelProxyDiagnostic(new ForEachStatement(typeof(PersistableModelProxy), "proxy", options.Property(nameof(ModelReaderWriterOptions.Proxies)), false, out var proxy)
-                {
-                    xmlOptions.Property(nameof(ModelReaderWriterOptions.Proxies)).Invoke(nameof(IList<object>.Add), proxy).Terminate()
-                }),
-#pragma warning restore SCME0007
-                Return(xmlOptions)
+                returnXmlOptions
             };
 
             return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
