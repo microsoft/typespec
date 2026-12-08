@@ -472,11 +472,28 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     blocked.TypeNames.Add(member.Name);
                 }
+                else if (member is IPropertySymbol prop &&
+                    prop.Type is INamedTypeSymbol propType &&
+                    propType.ContainingType is null &&
+                    propType.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T &&
+                    string.Equals(propType.Name, prop.Name, StringComparison.Ordinal))
+                {
+                    blocked.AddColorColorProperty(prop.Name, GetSymbolFullMetadataName(propType));
+                }
                 else if (member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event)
                 {
-                    blocked.ValueNames.Add(member.Name);
+                    blocked.AddNonColorColorValue(member.Name);
                 }
             }
+        }
+
+        private static string GetSymbolFullMetadataName(INamedTypeSymbol symbol)
+        {
+            var ns = symbol.ContainingNamespace is { IsGlobalNamespace: false } cns
+                ? cns.ToDisplayString()
+                : string.Empty;
+            var name = symbol.Arity > 0 ? $"{symbol.Name}`{symbol.Arity}" : symbol.Name;
+            return string.IsNullOrEmpty(ns) ? name : $"{ns}.{name}";
         }
 
         private static bool IsTypeAccessible(Compilation compilation, INamedTypeSymbol type)

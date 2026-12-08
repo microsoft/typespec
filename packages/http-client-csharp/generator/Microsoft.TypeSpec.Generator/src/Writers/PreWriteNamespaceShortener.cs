@@ -55,6 +55,7 @@ namespace Microsoft.TypeSpec.Generator
             CodeWriter writer,
             bool isTypeOnlyPosition,
             bool isAttributeType,
+            bool isStaticReceiver,
             out string shortenedName)
         {
             shortenedName = string.Empty;
@@ -71,7 +72,7 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (CanShortenUnqualified(type, name, currentNamespace, blockedNames, writer, isTypeOnlyPosition, isAttributeType))
+            if (CanShortenUnqualified(type, name, currentNamespace, blockedNames, writer, isTypeOnlyPosition, isAttributeType, isStaticReceiver))
             {
                 shortenedName = name;
                 return true;
@@ -95,7 +96,8 @@ namespace Microsoft.TypeSpec.Generator
             TypeScopeBlockedNames? blockedNames,
             CodeWriter writer,
             bool isTypeOnlyPosition,
-            bool isAttributeType)
+            bool isAttributeType,
+            bool isStaticReceiver)
         {
             if (_index.HasNamespaceCollisionInScope(name, currentNamespace))
             {
@@ -140,7 +142,11 @@ namespace Microsoft.TypeSpec.Generator
 
                 if (!isTypeOnlyPosition && blocked.ValueNames.Contains(name))
                 {
-                    return false;
+                    if (!isStaticReceiver ||
+                        !blocked.MatchesColorColorProperty(name, CompilationTypeNameIndex.GetFullMetadataName(type)))
+                    {
+                        return false;
+                    }
                 }
             }
 

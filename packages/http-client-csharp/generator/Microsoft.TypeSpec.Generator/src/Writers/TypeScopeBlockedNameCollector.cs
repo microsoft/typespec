@@ -30,7 +30,12 @@ namespace Microsoft.TypeSpec.Generator
                 CollectProviderWithHierarchy(declaring, index, blocked, visitedProviders, visitedMetadataNames);
             }
 
-            CollectDeclarationsByDryRun(provider, blocked.ValueNames);
+            var dryRunDeclarations = new HashSet<string>(StringComparer.Ordinal);
+            CollectDeclarationsByDryRun(provider, dryRunDeclarations);
+            foreach (var name in dryRunDeclarations)
+            {
+                blocked.AddNonColorColorValue(name);
+            }
 
             return blocked;
         }
@@ -95,28 +100,40 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var field in provider.Fields)
             {
-                AddBlockedName(field.Name, blocked.ValueNames);
+                blocked.AddNonColorColorValue(StripVerbatimPrefix(field.Name));
             }
 
             foreach (var property in provider.Properties)
             {
-                AddBlockedName(property.Name, blocked.ValueNames);
+                var propName = StripVerbatimPrefix(property.Name);
+                var propType = property.Type;
+                if (propType.DeclaringType is null &&
+                    !propType.IsArray &&
+                    (!propType.IsValueType || !propType.IsNullable) &&
+                    string.Equals(propType.Name, propName, StringComparison.Ordinal))
+                {
+                    blocked.AddColorColorProperty(propName, CompilationTypeNameIndex.GetFullMetadataName(propType));
+                }
+                else
+                {
+                    blocked.AddNonColorColorValue(propName);
+                }
             }
 
             foreach (var ctor in provider.Constructors)
             {
                 foreach (var param in ctor.Signature.Parameters)
                 {
-                    AddBlockedName(param.Name, blocked.ValueNames);
+                    blocked.AddNonColorColorValue(StripVerbatimPrefix(param.Name));
                 }
             }
 
             foreach (var method in provider.Methods)
             {
-                AddBlockedName(method.Signature.Name, blocked.ValueNames);
+                blocked.AddNonColorColorValue(StripVerbatimPrefix(method.Signature.Name));
                 foreach (var param in method.Signature.Parameters)
                 {
-                    AddBlockedName(param.Name, blocked.ValueNames);
+                    blocked.AddNonColorColorValue(StripVerbatimPrefix(param.Name));
                 }
                 if (method.Signature.GenericArguments is { } genericArgs)
                 {
@@ -203,8 +220,11 @@ namespace Microsoft.TypeSpec.Generator
 
         private static void AddBlockedName(string name, HashSet<string> blocked)
         {
-            blocked.Add(name.Length > 0 && name[0] == '@' ? name[1..] : name);
+            blocked.Add(StripVerbatimPrefix(name));
         }
+
+        private static string StripVerbatimPrefix(string name) =>
+            name.Length > 0 && name[0] == '@' ? name[1..] : name;
 
         private static void CollectTypeHierarchyMembers(
             CSharpType type,

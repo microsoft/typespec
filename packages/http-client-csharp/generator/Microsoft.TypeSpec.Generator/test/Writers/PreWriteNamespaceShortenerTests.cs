@@ -516,6 +516,65 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ShortensColorColorStaticReceiverWhenPropertyHasSameType()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class IPAddress { public static IPAddress Parse(string s) => null; } }");
+            var ipType = new CSharpType("IPAddress", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("EndpointModel", "Sample");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, ipType, "IPAddress", new AutoPropertyBody(false), owner);
+            var method = new MethodProvider(
+                new MethodSignature("Load", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, ipType, null, Array.Empty<ParameterProvider>()),
+                Return(Static(ipType).Invoke("Parse", Literal("1.2.3.4"))),
+                owner);
+            var provider = new TestTypeProvider("EndpointModel", "Sample", properties: [prop], methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("return IPAddress.Parse(\"1.2.3.4\");"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.IPAddress"));
+        }
+
+        [Test]
+        public void KeepsGlobalStaticReceiverWhenPropertyHasDifferentType()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class IPAddress { public static IPAddress Parse(string s) => null; } }");
+            var ipType = new CSharpType("IPAddress", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("EndpointModel", "Sample");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "IPAddress", new AutoPropertyBody(false), owner);
+            var method = new MethodProvider(
+                new MethodSignature("Load", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, ipType, null, Array.Empty<ParameterProvider>()),
+                Return(Static(ipType).Invoke("Parse", Literal("1.2.3.4"))),
+                owner);
+            var provider = new TestTypeProvider("EndpointModel", "Sample", properties: [prop], methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("return global::Alpha.IPAddress.Parse(\"1.2.3.4\");"));
+        }
+
+        [Test]
+        public void KeepsGlobalStaticReceiverWhenNullableValueTypePropertyShadows()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public struct ETag { public static ETag All => default; } }");
+            var etagType = new CSharpType("ETag", "Alpha", true, false, null, Array.Empty<CSharpType>(), true, false);
+            var nullableEtag = etagType.WithNullable(true);
+            var owner = new TestTypeProvider("TagModel", "Sample");
+            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, nullableEtag, "ETag", new AutoPropertyBody(false), owner);
+            var method = new MethodProvider(
+                new MethodSignature("GetAll", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, etagType, null, Array.Empty<ParameterProvider>()),
+                Return(Static(etagType).Property("All")),
+                owner);
+            var provider = new TestTypeProvider("TagModel", "Sample", properties: [prop], methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("return global::Alpha.ETag.All;"));
+        }
+
+        [Test]
         public void ShortensPropertyShadowedTypeInTypeOnlyPosition()
         {
             var compilation = CreateCompilation("namespace Alpha { public class ResourceType {} }");

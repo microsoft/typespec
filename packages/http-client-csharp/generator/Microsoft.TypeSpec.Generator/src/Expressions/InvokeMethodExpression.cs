@@ -102,7 +102,14 @@ namespace Microsoft.TypeSpec.Generator.Expressions
             writer.AppendRawIf("await ", CallAsAsync);
             if (InstanceReference != null && !ReferenceEquals(InstanceReference, Static()))
             {
-                InstanceReference.Write(writer);
+                if (InstanceReference is TypeReferenceExpression { Type: not null } typeRef)
+                {
+                    writer.AppendStaticReceiverType(typeRef.Type);
+                }
+                else
+                {
+                    InstanceReference.Write(writer);
+                }
                 writer.AppendRaw(".");
             }
 

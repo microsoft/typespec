@@ -40,6 +40,7 @@ namespace Microsoft.TypeSpec.Generator
         private bool _writingNewInstance;
         private bool _writingTypeOnlyPosition;
         private bool _writingAttributeType;
+        private bool _writingStaticReceiver;
         private int _suppressShorteningDepth;
 
         internal bool AllowMultiNamespaceShortening { get; set; }
@@ -138,6 +139,20 @@ namespace Microsoft.TypeSpec.Generator
             finally
             {
                 _writingSimpleTypeCref = previousCref;
+            }
+        }
+
+        internal void AppendStaticReceiverType(CSharpType type)
+        {
+            var previous = _writingStaticReceiver;
+            _writingStaticReceiver = true;
+            try
+            {
+                AppendType(type, false, false);
+            }
+            finally
+            {
+                _writingStaticReceiver = previous;
             }
         }
 
@@ -774,9 +789,10 @@ namespace Microsoft.TypeSpec.Generator
                 var isTypeOnlyPosition = !_writingXmlDocumentation &&
                     (genericDepth > 0 || _writingNewInstance || _writingTypeOnlyPosition);
                 var isAttributeType = _writingAttributeType && genericDepth == 0;
+                var isStaticReceiver = _writingStaticReceiver && genericDepth == 0 && !_writingXmlDocumentation;
                 if (allowInXml &&
                     _suppressShorteningDepth == 0 &&
-                    PreWriteNamespaceShortener.Current?.TryGetShortenedName(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType, out var shortenedName) == true)
+                    PreWriteNamespaceShortener.Current?.TryGetShortenedName(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType, isStaticReceiver, out var shortenedName) == true)
                 {
                     AppendRaw(shortenedName);
                 }

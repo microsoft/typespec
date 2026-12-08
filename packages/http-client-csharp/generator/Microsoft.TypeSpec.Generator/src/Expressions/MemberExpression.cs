@@ -16,7 +16,14 @@ namespace Microsoft.TypeSpec.Generator.Expressions
         {
             if (Inner is not null)
             {
-                Inner.Write(writer);
+                if (Inner is TypeReferenceExpression { Type: not null } typeRef)
+                {
+                    writer.AppendStaticReceiverType(typeRef.Type);
+                }
+                else
+                {
+                    Inner.Write(writer);
+                }
                 writer.AppendRaw(".");
             }
 
