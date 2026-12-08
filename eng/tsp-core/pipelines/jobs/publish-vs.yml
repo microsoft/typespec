@@ -65,12 +65,10 @@ jobs:
             $vsixPath = Resolve-Path "$(Pipeline.Workspace)/vs-extension-signed/Microsoft.Typespec.VS.vsix"
             $ErrorActionPreference = "Continue"
             $stdout = (& $vsixPublisher publish -payload $vsixPath -publishManifest "publishManifest.json" -personalAccessToken $aadToken -ignoreWarnings "VSIXValidatorWarning01,VSIXValidatorWarning02,VSIXValidatorWarning08" 2>&1)
+            $publisherExitCode = $LASTEXITCODE
             Write-Output $stdout
-            if ($LASTEXITCODE -eq 0) {
+            if ($publisherExitCode -eq 0) {
               Write-Output "Successfully published VSIX"
-            } elseif ($stdout -match "VsixPub0029") {
-              Write-Output "Version already exists, skipping publish"
-              exit 0
             } else {
-              exit 1
+              exit $publisherExitCode
             }
