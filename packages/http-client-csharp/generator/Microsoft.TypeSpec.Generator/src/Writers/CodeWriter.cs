@@ -260,7 +260,7 @@ namespace Microsoft.TypeSpec.Generator
                         Append(fs);
                         break;
                     case Type t:
-                        if (_writingXmlDocumentation && !IsFollowedByQuestionMark(format, span))
+                        if (_writingXmlDocumentation)
                         {
                             AppendSimpleTypeCref(new CSharpType(t));
                         }
@@ -270,7 +270,7 @@ namespace Microsoft.TypeSpec.Generator
                         }
                         break;
                     case CSharpType t:
-                        if (_writingXmlDocumentation && !isDeclaration && !IsFollowedByQuestionMark(format, span))
+                        if (_writingXmlDocumentation && !isDeclaration)
                         {
                             AppendSimpleTypeCref(t);
                         }

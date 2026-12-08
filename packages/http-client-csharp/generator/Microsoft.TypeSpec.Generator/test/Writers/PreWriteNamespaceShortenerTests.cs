@@ -473,7 +473,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             }
 
             var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("<see cref=\"BinaryData.FromObjectAsJson{T}(T, global::Beta.JsonSerializerOptions?)\"/>"));
+            Assert.That(output, Does.Contain("<see cref=\"BinaryData.FromObjectAsJson{T}(T, JsonSerializerOptions?)\"/>"));
             Assert.That(output, Does.Contain("<see cref=\"BinaryData.FromString(string)\"/>"));
         }
 
