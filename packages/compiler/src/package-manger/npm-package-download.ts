@@ -1,8 +1,7 @@
 // Node.js-specific helpers for downloading and extracting npm packages.
 // For browser-safe registry types and fetch functions, use ./npm-registry.js
 import { createHash } from "crypto";
-import { Readable } from "stream";
-import { extract as tarX } from "tar/extract";
+import { extract as tarX } from "tar";
 import type { Hash } from "../install/spec.js";
 import { fetchPackageManifest, NpmRegistryError, type NpmPackageVersion } from "./npm-registry.js";
 
@@ -46,31 +45,40 @@ async function downloadAndExtractTarball(
     throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
   }
 
-  const tarballStream = Readable.fromWeb(res.body as any);
-  const hash = tarballStream.pipe(createHash(hashAlgorithm));
-  const extractor = tarX({
-    strip: 1,
-    cwd: dest,
-  });
+  const hash = createHash(hashAlgorithm);
+  const reader = res.body.getReader();
+  const readChunk = async () => {
+    const chunk = await reader.read();
+    if (!chunk.done) {
+      hash.update(chunk.value);
+    }
+    return chunk;
+  };
+  const input = (async function* () {
+    for (let chunk = await readChunk(); !chunk.done; chunk = await readChunk()) {
+      yield chunk.value;
+    }
+  })();
 
-  const p = new Promise<void>((resolve, reject) => {
-    extractor.on("end", () => {
-      resolve();
-    });
-
-    extractor.on("error", (er) => {
-      reject(er);
-    });
-
-    tarballStream.on("error", (er) => reject(er));
-  });
-
-  tarballStream.pipe(extractor);
   try {
-    await p;
+    await tarX({ input, strip: 1, cwd: dest });
+
+    // The extractor can stop at the end of the archive before reading the whole response.
+    let chunk = await readChunk();
+    while (!chunk.done) {
+      chunk = await readChunk();
+    }
   } catch (error) {
     const message = error instanceof Error ? `: ${error.message}` : "";
-    throw new NpmRegistryError(`Failed to extract package from ${url}${message}`);
+    let cause: unknown = error;
+    try {
+      await reader.cancel(error);
+    } catch (cancelError) {
+      cause = new AggregateError([error, cancelError], "Failed to cancel the tarball response.");
+    }
+    throw new NpmRegistryError(`Failed to extract package from ${url}${message}`, { cause });
+  } finally {
+    reader.releaseLock();
   }
 
   return { dest, hash: { algorithm: hashAlgorithm, value: hash.digest("hex") } };

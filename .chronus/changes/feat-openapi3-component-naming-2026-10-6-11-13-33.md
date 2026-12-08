@@ -4,4 +4,4 @@ packages:
   - "@typespec/openapi3"
 ---
 
-Validate named multipart schema component keys and report duplicate keys consistently, including with the default naming strategy.
+Validate named multipart schema component keys, including with the default naming strategy.

@@ -1,5 +1,12 @@
 # Change Log - @typespec/compiler
 
+## 1.18.1
+
+### Bug Fixes
+
+- [#12694](https://github.com/microsoft/typespec/pull/12694) Update the `tar` dependency to version 8 to address security vulnerabilities.
+
+
 ## 1.18.0
 
 ### Deprecations
