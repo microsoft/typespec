@@ -670,15 +670,15 @@ describe("documentation source targets", () => {
     strictEqual(docData.sourceTarget, undefined);
   });
 
-  it("uses the declaration when multiple comments contribute to the main documentation", async () => {
+  it("uses the last comment when several precede the declaration", async () => {
     const { Foo, program } = await Tester.compile(t.code`
       /** First */
       /** Second */
       model ${t.model("Foo")} {}
     `);
 
-    strictEqual(getDoc(program, Foo), "FirstSecond");
-    strictEqual(getDocData(program, Foo)?.sourceTarget, Foo.node);
+    strictEqual(getDoc(program, Foo), "Second");
+    strictEqual(sourceText(getDocData(program, Foo)?.sourceTarget), "/** Second */");
   });
 
   it("preserves an augmented decorator as the source through property spreads", async () => {
