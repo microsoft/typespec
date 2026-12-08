@@ -27,7 +27,7 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string> _allNamespaces;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
         // Writers in a generation session access this lazy cache sequentially.
-        private readonly Dictionary<string, TypeScopeBlockedNames> _hierarchyMembersCache = new(StringComparer.Ordinal);
+        private readonly Dictionary<(string MetadataName, bool IncludePrivate), TypeScopeBlockedNames> _hierarchyMembersCache = new();
 
         internal TypeScopeBlockedNames ObjectMemberNames { get; }
 
@@ -130,44 +130,6 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (targetNamespace.IndexOf('.') < 0)
-            {
-                if (Utilities.StringExtensions.IsCSharpKeyword(targetNamespace))
-                {
-                    return false;
-                }
-
-                var isEnclosingRoot =
-                    string.Equals(currentNamespace, targetNamespace, StringComparison.Ordinal) ||
-                    (currentNamespace.Length > targetNamespace.Length &&
-                     currentNamespace.StartsWith(targetNamespace, StringComparison.Ordinal) &&
-                     currentNamespace[targetNamespace.Length] == '.');
-                if (!isEnclosingRoot)
-                {
-                    return false;
-                }
-
-                var topPrefix = currentNamespace;
-                while (true)
-                {
-                    if (HasTypeInNamespace(targetNamespace, 0, topPrefix) ||
-                        _allNamespaces.Contains($"{topPrefix}.{targetNamespace}"))
-                    {
-                        return false;
-                    }
-
-                    var dot = topPrefix.LastIndexOf('.');
-                    if (dot < 0)
-                    {
-                        qualifier = targetNamespace;
-                        firstSegment = targetNamespace;
-                        return true;
-                    }
-
-                    topPrefix = topPrefix.Substring(0, dot);
-                }
-            }
-
             // Walk enclosing prefixes of currentNamespace from innermost to outermost.
             // Find the closest enclosing prefix that is a strict parent of targetNamespace
             // (e.g., targetNamespace = A.B.Models.Channels from currentNamespace = A.B -> Models.Channels).
@@ -229,7 +191,7 @@ namespace Microsoft.TypeSpec.Generator
             // (e.g., `System` in `System.Buffers.OperationStatus`) is not shadowed in any enclosing namespace.
             var firstDot = targetNamespace.IndexOf('.');
             var rootSegment = firstDot < 0 ? targetNamespace : targetNamespace.Substring(0, firstDot);
-            if (Utilities.StringExtensions.IsCSharpKeyword(rootSegment))
+            if (Utilities.StringExtensions.IsCSharpKeyword(rootSegment) || ContainsTypeName(rootSegment, 0))
             {
                 return false;
             }
@@ -364,9 +326,10 @@ namespace Microsoft.TypeSpec.Generator
         internal bool TryGetGeneratedProvider(string metadataName, out TypeProvider? provider) =>
             _generatedProvidersByMetadataName.TryGetValue(metadataName, out provider);
 
-        internal TypeScopeBlockedNames GetCompilationHierarchyMembers(string metadataName)
+        internal TypeScopeBlockedNames GetCompilationHierarchyMembers(string metadataName, bool includePrivate = true)
         {
-            if (_hierarchyMembersCache.TryGetValue(metadataName, out var members))
+            var cacheKey = (metadataName, includePrivate);
+            if (_hierarchyMembersCache.TryGetValue(cacheKey, out var members))
             {
                 return members;
             }
@@ -374,10 +337,10 @@ namespace Microsoft.TypeSpec.Generator
             members = TypeScopeBlockedNames.CreateEmpty();
             foreach (var symbol in _compilation.GetTypesByMetadataName(metadataName))
             {
-                CollectSymbolHierarchyMembers(symbol, members);
+                CollectSymbolHierarchyMembers(symbol, members, includePrivate);
             }
 
-            _hierarchyMembersCache.Add(metadataName, members);
+            _hierarchyMembersCache.Add(cacheKey, members);
             return members;
         }
 
@@ -580,23 +543,24 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, TypeScopeBlockedNames blocked)
+        private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, TypeScopeBlockedNames blocked, bool includePrivate = false)
         {
             for (var current = symbol; current is not null; current = current.BaseType)
             {
-                CollectSingleSymbolMembers(current, blocked);
+                bool skipPrivate = !includePrivate || !SymbolEqualityComparer.Default.Equals(current, symbol);
+                CollectSingleSymbolMembers(current, blocked, skipPrivate);
 
                 if (current.TypeKind == TypeKind.Interface)
                 {
                     foreach (var baseInterface in current.AllInterfaces)
                     {
-                        CollectSingleSymbolMembers(baseInterface, blocked);
+                        CollectSingleSymbolMembers(baseInterface, blocked, skipPrivate: true);
                     }
                 }
             }
         }
 
-        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, TypeScopeBlockedNames blocked)
+        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, TypeScopeBlockedNames blocked, bool skipPrivate = false)
         {
             foreach (var typeParam in symbol.TypeParameters)
             {
@@ -605,7 +569,7 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var member in symbol.GetMembers())
             {
-                if (member.IsImplicitlyDeclared)
+                if (member.IsImplicitlyDeclared || (skipPrivate && member.DeclaredAccessibility == Accessibility.Private))
                 {
                     continue;
                 }

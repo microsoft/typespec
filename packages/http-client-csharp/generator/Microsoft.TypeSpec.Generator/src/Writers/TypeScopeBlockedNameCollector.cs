@@ -78,11 +78,11 @@ namespace Microsoft.TypeSpec.Generator
             {
                 foreach (var implemented in provider.Implements)
                 {
-                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames);
+                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames, includePrivateForSelf: false);
                 }
             }
 
-            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
+            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames, includePrivateForSelf: true);
         }
 
         private static void CollectDeclaredMembers(TypeProvider provider, TypeScopeBlockedNames blocked)
@@ -248,10 +248,15 @@ namespace Microsoft.TypeSpec.Generator
             CompilationTypeNameIndex index,
             TypeScopeBlockedNames blocked,
             HashSet<TypeProvider> visitedProviders,
-            HashSet<string> visitedMetadataNames)
+            HashSet<string> visitedMetadataNames,
+            bool includePrivateForSelf)
         {
+            var isFirst = true;
             for (var current = type; current is not null; current = current.BaseType)
             {
+                var includePrivate = isFirst && includePrivateForSelf;
+                isFirst = false;
+
                 var metadataName = CompilationTypeNameIndex.GetFullMetadataName(current);
                 if (!visitedMetadataNames.Add(metadataName))
                 {
@@ -263,7 +268,7 @@ namespace Microsoft.TypeSpec.Generator
                     CollectProviderWithHierarchy(generatedProvider, index, blocked, visitedProviders, visitedMetadataNames);
                 }
 
-                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName));
+                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName, includePrivate));
             }
         }
     }

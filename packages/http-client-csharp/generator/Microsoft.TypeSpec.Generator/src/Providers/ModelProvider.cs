@@ -40,23 +40,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     return description;
                 }
-                var derivedClassesDescription = DeclarationModifiers.HasFlag(TypeSignatureModifiers.Abstract)
+                var prefix = DeclarationModifiers.HasFlag(TypeSignatureModifiers.Abstract)
                     ? "Please note this is the abstract base class. The derived classes available for instantiation are: "
                     : "Please note this is the base class. The derived classes available for instantiation are: ";
-                bool addComma = publicDerivedModels.Count > 2;
-                for (int i = 0; i < publicDerivedModels.Count; i++)
-                {
-                    if (i == publicDerivedModels.Count - 1)
-                    {
-                        derivedClassesDescription += $"{(i > 0 ? "and " : "")}<see cref=\"{publicDerivedModels[i].Type.FullyQualifiedName}\"/>.";
-                    }
-                    else
-                    {
-                        derivedClassesDescription += $"<see cref=\"{publicDerivedModels[i].Type.FullyQualifiedName}\"/>{(addComma ? ", " : " ")}";
-                    }
-                }
+                var derivedRefs = publicDerivedModels.Select<ModelProvider, FormattableString>(m => $"{m.Type:C}").ToList();
+                var separator = derivedRefs.Count > 2 ? ", " : " ";
+                var lastSeparator = derivedRefs.Count > 2 ? ", and " : " and ";
+                var derivedClassesDescription = derivedRefs.Join(separator, lastSeparator);
 
-                description = $"{description}\n{derivedClassesDescription}";
+                description = $"{description}\n{prefix}{derivedClassesDescription}.";
             }
 
             return description;

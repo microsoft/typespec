@@ -112,7 +112,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Conflict", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Conflict"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Conflict"));
         }
 
         [Test]
@@ -197,7 +197,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($" = default({new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)});");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Token"));
         }
 
         [Test]
@@ -353,6 +353,81 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ShortensGenericTypeEvenWhenNameMatchesNamespaceSegment()
+        {
+            var compilation = CreateCompilation("GenericPageableNs.cs");
+            var pageableOfString = new CSharpType("Pageable", "Azure", false, false, null, [typeof(string)], true, false);
+            var owner = new TestTypeProvider("PageableClient", "Payload.Pageable");
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [owner]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(owner);
+            using (writer.SetNamespace("Payload.Pageable"))
+            {
+                writer.Append($"public {pageableOfString} GetAll();");
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("public Pageable<string> GetAll();"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
+
+        [Test]
+        public void StripsGlobalForSingleSegmentNonEnclosingNamespaceWhenNotShadowed()
+        {
+            var compilation = CreateCompilation("AlphaResponse.cs", "ResponseBodyNs.cs");
+            var responseType = new CSharpType("Response", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("BodyClient", "Response.BodyOrNoContent");
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [owner]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(owner);
+            using (writer.SetNamespace("Response.BodyOrNoContent"))
+            {
+                writer.Append($"public {responseType} GetBody();");
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("public Alpha.Response GetBody();"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromPrivateNestedTypeOnBaseClass()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"var x = new {streamContent}();");
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("var x = new StreamContent();"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromCustomPartialStaticConstructor()
+        {
+            var compilation = CreateCompilation("CustomStaticCtorStruct.cs");
+            var sym = compilation.GetTypeByMetadataName("Alpha.Models.RedactionCharacter")!;
+            var customView = new NamedTypeSymbolProvider(sym, compilation);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [customView]);
+            var blocked = PreWriteNamespaceShortener.Current!.CollectBlockedNames(customView);
+
+            Assert.That(blocked.ValueNames, Does.Not.Contain("RedactionCharacter"));
+            Assert.That(blocked.ValueNames, Does.Contain("EqualsSign"));
+        }
+
+        [Test]
         public void DisablesShorteningWhenGlobalUsingAliasExists()
         {
             var compilation = CreateCompilation("GlobalUsingAlias.cs", "UniqueWidget.cs");
@@ -413,7 +488,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Foo", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Bar;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Foo"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Foo"));
         }
 
         [Test]
@@ -432,7 +507,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Inner", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Inner"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Inner"));
         }
 
         [Test]
@@ -450,7 +525,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Foo", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Foo"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Foo"));
         }
 
         [Test]
@@ -479,7 +554,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("SharedInternal", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.SharedInternal"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.SharedInternal"));
         }
 
         [Test]
@@ -621,7 +696,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                     writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
                 }
 
-                Assert.That(writer.ToString(false), Does.Contain("global::System.Uri Endpoint;"));
+                Assert.That(writer.ToString(false), Does.Contain("System.Uri Endpoint;"));
             }
         }
 
@@ -639,7 +714,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("ToString", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.ToString"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.ToString"));
         }
 
         [Test]
@@ -699,7 +774,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"{new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Get();");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Token"));
         }
 
         [Test]
@@ -727,7 +802,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.WriteMethod(method);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Token.Create()"));
         }
 
         [Test]
@@ -758,7 +833,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
             var output = writer.ToString(false);
             Assert.That(output, Does.Contain("Token0 = null;"));
-            Assert.That(output, Does.Contain("global::Alpha.Token0.Create()"));
+            Assert.That(output, Does.Contain("Alpha.Token0.Create()"));
         }
 
         [Test]
@@ -786,7 +861,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.WriteMethod(method);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Token.Create()"));
         }
 
         [Test]
@@ -823,7 +898,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
             var output = writer.ToString(false);
             Assert.That(output, Does.Not.Contain(" value.Create()"));
-            Assert.That(output.Split("global::Alpha.value.Create()").Length - 1, Is.EqualTo(2));
+            Assert.That(output.Split("Alpha.value.Create()").Length - 1, Is.EqualTo(2));
         }
 
         [Test]
@@ -878,7 +953,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
+            Assert.That(writer.ToString(false), Does.Contain("Alpha.Token"));
         }
 
         [Test]
@@ -963,7 +1038,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
             Assert.That(output, Does.Contain("using Alpha;"));
             Assert.That(output, Does.Contain("using Beta;"));
-            Assert.That(output, Does.Contain("public global::Alpha.Conflict First"));
+            Assert.That(output, Does.Contain("public Alpha.Conflict First"));
             Assert.That(output, Does.Contain("public Other Second"));
         }
 
@@ -1049,7 +1124,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
             var output = new TypeProviderWriter(provider).Write().Content;
 
-            Assert.That(output, Does.Contain("return global::Alpha.IPAddress.Parse(\"1.2.3.4\");"));
+            Assert.That(output, Does.Contain("return Alpha.IPAddress.Parse(\"1.2.3.4\");"));
         }
 
         [Test]
@@ -1069,7 +1144,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
             var output = new TypeProviderWriter(provider).Write().Content;
 
-            Assert.That(output, Does.Contain("return global::Alpha.ETag.All;"));
+            Assert.That(output, Does.Contain("return Alpha.ETag.All;"));
         }
 
         [Test]
@@ -1135,7 +1210,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
             Assert.That(offRaw, Does.Contain("global::Alpha.UniqueWidget"));
             Assert.That(onRaw, Does.Not.Contain("global::Alpha.UniqueWidget"));
-            Assert.That(onRaw, Does.Contain("global::Beta.Conflict"));
+            Assert.That(onRaw, Does.Contain("Beta.Conflict"));
 
             string offReduced = await SimplifyWithRoslynAsync(offRaw, externalSource);
             string onReduced = await SimplifyWithRoslynAsync(onRaw, externalSource);

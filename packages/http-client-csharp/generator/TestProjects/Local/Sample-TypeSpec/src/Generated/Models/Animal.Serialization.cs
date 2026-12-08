@@ -14,7 +14,7 @@ namespace SampleTypeSpec
 {
     /// <summary>
     /// Base animal with discriminator
-    /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="SampleTypeSpec.Dog"/> and <see cref="SampleTypeSpec.Pet"/>.
+    /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="Dog"/> and <see cref="Pet"/>.
     /// </summary>
     [PersistableModelProxyAttribute(typeof(UnknownAnimal))]
     public abstract partial class Animal : IJsonModel<Animal>

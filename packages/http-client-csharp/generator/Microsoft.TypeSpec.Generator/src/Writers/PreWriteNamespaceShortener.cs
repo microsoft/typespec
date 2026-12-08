@@ -123,7 +123,7 @@ namespace Microsoft.TypeSpec.Generator
             bool isAttributeType,
             bool isStaticReceiver)
         {
-            if (_index.HasNamespaceCollisionInScope(name, currentNamespace))
+            if (type.Arguments.Count == 0 && _index.HasNamespaceCollisionInScope(name, currentNamespace))
             {
                 return false;
             }
