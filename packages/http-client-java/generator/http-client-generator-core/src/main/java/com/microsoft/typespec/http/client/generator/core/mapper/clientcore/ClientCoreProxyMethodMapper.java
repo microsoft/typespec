@@ -22,12 +22,10 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Gener
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PrimitiveType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethod;
-import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodExample;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter;
 import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import com.microsoft.typespec.http.client.generator.core.util.MethodUtil;
 import com.microsoft.typespec.http.client.generator.core.util.SchemaUtil;
-import com.microsoft.typespec.http.client.generator.core.util.XmsExampleWrapper;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.utils.CoreUtils;
 import java.util.ArrayList;
@@ -131,10 +129,15 @@ public class ClientCoreProxyMethodMapper extends ProxyMethodMapper {
         // E.g. one request takes "application/json" and another takes "text/plain", which both are String type
         Set<List<String>> methodSignatures = new LinkedHashSet<>();
 
+        boolean examplesMapped = false;
         for (Request request : requests) {
             if (parsed.containsKey(request)) {
                 result.put(request, parsed.get(request));
                 continue;
+            }
+            if (!examplesMapped) {
+                builder.examples(getExamples(operation, operationId, settings));
+                examplesMapped = true;
             }
 
             String requestContentType = "application/json";
@@ -210,21 +213,6 @@ public class ClientCoreProxyMethodMapper extends ProxyMethodMapper {
             appendCallbackParameter(parameters, responseBodyType);
             builder.allParameters(allParameters);
             builder.parameters(parameters);
-
-            if (operation.getExtensions() != null
-                && operation.getExtensions().getXmsExamples() != null
-                && operation.getExtensions().getXmsExamples().getExamples() != null
-                && !operation.getExtensions().getXmsExamples().getExamples().isEmpty()) {
-                String operationIdLocal = operationId;
-                Map<String, ProxyMethodExample> examples = operation.getExtensions()
-                    .getXmsExamples()
-                    .getExamples()
-                    .entrySet()
-                    .stream()
-                    .collect(Collectors.toMap(Map.Entry::getKey, e -> Mappers.getProxyMethodExampleMapper()
-                        .map(new XmsExampleWrapper(e.getValue(), operationIdLocal, e.getKey()))));
-                builder.examples(examples);
-            }
 
             ProxyMethod proxyMethod = builder.build();
             proxyMethods.add(proxyMethod);

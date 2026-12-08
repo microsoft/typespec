@@ -1778,6 +1778,106 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             StringAssert.Contains("internal partial class GeneratedModel", codeFile.Content);
         }
 
+        [Test]
+        public void EmptySiblingPartialIsNotWrittenWhileEmptyPrimaryAndNonEmptySiblingsAreWritten()
+        {
+            var client = new ClientTestTypeProvider("SampleClient", "Sample");
+            var emptySibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var trimmedSibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var unreferencedHelper = new NonRootedNestedTestTypeProvider("UnusedHelper", trimmedSibling, "Sample");
+            trimmedSibling.NestedTypesInternal = [unreferencedHelper];
+            var customBaseView = new TestTypeProvider(
+                "SampleClient",
+                TypeSignatureModifiers.Public,
+                ns: "Sample",
+                baseType: CreateNamedType("CustomBaseClient", "Sample"));
+            var emptySiblingWithCustomBase = new SiblingPartialTestTypeProvider(
+                "SampleClient",
+                "Sample",
+                customCodeView: customBaseView);
+            var nonEmptySibling = new SiblingPartialTestTypeProvider(
+                "SampleClient",
+                "Sample",
+                attributes: [new AttributeStatement(typeof(ObsoleteAttribute))]);
+            var baseModelType = CreateNamedType("BaseModel", "Sample");
+            var derivedModel = new TestTypeProvider(
+                "DerivedModel",
+                TypeSignatureModifiers.Public,
+                ns: "Sample",
+                baseType: baseModelType);
+            var emptySerializationSibling = new SiblingPartialTestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: baseModelType);
+            var nonEmptySerializationSibling = new SiblingPartialTestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: CreateNamedType("OtherBaseModel", "Sample"));
+            derivedModel.Update(serializations: [emptySerializationSibling, nonEmptySerializationSibling]);
+            var outputLibrary = new TestOutputLibrary(
+                client,
+                emptySibling,
+                trimmedSibling,
+                emptySiblingWithCustomBase,
+                nonEmptySibling,
+                derivedModel);
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => outputLibrary,
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+            CodeModelGenerator.Instance.AddTypeToKeep(derivedModel.Type.FullyQualifiedName);
+
+            using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
+
+            Assert.IsEmpty(trimmedSibling.NestedTypes);
+            Assert.IsTrue(session.ShouldWriteProvider(client));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySibling));
+            Assert.IsFalse(session.ShouldWriteProvider(trimmedSibling));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySiblingWithCustomBase));
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptySibling));
+            Assert.IsTrue(session.ShouldWriteProvider(derivedModel));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySerializationSibling));
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptySerializationSibling));
+        }
+
+        private sealed class NonRootedNestedTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider _declaringTypeProvider;
+
+            public NonRootedNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
+                : base(name, TypeSignatureModifiers.Internal, ns: ns)
+            {
+                _declaringTypeProvider = declaringTypeProvider;
+            }
+
+            protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
+
+            protected internal override bool IsRootedByDeclaringType => false;
+        }
+
+        private sealed class SiblingPartialTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider? _customCodeView;
+            private readonly MethodBodyStatement[] _attributes;
+
+            public SiblingPartialTestTypeProvider(
+                string name,
+                string ns,
+                TypeProvider? customCodeView = null,
+                MethodBodyStatement[]? attributes = null,
+                CSharpType? baseType = null)
+                : base(name, TypeSignatureModifiers.Public, ns: ns, baseType: baseType)
+            {
+                _customCodeView = customCodeView;
+                _attributes = attributes ?? [];
+            }
+
+            protected internal override bool IsSiblingPartial => true;
+
+            private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => _customCodeView;
+
+            protected override IReadOnlyList<MethodBodyStatement> BuildAttributes() => _attributes;
+        }
+
         private sealed class BodyDependencyTestTypeProvider : TestTypeProvider
         {
             private readonly CSharpType[] _bodyDependencyTypes;

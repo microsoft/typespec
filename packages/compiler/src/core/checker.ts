@@ -197,6 +197,11 @@ import {
 /** Properties supplied to create a type before the checker adds its identity and finishing state. */
 export type CreateTypeProps = Omit<Type, "isFinished" | "entityKind" | keyof TypePrototype>;
 
+interface DocComment {
+  value: string;
+  sourceTarget: Node;
+}
+
 enum CheckFlags {
   /** No flags set. */
   None = 0,
@@ -547,7 +552,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
   const stdTypes: Partial<StdTypes> = {};
   const indeterminateEntities = new WeakMap<Type, IndeterminateEntity>();
-  const docFromCommentForSym = new Map<Sym, string>();
+  const docFromCommentForSym = new Map<Sym, DocComment>();
   const referenceSymCache = new WeakMap<
     TypeReferenceNode | MemberExpressionNode | IdentifierNode,
     Sym | undefined
@@ -1855,7 +1860,11 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
       if (sym.flags & SymbolFlags.LateBound) {
         compilerAssert(sym.type, `Expected late bound symbol to have type`);
-        return sym.type;
+        if (sym.type.kind !== "ScalarConstructor") {
+          return sym.type;
+        }
+        // Scalar constructors must also pass through the deprecation check below.
+        baseType = sym.type;
       } else if (sym.flags & SymbolFlags.TemplateParameter) {
         compilerAssert(symNode, "Expected template parameter symbol to have a node");
         const mapped = checkTemplateParameterDeclaration(
@@ -2373,7 +2382,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   ): FunctionParameter {
     const links = getSymbolLinks(node.symbol);
 
-    if (links.declaredType) {
+    if (links.declaredType && ctx.mapper === undefined) {
       return links.declaredType as FunctionParameter;
     }
     if (
@@ -2417,7 +2426,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       parameterType = createType({
         ...base,
         mixed: false,
-        type: node.type ? getTypeForNode(node.type) : unknownType,
+        type: node.type ? getTypeForNode(node.type, ctx) : unknownType,
         implementation: node.symbol.value!,
       });
     }
@@ -2778,7 +2787,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       const paramDocs = extractParamDocs(node);
       for (const [name, memberSym] of members) {
         const doc = paramDocs.get(name);
-        if (doc) {
+        if (doc?.value) {
           docFromCommentForSym.set(memberSym, doc);
           const declarationSymbol = memberSym.node?.symbol;
           if (declarationSymbol && declarationSymbol !== memberSym) {
@@ -4805,6 +4814,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       case "Model":
       case "Interface":
       case "Union":
+      case "Scalar":
         if (isTemplateInstance(type)) {
           // this is an alias for some instantiation, so late-bind the instantiation
           lateBindMemberContainer(type);
@@ -5225,7 +5235,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       const propDocs = extractPropDocs(node);
       for (const [name, memberSym] of members) {
         const doc = propDocs.get(name);
-        if (doc) {
+        if (doc?.value) {
           docFromCommentForSym.set(memberSym, doc);
         }
       }
@@ -6569,6 +6579,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         type.symbol = createSymbol(type.node, type.name, SymbolFlags.Model | SymbolFlags.LateBound);
         mutate(type.symbol).type = type;
         break;
+      case "Scalar":
+        type.symbol = createSymbol(
+          type.node,
+          type.name,
+          SymbolFlags.Scalar | SymbolFlags.LateBound,
+        );
+        mutate(type.symbol).type = type;
+        break;
       case "Interface":
         type.symbol = createSymbol(
           type.node,
@@ -6955,7 +6973,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     const shouldRunDecorators = !ctx.hasFlags(CheckFlags.InTemplateDeclaration);
     if (!parentTemplate || shouldRunDecorators) {
       const docComment = getDocCommentForSymbol(sym) ?? getOperationParameterDocComment(prop);
-      if (docComment) {
+      if (docComment?.value) {
         type.decorators.unshift(createDocFromCommentDecorator("self", docComment));
       }
     }
@@ -6977,7 +6995,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return false;
   }
 
-  function getOperationParameterDocComment(prop: ModelPropertyNode): string | undefined {
+  function getOperationParameterDocComment(prop: ModelPropertyNode): DocComment | undefined {
     if (prop.parent?.kind !== SyntaxKind.ModelExpression) {
       return undefined;
     }
@@ -6995,17 +7013,20 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return extractParamDocs(operation).get(prop.id.sv);
   }
 
-  function createDocFromCommentDecorator(key: "self" | "returns" | "errors", doc: string) {
+  function createDocFromCommentDecorator(
+    key: "self" | "returns" | "errors",
+    doc: DocComment,
+  ): DecoratorApplication {
     return {
       decorator: docFromCommentDecorator,
       args: [
         { value: createLiteralType(key), jsValue: key },
-        { value: createLiteralType(doc), jsValue: doc },
+        { value: createLiteralType(doc.value), jsValue: doc.value, node: doc.sourceTarget },
       ],
     };
   }
 
-  function getDocCommentForSymbol(sym: Sym | undefined): string | undefined {
+  function getDocCommentForSymbol(sym: Sym | undefined): DocComment | undefined {
     if (!sym) {
       return undefined;
     }
@@ -7020,7 +7041,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     );
   }
 
-  function getDocCommentForType(type: Type | undefined): string | undefined {
+  function getDocCommentForType(type: Type | undefined): DocComment | undefined {
     if (!type) {
       return undefined;
     }
@@ -7400,6 +7421,18 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           target: node.targetType,
         }),
       );
+    } else if (
+      links.finalSymbol?.flags &&
+      links.finalSymbol.flags & SymbolFlags.TemplateParameter
+    ) {
+      // e.g. `Bar.a::type` where `a: T` comes from a template: the decorator would never apply.
+      program.reportDiagnostic(
+        createDiagnostic({
+          code: "augment-decorator-target",
+          messageId: "noTemplateParameter",
+          target: node.targetType,
+        }),
+      );
     } else if (links.finalSymbol?.flags && links.finalSymbol.flags & SymbolFlags.Alias) {
       const aliasNode = getSymNode(links.finalSymbol) as AliasStatementNode | undefined;
       compilerAssert(aliasNode, "Expected alias symbol to have a node");
@@ -7491,10 +7524,10 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
     if (targetType.kind === "Operation") {
       const returnTypesDocs = extractReturnsDocs(targetType);
-      if (returnTypesDocs.returns) {
+      if (returnTypesDocs.returns?.value) {
         decorators.unshift(createDocFromCommentDecorator("returns", returnTypesDocs.returns));
       }
-      if (returnTypesDocs.errors) {
+      if (returnTypesDocs.errors?.value) {
         decorators.unshift(createDocFromCommentDecorator("errors", returnTypesDocs.errors));
       }
     } else if (targetType.kind === "ModelProperty") {
@@ -7557,6 +7590,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     if (isInTypeSpecNamespace(type)) {
       stdTypes[type.name as any as keyof StdTypes] = type as any;
     }
+
+    lateBindMemberContainer(type);
+    lateBindMembers(type);
 
     return finishType(type, { skipDecorators: ctx.hasFlags(CheckFlags.InTemplateDeclaration) });
   }
@@ -9078,39 +9114,39 @@ function getLastDoc(node: Node | undefined): DocNode | undefined {
   return node?.docs?.at(-1);
 }
 
-function extractMainDoc(type: Type): string | undefined {
+function extractMainDoc(type: Type): DocComment | undefined {
   const doc = getLastDoc(type.node);
   if (doc === undefined) {
     return undefined;
   }
   const trimmed = getDocContent(doc.content).trim();
-  return trimmed === "" ? undefined : trimmed;
+  return trimmed === "" ? undefined : { value: trimmed, sourceTarget: doc };
 }
 
 function extractReturnsDocs(type: Type): {
-  returns: string | undefined;
-  errors: string | undefined;
+  returns: DocComment | undefined;
+  errors: DocComment | undefined;
 } {
-  const result: { returns: string | undefined; errors: string | undefined } = {
+  const result: { returns: DocComment | undefined; errors: DocComment | undefined } = {
     returns: undefined,
     errors: undefined,
   };
   for (const tag of getLastDoc(type.node)?.tags ?? []) {
     if (tag.kind === SyntaxKind.DocReturnsTag) {
-      result.returns = getDocContent(tag.content);
+      result.returns = { value: getDocContent(tag.content), sourceTarget: tag };
     }
     if (tag.kind === SyntaxKind.DocErrorsTag) {
-      result.errors = getDocContent(tag.content);
+      result.errors = { value: getDocContent(tag.content), sourceTarget: tag };
     }
   }
   return result;
 }
 
-function extractParamDocs(node: OperationStatementNode): Map<string, string> {
-  const paramDocs = new Map();
+function extractParamDocs(node: OperationStatementNode): Map<string, DocComment> {
+  const paramDocs = new Map<string, DocComment>();
   for (const tag of getLastDoc(node)?.tags ?? []) {
     if (tag.kind === SyntaxKind.DocParamTag) {
-      paramDocs.set(tag.paramName.sv, getDocContent(tag.content));
+      paramDocs.set(tag.paramName.sv, { value: getDocContent(tag.content), sourceTarget: tag });
     }
   }
   return paramDocs;
@@ -9118,11 +9154,11 @@ function extractParamDocs(node: OperationStatementNode): Map<string, string> {
 
 function extractPropDocs(
   node: ModelStatementNode | ModelDeclarationExpressionNode,
-): Map<string, string> {
-  const propDocs = new Map();
+): Map<string, DocComment> {
+  const propDocs = new Map<string, DocComment>();
   for (const tag of getLastDoc(node)?.tags ?? []) {
     if (tag.kind === SyntaxKind.DocPropTag) {
-      propDocs.set(tag.propName.sv, getDocContent(tag.content));
+      propDocs.set(tag.propName.sv, { value: getDocContent(tag.content), sourceTarget: tag });
     }
   }
   return propDocs;
@@ -9225,10 +9261,11 @@ function createPassThruContexts(
 }
 
 function createDecoratorContext(program: Program, decApp: DecoratorApplication): DecoratorContext {
-  const passthrough = createPassThruContexts(program, decApp.node!);
+  const target = decApp.node!;
+  const passthrough = createPassThruContexts(program, target);
   const decCtx: DecoratorContext = {
     program,
-    decoratorTarget: decApp.node!,
+    decoratorTarget: target,
     getArgumentTarget: (index: number) => {
       return decApp.args[index]?.node;
     },
