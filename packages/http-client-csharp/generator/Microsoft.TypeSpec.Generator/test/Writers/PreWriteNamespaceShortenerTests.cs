@@ -593,6 +593,33 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void DoesNotBlockTypeNameFromConversionOperatorSignatureName()
+        {
+            var compilation = CreateCompilation("namespace Alpha { public class BinaryContent { public static BinaryContent Create(object x) => null; } }");
+            var bcType = new CSharpType("BinaryContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var param = new ParameterProvider("model", $"The model.", owner.Type);
+            var op = new MethodProvider(
+                new MethodSignature(
+                    "BinaryContent",
+                    null,
+                    MethodSignatureModifiers.Public | MethodSignatureModifiers.Static | MethodSignatureModifiers.Implicit | MethodSignatureModifiers.Operator,
+                    bcType,
+                    null,
+                    [param]),
+                Return(Static(bcType).Invoke("Create", param)),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [op]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("public static implicit operator BinaryContent(SampleModel model)"));
+            Assert.That(output, Does.Contain("return BinaryContent.Create(model);"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.BinaryContent"));
+        }
+
+        [Test]
         public void ShortensColorColorStaticReceiverWhenPropertyHasSameType()
         {
             var compilation = CreateCompilation("namespace Alpha { public class IPAddress { public static IPAddress Parse(string s) => null; } }");
