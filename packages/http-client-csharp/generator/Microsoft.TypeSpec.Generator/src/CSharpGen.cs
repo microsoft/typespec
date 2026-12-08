@@ -139,6 +139,7 @@ namespace Microsoft.TypeSpec.Generator
             }
             finally
             {
+                PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
                 ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
             }
 
