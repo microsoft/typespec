@@ -626,6 +626,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return false;
             }
 
+            var xmlDocs = BuildCompatibleMethodXmlDocs(previousMethod, previousMethodReturnType);
+
             if (currentMethodSignature != null && TryBuildMethodArgumentsForOverload(previousMethod.Signature, currentMethodSignature, out var arguments))
             {
                 var callToOverload = Return(new InvokeMethodExpression(null, currentMethodSignature, arguments));
@@ -633,7 +635,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     signature,
                     callToOverload,
                     this,
-                    previousMethod.XmlDocs);
+                    xmlDocs);
 
                 return true;
             }
@@ -644,9 +646,35 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 signature,
                 body,
                 this,
-                previousMethod.XmlDocs);
+                xmlDocs);
 
             return true;
+        }
+
+        private static XmlDocProvider BuildCompatibleMethodXmlDocs(MethodProvider previousMethod, CSharpType returnType)
+        {
+            var expectedSummary = $"Initializes a new instance of <see cref=\"{returnType.FullyQualifiedName}\"/>.";
+            var expectedReturns = $"A new <see cref=\"{returnType.FullyQualifiedName}\"/> instance for mocking.";
+
+            var summary = string.Equals(previousMethod.Signature.Description?.ToString().Trim(), expectedSummary, StringComparison.Ordinal)
+                ? new XmlDocSummaryStatement([$"Initializes a new instance of {returnType:C}."])
+                : previousMethod.XmlDocs.Summary;
+            var returns = string.Equals(previousMethod.Signature.ReturnDescription?.ToString().Trim(), expectedReturns, StringComparison.Ordinal)
+                ? new XmlDocReturnsStatement($"A new {returnType:C} instance for mocking.")
+                : previousMethod.XmlDocs.Returns;
+
+            if (ReferenceEquals(summary, previousMethod.XmlDocs.Summary) &&
+                ReferenceEquals(returns, previousMethod.XmlDocs.Returns))
+            {
+                return previousMethod.XmlDocs;
+            }
+
+            return new XmlDocProvider(
+                summary,
+                previousMethod.XmlDocs.Parameters,
+                previousMethod.XmlDocs.Exceptions,
+                returns,
+                previousMethod.XmlDocs.Inherit);
         }
 
         private MethodBodyStatements ConstructMethodBody(MethodSignature signature, ModelProvider modelToInstantiate)
