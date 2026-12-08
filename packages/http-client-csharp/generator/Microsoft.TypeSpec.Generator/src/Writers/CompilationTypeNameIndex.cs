@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -26,7 +25,8 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string> _globalUsingNamespaces;
         private readonly HashSet<string> _allNamespaces;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
-        private readonly ConcurrentDictionary<string, TypeScopeBlockedNames> _hierarchyMembersCache = new(StringComparer.Ordinal);
+        // Writers in a generation session access this lazy cache sequentially.
+        private readonly Dictionary<string, TypeScopeBlockedNames> _hierarchyMembersCache = new(StringComparer.Ordinal);
 
         internal TypeScopeBlockedNames ObjectMemberNames { get; }
 
@@ -262,19 +262,22 @@ namespace Microsoft.TypeSpec.Generator
         internal bool TryGetGeneratedProvider(string metadataName, out TypeProvider? provider) =>
             _generatedProvidersByMetadataName.TryGetValue(metadataName, out provider);
 
-        internal TypeScopeBlockedNames GetCompilationHierarchyMembers(string metadataName) =>
-            _hierarchyMembersCache.GetOrAdd(metadataName, name =>
+        internal TypeScopeBlockedNames GetCompilationHierarchyMembers(string metadataName)
+        {
+            if (_hierarchyMembersCache.TryGetValue(metadataName, out var members))
             {
-                var members = TypeScopeBlockedNames.CreateEmpty();
-                foreach (var symbol in _compilation.GetTypesByMetadataName(name))
-                {
-                    if (IsTypeAccessible(_compilation, symbol))
-                    {
-                        CollectSymbolHierarchyMembers(symbol, members);
-                    }
-                }
                 return members;
-            });
+            }
+
+            members = TypeScopeBlockedNames.CreateEmpty();
+            foreach (var symbol in _compilation.GetTypesByMetadataName(metadataName))
+            {
+                CollectSymbolHierarchyMembers(symbol, members);
+            }
+
+            _hierarchyMembersCache.Add(metadataName, members);
+            return members;
+        }
 
         internal static string GetFullMetadataName(CSharpType type)
         {
@@ -391,6 +394,11 @@ namespace Microsoft.TypeSpec.Generator
             if (!generatedProvidersByMetadataName.ContainsKey(metadataName))
             {
                 generatedProvidersByMetadataName[metadataName] = provider;
+            }
+
+            foreach (var serialization in provider.SerializationProviders)
+            {
+                RecordProvider(serialization, uniqueTypeNamespace, multiNamespaceTypes, allNamespaces, generatedProvidersByMetadataName);
             }
 
             foreach (var nested in provider.NestedTypes)

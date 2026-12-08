@@ -24,7 +24,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
         {
             var isSimpleSymbol = IsSimplePreprocessorSymbol(Condition);
             writer.WriteLine($"#if {Condition}");
-            using (writer.EnterPreprocessorDirective())
+            using (writer.SuppressNamespaceShortening())
             {
                 If.Write(writer);
             }
@@ -38,7 +38,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
                 }
                 else
                 {
-                    using (writer.EnterPreprocessorDirective())
+                    using (writer.SuppressNamespaceShortening())
                     {
                         Else.Write(writer);
                     }

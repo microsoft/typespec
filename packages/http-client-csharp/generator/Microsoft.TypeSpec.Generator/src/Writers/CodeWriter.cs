@@ -28,17 +28,19 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string> _usingNamespaces = new HashSet<string>();
 
         private readonly Stack<CodeScope> _scopes;
+        private readonly HashSet<string>? _collectedDeclarations;
+        private readonly Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string>? _dryRunActualNames;
         private string? _currentNamespace;
         private TypeScopeBlockedNames? _blockedTypeNames;
         private List<(string Name, int Arity, string Namespace)>? _optimisticShortenedTypes;
-        private UnsafeBufferSequence _builder;
+        private UnsafeBufferSequence? _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
         private bool _writingSimpleTypeCref;
         private bool _writingNewInstance;
         private bool _writingTypeOnlyPosition;
         private bool _writingAttributeType;
-        private int _preprocessorDepth;
+        private int _suppressShorteningDepth;
 
         internal bool AllowMultiNamespaceShortening { get; set; }
         internal HashSet<string> UsingNamespaces => _usingNamespaces;
@@ -46,6 +48,15 @@ namespace Microsoft.TypeSpec.Generator
         {
             _builder = new UnsafeBufferSequence(1024);
 
+            _scopes = new Stack<CodeScope>();
+            _scopes.Push(new CodeScope(this, "", false, 0));
+            _atBeginningOfLine = true;
+        }
+
+        internal CodeWriter(HashSet<string> collectedDeclarations)
+        {
+            _collectedDeclarations = collectedDeclarations;
+            _dryRunActualNames = new();
             _scopes = new Stack<CodeScope>();
             _scopes.Push(new CodeScope(this, "", false, 0));
             _atBeginningOfLine = true;
@@ -96,10 +107,10 @@ namespace Microsoft.TypeSpec.Generator
             _optimisticShortenedTypes is { Count: > 0 } &&
             PreWriteNamespaceShortener.Current?.HasOptimisticConflict(_optimisticShortenedTypes, _currentNamespace, _usingNamespaces) == true;
 
-        internal IDisposable EnterPreprocessorDirective()
+        internal IDisposable SuppressNamespaceShortening()
         {
-            _preprocessorDepth++;
-            return Disposable.Create(() => _preprocessorDepth--);
+            _suppressShorteningDepth++;
+            return Disposable.Create(() => _suppressShorteningDepth--);
         }
 
         internal void WriteAttributeType(CSharpType type)
@@ -442,6 +453,7 @@ namespace Microsoft.TypeSpec.Generator
                         {
                             getter.Write(AppendRaw("get => "));
                             WriteRawLine(";");
+                            _collectedDeclarations?.Add("value");
                             setter.Write(AppendRaw("set => "));
                             WriteRawLine(";");
                         }
@@ -471,6 +483,7 @@ namespace Microsoft.TypeSpec.Generator
                         // write setter
                         if (setter is not null)
                         {
+                            _collectedDeclarations?.Add("value");
                             WriteMethodPropertyAccessor("set", setter, setterModifiers);
                         }
                     }
@@ -502,7 +515,7 @@ namespace Microsoft.TypeSpec.Generator
 
         public void UseNamespace(string @namespace)
         {
-            if (_currentNamespace == @namespace)
+            if (_collectedDeclarations is not null || _currentNamespace == @namespace)
             {
                 return;
             }
@@ -718,6 +731,10 @@ namespace Microsoft.TypeSpec.Generator
 
         private void AppendType(CSharpType type, bool isDeclaration, bool writeTypeNameOnly, int genericDepth = 0)
         {
+            if (_collectedDeclarations is not null)
+            {
+                return;
+            }
             if (type.IsArray)
             {
                 var elementType = type.ElementType;
@@ -758,7 +775,7 @@ namespace Microsoft.TypeSpec.Generator
                     (genericDepth > 0 || _writingNewInstance || _writingTypeOnlyPosition);
                 var isAttributeType = _writingAttributeType && genericDepth == 0;
                 if (allowInXml &&
-                    _preprocessorDepth == 0 &&
+                    _suppressShorteningDepth == 0 &&
                     PreWriteNamespaceShortener.Current?.TryGetShortenedName(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType, out var shortenedName) == true)
                 {
                     AppendRaw(shortenedName);
@@ -816,7 +833,12 @@ namespace Microsoft.TypeSpec.Generator
 
         private CodeWriter AppendRawChar(char c)
         {
-            var destination = _builder.GetSpan(1);
+            if (_collectedDeclarations is not null)
+            {
+                return this;
+            }
+
+            var destination = _builder!.GetSpan(1);
             destination[0] = c;
             _builder.Advance(1);
             _atBeginningOfLine = true;
@@ -825,14 +847,14 @@ namespace Microsoft.TypeSpec.Generator
 
         private CodeWriter AppendRaw(ReadOnlySpan<char> span)
         {
-            if (span.Length == 0)
+            if (_collectedDeclarations is not null || span.Length == 0)
             {
                 return this;
             }
 
             AddSpaces(span);
 
-            var destination = _builder.GetSpan(span.Length);
+            var destination = _builder!.GetSpan(span.Length);
             span.CopyTo(destination);
             _builder.Advance(span.Length);
 
@@ -854,7 +876,7 @@ namespace Microsoft.TypeSpec.Generator
                 return;
             }
 
-            var destination = _builder.GetSpan(spaces);
+            var destination = _builder!.GetSpan(spaces);
             destination.Slice(0, spaces).Fill(_space);
             _builder.Advance(spaces);
         }
@@ -881,6 +903,12 @@ namespace Microsoft.TypeSpec.Generator
 
             _scopes.Peek().Identifiers.Add(declaration);
 
+            if (_collectedDeclarations is not null)
+            {
+                _collectedDeclarations.Add(declaration.Length > 0 && declaration[0] == '@' ? declaration[1..] : declaration);
+                return this;
+            }
+
             return WriteIdentifier(declaration);
         }
 
@@ -888,12 +916,37 @@ namespace Microsoft.TypeSpec.Generator
         {
             var currentScope = _scopes.Peek();
 
+            if (_dryRunActualNames is not null)
+            {
+                if (!TryGetDryRunActualName(declaration, out var actualName))
+                {
+                    actualName = GetTemporaryVariable(declaration.RequestedName);
+                    _dryRunActualNames[(declaration, currentScope)] = actualName;
+                }
+
+                return WriteDeclaration(actualName);
+            }
+
             if (!declaration.HasBeenDeclared(_scopes))
             {
                 declaration.SetActualName(GetTemporaryVariable(declaration.RequestedName), currentScope);
             }
 
             return WriteDeclaration(declaration.GetActualName(currentScope));
+        }
+
+        private bool TryGetDryRunActualName(CodeWriterDeclaration declaration, out string actualName)
+        {
+            foreach (var scope in _scopes)
+            {
+                if (_dryRunActualNames!.TryGetValue((declaration, scope), out actualName!))
+                {
+                    return true;
+                }
+            }
+
+            actualName = null!;
+            return false;
         }
 
         public IDisposable WriteMethodDeclaration(MethodSignatureBase methodBase, params string[] disabledWarnings)
@@ -1064,6 +1117,11 @@ namespace Microsoft.TypeSpec.Generator
 
         public string ToString(bool header)
         {
+            if (_builder is null)
+            {
+                return string.Empty;
+            }
+
             var reader = _builder.ExtractReader();
             var totalLength = reader.Length;
             if (totalLength == 0)
@@ -1127,6 +1185,15 @@ namespace Microsoft.TypeSpec.Generator
 
         internal void Append(CodeWriterDeclaration declaration, bool referenceOnly = false)
         {
+            if (_dryRunActualNames is not null)
+            {
+                if (!referenceOnly && !TryGetDryRunActualName(declaration, out _))
+                {
+                    WriteDeclaration(declaration);
+                }
+                return;
+            }
+
             if (declaration.HasBeenDeclared(_scopes))
             {
                 WriteIdentifier(declaration.GetActualName(_scopes.Peek()));
