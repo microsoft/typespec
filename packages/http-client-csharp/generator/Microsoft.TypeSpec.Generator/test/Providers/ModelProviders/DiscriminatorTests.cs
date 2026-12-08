@@ -87,21 +87,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             yield return new TestCaseData(_baseModel, """
                                                       /// <summary>
                                                       /// pet description
-                                                      /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="Sample.Models.AnotherAnimal"/>, <see cref="Sample.Models.Cat"/>, and <see cref="Sample.Models.Dog"/>.
+                                                      /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="global::Sample.Models.AnotherAnimal"/>, <see cref="global::Sample.Models.Cat"/>, and <see cref="global::Sample.Models.Dog"/>.
                                                       /// </summary>
 
                                                       """);
             yield return new TestCaseData(_baseEnumModel, """
                                                           /// <summary>
                                                           /// pet description
-                                                          /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="Sample.Models.Cat"/> and <see cref="Sample.Models.Dog"/>.
+                                                          /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="global::Sample.Models.Cat"/> and <see cref="global::Sample.Models.Dog"/>.
                                                           /// </summary>
 
                                                           """);
             yield return new TestCaseData(_animalModel, """
                                                         /// <summary>
                                                         /// animal description
-                                                        /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="Sample.Models.Dinosaur"/>.
+                                                        /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="global::Sample.Models.Dinosaur"/>.
                                                         /// </summary>
 
                                                         """);
@@ -120,8 +120,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual(expectedSummary, baseModel.XmlDocs.Summary!.ToDisplayString());
         }
 
-        [TestCase(true, "Please note this is the abstract base class. The derived classes available for instantiation are: <see cref=\"Sample.Models.AnotherAnimal\"/>, <see cref=\"Sample.Models.Cat\"/>, and <see cref=\"Sample.Models.Dog\"/>.")]
-        [TestCase(false, "Please note this is the base class. The derived classes available for instantiation are: <see cref=\"Sample.Models.AnotherAnimal\"/>, <see cref=\"Sample.Models.Cat\"/>, and <see cref=\"Sample.Models.Dog\"/>.")]
+        [TestCase(true, "Please note this is the abstract base class. The derived classes available for instantiation are: <see cref=\"global::Sample.Models.AnotherAnimal\"/>, <see cref=\"global::Sample.Models.Cat\"/>, and <see cref=\"global::Sample.Models.Dog\"/>.")]
+        [TestCase(false, "Please note this is the base class. The derived classes available for instantiation are: <see cref=\"global::Sample.Models.AnotherAnimal\"/>, <see cref=\"global::Sample.Models.Cat\"/>, and <see cref=\"global::Sample.Models.Dog\"/>.")]
         public void DiscriminatedBaseDescriptionReflectsAbstractness(bool isAbstract, string expectedDescription)
         {
             MockHelpers.LoadMockGenerator();
