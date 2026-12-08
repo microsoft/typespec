@@ -23,7 +23,6 @@ namespace Microsoft.TypeSpec.Generator
 
             var owner = provider.SerializationProviderOwner ?? provider;
             CollectProviderWithHierarchy(owner, index, blocked, visitedProviders, visitedMetadataNames);
-            CollectProviderWithHierarchy(provider, index, blocked, visitedProviders, visitedMetadataNames);
 
             for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
             {
