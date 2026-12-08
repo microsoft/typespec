@@ -455,6 +455,29 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void ShortensXmlDocInterpolatedTypesUnlessFollowedByQuestionMark()
+        {
+            var compilation = CreateCompilation(
+                "namespace Alpha { public class BinaryData {} }",
+                "namespace Beta { public class JsonSerializerOptions {} }");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            var binaryData = new CSharpType("BinaryData", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var jsonOptions = new CSharpType("JsonSerializerOptions", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var doc = new XmlDocStatement("para", [$"Use <see cref=\"{binaryData}.FromObjectAsJson{{T}}(T, {jsonOptions}?)\"/> or <see cref=\"{binaryData}.FromString(string)\"/>."]);
+                doc.Write(writer);
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("<see cref=\"BinaryData.FromObjectAsJson{T}(T, global::Beta.JsonSerializerOptions?)\"/>"));
+            Assert.That(output, Does.Contain("<see cref=\"BinaryData.FromString(string)\"/>"));
+        }
+
+        [Test]
         public void ShortensXmlDocExceptionCref()
         {
             var compilation = CreateCompilation();
