@@ -3,6 +3,7 @@
 
 using System.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.Expressions;
+using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using static Microsoft.TypeSpec.Generator.ClientModel.Snippets.ModelSerializationExtensionsSnippets;
 using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
@@ -17,10 +18,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
             => mrwOptions.Invoke(nameof(ModelReaderWriterOptions.ResolveProxy), model);
 
         // clientOptions.TryCreateModelReaderWriterOptions(format, out ModelReaderWriterOptions name)
-        public static ScopedApi<bool> TryCreateModelReaderWriterOptions(this ScopedApi<ClientPipelineOptions> clientOptions, ValueExpression format, string name, out VariableExpression options)
+        // The client options are the client pipeline's options type, which provides this method when it carries model proxies.
+        public static ScopedApi<bool> TryCreateModelReaderWriterOptions(this ParameterProvider clientOptions, ValueExpression format, string name, out VariableExpression options)
             => clientOptions.Invoke(
                 nameof(ClientPipelineOptions.TryCreateModelReaderWriterOptions),
-                [format, new DeclarationExpression(typeof(ModelReaderWriterOptions), name, out options, isOut: true)]).As<bool>();
+                format,
+                new DeclarationExpression(typeof(ModelReaderWriterOptions), name, out options, isOut: true)).As<bool>();
 #pragma warning restore SCME0007
         internal static ScopedApi<string> WireFormat => Literal("W");
         internal static ScopedApi<string> JsonFormat => Literal("J");

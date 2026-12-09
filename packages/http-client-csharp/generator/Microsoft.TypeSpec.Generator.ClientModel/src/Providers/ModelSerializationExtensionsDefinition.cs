@@ -679,7 +679,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildWriteObjectValueSwitchCase(new CSharpType(typeof(IJsonModel<>), _t), "jsonModel",
                     jsonModel =>
                     {
-                        if (!ClientPipelineOptionsSupportsModelProxies)
+                        if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies)
                         {
                             return new MethodBodyStatement[]
                             {
@@ -970,26 +970,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private MethodProvider[] BuildModelProxyMethods()
         {
-            if (!ClientPipelineOptionsSupportsModelProxies)
+            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies)
             {
                 return [];
             }
 
-            MethodProvider shouldReadThroughProxy = BuildShouldReadThroughProxyMethodProvider();
-            return GeneratesToWireOptions
-                ? [shouldReadThroughProxy, BuildToWireOptionsMethodProvider()]
-                : [shouldReadThroughProxy];
+            return [BuildShouldReadThroughProxyMethodProvider(), BuildToWireOptionsMethodProvider()];
         }
-
-        // Proxy-aware serialization uses model proxy APIs that only recent System.ClientModel versions have, so the helpers
-        // are only generated for client pipelines whose options carry model proxies.
-        private static bool ClientPipelineOptionsSupportsModelProxies
-            => ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies;
-
-        // ToWireOptions reads the proxies added to ClientPipelineOptions, so only clients built on those options use it.
-        private static bool GeneratesToWireOptions
-            => ClientPipelineOptionsSupportsModelProxies
-                && ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions));
 
         // System.ClientModel marks the model proxy APIs experimental, so generated code suppresses the diagnostic where it uses them.
         internal static MethodBodyStatement SuppressModelProxyDiagnostic(MethodBodyStatement statement)
@@ -1000,10 +987,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         // Creates the options a client uses for its operations from the proxies added to its client options, and keeps
         // the shared wire options when none were added so model reads and writes keep their fast paths. Libraries with
-        // XML models also create the XML copy that ToXmlOptions returns for these options.
+        // XML models also create the XML copy that ToXmlOptions returns for these options. The parameter is the client
+        // pipeline's options type, which provides TryCreateModelReaderWriterOptions when it carries model proxies.
         private MethodProvider BuildToWireOptionsMethodProvider()
         {
-            var clientOptionsParameter = new ParameterProvider("clientOptions", FormattableStringHelpers.Empty, typeof(ClientPipelineOptions));
+            var clientOptionsParameter = new ParameterProvider(
+                "clientOptions",
+                FormattableStringHelpers.Empty,
+                ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsType);
             var signature = new MethodSignature(
                 Name: ToWireOptionsMethodName,
                 Modifiers: _methodModifiers,
@@ -1012,17 +1003,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Description: null,
                 ReturnDescription: null);
 
-            var clientOptions = clientOptionsParameter.As<ClientPipelineOptions>();
             var createOptions = new List<MethodBodyStatement>
             {
-                new IfStatement(Not(clientOptions.TryCreateModelReaderWriterOptions(ModelReaderWriterOptionsSnippets.WireFormat, "options", out var options)))
+                new IfStatement(Not(clientOptionsParameter.TryCreateModelReaderWriterOptions(ModelReaderWriterOptionsSnippets.WireFormat, "options", out var options)))
                 {
                     Return(WireOptionsField)
                 }
             };
-            if (GeneratesClientXmlOptions)
+            if (ScmCodeModelGenerator.Instance.InputLibrary.HasXmlModelSerialization)
             {
-                createOptions.Add(new IfStatement(clientOptions.TryCreateModelReaderWriterOptions(ModelReaderWriterOptionsSnippets.XmlFormat, "xmlOptions", out var xmlOptions))
+                createOptions.Add(new IfStatement(clientOptionsParameter.TryCreateModelReaderWriterOptions(ModelReaderWriterOptionsSnippets.XmlFormat, "xmlOptions", out var xmlOptions))
                 {
                     ClientXmlOptionsField.Invoke(nameof(ConditionalWeakTable<object, object>.Add), [options, xmlOptions]).Terminate()
                 });

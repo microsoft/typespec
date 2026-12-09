@@ -1253,7 +1253,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 return response.Content().InvokeToString();
             }
-            if (_supportsModelProxies && MrwSerializationTypeDefinition.HasResponseConversion(responseBodyType))
+            if (_supportsModelProxies && MrwSerializationTypeDefinition.HasConversion(responseBodyType, ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels))
             {
                 // The cast operator can't take the client's options, so it would skip the configured model proxies.
                 return Static(responseBodyType.WithNullable(false)).Invoke(
@@ -2589,7 +2589,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         // The implicit operator can't take the client's options, so it would skip the configured model proxies.
         private ValueExpression ToRequestContent(ValueExpression model, CSharpType modelType, bool isOptional)
         {
-            if (!_supportsModelProxies || !MrwSerializationTypeDefinition.HasRequestContentConversion(modelType))
+            if (!_supportsModelProxies || !MrwSerializationTypeDefinition.HasConversion(modelType, ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels))
             {
                 return model;
             }

@@ -1685,8 +1685,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.AreEqual(Helpers.GetExpectedFromFile(usage.ToString().Replace(", ", ",")), writer.ToString(false));
         }
 
-        // ToBinaryContent is virtual where a derived model also generates it, and derived models override it. FromClientResult
-        // is static, so derived models hide it with "new".
+        // ToBinaryContent is virtual and derived models override it. FromClientResult is static, so derived models hide it
+        // with "new".
         [Test]
         public void DerivedModelProxyConversionsOverrideOrHideBaseConversions()
         {
@@ -1712,19 +1712,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                     .SingleOrDefault(m => m.Signature.Name == name)?.Signature;
         }
 
-        // A model whose derived models don't generate ToBinaryContent keeps it non-virtual.
+        // Structs can't declare virtual members, so their ToBinaryContent isn't virtual.
         [Test]
-        public void ProxyConversionIsNotVirtualWithoutDerivedConversions()
+        public void ProxyConversionIsNotVirtualForStructModels()
         {
-            var baseModel = InputFactory.Model("BaseModel");
-            InputFactory.Model("DerivedModel", baseModel: baseModel);
+            var structModel = InputFactory.Model("StructModel", modelAsStruct: true);
             var generator = MockHelpers.LoadMockGenerator(
-                inputModels: () => [baseModel],
+                inputModels: () => [structModel],
                 createSerializationsCore: (inputType, typeProvider) =>
                     inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : []);
-            generator.Object.TypeFactory.RootInputModels.Add(baseModel);
+            generator.Object.TypeFactory.RootInputModels.Add(structModel);
 
-            var conversion = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.SerializationProviders
+            var conversion = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(structModel)?.SerializationProviders
                 .OfType<MrwSerializationTypeDefinition>().Single().Methods
                 .SingleOrDefault(m => m.Signature.Name == "ToBinaryContent");
             Assert.AreEqual(MethodSignatureModifiers.Internal, conversion?.Signature.Modifiers);

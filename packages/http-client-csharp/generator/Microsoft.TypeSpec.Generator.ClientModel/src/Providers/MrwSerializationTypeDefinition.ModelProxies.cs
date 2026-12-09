@@ -12,6 +12,7 @@ using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
+using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
@@ -32,11 +33,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         internal static string FromResponseMethodName
             => $"From{ScmCodeModelGenerator.Instance.TypeFactory.ClientResponseApi.ClientResponseType.Name}";
 
-        internal static bool HasRequestContentConversion(CSharpType type)
-            => GetModelSerialization(type)?.GeneratesRequestContentConversion == true;
-
-        internal static bool HasResponseConversion(CSharpType type)
-            => GetModelSerialization(type)?.GeneratesResponseConversion == true;
+        // Whether a model generates the conversion that clients use for the given root models: ToBinaryContent(options) for
+        // root input models and FromClientResult(result, options) for root output models.
+        internal static bool HasConversion(CSharpType type, HashSet<InputModelType> rootModels)
+            => GetModelSerialization(type)?.GeneratesConversion(rootModels) == true;
 
         private static MrwSerializationTypeDefinition? GetModelSerialization(CSharpType type)
         {
@@ -50,14 +50,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return provider.SerializationProviders.OfType<MrwSerializationTypeDefinition>().FirstOrDefault();
         }
 
-        private bool GeneratesRequestContentConversion
-            => !_inputModel.IsUnknownDiscriminatorModel && ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels.Contains(_inputModel);
-
-        private bool GeneratesResponseConversion
-            => !_inputModel.IsUnknownDiscriminatorModel && ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels.Contains(_inputModel);
+        private bool GeneratesConversion(HashSet<InputModelType> rootModels)
+            => !_inputModel.IsUnknownDiscriminatorModel && rootModels.Contains(_inputModel);
 
         // internal virtual BinaryContent ToBinaryContent(ModelReaderWriterOptions options) => BinaryContent.Create(this, options);
-        // Derived models that also generate the conversion override it.
+        // Derived models override it. Structs and sealed classes can't declare virtual members.
         private MethodProvider BuildToRequestContentWithOptionsMethod()
         {
             var requestContentType = ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType;
@@ -66,21 +63,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 $"The options used to write the model, including the registered model proxies.",
                 typeof(ModelReaderWriterOptions));
             var modifiers = MethodSignatureModifiers.Internal;
-            if (OverridesBaseRequestContentConversion)
+            if (AnyBaseModelSerialization(serialization => serialization.GeneratesConversion(ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels)))
             {
                 modifiers |= MethodSignatureModifiers.Override;
             }
-            else
+            else if (!_isStruct && !_model.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Sealed))
             {
-                // A customized base model can declare the conversion without it being virtual; hide it explicitly.
-                if (BaseRequestContentConversion != null)
-                {
-                    modifiers |= MethodSignatureModifiers.New;
-                }
-                if (HasDerivedRequestContentConversion)
-                {
-                    modifiers |= MethodSignatureModifiers.Virtual;
-                }
+                modifiers |= MethodSignatureModifiers.Virtual;
             }
 
             return new MethodProvider(
@@ -93,48 +82,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     [optionsParameter]),
                 Return(RequestContentApiSnippets.Create(This, optionsParameter.As<ModelReaderWriterOptions>())),
                 this);
-        }
-
-        // The nearest base model that generates ToBinaryContent(ModelReaderWriterOptions), if any.
-        private MrwSerializationTypeDefinition? BaseRequestContentConversion
-            => _model.BaseModelProvider == null
-                ? null
-                : EnumerateBaseModelProviders()
-                    .Select(baseModel => baseModel.SerializationProviders.OfType<MrwSerializationTypeDefinition>().FirstOrDefault())
-                    .FirstOrDefault(serialization => serialization?.GeneratesRequestContentConversion == true);
-
-        private bool OverridesBaseRequestContentConversion
-            => BaseRequestContentConversion?.DeclaresVirtualRequestContentConversion == true;
-
-        // Whether this model's conversion is virtual or overrides a virtual one, so derived models can override it.
-        private bool DeclaresVirtualRequestContentConversion
-            => GeneratesRequestContentConversion && (OverridesBaseRequestContentConversion || HasDerivedRequestContentConversion);
-
-        // Whether a model derived from this one also generates the conversion, so this one must be virtual.
-        private bool HasDerivedRequestContentConversion
-        {
-            get
-            {
-                var visited = new HashSet<ModelProvider> { _model };
-                var pending = new Stack<ModelProvider>(_model.DerivedModels);
-                while (pending.Count > 0)
-                {
-                    var derived = pending.Pop();
-                    if (!visited.Add(derived))
-                    {
-                        continue;
-                    }
-                    if (derived.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Any(serialization => serialization.GeneratesRequestContentConversion))
-                    {
-                        return true;
-                    }
-                    foreach (var next in derived.DerivedModels)
-                    {
-                        pending.Push(next);
-                    }
-                }
-                return false;
-            }
         }
 
         // internal static T FromClientResult(ClientResult result, ModelReaderWriterOptions options)
@@ -154,7 +101,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var options = optionsParameter.As<ModelReaderWriterOptions>();
 
             var modifiers = MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static;
-            if (AnyBaseModelSerialization(serialization => serialization.GeneratesResponseConversion))
+            if (AnyBaseModelSerialization(serialization => serialization.GeneratesConversion(ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels)))
             {
                 modifiers |= MethodSignatureModifiers.New;
             }
@@ -199,7 +146,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 if (tryGetContentType != null)
                 {
-                    ReportContentTypeHeaderUnavailable($"{Type.Name}.{FromResponseMethodName}");
+                    // The response API couldn't provide the header value, so the conversion can't tell JSON from XML.
+                    ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                        DiagnosticCodes.ContentTypeHeaderUnavailable,
+                        $"{Type.Name}.{FromResponseMethodName} reads responses as XML because the response API doesn't provide the Content-Type header value.",
+                        _inputModel.CrossLanguageDefinitionId,
+                        EmitterDiagnosticSeverity.Error);
                 }
                 body = [responseDeclaration, ReadThroughProxy(content, options, supportsJson ? options.ToXmlOptions() : options), .. BuildXmlFromClientResultBody(response, options)];
             }
@@ -252,18 +204,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Return(ModelReaderWriterSnippets.Read(Type, content, readOptions))
             };
 
-        // A model that supports JSON and XML picks the format from the response's Content-Type header. When the response API
-        // can't provide the header value, the conversion can only read XML, which the reported error flags.
-        private void ReportContentTypeHeaderUnavailable(string conversionName)
-            => ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
-                DiagnosticCodes.ContentTypeHeaderUnavailable,
-                $"{conversionName} reads responses as XML because the response API doesn't provide the Content-Type header value.",
-                _inputModel.CrossLanguageDefinitionId,
-                EmitterDiagnosticSeverity.Error);
-
-        // FromClientResult is static, so it can't be overridden. A derived model needs its own to read through the proxies
-        // registered for its type, and its conversion has the same parameters as its base model's, so it must declare it
-        // with "new"; otherwise the compiler warns that it hides the inherited member (CS0108).
+        // A conversion generated for a base model has the same parameters as the derived model's. Derived models override
+        // ToBinaryContent, and hide the static FromClientResult with "new", since each needs its own to read through the
+        // proxies registered for its type.
         private bool AnyBaseModelSerialization(Func<MrwSerializationTypeDefinition, bool> predicate)
             => _model.BaseModelProvider != null
                 && EnumerateBaseModelProviders().Any(baseModel => baseModel.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Any(predicate));

@@ -1,4 +1,4 @@
-internal global::System.ClientModel.BinaryContent ToBinaryContent(global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
+internal virtual global::System.ClientModel.BinaryContent ToBinaryContent(global::System.ClientModel.Primitives.ModelReaderWriterOptions options)
 {
     return global::System.ClientModel.BinaryContent.Create(this, options);
 }

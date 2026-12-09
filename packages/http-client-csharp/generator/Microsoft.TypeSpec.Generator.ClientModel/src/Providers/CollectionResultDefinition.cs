@@ -324,7 +324,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         // keep the cast operator.
         private ValueExpression ToResponseModel(ValueExpression response)
         {
-            if (ModelReaderWriterOptionsField != null && MrwSerializationTypeDefinition.HasResponseConversion(ResponseModelType))
+            if (ModelReaderWriterOptionsField != null && MrwSerializationTypeDefinition.HasConversion(ResponseModelType, ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels))
             {
                 return Static(ResponseModelType).Invoke(MrwSerializationTypeDefinition.FromResponseMethodName, [response, ModelReaderWriterOptionsField]);
             }

@@ -14,6 +14,7 @@ using System.Xml.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -1333,7 +1334,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (contentTypeVar is null)
             {
-                ReportContentTypeHeaderUnavailable($"explicit operator {Type.Name}");
+                // The response API couldn't provide the header value, so the operator can't tell JSON from XML.
+                ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                    DiagnosticCodes.ContentTypeHeaderUnavailable,
+                    $"explicit operator {Type.Name} reads responses as XML because the response API doesn't provide the Content-Type header value.",
+                    _inputModel.CrossLanguageDefinitionId,
+                    EmitterDiagnosticSeverity.Error);
                 return BuildXmlExplicitFromClientResult();
             }
 

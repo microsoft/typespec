@@ -43,7 +43,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// Gets whether the client options of this pipeline carry model proxies. When <c>true</c>, the generated code is
         /// proxy-aware: clients store the options returned by <see cref="GetModelReaderWriterOptions(ValueExpression)"/>
         /// and pass them to every model they read and write in their operations, and model serialization routes nested
-        /// models through the registered proxies. Pipelines whose client options don't carry model proxies keep the default
+        /// models through the registered proxies. The client options type, <see cref="ClientPipelineOptionsType"/>, must
+        /// then provide <c>TryCreateModelReaderWriterOptions(string format, out ModelReaderWriterOptions options)</c>, as
+        /// <c>ClientPipelineOptions</c> does. Pipelines whose client options don't carry model proxies keep the default
         /// (<c>false</c>), and the generator emits no model proxy code, so their libraries don't depend on the model proxy
         /// APIs of System.ClientModel.
         /// </summary>
@@ -51,10 +53,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         /// <summary>
         /// Gets the <c>ModelReaderWriterOptions</c> a generated client uses to read and write models in its operations,
-        /// built from its client options. Only called when <see cref="ClientPipelineOptionsSupportsModelProxies"/> is <c>true</c>.
+        /// built from its client options. Only called when <see cref="ClientPipelineOptionsSupportsModelProxies"/> is
+        /// <c>true</c>. By default, it creates them once with the generated <c>ToWireOptions</c> helper.
         /// </summary>
         /// <param name="clientOptions">The client options expression.</param>
-        public virtual ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions) => ModelSerializationExtensionsSnippets.Wire;
+        public virtual ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions)
+            => ModelSerializationExtensionsSnippets.ToWireOptions(clientOptions);
         public abstract ClientPipelineApi FromExpression(ValueExpression expression);
         public abstract ClientPipelineApi ToExpression();
     }

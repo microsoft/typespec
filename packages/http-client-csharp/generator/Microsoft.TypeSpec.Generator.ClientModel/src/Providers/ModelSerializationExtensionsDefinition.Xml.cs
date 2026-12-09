@@ -45,9 +45,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             initializationValue: New.Instance(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)),
             enclosingType: this);
 
-        private static bool GeneratesClientXmlOptions
-            => ScmCodeModelGenerator.Instance.InputLibrary.HasXmlModelSerialization && GeneratesToWireOptions;
-
         private FieldProvider[] BuildXmlFields()
         {
             if (!ScmCodeModelGenerator.Instance.InputLibrary.HasXmlModelSerialization)
@@ -55,7 +52,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return [];
             }
 
-            return GeneratesClientXmlOptions
+            return ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
                 ? [_xmlWriterSettingsField, _xmlReaderSettingsField, ClientXmlOptionsField]
                 : [_xmlWriterSettingsField, _xmlReaderSettingsField];
         }
@@ -73,7 +70,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildXmlGetTimeSpanMethodProvider(),
                 BuildXmlGetBytesFromBase64MethodProvider(),
                 // Only proxy-aware nested reads use these.
-                .. ClientPipelineOptionsSupportsModelProxies
+                .. ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
                     ? [BuildXmlGetUtf8BytesMethodProvider(), BuildToXmlOptionsMethodProvider()]
                     : Array.Empty<MethodProvider>(),
                 BuildXmlWriteStringValueDateTimeOffsetMethodProvider(),
@@ -117,21 +114,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ReturnDescription: null);
 
             var options = optionsParameter.As<ModelReaderWriterOptions>();
-            MethodBodyStatement returnXmlOptions = GeneratesClientXmlOptions
-                ? Return(new TernaryConditionalExpression(
-                    ClientXmlOptionsField.Invoke(
-                        nameof(ConditionalWeakTable<object, object>.TryGetValue),
-                        [options, new DeclarationExpression(typeof(ModelReaderWriterOptions), "xmlOptions", out var xmlOptions, isOut: true)]),
-                    xmlOptions,
-                    ModelReaderWriterOptionsSnippets.XmlFormatProperty))
-                : Return(ModelReaderWriterOptionsSnippets.XmlFormatProperty);
             var body = new MethodBodyStatement[]
             {
                 new IfStatement(options.Format().Equal(ModelReaderWriterOptionsSnippets.XmlFormat))
                 {
                     Return(options)
                 },
-                returnXmlOptions
+                Return(new TernaryConditionalExpression(
+                    ClientXmlOptionsField.Invoke(
+                        nameof(ConditionalWeakTable<object, object>.TryGetValue),
+                        [options, new DeclarationExpression(typeof(ModelReaderWriterOptions), "xmlOptions", out var xmlOptions, isOut: true)]),
+                    xmlOptions,
+                    ModelReaderWriterOptionsSnippets.XmlFormatProperty))
             };
 
             return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
