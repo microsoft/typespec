@@ -23,7 +23,6 @@ import type {
 } from "@azure-tools/typespec-client-generator-core";
 import { getHttpOperationParameter, UsageFlags } from "@azure-tools/typespec-client-generator-core";
 import type { HttpStatusCodeRange } from "@typespec/http";
-import { getHeaderFieldName } from "@typespec/http";
 import type { PythonSdkContext } from "./lib.js";
 import { reportDiagnostic } from "./lib.js";
 import { getType, KnownTypes } from "./types.js";
@@ -320,14 +319,13 @@ function emitLroMetadata(
                 : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
           )
           .join("") + "/?$";
+      const source = pathId.source;
       operationIdUri = {
-        location: pathId.source.location,
-        // TODO: TCGC SdkOperationLink.property has no header serializedName for ResponseHeader links; drop __raw once TCGC provides it.
+        location: source.location,
         property:
-          pathId.source.location === "ResponseHeader" && pathId.source.property.__raw
-            ? getHeaderFieldName(context.program, pathId.source.property.__raw)
-            : (pathId.source.property.serializationOptions.json?.name ??
-              pathId.source.property.name),
+          source.location === "ResponseHeader"
+            ? source.property.serializedName
+            : (source.property.serializationOptions.json?.name ?? source.property.name),
         pattern,
       };
     } else {
