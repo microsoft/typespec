@@ -3,7 +3,7 @@
 
 
 {{ serializer.declare_model(model) }}
-    """{{ op_tools.wrap_string(model.description(is_operation_file=False), "\n    ") }}
+    """{{ op_tools.wrap_docstring_content(model.description(is_operation_file=False), "\n    ") }}
     {% if model.discriminated_subtypes %}
 
     {{ serializer.discriminator_docstring(model) | wordwrap(width=95, break_long_words=False, break_on_hyphens=False, wrapstring='\n    ') }}
