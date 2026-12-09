@@ -61,9 +61,9 @@ catalog:
   "@playwright/test": ^1.65.1
   "@pinterest/alloy-graphql": ^1.1.1
   "@scalar/json-magic": ^0.24.0
-  "@scalar/openapi-parser": ^0.29.30
+  "@scalar/openapi-parser": ^0.29.31
   "@scalar/openapi-types": ^0.9.10
-  "@scalar/types": ^0.34.0
+  "@scalar/types": ^0.34.1
   "@storybook/react-vite": ^10.6.9
   "@testing-library/dom": ^10.4.2
   "@testing-library/jest-dom": ^8.0.0
