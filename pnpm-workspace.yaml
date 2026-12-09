@@ -58,7 +58,7 @@ catalog:
   "@octokit/core": ^7.0.8
   "@octokit/plugin-paginate-graphql": ^6.0.0
   "@octokit/plugin-rest-endpoint-methods": ^18.0.0
-  "@playwright/test": ^1.65.1
+  "@playwright/test": ^1.65.2
   "@pinterest/alloy-graphql": ^1.1.1
   "@scalar/json-magic": ^0.24.0
   "@scalar/openapi-parser": ^0.29.31
@@ -131,7 +131,7 @@ catalog:
   p-limit: ^7.3.3
   pathe: ^2.0.3
   picocolors: ^1.1.1
-  playwright: ^1.65.1
+  playwright: ^1.65.2
   plist: ^5.1.2
   prettier: ^3.10.1
   prettier-plugin-astro: ^1.1.2
