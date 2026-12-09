@@ -93,7 +93,14 @@ namespace Microsoft.TypeSpec.Generator
                 AddBlockedName(typeArg.Name, blocked);
             }
 
-            if (provider.Fields.Count > 0)
+            if (provider is NamedTypeSymbolProvider)
+            {
+                foreach (var field in provider.Fields)
+                {
+                    AddBlockedName(field.Name, blocked);
+                }
+            }
+            else if (provider.Fields.Count > 0)
             {
                 CollectFieldNames(provider, blocked);
             }
@@ -189,9 +196,10 @@ namespace Microsoft.TypeSpec.Generator
 
             using (dryRun.Scope())
             {
-                foreach (var field in declaringChain[index].Fields)
+                var enclosing = declaringChain[index];
+                if (enclosing is not NamedTypeSymbolProvider)
                 {
-                    dryRun.WriteField(field);
+                    DryRunProviderMembers(dryRun, enclosing);
                 }
 
                 DryRunWithEnclosingScopes(dryRun, declaringChain, index - 1, target, fieldsOnly);
@@ -209,29 +217,34 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        private static void DryRunProviderMembers(CodeWriter dryRun, TypeProvider provider)
+        {
+            foreach (var field in provider.Fields)
+            {
+                dryRun.WriteField(field);
+            }
+
+            foreach (var ctor in provider.Constructors)
+            {
+                dryRun.WriteConstructor(ctor);
+            }
+
+            foreach (var property in provider.Properties)
+            {
+                dryRun.WriteProperty(property);
+            }
+
+            foreach (var method in provider.Methods)
+            {
+                dryRun.WriteMethod(method);
+            }
+        }
+
         private static void DryRunProviderBody(CodeWriter dryRun, TypeProvider provider)
         {
             using (dryRun.Scope())
             {
-                foreach (var field in provider.Fields)
-                {
-                    dryRun.WriteField(field);
-                }
-
-                foreach (var ctor in provider.Constructors)
-                {
-                    dryRun.WriteConstructor(ctor);
-                }
-
-                foreach (var property in provider.Properties)
-                {
-                    dryRun.WriteProperty(property);
-                }
-
-                foreach (var method in provider.Methods)
-                {
-                    dryRun.WriteMethod(method);
-                }
+                DryRunProviderMembers(dryRun, provider);
 
                 foreach (var nested in provider.NestedTypes)
                 {

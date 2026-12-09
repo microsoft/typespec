@@ -621,6 +621,27 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void HandlesCustomCodeViewFieldWithEmptyArrayAttribute()
+        {
+            var compilation = CreateCompilation("TokenWithCreateVoid.cs", "CustomFieldEmptyArrayAttribute.cs");
+            var customSymbol = compilation.GetTypeByMetadataName("Sample.CustomModel");
+            Assert.That(customSymbol, Is.Not.Null);
+            var customView = new NamedTypeSymbolProvider(customSymbol!, compilation);
+            var provider = new TestTypeProvider("DerivedModel", "Sample", baseTypeProvider: customView);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
+        }
+
+        [Test]
         public void KeepsGlobalWhenPropertySetterShadowsImplicitValueParameter()
         {
             var compilation = CreateCompilation("ValueTypeWithCreateInt.cs");
