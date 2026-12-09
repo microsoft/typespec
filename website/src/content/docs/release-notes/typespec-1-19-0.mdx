@@ -1,0 +1,188 @@
+---
+slug: release-notes/typespec-1-19-0
+title: "1.19.0"
+releaseDate: 2026-12-09
+version: "1.19.0"
+---
+
+# 1.19.0
+
+TypeSpec 1.19.0 improves OpenAPI round-tripping and JSON Schema output, expands compiler support for decorators and diagnostics, and requires Visual Studio 2026 or later for the Visual Studio extension.
+
+## Highlights
+
+### Visual Studio 2026 is now required
+
+The TypeSpec extension no longer supports Visual Studio 2022. Upgrade to Visual Studio 2026 or later to use the new extension. The deprecated `tsp vs install` command checks for the same minimum version.
+
+### OpenAPI imports preserve more examples
+
+When importing OpenAPI 3.1 or 3.2, the converter turns schema-level `examples` arrays into `@example` decorators, preserving their values and order.
+
+```tsp
+@example(#{ name: "Spot" })
+@example(#{ name: "Fluffy" })
+model Pet {
+  name: string;
+}
+```
+
+The converter also imports response media type examples as operation return examples, preserving status codes, media types, named keys, and descriptions. Named keys become decorator titles, so separate source summaries aren't retained.
+
+### Configurable JSON Schema filenames
+
+Set `file-name` to give emitted schemas a consistent suffix, such as `.schema.json` or `.schema.yaml`. Implicit schema IDs and references follow the configured filenames. Use `emitter-output-dir` to change the output directory; the filename template accepts no directory paths and reports collisions instead of overwriting schemas.
+
+```yaml
+options:
+  "@typespec/json-schema":
+    file-type: json
+    file-name: "{name}.schema.{ext}"
+```
+
+### Compact JSON Schema unions
+
+The JSON Schema emitter combines unconstrained union variants into a `type` array instead of emitting a separate `anyOf` branch for each. Constrained variants and explicit `@oneOf` behavior are preserved. For example, `value: string | null` now emits:
+
+```json
+{ "type": ["string", "null"] }
+```
+
+### Import `.mts` decorator modules
+
+TypeSpec source files can now import `.mts` decorator modules directly.
+
+~~~typespec
+import "./decorators.mts";
+~~~
+
+## Bug fixes
+
+### String-encoded numbers stay strings
+
+The compiler and the OpenAPI 3 and JSON Schema emitters now serialize numeric defaults and examples as strings when `@encode(string)` applies, including values from typed constants. In the compiler, this also prevents `int64` values that JavaScript can't represent exactly from becoming `null`.
+
+### Nullable unions work in OpenAPI 3.0
+
+For unions such as `string | int32 | null`, the emitter now sets `nullable: true` on each variant. Previously it set `nullable` on the wrapper schema, where OpenAPI 3.0 ignored it because the wrapper had no `type`.
+
+### HTTP metadata resolution avoids duplicate diagnostics
+
+HTTP metadata queries now return diagnostics for file bodies and status codes instead of also reporting them directly. Callers outside HTTP validation that relied on direct reporting should report the returned diagnostics.
+
+### The formatter handles comments in imports and empty literals
+
+Comments inside import statements or empty object and array literals no longer cause the formatter to crash or produce invalid TypeSpec.
+
+## Additional improvements
+
+### Point diagnostics to the documentation source
+
+Use `DocData.sourceTarget` to report a diagnostic where documentation is defined, even when the documentation is inherited. The field is available through `getDocData`, `getReturnsDocData`, and `getErrorsDocData`.
+
+```ts
+const target = getDocData(program, type)?.sourceTarget ?? type;
+context.reportDiagnostic({ target });
+```
+
+### Name imported union variants from discriminator values
+
+When no explicit discriminator mapping is present, the OpenAPI converter uses string `const` discriminator values to name TypeSpec union variants. OpenAPI 3.2 default mappings are preserved.
+
+## Full changelog
+
+### Breaking Changes
+
+#### typespec-vs
+
+- The TypeSpec extension now requires Visual Studio 2026 or later. Visual Studio 2022 is no longer supported.
+
+### Features
+
+#### @typespec/openapi3
+
+- [converter] Import schema-level `examples` arrays as `@example` decorators, preserving values and order when round-tripping OpenAPI 3.1 and 3.2. Non-array example collections and examples containing bytes are ignored with a warning.
+
+  ```tsp
+  @example(#{ name: "Spot" })
+  @example(#{ name: "Fluffy" })
+  model Pet {
+    name: string;
+  }
+  ```
+
+#### @typespec/compiler
+
+- Add `DocData.sourceTarget` to report diagnostics at the source of documentation, including inherited documentation. The field is available through `getDocData`, `getReturnsDocData`, and `getErrorsDocData`.
+
+  ```ts
+  const target = getDocData(program, type)?.sourceTarget ?? type;
+  context.reportDiagnostic({ target });
+  ```
+
+- Support importing `.mts` decorator modules from TypeSpec source files.
+
+  ~~~typespec
+  import "./decorators.mts";
+  ~~~
+
+#### @typespec/json-schema
+
+- Emit unconstrained union variants as a compact JSON Schema `type` array instead of separate `anyOf` branches, preserving constrained variants and explicit `@oneOf` behavior.
+
+  For example, `value: string | null` now emits:
+
+  ```json
+  { "type": ["string", "null"] }
+  ```
+
+- Support a `file-name` template for schema filenames, including `.schema.json` and `.schema.yaml`. Implicit schema ids and references follow the configured filenames.
+
+  Directory paths are not allowed in the template; use `emitter-output-dir` to configure the output directory.
+  Templates resolving to empty names or directory markers are rejected, and output filename collisions are reported as errors instead of overwriting schemas.
+
+  ```yaml
+  options:
+    "@typespec/json-schema":
+      file-type: json
+      file-name: "{name}.schema.{ext}"
+  ```
+
+### Bug Fixes
+
+#### @typespec/compiler
+
+- Make the deprecated `tsp vs install` command check for Visual Studio 2026 or later, matching the latest extension's requirements.
+- Report `augment-decorator-target` when an augment decorator targets a template parameter (e.g. `@@doc(Bar.a::type, "...")` where `a: T` comes from `model Bar is Test<Foo>`). Previously the decorator was silently dropped.
+- Serialize numeric default and example values as strings when the property or its scalar type uses `@encode(string)`, including values that come from a typed `const` and the items of arrays and tuples, also behind a nullable union. They were written as JSON numbers, and an `int64` value that a JavaScript number can't represent exactly was written as `null`. Object items of tuples, and of arrays behind a nullable union, now also use their model's encoded names and property encodings, as plain arrays already did. Property default values now keep their exact type, so an object default behind a union, such as `pet?: Pet | null = #{ name: "a" }`, keeps its properties instead of being written as `{}`. Serializing an object default or example whose type is a recursive union no longer overflows the stack.
+- Fix scalar initializers on template instantiations to preserve the instantiated scalar type and validate arguments against the instantiated parameter types.
+- Fix the formatter crashing or producing invalid code for comments inside an `import` statement or an empty object (`#{}`) or array (`#[]`) literal.
+
+#### @typespec/http
+
+- Fix route joining to preserve trailing `/` when it would not result in `//`
+- Avoid duplicate HTTP diagnostics when resolving file bodies and status codes.
+
+  HTTP metadata queries now return these diagnostics instead of reporting them directly. Callers relying on that side effect outside HTTP validation should report the returned diagnostics.
+
+#### @typespec/openapi3
+
+- [converter] Import response media type examples as operation return examples, preserving response status, media type, named keys, and descriptions. Named keys become decorator titles (and emitted summaries), so distinct source summaries cannot currently be retained. Conflicting example/examples fields are diagnosed and skipped. Unsupported values, required headers without values, status ranges, stream/item examples, and media types absent from generated component response models are diagnosed without discarding other valid examples.
+- Validate named multipart schema component keys, including with the default naming strategy.
+- Emit numeric `default` and `example` values as strings when the property or its scalar type uses `@encode(string)`, including values that come from a typed `const` and header parameter examples. A header parameter example now uses the encoding of its scalar when the scalar defines one, instead of the default `rfc7231`. The default is kept when that encoding is `rfc3339` and the scalar is a template instance or a standard scalar such as `utcDateTime`, because its inlined header schema still says `http-date`.
+- Avoid duplicate OpenAPI schemas for unreachable inherited discriminator variants.
+- Fix invalid OpenAPI 3.0 output for a union of several types with `null`, such as `string | int32 | null`. `nullable: true` is now set on each variant of the `anyOf` or `oneOf` instead of on the wrapper schema, where OpenAPI 3.0 ignores it because the wrapper has no `type`.
+- Remove duplicate-name errors involving multipart request body schemas.
+
+#### @typespec/json-schema
+
+- Emit numeric `default` and `examples` values as strings when the property or its scalar type uses `@encode(string)`, including values that come from a typed `const` and tuple items.
+
+#### @typespec/compiler, @typespec/openapi3
+
+- Use OpenAPI string `const` discriminator values to name imported TypeSpec union variants when there is no explicit mapping. Preserve OpenAPI 3.2 default mappings and keep empty union variant names quoted when formatting TypeSpec.
+
+#### @typespec/http-specs
+
+- Parameterize the version segment in the `versioning/madeOptional` mock API route so `v1` and `v2` client requests both match after literal colon escaping.
+
