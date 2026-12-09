@@ -35,7 +35,7 @@ from pygen.codegen.serializers.builder_serializer import (
     _serialize_json_model_body,
     _serialize_multipart_body,
 )
-from pygen.codegen.serializers.model_serializer import DpgModelSerializer
+from pygen.codegen.serializers.model_serializer import DpgModelSerializer, MsrestModelSerializer
 from pygen.codegen.serializers.general_serializer import GeneralSerializer
 from pygen.codegen.serializers.sample_serializer import SampleSerializer
 from pygen.codegen.serializers.parameter_serializer import ParameterSerializer, PopKwargType
@@ -328,6 +328,117 @@ def test_docstring_content_preserves_quotes_and_backslashes(env, description, in
         source = '"""\n' + content + '"""'
         expected = "\n" + description + "\n"
     assert ast.literal_eval(source) == expected
+
+
+TRIPLE_QUOTE_DESCRIPTIONS = [
+    'Says """hello""" to the caller.',
+    'Ends with triple quotes """',
+]
+
+
+def _triple_quote_model(code_model, base, description, properties=None):
+    return build_type(
+        {
+            "type": "model",
+            "base": base,
+            "name": "Example",
+            "snakeCaseName": "example",
+            "description": description,
+            "properties": properties or [],
+        },
+        code_model,
+    )
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_client_docstring_preserves_triple_quotes(code_model, env, description):
+    code_model.clients[0].yaml_data["description"] = description
+    serializer = GeneralSerializer(code_model, env, async_mode=False, client_namespace="sample")
+    source = serializer.serialize_service_client_file(code_model.clients)
+    declaration = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef))
+    assert description in ast.get_docstring(declaration)
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_operation_docstring_preserves_triple_quotes(code_model, env, description):
+    client = code_model.clients[0]
+    yaml_data = {
+        "url": "/example",
+        "method": "GET",
+        "groupName": "",
+        "isOverload": False,
+        "apiVersions": [],
+        "description": description,
+    }
+    operation = Operation(
+        yaml_data,
+        code_model,
+        client,
+        "example",
+        RequestBuilder(
+            yaml_data,
+            code_model,
+            client,
+            "build_example_request",
+            RequestBuilderParameterList({}, code_model, parameters=[]),
+        ),
+        ParameterList({}, code_model, parameters=[]),
+        responses=[Response({"statusCodes": [204]}, code_model)],
+        exceptions=[],
+    )
+    serializer = OperationSerializer(code_model, async_mode=False, client_namespace="sample")
+    source = env.get_template("operation.py.jinja2").render(operation=operation, operation_serializer=serializer)
+    function = ast.parse(source).body[0]
+    assert ast.get_docstring(function).split(":return:", 1)[0].strip() == description
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+@pytest.mark.parametrize(
+    "base, serializer_type",
+    [
+        ("dpg", DpgModelSerializer),
+        ("msrest", MsrestModelSerializer),
+    ],
+)
+def test_model_docstring_preserves_triple_quotes(code_model, env, description, base, serializer_type):
+    model = _triple_quote_model(code_model, base, description)
+    source = serializer_type(code_model, env, models=[model]).serialize()
+    declaration = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef))
+    assert description in ast.get_docstring(declaration)
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_typeddict_model_docstring_preserves_triple_quotes(code_model, env, description):
+    model = _triple_quote_model(code_model, "typeddict", description)
+    source = TypesSerializer(code_model, env, models=[model]).serialize()
+    declaration = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef))
+    assert description in ast.get_docstring(declaration)
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_functional_model_docstring_preserves_triple_quotes(code_model, env, description):
+    model = _triple_quote_model(
+        code_model,
+        "typeddict",
+        description,
+        properties=[
+            {
+                "wireName": "class",
+                "clientName": "class_",
+                "optional": False,
+                "type": {"type": "string"},
+            }
+        ],
+    )
+    source = TypesSerializer(code_model, env, models=[model]).serialize()
+    assignment = next(
+        node
+        for node in ast.parse(source).body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Attribute)
+        and node.targets[0].attr == "__doc__"
+    )
+    assert description in ast.literal_eval(assignment.value)
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
