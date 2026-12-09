@@ -55,7 +55,6 @@ namespace Microsoft.TypeSpec.Generator
             CodeWriter writer,
             bool isTypeOnlyPosition,
             bool isAttributeType,
-            bool isStaticReceiver,
             out string shortenedName)
         {
             shortenedName = string.Empty;
@@ -72,34 +71,7 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (CanShortenUnqualified(type, name, currentNamespace, blockedNames, writer, isTypeOnlyPosition, isAttributeType, isStaticReceiver))
-            {
-                shortenedName = name;
-                return true;
-            }
-
-            if (!isAttributeType &&
-                _index.TryGetSingleSegmentPartialQualifier(type.Namespace, currentNamespace, out var lastSegment) &&
-                !IsQualifierShadowed(lastSegment, blockedNames, writer, isTypeOnlyPosition))
-            {
-                shortenedName = $"{lastSegment}.{name}";
-                return true;
-            }
-
-            return false;
-        }
-
-        private bool CanShortenUnqualified(
-            CSharpType type,
-            string name,
-            string currentNamespace,
-            TypeScopeBlockedNames? blockedNames,
-            CodeWriter writer,
-            bool isTypeOnlyPosition,
-            bool isAttributeType,
-            bool isStaticReceiver)
-        {
-            if (_index.HasNamespaceCollisionInScope(name, currentNamespace))
+            if (type.Arguments.Count == 0 && _index.HasNamespaceCollisionInScope(name, currentNamespace))
             {
                 return false;
             }
@@ -142,11 +114,7 @@ namespace Microsoft.TypeSpec.Generator
 
                 if (!isTypeOnlyPosition && blocked.ValueNames.Contains(name))
                 {
-                    if (!isStaticReceiver ||
-                        !blocked.MatchesColorColorProperty(name, CompilationTypeNameIndex.GetFullMetadataName(type)))
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 
@@ -160,29 +128,8 @@ namespace Microsoft.TypeSpec.Generator
                 writer.RecordOptimisticShortenedType(name, type.Arguments.Count, type.Namespace);
             }
 
+            shortenedName = name;
             return true;
-        }
-
-        private static bool IsQualifierShadowed(
-            string qualifier,
-            TypeScopeBlockedNames? blockedNames,
-            CodeWriter writer,
-            bool isTypeOnlyPosition)
-        {
-            if (blockedNames is { } blocked)
-            {
-                if (blocked.TypeNames.Contains(qualifier))
-                {
-                    return true;
-                }
-
-                if (!isTypeOnlyPosition && blocked.ValueNames.Contains(qualifier))
-                {
-                    return true;
-                }
-            }
-
-            return !isTypeOnlyPosition && writer.IsIdentifierInScope(qualifier);
         }
 
         internal bool HasOptimisticConflict(

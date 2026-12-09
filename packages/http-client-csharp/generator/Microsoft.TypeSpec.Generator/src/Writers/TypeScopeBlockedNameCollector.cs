@@ -33,7 +33,7 @@ namespace Microsoft.TypeSpec.Generator
             CollectDeclarationsByDryRun(provider, dryRunDeclarations);
             foreach (var name in dryRunDeclarations)
             {
-                blocked.AddNonColorColorValue(name);
+                blocked.ValueNames.Add(name);
             }
 
             return blocked;
@@ -78,11 +78,11 @@ namespace Microsoft.TypeSpec.Generator
             {
                 foreach (var implemented in provider.Implements)
                 {
-                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames);
+                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames, includePrivateForSelf: false);
                 }
             }
 
-            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
+            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames, includePrivateForSelf: true);
         }
 
         private static void CollectDeclaredMembers(TypeProvider provider, TypeScopeBlockedNames blocked)
@@ -99,7 +99,7 @@ namespace Microsoft.TypeSpec.Generator
 
             if (provider.Fields.Count == 1)
             {
-                blocked.AddNonColorColorValue(StripVerbatimPrefix(provider.Fields[0].Name));
+                AddBlockedName(provider.Fields[0].Name, blocked.ValueNames);
             }
             else if (provider.Fields.Count > 1)
             {
@@ -113,32 +113,20 @@ namespace Microsoft.TypeSpec.Generator
                 }
                 foreach (var name in fieldNames)
                 {
-                    blocked.AddNonColorColorValue(name);
+                    blocked.ValueNames.Add(name);
                 }
             }
 
             foreach (var property in provider.Properties)
             {
-                var propName = StripVerbatimPrefix(property.Name);
-                var propType = property.Type;
-                if (propType.DeclaringType is null &&
-                    !propType.IsArray &&
-                    (!propType.IsValueType || !propType.IsNullable) &&
-                    string.Equals(propType.Name, propName, StringComparison.Ordinal))
-                {
-                    blocked.AddColorColorProperty(propName, CompilationTypeNameIndex.GetFullMetadataName(propType));
-                }
-                else
-                {
-                    blocked.AddNonColorColorValue(propName);
-                }
+                AddBlockedName(property.Name, blocked.ValueNames);
             }
 
             foreach (var ctor in provider.Constructors)
             {
                 foreach (var param in ctor.Signature.Parameters)
                 {
-                    blocked.AddNonColorColorValue(StripVerbatimPrefix(param.Name));
+                    AddBlockedName(param.Name, blocked.ValueNames);
                 }
             }
 
@@ -146,11 +134,11 @@ namespace Microsoft.TypeSpec.Generator
             {
                 if (!method.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Operator))
                 {
-                    blocked.AddNonColorColorValue(StripVerbatimPrefix(method.Signature.Name));
+                    AddBlockedName(method.Signature.Name, blocked.ValueNames);
                 }
                 foreach (var param in method.Signature.Parameters)
                 {
-                    blocked.AddNonColorColorValue(StripVerbatimPrefix(param.Name));
+                    AddBlockedName(param.Name, blocked.ValueNames);
                 }
                 if (method.Signature.GenericArguments is { } genericArgs)
                 {
@@ -248,10 +236,15 @@ namespace Microsoft.TypeSpec.Generator
             CompilationTypeNameIndex index,
             TypeScopeBlockedNames blocked,
             HashSet<TypeProvider> visitedProviders,
-            HashSet<string> visitedMetadataNames)
+            HashSet<string> visitedMetadataNames,
+            bool includePrivateForSelf)
         {
+            var isFirst = true;
             for (var current = type; current is not null; current = current.BaseType)
             {
+                var includePrivate = isFirst && includePrivateForSelf;
+                isFirst = false;
+
                 var metadataName = CompilationTypeNameIndex.GetFullMetadataName(current);
                 if (!visitedMetadataNames.Add(metadataName))
                 {
@@ -263,7 +256,7 @@ namespace Microsoft.TypeSpec.Generator
                     CollectProviderWithHierarchy(generatedProvider, index, blocked, visitedProviders, visitedMetadataNames);
                 }
 
-                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName));
+                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName, includePrivate));
             }
         }
     }

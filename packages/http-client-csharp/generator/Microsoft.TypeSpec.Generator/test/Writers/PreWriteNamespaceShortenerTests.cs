@@ -134,7 +134,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void UsesPartialQualificationWhenNameMatchesNamespaceInEnclosingScope()
+        public void KeepsGlobalWhenNameMatchesNamespaceInEnclosingScope()
         {
             var compilation = CreateCompilation("NamespaceSegmentModels.cs");
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
@@ -145,9 +145,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.Append($"public {new CSharpType("Models", "Outer.Models", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
-            var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("public Models.Models Value;"));
-            Assert.That(output, Does.Not.Contain("public Models Value;"));
+            Assert.That(writer.ToString(false), Does.Contain("global::Outer.Models.Models"));
         }
 
         [Test]
@@ -412,8 +410,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
             var output = writer.ToString(false);
             Assert.That(output, Does.Contain("global::Alpha.UniqueWidget w"));
-            Assert.That(output, Does.Contain("UniqueWidget wElse"));
-            Assert.That(output, Does.Not.Contain("global::Alpha.UniqueWidget wElse"));
+            Assert.That(output, Does.Contain("global::Alpha.UniqueWidget wElse"));
         }
 
         [Test]
@@ -834,108 +831,74 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void UsesSingleSegmentPartialQualificationForShadowedModelFactoryCref()
+        public void ShortensAttributeWhenNonAttributeSameNameClassExists()
         {
-            var compilation = CreateCompilation("NetworkModelsWidget.cs", "NetworkWidgetData.cs");
-            var widgetType = new CSharpType("Widget", "Azure.Network.Models", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var widgetDataType = new CSharpType("WidgetData", "Azure.Network", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var factory = new TestTypeProvider(
-                "NetworkModelFactory",
-                "Azure.Network.Models",
-                methods:
-                [
-                    new MethodProvider(new MethodSignature("Widget", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, widgetType, null, Array.Empty<ParameterProvider>()), MethodBodyStatement.Empty, new TestTypeProvider("NetworkModelFactory", "Azure.Network.Models")),
-                    new MethodProvider(new MethodSignature("WidgetData", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, widgetDataType, null, Array.Empty<ParameterProvider>()), MethodBodyStatement.Empty, new TestTypeProvider("NetworkModelFactory", "Azure.Network.Models")),
-                ]);
+            var compilation = CreateCompilation("JsonConverterAlpha.cs");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [factory]);
             using var writer = new CodeWriter();
-            writer.SetTypeProvider(factory);
-            using (writer.SetNamespace("Azure.Network.Models"))
+            using (writer.SetNamespace("Sample"))
             {
-                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Creates {widgetType:C} and {widgetDataType:C}."]));
-                writer.WriteXmlDocsNoScope(xmlDocs);
+                new AttributeStatement(new CSharpType("JsonConverter", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("[JsonConverter]"));
+            Assert.That(writer.ToString(false), Does.Not.Contain("global::Alpha.JsonConverter"));
+        }
+
+        [Test]
+        public void ShortensGenericTypeEvenWhenNameMatchesNamespaceSegment()
+        {
+            var compilation = CreateCompilation("GenericPageableNs.cs");
+            var pageableOfString = new CSharpType("Pageable", "Azure", false, false, null, [typeof(string)], true, false);
+            var owner = new TestTypeProvider("PageableClient", "Payload.Pageable");
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [owner]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(owner);
+            using (writer.SetNamespace("Payload.Pageable"))
+            {
+                writer.Append($"public {pageableOfString} GetAll();");
             }
 
             var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("<see cref=\"Models.Widget\"/>"));
-            Assert.That(output, Does.Contain("<see cref=\"Network.WidgetData\"/>"));
+            Assert.That(output, Does.Contain("public Pageable<string> GetAll();"));
             Assert.That(output, Does.Not.Contain("global::"));
         }
 
         [Test]
-        public void UsesSingleSegmentPartialQualificationWhenEnclosingNamespaceHasSameNamedType()
+        public void DoesNotBlockTypeNameFromPrivateNestedTypeOnBaseClass()
         {
-            var compilation = CreateCompilation("NetworkStatus.cs", "NetworkModelsStatus.cs");
-            var modelStatus = new CSharpType("Status", "Azure.Network.Models", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("StatusCollection", "Azure.Network");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, modelStatus, "Current", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("StatusCollection", "Azure.Network", properties: [prop]);
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
 
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"var x = new {streamContent}();");
+            }
 
-            Assert.That(output, Does.Contain("public Models.Status Current"));
-            Assert.That(output, Does.Not.Contain("global::Azure.Network.Models.Status"));
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("var x = new StreamContent();"));
+            Assert.That(output, Does.Not.Contain("global::"));
         }
 
         [Test]
-        public void ShortensColorColorStaticReceiverWhenPropertyHasSameType()
+        public void DoesNotBlockTypeNameFromCustomPartialStaticConstructor()
         {
-            var compilation = CreateCompilation("IpAddressAlpha.cs");
-            var ipType = new CSharpType("IPAddress", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("EndpointModel", "Sample");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, ipType, "IPAddress", new AutoPropertyBody(false), owner);
-            var method = new MethodProvider(
-                new MethodSignature("Load", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, ipType, null, Array.Empty<ParameterProvider>()),
-                Return(Static(ipType).Invoke("Parse", Literal("1.2.3.4"))),
-                owner);
-            var provider = new TestTypeProvider("EndpointModel", "Sample", properties: [prop], methods: [method]);
+            var compilation = CreateCompilation("CustomStaticCtorStruct.cs");
+            var sym = compilation.GetTypeByMetadataName("Alpha.Models.RedactionCharacter")!;
+            var customView = new NamedTypeSymbolProvider(sym, compilation);
 
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [customView]);
+            var blocked = PreWriteNamespaceShortener.Current!.CollectBlockedNames(customView);
 
-            Assert.That(output, Does.Contain("return IPAddress.Parse(\"1.2.3.4\");"));
-            Assert.That(output, Does.Not.Contain("global::Alpha.IPAddress"));
-        }
-
-        [Test]
-        public void KeepsGlobalStaticReceiverWhenPropertyHasDifferentType()
-        {
-            var compilation = CreateCompilation("IpAddressAlpha.cs");
-            var ipType = new CSharpType("IPAddress", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("EndpointModel", "Sample");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "IPAddress", new AutoPropertyBody(false), owner);
-            var method = new MethodProvider(
-                new MethodSignature("Load", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, ipType, null, Array.Empty<ParameterProvider>()),
-                Return(Static(ipType).Invoke("Parse", Literal("1.2.3.4"))),
-                owner);
-            var provider = new TestTypeProvider("EndpointModel", "Sample", properties: [prop], methods: [method]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("return global::Alpha.IPAddress.Parse(\"1.2.3.4\");"));
-        }
-
-        [Test]
-        public void KeepsGlobalStaticReceiverWhenNullableValueTypePropertyShadows()
-        {
-            var compilation = CreateCompilation("ETagAlpha.cs");
-            var etagType = new CSharpType("ETag", "Alpha", true, false, null, Array.Empty<CSharpType>(), true, false);
-            var nullableEtag = etagType.WithNullable(true);
-            var owner = new TestTypeProvider("TagModel", "Sample");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, nullableEtag, "ETag", new AutoPropertyBody(false), owner);
-            var method = new MethodProvider(
-                new MethodSignature("GetAll", null, MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, etagType, null, Array.Empty<ParameterProvider>()),
-                Return(Static(etagType).Property("All")),
-                owner);
-            var provider = new TestTypeProvider("TagModel", "Sample", properties: [prop], methods: [method]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("return global::Alpha.ETag.All;"));
+            Assert.That(blocked.ValueNames, Does.Not.Contain("RedactionCharacter"));
+            Assert.That(blocked.ValueNames, Does.Contain("EqualsSign"));
         }
 
         [Test]
