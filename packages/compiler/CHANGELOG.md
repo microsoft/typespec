@@ -5,13 +5,13 @@
 ### Features
 
 - [#12647](https://github.com/microsoft/typespec/pull/12647) Add `DocData.sourceTarget` to report diagnostics at the source of documentation, including inherited documentation. The field is available through `getDocData`, `getReturnsDocData`, and `getErrorsDocData`.
-  
+
   ```ts
   const target = getDocData(program, type)?.sourceTarget ?? type;
   context.reportDiagnostic({ target });
   ```
 - [#12569](https://github.com/microsoft/typespec/pull/12569) Support importing `.mts` decorator modules from TypeSpec source files.
-  
+
   ~~~typespec
   import "./decorators.mts";
   ~~~

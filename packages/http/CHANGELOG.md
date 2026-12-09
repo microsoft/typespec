@@ -6,7 +6,7 @@
 
 - [#10071](https://github.com/microsoft/typespec/pull/10071) Fix route joining to preserve trailing `/` when it would not result in `//`
 - [#12586](https://github.com/microsoft/typespec/pull/12586) Avoid duplicate HTTP diagnostics when resolving file bodies and status codes.
-  
+
   HTTP metadata queries now return these diagnostics instead of reporting them directly. Callers relying on that side effect outside HTTP validation should report the returned diagnostics.
 
 

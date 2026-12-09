@@ -5,17 +5,17 @@
 ### Features
 
 - [#12599](https://github.com/microsoft/typespec/pull/12599) Emit unconstrained union variants as a compact JSON Schema `type` array instead of separate `anyOf` branches, preserving constrained variants and explicit `@oneOf` behavior.
-  
+
   For example, `value: string | null` now emits:
-  
+
   ```json
   { "type": ["string", "null"] }
   ```
 - [#12619](https://github.com/microsoft/typespec/pull/12619) Support a `file-name` template for schema filenames, including `.schema.json` and `.schema.yaml`. Implicit schema ids and references follow the configured filenames.
-  
+
   Directory paths are not allowed in the template; use `emitter-output-dir` to configure the output directory.
   Templates resolving to empty names or directory markers are rejected, and output filename collisions are reported as errors instead of overwriting schemas.
-  
+
   ```yaml
   options:
     "@typespec/json-schema":

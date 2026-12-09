@@ -52,9 +52,9 @@ The JSON Schema emitter combines unconstrained union variants into a `type` arra
 
 TypeSpec source files can now import `.mts` decorator modules directly.
 
-~~~typespec
+```typespec
 import "./decorators.mts";
-~~~
+```
 
 ## Bug fixes
 
@@ -122,9 +122,9 @@ When no explicit discriminator mapping is present, the OpenAPI converter uses st
 
 - Support importing `.mts` decorator modules from TypeSpec source files.
 
-  ~~~typespec
+  ```typespec
   import "./decorators.mts";
-  ~~~
+  ```
 
 #### @typespec/json-schema
 
@@ -185,4 +185,3 @@ When no explicit discriminator mapping is present, the OpenAPI converter uses st
 #### @typespec/http-specs
 
 - Parameterize the version segment in the `versioning/madeOptional` mock API route so `v1` and `v2` client requests both match after literal colon escaping.
-
