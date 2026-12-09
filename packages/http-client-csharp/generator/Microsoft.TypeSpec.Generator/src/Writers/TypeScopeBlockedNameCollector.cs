@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 
@@ -92,17 +93,9 @@ namespace Microsoft.TypeSpec.Generator
                 AddBlockedName(typeArg.Name, blocked);
             }
 
-            if (provider.Fields.Count == 1)
+            if (provider.Fields.Count > 0)
             {
-                AddBlockedName(provider.Fields[0].Name, blocked);
-            }
-            else if (provider.Fields.Count > 1)
-            {
-                using var fieldWriter = new CodeWriter(blocked);
-                foreach (var field in provider.Fields)
-                {
-                    fieldWriter.WriteDeclaration(field.Declaration);
-                }
+                CollectFieldNames(provider, blocked);
             }
 
             foreach (var property in provider.Properties)
@@ -135,18 +128,27 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        private static void CollectFieldNames(TypeProvider provider, HashSet<string> blocked)
+        {
+            using var dryRun = new CodeWriter(blocked);
+            if (provider.DeclaringTypeProvider is not null)
+            {
+                var declaringChain = BuildDeclaringChain(provider);
+                DryRunWithEnclosingScopes(dryRun, declaringChain, declaringChain.Count - 1, provider, fieldsOnly: true);
+            }
+            else
+            {
+                DryRunProviderFields(dryRun, provider);
+            }
+        }
+
         private static void CollectDeclarationsByDryRun(TypeProvider provider, HashSet<string> blocked)
         {
             using var dryRun = new CodeWriter(blocked);
             if (provider.DeclaringTypeProvider is not null)
             {
-                var declaringChain = new List<TypeProvider>();
-                for (var declaring = provider.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
-                {
-                    declaringChain.Add(declaring);
-                }
-
-                DryRunWithEnclosingScopes(dryRun, declaringChain, declaringChain.Count - 1, provider);
+                var declaringChain = BuildDeclaringChain(provider);
+                DryRunWithEnclosingScopes(dryRun, declaringChain, declaringChain.Count - 1, provider, fieldsOnly: false);
             }
             else
             {
@@ -154,15 +156,34 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        private static List<TypeProvider> BuildDeclaringChain(TypeProvider provider)
+        {
+            var declaringChain = new List<TypeProvider>();
+            for (var declaring = provider.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
+            {
+                declaringChain.Add(declaring);
+            }
+
+            return declaringChain;
+        }
+
         private static void DryRunWithEnclosingScopes(
             CodeWriter dryRun,
             List<TypeProvider> declaringChain,
             int index,
-            TypeProvider target)
+            TypeProvider target,
+            bool fieldsOnly)
         {
             if (index < 0)
             {
-                DryRunProviderBody(dryRun, target);
+                if (fieldsOnly)
+                {
+                    DryRunProviderFields(dryRun, target);
+                }
+                else
+                {
+                    DryRunProviderBody(dryRun, target);
+                }
                 return;
             }
 
@@ -173,7 +194,18 @@ namespace Microsoft.TypeSpec.Generator
                     dryRun.WriteField(field);
                 }
 
-                DryRunWithEnclosingScopes(dryRun, declaringChain, index - 1, target);
+                DryRunWithEnclosingScopes(dryRun, declaringChain, index - 1, target, fieldsOnly);
+            }
+        }
+
+        private static void DryRunProviderFields(CodeWriter dryRun, TypeProvider provider)
+        {
+            using (dryRun.Scope())
+            {
+                foreach (var field in provider.Fields)
+                {
+                    dryRun.WriteField(field);
+                }
             }
         }
 
@@ -208,9 +240,19 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        internal static string NormalizeIdentifier(string identifier)
+        {
+            if (identifier.Contains('\\'))
+            {
+                return SyntaxFactory.ParseToken(identifier).ValueText;
+            }
+
+            return identifier.Length > 0 && identifier[0] == '@' ? identifier[1..] : identifier;
+        }
+
         private static void AddBlockedName(string name, HashSet<string> blocked)
         {
-            blocked.Add(name.Length > 0 && name[0] == '@' ? name[1..] : name);
+            blocked.Add(NormalizeIdentifier(name));
         }
 
         private static void CollectTypeHierarchyMembers(
