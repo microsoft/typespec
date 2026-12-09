@@ -42,6 +42,8 @@ pnpm install
 pnpm install-conflict # This will reset the lockfile to the upstream version and run install again making sure the lockfile is not dropping changes from main.
 ```
 
+- `pnpm install` deduplicates `pnpm-lock.yaml` automatically (`autoDedupe` in `pnpm-workspace.yaml`). CI runs `pnpm dedupe --check` and fails if the lockfile still contains duplicates; if that happens, run `pnpm dedupe`.
+
 - Build the dependencies
 
 ```bash
