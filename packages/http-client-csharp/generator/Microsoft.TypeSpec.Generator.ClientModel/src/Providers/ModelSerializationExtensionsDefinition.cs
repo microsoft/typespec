@@ -972,7 +972,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             get
             {
                 var clientPipelineApi = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi;
-                return clientPipelineApi.SupportsModelProxies && clientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions));
+                return clientPipelineApi.ClientOptionsSupportsModelProxies && clientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions));
             }
         }
 

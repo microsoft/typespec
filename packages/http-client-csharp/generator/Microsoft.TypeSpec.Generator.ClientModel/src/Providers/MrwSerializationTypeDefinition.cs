@@ -76,11 +76,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly Lazy<PropertyProvider?> _additionalBinaryDataProperty;
         private readonly PropertyProvider? _jsonPatchProperty;
         private readonly bool _isStruct;
-        private readonly bool _supportsJson;
         private readonly bool _supportsXml;
 
         // Models that support JSON report "J" as their wire format; XML-only models report "X".
-        internal bool SupportsJson => _supportsJson;
+        internal bool SupportsJson { get; }
         private ConstructorProvider? _serializationConstructor;
         // Flag to determine if the model should override the serialization methods
         private bool? _shouldOverrideMethods;
@@ -113,7 +112,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             _inputModel = inputModel;
             _isStruct = _model.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Struct);
             _supportsXml = inputModel.Usage.HasFlag(InputModelTypeUsage.Xml);
-            _supportsJson = inputModel.Usage.HasFlag(InputModelTypeUsage.Json) || !_supportsXml;
+            SupportsJson = inputModel.Usage.HasFlag(InputModelTypeUsage.Json) || !_supportsXml;
             _rawDataField = _model.Fields.FirstOrDefault(f => f.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName);
             _additionalBinaryDataProperty = new(GetAdditionalBinaryDataPropertiesProp);
             _additionalProperties = new(() => [.. _model.Properties.Where(p => p.IsAdditionalProperties)]);
@@ -444,7 +443,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             var methods = new List<MethodProvider>();
 
-            if (_supportsJson || _supportsXml)
+            if (SupportsJson || _supportsXml)
             {
                 // Add PersistableModel serialization methods
                 methods.AddRange(
@@ -456,7 +455,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 if (!_inputModel.IsUnknownDiscriminatorModel)
                 {
-                    bool supportsModelProxies = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.SupportsModelProxies;
+                    bool supportsModelProxies = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies;
 
                     // cast operators
                     if (ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels.Contains(_inputModel))
@@ -468,7 +467,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             methods.Add(BuildToRequestContentWithOptionsMethod());
                         }
                         // Add internal ToBinaryContent helper for format-specific serialization
-                        else if (_supportsJson && _supportsXml)
+                        else if (SupportsJson && _supportsXml)
                         {
                             methods.Add(BuildToBinaryContentMethod());
                         }
@@ -476,10 +475,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                     if (ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels.Contains(_inputModel))
                     {
-                        methods.Add(GetExplicitFromClientResultMethod(_supportsJson, _supportsXml));
+                        methods.Add(GetExplicitFromClientResultMethod(SupportsJson, _supportsXml));
                         if (supportsModelProxies)
                         {
-                            methods.Add(GetFromClientResultWithOptionsMethod(_supportsJson, _supportsXml));
+                            methods.Add(GetFromClientResultWithOptionsMethod(SupportsJson, _supportsXml));
                         }
                     }
                 }
@@ -494,7 +493,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // Add JsonModel serialization methods only if the model supports JSON
-            if (_supportsJson)
+            if (SupportsJson)
             {
                 var jsonModelWriteCoreMethod = BuildJsonModelWriteCoreMethod();
                 methods.Add(BuildJsonModelWriteMethod(jsonModelWriteCoreMethod));
@@ -654,7 +653,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             var interfaces = new List<CSharpType>();
 
-            if (_supportsJson)
+            if (SupportsJson)
             {
                 interfaces.Add(_jsonModelTInterface);
                 var jsonModelObjectInterface = JsonModelObjectInterface;
@@ -1008,7 +1007,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         internal MethodProvider BuildPersistableModelGetFormatFromOptionsMethod()
         {
-            ValueExpression wireFormat = _supportsJson ? SystemSnippet.JsonFormatSerialization : SystemSnippet.XmlFormatSerialization;
+            ValueExpression wireFormat = SupportsJson ? SystemSnippet.JsonFormatSerialization : SystemSnippet.XmlFormatSerialization;
             // string IPersistableModel<T>.GetFormatFromOptions(ModelReaderWriterOptions options)
             return new MethodProvider
             (
@@ -1257,7 +1256,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             var switchCases = new List<SwitchCaseStatement>();
 
-            if (_supportsJson)
+            if (SupportsJson)
             {
                 switchCases.Add(new SwitchCaseStatement(
                     ModelReaderWriterOptionsSnippets.JsonFormat,
@@ -1285,7 +1284,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var typeForDeserialize = _model.IsUnknownDiscriminatorModel ? _model.Type.BaseType! : _model.Type;
             var switchCases = new List<SwitchCaseStatement>();
 
-            if (_supportsJson)
+            if (SupportsJson)
             {
                 switchCases.Add(new SwitchCaseStatement(
                     ModelReaderWriterOptionsSnippets.JsonFormat,
@@ -1948,7 +1947,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                                 new MethodBodyStatement[]
                                 {
                                     DeserializeValue(valueType.ElementType, item, serializationFormat, out ValueExpression deserializedArrayElement),
-                                    new IndexableExpression(arrayVar)[index].Assign(deserializedArrayElement).Terminate(),
+                                    DeclareCollectionItem(valueType.ElementType, deserializedArrayElement, out var arrayElement),
+                                    new IndexableExpression(arrayVar)[index].Assign(arrayElement).Terminate(),
                                 }),
                             index.Increment().Terminate()
                         })
@@ -1965,7 +1965,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                        NullCheckCollectionItemIfRequired(valueType.ElementType, arrayItem, listVariable.Add(Null), new MethodBodyStatement[]
                         {
                             DeserializeValue(valueType.ElementType, arrayItem, serializationFormat, out ValueExpression deserializedListElement),
-                            listVariable.Add(deserializedListElement),
+                            DeclareCollectionItem(valueType.ElementType, deserializedListElement, out var listElement),
+                            listVariable.Add(listElement),
                         })
                     })
                 };
@@ -2045,9 +2046,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var modelType = valueType.WithNullable(false);
+            // Read the element's own bytes: callers such as list and dictionary responses pass the whole payload as data.
             return new TernaryConditionalExpression(
                 options.ShouldReadThroughProxy(modelType),
-                ModelReaderWriterSnippets.Read(modelType, data, options),
+                ModelReaderWriterSnippets.Read(modelType, jsonElement.GetUtf8Bytes(), options),
                 deserialize);
         }
 
@@ -2063,6 +2065,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return serialization is not null;
         }
 
+        /// <summary>
+        /// Declares a proxy-aware read of a collection item as a local, so the statement that adds the item to its
+        /// collection stays readable. Other items are added directly.
+        /// </summary>
+        internal static MethodBodyStatement DeclareCollectionItem(CSharpType itemType, ValueExpression item, out ValueExpression value)
+        {
+            if (item is not TernaryConditionalExpression || !TryGetProxyableModelSerialization(itemType, out _))
+            {
+                value = item;
+                return MethodBodyStatement.Empty;
+            }
+
+            var declaration = Declare(itemType.Name.ToVariableName(), itemType, item, out var variable);
+            value = variable;
+            return declaration;
+        }
+
         private MethodBodyStatement CreateDeserializeDictionaryValueStatement(
             CSharpType dictionaryItemType,
             DictionaryExpression dictionary,
@@ -2071,7 +2090,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             var deserializeValueBlock = new MethodBodyStatement[]
             {
-                DeserializeValue(dictionaryItemType, property.Value(), serializationFormat, out var value),
+                DeserializeValue(dictionaryItemType, property.Value(), serializationFormat, out var deserializedValue),
+                DeclareCollectionItem(dictionaryItemType, deserializedValue, out var value),
                 dictionary.Add(property.Name(), value)
             };
 

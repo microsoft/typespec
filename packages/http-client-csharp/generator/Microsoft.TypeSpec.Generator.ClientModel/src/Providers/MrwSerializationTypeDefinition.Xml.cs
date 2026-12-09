@@ -945,7 +945,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         listExpression.Assign(New.List(elementType)).Terminate(),
                     });
                 }
-                statements.Add(DeserializeXmlValue(childElement, elementType, serializationFormat, out var itemValue));
+                statements.Add(DeserializeXmlValue(childElement, elementType, serializationFormat, out var deserializedItem));
+                statements.Add(DeclareCollectionItem(elementType, deserializedItem, out var itemValue));
                 statements.Add(listExpression.Invoke("Add", itemValue).Terminate());
                 return new MethodBodyStatements([.. statements]);
             }
@@ -969,7 +970,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     .Add(new MethodBodyStatement[]
                     {
                         DeserializeXmlValue(item, elementType, serializationFormat, out var deserializedItem),
-                        listVariable.Add(deserializedItem)
+                        DeclareCollectionItem(elementType, deserializedItem, out var itemValue),
+                        listVariable.Add(itemValue)
                     });
 
                 return new MethodBodyStatements(
@@ -1028,7 +1030,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             return new MethodBodyStatement[]
             {
-                DeserializeXmlValue(element, valueType, serializationFormat, out var value),
+                DeserializeXmlValue(element, valueType, serializationFormat, out var deserializedValue),
+                DeclareCollectionItem(valueType, deserializedValue, out var value),
                 dictionary.Invoke("Add", element.GetLocalName(), value).Terminate()
             };
         }
@@ -1046,7 +1049,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     .Add(new MethodBodyStatement[]
                     {
                         DeserializeXmlValue(item, valueType.ElementType, serializationFormat, out var deserializedItem),
-                        listVariable.Add(deserializedItem)
+                        DeclareCollectionItem(valueType.ElementType, deserializedItem, out var itemValue),
+                        listVariable.Add(itemValue)
                     });
 
                 value = listVariable;

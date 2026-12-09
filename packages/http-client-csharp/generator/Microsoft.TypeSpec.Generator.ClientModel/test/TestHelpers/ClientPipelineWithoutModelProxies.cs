@@ -7,8 +7,8 @@ using Microsoft.TypeSpec.Generator.Expressions;
 namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
 {
     /// <summary>
-    /// A System.ClientModel pipeline whose client options don't carry model proxies, matching pipelines such as
-    /// Azure.Core's that generate the pre-proxy client conversions.
+    /// A System.ClientModel pipeline whose client options don't carry model proxies, so generated clients keep the
+    /// pre-proxy conversions.
     /// </summary>
     internal record ClientPipelineWithoutModelProxies : ClientPipelineProvider
     {
@@ -19,7 +19,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         {
         }
 
-        public override bool SupportsModelProxies => false;
+        public override bool ClientOptionsSupportsModelProxies => false;
 
         public override ClientPipelineApi FromExpression(ValueExpression expression)
             => new ClientPipelineWithoutModelProxies(expression);

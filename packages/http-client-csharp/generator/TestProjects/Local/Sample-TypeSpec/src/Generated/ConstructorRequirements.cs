@@ -17,12 +17,11 @@ namespace SampleTypeSpec
     public partial class ConstructorRequirements
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
 
         /// <summary> Initializes a new instance of ConstructorRequirements for mocking. </summary>
         protected ConstructorRequirements()
         {
-            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of ConstructorRequirements. </summary>

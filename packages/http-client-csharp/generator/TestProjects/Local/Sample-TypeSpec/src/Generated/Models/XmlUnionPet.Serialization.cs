@@ -127,21 +127,19 @@ namespace SampleTypeSpec
         internal static XmlUnionPet FromClientResult(ClientResult result, ModelReaderWriterOptions options)
         {
             PipelineResponse response = result.GetRawResponse();
+            bool isJson = response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase);
 
-            if (response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            if (options.ShouldReadThroughProxy<XmlUnionPet>(SampleTypeSpecContext.Default))
             {
-                if (options.ShouldReadThroughProxy<XmlUnionPet>(SampleTypeSpecContext.Default))
-                {
-                    return ModelReaderWriter.Read<XmlUnionPet>(response.Content, options, SampleTypeSpecContext.Default);
-                }
+                return ModelReaderWriter.Read<XmlUnionPet>(response.Content, isJson ? options : options.ToXmlOptions(), SampleTypeSpecContext.Default);
+            }
+
+            if (isJson)
+            {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
                 return DeserializeXmlUnionPet(document.RootElement, options);
             }
 
-            if (options.ShouldReadThroughProxy<XmlUnionPet>(SampleTypeSpecContext.Default))
-            {
-                return ModelReaderWriter.Read<XmlUnionPet>(response.Content, options.ToXmlOptions(), SampleTypeSpecContext.Default);
-            }
             using Stream stream = response.ContentStream;
             if (stream == null)
             {

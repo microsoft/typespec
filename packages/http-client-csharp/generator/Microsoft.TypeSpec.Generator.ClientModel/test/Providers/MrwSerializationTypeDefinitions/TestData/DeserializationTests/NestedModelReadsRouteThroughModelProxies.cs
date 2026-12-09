@@ -39,7 +39,8 @@ namespace Sample.Models
                     global::System.Collections.Generic.List<global::Sample.Models.NestedModel> array = new global::System.Collections.Generic.List<global::Sample.Models.NestedModel>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        array.Add(options.ShouldReadThroughProxy<global::Sample.Models.NestedModel>(global::Sample.SampleContext.Default) ? global::System.ClientModel.Primitives.ModelReaderWriter.Read<global::Sample.Models.NestedModel>(item.GetUtf8Bytes(), options, global::Sample.SampleContext.Default) : global::Sample.Models.NestedModel.DeserializeNestedModel(item, options));
+                        global::Sample.Models.NestedModel nestedModel = options.ShouldReadThroughProxy<global::Sample.Models.NestedModel>(global::Sample.SampleContext.Default) ? global::System.ClientModel.Primitives.ModelReaderWriter.Read<global::Sample.Models.NestedModel>(item.GetUtf8Bytes(), options, global::Sample.SampleContext.Default) : global::Sample.Models.NestedModel.DeserializeNestedModel(item, options);
+                        array.Add(nestedModel);
                     }
                     nestedList = array;
                     continue;
@@ -53,7 +54,8 @@ namespace Sample.Models
                     global::System.Collections.Generic.Dictionary<string, global::Sample.Models.NestedModel> dictionary = new global::System.Collections.Generic.Dictionary<string, global::Sample.Models.NestedModel>();
                     foreach (var prop0 in prop.Value.EnumerateObject())
                     {
-                        dictionary.Add(prop0.Name, options.ShouldReadThroughProxy<global::Sample.Models.NestedModel>(global::Sample.SampleContext.Default) ? global::System.ClientModel.Primitives.ModelReaderWriter.Read<global::Sample.Models.NestedModel>(prop0.Value.GetUtf8Bytes(), options, global::Sample.SampleContext.Default) : global::Sample.Models.NestedModel.DeserializeNestedModel(prop0.Value, options));
+                        global::Sample.Models.NestedModel nestedModel = options.ShouldReadThroughProxy<global::Sample.Models.NestedModel>(global::Sample.SampleContext.Default) ? global::System.ClientModel.Primitives.ModelReaderWriter.Read<global::Sample.Models.NestedModel>(prop0.Value.GetUtf8Bytes(), options, global::Sample.SampleContext.Default) : global::Sample.Models.NestedModel.DeserializeNestedModel(prop0.Value, options);
+                        dictionary.Add(prop0.Name, nestedModel);
                     }
                     nestedDictionary = dictionary;
                     continue;

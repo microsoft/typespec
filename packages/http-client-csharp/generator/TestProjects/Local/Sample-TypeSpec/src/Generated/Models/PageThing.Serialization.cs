@@ -158,7 +158,8 @@ namespace SampleTypeSpec
                     List<Thing> array = new List<Thing>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        array.Add(options.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<Thing>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : Thing.DeserializeThing(item, options));
+                        Thing thing = options.ShouldReadThroughProxy<Thing>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<Thing>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : Thing.DeserializeThing(item, options);
+                        array.Add(thing);
                     }
                     items = array;
                     continue;

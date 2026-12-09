@@ -185,12 +185,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 typeof(Uri),
                 EndpointFieldName,
                 this);
-            ModelReaderWriterOptionsField = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.SupportsModelProxies
+            // Constructors that create the options from the client options overwrite the shared wire options. The initializer
+            // keeps the field set for constructors that don't, such as the mocking constructor and custom constructors.
+            ModelReaderWriterOptionsField = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies
                 ? new FieldProvider(
                     FieldModifiers.Private | FieldModifiers.ReadOnly,
                     typeof(ModelReaderWriterOptions),
                     ModelReaderWriterOptionsFieldName,
-                    this)
+                    this,
+                    initializationValue: ModelSerializationExtensionsSnippets.Wire)
                 : null;
             PipelineProperty = new(
                 description: $"The HTTP pipeline for sending and receiving REST requests and responses.",
@@ -922,18 +925,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
         }
 
-        // The mocking constructor skips the constructors that build the client's model reader writer options, so clients
-        // created through it, such as test doubles that call the convenience methods, use the shared wire options.
-        private ConstructorProvider BuildMockingConstructor()
-        {
-            var mockingConstructor = ConstructorProviderHelper.BuildMockingConstructor(this);
-            if (ModelReaderWriterOptionsField != null)
-            {
-                mockingConstructor.Update(bodyStatements: ModelReaderWriterOptionsField.Assign(ModelSerializationExtensionsSnippets.Wire).Terminate());
-            }
-            return mockingConstructor;
-        }
-
         protected override PropertyProvider[] BuildProperties()
         {
             return [PipelineProperty];
@@ -941,7 +932,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override ConstructorProvider[] BuildConstructors()
         {
-            var mockingConstructor = BuildMockingConstructor();
+            var mockingConstructor = ConstructorProviderHelper.BuildMockingConstructor(this);
             // handle sub-client constructors
             if (ClientOptionsParameter is null)
             {
@@ -1028,7 +1019,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var settingsConstructors = BuildSettingsConstructors();
 
             return shouldIncludeMockingConstructor
-                ? [BuildMockingConstructor(), .. secondaryConstructors, .. primaryConstructors, .. settingsConstructors]
+                ? [ConstructorProviderHelper.BuildMockingConstructor(this), .. secondaryConstructors, .. primaryConstructors, .. settingsConstructors]
                 : [.. secondaryConstructors, .. primaryConstructors, .. settingsConstructors];
 
             void AppendPublicConstructors(

@@ -45,11 +45,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// they read and write in their operations. Pipelines whose client options don't carry model proxies keep the
         /// default (<c>false</c>), and their clients use the shared wire options.
         /// </summary>
-        public virtual bool SupportsModelProxies => false;
+        public virtual bool ClientOptionsSupportsModelProxies => false;
 
         /// <summary>
         /// Gets the <c>ModelReaderWriterOptions</c> a generated client uses to read and write models in its operations,
-        /// built from its client options. Only called when <see cref="SupportsModelProxies"/> is <c>true</c>.
+        /// built from its client options. Only called when <see cref="ClientOptionsSupportsModelProxies"/> is <c>true</c>.
         /// </summary>
         /// <param name="clientOptions">The client options expression.</param>
         public virtual ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions) => ModelSerializationExtensionsSnippets.Wire;

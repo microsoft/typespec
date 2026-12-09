@@ -11,14 +11,13 @@ namespace Sample
     public partial class ParentClient
     {
         private readonly global::System.Uri _endpoint;
-        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
 #pragma warning disable CUSTOM_CLIENT // This generated code depends on experimental functionality.
         private global::Sample.ChildClient _cachedChildClient;
 #pragma warning restore CUSTOM_CLIENT // This generated code depends on experimental functionality.
 
         protected ParentClient()
         {
-            _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
         }
 
         public ParentClient(global::System.Uri endpoint) : this(endpoint, new global::Sample.SampleClientOptions())

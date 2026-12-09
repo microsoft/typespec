@@ -110,21 +110,19 @@ namespace SampleTypeSpec
         internal static new XmlUnionCat FromClientResult(ClientResult result, ModelReaderWriterOptions options)
         {
             PipelineResponse response = result.GetRawResponse();
+            bool isJson = response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase);
 
-            if (response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            if (options.ShouldReadThroughProxy<XmlUnionCat>(SampleTypeSpecContext.Default))
             {
-                if (options.ShouldReadThroughProxy<XmlUnionCat>(SampleTypeSpecContext.Default))
-                {
-                    return ModelReaderWriter.Read<XmlUnionCat>(response.Content, options, SampleTypeSpecContext.Default);
-                }
+                return ModelReaderWriter.Read<XmlUnionCat>(response.Content, isJson ? options : options.ToXmlOptions(), SampleTypeSpecContext.Default);
+            }
+
+            if (isJson)
+            {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
                 return DeserializeXmlUnionCat(document.RootElement, options);
             }
 
-            if (options.ShouldReadThroughProxy<XmlUnionCat>(SampleTypeSpecContext.Default))
-            {
-                return ModelReaderWriter.Read<XmlUnionCat>(response.Content, options.ToXmlOptions(), SampleTypeSpecContext.Default);
-            }
             using Stream stream = response.ContentStream;
             if (stream == null)
             {

@@ -3,7 +3,6 @@
 
 using System;
 using System.ClientModel.Primitives;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -38,7 +37,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private static MrwSerializationTypeDefinition? GetModelSerialization(CSharpType type)
         {
-            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.SupportsModelProxies
+            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies
                 || !ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(type, out var provider)
                 || provider is not ModelProvider || provider is SystemObjectModelProvider)
             {
@@ -117,24 +116,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             MethodBodyStatement[] body;
             if (supportsJson && supportsXml)
             {
-                var isJson = httpResponse.TryGetHeader(ContentTypeHeader, out var contentType)
-                    .And(contentType!.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase));
+                // bool isJson = response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", ...);
+                var tryGetContentType = httpResponse.TryGetHeader(ContentTypeHeader, out var contentType);
+                var isJson = contentType is null
+                    ? throw new InvalidOperationException($"{nameof(HttpResponseApi.TryGetHeader)} must return the header value.")
+                    : tryGetContentType.And(contentType.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase));
+                var isJsonDeclaration = Declare("isJson", typeof(bool), isJson, out var isJsonVariable);
                 body =
                 [
                     responseDeclaration,
+                    isJsonDeclaration,
                     MethodBodyStatement.EmptyLine,
-                    new IfStatement(isJson) { BuildJsonFromClientResultBody(content, options) },
+                    ReadThroughProxy(content, options, new TernaryConditionalExpression(isJsonVariable, options, options.ToXmlOptions())),
                     MethodBodyStatement.EmptyLine,
-                    .. BuildXmlFromClientResultBody(response, content, options, options.ToXmlOptions())
+                    new IfStatement(isJsonVariable) { BuildJsonFromClientResultBody(content, options) },
+                    MethodBodyStatement.EmptyLine,
+                    .. BuildXmlFromClientResultBody(response, options)
                 ];
             }
             else if (supportsXml)
             {
-                body = [responseDeclaration, .. BuildXmlFromClientResultBody(response, content, options, options)];
+                body = [responseDeclaration, ReadThroughProxy(content, options, options), .. BuildXmlFromClientResultBody(response, options)];
             }
             else
             {
-                body = [responseDeclaration, .. BuildJsonFromClientResultBody(content, options)];
+                body = [responseDeclaration, ReadThroughProxy(content, options, options), .. BuildJsonFromClientResultBody(content, options)];
             }
 
             return new MethodProvider(
@@ -149,7 +155,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 return
                 [
-                    ReadThroughProxy(content, options, options),
                     Declare("data", typeof(BinaryData), content, out var data),
                     UsingDeclare("document", typeof(JsonDocument), data.As<BinaryData>().Parse(ModelSerializationExtensionsSnippets.JsonDocumentOptions), out var dynamicDocument),
                     Return(GetDeserializationMethodInvocationForType(_model, dynamicDocument.As<JsonDocument>().RootElement(), data, options))
@@ -158,20 +163,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             return
             [
-                ReadThroughProxy(content, options, options),
                 UsingDeclare("document", typeof(JsonDocument), content.Parse(ModelSerializationExtensionsSnippets.JsonDocumentOptions), out var document),
                 Return(GetDeserializationMethodInvocationForType(_model, document.As<JsonDocument>().RootElement(), null, options))
             ];
         }
 
-        private MethodBodyStatement[] BuildXmlFromClientResultBody(
-            ClientResponseApi response,
-            ScopedApi<BinaryData> content,
-            ScopedApi<ModelReaderWriterOptions> options,
-            ScopedApi<ModelReaderWriterOptions> readOptions)
+        private MethodBodyStatement[] BuildXmlFromClientResultBody(ClientResponseApi response, ScopedApi<ModelReaderWriterOptions> options)
             =>
             [
-                ReadThroughProxy(content, options, readOptions),
                 UsingDeclare("stream", typeof(Stream), response.Property(nameof(HttpResponseApi.ContentStream)), out var stream),
                 new IfStatement(stream.Equal(Null)) { Return(Default) },
                 MethodBodyStatement.EmptyLine,
@@ -182,25 +181,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private MethodBodyStatement ReadThroughProxy(
             ScopedApi<BinaryData> content,
             ScopedApi<ModelReaderWriterOptions> options,
-            ScopedApi<ModelReaderWriterOptions> readOptions)
+            ValueExpression readOptions)
             => new IfStatement(options.ShouldReadThroughProxy(Type))
             {
                 Return(ModelReaderWriterSnippets.Read(Type, content, readOptions))
             };
 
-        // A derived model's conversion has the same parameters as its base model's, so it must hide it explicitly.
+        // A conversion generated for a base model has the same signature as the derived model's, so the derived model must
+        // declare its conversion with "new"; otherwise the compiler warns that it hides the inherited member (CS0108).
         private bool AnyBaseModelSerialization(Func<MrwSerializationTypeDefinition, bool> predicate)
-        {
-            var visited = new HashSet<ModelProvider>();
-            for (var baseModel = _model.BaseModelProvider; baseModel != null && visited.Add(baseModel); baseModel = baseModel.BaseModelProvider)
-            {
-                if (baseModel.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Any(predicate))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+            => _model.BaseModelProvider != null
+                && EnumerateBaseModelProviders().Any(baseModel => baseModel.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Any(predicate));
     }
 }

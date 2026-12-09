@@ -161,7 +161,8 @@ namespace SampleTypeSpec
                     List<PreviewDetails> array = new List<PreviewDetails>();
                     foreach (var item in prop.Value.EnumerateArray())
                     {
-                        array.Add(options.ShouldReadThroughProxy<PreviewDetails>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<PreviewDetails>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : PreviewDetails.DeserializePreviewDetails(item, options));
+                        PreviewDetails previewDetails = options.ShouldReadThroughProxy<PreviewDetails>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<PreviewDetails>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : PreviewDetails.DeserializePreviewDetails(item, options);
+                        array.Add(previewDetails);
                     }
                     items = array;
                     continue;

@@ -34,7 +34,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var generator = MockHelpers.LoadMockGenerator(
                 inputModels: () => [inputModel],
                 createSerializationsCore: (inputType, typeProvider) =>
-                    inputType is InputModelType modelType ? [new MrwSerializationTypeDefinition(modelType, (typeProvider as ModelProvider)!)] : [],
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : [],
                 clientPipelineApi: clientPipelineApi);
             if (isRootInput)
             {
@@ -1692,17 +1692,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var generator = MockHelpers.LoadMockGenerator(
                 inputModels: () => [baseModel, derivedModel],
                 createSerializationsCore: (inputType, typeProvider) =>
-                    inputType is InputModelType modelType ? [new MrwSerializationTypeDefinition(modelType, (typeProvider as ModelProvider)!)] : []);
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : []);
             generator.Object.TypeFactory.RootInputModels.UnionWith([baseModel, derivedModel]);
             generator.Object.TypeFactory.RootOutputModels.UnionWith([baseModel, derivedModel]);
 
-            var derived = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(derivedModel)!;
-            var conversions = derived.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single().Methods
+            var conversions = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(derivedModel)?.SerializationProviders
+                .OfType<MrwSerializationTypeDefinition>().Single().Methods
                 .Where(m => m.Signature.Name is "ToBinaryContent" or "FromClientResult")
                 .ToArray();
 
-            Assert.AreEqual(2, conversions.Length);
-            Assert.IsTrue(conversions.All(m => m.Signature.Modifiers.HasFlag(MethodSignatureModifiers.New)));
+            Assert.AreEqual(2, conversions?.Length);
+            Assert.IsTrue(conversions?.All(m => m.Signature.Modifiers.HasFlag(MethodSignatureModifiers.New)));
         }
 
         [Test]

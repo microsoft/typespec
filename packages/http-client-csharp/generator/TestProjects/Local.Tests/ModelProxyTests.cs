@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System;
+using System.Buffers;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
@@ -33,7 +34,7 @@ namespace TestProjects.Local.Tests
                 BinaryData.FromString("""{"requiredModel":{"name":"nested"}}"""), options, SampleTypeSpecContext.Default);
 
             Assert.AreEqual(new[] { "proxy:first", "proxy:second" }, page.Items.Select(item => item.Rename));
-            Assert.AreEqual("proxy:nested", roundTrip!.RequiredModel.Rename);
+            Assert.AreEqual("proxy:nested", roundTrip?.RequiredModel.Rename);
             Assert.AreEqual(3, proxy.ReadCount);
         }
 
@@ -49,7 +50,7 @@ namespace TestProjects.Local.Tests
                 BinaryData.FromString("""{"requiredModel":{"name":"nested"}}"""), options, SampleTypeSpecContext.Default);
             var written = ModelReaderWriter.Write(new PageThing([CreateThing("item")]), options, SampleTypeSpecContext.Default);
 
-            Assert.AreEqual("json:nested", roundTrip!.RequiredModel.Rename);
+            Assert.AreEqual("json:nested", roundTrip?.RequiredModel.Rename);
             using var document = JsonDocument.Parse(written);
             Assert.AreEqual("item", document.RootElement.GetProperty("items")[0].GetProperty("json").GetString());
         }
@@ -78,9 +79,9 @@ namespace TestProjects.Local.Tests
                 CreateOptions(proxy),
                 SampleTypeSpecContext.Default);
 
-            Assert.AreEqual("proxy:single", model!.Foo.Bar);
-            Assert.AreEqual("proxy:item", model.ListFoo.Single().Bar);
-            Assert.AreEqual("proxy:value", model.DictionaryFoo["key"].Bar);
+            Assert.AreEqual("proxy:single", model?.Foo.Bar);
+            Assert.AreEqual("proxy:item", model?.ListFoo.Single().Bar);
+            Assert.AreEqual("proxy:value", model?.DictionaryFoo["key"].Bar);
             Assert.AreEqual(3, proxy.ReadCount);
         }
 
@@ -143,9 +144,9 @@ namespace TestProjects.Local.Tests
                 options,
                 SampleTypeSpecContext.Default);
 
-            Assert.AreEqual("proxy:nested", model!.NestedModel.Value);
-            Assert.AreEqual(7, model.NestedModel.NestedId);
-            Assert.AreEqual("proxy:first", model.Items.Single().ItemName);
+            Assert.AreEqual("proxy:nested", model?.NestedModel.Value);
+            Assert.AreEqual(7, model?.NestedModel.NestedId);
+            Assert.AreEqual("proxy:first", model?.Items.Single().ItemName);
             Assert.AreEqual(1, nestedProxy.ReadCount);
             Assert.AreEqual(1, itemProxy.ReadCount);
         }
@@ -199,6 +200,22 @@ namespace TestProjects.Local.Tests
             var items = CreateClient(handler, proxy).GetWithNextLink().ToArray();
 
             Assert.AreEqual(new[] { "proxy:first", "proxy:second" }, items.Select(item => item.Rename));
+            Assert.AreEqual(2, handler.RequestBodies.Count);
+        }
+
+        // A proxy registered for a public page model also drives paging. The service here returns the next link under
+        // another name and the proxy maps it, so reading the next link without the proxy would stop after the first page.
+        [Test]
+        public void PageModelProxyDrivesNextLink()
+        {
+            var proxy = new ThingPageProxy();
+            var handler = new StubHandler(
+                ("""{"things":[{"name":"first"}],"nextPage":"https://example.com/link/public?page=2"}""", "application/json"),
+                ("""{"things":[{"name":"second"}]}""", "application/json"));
+
+            var items = CreateClient(handler, proxy).GetWithPublicPageModel().ToArray();
+
+            Assert.AreEqual(new[] { "first", "second" }, items.Select(item => item.Rename));
             Assert.AreEqual(2, handler.RequestBodies.Count);
         }
 
@@ -286,9 +303,9 @@ namespace TestProjects.Local.Tests
             CreateClient(handler, proxy).UpdateXmlAdvancedModel(body);
 
             var request = XElement.Parse(handler.RequestBodies.Single());
-            Assert.AreEqual("proxied:nested", request.Element("nestedModel")!.Element("value")!.Value);
-            Assert.AreEqual("7", request.Element("nestedModel")!.Attribute("nestedId")!.Value);
-            Assert.AreEqual("proxied:another", request.Element(XName.Get("anotherModel", "http://www.contoso.com/anothermodel.dtd"))!.Element("value")!.Value);
+            Assert.AreEqual("proxied:nested", request.Element("nestedModel")?.Element("value")?.Value);
+            Assert.AreEqual("7", request.Element("nestedModel")?.Attribute("nestedId")?.Value);
+            Assert.AreEqual("proxied:another", request.Element(XName.Get("anotherModel", "http://www.contoso.com/anothermodel.dtd"))?.Element("value")?.Value);
             Assert.AreEqual(2, proxy.WriteCount);
         }
 
@@ -425,7 +442,7 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual("X", xmlOptions.Format);
             Assert.AreSame(xmlOptions, options.ToXmlOptions());
             Assert.AreSame(xmlOptions, xmlOptions.ToXmlOptions());
-            Assert.AreEqual("proxy:response", tree!.Id);
+            Assert.AreEqual("proxy:response", tree?.Id);
             Assert.AreEqual("X", proxy.LastReadFormat);
         }
 
@@ -474,6 +491,75 @@ namespace TestProjects.Local.Tests
             StringAssert.Contains("""{"proxied":"item"}""", body);
             StringAssert.Contains("""{"proxied":"value"}""", body);
             Assert.AreEqual(2, proxy.WriteCount);
+        }
+
+        // JSON Lines request bodies write each item with the client's options, so the client's proxies apply to every line.
+        [Test]
+        public async Task ClientJsonLinesRequestBodiesUseClientOptionsProxies()
+        {
+            var proxy = new StreamingItemProxy();
+            var handler = new StubHandler(HttpStatusCode.NoContent);
+
+            await CreateClient(handler, proxy).SendJsonLinesAsync(ToAsyncEnumerable(new StreamingItem("first"), new StreamingItem("second")));
+
+            var proxied = handler.RequestBodies.Single().Split('\n').Select(line =>
+            {
+                using var document = JsonDocument.Parse(line);
+                return document.RootElement.GetProperty("proxied").GetString();
+            });
+            Assert.AreEqual(new[] { "first", "second" }, proxied);
+            Assert.AreEqual(2, proxy.WriteCount);
+        }
+
+        // Streamed JSON Lines responses read each item with the client's options.
+        [Test]
+        public async Task ClientJsonLinesResponsesUseClientOptionsProxies()
+        {
+            var proxy = new StreamingItemProxy();
+            var handler = new StubHandler(("{\"message\":\"first\"}\n{\"message\":\"second\"}", "application/jsonl"));
+
+            await using var result = await CreateClient(handler, proxy).ReceiveJsonLinesAsync();
+            var messages = new List<string>();
+            await foreach (var item in result)
+            {
+                messages.Add(item.Message);
+            }
+
+            Assert.AreEqual(new[] { "proxy:first", "proxy:second" }, messages);
+            Assert.AreEqual(2, proxy.ReadCount);
+        }
+
+        // Async operations and async paging read with the client's options too.
+        [Test]
+        public async Task ClientAsyncOperationsUseClientOptionsProxies()
+        {
+            var proxy = new ThingProxy();
+            var handler = new StubHandler(
+                ("""{"name":"hi"}""", "application/json"),
+                ("""{"things":[{"name":"first"}],"next":"https://example.com/link?page=2"}""", "application/json"),
+                ("""{"things":[{"name":"second"}]}""", "application/json"));
+            var client = CreateClient(handler, proxy);
+
+            var result = await client.SayHiAsync("head", "query");
+            var items = new List<Thing>();
+            await foreach (var item in client.GetWithNextLinkAsync())
+            {
+                items.Add(item);
+            }
+
+            Assert.AreEqual("proxy:hi", result.Value.Rename);
+            Assert.AreEqual(new[] { "proxy:first", "proxy:second" }, items.Select(item => item.Rename));
+        }
+
+        // Creating a client freezes its options, so its proxies can't change afterward; the sub-clients it caches with
+        // its options always see the same proxies.
+        [Test]
+        public void ProxiesCannotBeAddedAfterClientConstruction()
+        {
+            var options = new SampleTypeSpecClientOptions();
+            _ = new SampleTypeSpecClient(new Uri("https://example.com"), new ApiKeyCredential("key"), options);
+
+            Assert.Throws<InvalidOperationException>(() => options.AddProxy(new ThingProxy()));
         }
 
         private static ModelReaderWriterOptions CreateOptions<T>(PersistableModelProxy<T> proxy)
@@ -533,10 +619,63 @@ namespace TestProjects.Local.Tests
 
         // PageThing is internal, so it is not buildable through the generated context; read it through its own interface.
         private static PageThing ReadPage(string json, ModelReaderWriterOptions options)
-            => ((IPersistableModel<PageThing>)new PageThing([])).Create(BinaryData.FromString(json), options)!;
+            => ((IPersistableModel<PageThing>)new PageThing([])).Create(BinaryData.FromString(json), options)
+                ?? throw new InvalidOperationException("The payload doesn't contain a page.");
+
+        // Reads the model a proxy transforms; the payloads in these tests always contain one.
+        private static T ReadModel<T>(BinaryData data, ModelReaderWriterOptions options) where T : class
+            => ModelReaderWriter.Read<T>(data, options, SampleTypeSpecContext.Default) ?? throw new InvalidOperationException($"The payload doesn't contain a {typeof(T).Name}.");
+
+        // The model a proxy is writing; ProxiedModel is only null outside a proxy call.
+        private static T GetProxiedModel<T>(ModelReaderWriterOptions options)
+            => options.ProxiedModel is T model ? model : throw new InvalidOperationException($"The proxy isn't writing a {typeof(T).Name}.");
 
         private static Thing CreateThing(string name)
             => new(name, BinaryData.FromString("\"union\""), "nullable", null, "description", [1], "docs");
+
+        private static async IAsyncEnumerable<T> ToAsyncEnumerable<T>(params T[] items)
+        {
+            foreach (var item in items)
+            {
+                await Task.Yield();
+                yield return item;
+            }
+        }
+
+        private sealed class StreamingItemProxy : TestProxy<StreamingItem>
+        {
+            protected override StreamingItem Transform(StreamingItem model)
+            {
+                model.Message = $"proxy:{model.Message}";
+                return model;
+            }
+
+            protected override string? Describe(StreamingItem model) => model.Message;
+        }
+
+        // Maps the service's "nextPage" property to the page model's next link, as a library adapting another service's
+        // page shape would.
+        private sealed class ThingPageProxy : PersistableModelProxy<ThingPage>
+        {
+            public override ThingPage Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                var buffer = new ArrayBufferWriter<byte>();
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    writer.WriteStartObject();
+                    foreach (var property in document.RootElement.EnumerateObject())
+                    {
+                        writer.WritePropertyName(property.NameEquals("nextPage") ? "next" : property.Name);
+                        property.Value.WriteTo(writer);
+                    }
+                    writer.WriteEndObject();
+                }
+                return ReadModel<ThingPage>(new BinaryData(buffer.WrittenMemory), ModelReaderWriterOptions.Json);
+            }
+
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw new NotSupportedException();
+        }
 
         private sealed class ThingProxy : TestProxy<Thing>
         {
@@ -559,7 +698,7 @@ namespace TestProjects.Local.Tests
             public override Thing Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
             {
                 using var document = JsonDocument.ParseValue(ref reader);
-                var thing = ModelReaderWriter.Read<Thing>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!;
+                var thing = ReadModel<Thing>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json);
                 thing.Rename = $"json:{thing.Rename}";
                 return thing;
             }
@@ -567,7 +706,7 @@ namespace TestProjects.Local.Tests
             public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
             {
                 writer.WriteStartObject();
-                writer.WriteString("json", ((Thing)options.ProxiedModel!).Rename);
+                writer.WriteString("json", GetProxiedModel<Thing>(options).Rename);
                 writer.WriteEndObject();
             }
         }
@@ -615,13 +754,13 @@ namespace TestProjects.Local.Tests
             public override T Create(BinaryData data, ModelReaderWriterOptions options)
             {
                 ReadCount++;
-                return Transform(ModelReaderWriter.Read<T>(data, ModelReaderWriterOptions.Xml, SampleTypeSpecContext.Default)!);
+                return Transform(ReadModel<T>(data, ModelReaderWriterOptions.Xml));
             }
 
             public override BinaryData Write(ModelReaderWriterOptions options)
             {
                 WriteCount++;
-                return BinaryData.FromString(DescribeXml((T)options.ProxiedModel!));
+                return BinaryData.FromString(DescribeXml(GetProxiedModel<T>(options)));
             }
 
             public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
@@ -652,7 +791,7 @@ namespace TestProjects.Local.Tests
                 }
                 ReadCount++;
                 LastReadFormat = "X";
-                return Transform(ModelReaderWriter.Read<Tree>(data, ModelReaderWriterOptions.Xml, SampleTypeSpecContext.Default)!);
+                return Transform(ReadModel<Tree>(data, ModelReaderWriterOptions.Xml));
             }
 
             public override Tree Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
@@ -660,7 +799,7 @@ namespace TestProjects.Local.Tests
                 ReadCount++;
                 LastReadFormat = "J";
                 using var document = JsonDocument.ParseValue(ref reader);
-                return Transform(ModelReaderWriter.Read<Tree>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!);
+                return Transform(ReadModel<Tree>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json));
             }
 
             public override BinaryData Write(ModelReaderWriterOptions options)
@@ -671,7 +810,7 @@ namespace TestProjects.Local.Tests
                 }
                 WriteCount++;
                 LastWriteFormat = "X";
-                var tree = (Tree)options.ProxiedModel!;
+                var tree = GetProxiedModel<Tree>(options);
                 return BinaryData.FromString($"<Tree><species>tree</species><id>proxied:{tree.Id}</id><height>{tree.Height}</height><age>{tree.Age}</age></Tree>");
             }
 
@@ -679,7 +818,7 @@ namespace TestProjects.Local.Tests
             {
                 WriteCount++;
                 LastWriteFormat = "J";
-                var tree = (Tree)options.ProxiedModel!;
+                var tree = GetProxiedModel<Tree>(options);
                 writer.WriteStartObject();
                 writer.WriteString("species", "tree");
                 writer.WriteString("id", $"proxied:{tree.Id}");
@@ -766,14 +905,14 @@ namespace TestProjects.Local.Tests
             public override T Create(BinaryData data, ModelReaderWriterOptions options)
             {
                 ReadCount++;
-                return Transform(ModelReaderWriter.Read<T>(data, ModelReaderWriterOptions.Json, SampleTypeSpecContext.Default)!);
+                return Transform(ReadModel<T>(data, ModelReaderWriterOptions.Json));
             }
 
             public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
             {
                 WriteCount++;
                 writer.WriteStartObject();
-                writer.WriteString("proxied", Describe((T)options.ProxiedModel!));
+                writer.WriteString("proxied", Describe(GetProxiedModel<T>(options)));
                 writer.WriteEndObject();
             }
 

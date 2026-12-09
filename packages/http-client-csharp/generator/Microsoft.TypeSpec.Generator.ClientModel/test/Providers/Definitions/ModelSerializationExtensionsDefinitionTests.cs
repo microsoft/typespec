@@ -833,8 +833,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
 
             var clientXmlOptions = definition.Fields.SingleOrDefault(f => f.Name == "ClientXmlOptions");
             Assert.IsNotNull(clientXmlOptions);
-            Assert.IsTrue(clientXmlOptions!.Type.Equals(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)));
-            Assert.AreEqual(FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly, clientXmlOptions.Modifiers);
+            Assert.IsTrue(clientXmlOptions?.Type.Equals(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)));
+            Assert.AreEqual(FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly, clientXmlOptions?.Modifiers);
         }
 
         // Without ToWireOptions nothing creates XML copies of client options, so ToXmlOptions returns the shared XML options.
@@ -870,12 +870,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             MockHelpers.LoadMockGenerator();
 
             var definition = new ModelSerializationExtensionsDefinition();
-            var method = definition.Methods
-                .Where(m => m.Signature.Name == "WriteObjectValue" && m.Signature.GenericArguments?.Count > 0)
-                .SingleOrDefault();
-            Assert.IsNotNull(method);
+            Assert.IsTrue(definition.Methods.Any(m => m.Signature.Name == "WriteObjectValue" && m.Signature.GenericArguments?.Count > 0));
 
-            var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == method!.Signature.Name));
+            var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "WriteObjectValue"));
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }

@@ -174,9 +174,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 InputFactory.Property("name", InputPrimitiveType.String)
             ]);
 
-            var mrwProvider = new ModelProvider(inputModel).SerializationProviders.FirstOrDefault();
-            Assert.IsNotNull(mrwProvider);
-            var writer = new TypeProviderWriter(mrwProvider!);
+            var mrwProvider = new ModelProvider(inputModel).SerializationProviders.First();
+            var writer = new TypeProviderWriter(mrwProvider);
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
@@ -195,12 +194,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 properties: [InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true)],
                 discriminatedModels: new Dictionary<string, InputModelType>() { { "cat", catModel } });
 
-            var serialization = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(petModel)!.SerializationProviders.FirstOrDefault();
-            Assert.IsNotNull(serialization);
-            var deserializeMethod = serialization!.Methods.FirstOrDefault(m => m.Signature.Name == "DeserializePet");
+            var serialization = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(petModel)?.SerializationProviders.FirstOrDefault();
+            var deserializeMethod = serialization?.Methods.FirstOrDefault(m => m.Signature.Name == "DeserializePet");
             Assert.IsNotNull(deserializeMethod);
 
-            var methodBody = deserializeMethod!.BodyStatements!.ToDisplayString();
+            var methodBody = deserializeMethod?.BodyStatements?.ToDisplayString();
             Assert.That(methodBody, Does.Contain("global::Sample.Models.Cat.DeserializeCat(element, options)"));
             Assert.That(methodBody, Does.Not.Contain("ShouldReadThroughProxy"));
             Assert.That(methodBody, Does.Not.Contain("ModelReaderWriter.Read"));

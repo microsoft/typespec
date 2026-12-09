@@ -22,7 +22,7 @@ namespace SampleTypeSpec
     public partial class SampleTypeSpecClient
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         private const string AuthorizationHeader = "my-api-key";
         /// <summary> The OAuth2 flows supported by the service. </summary>
         private static readonly Dictionary<string, object>[] _flows = new Dictionary<string, object>[] 
@@ -48,7 +48,6 @@ namespace SampleTypeSpec
         /// <summary> Initializes a new instance of SampleTypeSpecClient for mocking. </summary>
         protected SampleTypeSpecClient()
         {
-            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of SampleTypeSpecClient. </summary>
@@ -1613,6 +1612,54 @@ namespace SampleTypeSpec
         }
 
         /// <summary>
+        /// [Protocol Method] List things with nextlink using a public page model
+        /// <list type="bullet">
+        /// <item>
+        /// <description> This <see href="https://aka.ms/azsdk/net/protocol-methods">protocol method</see> allows explicit creation of the request and processing of the response for advanced scenarios. </description>
+        /// </item>
+        /// </list>
+        /// </summary>
+        /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+        /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
+        /// <returns> The response returned from the service. </returns>
+        public virtual CollectionResult GetWithPublicPageModel(RequestOptions options)
+        {
+            return new GetWithPublicPageModelCollectionResult(this, _modelReaderWriterOptions, options);
+        }
+
+        /// <summary>
+        /// [Protocol Method] List things with nextlink using a public page model
+        /// <list type="bullet">
+        /// <item>
+        /// <description> This <see href="https://aka.ms/azsdk/net/protocol-methods">protocol method</see> allows explicit creation of the request and processing of the response for advanced scenarios. </description>
+        /// </item>
+        /// </list>
+        /// </summary>
+        /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+        /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
+        /// <returns> The response returned from the service. </returns>
+        public virtual AsyncCollectionResult GetWithPublicPageModelAsync(RequestOptions options)
+        {
+            return new GetWithPublicPageModelAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+        }
+
+        /// <summary> List things with nextlink using a public page model. </summary>
+        /// <param name="cancellationToken"> The cancellation token that can be used to cancel the operation. </param>
+        /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
+        public virtual CollectionResult<Thing> GetWithPublicPageModel(CancellationToken cancellationToken = default)
+        {
+            return new GetWithPublicPageModelCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+        }
+
+        /// <summary> List things with nextlink using a public page model. </summary>
+        /// <param name="cancellationToken"> The cancellation token that can be used to cancel the operation. </param>
+        /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
+        public virtual AsyncCollectionResult<Thing> GetWithPublicPageModelAsync(CancellationToken cancellationToken = default)
+        {
+            return new GetWithPublicPageModelAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+        }
+
+        /// <summary>
         /// [Protocol Method] An operation with embedded parameters within the body
         /// <list type="bullet">
         /// <item>
@@ -2017,7 +2064,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(stream, nameof(stream));
 
-            using BinaryContent content = new JsonLinesBinaryContent<StreamingItem>(stream);
+            using BinaryContent content = new JsonLinesBinaryContent<StreamingItem>(stream, _modelReaderWriterOptions);
             return await SendJsonLinesAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 

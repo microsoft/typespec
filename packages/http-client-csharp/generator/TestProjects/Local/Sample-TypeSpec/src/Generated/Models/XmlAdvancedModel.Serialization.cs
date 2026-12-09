@@ -524,7 +524,8 @@ namespace SampleTypeSpec
                 }
                 if (localName == "unwrappedItems")
                 {
-                    unwrappedItems.Add(options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(child.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(child, options));
+                    XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(child.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(child, options);
+                    unwrappedItems.Add(xmlItem);
                     continue;
                 }
                 if (localName == "wrappedColors")
@@ -542,7 +543,8 @@ namespace SampleTypeSpec
                     List<XmlItem> array = new List<XmlItem>();
                     foreach (var e in child.Elements("Item"))
                     {
-                        array.Add(options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(e.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(e, options));
+                        XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(e.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(e, options);
+                        array.Add(xmlItem);
                     }
                     items = array;
                     continue;
@@ -637,14 +639,16 @@ namespace SampleTypeSpec
                     List<XmlModelWithNamespace> array = new List<XmlModelWithNamespace>();
                     foreach (var e in child.Elements(modelsWithNamespacesNs + "XmlModelWithNamespace"))
                     {
-                        array.Add(options.ShouldReadThroughProxy<XmlModelWithNamespace>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlModelWithNamespace>(e.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlModelWithNamespace.DeserializeXmlModelWithNamespace(e, options));
+                        XmlModelWithNamespace xmlModelWithNamespace = options.ShouldReadThroughProxy<XmlModelWithNamespace>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlModelWithNamespace>(e.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlModelWithNamespace.DeserializeXmlModelWithNamespace(e, options);
+                        array.Add(xmlModelWithNamespace);
                     }
                     modelsWithNamespaces = array;
                     continue;
                 }
                 if (localName == "unwrappedModelsWithNamespaces")
                 {
-                    unwrappedModelsWithNamespaces.Add(options.ShouldReadThroughProxy<XmlModelWithNamespace>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlModelWithNamespace>(child.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlModelWithNamespace.DeserializeXmlModelWithNamespace(child, options));
+                    XmlModelWithNamespace xmlModelWithNamespace = options.ShouldReadThroughProxy<XmlModelWithNamespace>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlModelWithNamespace>(child.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlModelWithNamespace.DeserializeXmlModelWithNamespace(child, options);
+                    unwrappedModelsWithNamespaces.Add(xmlModelWithNamespace);
                     continue;
                 }
                 if (localName == "listOfListFoo")
@@ -655,7 +659,8 @@ namespace SampleTypeSpec
                         List<XmlItem> list = new List<XmlItem>();
                         foreach (var item in e.Elements())
                         {
-                            list.Add(options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options));
+                            XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options);
+                            list.Add(xmlItem);
                         }
                         array.Add(list);
                     }
@@ -667,7 +672,8 @@ namespace SampleTypeSpec
                     Dictionary<string, XmlItem> dictionary = new Dictionary<string, XmlItem>();
                     foreach (var e in child.Elements())
                     {
-                        dictionary.Add(e.Name.LocalName, options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(e.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(e, options));
+                        XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(e.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(e, options);
+                        dictionary.Add(e.Name.LocalName, xmlItem);
                     }
                     dictionaryFoo = dictionary;
                     continue;
@@ -680,7 +686,8 @@ namespace SampleTypeSpec
                         Dictionary<string, XmlItem> dict = new Dictionary<string, XmlItem>();
                         foreach (var item in e.Elements())
                         {
-                            dict.Add(item.Name.LocalName, options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options));
+                            XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options);
+                            dict.Add(item.Name.LocalName, xmlItem);
                         }
                         dictionary.Add(e.Name.LocalName, dict);
                     }
@@ -695,7 +702,8 @@ namespace SampleTypeSpec
                         List<XmlItem> list = new List<XmlItem>();
                         foreach (var item in e.Elements())
                         {
-                            list.Add(options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options));
+                            XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options);
+                            list.Add(xmlItem);
                         }
                         dictionary.Add(e.Name.LocalName, list);
                     }
@@ -710,7 +718,8 @@ namespace SampleTypeSpec
                         Dictionary<string, XmlItem> dict = new Dictionary<string, XmlItem>();
                         foreach (var item in e.Elements())
                         {
-                            dict.Add(item.Name.LocalName, options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options));
+                            XmlItem xmlItem = options.ShouldReadThroughProxy<XmlItem>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<XmlItem>(item.GetUtf8Bytes(), options, SampleTypeSpecContext.Default) : XmlItem.DeserializeXmlItem(item, options);
+                            dict.Add(item.Name.LocalName, xmlItem);
                         }
                         array.Add(dict);
                     }

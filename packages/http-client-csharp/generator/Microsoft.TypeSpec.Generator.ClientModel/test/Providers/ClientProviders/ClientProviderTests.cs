@@ -1139,23 +1139,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.IsNotNull(mockingConstructor);
         }
 
-        // The mocking constructor skips the constructors that build the client's options, so it assigns the shared wire
-        // options itself instead of the field having an initializer that the other constructors overwrite.
+        // The field defaults to the shared wire options, so constructors that don't create the options from the client
+        // options, such as the mocking constructor and custom constructors, still read and write models.
         [Test]
-        public void MockingConstructorAssignsWireOptions()
+        public void ModelReaderWriterOptionsFieldDefaultsToWireOptions()
         {
             var clientProvider = new ClientProvider(InputFactory.Client(TestClientName));
 
+            Assert.AreEqual(
+                "global::Sample.ModelSerializationExtensions.WireOptions",
+                clientProvider.ModelReaderWriterOptionsField?.InitializationValue?.ToDisplayString());
             var mockingConstructor = clientProvider.Constructors.Single(
                 c => c.Signature.Modifiers == MethodSignatureModifiers.Protected && c.Signature.Parameters.Count == 0);
-            Assert.AreEqual(
-                "_modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;\n",
-                mockingConstructor.BodyStatements!.ToDisplayString());
-            Assert.IsNull(clientProvider.ModelReaderWriterOptionsField!.InitializationValue);
+            StringAssert.DoesNotContain("_modelReaderWriterOptions", mockingConstructor.BodyStatements?.ToDisplayString());
         }
 
-        // Pipelines whose client options don't carry model proxies, such as Azure.Core's, keep the cast operators and the
-        // shared wire options.
+        // Pipelines whose client options don't carry model proxies keep the cast operators and the shared wire options.
         [Test]
         public void ClientWithoutModelProxiesKeepsCastConversions()
         {

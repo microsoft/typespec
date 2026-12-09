@@ -393,8 +393,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 method.Signature.Parameters.All(parameter => parameter.Name != "content"));
             Assert.IsTrue(convenienceMethod.Signature.Parameters[0].Type.IsIAsyncEnumerableOfT);
             StringAssert.Contains(
-                "using global::System.ClientModel.BinaryContent content = new global::Sample.JsonLinesBinaryContent<global::Sample.Models.Info>(stream);",
-                convenienceMethod.BodyStatements!.ToDisplayString());
+                "using global::System.ClientModel.BinaryContent content = new global::Sample.JsonLinesBinaryContent<global::Sample.Models.Info>(stream, _modelReaderWriterOptions);",
+                convenienceMethod.BodyStatements?.ToDisplayString());
             StringAssert.Contains(
                 "return await this.SendAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);",
                 convenienceMethod.BodyStatements!.ToDisplayString());
@@ -799,8 +799,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 method.Signature.Name == "SendAsync" &&
                 method.Signature.Parameters.All(parameter => parameter.Name != "content"));
             StringAssert.Contains(
-                "(stream == null) ? null : new global::Sample.JsonLinesBinaryContent<string>(stream)",
-                convenienceMethod.BodyStatements!.ToDisplayString());
+                "(stream == null) ? null : new global::Sample.JsonLinesBinaryContent<string>(stream, _modelReaderWriterOptions)",
+                convenienceMethod.BodyStatements?.ToDisplayString());
         }
 
         // Validate that the default method collection consists of the expected method kind(s)
@@ -4709,15 +4709,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 
             MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [model]);
 
-            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
-            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client);
 
             var convenienceMethod = methodCollection.FirstOrDefault(m =>
                 m.Signature.Parameters.All(p => p.Name != "options") &&
                 m.Signature.Name == "UpdateModel");
 
             Assert.IsNotNull(convenienceMethod);
-            var methodBody = convenienceMethod!.BodyStatements!.ToDisplayString();
+            var methodBody = convenienceMethod?.BodyStatements?.ToDisplayString();
             var parameters = $"{format.ToString().Replace(", ", ",")},{contentType.Substring("application/".Length)}";
             Assert.AreEqual(Helpers.GetExpectedFromFile(parameters), methodBody);
         }
@@ -4748,11 +4749,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
             MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [item]);
 
-            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
-            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client!).Single(m =>
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client).Single(m =>
                 m.Signature.Parameters.All(p => p.Name != "options") && m.Signature.Name == "Upload");
 
-            Assert.AreEqual(Helpers.GetExpectedFromFile(bodyKind), convenienceMethod.BodyStatements!.ToDisplayString());
+            Assert.AreEqual(Helpers.GetExpectedFromFile(bodyKind), convenienceMethod.BodyStatements?.ToDisplayString());
+        }
+
+        // List and dictionary responses read each model item through the client's proxies from the item's own bytes,
+        // not from the whole response.
+        [TestCase("List")]
+        [TestCase("Dictionary")]
+        public void ConvenienceMethod_ModelProxies_ReadCollectionResponseItems(string responseKind)
+        {
+            var item = InputFactory.Model("Item", usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+            InputType responseType = responseKind == "List" ? InputFactory.Array(item) : InputFactory.Dictionary(item);
+            var operation = InputFactory.Operation(
+                "GetItems",
+                responses: [InputFactory.OperationResponse([200], responseType)]);
+            var serviceMethod = InputFactory.BasicServiceMethod("GetItems", operation);
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [item]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client).Single(m =>
+                m.Signature.Parameters.All(p => p.Name != "options") && m.Signature.Name == "GetItems");
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(responseKind), convenienceMethod.BodyStatements?.ToDisplayString());
         }
 
         [Test]

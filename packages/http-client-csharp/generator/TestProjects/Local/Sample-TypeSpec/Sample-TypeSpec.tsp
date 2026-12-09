@@ -856,6 +856,21 @@ model Page<T> {
 @list
 op ListWithPaging(): Page<Thing>;
 
+@doc("A page of things whose model is public, so model proxies registered for it apply to paging.")
+@access(Access.public)
+model ThingPage {
+  @pageItems
+  things: Thing[];
+
+  @nextLink next?: url;
+}
+
+@route("/link/public")
+@doc("List things with nextlink using a public page model")
+@convenientAPI(true, "csharp")
+@list
+op ListWithPublicPageModel(): ThingPage;
+
 @route("embeddedParameters")
 @doc("An operation with embedded parameters within the body")
 @post

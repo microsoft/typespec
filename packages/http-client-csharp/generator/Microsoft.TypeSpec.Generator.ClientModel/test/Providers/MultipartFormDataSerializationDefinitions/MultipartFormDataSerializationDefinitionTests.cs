@@ -160,7 +160,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MultipartForm
                     NonFilePartProperty("addresses", InputFactory.Array(addressModel), defaultContentTypes: ["application/json"])
                 ]);
             MockHelpers.LoadMockGenerator(inputModels: () => [inputModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
-            var model = (ScmModel)ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel) as ScmModel
+                ?? throw new AssertionException("Expected an ScmModel for the multipart model.");
 
             var actual = new TypeProviderWriter(new MultipartFormDataSerializationDefinition(inputModel, model)).Write().Content;
 

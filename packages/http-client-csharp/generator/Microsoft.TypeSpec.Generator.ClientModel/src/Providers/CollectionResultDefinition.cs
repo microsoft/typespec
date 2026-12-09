@@ -318,13 +318,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return BuildGetPropertyExpression(segments, ToResponseModel(response));
         }
 
-        // FromClientResult reads through the client's proxies and otherwise falls back to the model's deserializer. Clients
-        // whose pipeline doesn't carry model proxies, and response models without a generated FromClientResult, keep the
-        // cast operator.
+        // Pages, including their next link or continuation token, are read through the client's proxies, so a proxy that
+        // adapts the page model also drives paging; FromClientResult falls back to the model's deserializer when none apply.
+        // Clients whose pipeline doesn't carry model proxies, and response models without a generated FromClientResult,
+        // keep the cast operator.
         private ValueExpression ToResponseModel(ValueExpression response)
-            => ModelReaderWriterOptionsField != null && MrwSerializationTypeDefinition.HasResponseConversion(ResponseModelType)
-                ? Static(ResponseModelType).Invoke(MrwSerializationTypeDefinition.FromResponseMethodName, [response, ModelReaderWriterOptionsField])
-                : response.CastTo(ResponseModelType);
+        {
+            if (ModelReaderWriterOptionsField != null && MrwSerializationTypeDefinition.HasResponseConversion(ResponseModelType))
+            {
+                return Static(ResponseModelType).Invoke(MrwSerializationTypeDefinition.FromResponseMethodName, [response, ModelReaderWriterOptionsField]);
+            }
+
+            return response.CastTo(ResponseModelType);
+        }
 
         protected ValueExpression BuildGetPropertyExpression(IReadOnlyList<string> segments, ValueExpression responseModel)
         {

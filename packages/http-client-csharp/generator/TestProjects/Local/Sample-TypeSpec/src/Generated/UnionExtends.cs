@@ -19,12 +19,11 @@ namespace SampleTypeSpec
     public partial class UnionExtends
     {
         private readonly Uri _endpoint;
-        private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
 
         /// <summary> Initializes a new instance of UnionExtends for mocking. </summary>
         protected UnionExtends()
         {
-            _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of UnionExtends. </summary>
@@ -2054,7 +2053,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(stream, nameof(stream));
 
-            using BinaryContent content = new JsonLinesBinaryContent<BinaryData>(stream, true);
+            using BinaryContent content = new JsonLinesBinaryContent<BinaryData>(stream, _modelReaderWriterOptions, true);
             return await SendPetsAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 
@@ -2109,7 +2108,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(stream, nameof(stream));
 
-            using BinaryContent content = new JsonLinesBinaryContent<BinaryData>(stream);
+            using BinaryContent content = new JsonLinesBinaryContent<BinaryData>(stream, _modelReaderWriterOptions);
             return await SendBytesAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);
         }
 

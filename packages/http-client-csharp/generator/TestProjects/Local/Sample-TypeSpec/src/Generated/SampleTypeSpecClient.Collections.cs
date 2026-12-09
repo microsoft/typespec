@@ -1291,5 +1291,269 @@ namespace SampleTypeSpec
                 return ClientResult.FromResponse(await _client.Pipeline.ProcessMessageAsync(message, _options).ConfigureAwait(false));
             }
         }
+
+        internal partial class GetWithPublicPageModelCollectionResult : CollectionResult
+        {
+            private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+            private readonly RequestOptions _options;
+
+            /// <summary> Initializes a new instance of GetWithPublicPageModelCollectionResult, which is used to iterate over the pages of a collection. </summary>
+            /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+            public GetWithPublicPageModelCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            {
+                _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _options = options;
+            }
+
+            /// <summary> Gets the raw pages of the collection. </summary>
+            /// <returns> The raw pages of the collection. </returns>
+            public override IEnumerable<ClientResult> GetRawPages()
+            {
+                PipelineMessage message = _client.CreateGetWithPublicPageModelRequest(_options);
+                Uri nextPageUri = null;
+                while (true)
+                {
+                    ClientResult result = GetNextResponse(message);
+                    yield return result;
+
+                    nextPageUri = ThingPage.FromClientResult(result, _modelReaderWriterOptions).Next;
+                    if (nextPageUri == null)
+                    {
+                        yield break;
+                    }
+                    message = _client.CreateNextGetWithPublicPageModelRequest(nextPageUri, _options);
+                }
+            }
+
+            /// <summary> Gets the continuation token from the specified page. </summary>
+            /// <param name="page"></param>
+            /// <returns> The continuation token for the specified page. </returns>
+            public override ContinuationToken GetContinuationToken(ClientResult page)
+            {
+                Uri nextPage = ThingPage.FromClientResult(page, _modelReaderWriterOptions).Next;
+                if (nextPage != null)
+                {
+                    return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            /// <summary> Sends the request in the pipeline message and returns the response. </summary>
+            /// <param name="message"> The pipeline message containing the request to send. </param>
+            private ClientResult GetNextResponse(PipelineMessage message)
+            {
+                return ClientResult.FromResponse(_client.Pipeline.ProcessMessage(message, _options));
+            }
+        }
+
+        internal partial class GetWithPublicPageModelAsyncCollectionResult : AsyncCollectionResult
+        {
+            private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+            private readonly RequestOptions _options;
+
+            /// <summary> Initializes a new instance of GetWithPublicPageModelAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
+            /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+            public GetWithPublicPageModelAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            {
+                _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _options = options;
+            }
+
+            /// <summary> Gets the raw pages of the collection. </summary>
+            /// <returns> The raw pages of the collection. </returns>
+            public override async IAsyncEnumerable<ClientResult> GetRawPagesAsync()
+            {
+                PipelineMessage message = _client.CreateGetWithPublicPageModelRequest(_options);
+                Uri nextPageUri = null;
+                while (true)
+                {
+                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    yield return result;
+
+                    nextPageUri = ThingPage.FromClientResult(result, _modelReaderWriterOptions).Next;
+                    if (nextPageUri == null)
+                    {
+                        yield break;
+                    }
+                    message = _client.CreateNextGetWithPublicPageModelRequest(nextPageUri, _options);
+                }
+            }
+
+            /// <summary> Gets the continuation token from the specified page. </summary>
+            /// <param name="page"></param>
+            /// <returns> The continuation token for the specified page. </returns>
+            public override ContinuationToken GetContinuationToken(ClientResult page)
+            {
+                Uri nextPage = ThingPage.FromClientResult(page, _modelReaderWriterOptions).Next;
+                if (nextPage != null)
+                {
+                    return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            /// <summary> Sends the request in the pipeline message and returns the response. </summary>
+            /// <param name="message"> The pipeline message containing the request to send. </param>
+            private async ValueTask<ClientResult> GetNextResponseAsync(PipelineMessage message)
+            {
+                return ClientResult.FromResponse(await _client.Pipeline.ProcessMessageAsync(message, _options).ConfigureAwait(false));
+            }
+        }
+
+        internal partial class GetWithPublicPageModelCollectionResultOfT : CollectionResult<Thing>
+        {
+            private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+            private readonly RequestOptions _options;
+
+            /// <summary> Initializes a new instance of GetWithPublicPageModelCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
+            /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+            public GetWithPublicPageModelCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            {
+                _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _options = options;
+            }
+
+            /// <summary> Gets the raw pages of the collection. </summary>
+            /// <returns> The raw pages of the collection. </returns>
+            public override IEnumerable<ClientResult> GetRawPages()
+            {
+                PipelineMessage message = _client.CreateGetWithPublicPageModelRequest(_options);
+                Uri nextPageUri = null;
+                while (true)
+                {
+                    ClientResult result = GetNextResponse(message);
+                    yield return result;
+
+                    nextPageUri = ThingPage.FromClientResult(result, _modelReaderWriterOptions).Next;
+                    if (nextPageUri == null)
+                    {
+                        yield break;
+                    }
+                    message = _client.CreateNextGetWithPublicPageModelRequest(nextPageUri, _options);
+                }
+            }
+
+            /// <summary> Gets the continuation token from the specified page. </summary>
+            /// <param name="page"></param>
+            /// <returns> The continuation token for the specified page. </returns>
+            public override ContinuationToken GetContinuationToken(ClientResult page)
+            {
+                Uri nextPage = ThingPage.FromClientResult(page, _modelReaderWriterOptions).Next;
+                if (nextPage != null)
+                {
+                    return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            /// <summary> Gets the values from the specified page. </summary>
+            /// <param name="page"></param>
+            /// <returns> The values from the specified page. </returns>
+            protected override IEnumerable<Thing> GetValuesFromPage(ClientResult page)
+            {
+                return ThingPage.FromClientResult(page, _modelReaderWriterOptions).Things;
+            }
+
+            /// <summary> Sends the request in the pipeline message and returns the response. </summary>
+            /// <param name="message"> The pipeline message containing the request to send. </param>
+            private ClientResult GetNextResponse(PipelineMessage message)
+            {
+                return ClientResult.FromResponse(_client.Pipeline.ProcessMessage(message, _options));
+            }
+        }
+
+        internal partial class GetWithPublicPageModelAsyncCollectionResultOfT : AsyncCollectionResult<Thing>
+        {
+            private readonly SampleTypeSpecClient _client;
+            private readonly ModelReaderWriterOptions _modelReaderWriterOptions;
+            private readonly RequestOptions _options;
+
+            /// <summary> Initializes a new instance of GetWithPublicPageModelAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
+            /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+            public GetWithPublicPageModelAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            {
+                _client = client;
+                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _options = options;
+            }
+
+            /// <summary> Gets the raw pages of the collection. </summary>
+            /// <returns> The raw pages of the collection. </returns>
+            public override async IAsyncEnumerable<ClientResult> GetRawPagesAsync()
+            {
+                PipelineMessage message = _client.CreateGetWithPublicPageModelRequest(_options);
+                Uri nextPageUri = null;
+                while (true)
+                {
+                    ClientResult result = await GetNextResponseAsync(message).ConfigureAwait(false);
+                    yield return result;
+
+                    nextPageUri = ThingPage.FromClientResult(result, _modelReaderWriterOptions).Next;
+                    if (nextPageUri == null)
+                    {
+                        yield break;
+                    }
+                    message = _client.CreateNextGetWithPublicPageModelRequest(nextPageUri, _options);
+                }
+            }
+
+            /// <summary> Gets the continuation token from the specified page. </summary>
+            /// <param name="page"></param>
+            /// <returns> The continuation token for the specified page. </returns>
+            public override ContinuationToken GetContinuationToken(ClientResult page)
+            {
+                Uri nextPage = ThingPage.FromClientResult(page, _modelReaderWriterOptions).Next;
+                if (nextPage != null)
+                {
+                    return ContinuationToken.FromBytes(BinaryData.FromString(nextPage.IsAbsoluteUri ? nextPage.AbsoluteUri : nextPage.OriginalString));
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            /// <summary> Gets the values from the specified page. </summary>
+            /// <param name="page"></param>
+            /// <returns> The values from the specified page. </returns>
+            protected override async IAsyncEnumerable<Thing> GetValuesFromPageAsync(ClientResult page)
+            {
+                foreach (Thing item in ThingPage.FromClientResult(page, _modelReaderWriterOptions).Things)
+                {
+                    yield return item;
+                    await Task.Yield();
+                }
+            }
+
+            /// <summary> Sends the request in the pipeline message and returns the response. </summary>
+            /// <param name="message"> The pipeline message containing the request to send. </param>
+            private async ValueTask<ClientResult> GetNextResponseAsync(PipelineMessage message)
+            {
+                return ClientResult.FromResponse(await _client.Pipeline.ProcessMessageAsync(message, _options).ConfigureAwait(false));
+            }
+        }
     }
 }

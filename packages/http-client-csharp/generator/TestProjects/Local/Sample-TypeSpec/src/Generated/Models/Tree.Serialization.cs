@@ -127,21 +127,19 @@ namespace SampleTypeSpec
         internal static Tree FromClientResult(ClientResult result, ModelReaderWriterOptions options)
         {
             PipelineResponse response = result.GetRawResponse();
+            bool isJson = response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase);
 
-            if (response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            if (options.ShouldReadThroughProxy<Tree>(SampleTypeSpecContext.Default))
             {
-                if (options.ShouldReadThroughProxy<Tree>(SampleTypeSpecContext.Default))
-                {
-                    return ModelReaderWriter.Read<Tree>(response.Content, options, SampleTypeSpecContext.Default);
-                }
+                return ModelReaderWriter.Read<Tree>(response.Content, isJson ? options : options.ToXmlOptions(), SampleTypeSpecContext.Default);
+            }
+
+            if (isJson)
+            {
                 using JsonDocument document = JsonDocument.Parse(response.Content, ModelSerializationExtensions.JsonDocumentOptions);
                 return DeserializeTree(document.RootElement, options);
             }
 
-            if (options.ShouldReadThroughProxy<Tree>(SampleTypeSpecContext.Default))
-            {
-                return ModelReaderWriter.Read<Tree>(response.Content, options.ToXmlOptions(), SampleTypeSpecContext.Default);
-            }
             using Stream stream = response.ContentStream;
             if (stream == null)
             {

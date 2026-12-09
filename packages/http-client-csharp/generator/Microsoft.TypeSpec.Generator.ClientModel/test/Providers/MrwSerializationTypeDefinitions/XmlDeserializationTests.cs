@@ -158,8 +158,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var mockGenerator = MockHelpers.LoadMockGenerator(
                inputModels: () => [innerModel, outerModel],
                createSerializationsCore: (inputType, typeProvider)
-                   => inputType is InputModelType modeltype
-                   ? [new MockMrwProvider(modeltype, (typeProvider as ModelProvider)!)]
+                   => inputType is InputModelType modeltype && typeProvider is ModelProvider model
+                   ? [new MockMrwProvider(modeltype, model)]
                    : []);
 
             var modelProvider = mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t is ModelProvider && t.Name == "OuterModel");

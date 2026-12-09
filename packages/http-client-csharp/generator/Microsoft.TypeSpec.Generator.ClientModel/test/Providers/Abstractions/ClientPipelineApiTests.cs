@@ -74,9 +74,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Abstractions
             Assert.IsNotNull(clientProvider.ModelReaderWriterOptionsField);
             var primaryConstructor = clientProvider.Constructors.Single(
                 c => c.Signature.Initializer == null && c.Signature.Modifiers == MethodSignatureModifiers.Internal);
-            StringAssert.Contains(
-                "_modelReaderWriterOptions = options.GetFakeModelReaderWriterOptions();",
-                primaryConstructor.BodyStatements!.ToDisplayString());
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), primaryConstructor.BodyStatements?.ToDisplayString());
             // ToWireOptions reads the proxies added to ClientPipelineOptions, so pipelines with other options types don't get it.
             Assert.IsFalse(new ModelSerializationExtensionsDefinition().Methods.Any(m => m.Signature.Name == "ToWireOptions"));
         }
@@ -108,7 +106,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Abstractions
             {
             }
 
-            public override bool SupportsModelProxies => true;
+            public override bool ClientOptionsSupportsModelProxies => true;
 
             public override ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions)
                 => clientOptions.Invoke("GetFakeModelReaderWriterOptions");
