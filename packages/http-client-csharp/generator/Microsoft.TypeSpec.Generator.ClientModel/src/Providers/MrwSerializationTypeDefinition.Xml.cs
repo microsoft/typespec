@@ -1331,7 +1331,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 tryGetContentType = responseVar.ToApi<HttpResponseApi>().TryGetHeader(ContentTypeHeader, out contentTypeVar);
             }
 
-            var startsWithJson = contentTypeVar!.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase);
+            if (contentTypeVar is null)
+            {
+                ReportContentTypeHeaderUnavailable($"explicit operator {Type.Name}");
+                return BuildXmlExplicitFromClientResult();
+            }
+
+            var startsWithJson = contentTypeVar.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase);
             var isJsonCondition = tryGetContentType.And(startsWithJson);
             var jsonDeserializationBlock = new MethodBodyStatement[]
             {

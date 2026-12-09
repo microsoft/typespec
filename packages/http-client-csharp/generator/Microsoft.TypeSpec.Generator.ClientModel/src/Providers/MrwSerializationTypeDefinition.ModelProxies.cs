@@ -9,6 +9,8 @@ using System.Linq;
 using System.Text.Json;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
+using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
@@ -170,13 +172,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var content = response.Property(nameof(HttpResponseApi.Content)).As<BinaryData>();
 
             MethodBodyStatement[] body;
+            // bool isJson = response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", ...);
+            ScopedApi<bool>? tryGetContentType = null;
+            ScopedApi<string>? contentType = null;
             if (supportsJson && supportsXml)
             {
-                // bool isJson = response.Headers.TryGetValue("Content-Type", out string value) && value.StartsWith("application/json", ...);
-                var tryGetContentType = httpResponse.TryGetHeader(ContentTypeHeader, out var contentType);
-                var isJson = contentType is null
-                    ? throw new InvalidOperationException($"{nameof(HttpResponseApi.TryGetHeader)} must return the header value.")
-                    : tryGetContentType.And(contentType.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase));
+                tryGetContentType = httpResponse.TryGetHeader(ContentTypeHeader, out contentType);
+            }
+            if (tryGetContentType != null && contentType != null)
+            {
+                var isJson = tryGetContentType.And(contentType.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase));
                 var isJsonDeclaration = Declare("isJson", typeof(bool), isJson, out var isJsonVariable);
                 body =
                 [
@@ -192,7 +197,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
             else if (supportsXml)
             {
-                body = [responseDeclaration, ReadThroughProxy(content, options, options), .. BuildXmlFromClientResultBody(response, options)];
+                if (tryGetContentType != null)
+                {
+                    ReportContentTypeHeaderUnavailable($"{Type.Name}.{FromResponseMethodName}");
+                }
+                body = [responseDeclaration, ReadThroughProxy(content, options, supportsJson ? options.ToXmlOptions() : options), .. BuildXmlFromClientResultBody(response, options)];
             }
             else
             {
@@ -242,6 +251,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 Return(ModelReaderWriterSnippets.Read(Type, content, readOptions))
             };
+
+        // A model that supports JSON and XML picks the format from the response's Content-Type header. When the response API
+        // can't provide the header value, the conversion can only read XML, which the reported error flags.
+        private void ReportContentTypeHeaderUnavailable(string conversionName)
+            => ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                DiagnosticCodes.ContentTypeHeaderUnavailable,
+                $"{conversionName} reads responses as XML because the response API doesn't provide the Content-Type header value.",
+                _inputModel.CrossLanguageDefinitionId,
+                EmitterDiagnosticSeverity.Error);
 
         // FromClientResult is static, so it can't be overridden. A derived model needs its own to read through the proxies
         // registered for its type, and its conversion has the same parameters as its base model's, so it must declare it

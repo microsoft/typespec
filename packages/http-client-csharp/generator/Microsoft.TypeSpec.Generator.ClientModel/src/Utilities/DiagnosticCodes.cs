@@ -13,5 +13,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Utilities
         public const string UnsupportedFrameworkType = "unsupported-framework-type";
         public const string UnsupportedClientSettingsParameter = "unsupported-client-settings-parameter";
         public const string UnsupportedStreamingType = "unsupported-streaming-type";
+        public const string ContentTypeHeaderUnavailable = "content-type-header-unavailable";
     }
 }

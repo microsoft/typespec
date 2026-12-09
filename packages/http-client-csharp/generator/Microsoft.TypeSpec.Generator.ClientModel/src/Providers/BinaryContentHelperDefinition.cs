@@ -37,23 +37,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             [ScmCodeModelGenerator.Instance.ModelSerializationExtensionsDefinition.Type];
 
         // Clients whose options carry model proxies pass their options so the proxies apply to the items written here.
-        // The parameter is optional so existing callers, such as custom code, keep writing with the wire options.
-        private static ParameterProvider? CreateOptionsParameter()
-            => ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
+        // The parameter is optional so existing callers, such as custom code, keep writing with the wire options. The
+        // helpers that write models share it.
+        private readonly ParameterProvider? _optionsParameter =
+            ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
                 ? new ParameterProvider("options", FormattableStringHelpers.Empty, typeof(ModelReaderWriterOptions), defaultValue: Null)
                 : null;
 
-        private static ScopedApi<ModelReaderWriterOptions> GetOptions(ParameterProvider? optionsParameter)
-            => optionsParameter?.As<ModelReaderWriterOptions>() ?? ModelSerializationExtensionsSnippets.Wire;
+        private ScopedApi<ModelReaderWriterOptions> Options
+            => _optionsParameter?.As<ModelReaderWriterOptions>() ?? ModelSerializationExtensionsSnippets.Wire;
 
         // options ??= ModelSerializationExtensions.WireOptions;
-        private static MethodBodyStatement DefaultOptions(ParameterProvider? optionsParameter)
-            => optionsParameter is null
+        private MethodBodyStatement DefaultOptions()
+            => _optionsParameter is null
                 ? MethodBodyStatement.Empty
-                : optionsParameter.Assign(ModelSerializationExtensionsSnippets.Wire, nullCoalesce: true).Terminate();
+                : _optionsParameter.Assign(ModelSerializationExtensionsSnippets.Wire, nullCoalesce: true).Terminate();
 
-        private static ParameterProvider[] WithOptions(ParameterProvider? optionsParameter, params ParameterProvider[] parameters)
-            => optionsParameter is null ? parameters : [.. parameters, optionsParameter];
+        private ParameterProvider[] WithOptions(params ParameterProvider[] parameters)
+            => _optionsParameter is null ? parameters : [.. parameters, _optionsParameter];
 
         protected override MethodProvider[] BuildMethods()
         {
@@ -81,11 +82,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var enumerableTType = typeof(IEnumerable<>);
             CSharpType tType = enumerableTType.GetGenericArguments()[0];
             var enumerableParameter = new ParameterProvider("enumerable", FormattableStringHelpers.Empty, enumerableTType);
-            var optionsParameter = CreateOptionsParameter();
             var signature = new MethodSignature(
                 Name: _fromEnumerableName,
                 Modifiers: _methodModifiers,
-                Parameters: WithOptions(optionsParameter, enumerableParameter),
+                Parameters: WithOptions(enumerableParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [tType],
                 GenericParameterConstraints: [Where.NotNull(tType)],
@@ -94,7 +94,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var body = new List<MethodBodyStatement>
             {
-                DefaultOptions(optionsParameter),
+                DefaultOptions(),
                 Declare("content", New.Instance<Utf8JsonBinaryContentDefinition>(), out var content)
             };
             var writer = content.JsonWriter();
@@ -103,7 +103,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writer.WriteStartArray(),
                 new ForEachStatement("item", enumerableParameter.As(enumerableParameter.Type), out var item)
                 {
-                    writer.WriteObjectValue(item.As(tType), GetOptions(optionsParameter))
+                    writer.WriteObjectValue(item.As(tType), Options)
                 },
                 writer.WriteEndArray(),
                 MethodBodyStatement.EmptyLine,
@@ -152,11 +152,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var spanType = typeof(ReadOnlySpan<>);
             CSharpType tType = spanType.GetGenericArguments()[0];
             var spanParameter = new ParameterProvider("span", FormattableStringHelpers.Empty, spanType);
-            var optionsParameter = CreateOptionsParameter();
             var signature = new MethodSignature(
                 Name: _fromEnumerableName,
                 Modifiers: _methodModifiers,
-                Parameters: WithOptions(optionsParameter, spanParameter),
+                Parameters: WithOptions(spanParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [tType],
                 GenericParameterConstraints: [Where.NotNull(tType)],
@@ -165,7 +164,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var body = new List<MethodBodyStatement>
             {
-                DefaultOptions(optionsParameter),
+                DefaultOptions(),
                 Declare("content", New.Instance<Utf8JsonBinaryContentDefinition>(), out var content)
             };
             var writer = content.JsonWriter();
@@ -175,7 +174,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Declare("i", Int(0), out var i),
                 new ForStatement(null, i.LessThan(spanParameter.Property(nameof(ReadOnlySpan<byte>.Length))), i.Increment())
                 {
-                    writer.WriteObjectValue(new IndexerExpression(spanParameter, i).As(tType), GetOptions(optionsParameter))
+                    writer.WriteObjectValue(new IndexerExpression(spanParameter, i).As(tType), Options)
                 },
                 writer.WriteEndArray(),
                 MethodBodyStatement.EmptyLine,
@@ -190,11 +189,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var dictionaryTType = typeof(IDictionary<,>);
             CSharpType valueType = dictionaryTType.GetGenericArguments()[1];
             var dictionaryParameter = new ParameterProvider("dictionary", FormattableStringHelpers.Empty, new CSharpType(dictionaryTType, typeof(string), valueType));
-            var optionsParameter = CreateOptionsParameter();
             var signature = new MethodSignature(
                 Name: _fromDictionaryName,
                 Modifiers: _methodModifiers,
-                Parameters: WithOptions(optionsParameter, dictionaryParameter),
+                Parameters: WithOptions(dictionaryParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [valueType],
                 GenericParameterConstraints: [Where.NotNull(valueType)],
@@ -203,7 +201,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var body = new List<MethodBodyStatement>
             {
-                DefaultOptions(optionsParameter),
+                DefaultOptions(),
                 Declare("content", New.Instance<Utf8JsonBinaryContentDefinition>(), out var content)
             };
             var writer = content.JsonWriter();
@@ -213,7 +211,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 new ForEachStatement("item", dictionaryParameter.As(dictionaryParameter.Type), out var item)
                 {
                     writer.WritePropertyName(item.Property("Key")),
-                    writer.WriteObjectValue(item.Property("Value").As(valueType), GetOptions(optionsParameter))
+                    writer.WriteObjectValue(item.Property("Value").As(valueType), Options)
                 },
                 writer.WriteEndObject(),
                 MethodBodyStatement.EmptyLine,
@@ -311,11 +309,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var enumerableParameter = new ParameterProvider("enumerable", FormattableStringHelpers.Empty, enumerableTType);
             var rootNameHintParameter = new ParameterProvider("rootNameHint", FormattableStringHelpers.Empty, typeof(string));
             var childNameHintParameter = new ParameterProvider("childNameHint", FormattableStringHelpers.Empty, typeof(string));
-            var optionsParameter = CreateOptionsParameter();
             var signature = new MethodSignature(
                 Name: _fromEnumerableName,
                 Modifiers: _methodModifiers,
-                Parameters: WithOptions(optionsParameter, enumerableParameter, rootNameHintParameter, childNameHintParameter),
+                Parameters: WithOptions(enumerableParameter, rootNameHintParameter, childNameHintParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [tType],
                 GenericParameterConstraints: [Where.NotNull(tType)],
@@ -331,7 +328,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 xmlWriter.WriteStartElement(rootNameHintParameter),
                 new ForEachStatement("item", enumerableParameter.As(enumerableParameter.Type), out var item)
                 {
-                    xmlWriter.WriteObjectValue(item.As(tType), GetOptions(optionsParameter), childNameHintParameter)
+                    xmlWriter.WriteObjectValue(item.As(tType), Options, childNameHintParameter)
                 },
                 xmlWriter.WriteEndElement(),
             ]);
@@ -346,7 +343,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             [Int(0), streamVar.Property(nameof(MemoryStream.Position)).CastTo(typeof(int))])))))
             ]);
 
-            var body = new MethodBodyStatement[] { DefaultOptions(optionsParameter), outerUsing };
+            var body = new MethodBodyStatement[] { DefaultOptions(), outerUsing };
 
             return new MethodProvider(signature, body, this);
         }

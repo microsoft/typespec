@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -1727,6 +1728,65 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 .OfType<MrwSerializationTypeDefinition>().Single().Methods
                 .SingleOrDefault(m => m.Signature.Name == "ToBinaryContent");
             Assert.AreEqual(MethodSignatureModifiers.Internal, conversion?.Signature.Modifiers);
+        }
+
+        // Models that support JSON and XML pick the format from the Content-Type header. A response API that can't provide
+        // the header value gets an error diagnostic instead of failing generation, and the conversions read XML.
+        [Test]
+        public void ResponseConversionsReportMissingContentTypeHeaderValue()
+        {
+            var inputModel = InputFactory.Model(
+                "TestModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json | InputModelTypeUsage.Xml);
+            using var output = new MemoryStream();
+            using var emitter = new Emitter(output);
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModels: () => [inputModel],
+                createSerializationsCore: (inputType, typeProvider) =>
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : [],
+                httpResponseApi: ResponseWithoutHeaderValues.Instance);
+            generator.SetupGet(p => p.Emitter).Returns(emitter);
+            generator.Object.TypeFactory.RootOutputModels.Add(inputModel);
+
+            var conversions = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)?.SerializationProviders
+                .OfType<MrwSerializationTypeDefinition>().Single().Methods
+                .Where(m => m.Signature.Name is "FromClientResult" or "TestModel")
+                .Select(m => m.BodyStatements?.ToDisplayString())
+                .ToArray();
+
+            Assert.AreEqual(2, conversions?.Length);
+            foreach (var body in conversions ?? [])
+            {
+                StringAssert.DoesNotContain("Content-Type", body);
+                StringAssert.Contains("global::System.Xml.Linq.XElement.Load", body);
+            }
+            output.Position = 0;
+            using var reader = new StreamReader(output, Encoding.UTF8);
+            var diagnostics = reader.ReadToEnd();
+            StringAssert.Contains(@"""code"":""content-type-header-unavailable""", diagnostics);
+            StringAssert.Contains("TestModel.FromClientResult", diagnostics);
+            StringAssert.Contains("explicit operator TestModel", diagnostics);
+        }
+
+        private record ResponseWithoutHeaderValues : PipelineResponseProvider
+        {
+            private static HttpResponseApi? _instance;
+            internal static new HttpResponseApi Instance => _instance ??= new ResponseWithoutHeaderValues(ValueExpression.Empty);
+
+            public ResponseWithoutHeaderValues(ValueExpression original) : base(original)
+            {
+            }
+
+            public override ScopedApi<bool> TryGetHeader(string name, out ScopedApi<string>? value)
+            {
+                var result = base.TryGetHeader(name, out _);
+                value = null;
+                return result;
+            }
+
+            public override HttpResponseApi FromExpression(ValueExpression original) => new ResponseWithoutHeaderValues(original);
+
+            public override HttpResponseApi ToExpression() => this;
         }
 
         [Test]
