@@ -118,14 +118,14 @@ catalogs:
       specifier: ^0.24.0
       version: 0.24.0
     '@scalar/openapi-parser':
-      specifier: ^0.29.30
-      version: 0.29.30
+      specifier: ^0.29.31
+      version: 0.29.31
     '@scalar/openapi-types':
       specifier: ^0.9.10
       version: 0.9.10
     '@scalar/types':
-      specifier: ^0.34.0
-      version: 0.34.0
+      specifier: ^0.34.1
+      version: 0.34.1
     '@storybook/react-vite':
       specifier: ^10.6.9
       version: 10.6.9
@@ -1699,13 +1699,13 @@ importers:
         version: 0.24.0
       '@scalar/openapi-parser':
         specifier: 'catalog:'
-        version: 0.29.30
+        version: 0.29.31
       '@scalar/openapi-types':
         specifier: 'catalog:'
         version: 0.9.10
       '@scalar/types':
         specifier: 'catalog:'
-        version: 0.34.0
+        version: 0.34.1
       '@typespec/asset-emitter':
         specifier: workspace:^
         version: link:../asset-emitter
@@ -6043,12 +6043,12 @@ packages:
     resolution: {integrity: sha512-US6F3df23rb6Pla6npjhd9K3gI2/LyfGII5wzr8pFWZJwFbxamBkBSA+3AARxz1S7M395HSdLGsevA6M9sKcUw==}
     engines: {node: '>=22.19.0'}
 
-  '@scalar/json-schema-validator@0.1.27':
-    resolution: {integrity: sha512-jIRcyQWfjlR0KLkY5Fw1W+oDv5JZo9pTULMARDNR2I2UZdSJmj4lVGr8E8LOixRmXgPUtVApGR8YEXcEINiC6Q==}
+  '@scalar/json-schema-validator@0.1.28':
+    resolution: {integrity: sha512-hFLbKl6wOGwY7SK9Fq5VroxIBynsk9ZCKOgOf4eJNHeFn5F6DHxYUz6frNFyH1H/r80/L1DHTKcIKN6R6ik+ZA==}
     engines: {node: '>=22'}
 
-  '@scalar/openapi-parser@0.29.30':
-    resolution: {integrity: sha512-XHzWu+cSZ3UnJ/sFWOLNEcwI7cRYnLCTDr8XWTmjNgMTmGpv31mnu+iV+2uFZOVY/x2kr8qF3NOPmekTKVEhbA==}
+  '@scalar/openapi-parser@0.29.31':
+    resolution: {integrity: sha512-pP8AWQ7kaZ6XaWqibdKDNe4hdowBkvPFB0ice7pyCYy+hjSwcHsAr6FZhtmNcG1xHxMjXjTqo98WPkSUWJu1rw==}
     engines: {node: '>=22'}
 
   '@scalar/openapi-types@0.9.10':
@@ -6059,12 +6059,12 @@ packages:
     resolution: {integrity: sha512-R+0hsM0uT1nbxWrsLwahkHoNmA06Zblc1ZC8IpUGCguGsqZL133pbyuMKprBIEue0bcJD/AY5hFxV5YsnDDFIA==}
     engines: {node: '>=22'}
 
-  '@scalar/openapi-validator@0.1.28':
-    resolution: {integrity: sha512-0mljnenIx6t9V3cAAD72Y2QPd/1it3s67ruFxhGfkBybuhD5qDCG0P7GbEZ98g/usHYAltHEaJntzWF2Cifwvg==}
+  '@scalar/openapi-validator@0.1.29':
+    resolution: {integrity: sha512-UcUEl1uLB5Mpf5pSmoDDDcYPaFZp+i786n/DlvVYtHTfRutSHx1D8sRX9LTEV1Ug7m11sI61x136hFpD5Yq1oA==}
     engines: {node: '>=22'}
 
-  '@scalar/types@0.34.0':
-    resolution: {integrity: sha512-Je+/3uKnJhGU4p4U0Zg+DmyYoldPhe8jKAlSzMk+lh7cKegV/gkPBfjgtWQ+yXiAfIUBe0vwISUI7aupGxKOIw==}
+  '@scalar/types@0.34.1':
+    resolution: {integrity: sha512-bamoN6HE41k8Gv8JFBZCgCdkPbGs26Qt7AEtoZZvNLI2fD7DqqgAlOEe2fBMzMw5UEjNt13tnIeIJdbQKdgNdg==}
     engines: {node: '>=22'}
 
   '@scarf/scarf@1.4.0':
@@ -14753,23 +14753,23 @@ snapshots:
       undici: 8.14.0
       yaml: 2.9.1
 
-  '@scalar/json-schema-validator@0.1.27':
+  '@scalar/json-schema-validator@0.1.28':
     dependencies:
       '@scalar/helpers': 0.21.0
-      '@scalar/types': 0.34.0
+      '@scalar/types': 0.34.1
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
       ajv-formats: 3.0.1(ajv@8.20.0)
       yaml: 2.9.1
 
-  '@scalar/openapi-parser@0.29.30':
+  '@scalar/openapi-parser@0.29.31':
     dependencies:
       '@scalar/helpers': 0.21.0
       '@scalar/json-magic': 0.24.0
       '@scalar/openapi-types': 0.9.10
       '@scalar/openapi-upgrader': 0.5.4
-      '@scalar/openapi-validator': 0.1.28
-      '@scalar/types': 0.34.0
+      '@scalar/openapi-validator': 0.1.29
+      '@scalar/types': 0.34.1
       yaml: 2.9.1
 
   '@scalar/openapi-types@0.9.10': {}
@@ -14779,14 +14779,14 @@ snapshots:
       '@scalar/helpers': 0.21.0
       '@scalar/openapi-types': 0.9.10
 
-  '@scalar/openapi-validator@0.1.28':
+  '@scalar/openapi-validator@0.1.29':
     dependencies:
       '@scalar/helpers': 0.21.0
-      '@scalar/json-schema-validator': 0.1.27
-      '@scalar/types': 0.34.0
+      '@scalar/json-schema-validator': 0.1.28
+      '@scalar/types': 0.34.1
       yaml: 2.9.1
 
-  '@scalar/types@0.34.0':
+  '@scalar/types@0.34.1':
     dependencies:
       '@scalar/helpers': 0.21.0
       nanoid: 6.0.2
