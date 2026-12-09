@@ -34,7 +34,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         public override ValueExpression Create(ValueExpression options, ValueExpression perRetryPolicies)
             => Static<ClientPipeline>().Invoke(nameof(ClientPipeline.Create), [options, New.Array(ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.PipelinePolicyType), perRetryPolicies, New.Array(ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.PipelinePolicyType)]).As<ClientPipeline>();
 
-        public override bool ClientOptionsSupportsModelProxies => true;
+        public override bool ClientPipelineOptionsSupportsModelProxies => true;
 
         // Creates the client's options from the proxies added to its ClientPipelineOptions; creating the pipeline freezes them.
         public override ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions)

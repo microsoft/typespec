@@ -3,6 +3,7 @@
 
 using System;
 using System.ClientModel.Primitives;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -37,7 +38,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private static MrwSerializationTypeDefinition? GetModelSerialization(CSharpType type)
         {
-            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies
+            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
                 || !ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(type, out var provider)
                 || provider is not ModelProvider || provider is SystemObjectModelProvider)
             {
@@ -53,7 +54,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private bool GeneratesResponseConversion
             => !_inputModel.IsUnknownDiscriminatorModel && ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels.Contains(_inputModel);
 
-        // internal BinaryContent ToBinaryContent(ModelReaderWriterOptions options) => BinaryContent.Create(this, options);
+        // internal virtual BinaryContent ToBinaryContent(ModelReaderWriterOptions options) => BinaryContent.Create(this, options);
+        // Derived models that also generate the conversion override it.
         private MethodProvider BuildToRequestContentWithOptionsMethod()
         {
             var requestContentType = ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType;
@@ -62,9 +64,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 $"The options used to write the model, including the registered model proxies.",
                 typeof(ModelReaderWriterOptions));
             var modifiers = MethodSignatureModifiers.Internal;
-            if (AnyBaseModelSerialization(serialization => serialization.GeneratesRequestContentConversion))
+            if (OverridesBaseRequestContentConversion)
             {
-                modifiers |= MethodSignatureModifiers.New;
+                modifiers |= MethodSignatureModifiers.Override;
+            }
+            else
+            {
+                // A customized base model can declare the conversion without it being virtual; hide it explicitly.
+                if (BaseRequestContentConversion != null)
+                {
+                    modifiers |= MethodSignatureModifiers.New;
+                }
+                if (HasDerivedRequestContentConversion)
+                {
+                    modifiers |= MethodSignatureModifiers.Virtual;
+                }
             }
 
             return new MethodProvider(
@@ -77,6 +91,48 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     [optionsParameter]),
                 Return(RequestContentApiSnippets.Create(This, optionsParameter.As<ModelReaderWriterOptions>())),
                 this);
+        }
+
+        // The nearest base model that generates ToBinaryContent(ModelReaderWriterOptions), if any.
+        private MrwSerializationTypeDefinition? BaseRequestContentConversion
+            => _model.BaseModelProvider == null
+                ? null
+                : EnumerateBaseModelProviders()
+                    .Select(baseModel => baseModel.SerializationProviders.OfType<MrwSerializationTypeDefinition>().FirstOrDefault())
+                    .FirstOrDefault(serialization => serialization?.GeneratesRequestContentConversion == true);
+
+        private bool OverridesBaseRequestContentConversion
+            => BaseRequestContentConversion?.DeclaresVirtualRequestContentConversion == true;
+
+        // Whether this model's conversion is virtual or overrides a virtual one, so derived models can override it.
+        private bool DeclaresVirtualRequestContentConversion
+            => GeneratesRequestContentConversion && (OverridesBaseRequestContentConversion || HasDerivedRequestContentConversion);
+
+        // Whether a model derived from this one also generates the conversion, so this one must be virtual.
+        private bool HasDerivedRequestContentConversion
+        {
+            get
+            {
+                var visited = new HashSet<ModelProvider> { _model };
+                var pending = new Stack<ModelProvider>(_model.DerivedModels);
+                while (pending.Count > 0)
+                {
+                    var derived = pending.Pop();
+                    if (!visited.Add(derived))
+                    {
+                        continue;
+                    }
+                    if (derived.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Any(serialization => serialization.GeneratesRequestContentConversion))
+                    {
+                        return true;
+                    }
+                    foreach (var next in derived.DerivedModels)
+                    {
+                        pending.Push(next);
+                    }
+                }
+                return false;
+            }
         }
 
         // internal static T FromClientResult(ClientResult result, ModelReaderWriterOptions options)
@@ -187,8 +243,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Return(ModelReaderWriterSnippets.Read(Type, content, readOptions))
             };
 
-        // A conversion generated for a base model has the same signature as the derived model's, so the derived model must
-        // declare its conversion with "new"; otherwise the compiler warns that it hides the inherited member (CS0108).
+        // FromClientResult is static, so it can't be overridden. A derived model needs its own to read through the proxies
+        // registered for its type, and its conversion has the same parameters as its base model's, so it must declare it
+        // with "new"; otherwise the compiler warns that it hides the inherited member (CS0108).
         private bool AnyBaseModelSerialization(Func<MrwSerializationTypeDefinition, bool> predicate)
             => _model.BaseModelProvider != null
                 && EnumerateBaseModelProviders().Any(baseModel => baseModel.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Any(predicate));

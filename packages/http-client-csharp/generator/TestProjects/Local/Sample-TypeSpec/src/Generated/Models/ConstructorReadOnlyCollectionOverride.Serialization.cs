@@ -68,7 +68,7 @@ namespace SampleTypeSpec
 
         /// <summary> Converts the model to BinaryContent using the specified options. </summary>
         /// <param name="options"> The options used to write the model, including the registered model proxies. </param>
-        internal BinaryContent ToBinaryContent(ModelReaderWriterOptions options)
+        internal virtual BinaryContent ToBinaryContent(ModelReaderWriterOptions options)
         {
             return BinaryContent.Create(this, options);
         }

@@ -679,6 +679,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildWriteObjectValueSwitchCase(new CSharpType(typeof(IJsonModel<>), _t), "jsonModel",
                     jsonModel =>
                     {
+                        if (!ClientPipelineOptionsSupportsModelProxies)
+                        {
+                            return new MethodBodyStatement[]
+                            {
+                                jsonModel.Invoke(nameof(IJsonModel<object>.Write), writer,
+                                    options.NullCoalesce(ModelSerializationExtensionsSnippets.Wire)).Terminate(),
+                                Break
+                            };
+                        }
+
                         var mrwOptions = options.As<ModelReaderWriterOptions>();
                         return new MethodBodyStatement[]
                         {
@@ -960,21 +970,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private MethodProvider[] BuildModelProxyMethods()
         {
+            if (!ClientPipelineOptionsSupportsModelProxies)
+            {
+                return [];
+            }
+
             MethodProvider shouldReadThroughProxy = BuildShouldReadThroughProxyMethodProvider();
             return GeneratesToWireOptions
                 ? [shouldReadThroughProxy, BuildToWireOptionsMethodProvider()]
                 : [shouldReadThroughProxy];
         }
 
+        // Proxy-aware serialization uses model proxy APIs that only recent System.ClientModel versions have, so the helpers
+        // are only generated for client pipelines whose options carry model proxies.
+        private static bool ClientPipelineOptionsSupportsModelProxies
+            => ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies;
+
         // ToWireOptions reads the proxies added to ClientPipelineOptions, so only clients built on those options use it.
         private static bool GeneratesToWireOptions
-        {
-            get
-            {
-                var clientPipelineApi = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi;
-                return clientPipelineApi.ClientOptionsSupportsModelProxies && clientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions));
-            }
-        }
+            => ClientPipelineOptionsSupportsModelProxies
+                && ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsType.Equals(typeof(ClientPipelineOptions));
 
         // System.ClientModel marks the model proxy APIs experimental, so generated code suppresses the diagnostic where it uses them.
         internal static MethodBodyStatement SuppressModelProxyDiagnostic(MethodBodyStatement statement)

@@ -40,16 +40,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         public virtual ValueExpression? UserAgentPolicy(CSharpType clientType) => null;
 
         /// <summary>
-        /// Gets whether the client options of this pipeline carry model proxies. When <c>true</c>, generated clients store
-        /// the options returned by <see cref="GetModelReaderWriterOptions(ValueExpression)"/> and pass them to every model
-        /// they read and write in their operations. Pipelines whose client options don't carry model proxies keep the
-        /// default (<c>false</c>), and their clients use the shared wire options.
+        /// Gets whether the client options of this pipeline carry model proxies. When <c>true</c>, the generated code is
+        /// proxy-aware: clients store the options returned by <see cref="GetModelReaderWriterOptions(ValueExpression)"/>
+        /// and pass them to every model they read and write in their operations, and model serialization routes nested
+        /// models through the registered proxies. Pipelines whose client options don't carry model proxies keep the default
+        /// (<c>false</c>), and the generator emits no model proxy code, so their libraries don't depend on the model proxy
+        /// APIs of System.ClientModel.
         /// </summary>
-        public virtual bool ClientOptionsSupportsModelProxies => false;
+        public virtual bool ClientPipelineOptionsSupportsModelProxies => false;
 
         /// <summary>
         /// Gets the <c>ModelReaderWriterOptions</c> a generated client uses to read and write models in its operations,
-        /// built from its client options. Only called when <see cref="ClientOptionsSupportsModelProxies"/> is <c>true</c>.
+        /// built from its client options. Only called when <see cref="ClientPipelineOptionsSupportsModelProxies"/> is <c>true</c>.
         /// </summary>
         /// <param name="clientOptions">The client options expression.</param>
         public virtual ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions) => ModelSerializationExtensionsSnippets.Wire;

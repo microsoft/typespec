@@ -51,7 +51,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 typeof(bool),
                 "_writeRawData",
                 this);
-            if (ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies)
+            if (ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies)
             {
                 _optionsField = new FieldProvider(
                     FieldModifiers.Private | FieldModifiers.ReadOnly,

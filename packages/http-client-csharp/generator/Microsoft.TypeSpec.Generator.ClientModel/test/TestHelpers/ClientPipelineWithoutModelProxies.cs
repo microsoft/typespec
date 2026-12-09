@@ -19,7 +19,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         {
         }
 
-        public override bool ClientOptionsSupportsModelProxies => false;
+        public override bool ClientPipelineOptionsSupportsModelProxies => false;
 
         public override ClientPipelineApi FromExpression(ValueExpression expression)
             => new ClientPipelineWithoutModelProxies(expression);

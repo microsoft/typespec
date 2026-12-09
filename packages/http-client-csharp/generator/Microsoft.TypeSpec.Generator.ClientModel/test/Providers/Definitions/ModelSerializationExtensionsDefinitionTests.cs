@@ -837,9 +837,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             Assert.AreEqual(FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly, clientXmlOptions?.Modifiers);
         }
 
-        // Without ToWireOptions nothing creates XML copies of client options, so ToXmlOptions returns the shared XML options.
+        // Pipelines whose client options don't carry model proxies get none of the model proxy helpers, and WriteObjectValue
+        // writes models directly, as it did before model proxies.
         [Test]
-        public void ValidateToXmlOptionsMethodWithoutModelProxies()
+        public void ModelProxyHelpersAreNotGeneratedWithoutModelProxies()
         {
             var xmlModel = InputFactory.Model(
                 "TestXmlModel",
@@ -848,18 +849,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             var definition = new ModelSerializationExtensionsDefinition();
-            var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToXmlOptions")).Write();
-            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+            var methodNames = definition.Methods.Select(m => m.Signature.Name).ToArray();
+            CollectionAssert.IsNotEmpty(methodNames);
+            foreach (var helper in new[] { "ToWireOptions", "ShouldReadThroughProxy", "ToXmlOptions" })
+            {
+                CollectionAssert.DoesNotContain(methodNames, helper);
+            }
+            Assert.IsFalse(definition.Methods.Any(m => m.Signature.Name == "GetUtf8Bytes" && m.Signature.Parameters[0].Type.Equals(typeof(XElement))));
             Assert.IsFalse(definition.Fields.Any(f => f.Name == "ClientXmlOptions"));
-        }
 
-        [Test]
-        public void ToWireOptionsMethodIsNotGeneratedWithoutModelProxies()
-        {
-            MockHelpers.LoadMockGenerator(clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
-
-            var definition = new ModelSerializationExtensionsDefinition();
-            Assert.IsFalse(definition.Methods.Any(m => m.Signature.Name == "ToWireOptions"));
+            var writeObjectValue = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "WriteObjectValue")).Write().Content;
+            StringAssert.Contains("jsonModel.Write(writer, (options ?? global::Sample.ModelSerializationExtensions.WireOptions));", writeObjectValue);
+            StringAssert.DoesNotContain("ResolveProxy", writeObjectValue);
         }
 
         // Snapshot of the WriteObjectValue<T> switch — verifies nested JSON models resolve registered proxies

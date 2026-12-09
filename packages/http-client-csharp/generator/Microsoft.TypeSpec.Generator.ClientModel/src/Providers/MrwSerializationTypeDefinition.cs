@@ -455,7 +455,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 if (!_inputModel.IsUnknownDiscriminatorModel)
                 {
-                    bool supportsModelProxies = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies;
+                    bool supportsModelProxies = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies;
 
                     // cast operators
                     if (ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels.Contains(_inputModel))
@@ -2054,11 +2054,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         /// <summary>
-        /// Nested reads are only routed through <see cref="ModelReaderWriter"/> for generated models with MRW serialization.
+        /// Nested reads are only routed through <see cref="ModelReaderWriter"/> for generated models with MRW serialization,
+        /// and only when the client pipeline options carry model proxies; otherwise nested models keep their deserializers.
         /// </summary>
         private static bool TryGetProxyableModelSerialization(CSharpType valueType, [NotNullWhen(true)] out MrwSerializationTypeDefinition? serialization)
         {
-            serialization = ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(valueType, out var provider)
+            serialization = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
+                && ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(valueType, out var provider)
                 && provider is ModelProvider and not SystemObjectModelProvider
                     ? provider.SerializationProviders.OfType<MrwSerializationTypeDefinition>().FirstOrDefault()
                     : null;

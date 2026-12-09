@@ -332,6 +332,57 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(1, proxy.ReadCount);
         }
 
+        // Clients read and write models that also support JSON with the XML copy of their options when the payload is XML.
+        // Proxies registered for other types don't change those operations: they match a client without proxies.
+        [Test]
+        public void UnrelatedProxiesDoNotChangeXmlOperations()
+        {
+            const string response = """<Tree><species>tree</species><id>response</id><height>10</height><age>5</age></Tree>""";
+            var proxy = new ThingProxy();
+            var withProxy = new StubHandler((response, "application/xml"));
+            var withoutProxy = new StubHandler((response, "application/xml"));
+
+            var proxied = CreateClient(withProxy, proxy).GetPlantOperationsClient().UpdateTree(new Tree("request", 10, 5));
+            var plain = CreateClient(withoutProxy, _ => { }).GetPlantOperationsClient().UpdateTree(new Tree("request", 10, 5));
+
+            Assert.AreEqual(withoutProxy.RequestBodies.Single(), withProxy.RequestBodies.Single());
+            Assert.AreEqual("response", proxied.Value.Id);
+            Assert.AreEqual(plain.Value.Id, proxied.Value.Id);
+            Assert.AreEqual(0, proxy.ReadCount);
+            Assert.AreEqual(0, proxy.WriteCount);
+        }
+
+        // Proxies see the "X" format for XML payloads, so a proxy that only supports JSON can decline them and the model's
+        // own XML serialization is used.
+        [Test]
+        public void JsonOnlyProxyCanDeclineXmlOperations()
+        {
+            var handler = new StubHandler(
+                ("""{"species":"tree","id":"json","height":10,"age":5}""", "application/json"),
+                ("""<Tree><species>tree</species><id>xml</id><height>10</height><age>5</age></Tree>""", "application/xml"));
+            var plants = CreateClient(handler, new JsonOnlyTreeProxy()).GetPlantOperationsClient();
+
+            var json = plants.UpdateTreeAsJson(new Tree("json-request", 10, 5));
+            var xml = plants.UpdateTree(new Tree("xml-request", 10, 5));
+
+            StringAssert.Contains("json:json-request", handler.RequestBodies[0]);
+            Assert.AreEqual("json:json", json.Value.Id);
+            StringAssert.Contains("<id>xml-request</id>", handler.RequestBodies[1]);
+            Assert.AreEqual("xml", xml.Value.Id);
+        }
+
+        // Each client creates one XML copy of its options and reuses it, so a proxy that reenters ModelReaderWriter with the
+        // options it received is still stopped by System.ClientModel's reentry guard instead of recursing.
+        [Test]
+        public void ProxyReentryWithXmlOptionsIsDetected()
+        {
+            var handler = new StubHandler(("""<Tree><species>tree</species><id>response</id><height>10</height><age>5</age></Tree>""", "application/xml"));
+            var plants = CreateClient(handler, new ReentrantTreeProxy()).GetPlantOperationsClient();
+
+            var exception = Assert.Throws<InvalidOperationException>(() => plants.GetTree());
+            StringAssert.Contains("reenter", exception?.Message);
+        }
+
         // A proxy registered for a base type also reads and writes the types derived from it, whatever static type the
         // operation uses.
         [Test]
@@ -651,6 +702,44 @@ namespace TestProjects.Local.Tests
             }
 
             protected override string? Describe(StreamingItem model) => model.Message;
+        }
+
+        // Implements only the JSON members and declines XML payloads and XML writes.
+        private sealed class JsonOnlyTreeProxy : PersistableModelProxy<Tree>
+        {
+            public override bool CanHandle(Tree model, ModelReaderWriterOptions options) => options.Format != "X";
+
+            public override bool CanHandle(ReadOnlyMemory<byte> data, ModelReaderWriterOptions options)
+                => options.Format != "X" && base.CanHandle(data, options);
+
+            public override Tree Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options)
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                var tree = ReadModel<Tree>(BinaryData.FromString(document.RootElement.GetRawText()), ModelReaderWriterOptions.Json);
+                tree.Id = $"json:{tree.Id}";
+                return tree;
+            }
+
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options)
+            {
+                var tree = GetProxiedModel<Tree>(options);
+                writer.WriteStartObject();
+                writer.WriteString("species", "tree");
+                writer.WriteString("id", $"json:{tree.Id}");
+                writer.WriteNumber("height", tree.Height);
+                writer.WriteNumber("age", tree.Age);
+                writer.WriteEndObject();
+            }
+        }
+
+        // Passes reads through by reentering ModelReaderWriter with the options it received, which System.ClientModel rejects.
+        private sealed class ReentrantTreeProxy : PersistableModelProxy<Tree>
+        {
+            public override Tree Create(BinaryData data, ModelReaderWriterOptions options) => ReadModel<Tree>(data, options);
+
+            public override Tree Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => throw new NotSupportedException();
+
+            public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw new NotSupportedException();
         }
 
         // Maps the service's "nextPage" property to the page model's next link, as a library adapting another service's

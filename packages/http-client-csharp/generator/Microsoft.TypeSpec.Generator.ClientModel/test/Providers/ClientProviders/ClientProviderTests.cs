@@ -1197,6 +1197,82 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             }
         }
 
+        // Pipelines whose client options don't carry model proxies get no model proxy code, in clients or in model
+        // serialization, so their libraries don't depend on the model proxy APIs of System.ClientModel.
+        [Test]
+        public void PipelineWithoutModelProxiesGeneratesNoModelProxyCode()
+        {
+            var item = InputFactory.Model("Item");
+            var container = InputFactory.Model("Container", properties:
+            [
+                InputFactory.Property("item", item, isRequired: true),
+                InputFactory.Property("items", InputFactory.Array(item)),
+                InputFactory.Property("itemMap", InputFactory.Dictionary(item))
+            ]);
+            var dynamicItem = InputFactory.Model("DynamicItem", isDynamicModel: true);
+            var dynamicContainer = InputFactory.Model("DynamicContainer", isDynamicModel: true, properties:
+            [
+                InputFactory.Property("child", dynamicItem),
+                InputFactory.Property("children", InputFactory.Array(dynamicItem))
+            ]);
+            var xmlChild = InputFactory.Model(
+                "XmlChild",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("value", InputPrimitiveType.String, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("value")))]);
+            var xmlParent = InputFactory.Model(
+                "XmlParent",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                properties:
+                [
+                    InputFactory.Property("child", xmlChild, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("child"))),
+                    InputFactory.Property("children", InputFactory.Array(xmlChild), serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("children")))
+                ]);
+            var page = InputFactory.Model("Page", properties: [InputFactory.Property("items", InputFactory.Array(item))]);
+
+            var client = InputFactory.Client("TestClient", methods:
+            [
+                BodyAndResponseMethod("UpdateContainer", container, "application/json"),
+                BodyAndResponseMethod("UpdateDynamicContainer", dynamicContainer, "application/json"),
+                BodyAndResponseMethod("UpdateXmlParent", xmlParent, "application/xml"),
+                InputFactory.BasicServiceMethod(
+                    "ListItems",
+                    InputFactory.Operation("ListItems", responses: [InputFactory.OperationResponse([200], InputFactory.Array(item))]),
+                    response: InputFactory.ServiceMethodResponse(InputFactory.Array(item), null)),
+                InputFactory.PagingServiceMethod(
+                    "ListPages",
+                    InputFactory.Operation("ListPages", responses: [InputFactory.OperationResponse([200], page)]),
+                    pagingMetadata: InputFactory.PagingMetadata(["items"], null, null))
+            ]);
+            MockHelpers.LoadMockGenerator(
+                inputModels: () => [item, container, dynamicItem, dynamicContainer, xmlChild, xmlParent, page],
+                clients: () => [client],
+                clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var providers = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders
+                .SelectMany(provider => provider.SerializationProviders.Prepend(provider))
+                .ToArray();
+            Assert.IsTrue(providers.Any(provider => provider.Name == "ModelSerializationExtensions"));
+            foreach (var provider in providers)
+            {
+                var code = new TypeProviderWriter(provider).Write().Content;
+                foreach (var proxyApi in new[] { "ResolveProxy", "ShouldReadThroughProxy", "TryCreateModelReaderWriterOptions", "ToWireOptions", "ToXmlOptions", "ClientXmlOptions", "FromClientResult", "_modelReaderWriterOptions", "SCME0007" })
+                {
+                    StringAssert.DoesNotContain(proxyApi, code, $"{provider.Name} uses {proxyApi}");
+                }
+            }
+
+            static InputServiceMethod BodyAndResponseMethod(string name, InputModelType model, string contentType)
+                => InputFactory.BasicServiceMethod(
+                    name,
+                    InputFactory.Operation(
+                        name,
+                        parameters: [InputFactory.BodyParameter("body", model, isRequired: true)],
+                        requestMediaTypes: [contentType],
+                        responses: [InputFactory.OperationResponse([200], model, contentTypes: [contentType])]),
+                    parameters: [InputFactory.MethodParameter("body", model, isRequired: true, location: InputRequestLocation.Body)],
+                    response: InputFactory.ServiceMethodResponse(model, null));
+        }
+
         /// <summary>
         /// Tests that when a client has a default endpoint and auth, we generate a simplified constructor
         /// that accepts auth + options (using the default endpoint).

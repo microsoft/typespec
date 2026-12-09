@@ -72,8 +72,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildXmlGetDateTimeOffsetMethodProvider(),
                 BuildXmlGetTimeSpanMethodProvider(),
                 BuildXmlGetBytesFromBase64MethodProvider(),
-                BuildXmlGetUtf8BytesMethodProvider(),
-                BuildToXmlOptionsMethodProvider(),
+                // Only proxy-aware nested reads use these.
+                .. ClientPipelineOptionsSupportsModelProxies
+                    ? [BuildXmlGetUtf8BytesMethodProvider(), BuildToXmlOptionsMethodProvider()]
+                    : Array.Empty<MethodProvider>(),
                 BuildXmlWriteStringValueDateTimeOffsetMethodProvider(),
                 BuildXmlWriteStringValueTimeSpanMethodProvider(),
                 BuildXmlWriteBase64StringValueMethodProvider(),

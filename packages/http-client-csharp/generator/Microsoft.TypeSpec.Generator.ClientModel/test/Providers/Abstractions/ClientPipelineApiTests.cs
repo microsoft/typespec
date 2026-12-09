@@ -106,7 +106,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Abstractions
             {
             }
 
-            public override bool ClientOptionsSupportsModelProxies => true;
+            public override bool ClientPipelineOptionsSupportsModelProxies => true;
 
             public override ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions)
                 => clientOptions.Invoke("GetFakeModelReaderWriterOptions");

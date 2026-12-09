@@ -187,7 +187,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 this);
             // Constructors that create the options from the client options overwrite the shared wire options. The initializer
             // keeps the field set for constructors that don't, such as the mocking constructor and custom constructors.
-            ModelReaderWriterOptionsField = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientOptionsSupportsModelProxies
+            ModelReaderWriterOptionsField = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
                 ? new FieldProvider(
                     FieldModifiers.Private | FieldModifiers.ReadOnly,
                     typeof(ModelReaderWriterOptions),

@@ -1684,25 +1684,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.AreEqual(Helpers.GetExpectedFromFile(usage.ToString().Replace(", ", ",")), writer.ToString(false));
         }
 
+        // ToBinaryContent is virtual where a derived model also generates it, and derived models override it. FromClientResult
+        // is static, so derived models hide it with "new".
         [Test]
-        public void DerivedModelProxyConversionsHideBaseConversions()
+        public void DerivedModelProxyConversionsOverrideOrHideBaseConversions()
         {
             var baseModel = InputFactory.Model("BaseModel");
             var derivedModel = InputFactory.Model("DerivedModel", baseModel: baseModel);
+            var leafModel = InputFactory.Model("LeafModel", baseModel: derivedModel);
             var generator = MockHelpers.LoadMockGenerator(
-                inputModels: () => [baseModel, derivedModel],
+                inputModels: () => [baseModel, derivedModel, leafModel],
                 createSerializationsCore: (inputType, typeProvider) =>
                     inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : []);
-            generator.Object.TypeFactory.RootInputModels.UnionWith([baseModel, derivedModel]);
-            generator.Object.TypeFactory.RootOutputModels.UnionWith([baseModel, derivedModel]);
+            generator.Object.TypeFactory.RootInputModels.UnionWith([baseModel, derivedModel, leafModel]);
+            generator.Object.TypeFactory.RootOutputModels.UnionWith([baseModel, derivedModel, leafModel]);
 
-            var conversions = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(derivedModel)?.SerializationProviders
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Virtual, GetConversion(baseModel, "ToBinaryContent")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Override, GetConversion(derivedModel, "ToBinaryContent")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Override, GetConversion(leafModel, "ToBinaryContent")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static, GetConversion(baseModel, "FromClientResult")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static | MethodSignatureModifiers.New, GetConversion(derivedModel, "FromClientResult")?.Modifiers);
+
+            static MethodSignature? GetConversion(InputModelType model, string name)
+                => ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(model)?.SerializationProviders
+                    .OfType<MrwSerializationTypeDefinition>().Single().Methods
+                    .SingleOrDefault(m => m.Signature.Name == name)?.Signature;
+        }
+
+        // A model whose derived models don't generate ToBinaryContent keeps it non-virtual.
+        [Test]
+        public void ProxyConversionIsNotVirtualWithoutDerivedConversions()
+        {
+            var baseModel = InputFactory.Model("BaseModel");
+            InputFactory.Model("DerivedModel", baseModel: baseModel);
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModels: () => [baseModel],
+                createSerializationsCore: (inputType, typeProvider) =>
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : []);
+            generator.Object.TypeFactory.RootInputModels.Add(baseModel);
+
+            var conversion = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.SerializationProviders
                 .OfType<MrwSerializationTypeDefinition>().Single().Methods
-                .Where(m => m.Signature.Name is "ToBinaryContent" or "FromClientResult")
-                .ToArray();
-
-            Assert.AreEqual(2, conversions?.Length);
-            Assert.IsTrue(conversions?.All(m => m.Signature.Modifiers.HasFlag(MethodSignatureModifiers.New)));
+                .SingleOrDefault(m => m.Signature.Name == "ToBinaryContent");
+            Assert.AreEqual(MethodSignatureModifiers.Internal, conversion?.Signature.Modifiers);
         }
 
         [Test]
