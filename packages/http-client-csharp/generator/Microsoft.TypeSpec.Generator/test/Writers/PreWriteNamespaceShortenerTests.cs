@@ -653,6 +653,92 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalWhenUnicodeEscapedIdentifierForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), "\\u0054" + "Token"[1..]), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(method);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token.Create()"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenInheritedNestedBaseFieldIsDisambiguatedByEnclosingField()
+        {
+            var compilation = CreateCompilation("Token0WithCreateVoid.cs");
+            var token0Type = new CSharpType("Token0", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var placeholder = new TestTypeProvider("Outer", "Sample");
+            var outer = new TestTypeProvider(
+                "Outer",
+                "Sample",
+                fields: [new FieldProvider(FieldModifiers.Private, typeof(object), "Token", placeholder)]);
+            var nestedBase = new TestTypeProvider(
+                "NestedBase",
+                "Sample",
+                fields: [new FieldProvider(FieldModifiers.Protected, typeof(object), "Token", outer)],
+                declaringTypeProvider: outer);
+            var derivedMethod = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                new ExpressionStatement(Static(token0Type).Invoke("Create")),
+                placeholder);
+            var derived = new TestTypeProvider(
+                "Derived",
+                "Sample",
+                methods: [derivedMethod],
+                baseTypeProvider: nestedBase);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outer, nestedBase, derived]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.WriteMethod(derivedMethod);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token0.Create()"));
+        }
+
+        [Test]
+        public void HandlesCustomCodeViewFieldWithEmptyArrayAttribute()
+        {
+            var compilation = CreateCompilation("TokenWithCreateVoid.cs", "CustomFieldEmptyArrayAttribute.cs");
+            var customSymbol = compilation.GetTypeByMetadataName("Sample.CustomModel");
+            Assert.That(customSymbol, Is.Not.Null);
+            var customView = new NamedTypeSymbolProvider(customSymbol!, compilation);
+            var provider = new TestTypeProvider("DerivedModel", "Sample", baseTypeProvider: customView);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(provider);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Token"));
+        }
+
+        [Test]
         public void KeepsGlobalWhenPropertySetterShadowsImplicitValueParameter()
         {
             var compilation = CreateCompilation("ValueTypeWithCreateInt.cs");

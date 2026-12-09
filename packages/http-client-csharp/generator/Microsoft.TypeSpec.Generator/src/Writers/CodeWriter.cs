@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Metadata;
@@ -41,22 +42,26 @@ namespace Microsoft.TypeSpec.Generator
         private bool _writingTypeOnlyPosition;
         private bool _writingAttributeType;
         private int _suppressShorteningDepth;
-
         internal bool AllowMultiNamespaceShortening { get; set; }
         internal HashSet<string> UsingNamespaces => _usingNamespaces;
-        internal CodeWriter()
-        {
-            _builder = new UnsafeBufferSequence(1024);
 
-            _scopes = new Stack<CodeScope>();
-            _scopes.Push(new CodeScope(this, "", false, 0));
-            _atBeginningOfLine = true;
+        internal CodeWriter() : this(allocateBuffer: true)
+        {
         }
 
-        internal CodeWriter(HashSet<string> collectedDeclarations)
+        internal CodeWriter(HashSet<string> collectedDeclarations) : this(allocateBuffer: false)
         {
             _collectedDeclarations = collectedDeclarations;
             _dryRunActualNames = new();
+        }
+
+        private CodeWriter(bool allocateBuffer)
+        {
+            if (allocateBuffer)
+            {
+                _builder = new UnsafeBufferSequence(1024);
+            }
+
             _scopes = new Stack<CodeScope>();
             _scopes.Push(new CodeScope(this, "", false, 0));
             _atBeginningOfLine = true;
@@ -905,7 +910,7 @@ namespace Microsoft.TypeSpec.Generator
 
             if (_collectedDeclarations is not null)
             {
-                _collectedDeclarations.Add(declaration.Length > 0 && declaration[0] == '@' ? declaration[1..] : declaration);
+                _collectedDeclarations.Add(TypeScopeBlockedNameCollector.NormalizeIdentifier(declaration));
                 return this;
             }
 
@@ -918,7 +923,7 @@ namespace Microsoft.TypeSpec.Generator
 
             if (_dryRunActualNames is not null)
             {
-                if (!TryGetDryRunActualName(declaration, out var actualName))
+                if (!TryGetDryRunActualName(_dryRunActualNames, declaration, out var actualName))
                 {
                     actualName = GetTemporaryVariable(declaration.RequestedName);
                     _dryRunActualNames[(declaration, currentScope)] = actualName;
@@ -935,17 +940,20 @@ namespace Microsoft.TypeSpec.Generator
             return WriteDeclaration(declaration.GetActualName(currentScope));
         }
 
-        private bool TryGetDryRunActualName(CodeWriterDeclaration declaration, out string actualName)
+        private bool TryGetDryRunActualName(
+            Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string> dryRunActualNames,
+            CodeWriterDeclaration declaration,
+            [NotNullWhen(true)] out string? actualName)
         {
             foreach (var scope in _scopes)
             {
-                if (_dryRunActualNames!.TryGetValue((declaration, scope), out actualName!))
+                if (dryRunActualNames.TryGetValue((declaration, scope), out actualName))
                 {
                     return true;
                 }
             }
 
-            actualName = null!;
+            actualName = null;
             return false;
         }
 
@@ -1187,7 +1195,7 @@ namespace Microsoft.TypeSpec.Generator
         {
             if (_dryRunActualNames is not null)
             {
-                if (!referenceOnly && !TryGetDryRunActualName(declaration, out _))
+                if (!referenceOnly && !TryGetDryRunActualName(_dryRunActualNames, declaration, out _))
                 {
                     WriteDeclaration(declaration);
                 }
@@ -1286,6 +1294,7 @@ namespace Microsoft.TypeSpec.Generator
         public void Dispose()
         {
             _builder?.Dispose();
+            _blockedTypeNames = null;
         }
     }
 }
