@@ -1,5 +1,12 @@
 # Change Log - @typespec/http-server-csharp
 
+## 0.58.0-alpha.35
+
+### Bug Fixes
+
+- [#12617](https://github.com/microsoft/typespec/pull/12617) Emit a `.gitignore` with `bin/` and `obj/` alongside the project files, so .NET build output isn't committed when the project is generated. An existing `.gitignore` is not replaced, even with the `overwrite` option.
+
+
 ## 0.58.0-alpha.34
 
 ### Bug Fixes
