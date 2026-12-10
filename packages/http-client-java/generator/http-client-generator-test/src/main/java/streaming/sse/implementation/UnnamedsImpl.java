@@ -75,6 +75,8 @@ public final class UnnamedsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The receive operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -94,9 +96,8 @@ public final class UnnamedsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> receiveWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.receive(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.receive(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -118,7 +119,6 @@ public final class UnnamedsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> receiveWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.receiveSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.receiveSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 }

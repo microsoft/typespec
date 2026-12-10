@@ -81,6 +81,8 @@ public final class FormDataHttpPartsNonStringsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data for non string.
      * 
@@ -94,9 +96,8 @@ public final class FormDataHttpPartsNonStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> floatMethodWithResponseInternalAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(
-            context -> service.floatMethod(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.floatMethod(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+            requestOptions, context));
     }
 
     /**
@@ -112,7 +113,7 @@ public final class FormDataHttpPartsNonStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> floatMethodWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.floatMethodSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.floatMethodSync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, requestOptions,
+            Context.NONE);
     }
 }

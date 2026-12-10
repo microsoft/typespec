@@ -201,6 +201,8 @@ public final class AddedClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The v1 operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -239,10 +241,8 @@ public final class AddedClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> v1WithResponseInternalAsync(String headerV2, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.v1(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            headerV2, contentType, accept, body, requestOptions, context));
+            headerV2, APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -283,10 +283,8 @@ public final class AddedClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> v1WithResponseInternal(String headerV2, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.v1Sync(this.getEndpoint(), this.getServiceVersion().getVersion(), headerV2, contentType, accept,
-            body, requestOptions, Context.NONE);
+        return service.v1Sync(this.getEndpoint(), this.getServiceVersion().getVersion(), headerV2, APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -325,10 +323,8 @@ public final class AddedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> v2WithResponseInternalAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.v2(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            contentType, accept, body, requestOptions, context));
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -367,9 +363,7 @@ public final class AddedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> v2WithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.v2Sync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType, accept, body,
-            requestOptions, Context.NONE);
+        return service.v2Sync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

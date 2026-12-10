@@ -181,7 +181,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 $"Property with serialized name '{serializedName}' not found in model '{model.Name}' or its base models.");
         }
 
-        protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "CollectionResults", $"{Name}.cs");
+        protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", $"{Client.Name}.Collections.cs");
+
+        protected override TypeProvider BuildDeclaringTypeProvider() => Client;
+
+        protected override bool IsRootedByDeclaringType => false;
 
         protected override string BuildNamespace() => Client.Type.Namespace;
 
@@ -190,33 +194,51 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildName()
         {
-            var operationName = Operation.Name.ToIdentifierName();
-            // Check if there is another paging operation in the same client whose name would produce a collision.
-            // If so, use the OriginalName to differentiate.
-            if (HasPagingOperationNameCollision(operationName))
+            var operations = Client.InputClient.Methods.OfType<InputPagingServiceMethod>().Select(m => m.Operation).Distinct().ToArray();
+            var name = GetName(Operation, IsAsync);
+            // Reading Client.Methods here would recursively build the paging helpers.
+            var reservedNames = Client.InputClient.Methods
+                .SelectMany(m => new[] { m.Name, $"{m.Name}Async" })
+                .Concat(Client.Fields.Select(f => f.Name))
+                .Concat(Client.Properties.Select(p => p.Name))
+                .ToHashSet(StringComparer.Ordinal);
+            reservedNames.Add(Client.Name);
+            if (Client.CustomCodeView is { } customCodeView)
             {
-                operationName = (Operation.OriginalName ?? Operation.Name).ToIdentifierName();
+                var customType = ScmCodeModelGenerator.Instance.SourceInputModel.Customization?
+                    .GetTypeByMetadataName(customCodeView.Type.FullyQualifiedName.TrimStart('.'));
+                reservedNames.UnionWith(customType?.GetMembers().Select(m => m.Name) ?? []);
             }
-            return $"{Client.Type.Name}{operationName}{(IsAsync ? "Async" : "")}CollectionResult{(ItemModelType == null ? "" : "OfT")}";
-        }
 
-        private bool HasPagingOperationNameCollision(string operationName)
-        {
-            var pagingMethods = Client.InputClient.Methods.OfType<InputPagingServiceMethod>();
-            int count = 0;
-            foreach (var method in pagingMethods)
+            // Allocate in input operation order, skipping client members and previously assigned helpers.
+            var candidate = name;
+            var suffix = 2;
+            foreach (var operation in operations)
             {
-                if (method.Operation.Name.ToIdentifierName() == operationName)
+                foreach (var isAsync in new[] { false, true })
                 {
-                    count++;
-                    if (count > 1)
+                    if (GetName(operation, isAsync) != name)
                     {
-                        return true;
+                        continue;
+                    }
+
+                    while (!reservedNames.Add(candidate))
+                    {
+                        candidate = $"{name}{suffix++}";
+                    }
+
+                    if (operation == Operation && isAsync == IsAsync)
+                    {
+                        return candidate;
                     }
                 }
             }
-            return false;
+
+            return name;
         }
+
+        private string GetName(InputOperation operation, bool isAsync)
+            => $"{operation.Name.ToIdentifierName()}{(isAsync ? "Async" : "")}CollectionResult{(ItemModelType == null ? "" : "OfT")}";
 
         protected override TypeSignatureModifiers BuildDeclarationModifiers()
             => TypeSignatureModifiers.Internal | TypeSignatureModifiers.Partial | TypeSignatureModifiers.Class;
@@ -270,33 +292,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             ];
         }
 
-        private ValueExpression GetPropertyExpression(
-            IReadOnlyList<string> segments,
-            ValueExpression response,
-            ICollection<PropertyProvider> accessedProperties)
+        private ValueExpression GetPropertyExpression(IReadOnlyList<string> segments, ValueExpression response)
         {
-            return BuildGetPropertyExpression(segments, response.CastTo(ResponseModelType), accessedProperties);
+            return BuildGetPropertyExpression(segments, response.CastTo(ResponseModelType));
         }
 
         protected ValueExpression BuildGetPropertyExpression(IReadOnlyList<string> segments, ValueExpression responseModel)
         {
-            return BuildGetPropertyExpression(segments, responseModel, null);
-        }
-
-        private ValueExpression BuildGetPropertyExpression(
-            IReadOnlyList<string> segments,
-            ValueExpression responseModel,
-            ICollection<PropertyProvider>? accessedProperties)
-        {
-            var expression = ResponseModel.GetPropertyExpression(responseModel, segments, out _, out var properties);
-            if (accessedProperties is not null)
-            {
-                foreach (var property in properties)
-                {
-                    accessedProperties.Add(property);
-                }
-            }
-            return expression;
+            return ResponseModel.GetPropertyExpression(responseModel, segments);
         }
 
         private MethodBodyStatement[] BuildConstructorBody(ParameterProvider clientParameter)
@@ -321,13 +324,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override MethodProvider[] BuildMethods()
         {
-            List<PropertyProvider> rawPageProperties = [];
-            List<PropertyProvider> continuationProperties = [];
             MethodBodyStatement[] getRawPagesMethodBody = (Paging.NextLink, Paging.ContinuationToken) switch
             {
                 (null, null) => BuildGetRawPagesForSingle(),
-                (not null, _) => BuildGetRawPagesForNextLink(rawPageProperties),
-                (_, not null) => BuildGetRawPagesForContinuationToken(rawPageProperties)
+                (not null, _) => BuildGetRawPagesForNextLink(),
+                (_, not null) => BuildGetRawPagesForContinuationToken()
             };
 
             var methods = new List<MethodProvider>
@@ -347,9 +348,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         $"The raw pages of the collection.",
                         []),
                     getRawPagesMethodBody,
-                    this,
-                    suppressions: ExperimentalApiHelpers.MergeSuppressions(
-                        rawPageProperties.SelectMany(ExperimentalApiHelpers.GetMemberSuppressions))),
+                    this),
 
                 new MethodProvider(
                     new MethodSignature(nameof(CollectionResult.GetContinuationToken),
@@ -358,15 +357,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         new CSharpType(typeof(ContinuationToken)),
                         $"The continuation token for the specified page.",
                         [PageParameter]),
-                    BuildGetContinuationToken(continuationProperties),
-                    this,
-                    suppressions: ExperimentalApiHelpers.MergeSuppressions(
-                        continuationProperties.SelectMany(ExperimentalApiHelpers.GetMemberSuppressions)))
+                    BuildGetContinuationToken(),
+                    this)
             };
 
             if (ItemModelType != null)
             {
-                List<PropertyProvider> itemProperties = [];
                 methods.Add(new MethodProvider(
                                 new MethodSignature(IsAsync ? "GetValuesFromPageAsync" : "GetValuesFromPage",
                                 $"Gets the values from the specified page.",
@@ -378,10 +374,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                                     new CSharpType(typeof(IEnumerable<>), ItemModelType),
                                 $"The values from the specified page.",
                                 [PageParameter]),
-                        BuildGetValuesFromPages(itemProperties),
-                        this,
-                        suppressions: ExperimentalApiHelpers.MergeSuppressions(
-                            itemProperties.SelectMany(ExperimentalApiHelpers.GetMemberSuppressions))));
+                        BuildGetValuesFromPages(),
+                        this));
             }
 
             methods.Add(BuildGetNextResponseMethod());
@@ -392,7 +386,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     method.Suppressions,
                     ExperimentalApiHelpers.GetOperationSuppressions(Operation),
                     ExperimentalApiHelpers.GetReferenceSuppressions(Client.Type),
-                    ExperimentalApiHelpers.GetReferenceSuppressions(ResponseModelType)));
+                    ExperimentalApiHelpers.GetReferenceSuppressions(ResponseModelType),
+                    ResponseModel.CanonicalView.Properties.SelectMany(ExperimentalApiHelpers.GetMemberSuppressions)));
             }
             return methods.ToArray();
         }
@@ -426,9 +421,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 this);
         }
 
-        private MethodBodyStatement[] BuildGetValuesFromPages(ICollection<PropertyProvider> accessedProperties)
+        private MethodBodyStatement[] BuildGetValuesFromPages()
         {
-            var items = GetPropertyExpression(Paging.ItemPropertySegments, PageParameter.AsVariable(), accessedProperties);
+            var items = GetPropertyExpression(Paging.ItemPropertySegments, PageParameter.AsVariable());
             return
             IsAsync ?
                 [
@@ -443,7 +438,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ];
         }
 
-        private MethodBodyStatement[] BuildGetContinuationToken(ICollection<PropertyProvider> accessedProperties)
+        private MethodBodyStatement[] BuildGetContinuationToken()
         {
             // Simply return null if no continuation token or next link were defined.
             if (Paging.ContinuationToken == null && Paging.NextLink == null)
@@ -459,7 +454,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             switch (NextPageLocation)
             {
                 case InputResponseLocation.Body:
-                    var resultExpression = GetPropertyExpression(nextPagePropertySegments!, PageParameter.AsVariable(), accessedProperties);
+                    var resultExpression = GetPropertyExpression(nextPagePropertySegments!, PageParameter.AsVariable());
 
                     var ifElseStatement = nextPageType.Equals(typeof(Uri))
                         ? new IfElseStatement(new IfStatement(nextPageVariable.NotEqual(Null))
@@ -502,7 +497,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
         }
 
-        private MethodBodyStatement[] BuildGetRawPagesForNextLink(ICollection<PropertyProvider> accessedProperties)
+        private MethodBodyStatement[] BuildGetRawPagesForNextLink()
         {
             var nextPageVariable = new VariableExpression(typeof(Uri), "nextPageUri");
             return
@@ -529,7 +524,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     MethodBodyStatement.EmptyLine,
 
                     // Assign nextLinkUri from the result and check if it is null
-                    AssignAndCheckNextPageVariable(result, result.CastTo(ResponseModelType), nextPageVariable, accessedProperties),
+                    AssignAndCheckNextPageVariable(result, result.CastTo(ResponseModelType), nextPageVariable),
 
                     // Update message for next iteration
                     message.Assign(InvokeCreateRequestForNextLink(nextPageVariable)).Terminate()
@@ -537,7 +532,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             ];
         }
 
-        private MethodBodyStatement[] BuildGetRawPagesForContinuationToken(ICollection<PropertyProvider> accessedProperties)
+        private MethodBodyStatement[] BuildGetRawPagesForContinuationToken()
         {
             var nextTokenVariable = new VariableExpression(NextTokenField!.Type, "nextToken");
             return
@@ -564,7 +559,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     MethodBodyStatement.EmptyLine,
 
                     // Assign nextLinkUri from the result and check if it is null
-                    AssignAndCheckNextPageVariable(result, result.CastTo(ResponseModelType), nextTokenVariable, accessedProperties),
+                    AssignAndCheckNextPageVariable(result, result.CastTo(ResponseModelType), nextTokenVariable),
 
                     // Update message for next iteration
                     message.Assign(InvokeCreateRequestForContinuationToken(nextTokenVariable)).Terminate()
@@ -588,18 +583,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         protected MethodBodyStatement[] AssignAndCheckNextPageVariable(ClientResponseApi result, ValueExpression responseModel, VariableExpression nextPage)
-            => AssignAndCheckNextPageVariable(result, responseModel, nextPage, null);
-
-        private MethodBodyStatement[] AssignAndCheckNextPageVariable(
-            ClientResponseApi result,
-            ValueExpression responseModel,
-            VariableExpression nextPage,
-            ICollection<PropertyProvider>? accessedProperties)
         {
             switch (NextPageLocation)
             {
                 case InputResponseLocation.Body:
-                    var resultExpression = BuildGetPropertyExpression(NextPagePropertySegments, responseModel, accessedProperties);
+                    var resultExpression = BuildGetPropertyExpression(NextPagePropertySegments, responseModel);
                     if (Paging.ContinuationToken != null || NextPagePropertyType.Equals(typeof(Uri)))
                     {
                         IfStatement condition = NextPagePropertyType.Equals(typeof(Uri))

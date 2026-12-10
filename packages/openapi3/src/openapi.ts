@@ -1419,10 +1419,13 @@ function createOAPIEmitter(
       required: requiredProperties,
     };
 
-    const name =
+    let name =
       "name" in body.type && body.type.name !== ""
         ? getOpenAPITypeName(program, body.type, typeNameOptions)
         : undefined;
+    if (name !== undefined) {
+      name = ensureValidComponentFixedFieldKey(program, body.type, name);
+    }
     if (name) {
       root.components!.schemas![name] = schema;
     }

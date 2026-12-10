@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -21,6 +22,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 {
     internal sealed class NamedTypeSymbolProvider : TypeProvider
     {
+        private static readonly ConditionalWeakTable<Compilation, string[]> _globalUsingNamespaceCandidates = new();
         private INamedTypeSymbol _namedTypeSymbol;
         private readonly Compilation _compilation;
         private string? _metadataName;
@@ -213,63 +215,55 @@ namespace Microsoft.TypeSpec.Generator.Providers
             List<PropertyProvider> properties = new List<PropertyProvider>();
             foreach (var propertySymbol in _namedTypeSymbol.GetMembers().OfType<IPropertySymbol>())
             {
-                properties.Add(BuildProperty(propertySymbol));
+                var modifiers = GetAccessModifier(propertySymbol.DeclaredAccessibility);
+                if (propertySymbol.IsStatic)
+                {
+                    modifiers |= MethodSignatureModifiers.Static;
+                }
+                if (propertySymbol.IsVirtual)
+                {
+                    modifiers |= MethodSignatureModifiers.Virtual;
+                }
+                if (propertySymbol.IsOverride)
+                {
+                    modifiers |= MethodSignatureModifiers.Override;
+                }
+                if (propertySymbol.IsAbstract)
+                {
+                    modifiers |= MethodSignatureModifiers.Abstract;
+                }
+                if (propertySymbol.IsSealed)
+                {
+                    modifiers |= MethodSignatureModifiers.Sealed;
+                }
+
+                var propertyProvider = new PropertyProvider(
+                    GetSymbolXmlDoc(propertySymbol, "summary"),
+                    modifiers,
+                    propertySymbol.Type.GetCSharpType(),
+                    propertySymbol.Name,
+                    new AutoPropertyBody(
+                        propertySymbol.SetMethod is not null,
+                        propertySymbol.SetMethod is null
+                            ? MethodSignatureModifiers.None
+                            : GetAccessModifier(propertySymbol.SetMethod.DeclaredAccessibility),
+                        GetPropertyInitializer(propertySymbol)),
+                    this,
+                    attributes: propertySymbol.GetAttributes().Select(a => new AttributeStatement(a)).ToArray())
+                {
+                    OriginalName = GetOriginalName(propertySymbol),
+                    IsInitOnly = propertySymbol.SetMethod?.IsInitOnly == true,
+                    HasUnsupportedBaseContract = propertySymbol.IsIndexer || propertySymbol.ReturnsByRef ||
+                        propertySymbol.ReturnsByRefReadonly || propertySymbol.IsRequired ||
+                        propertySymbol.GetMethod is null ||
+                        propertySymbol.GetMethod.DeclaredAccessibility != propertySymbol.DeclaredAccessibility,
+                    CustomProvider = new(() => propertySymbol.Type is INamedTypeSymbol propertyNamedTypeSymbol
+                        ? new NamedTypeSymbolProvider(propertyNamedTypeSymbol, _compilation)
+                        : null)
+                };
+                properties.Add(propertyProvider);
             }
             return [.. properties];
-        }
-
-        private PropertyProvider BuildProperty(IPropertySymbol propertySymbol)
-        {
-            var modifiers = GetAccessModifier(propertySymbol.DeclaredAccessibility);
-            if (propertySymbol.IsStatic)
-            {
-                modifiers |= MethodSignatureModifiers.Static;
-            }
-            if (propertySymbol.IsVirtual)
-            {
-                modifiers |= MethodSignatureModifiers.Virtual;
-            }
-            if (propertySymbol.IsOverride)
-            {
-                modifiers |= MethodSignatureModifiers.Override;
-            }
-            if (propertySymbol.IsAbstract)
-            {
-                modifiers |= MethodSignatureModifiers.Abstract;
-            }
-            if (propertySymbol.IsSealed)
-            {
-                modifiers |= MethodSignatureModifiers.Sealed;
-            }
-
-            return new PropertyProvider(
-                GetSymbolXmlDoc(propertySymbol, "summary"),
-                modifiers,
-                propertySymbol.Type.GetCSharpType(),
-                propertySymbol.Name,
-                new AutoPropertyBody(
-                    propertySymbol.SetMethod is not null,
-                    propertySymbol.SetMethod is null
-                        ? MethodSignatureModifiers.None
-                        : GetAccessModifier(propertySymbol.SetMethod.DeclaredAccessibility),
-                    GetPropertyInitializer(propertySymbol)),
-                this,
-                attributes: propertySymbol.GetAttributes().Select(a => new AttributeStatement(a)).ToArray())
-            {
-                OriginalName = GetOriginalName(propertySymbol),
-                // Build only the overridden member so deep hierarchies do not rebuild every ancestor property.
-                BaseProperty = propertySymbol.OverriddenProperty is { } baseProperty
-                    ? new NamedTypeSymbolProvider(baseProperty.ContainingType, _compilation).BuildProperty(baseProperty)
-                    : null,
-                IsInitOnly = propertySymbol.SetMethod?.IsInitOnly == true,
-                HasUnsupportedBaseContract = propertySymbol.IsIndexer || propertySymbol.ReturnsByRef ||
-                    propertySymbol.ReturnsByRefReadonly || propertySymbol.IsRequired ||
-                    propertySymbol.GetMethod is null ||
-                    propertySymbol.GetMethod.DeclaredAccessibility != propertySymbol.DeclaredAccessibility,
-                CustomProvider = new(() => propertySymbol.Type is INamedTypeSymbol propertyNamedTypeSymbol
-                    ? new NamedTypeSymbolProvider(propertyNamedTypeSymbol, _compilation)
-                    : null)
-            };
         }
 
         private ValueExpression? GetPropertyInitializer(IPropertySymbol propertySymbol)
@@ -409,8 +403,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     GetSymbolXmlDoc(methodSymbol, "returns"),
                     [.. methodSymbol.Parameters.Select(p => ConvertToParameterProvider(methodSymbol, p))],
                     Attributes: [.. methodSymbol.GetAttributes()
-                        .Where(a => a.AttributeClass?.ToDisplayString() is { } name
-                            && (name == typeof(ExperimentalAttribute).FullName || name == typeof(ObsoleteAttribute).FullName))
+                        .Where(a => a.AttributeClass?.ToDisplayString() == typeof(ExperimentalAttribute).FullName)
                         .Select(a => new AttributeStatement(a))],
                     GenericArguments: methodSymbol.TypeParameters.IsEmpty
                         ? null
@@ -457,7 +450,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 var semanticModel = _compilation.GetSemanticModel(typeDeclaration.SyntaxTree);
-                var namespaceCandidates = GetNamespaceCandidates(typeDeclaration);
+                var namespaceCandidates = GetNamespaceCandidates(typeDeclaration, semanticModel);
                 AddPublicTypeSignatureDependencyTypes(typeDeclaration, dependencies, semanticModel, namespaceCandidates);
             }
 
@@ -467,7 +460,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private void AddBodyDependencyTypes(SyntaxNode syntax, HashSet<CSharpType> dependencies)
         {
             var semanticModel = _compilation.GetSemanticModel(syntax.SyntaxTree);
-            AddSyntaxTypeReferences(syntax, dependencies, semanticModel, GetNamespaceCandidates(syntax));
+            AddSyntaxTypeReferences(syntax, dependencies, semanticModel, GetNamespaceCandidates(syntax, semanticModel));
 
             foreach (var invocation in syntax.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
@@ -487,7 +480,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private void AddPublicSignatureDependencyTypes(MemberDeclarationSyntax member, HashSet<CSharpType> dependencies)
         {
             var semanticModel = _compilation.GetSemanticModel(member.SyntaxTree);
-            var namespaceCandidates = GetNamespaceCandidates(member);
+            var namespaceCandidates = GetNamespaceCandidates(member, semanticModel);
             switch (member)
             {
                 case MethodDeclarationSyntax method:
@@ -562,7 +555,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             foreach (var type in node.DescendantNodesAndSelf().OfType<TypeSyntax>())
             {
-                if (type.IsPartOfStructuredTrivia())
+                if (type.IsPartOfStructuredTrivia() ||
+                    type.Parent is QualifiedNameSyntax or AliasQualifiedNameSyntax)
                 {
                     continue;
                 }
@@ -643,8 +637,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     break;
                 case QualifiedNameSyntax qualifiedName:
-                    AddQualifiedUnresolvedDependencyType(dependencies, qualifiedName);
-                    AddSyntaxTypeReference(qualifiedName.Right, dependencies, semanticModel, namespaceCandidates);
+                    AddQualifiedUnresolvedDependencyType(dependencies, qualifiedName, semanticModel, namespaceCandidates);
+                    if (qualifiedName.Right is GenericNameSyntax qualifiedGenericName)
+                    {
+                        foreach (var argument in qualifiedGenericName.TypeArgumentList.Arguments)
+                        {
+                            AddSyntaxTypeReference(argument, dependencies, semanticModel, namespaceCandidates);
+                        }
+                    }
                     break;
                 case AliasQualifiedNameSyntax aliasQualifiedName:
                     AddSyntaxTypeReference(aliasQualifiedName.Name, dependencies, semanticModel, namespaceCandidates);
@@ -698,16 +698,42 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
-        private static void AddQualifiedUnresolvedDependencyType(HashSet<CSharpType> dependencies, QualifiedNameSyntax qualifiedName)
+        private static void AddQualifiedUnresolvedDependencyType(
+            HashSet<CSharpType> dependencies,
+            QualifiedNameSyntax qualifiedName,
+            SemanticModel semanticModel,
+            IReadOnlyList<string> namespaceCandidates)
         {
-            var fullName = qualifiedName.ToString();
-            var lastDot = fullName.LastIndexOf('.');
-            if (lastDot <= 0 || lastDot == fullName.Length - 1)
+            var name = qualifiedName.Right.Identifier.ValueText;
+            var arity = qualifiedName.Right is GenericNameSyntax genericName ? genericName.Arity : 0;
+            var qualifier = qualifiedName.Left.ToString();
+            const string globalAliasPrefix = "global::";
+            if (qualifier.StartsWith(globalAliasPrefix, StringComparison.Ordinal))
             {
+                dependencies.Add(CreateDependencyType(name, qualifier.Substring(globalAliasPrefix.Length), arity));
                 return;
             }
 
-            dependencies.Add(CreateDependencyType(fullName.Substring(lastDot + 1), fullName.Substring(0, lastDot)));
+            var qualifierSymbol = semanticModel.GetSymbolInfo(qualifiedName.Left).Symbol;
+            if (qualifierSymbol is INamespaceSymbol ||
+                qualifierSymbol is INamedTypeSymbol { TypeKind: not TypeKind.Error })
+            {
+                dependencies.Add(CreateDependencyType(name, qualifierSymbol.ToDisplayString(), arity));
+                return;
+            }
+
+            dependencies.Add(CreateDependencyType(name, qualifier, arity));
+            foreach (var ns in namespaceCandidates)
+            {
+                dependencies.Add(CreateDependencyType(name, $"{ns}.{qualifier}", arity));
+            }
+            for (var scope = semanticModel.GetEnclosingSymbol(qualifiedName.SpanStart); scope != null; scope = scope.ContainingSymbol)
+            {
+                if (scope is INamedTypeSymbol || scope is INamespaceSymbol { IsGlobalNamespace: false })
+                {
+                    dependencies.Add(CreateDependencyType(name, $"{scope.ToDisplayString()}.{qualifier}", arity));
+                }
+            }
         }
 
         private static CSharpType CreateDependencyType(string name, string ns, int genericArgumentCount = 0)
@@ -721,7 +747,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 isPublic: false,
                 isStruct: false);
 
-        private static IReadOnlyList<string> GetNamespaceCandidates(SyntaxNode node)
+        private static IReadOnlyList<string> GetNamespaceCandidates(SyntaxNode node, SemanticModel semanticModel)
         {
             var namespaces = new HashSet<string>(StringComparer.Ordinal);
             for (var current = node; current != null; current = current.Parent)
@@ -732,7 +758,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         namespaces.Add(namespaceDeclaration.Name.ToString());
                         foreach (var usingDirective in namespaceDeclaration.Usings)
                         {
-                            AddUsingNamespace(namespaces, usingDirective);
+                            AddUsingNamespace(namespaces, usingDirective, semanticModel);
                         }
                         break;
                 }
@@ -742,20 +768,52 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 foreach (var usingDirective in compilationUnit.Usings)
                 {
-                    AddUsingNamespace(namespaces, usingDirective);
+                    AddUsingNamespace(namespaces, usingDirective, semanticModel);
                 }
             }
 
+            namespaces.UnionWith(GetGlobalUsingNamespaceCandidates(semanticModel.Compilation));
             return [.. namespaces];
         }
 
-        private static void AddUsingNamespace(HashSet<string> namespaces, UsingDirectiveSyntax usingDirective)
+        internal static IReadOnlyList<string> GetGlobalUsingNamespaceCandidates(Compilation compilation)
+            => _globalUsingNamespaceCandidates.GetValue(compilation, static compilation =>
+            {
+                HashSet<string>? namespaces = null;
+                foreach (var syntaxTree in compilation.SyntaxTrees)
+                {
+                    if (syntaxTree.GetRoot() is not CompilationUnitSyntax compilationUnit)
+                    {
+                        continue;
+                    }
+
+                    foreach (var usingDirective in compilationUnit.Usings)
+                    {
+                        if (usingDirective.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword))
+                        {
+                            namespaces ??= new HashSet<string>(StringComparer.Ordinal);
+                            AddUsingNamespace(namespaces, usingDirective, compilation.GetSemanticModel(syntaxTree));
+                        }
+                    }
+                }
+
+                return namespaces is null ? [] : [.. namespaces];
+            });
+
+        private static void AddUsingNamespace(HashSet<string> namespaces, UsingDirectiveSyntax usingDirective, SemanticModel semanticModel)
         {
             if (usingDirective.Alias == null &&
-                !usingDirective.StaticKeyword.IsKind(SyntaxKind.StaticKeyword) &&
                 usingDirective.Name != null)
             {
-                namespaces.Add(usingDirective.Name.ToString());
+                if (usingDirective.StaticKeyword.IsKind(SyntaxKind.StaticKeyword) &&
+                    semanticModel.GetSymbolInfo(usingDirective.Name).Symbol is INamedTypeSymbol { TypeKind: not TypeKind.Error } type)
+                {
+                    namespaces.Add(type.ToDisplayString());
+                }
+                else
+                {
+                    namespaces.Add(usingDirective.Name.ToString());
+                }
             }
         }
 

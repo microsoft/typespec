@@ -61,6 +61,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildNamespace() => ClientProvider.Type.Namespace;
 
+        protected override bool IsSiblingPartial => true;
+
         protected override IReadOnlyList<MethodProvider> BuildMethodsForBackCompatibility(IEnumerable<MethodProvider> originalMethods)
             => [.. originalMethods];
 
@@ -793,8 +795,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     appendStatement = BuildQueryOrHeaderOrPathParameterNullCheck(propertyType, propertyAccess, appendStatement);
                 }
 
-                statements.Add(ExperimentalApiHelpers.Suppress(
-                    appendStatement, ExperimentalApiHelpers.GetMemberSuppressions(property)));
+                statements.Add(appendStatement);
             }
 
             return statements;

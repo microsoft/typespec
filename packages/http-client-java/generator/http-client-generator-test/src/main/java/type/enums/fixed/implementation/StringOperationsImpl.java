@@ -118,6 +118,8 @@ public final class StringOperationsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * getKnownValue.
      * <p><strong>Response Body Schema</strong></p>
@@ -137,9 +139,8 @@ public final class StringOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getKnownValueWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getKnownValue(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getKnownValue(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -161,8 +162,7 @@ public final class StringOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getKnownValueWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getKnownValueSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getKnownValueSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -185,9 +185,8 @@ public final class StringOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putKnownValueWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.putKnownValue(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putKnownValue(this.client.getEndpoint(), APPLICATION_JSON, body,
+            requestOptions, context));
     }
 
     /**
@@ -210,8 +209,8 @@ public final class StringOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putKnownValueWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putKnownValueSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.putKnownValueSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -234,9 +233,8 @@ public final class StringOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putUnknownValueWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.putUnknownValue(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putUnknownValue(this.client.getEndpoint(), APPLICATION_JSON,
+            body, requestOptions, context));
     }
 
     /**
@@ -259,7 +257,7 @@ public final class StringOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putUnknownValueWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putUnknownValueSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.putUnknownValueSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 }

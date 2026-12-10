@@ -21,7 +21,7 @@ export async function validateDependencies(
         trace(program, `Java Runtime in PATH is version ${javaRuntimeVersion}.`);
       }
       const javaMajorVersion = getJavaMajorVersion(javaRuntimeVersion);
-      if (javaMajorVersion < 11) {
+      if (javaMajorVersion < 17) {
         if (program && logDiagnostic) {
           reportDiagnostic(program, {
             code: "invalid-java-sdk-dependency",
