@@ -1,5 +1,5 @@
 {{ serializer.class_definition() }}
-    """{{ op_tools.wrap_string(client.description, "\n") | indent }}
+    """{{ op_tools.wrap_docstring_content(client.description, "\n") | indent }}
 
     {{ (op_tools.serialize_with_wrap(serializer.property_descriptions(async_mode), "\n ") + '"""\n') | indent }}
     {{ serializer.init_signature_and_response_type_annotation(async_mode) | indent }}
