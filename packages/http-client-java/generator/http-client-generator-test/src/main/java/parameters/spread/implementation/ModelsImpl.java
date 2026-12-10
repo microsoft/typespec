@@ -165,6 +165,8 @@ public final class ModelsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The spreadAsRequestBody operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -188,8 +190,7 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadAsRequestBodyWithResponseAsync(BinaryData bodyParameter,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.spreadAsRequestBody(this.client.getEndpoint(), contentType,
+        return FluxUtil.withContext(context -> service.spreadAsRequestBody(this.client.getEndpoint(), APPLICATION_JSON,
             bodyParameter, requestOptions, context));
     }
 
@@ -215,9 +216,8 @@ public final class ModelsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadAsRequestBodyWithResponse(BinaryData bodyParameter, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadAsRequestBodySync(this.client.getEndpoint(), contentType, bodyParameter, requestOptions,
-            Context.NONE);
+        return service.spreadAsRequestBodySync(this.client.getEndpoint(), APPLICATION_JSON, bodyParameter,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -243,9 +243,8 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadCompositeRequestOnlyWithBodyWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadCompositeRequestOnlyWithBody(this.client.getEndpoint(),
-            contentType, body, requestOptions, context));
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -271,8 +270,7 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadCompositeRequestOnlyWithBodyWithResponse(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadCompositeRequestOnlyWithBodySync(this.client.getEndpoint(), contentType, body,
+        return service.spreadCompositeRequestOnlyWithBodySync(this.client.getEndpoint(), APPLICATION_JSON, body,
             requestOptions, Context.NONE);
     }
 
@@ -339,9 +337,8 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadCompositeRequestWithResponseAsync(String name, String testHeader, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadCompositeRequest(this.client.getEndpoint(), name,
-            testHeader, contentType, body, requestOptions, context));
+            testHeader, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -369,8 +366,7 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadCompositeRequestWithResponse(String name, String testHeader, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadCompositeRequestSync(this.client.getEndpoint(), name, testHeader, contentType, body,
+        return service.spreadCompositeRequestSync(this.client.getEndpoint(), name, testHeader, APPLICATION_JSON, body,
             requestOptions, Context.NONE);
     }
 
@@ -399,9 +395,8 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> spreadCompositeRequestMixWithResponseAsync(String name, String testHeader,
         BinaryData spreadCompositeRequestMixRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.spreadCompositeRequestMix(this.client.getEndpoint(), name,
-            testHeader, contentType, spreadCompositeRequestMixRequest, requestOptions, context));
+            testHeader, APPLICATION_JSON, spreadCompositeRequestMixRequest, requestOptions, context));
     }
 
     /**
@@ -429,8 +424,7 @@ public final class ModelsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> spreadCompositeRequestMixWithResponse(String name, String testHeader,
         BinaryData spreadCompositeRequestMixRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.spreadCompositeRequestMixSync(this.client.getEndpoint(), name, testHeader, contentType,
+        return service.spreadCompositeRequestMixSync(this.client.getEndpoint(), name, testHeader, APPLICATION_JSON,
             spreadCompositeRequestMixRequest, requestOptions, Context.NONE);
     }
 }

@@ -1,5 +1,12 @@
 # Change Log - @typespec/playground
 
+## 0.19.1
+
+### Bug Fixes
+
+- [#12546](https://github.com/microsoft/typespec/pull/12546) Fix an uncaught `File ... not found` error in the output viewer when a failed compilation keeps showing the previous output files.
+
+
 ## 0.19.0
 
 ### Breaking Changes

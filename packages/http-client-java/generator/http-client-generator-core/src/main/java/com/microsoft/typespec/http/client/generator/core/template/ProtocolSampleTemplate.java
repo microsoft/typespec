@@ -19,8 +19,10 @@ public class ProtocolSampleTemplate implements IJavaTemplate<ProtocolExample, Ja
     }
 
     public void write(ProtocolExample protocolExample, JavaFile javaFile) {
-        ProtocolExampleWriter writer = new ProtocolExampleWriter(protocolExample);
+        write(protocolExample, javaFile, new ProtocolExampleWriter(protocolExample));
+    }
 
+    public void write(ProtocolExample protocolExample, JavaFile javaFile, ProtocolExampleWriter writer) {
         String filename = protocolExample.getFilename();
 
         javaFile.declareImport(writer.getImports());

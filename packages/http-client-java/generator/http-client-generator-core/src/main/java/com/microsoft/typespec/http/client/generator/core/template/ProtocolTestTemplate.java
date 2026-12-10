@@ -23,12 +23,13 @@ public class ProtocolTestTemplate implements IJavaTemplate<TestContext<ProtocolE
 
     @Override
     public void write(TestContext<ProtocolExample> testContext, JavaFile context) {
+        write(testContext, context, new ProtocolExampleWriter(testContext.getTestCase()));
+    }
 
+    public void write(TestContext<ProtocolExample> testContext, JavaFile context, ProtocolExampleWriter caseWriter) {
         final String className = testContext.getTestCase().getFilename() + "Tests";
 
         ProtocolTestWriter writer = new ProtocolTestWriter(testContext);
-        ProtocolExampleWriter caseWriter = new ProtocolExampleWriter(testContext.getTestCase());
-
         Set<String> imports = writer.getImports();
         imports.addAll(caseWriter.getImports());
         context.declareImport(imports);

@@ -99,6 +99,8 @@ public final class NamingOpsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * summary of POST op
      * 
@@ -161,10 +163,8 @@ public final class NamingOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> postWithResponseAsync(String name, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.post(this.client.getEndpoint(), name, contentType, accept, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.post(this.client.getEndpoint(), name, APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -228,10 +228,8 @@ public final class NamingOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> postWithResponse(String name, BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.postSync(this.client.getEndpoint(), name, contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.postSync(this.client.getEndpoint(), name, APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -255,9 +253,8 @@ public final class NamingOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAnonymousWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getAnonymous(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAnonymous(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -281,7 +278,6 @@ public final class NamingOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAnonymousWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getAnonymousSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAnonymousSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

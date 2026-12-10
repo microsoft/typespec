@@ -8,7 +8,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import java.util.List;
@@ -78,12 +77,8 @@ public final class ReadOnlyModel implements JsonSerializable<ReadOnlyModel> {
      */
     @Generated
     public static ReadOnlyModel fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            ReadOnlyModel deserializedReadOnlyModel = new ReadOnlyModel();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return type.model.visibility.implementation.ClientUtils.readObject(jsonReader, ReadOnlyModel::new,
+            (deserializedReadOnlyModel, fieldName, reader) -> {
                 if ("optionalNullableIntList".equals(fieldName)) {
                     List<Integer> optionalNullableIntList = reader.readArray(reader1 -> reader1.getInt());
                     deserializedReadOnlyModel.optionalNullableIntList = optionalNullableIntList;
@@ -93,9 +88,6 @@ public final class ReadOnlyModel implements JsonSerializable<ReadOnlyModel> {
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedReadOnlyModel;
-        });
+            });
     }
 }

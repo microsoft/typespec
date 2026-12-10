@@ -79,6 +79,8 @@ public final class DogOperationsImpl {
             @BodyParam("application/json") BinaryData dog, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Update a dog as a dog.
      * <p><strong>Request Body Schema</strong></p>
@@ -117,10 +119,8 @@ public final class DogOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateDogAsDogWithResponseAsync(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.updateDogAsDog(this.client.getEndpoint(), contentType, accept,
-            dog, requestOptions, context));
+        return FluxUtil.withContext(context -> service.updateDogAsDog(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, dog, requestOptions, context));
     }
 
     /**
@@ -161,9 +161,7 @@ public final class DogOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateDogAsDogWithResponse(BinaryData dog, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.updateDogAsDogSync(this.client.getEndpoint(), contentType, accept, dog, requestOptions,
-            Context.NONE);
+        return service.updateDogAsDogSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, dog,
+            requestOptions, Context.NONE);
     }
 }

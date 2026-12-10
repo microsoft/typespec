@@ -7,7 +7,6 @@ package tsptest.armapiversionoverride.models;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -54,21 +53,14 @@ public final class NetworkInterfaceProperties implements JsonSerializable<Networ
      * @throws IOException If an error occurs while reading the NetworkInterfaceProperties.
      */
     public static NetworkInterfaceProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            NetworkInterfaceProperties deserializedNetworkInterfaceProperties = new NetworkInterfaceProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.armapiversionoverride.implementation.ResourceManagerUtils.readObject(jsonReader,
+            NetworkInterfaceProperties::new, (deserializedNetworkInterfaceProperties, fieldName, reader) -> {
                 if ("provisioningState".equals(fieldName)) {
                     deserializedNetworkInterfaceProperties.provisioningState
                         = ResourceProvisioningState.fromString(reader.getString());
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedNetworkInterfaceProperties;
-        });
+            });
     }
 }

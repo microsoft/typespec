@@ -200,6 +200,28 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected internal virtual bool ShouldWriteTypeXmlDocs => false;
 
+        /// <summary>
+        /// Indicates whether this provider represents a sibling partial declaration of another primary
+        /// <see cref="TypeProvider"/> (for example, <c>&lt;ClientName&gt;.Collections.cs</c> grouping paging helpers
+        /// for a client). Although C# treats all partial declarations equally, sibling partials exist solely to
+        /// organize generated members across files rather than declare a standalone type contract, so they can be
+        /// omitted when they have no remaining members, nested types, attributes, base type, or implemented interfaces.
+        /// </summary>
+        protected internal virtual bool IsSiblingPartial => false;
+
+        internal bool IsEmpty =>
+            Fields.Count == 0 &&
+            Constructors.Count == 0 &&
+            Properties.Count == 0 &&
+            Methods.Count == 0 &&
+            NestedTypes.Count == 0 &&
+            Implements.Count == 0 &&
+            Attributes.Count == 0 &&
+            WhereClause is null &&
+            (BaseType is null ||
+                (CustomCodeView?.BaseType is { } customBaseType && BaseType.Equals(customBaseType)) ||
+                (SerializationProviderOwner?.BaseType is { } ownerBaseType && BaseType.Equals(ownerBaseType)));
+
         protected internal virtual bool IsClientProvider => false;
 
         internal void PreserveXmlDocs()
@@ -370,6 +392,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private IReadOnlyList<TypeProvider>? _nestedTypes;
         public IReadOnlyList<TypeProvider> NestedTypes => _nestedTypes ??= BuildNestedTypesInternal();
+
+        /// <summary>
+        /// Whether the declaring type retains this nested type even without references to it.
+        /// Override to allow unreferenced nested implementation helpers to be removed.
+        /// </summary>
+        protected internal virtual bool IsRootedByDeclaringType => true;
 
         private IReadOnlyList<TypeProvider>? _serializationProviders;
 
@@ -837,6 +865,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// </summary>
         public virtual void Reset()
         {
+            _specView = new(BuildSpecView);
             _methods = null;
             _properties = null;
             _generatedPropertiesBySpecName.Clear();
