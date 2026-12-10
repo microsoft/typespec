@@ -45,6 +45,15 @@ function mvn {
         Directory = (Get-Location).Path
     })
     $global:LASTEXITCODE = [int]$global:JavaBuildFailMaven
+    if ($LASTEXITCODE -eq 0 -and ($args -contains 'checkstyle:check' -or $args -contains 'spotbugs:spotbugs')) {
+        $null = New-Item -ItemType Directory -Path 'target' -Force
+        if ($args -contains 'checkstyle:check') {
+            Set-Content -LiteralPath 'target/checkstyle-result.xml' -Value '<checkstyle />'
+        }
+        if ($args -contains 'spotbugs:spotbugs') {
+            Set-Content -LiteralPath 'target/spotbugsXml.xml' -Value '<BugCollection />'
+        }
+    }
 }
 
 function java { $global:LASTEXITCODE = 0 }
@@ -101,8 +110,37 @@ try {
         Assert-Equal 0 $builds.Count
         $spectorTests = @($global:JavaBuildCommands | Where-Object Tool -eq 'mvn' | Where-Object { $_.Arguments -contains 'test' })
         Assert-Equal 2 $spectorTests.Count
-        Assert-Equal (Join-Path $fixture 'generator/http-client-generator-test') $spectorTests[0].Directory
+        $azureTestDir = Join-Path $fixture 'generator/http-client-generator-test'
+        Assert-Equal $azureTestDir $spectorTests[0].Directory
         Assert-Equal (Join-Path $fixture 'generator/http-client-generator-clientcore-test') $spectorTests[1].Directory
+        $analysis = @($global:JavaBuildCommands | Where-Object { 'verify' -in $_.Arguments -or 'checkstyle:check' -in $_.Arguments -or 'spotbugs:spotbugs' -in $_.Arguments })
+        Assert-Equal 0 $analysis.Count
+
+        foreach ($analyzer in 'Checkstyle', 'SpotBugs') {
+            $global:JavaBuildCommands.Clear()
+            & './eng/scripts/Test-Packages.ps1' -Analyzer $analyzer
+            Assert-Equal 1 $global:JavaBuildCommands.Count
+            Assert-Equal 'mvn' $global:JavaBuildCommands[0].Tool
+            Assert-Equal $azureTestDir $global:JavaBuildCommands[0].Directory
+            $arguments = $global:JavaBuildCommands[0].Arguments
+            Assert-Equal ($analyzer -eq 'Checkstyle') ($arguments -contains 'checkstyle:check')
+            Assert-Equal ($analyzer -eq 'SpotBugs') ($arguments -contains 'spotbugs:spotbugs')
+            Assert-Equal ($analyzer -eq 'SpotBugs') ($arguments -contains 'compile')
+            Assert-Equal $false ($arguments -contains 'test')
+
+            $global:JavaBuildFailMaven = $true
+            $failure = $null
+            try {
+                & './eng/scripts/Test-Packages.ps1' -Analyzer $analyzer
+            }
+            catch {
+                $failure = $_.Exception.Message
+            }
+            finally {
+                $global:JavaBuildFailMaven = $false
+            }
+            Assert-Equal "$analyzer failed (Maven exit code 1)" $failure
+        }
 
         $global:JavaBuildCommands.Clear()
         $global:JavaBuildFailMaven = $true

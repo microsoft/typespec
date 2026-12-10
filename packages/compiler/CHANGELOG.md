@@ -1,5 +1,31 @@
 # Change Log - @typespec/compiler
 
+## 1.19.0
+
+### Features
+
+- [#12647](https://github.com/microsoft/typespec/pull/12647) Add `DocData.sourceTarget` to report diagnostics at the source of documentation, including inherited documentation. The field is available through `getDocData`, `getReturnsDocData`, and `getErrorsDocData`.
+
+  ```ts
+  const target = getDocData(program, type)?.sourceTarget ?? type;
+  context.reportDiagnostic({ target });
+  ```
+- [#12569](https://github.com/microsoft/typespec/pull/12569) Support importing `.mts` decorator modules from TypeSpec source files.
+
+  ~~~typespec
+  import "./decorators.mts";
+  ~~~
+
+### Bug Fixes
+
+- [#12640](https://github.com/microsoft/typespec/pull/12640) Make the deprecated `tsp vs install` command check for Visual Studio 2026 or later, matching the latest extension's requirements.
+- [#12721](https://github.com/microsoft/typespec/pull/12721) Report `augment-decorator-target` when an augment decorator targets a template parameter (e.g. `@@doc(Bar.a::type, "...")` where `a: T` comes from `model Bar is Test<Foo>`). Previously the decorator was silently dropped.
+- [#12060](https://github.com/microsoft/typespec/pull/12060) Serialize numeric default and example values as strings when the property or its scalar type uses `@encode(string)`, including values that come from a typed `const` and the items of arrays and tuples, also behind a nullable union. They were written as JSON numbers, and an `int64` value that a JavaScript number can't represent exactly was written as `null`. Object items of tuples, and of arrays behind a nullable union, now also use their model's encoded names and property encodings, as plain arrays already did. Property default values now keep their exact type, so an object default behind a union, such as `pet?: Pet | null = #{ name: "a" }`, keeps its properties instead of being written as `{}`. Serializing an object default or example whose type is a recursive union no longer overflows the stack.
+- [#12682](https://github.com/microsoft/typespec/pull/12682) Use OpenAPI string `const` discriminator values to name imported TypeSpec union variants when there is no explicit mapping. Preserve OpenAPI 3.2 default mappings and keep empty union variant names quoted when formatting TypeSpec.
+- [#12510](https://github.com/microsoft/typespec/pull/12510) Fix scalar initializers on template instantiations to preserve the instantiated scalar type and validate arguments against the instantiated parameter types.
+- [#12465](https://github.com/microsoft/typespec/pull/12465) Fix the formatter crashing or producing invalid code for comments inside an `import` statement or an empty object (`#{}`) or array (`#[]`) literal.
+
+
 ## 1.18.1
 
 ### Bug Fixes

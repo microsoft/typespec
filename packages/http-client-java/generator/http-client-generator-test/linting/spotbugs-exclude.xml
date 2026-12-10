@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FindBugsFilter
+    xmlns="https://github.com/spotbugs/filter/4.10.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://github.com/spotbugs/filter/4.10.0 https://raw.githubusercontent.com/spotbugs/spotbugs/4.10.0/spotbugs/etc/findbugsfilter.xsd">
+  <!-- These autorest generated APIs for existing Azure SDK components supports Java 7. Suppressing error for using
+  anonymous inner classes. -->
+  <Match>
+    <Class name="~com\.microsoft\.azure\.(.+)Impl"/>
+    <Bug pattern="SIC_INNER_SHOULD_BE_STATIC_ANON"/>
+  </Match>
+
+  <!-- Known issue in autorest where it will generate a variable with a value of null.
+  https://github.com/Azure/autorest.java/issues/324 -->
+  <Match>
+    <Or>
+      <Class name="~com\.microsoft\.azure\.(.+)Impl"/>
+      <Class name="~com\.azure\.(.+)Impl"/>
+    </Or>
+    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/>
+  </Match>
+
+  <!-- It is fine to have un-used variables, unread fields, anonymous static inner classes in javadoc code samples. -->
+  <Match>
+    <Or>
+      <Class name="~.*JavaDoc(CodeSnippets|CodeSamples|Samples)"/>
+      <Class name="~.*ReadmeSamples"/>
+    </Or>
+    <Bug pattern="DLS_DEAD_LOCAL_STORE,
+                  URF_UNREAD_FIELD,
+                  SIC_INNER_SHOULD_BE_STATIC_ANON,
+                  DLS_DEAD_LOCAL_STORE_SHADOWS_FIELD,
+                  NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS,
+                  NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+  </Match>
+
+  <!-- Exclude REC_CATCH_EXCEPTION and false positive error for management samples. All samples in management catch Exception instead of throw it. -->
+  <Match>
+    <Package name="~com\.azure\.resourcemanager(\.[^.]+)*\.samples(\.[^.]+)*"/>
+    <Bug pattern="REC_CATCH_EXCEPTION,
+                  RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE,
+                  RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/>
+  </Match>
+
+  <!-- Exclude NM_CLASS_NOT_EXCEPTION for all resource manager due to it is just naming -->
+  <Match>
+    <Class name="~com\.azure\.resourcemanager(\.[^.]+)*"/>
+    <Bug pattern="NM_CLASS_NOT_EXCEPTION"/>
+  </Match>
+
+  <!-- Exclude for Resource Manager generated code -->
+  <!-- NP_LOAD_OF_KNOWN_NULL_VALUE - Known issue in autorest of setting parameters when calling REST API -->
+  <!-- SIC_INNER_SHOULD_BE_STATIC_ANON - Known issue in autorest of inner Enumeration for InputStream response -->
+  <!-- UPM_UNCALLED_PRIVATE_METHOD - Known issue in autorest to generate method that might not be called -->
+  <!-- SKIPPED_CLASS_TOO_BIG - Nothing we can do about this -->
+  <!-- PZLA_PREFER_ZERO_LENGTH_ARRAYS - byte array will return null by generator -->
+  <Match>
+    <Or>
+      <Class name="~com\.azure\.resourcemanager(\.[^.]+)*\.fluent\.([^.]+)Client"/>
+      <Class name="~com\.azure\.resourcemanager(\.[^.]+)*\.implementation\.([^.]+)ClientImpl"/>
+    </Or>
+    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE,SKIPPED_CLASS_TOO_BIG,UPM_UNCALLED_PRIVATE_METHOD"/>
+  </Match>
+
+  <Match>
+    <Class name="~com\.azure\.resourcemanager(\.[^.]+)*\.fluent(\.[^.]+)*"/>
+    <Bug pattern="PZLA_PREFER_ZERO_LENGTH_ARRAYS"/>
+  </Match>
+
+  <Match>
+    <Class name="~com\.azure\.resourcemanager(\.[^.]+)*\.implementation\.([^.]+)ClientImpl([^.]*)"/>
+    <Bug pattern="SIC_INNER_SHOULD_BE_STATIC_ANON"/>
+  </Match>
+
+  <Match>
+    <And>
+      <Class name="~com\.azure\.resourcemanager(\.[^.]+)*\.implementation\.([^.]+)Impl"/>
+      <Or>
+        <Method name="manager"/>
+        <Method name="serviceClient"/>
+      </Or>
+    </And>
+    <Bug pattern="UPM_UNCALLED_PRIVATE_METHOD"/>
+  </Match>
+</FindBugsFilter>
