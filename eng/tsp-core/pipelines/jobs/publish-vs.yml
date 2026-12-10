@@ -29,8 +29,8 @@ jobs:
     displayName: Publish
     dependsOn: sign_vs
     pool:
-      name: $(WINDOWSPOOL)
-      image: $(WINDOWSVMIMAGE)
+      name: Azure Pipelines
+      vmImage: windows-2025-vs2026
       os: windows
 
     steps:
