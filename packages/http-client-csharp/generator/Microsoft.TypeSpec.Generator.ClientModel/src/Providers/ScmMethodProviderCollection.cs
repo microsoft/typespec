@@ -1522,11 +1522,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
 
                 // Try to find the corresponding convenience parameter using MethodParameterSegments
-                if (protocolParam.InputParameter?.MethodParameterSegments is { Count: > 1 }
+                if (protocolParam.InputParameter?.MethodParameterSegments is { Count: > 1 } segments
                     && nonBodyProperties?.ContainsKey(protocolParam.Name) != true)
                 {
                     // The MethodParameterSegments represents a path (e.g., ['Params', 'foo'] means params.foo)
-                    var rootParameterName = protocolParam.InputParameter.MethodParameterSegments[0].Name;
+                    var rootParameterName = segments[0].Name;
                     if (!convenienceParamsMap.TryGetValue(rootParameterName, out var convenienceParam))
                     {
                         continue;
@@ -1545,7 +1545,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     }
 
                     // Navigate through the property path
-                    var propertySegments = protocolParam.InputParameter.MethodParameterSegments
+                    var propertySegments = segments
                         .Skip(1)
                         .Select(p => p.Name)
                         .ToList();
@@ -1555,7 +1555,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     {
                         // An optional bag may be null. When it carries a required wire parameter the method asserts it
                         // instead (a null-safe access would yield no value for that parameter).
-                        var bagSegment = protocolParam.InputParameter.MethodParameterSegments[0];
+                        var bagSegment = segments[0];
                         ValueExpression bag = convenienceParam;
                         if (!bagSegment.IsRequired
                             && !RestClientProvider.IsOptionalBagWithRequiredParameter(ServiceMethod, bagSegment))

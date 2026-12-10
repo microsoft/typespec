@@ -4258,7 +4258,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         [Test]
         public async Task OptionsBagOverride_OptionalBag_ProtocolExpandsBagNullSafe()
         {
-            // https://github.com/microsoft/typespec/issues/12818
             // An optional bag defaults to null, so expanding it for CreateRequest must not dereference it directly.
             var resamplingEnum = InputFactory.StringEnum(
                 "Resampling",
@@ -4304,21 +4303,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
             Assert.IsNotNull(protocolMethod);
             Assert.IsNotNull(convenienceMethod);
-            Assert.IsTrue(protocolMethod!.Signature.Parameters.Any(p => p.Type.Name == "GetWidgetOptions"));
 
-            Assert.AreEqual(
-                Helpers.GetExpectedFromFile("Protocol"),
-                protocolMethod.BodyStatements!.ToDisplayString());
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
             // The convenience method forwards the (possibly null) bag as-is, without asserting it.
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
             Assert.AreEqual(
-                Helpers.GetExpectedFromFile("Convenience"),
-                convenienceMethod!.BodyStatements!.ToDisplayString());
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
         }
 
         [Test]
         public async Task OptionsBagOverride_OptionalBag_PagingExpandsBagNullSafe()
         {
-            // https://github.com/microsoft/typespec/issues/12818
             // Both paging methods expand the bag for the collection result, so a null bag must not be dereferenced.
             var optionsModel = InputFactory.Model(
                 "GetWidgetsOptions",
@@ -4355,18 +4351,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotNull(protocolMethod);
             Assert.IsNotNull(convenienceMethod);
 
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
             Assert.AreEqual(
-                Helpers.GetExpectedFromFile("Protocol"),
-                protocolMethod!.BodyStatements!.ToDisplayString());
-            Assert.AreEqual(
-                Helpers.GetExpectedFromFile("Convenience"),
-                convenienceMethod!.BodyStatements!.ToDisplayString());
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
         }
 
         [Test]
         public async Task OptionsBagOverride_OptionalBagWithRequiredParam_ProtocolStaysFlattened()
         {
-            // https://github.com/microsoft/typespec/issues/12818
             // An optional bag can be omitted entirely, so it cannot guarantee a required wire parameter. The
             // protocol method stays flattened, and the convenience method asserts the bag rather than expanding
             // it null-safely (`options?.Count` would be `int?`, which cannot be passed where `int` is required).
@@ -4405,21 +4399,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotNull(protocolMethod);
             Assert.IsNotNull(convenienceMethod);
 
-            var parameters = protocolMethod!.Signature.Parameters;
-            var actual = string.Join(", ", parameters.Select(p => $"{p.Type.Name} {p.Name}"));
-            Assert.IsFalse(parameters.Any(p => p.Type.Name == "GetWidgetOptions"), $"protocol must stay flattened, but was: ({actual})");
-            Assert.IsTrue(parameters.Any(p => p.Name == "id"), $"required parameter must stay on the signature, but was: ({actual})");
-
-            // The bag stays optional on the convenience signature.
-            var bagParameter = convenienceMethod!.Signature.Parameters.Single(p => p.Type.Name == "GetWidgetOptions");
-            Assert.IsNotNull(bagParameter.DefaultValue);
-
+            // The protocol method stays flattened, while the bag stays optional on the convenience signature.
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
             Assert.AreEqual(
-                Helpers.GetExpectedFromFile("Protocol"),
-                protocolMethod.BodyStatements!.ToDisplayString());
-            Assert.AreEqual(
-                Helpers.GetExpectedFromFile("Convenience"),
-                convenienceMethod.BodyStatements!.ToDisplayString());
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+        }
+
+        private static string WriteMethod(MethodProvider method)
+        {
+            using var writer = new CodeWriter();
+            writer.WriteMethod(method);
+            return writer.ToString(false);
         }
 
         [Test]
