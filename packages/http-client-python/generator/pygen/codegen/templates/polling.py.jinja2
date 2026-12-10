@@ -149,7 +149,7 @@ class {{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         repopulates metadata; it is not stored separately in continuation tokens.
 
         :rtype: Mapping[str, Any]
-        :return: The latest received selected metadata and operation ID, when available.
+        :return: The latest received selected status metadata.
         """
         return self._lro_metadata.details
 
