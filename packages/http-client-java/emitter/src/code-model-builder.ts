@@ -448,6 +448,10 @@ export class CodeModelBuilder {
     if (this.sdkContext.arm) {
       // ARM
       this.codeModel.arm = true;
+      const resourceProviders = this.sdkContext.sdkPackage.metadata.resourceProviders;
+      if (resourceProviders) {
+        this.codeModel.resourceProviders = resourceProviders;
+      }
       this.options["group-etag-headers"] = false;
     }
 
