@@ -42,6 +42,8 @@ jobs:
 
       - task: AzureCLI@2
         displayName: Publish
+        env:
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         inputs:
           azureSubscription: azure-sdk-vsmarketplace
           scriptType: pscore
@@ -52,7 +54,7 @@ jobs:
             $vssdkVersion = "18.13.1091"
             $vssdkDir = Join-Path "$(Agent.TempDirectory)" "vssdk-buildtools"
             $nupkg = "$vssdkDir.zip"
-            Invoke-WebRequest -Uri "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/flat2/microsoft.vssdk.buildtools/$vssdkVersion/microsoft.vssdk.buildtools.$vssdkVersion.nupkg" -OutFile $nupkg
+            Invoke-WebRequest -Uri "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/flat2/microsoft.vssdk.buildtools/$vssdkVersion/microsoft.vssdk.buildtools.$vssdkVersion.nupkg" -Headers @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" } -OutFile $nupkg
             Expand-Archive -Path $nupkg -DestinationPath $vssdkDir -Force
             $vsixPublisher = Get-ChildItem -Path $vssdkDir -Filter "VsixPublisher.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
             if (!$vsixPublisher) {
