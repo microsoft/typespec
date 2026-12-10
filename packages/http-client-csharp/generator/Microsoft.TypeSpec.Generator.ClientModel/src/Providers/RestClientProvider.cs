@@ -1390,6 +1390,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     parameter.SpreadSource = spreadSource;
                 }
+                else if (methodType is ScmMethodKind.Convenience
+                    && parameter.Location != ParameterLocation.Body
+                    && !parameter.Type.IsValueType
+                    && IsOptionalBagWithRequiredParameter(serviceMethod, inputParam))
+                {
+                    // The bag stays optional on the signature, but the request cannot be built without it.
+                    parameter.Validation = ParameterValidationType.AssertNotNull;
+                }
 
                 switch (parameter.Location)
                 {
@@ -1488,6 +1496,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return true;
             }
 
+            // An optional bag can be omitted entirely, so it cannot guarantee a required wire parameter.
+            if (!segments[0].IsRequired)
+            {
+                return false;
+            }
+
             var currentType = segments[0].Type;
             for (int i = 1; i < segments.Count; i++)
             {
@@ -1506,6 +1520,32 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Determines whether <paramref name="methodParameter"/> is an optional options bag that carries a required
+        /// wire parameter. Omitting the bag leaves no value for that parameter, so the bag cannot be expanded
+        /// null-safely and must be supplied instead.
+        /// </summary>
+        internal static bool IsOptionalBagWithRequiredParameter(InputServiceMethod serviceMethod, InputParameter methodParameter)
+        {
+            if (methodParameter.IsRequired)
+            {
+                return false;
+            }
+
+            foreach (var parameter in serviceMethod.Operation.Parameters)
+            {
+                if (parameter.IsRequired
+                    && parameter.MethodParameterSegments is { Count: > 1 } segments
+                    && (ReferenceEquals(segments[0], methodParameter)
+                        || string.Equals(segments[0].Name, methodParameter.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static InputModelProperty? FindPropertyInHierarchy(InputModelType model, string name)

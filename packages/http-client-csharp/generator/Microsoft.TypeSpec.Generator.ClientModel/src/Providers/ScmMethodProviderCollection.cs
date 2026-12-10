@@ -1553,7 +1553,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     if (ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(convenienceParam.Type, out var typeProvider) &&
                         typeProvider is ModelProvider paramModel)
                     {
-                        var propertyExpression = paramModel.GetPropertyExpression(convenienceParam, propertySegments, out var leafProperty);
+                        // An optional bag may be null. When it carries a required wire parameter the method asserts it
+                        // instead (a null-safe access would yield no value for that parameter).
+                        var bagSegment = protocolParam.InputParameter.MethodParameterSegments[0];
+                        ValueExpression bag = convenienceParam;
+                        if (!bagSegment.IsRequired
+                            && !RestClientProvider.IsOptionalBagWithRequiredParameter(ServiceMethod, bagSegment))
+                        {
+                            bag = bag.NullConditional();
+                        }
+
+                        var propertyExpression = paramModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);
 
                         // When the options property is an enum but the protocol method flattens it to its
                         // serialized (string/number) form, serialize it before forwarding, mirroring the
@@ -2023,7 +2033,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
 
                 var propertySegments = segments.Skip(1).Select(s => s.Name).ToList();
-                var propertyExpression = groupModel.GetPropertyExpression(groupParameter, propertySegments, out var leafProperty);
+                // An optional bag may be null. Grouping requires every required wire parameter to come from a
+                // required bag, so every value read from an optional bag is optional and can be null.
+                ValueExpression bag = segments[0].IsRequired ? groupParameter : ((ValueExpression)groupParameter).NullConditional();
+                var propertyExpression = groupModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);
 
                 // CreateRequest takes the serialized (string/number) form of an enum, so convert before forwarding.
                 if (leafProperty.Type.IsEnum && !createRequestParameter.Type.IsEnum)
