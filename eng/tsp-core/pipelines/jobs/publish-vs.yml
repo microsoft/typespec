@@ -49,16 +49,46 @@ jobs:
           workingDirectory: packages/typespec-vs
           inlineScript: |
             $ErrorActionPreference = "Stop"
-            $vssdkVersion = "18.13.1091"
+            $csproj = [xml](Get-Content "src/Microsoft.TypeSpec.VS.csproj")
+            $vssdkVersion = ($csproj.Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq "Microsoft.VSSDK.BuildTools" }).Version
             $vssdkDir = Join-Path "$(Agent.TempDirectory)" "vssdk-buildtools"
             $nupkg = "$vssdkDir.zip"
             Invoke-WebRequest -Uri "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/flat2/microsoft.vssdk.buildtools/$vssdkVersion/microsoft.vssdk.buildtools.$vssdkVersion.nupkg" -OutFile $nupkg
             Expand-Archive -Path $nupkg -DestinationPath $vssdkDir -Force
-            $vsixPublisher = Get-ChildItem -Path $vssdkDir -Filter "VsixPublisher.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-            if (!$vsixPublisher) {
-              throw "VsixPublisher.exe was not found in Microsoft.VSSDK.BuildTools $vssdkVersion."
-            }
+            $vsixPublisher = Join-Path $vssdkDir "tools/vssdk/bin/VsixPublisher.exe" -Resolve
             Write-Output "Using $vsixPublisher (Microsoft.VSSDK.BuildTools $vssdkVersion)"
+
+            $configPath = "$vsixPublisher.config"
+            $config = [xml](Get-Content $configPath)
+            $assemblyNamespace = "urn:schemas-microsoft-com:asm.v1"
+            $namespaceManager = [System.Xml.XmlNamespaceManager]::new($config.NameTable)
+            $namespaceManager.AddNamespace("asm", $assemblyNamespace)
+            $assemblyBindings = $config.SelectNodes("/configuration/runtime/asm:assemblyBinding", $namespaceManager)
+            if ($assemblyBindings.Count -eq 0) {
+              throw "No assembly binding section found in $configPath."
+            }
+            foreach ($assemblyName in @("Microsoft.Identity.Client", "Microsoft.Identity.Client.Extensions.Msal")) {
+              $assemblyPath = Join-Path (Join-Path (Split-Path $vsixPublisher) "lib") "$assemblyName.dll"
+              $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($assemblyPath)
+              $existingIdentity = $config.SelectSingleNode("/configuration/runtime/asm:assemblyBinding/asm:dependentAssembly/asm:assemblyIdentity[@name='$assemblyName']", $namespaceManager)
+              if ($existingIdentity) {
+                continue
+              }
+              $token = [Convert]::ToHexString($assembly.GetPublicKeyToken()).ToLowerInvariant()
+              $dependentAssembly = $config.CreateElement("dependentAssembly", $assemblyNamespace)
+              $identity = $config.CreateElement("assemblyIdentity", $assemblyNamespace)
+              $identity.SetAttribute("name", $assemblyName)
+              $identity.SetAttribute("publicKeyToken", $token)
+              $identity.SetAttribute("culture", "neutral")
+              $redirect = $config.CreateElement("bindingRedirect", $assemblyNamespace)
+              $redirect.SetAttribute("oldVersion", "0.0.0.0-$($assembly.Version)")
+              $redirect.SetAttribute("newVersion", $assembly.Version.ToString())
+              $null = $dependentAssembly.AppendChild($identity)
+              $null = $dependentAssembly.AppendChild($redirect)
+              $null = $assemblyBindings[0].AppendChild($dependentAssembly)
+              Write-Output "Added binding redirect for $assemblyName to $($assembly.Version)."
+            }
+            $config.Save($configPath)
 
             # 499b84ac-1321-427f-aa17-267ca6975798 is ADO resource id.
             $aadToken = az account get-access-token --query accessToken --resource 499b84ac-1321-427f-aa17-267ca6975798 -o tsv
