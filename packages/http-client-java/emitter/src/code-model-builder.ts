@@ -66,7 +66,7 @@ import {
 } from "@typespec/compiler";
 import { $ } from "@typespec/compiler/typekit";
 import type { Authentication, HttpStatusCodeRange, HttpStatusCodesEntry } from "@typespec/http";
-import { Visibility, getAuthentication, getHeaderFieldName } from "@typespec/http";
+import { Visibility, getAuthentication } from "@typespec/http";
 import type {} from "@typespec/http-client/typekit";
 import { getSegment } from "@typespec/rest";
 import { getAddedOnVersions } from "@typespec/versioning";
@@ -448,6 +448,10 @@ export class CodeModelBuilder {
     if (this.sdkContext.arm) {
       // ARM
       this.codeModel.arm = true;
+      const resourceProviders = this.sdkContext.sdkPackage.metadata.resourceProviders;
+      if (resourceProviders) {
+        this.codeModel.resourceProviders = resourceProviders;
+      }
       this.options["group-etag-headers"] = false;
     }
 
@@ -1846,8 +1850,8 @@ export class CodeModelBuilder {
   private getLroPollingHeaderName(lroMetadata: SdkLroServiceMetadata): string | undefined {
     const step = lroMetadata.statusMonitorStep;
     const link = step?.kind === "nextOperationReference" ? step.target.link : step?.target;
-    if (link?.location === "ResponseHeader" && link.property.__raw) {
-      const headerName = getHeaderFieldName(this.program, link.property.__raw).toLowerCase();
+    if (link?.location === "ResponseHeader") {
+      const headerName = link.property.serializedName.toLowerCase();
       return headerName === "operation-location" ? undefined : headerName;
     }
     return undefined;
@@ -1874,16 +1878,14 @@ export class CodeModelBuilder {
               : statusMonitorStep?.operation
             : undefined;
         const source = selection.source;
-        const header = source.property.__raw;
         if (
           statusMonitorOperation &&
           source.location === "ResponseHeader" &&
-          header &&
           statusMonitorOperation.path.includes(`{${selection.pathParameter.serializedName}}`)
         ) {
           operationId.pathTemplate = statusMonitorOperation.path;
           operationId.pathParameterSerializedName = selection.pathParameter.serializedName;
-          operationId.pollingHeaderName = getHeaderFieldName(this.program, header).toLowerCase();
+          operationId.pollingHeaderName = source.property.serializedName.toLowerCase();
         } else {
           reportDiagnostic(this.program, {
             code: "generator-warning",

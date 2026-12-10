@@ -1,3 +1,4 @@
+import type { SdkResourceProviderMetadata } from "@azure-tools/typespec-client-generator-core";
 import type { Client } from "./client.js";
 import type { OperationGroup } from "./operation.js";
 import type { Schemas } from "./schemas.js";
@@ -26,6 +27,7 @@ export interface CodeModel extends Metadata {
   arm?: boolean;
 
   apiVersionMap?: Record<string, string>;
+  resourceProviders?: SdkResourceProviderMetadata[];
 
   // cross-language metadata
   crossLanguagePackageId?: string;
