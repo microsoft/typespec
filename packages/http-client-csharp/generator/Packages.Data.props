@@ -21,7 +21,8 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(IsGeneratedTestProject)' == 'true' And '$(TargetFramework)' == 'netstandard2.0'">
-    <!-- Override the transitive dependency from System.ClientModel for GHSA-jhxf-6qff-p2jg. -->
+    <!-- Override the vulnerable System.Text.Json version brought in transitively by System.ClientModel. -->
+    <!-- TODO: Remove once System.ClientModel depends on System.Text.Json 10.0.16 or later. -->
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 </Project>
