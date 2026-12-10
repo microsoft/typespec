@@ -40,67 +40,12 @@ jobs:
         artifact: vs-extension-signed
         displayName: Download VS extension(.vsix) from pipeline artifacts
 
-      # The VsixPublisher.exe installed with VS 2022 on the agent image crashes with a System.Memory
-      # binding mismatch, so use the one shipped in the Microsoft.VSSDK.BuildTools package instead.
-      - task: AzureCLI@2
+      - task: PublishVisualStudioExtension@5
         displayName: Publish
         inputs:
-          azureSubscription: azure-sdk-vsmarketplace
-          scriptType: pscore
-          scriptLocation: inlineScript
-          workingDirectory: packages/typespec-vs
-          inlineScript: |
-            $ErrorActionPreference = "Stop"
-            $csproj = [xml](Get-Content "src/Microsoft.TypeSpec.VS.csproj")
-            $vssdkVersion = ($csproj.Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq "Microsoft.VSSDK.BuildTools" }).Version
-            $vssdkDir = Join-Path "$(Agent.TempDirectory)" "vssdk-buildtools"
-            $nupkg = "$vssdkDir.zip"
-            Invoke-WebRequest -Uri "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/flat2/microsoft.vssdk.buildtools/$vssdkVersion/microsoft.vssdk.buildtools.$vssdkVersion.nupkg" -OutFile $nupkg
-            Expand-Archive -Path $nupkg -DestinationPath $vssdkDir -Force
-            $vsixPublisher = Join-Path $vssdkDir "tools/VSSDK/bin/VsixPublisher.exe" -Resolve
-            Write-Output "Using $vsixPublisher (Microsoft.VSSDK.BuildTools $vssdkVersion)"
-
-            # The package omits redirects for dependencies such as MSAL. Bind to the shipped versions.
-            $configPath = "$vsixPublisher.config"
-            $config = [xml](Get-Content $configPath)
-            $assemblyNamespace = "urn:schemas-microsoft-com:asm.v1"
-            $redirectedAssemblies = $config.configuration.runtime.assemblyBinding.dependentAssembly.assemblyIdentity.name
-            $bindings = $config.CreateElement("assemblyBinding", $assemblyNamespace)
-            foreach ($dll in Get-ChildItem (Join-Path (Split-Path $vsixPublisher) "lib") -Filter "*.dll") {
-              try {
-                $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll.FullName)
-              } catch [System.BadImageFormatException] {
-                Write-Verbose "Skipping native library $($dll.Name)"
-                continue
-              }
-              $token = [Convert]::ToHexString($assembly.GetPublicKeyToken()).ToLowerInvariant()
-              if (!$token -or $assembly.Name -in $redirectedAssemblies) {
-                continue
-              }
-              $dependency = $config.CreateElement("dependentAssembly", $assemblyNamespace)
-              $identity = $config.CreateElement("assemblyIdentity", $assemblyNamespace)
-              $identity.SetAttribute("name", $assembly.Name)
-              $identity.SetAttribute("publicKeyToken", $token)
-              $identity.SetAttribute("culture", "neutral")
-              $redirect = $config.CreateElement("bindingRedirect", $assemblyNamespace)
-              $redirect.SetAttribute("oldVersion", "0.0.0.0-$($assembly.Version)")
-              $redirect.SetAttribute("newVersion", $assembly.Version.ToString())
-              $null = $dependency.AppendChild($identity)
-              $null = $dependency.AppendChild($redirect)
-              $null = $bindings.AppendChild($dependency)
-            }
-            $null = $config.configuration.runtime.AppendChild($bindings)
-            $config.Save($configPath)
-
-            # 499b84ac-1321-427f-aa17-267ca6975798 is ADO resource id.
-            $aadToken = az account get-access-token --query accessToken --resource 499b84ac-1321-427f-aa17-267ca6975798 -o tsv
-            $vsixPath = Resolve-Path "$(Pipeline.Workspace)/vs-extension-signed/Microsoft.Typespec.VS.vsix"
-            $ErrorActionPreference = "Continue"
-            $stdout = (& $vsixPublisher publish -payload $vsixPath -publishManifest "publishManifest.json" -personalAccessToken $aadToken -ignoreWarnings "VSIXValidatorWarning01,VSIXValidatorWarning02,VSIXValidatorWarning08" 2>&1)
-            $publisherExitCode = $LASTEXITCODE
-            Write-Output $stdout
-            if ($publisherExitCode -eq 0) {
-              Write-Output "Successfully published VSIX"
-            } else {
-              exit $publisherExitCode
-            }
+          connectTo: AzureRM
+          connectedServiceNameAzureRM: azure-sdk-vsmarketplace
+          vsixFile: $(Pipeline.Workspace)/vs-extension-signed/Microsoft.Typespec.VS.vsix
+          manifestFile: $(Build.SourcesDirectory)/packages/typespec-vs/publishManifest.json
+          publisherId: typespec
+          ignoreWarnings: VSIXValidatorWarning01,VSIXValidatorWarning02,VSIXValidatorWarning08
