@@ -140,6 +140,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildName() => _model.Name;
 
+        protected override bool IsSiblingPartial => true;
+
         protected override CSharpType? BuildBaseType() => _model.BaseType;
 
         protected override IReadOnlyList<CSharpType> BuildHelperDependencyTypes() => _rawDataField != null || _additionalProperties.Value.Length > 0
@@ -1466,12 +1468,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
             else if (_jsonPatchProperty != null)
             {
-                // If we have a JsonPatch property, we want to add any unknown properties to the patch
+                // If we have a JsonPatch property, we want to add any unknown properties to the patch.
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                var jsonPatchSet = _jsonPatchProperty.AsVariableExpression.As<JsonPatch>().Set(
-                    IndexerExpression.FromCollection(Spread(LiteralU8("$.")), Spread(Utf8Snippets.GetBytes(jsonProperty.Name()))),
-                    jsonProperty.Value().GetUtf8Bytes());
-                propertyDeserializationStatements.Add(jsonPatchSet);
+                propertyDeserializationStatements.Add(_jsonPatchProperty.AsVariableExpression.As<JsonPatch>().Set(jsonProperty.GetJsonPatchPath(), jsonProperty.Value().GetUtf8Bytes()));
 #pragma warning restore SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             }
             else if (rawBinaryData != null)

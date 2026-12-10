@@ -1,5 +1,6 @@
 import type { HttpMethod, MockBody, MockMultipartBody, ResolverConfig } from "@typespec/spec-api";
 import { expandDyns } from "@typespec/spec-api";
+import { resolveMockApiUrl } from "../utils/route-utils.js";
 
 export interface ServiceRequest {
   method: HttpMethod;
@@ -31,15 +32,7 @@ function renderMultipartRequest(body: MockMultipartBody) {
 }
 
 function resolveUrl(request: ServiceRequest, config: ResolverConfig) {
-  let endpoint = request.url;
-
-  if (request.pathParams) {
-    for (const [key, value] of Object.entries(request.pathParams)) {
-      endpoint = endpoint.replaceAll(`:${key}`, String(value));
-    }
-  }
-
-  endpoint = endpoint.replaceAll("\\:", ":");
+  let endpoint = resolveMockApiUrl(request.url, request.pathParams);
 
   if (request.query) {
     const resolved = expandDyns(request.query, config);

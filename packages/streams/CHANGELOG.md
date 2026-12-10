@@ -1,5 +1,9 @@
 # Changelog - @typespec/streams
 
+## 0.89.0
+
+No changes, version bump only.
+
 ## 0.88.0
 
 No changes, version bump only.
