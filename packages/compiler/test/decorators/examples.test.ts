@@ -29,6 +29,17 @@ async function getOpExamplesFor(code: string) {
 
 describe("@example", () => {
   describe("model", () => {
+    it("accepts an int64 value beyond the JS safe integer range", async () => {
+      const { examples } = await getExamplesFor(`
+      model test {
+        @example(123456789123456789)
+        /*test*/b: int64;
+      }
+    `);
+      expect(examples).toHaveLength(1);
+      expect(examples[0].value.valueKind).toBe("NumericValue");
+    });
+
     it("valid", async () => {
       const { program, examples, target } = await getExamplesFor(`
       @example(#{ a: 1, b: 2 })
