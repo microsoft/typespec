@@ -75,7 +75,7 @@
     "@typespec/compiler": "1.19.0",
     "@typespec/events": "0.89.0",
     "@typespec/http": "1.19.0",
-    "@typespec/http-client": "0.17.2",
+    "@typespec/http-client": "0.17.1",
     "@typespec/http-specs": "0.1.0-alpha.47",
     "@typespec/json-schema": "1.19.0",
     "@typespec/library-linter": "0.89.0",
