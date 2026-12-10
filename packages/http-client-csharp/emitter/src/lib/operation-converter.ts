@@ -862,9 +862,7 @@ function loadLongRunningMetadata(
           serializedName: source.serializedName,
           summary: source.summary,
           doc: source.doc,
-          deprecation: source.__raw
-            ? getDeprecated(sdkContext.program, source.__raw)
-            : undefined,
+          deprecation: source.__raw ? getDeprecated(sdkContext.program, source.__raw) : undefined,
           type: diagnostics.pipe(fromSdkType(sdkContext, source.type)),
           optional: source.optional,
           readOnly:
