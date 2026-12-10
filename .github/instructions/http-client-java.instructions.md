@@ -77,7 +77,7 @@ After a compile, inspect `tsp-output/**/code-model.yaml` in the test module to s
 2. Ensure the generator compiles: `mvn clean install --define spotless:skip --define skipTests --no-transfer-progress -T 1C -f ./generator/pom.xml` (from `<repository-root>/packages/http-client-java`).
 3. Ensure the emitter builds: `npm run build:emitter`.
 4. Format Java with `mvn spotless:apply --no-transfer-progress -T 1C --activate-profiles test -f ./generator/pom.xml` and TypeScript via `npm run format`.
-5. Run `pwsh Setup.ps1` in `generator/http-client-generator-test`. This packs the emitter (bundling the freshly built generator jar) and installs it into the test module. Re-run it after every generator/emitter change you want reflected in generation.
+5. Run `pwsh Setup.ps1` in `generator/http-client-generator-test`. This builds the generator JAR without test compilation, test execution, formatting, or Maven installation, then packs the emitter and installs it into the test module. Run `npm run build` separately to run generator unit tests. Re-run setup after every generator/emitter change you want reflected in generation.
 6. Regenerate by compiling a spec. Do NOT hardcode the TypeSpec file name — it varies per feature, and sometimes you must author a new `<scenario>/main.tsp` first. The test module's `tspconfig.yaml` already configures the emitter and its output dir, so a plain compile is enough; output goes to `tsp-output/`:
    `npx tsp compile <path-to-tsp>`
    (Optionally add `--option "@typespec/http-client-java.emitter-output-dir=$PWD/tsp-output/<name>"` to isolate output into a subfolder for an easier diff.)

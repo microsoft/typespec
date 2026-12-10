@@ -3,6 +3,8 @@
 param(
     [switch] $UnitTests,
     [switch] $GenerationChecks,
+    [ValidateSet('Checkstyle', 'SpotBugs')]
+    [string] $Analyzer,
     [string] $Filter = "."
 )
 
@@ -15,7 +17,6 @@ Set-ConsoleEncoding
 
 Write-Host "PATH: $env:PATH"
 Invoke-LoggedCommand "java -version"
-Invoke-LoggedCommand "mvn -version"
 
 Push-Location $packageRoot
 try {
@@ -93,6 +94,45 @@ try {
         }
         catch {
             Write-Error 'Generated code is not up to date. Please run: eng/scripts/Generate.ps1'
+        }
+    }
+    if ($Analyzer) {
+        if ($env:JAVA_HOME_21_X64) {
+            $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+            $env:PATH = "$(Join-Path $env:JAVA_HOME 'bin')$([IO.Path]::PathSeparator)$env:PATH"
+        }
+
+        $generatorTestDir = Join-Path $packageRoot 'generator/http-client-generator-test'
+        Push-Location $generatorTestDir
+        try {
+            Write-Host "Running $Analyzer on generated Azure clients"
+            if ($Analyzer -eq 'Checkstyle') {
+                $goals = @('checkstyle:check')
+                $report = 'checkstyle-result.xml'
+            }
+            else {
+                $goals = @('compile', 'spotbugs:spotbugs')
+                $report = 'spotbugsXml.xml'
+            }
+            $reportPath = Join-Path $generatorTestDir "target/$report"
+            if (Test-Path -LiteralPath $reportPath) {
+                Remove-Item -LiteralPath $reportPath
+            }
+            mvn --no-transfer-progress -T 1C @goals
+            if ($LASTEXITCODE -ne 0) {
+                throw "$Analyzer failed (Maven exit code $LASTEXITCODE)"
+            }
+            if (!(Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+                throw "$Analyzer did not produce $report"
+            }
+            $reportPath = (Get-Item -LiteralPath $reportPath).FullName
+            Write-Host "$Analyzer report: $reportPath"
+            if ($env:TF_BUILD -eq 'True') {
+                Write-Host "##vso[task.uploadfile]$reportPath"
+            }
+        }
+        finally {
+            Pop-Location
         }
     }
 }

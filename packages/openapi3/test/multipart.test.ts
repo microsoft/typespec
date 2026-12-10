@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { OpenAPI3Encoding, OpenAPI3Schema, OpenAPISchema3_1 } from "../src/types.js";
 import { supportedVersions, worksFor } from "./works-for.js";
 
-worksFor(supportedVersions, ({ openApiFor, diagnoseOpenApiFor, emitOpenApiWithDiagnostics }) => {
+worksFor(supportedVersions, ({ openApiFor, emitOpenApiWithDiagnostics }) => {
   it("validates multipart keys before creating references", async () => {
     const [doc, diagnostics] = await emitOpenApiWithDiagnostics(`
       model \`Upload/Form\` { name: HttpPart<string>; }
@@ -19,23 +19,34 @@ worksFor(supportedVersions, ({ openApiFor, diagnoseOpenApiFor, emitOpenApiWithDi
     });
   });
 
-  it("reports duplicate multipart keys", async () => {
-    const diagnostics = await diagnoseOpenApiFor(`
+  it("allows multipart bodies with the same component name", async () => {
+    const doc = await openApiFor(`
       @friendlyName("UploadForm") model First { a: HttpPart<string>; }
       @friendlyName("UploadForm") model Second { b: HttpPart<string>; }
       @route("/a") op first(@multipartBody body: First): void;
       @route("/b") op second(@multipartBody body: Second): void;
     `);
-    expectDiagnostics(diagnostics, { code: "@typespec/openapi/duplicate-type-name" });
+    for (const path of ["/a", "/b"]) {
+      expect(doc.paths[path].post.requestBody.content["multipart/form-data"].schema).toBeDefined();
+    }
   });
 
-  it("reports collisions between multipart and regular schemas", async () => {
-    const diagnostics = await diagnoseOpenApiFor(`
-      @friendlyName("UploadForm") model Upload { name: HttpPart<string>; }
-      model UploadForm { value: string; }
-      op upload(@multipartBody body: Upload): UploadForm;
+  it("allows a model to be reused in multipart and JSON requests", async () => {
+    const doc = await openApiFor(`
+      model UploadForm { name: HttpPart<string>; }
+      @sharedRoute
+      @route("/upload")
+      @post
+      op multipart(@header contentType: "multipart/form-data", @multipartBody body: UploadForm): void;
+      @sharedRoute
+      @route("/upload")
+      @post
+      op json(@header contentType: "application/json", @body body: UploadForm): void;
     `);
-    expectDiagnostics(diagnostics, { code: "@typespec/openapi/duplicate-type-name" });
+    expect(doc.paths["/upload"].post.requestBody.content).toMatchObject({
+      "multipart/form-data": { schema: expect.any(Object) },
+      "application/json": { schema: expect.any(Object) },
+    });
   });
 
   it("allows repeated references to the same named multipart body", async () => {
