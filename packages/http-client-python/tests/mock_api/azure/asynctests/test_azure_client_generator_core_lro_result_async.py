@@ -6,9 +6,8 @@
 import pytest
 import pytest_asyncio
 from azure.core.exceptions import HttpResponseError
-
+from specs.azure.clientgenerator.core.lro.result import models
 from specs.azure.clientgenerator.core.lro.result.aio import ResultClient
-from specs.azure.clientgenerator.core.lro.result.models import Job
 
 
 @pytest_asyncio.fixture
@@ -18,24 +17,48 @@ async def client():
 
 
 @pytest.mark.asyncio
-async def test_default_lro_result_failure(client, async_polling_method):
+async def test_lro_result_create_default(client):
+    poller = await client.begin_create_default(
+        id="default",
+        resource=models.Job(status="Running"),
+        polling_interval=0,
+    )
+    result = await poller.result()
+
+    assert result.id == "default"
+    assert result.status == "Succeeded"
+    assert result.result == models.JobResult(value="completed")
+
+
+@pytest.mark.asyncio
+async def test_lro_result_create_with_client_lro_result(client):
+    poller = await client.begin_create_with_client_lro_result(
+        id="client-result",
+        resource=models.Job(status="Running"),
+        polling_interval=0,
+    )
+    result = await poller.result()
+
+    assert result == models.JobResult(value="completed")
+
+
+@pytest.mark.asyncio
+async def test_default_lro_result_failure(client):
     poller = await client.begin_create_default_failure(
         id="default-failure",
-        resource=Job(status="Running"),
+        resource=models.Job(status="Running"),
         polling_interval=0,
-        polling=async_polling_method,
     )
     with pytest.raises(HttpResponseError):
         await poller.result()
 
 
 @pytest.mark.asyncio
-async def test_client_lro_result_failure(client, async_polling_method):
+async def test_client_lro_result_failure(client):
     poller = await client.begin_create_client_result_failure(
         id="client-result-failure",
-        resource=Job(status="Running"),
+        resource=models.Job(status="Running"),
         polling_interval=0,
-        polling=async_polling_method,
     )
     with pytest.raises(HttpResponseError):
         await poller.result()

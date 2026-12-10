@@ -3,6 +3,7 @@
 
 package com.microsoft.typespec.http.client.generator.core.extension.model.codemodel;
 
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.TypeSpecMetadata.ResourceProviderMetadata;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +17,7 @@ public class CodeModel extends Client {
     private Schemas schemas;
     private List<Client> clients = new ArrayList<>();
     private TestModel testModel;
+    private List<ResourceProviderMetadata> resourceProviders;
 
     private String crossLanguagePackageId;
     private String crossLanguageVersion;
@@ -88,6 +90,14 @@ public class CodeModel extends Client {
      */
     public TestModel getTestModel() {
         return testModel;
+    }
+
+    public List<ResourceProviderMetadata> getResourceProviders() {
+        return resourceProviders;
+    }
+
+    public void setResourceProviders(List<ResourceProviderMetadata> resourceProviders) {
+        this.resourceProviders = resourceProviders;
     }
 
     /**
