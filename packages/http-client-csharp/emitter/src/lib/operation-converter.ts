@@ -39,11 +39,10 @@ import {
   getDeprecated,
   isErrorModel,
   NoTarget,
-  resolveEncodedName,
 } from "@typespec/compiler";
 import { unsafe_getEventDefinitions } from "@typespec/events/experimental";
 import type { HttpStatusCodeRange } from "@typespec/http";
-import { getHeaderFieldName, isBody, isBodyRoot } from "@typespec/http";
+import { isBody, isBodyRoot, Visibility } from "@typespec/http";
 import { isTerminalEvent } from "@typespec/sse";
 import type { CSharpEmitterContext } from "../sdk-context.js";
 import { collectionFormatToDelimMap } from "../type/collection-format.js";
@@ -762,20 +761,10 @@ function loadLongRunningMetadata(
     );
   };
 
-  const convertProperty = (sdkProperty: SdkModelPropertyType) => {
-    const property = diagnostics.pipe(
+  const convertProperty = (sdkProperty: SdkModelPropertyType) =>
+    diagnostics.pipe(
       fromSdkModelProperty(sdkContext, sdkProperty, metadata.pollingInfo.responseModel),
     );
-    // TCGC omits serialization options when the polling model is not otherwise emitted.
-    if (property && property.serializedName === undefined && sdkProperty.__raw) {
-      property.serializedName = resolveEncodedName(
-        sdkContext.program,
-        sdkProperty.__raw,
-        "application/json",
-      );
-    }
-    return property;
-  };
 
   const convertSelection = (entry: {
     property: SdkModelPropertyType;
@@ -853,42 +842,76 @@ function loadLongRunningMetadata(
       continue;
     }
 
-    const source = entry.source.property;
-    const rawSource = source.__raw;
-    if (!rawSource?.model) {
-      reportInvalidSelection("the operation ID polling link must have a source model property.");
-      continue;
-    }
-
     let location: InputOperationLinkLocation;
+    let sourceProperty: InputModelProperty | undefined;
     switch (entry.source.location) {
-      case "ResponseHeader":
+      case "ResponseHeader": {
         location = InputOperationLinkLocation.ResponseHeader;
+        const source = entry.source.property;
+        if (!source.serializedName) {
+          reportInvalidSelection(
+            "the operation ID polling link header must have a serializedName.",
+          );
+          continue;
+        }
+        sourceProperty = {
+          kind: "property",
+          name: source.name,
+          originalName: source.__raw?.name !== source.name ? source.__raw?.name : undefined,
+          apiVersions: source.apiVersions,
+          serializedName: source.serializedName,
+          summary: source.summary,
+          doc: source.doc,
+          deprecation: source.__raw
+            ? getDeprecated(sdkContext.program, source.__raw)
+            : undefined,
+          type: diagnostics.pipe(fromSdkType(sdkContext, source.type)),
+          optional: source.optional,
+          readOnly:
+            source.visibility?.includes(Visibility.Read) === true && source.visibility.length === 1,
+          discriminator: false,
+          flatten: source.flatten,
+          decorators: source.decorators,
+          crossLanguageDefinitionId: source.crossLanguageDefinitionId,
+          serializationOptions: {},
+          isHttpMetadata: true,
+          encode: source.encode,
+          isExactName: source.isExactName,
+          experimental: diagnostics.pipe(getExperimentalDetails(sdkContext, source.__raw)),
+        } as InputModelProperty;
         break;
+      }
       case "ResponseBody":
+      case "Self": {
+        const source = entry.source.property;
+        const rawSource = source.__raw;
+        if (!rawSource?.model) {
+          reportInvalidSelection(
+            "the operation ID polling link must have a source model property.",
+          );
+          continue;
+        }
         location =
-          isBody(sdkContext.program, rawSource) || isBodyRoot(sdkContext.program, rawSource)
-            ? InputOperationLinkLocation.Self
-            : InputOperationLinkLocation.ResponseBody;
+          entry.source.location === "ResponseBody" &&
+          !isBody(sdkContext.program, rawSource) &&
+          !isBodyRoot(sdkContext.program, rawSource)
+            ? InputOperationLinkLocation.ResponseBody
+            : InputOperationLinkLocation.Self;
+        const sourceModel = diagnostics.pipe(
+          getSdkModelWithDiagnostics(sdkContext, rawSource.model),
+        );
+        sourceProperty = diagnostics.pipe(fromSdkModelProperty(sdkContext, source, sourceModel));
         break;
-      case "Self":
-        location = InputOperationLinkLocation.Self;
-        break;
+      }
       default:
         reportInvalidSelection("the operation ID has an unsupported polling link location.");
         continue;
     }
 
-    const sourceModel = diagnostics.pipe(getSdkModelWithDiagnostics(sdkContext, rawSource.model));
-    const convertedSource = diagnostics.pipe(fromSdkModelProperty(sdkContext, source, sourceModel));
-    if (!convertedSource) {
+    if (!sourceProperty) {
       reportInvalidSelection("the operation ID polling link property could not be converted.");
       continue;
     }
-    const sourceProperty =
-      location === InputOperationLinkLocation.ResponseHeader
-        ? { ...convertedSource, serializedName: getHeaderFieldName(sdkContext.program, rawSource) }
-        : convertedSource;
     operationId.push({
       kind: "path",
       source: { location, property: sourceProperty },

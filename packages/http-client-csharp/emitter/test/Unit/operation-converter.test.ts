@@ -1,5 +1,5 @@
 import { expectDiagnostics, type TestHost } from "@typespec/compiler/testing";
-import { deepStrictEqual, notStrictEqual, ok, strictEqual } from "assert";
+import { deepStrictEqual, ok, strictEqual } from "assert";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "vitest";
 import { serializeCodeModel } from "../../src/code-model-writer.js";
@@ -152,17 +152,10 @@ describe("Operation Converter", () => {
           ok(sdkMethod?.kind === "lro");
           const sdkPath = sdkMethod.lroMetadata.operationId?.find((id) => id.kind === "path");
           ok(sdkPath?.kind === "path");
-          const cachedSourceProperty = sdkContext.__typeCache.properties.get(
-            sdkPath.source.property,
-          );
-          ok(cachedSourceProperty);
-          strictEqual(
-            cachedSourceProperty.serializedName,
-            sdkPath.source.property.serializationOptions.json?.name ??
-              sdkPath.source.property.serializationOptions.xml?.name ??
-              sdkPath.source.property.serializationOptions.multipart?.name,
-          );
-          notStrictEqual(entry.source.property, cachedSourceProperty);
+          strictEqual(sdkPath.source.location, "ResponseHeader");
+          if (sdkPath.source.location === "ResponseHeader") {
+            strictEqual(sdkPath.source.property.serializedName, "Operation-Location");
+          }
         } else {
           strictEqual(entry.property.name, "jobId");
           strictEqual(entry.propertySegments[0], entry.property);
@@ -241,7 +234,7 @@ describe("Operation Converter", () => {
         path.pathParameter.crossLanguageDefinitionId = "missing.parameter";
         break;
       case "missing header source":
-        path.source.property.__raw = undefined;
+        path.source.property = undefined as any;
         break;
       case "unknown link location":
         // Simulate an unrecognized location from a future TCGC version.
@@ -533,12 +526,12 @@ describe("Operation Converter", () => {
     {
       decorators: "@pollingLocation @body",
       expectedLocation: "Self",
-      expectedName: undefined,
+      expectedName: "status_url",
     },
     {
       decorators: "@pollingLocation @bodyRoot",
       expectedLocation: "Self",
-      expectedName: undefined,
+      expectedName: "status_url",
     },
   ])(
     "preserves a polling link in $expectedLocation without changing its source property",
@@ -583,17 +576,17 @@ describe("Operation Converter", () => {
       ok(path?.kind === "path");
       strictEqual(path.source.location, expectedLocation);
       strictEqual(path.source.property.serializedName, expectedName);
-      const cachedSource = sdkContext.__typeCache.properties.get(sdkPath.source.property);
-      ok(cachedSource);
-      strictEqual(
-        cachedSource.serializedName,
-        sdkPath.source.property.serializationOptions.json?.name ??
-          sdkPath.source.property.serializationOptions.xml?.name ??
-          sdkPath.source.property.serializationOptions.multipart?.name,
-      );
-      if (expectedLocation === "ResponseHeader") {
-        notStrictEqual(path.source.property, cachedSource);
+      if (sdkPath.source.location === "ResponseHeader") {
+        strictEqual(sdkPath.source.property.serializedName, expectedName);
       } else {
+        const cachedSource = sdkContext.__typeCache.properties.get(sdkPath.source.property);
+        ok(cachedSource);
+        strictEqual(
+          cachedSource.serializedName,
+          sdkPath.source.property.serializationOptions.json?.name ??
+            sdkPath.source.property.serializationOptions.xml?.name ??
+            sdkPath.source.property.serializationOptions.multipart?.name,
+        );
         strictEqual(path.source.property, cachedSource);
       }
     },
