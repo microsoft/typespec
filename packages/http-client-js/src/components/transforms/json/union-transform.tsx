@@ -1,7 +1,7 @@
 import type { Children, Refkey } from "@alloy-js/core";
 import { code, refkey } from "@alloy-js/core";
 import * as ts from "@alloy-js/typescript";
-import type { Union } from "@typespec/compiler";
+import type { Type, Union } from "@typespec/compiler";
 import { useTsp } from "@typespec/emitter-framework";
 import {
   getJsonTransformDiscriminatorRefkey,
@@ -29,7 +29,14 @@ export function JsonUnionTransform(props: JsonUnionTransformProps) {
 
   const variantType = props.type.variants.values().next().value!.type;
 
-  if (!$.union.isExtensible(props.type)) {
+  const isStringOnly = (type: Type): boolean =>
+    type.kind === "String" ||
+    (type.kind === "Scalar" && $.scalar.extendsString(type)) ||
+    (type.kind === "Union" &&
+      [...type.variants.values()].every((variant) => isStringOnly(variant.type)));
+
+  // Strings need no transformation, no single variant's transform applies to all of them.
+  if (!$.union.isExtensible(props.type) || isStringOnly(props.type)) {
     return props.itemRef;
   }
 
