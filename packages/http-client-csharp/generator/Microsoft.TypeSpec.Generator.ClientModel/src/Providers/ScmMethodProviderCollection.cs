@@ -1554,13 +1554,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         typeProvider is ModelProvider paramModel)
                     {
                         // An optional bag may be null. When it carries a required wire parameter the method asserts it
-                        // instead (a null-safe access would yield no value for that parameter).
+                        // instead (a null-safe access would yield no value for that parameter), so a nullable struct
+                        // bag only needs unwrapping.
                         var bagSegment = segments[0];
                         ValueExpression bag = convenienceParam;
-                        if (!bagSegment.IsRequired
-                            && !RestClientProvider.IsOptionalBagWithRequiredParameter(ServiceMethod, bagSegment))
+                        if (!bagSegment.IsRequired)
                         {
-                            bag = bag.NullConditional();
+                            bag = RestClientProvider.IsOptionalBagWithRequiredParameter(ServiceMethod, bagSegment)
+                                ? bag.NullableStructValue(convenienceParam.Type)
+                                : bag.NullConditional();
                         }
 
                         var propertyExpression = paramModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);

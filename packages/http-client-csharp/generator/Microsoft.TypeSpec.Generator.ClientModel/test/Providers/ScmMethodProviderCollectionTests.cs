@@ -4358,14 +4358,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
         }
 
-        [Test]
-        public async Task OptionsBagOverride_OptionalBagWithRequiredParam_ProtocolStaysFlattened()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OptionsBagOverride_OptionalBagWithRequiredParam_ProtocolStaysFlattened(bool modelAsStruct)
         {
             // An optional bag can be omitted entirely, so it cannot guarantee a required wire parameter. The
             // protocol method stays flattened, and the convenience method asserts the bag rather than expanding
             // it null-safely (`options?.Count` would be `int?`, which cannot be passed where `int` is required).
+            // A struct bag is `GetWidgetOptions?`, so it is also unwrapped after the assertion.
             var optionsModel = InputFactory.Model(
                 "GetWidgetOptions",
+                modelAsStruct: modelAsStruct,
                 properties:
                 [
                     InputFactory.Property("id", InputPrimitiveType.String, isRequired: true, isHttpMetadata: true, wireName: "id"),
@@ -4400,6 +4403,53 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotNull(convenienceMethod);
 
             // The protocol method stays flattened, while the bag stays optional on the convenience signature.
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(
+                Helpers.GetExpectedFromFile(modelAsStruct ? "Convenience,Struct" : "Convenience"),
+                WriteMethod(convenienceMethod!));
+            Assert.AreEqual(
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+        }
+
+        [Test]
+        public async Task OptionsBagOverride_OptionalBagWithConstant_StaysOptional()
+        {
+            // A required constant is written by CreateRequest rather than supplied by the caller, so it neither forces
+            // the protocol method to stay flattened nor requires the optional bag to be passed.
+            var kindType = InputFactory.Literal.String("fixed");
+            var optionsModel = InputFactory.Model(
+                "GetWidgetOptions",
+                properties:
+                [
+                    InputFactory.Property("kind", kindType, isRequired: true, isHttpMetadata: true, wireName: "x-kind"),
+                    InputFactory.Property("filter", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "filter"),
+                ]);
+
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: false, location: InputRequestLocation.Query);
+
+            var kindParam = InputFactory.HeaderParameter("kind", kindType, isRequired: true, serializedName: "x-kind", scope: InputParameterScope.Constant);
+            kindParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("kind", kindType, isRequired: true)]);
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            filterParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false)]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "GetWidget",
+                InputFactory.Operation("GetWidget", parameters: [kindParam, filterParam], responses: [InputFactory.OperationResponse([200])]),
+                parameters: [optionsMethodParameter]);
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
             Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
             Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
             Assert.AreEqual(

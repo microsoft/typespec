@@ -1392,7 +1392,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
                 else if (methodType is ScmMethodKind.Convenience
                     && parameter.Location != ParameterLocation.Body
-                    && !parameter.Type.IsValueType
                     && IsOptionalBagWithRequiredParameter(serviceMethod, inputParam))
                 {
                     // The bag stays optional on the signature, but the request cannot be built without it.
@@ -1491,7 +1490,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         private static bool SegmentsPreserveRequiredness(InputParameter parameter, IReadOnlyList<InputMethodParameter> segments)
         {
-            if (!parameter.IsRequired)
+            if (!RequiresCallerValue(parameter))
             {
                 return true;
             }
@@ -1536,7 +1535,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var parameter in serviceMethod.Operation.Parameters)
             {
-                if (parameter.IsRequired
+                if (RequiresCallerValue(parameter)
                     && parameter.MethodParameterSegments is { Count: > 1 } segments
                     && (ReferenceEquals(segments[0], methodParameter)
                         || string.Equals(segments[0].Name, methodParameter.Name, StringComparison.OrdinalIgnoreCase)))
@@ -1547,6 +1546,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             return false;
         }
+
+        /// <summary>
+        /// Determines whether callers must supply a value for <paramref name="parameter"/>. Required constants are
+        /// omitted from method signatures and written by the generated request, so they never need one.
+        /// </summary>
+        private static bool RequiresCallerValue(InputParameter parameter)
+            => parameter is { IsRequired: true } and not { Type: InputLiteralType or InputEnumTypeValue };
 
         private static InputModelProperty? FindPropertyInHierarchy(InputModelType model, string name)
         {
