@@ -10,9 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Local/**/*.cs" Exclude="../Local/**/Properties/**/*.cs;../Local/EnableSafeFlatten-Sample-TypeSpec/**/*.cs" Link="Projects/%(RecursiveDir)/%(Filename)%(Extension)" />
-    <!-- Keep each SDK's MRW source-generated context in its own assembly. -->
-    <ProjectReference Include="../Local/EnableSafeFlatten-Sample-TypeSpec/src/SafeFlattenSample.csproj" />
+    <Compile Include="../Local/**/*.cs" Exclude="../Local/**/Properties/**/*.cs" Link="Projects/%(RecursiveDir)/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

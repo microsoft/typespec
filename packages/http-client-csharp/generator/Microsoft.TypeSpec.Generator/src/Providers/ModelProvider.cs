@@ -2234,10 +2234,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     !owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
             {
                 parameters.AddRange(PropertyFlattening.GetInitializationLeaves(property, leaves)
-                    .Where(p => p.IsRequired && p.Path[^1].WireInfo?.IsReadOnly != true)
+                    .Where(p => p.IsRequiredInConstructor && p.Path[^1].WireInfo?.IsReadOnly != true)
                     .Select(p => p.AsParameter.ToPublicInputParameter()));
                 parameters.AddRange(PropertyFlattening.GetRetainedStorageParameters(property)
-                    .Where(p => p.Property?.WireInfo?.IsRequired == true).Select(p => p.ToPublicInputParameter()));
+                    .Where(p => p.Property?.WireInfo?.IsRequiredInConstructor == true).Select(p => p.ToPublicInputParameter()));
                 return;
             }
             var wireInfo = property?.WireInfo ?? field?.WireInfo;

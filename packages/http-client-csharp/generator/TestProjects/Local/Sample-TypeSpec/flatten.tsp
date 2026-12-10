@@ -122,7 +122,7 @@ model MixedExtensibleEnumFlattenModel {
   sibling?: string;
 }
 
-/** Unmarked safe candidates: default generator off, separate test generator on. */
+/** Unmarked candidates stay nested here; opt-in behavior is covered by unit runtime fixtures. */
 model AutomaticIntegerFlattenDetails {
   value: int32;
 }

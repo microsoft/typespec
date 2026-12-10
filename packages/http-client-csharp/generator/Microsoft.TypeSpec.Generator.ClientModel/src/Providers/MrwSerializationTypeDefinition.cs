@@ -2118,7 +2118,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                         propertyStatements.Add(ExperimentalApiHelpers.Suppress(
                             CreateWritePropertyStatement(property.WireInfo, property.Type, property.Name, property, property.WireInfo?.SerializationFormat,
-                                ScmModelProvider.GetNullablePropertyPresence(property)),
+                                ScmModelProvider.GetNullablePropertyPresence(property), property),
                             ExperimentalApiHelpers.GetMemberSuppressions(property)));
                     }
 
@@ -2147,7 +2147,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 propertyStatements.Add(ExperimentalApiHelpers.Suppress(
                     CreateWritePropertyStatement(property.WireInfo, property.Type, property.Name, property, property.WireInfo.SerializationFormat,
-                        ScmModelProvider.GetNullablePropertyPresence(property)),
+                        ScmModelProvider.GetNullablePropertyPresence(property), property),
                     ExperimentalApiHelpers.GetMemberSuppressions(property)));
             }
 
@@ -2172,7 +2172,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propertyName,
             MemberExpression propertyExpression,
             SerializationFormat? serializationFormat,
-            FieldProvider? presence = null)
+            FieldProvider? presence = null,
+            PropertyProvider? property = null)
         {
             var propertySerializationName = GetJsonSerializedName(wireInfo);
             var propertySerializationFormat = wireInfo.SerializationFormat;
@@ -2239,7 +2240,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writePropertySerializationStatements,
                 presence);
 
-            if (_model.Properties.FirstOrDefault(p => p.Name == propertyName) is { FlattenedCollectionIsLazy: { } lazy } wrapper)
+            if (property is { FlattenedCollectionIsLazy: { } lazy } wrapper)
             {
                 ValueExpression? defined = null;
                 foreach (var projection in wrapper.FlattenedProperties)

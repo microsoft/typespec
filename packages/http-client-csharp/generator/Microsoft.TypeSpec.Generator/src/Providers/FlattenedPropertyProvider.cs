@@ -28,6 +28,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal bool IsRequired => Path.All(p => p.WireInfo?.IsRequired == true);
 
+        internal bool IsRequiredInConstructor => Path.All(p => p.WireInfo?.IsRequiredInConstructor == true);
+
         internal FlattenedPropertyProvider(PropertyProvider wrapper, PropertyProvider leaf, TypeProvider enclosingType, string? name = null,
             PropertyProvider? baselineProperty = null, bool safeFlatten = false, bool preserveSiblingStorage = false,
             bool preserveReferenceNullAssignments = false)
@@ -59,7 +61,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // Management's collection accessor creates storage through the
                     // public empty constructor. It does not add presence flags or
                     // preinitialize wrappers during construction/serialization.
-                    var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel((InputModelType)wrapper.InputProperty!.Type)!;
+                    var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
                     if (wrapper.Body.HasSetter || safeFlatten && wrapper.WireInfo?.IsReadOnly == true &&
                         wrapper.EnclosingType is ModelProvider collectionOwner && collectionOwner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input) &&
                         innerModel.InputModel.Usage.HasFlag(InputModelTypeUsage.Input))
@@ -110,7 +112,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         statements.Add(setterLazy.Assign(False).Terminate());
                     }
                     ValueExpression creation;
-                    var inner = (InputModelType)wrapper.InputProperty!.Type;
+                    var inner = PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!;
                     if (needsWireSetter && wire.WireInfo?.IsRequired == true &&
                         CodeModelGenerator.Instance.TypeFactory.CreateModel(inner) is { } innerModel && innerModel.Properties.Count(p => p.WireInfo != null) == 1)
                     {
@@ -144,7 +146,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var wireLeaf = leaf is FlattenedPropertyProvider flattened ? flattened.Path[^1] : leaf;
             if (preserveReferenceNullAssignments && safeFlatten)
             {
-                var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel((InputModelType)wrapper.InputProperty!.Type)!;
+                var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
                 var parameterless = innerModel.Constructors.Any(c =>
                     c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) && c.Signature.Parameters.Count == 0);
                 var needsUnwrap = type.IsNullable && leaf.Type.IsValueType && !leaf.Type.IsNullable;
@@ -207,7 +209,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // Management explicit projections retain the shipped source shape:
                 // construct through the parameterless wrapper, then delegate to the
                 // leaf setter. The wire constructor can bypass its initialization.
-                var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel((InputModelType)wrapper.InputProperty!.Type)!;
+                var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
                 var needsUnwrap = type.IsNullable && leaf.Type.IsValueType && !leaf.Type.IsNullable;
                 var assignment = new MethodBodyStatements([
                     new IfStatement(This.Property(wrapper.Name).Is(Null))

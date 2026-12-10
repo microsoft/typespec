@@ -40,24 +40,6 @@ if (-not $LaunchOnly) {
             exit $LASTEXITCODE
         }
     }
-
-    # Generate the shared flatten fixture through a separately loaded test-only generator.
-    # The base ScmCodeModelGenerator remains default-off; no production option or
-    # model-name switch is used to enable automatic flattening.
-    if ($null -eq $filter -or $filter -eq "Sample-TypeSpec" -or $filter -eq "EnableSafeFlatten-Sample-TypeSpec") {
-        $safeFlattenProject = Join-Path $packageRoot 'generator' 'TestProjects' 'Local' 'EnableSafeFlatten-Sample-TypeSpec'
-        Write-Host "Generating SafeFlattenSample" -ForegroundColor Cyan
-        Invoke (Get-TspCommand "$safeFlattenProject/main.tsp" $safeFlattenProject)
-        if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-        }
-
-        Write-Host "Building SafeFlattenSample" -ForegroundColor Cyan
-        Invoke "dotnet build $safeFlattenProject/src/SafeFlattenSample.csproj"
-        if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-        }
-    }
 }
 
 $specsDirectory = "$packageRoot/node_modules/@typespec/http-specs"

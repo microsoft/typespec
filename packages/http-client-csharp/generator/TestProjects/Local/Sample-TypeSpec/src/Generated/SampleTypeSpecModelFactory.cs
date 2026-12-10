@@ -615,7 +615,7 @@ namespace SampleTypeSpec
             return new AutomaticIntegerFlattenModel(details, additionalBinaryDataProperties: null);
         }
 
-        /// <summary> Unmarked safe candidates: default generator off, separate test generator on. </summary>
+        /// <summary> Unmarked candidates stay nested here; opt-in behavior is covered by unit runtime fixtures. </summary>
         /// <param name="value"></param>
         /// <returns> A new <see cref="SampleTypeSpec.AutomaticIntegerFlattenDetails"/> instance for mocking. </returns>
         public static AutomaticIntegerFlattenDetails AutomaticIntegerFlattenDetails(int value = default)

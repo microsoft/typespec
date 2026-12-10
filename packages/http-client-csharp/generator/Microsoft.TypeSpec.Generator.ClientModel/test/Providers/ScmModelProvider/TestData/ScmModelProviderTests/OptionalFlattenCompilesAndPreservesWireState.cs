@@ -43,6 +43,8 @@ namespace Sample
             else
             {
                 Assert.AreEqual(safe ? "detailsValue" : "value", constructor.GetParameters()[0].Name);
+                Assert.AreEqual(property.PropertyType, constructor.GetParameters()[0].ParameterType);
+                Assert.IsNull(property.GetValue(constructor.Invoke(new object[] { null })));
             }
             var factory = typeof(SampleModelFactory).GetMethod(typeof(T).Name);
             Assert.AreEqual(safe ? "detailsValue" : "value", factory.GetParameters()[0].Name);
@@ -68,6 +70,11 @@ namespace Sample
                 AssertJson(absentJson[..^1] + (absentJson == "{}" ? "" : ",") + "\"sibling\":\"keep\"}", cleared);
                 property.SetValue(read, responseValue);
                 Assert.AreEqual(responseValue, property.GetValue(read));
+                AssertJson("{\"details\":{\"settings\":{\"value\":" + responseWire + "}},\"sibling\":\"keep\"}",
+                    ((IPersistableModel<T>)read).Write(options));
+                typeof(T).GetProperty("Sibling").SetValue(model, null);
+                property.SetValue(model, null);
+                AssertJson(absentJson, ((IPersistableModel<T>)model).Write(options));
             }
             var missing = ((IPersistableModel<T>)defaults).Create(BinaryData.FromString(absentJson), options);
             Assert.IsNull(property.GetValue(missing), "A missing wrapper is null, not the scalar's CLR default.");
@@ -83,8 +90,10 @@ namespace Sample
             }
             property.SetValue(missing, value);
             Assert.AreEqual(value, property.GetValue(missing));
+            AssertJson("{\"details\":{\"settings\":{\"value\":" + wireValue + "}}}", ((IPersistableModel<T>)missing).Write(options));
             var response = ((IPersistableModel<T>)defaults).Create(BinaryData.FromString("{\"details\":{\"settings\":{\"value\":" + responseWire + "}}}"), options);
             Assert.AreEqual(responseValue, property.GetValue(response));
+            AssertJson("{\"details\":{\"settings\":{\"value\":" + responseWire + "}}}", ((IPersistableModel<T>)response).Write(options));
         }
 
         private static void AssertJson(string expected, BinaryData actual)

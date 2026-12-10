@@ -29,6 +29,349 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
     public class ScmModelProviderTests
     {
         [Test]
+        public async Task ReviewInheritedExplicitFlattenDoesNotBuildDescendants([Values("lazy", "factory", "visitor")] string eagerPhase, [Values] bool childFirst)
+        {
+            var nested = InputFactory.Model("IssueTestNestedConfig", properties:
+                [InputFactory.Property("innerValue", InputPrimitiveType.String), InputFactory.Property("innerFlag", InputPrimitiveType.Boolean)]);
+            var nestedConfig = InputFactory.Property("nestedConfig", nested);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(nestedConfig, true);
+            var parent = InputFactory.Model("IssueTestBaseProperties", properties:
+                [InputFactory.Property("displayName", InputPrimitiveType.String), nestedConfig,
+                InputFactory.Property("status", InputPrimitiveType.String, isReadOnly: true)]);
+            var child = InputFactory.Model("IssueTestUpdateProperties", baseModel: parent, properties:
+                [InputFactory.Property("updateOnlyValue", InputPrimitiveType.String)]);
+            var properties = InputFactory.Property("properties", child);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(properties, true);
+            var patch = InputFactory.Model("IssueTestResourcePatch", properties: [properties]);
+            var childCreations = 0;
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [parent, child, nested, patch], createModelCore: input =>
+            {
+                var provider = new RecursiveReadOnlyModelProvider(input);
+                if (input == child)
+                {
+                    childCreations++;
+                    if (eagerPhase == "factory")
+                    {
+                        _ = provider.Constructors;
+                    }
+                }
+                return provider;
+            });
+            if (eagerPhase == "visitor")
+            {
+                generator.Object.AddVisitor(new EagerDescendantInheritanceVisitor(child));
+            }
+            if (childFirst)
+            {
+                _ = generator.Object.TypeFactory.CreateModel(child)!.Constructors;
+            }
+            var model = generator.Object.TypeFactory.CreateModel(parent)!;
+            CollectionAssert.AreEquivalent(new[] { "InnerValue", "InnerFlag" }, model.Properties.OfType<FlattenedPropertyProvider>().Select(p => p.Name));
+            Assert.That(childCreations, Is.EqualTo(childFirst ? 1 : 0), "A descendant collision probe must not invoke an overridable model factory.");
+            var patchModel = generator.Object.TypeFactory.CreateModel(patch)!;
+            CollectionAssert.AreEquivalent(new[] { "DisplayName", "InnerValue", "InnerFlag", "Status", "UpdateOnlyValue" },
+                patchModel.Properties.OfType<FlattenedPropertyProvider>().Select(p => p.Name));
+            var factory = generator.Object.TypeFactory.CreateModelFactory([patch]);
+            CollectionAssert.AreEqual(new[] { "displayName", "status", "innerValue", "innerFlag", "updateOnlyValue" },
+                factory.Methods.Single().Signature.Parameters.Select(p => p.Name));
+            await CompileFlattenRuntimeAsync(null, "Sample.ReviewInheritedExplicitRuntime", []);
+        }
+
+        private sealed class EagerDescendantInheritanceVisitor(InputModelType descendant) : ScmLibraryVisitor
+        {
+            protected internal override ModelProvider? PreVisitModel(InputModelType input, ModelProvider? type)
+            {
+                if (input == descendant && type?.BaseModelProvider is { } parent)
+                {
+                    // Match management's inheritance pre-visitor: read the base/child
+                    // surface, reset the child, then retain only its own properties.
+                    var baseNames = parent.CanonicalView.Properties.Select(p => p.Name).ToHashSet();
+                    var removed = type.Properties.Where(p => baseNames.Contains(p.Name)).Select(p => p.Name).ToHashSet();
+                    type.Update(name: type.Name, reset: true);
+                    type.Update(properties: type.Properties.Where(p => !removed.Contains(p.Name)).ToArray());
+                }
+                return type;
+            }
+        }
+
+        [Test]
+        public async Task ReviewInheritedFlattenDescendantViews([Values] bool historical, [Values] bool declaredCollision)
+        {
+            var inner = InputFactory.Model("Details", properties: [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var parent = InputFactory.Model("Parent", properties: [wrapper]);
+            var child = InputFactory.Model(declaredCollision ? "ConflictingChild" : "InheritedChild", baseModel: parent,
+                properties: [InputFactory.Property("other", InputPrimitiveType.String, isRequired: true)]);
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [parent, child, inner],
+                createModelCore: input => new RecursiveReadOnlyModelProvider(input));
+            generator.SetupProperty(p => p.SourceInputModel, new SourceInput.SourceInputModel(historical ? null : compilation, historical ? compilation : null));
+            var model = generator.Object.TypeFactory.CreateModel(parent)!;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(declaredCollision ? 0 : 1));
+            var descendant = generator.Object.TypeFactory.CreateModel(child)!;
+            var view = historical ? descendant.LastContractView : descendant.CustomCodeView;
+            Assert.That(view, Is.Not.Null);
+            Assert.That(view!.Properties.Any(p => p.Name == "Name"), Is.EqualTo(declaredCollision), "Only a declared alias is a descendant collision; inherited aliases are legitimate.");
+        }
+
+        [Test]
+        public async Task ReviewDelegatingTypedDefaultBinding([Values] bool explicitFlatten,
+            [Values("wrapper", "scalar", "literal")] string shape)
+        {
+            var inner = InputFactory.Model("Details", properties: [InputFactory.Property("value", InputPrimitiveType.Int32, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", new InputNullableType(inner), isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var directory = Path.Combine(Helpers.GetAssetFileOrDirectoryPath(false), shape);
+            var customization = await Helpers.GetCompilationFromDirectoriesAsync([directory], Path.Combine(directory, "Generated"));
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input, inner], compilation: () => Task.FromResult(customization));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            Assert.That(model.CustomCodeView, Is.Not.Null);
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(shape == "wrapper" ? 0 : 1));
+            await CompileFlattenRuntimeAsync(customization, "Sample.ReviewDelegatingRuntime", [shape == "wrapper"]);
+        }
+
+        [Test]
+        public async Task ReviewLazyFlagNames([Values] bool explicitFlatten, [Values] bool siblingFirst,
+            [Values("ordinary", "custom", "exact", "independent")] string collision)
+        {
+            var usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var inner = InputFactory.Model("Details", usage: usage, properties: [InputFactory.Property("items", InputFactory.Array(InputPrimitiveType.String))]);
+            var wrapper = InputFactory.Property("details", inner);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var sibling = InputFactory.Property(collision == "independent" ? "other" : "detailsIsLazy", new InputNullableType(InputPrimitiveType.String));
+            var properties = siblingFirst ? new List<InputModelProperty> { sibling, wrapper } : [wrapper, sibling];
+            if (collision == "exact")
+            {
+                properties.Add(InputFactory.Property("_detailsIsLazy", InputPrimitiveType.String, isExactName: true));
+                properties.Add(InputFactory.Property("_detailsIsLazy1", InputPrimitiveType.String, isExactName: true));
+            }
+            var input = InputFactory.Model("Payload", usage: usage, properties: properties);
+            Compilation? customization = null;
+            if (collision == "custom")
+            {
+                customization = await Helpers.GetCompilationFromDirectoryAsync();
+            }
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner]);
+            if (customization != null)
+            {
+                generator.SetupProperty(p => p.SourceInputModel, new SourceInput.SourceInputModel(customization, null));
+            }
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            var lazy = projection.Path[0].FlattenedCollectionIsLazy!;
+            Assert.That(lazy, Is.Not.Null);
+            Assert.That(model.Fields.Select(f => f.Name).Distinct().Count(), Is.EqualTo(model.Fields.Count));
+            Assert.That(model.CanonicalView.Properties.Any(p => p.Name == lazy.Name), Is.False);
+            var siblingName = collision == "independent" ? "Other" : "DetailsIsLazy";
+            Assert.That(model.Properties.Single(p => p.Name == siblingName).BackingField!.Name, Is.Not.EqualTo(lazy.Name));
+            await CompileFlattenRuntimeAsync(customization, "Sample.ReviewLazyFlagRuntime", [projection.Name, siblingName]);
+        }
+
+        [Test]
+        public async Task ReviewExactRenamedCanonicalMembers([Values] bool exact)
+        {
+            var first = InputFactory.Property("foo", InputPrimitiveType.String, isExactName: exact);
+            var properties = exact ? new[] { first, InputFactory.Property("Foo", InputPrimitiveType.String, serializedName: "Foo", isExactName: true) } : [first];
+            var input = InputFactory.Model("Payload", properties: properties);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input], compilation: () => Task.FromResult(customization));
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var canonical = model.CanonicalView.Properties;
+            Assert.That(canonical.Single(p => p.Name == "Renamed").WireInfo!.SerializedName, Is.EqualTo("foo"));
+            var upper = canonical.SingleOrDefault(p => p.Name == "Foo");
+            Assert.That(upper != null, Is.EqualTo(exact));
+            if (exact)
+            {
+                Assert.That(upper!.WireInfo!.SerializedName, Is.EqualTo("Foo"));
+                Assert.That(upper.InputProperty, Is.SameAs(properties[1]));
+                await CompileFlattenRuntimeAsync(customization, "Sample.ReviewExactRuntime", []);
+            }
+        }
+
+        [Test]
+        public async Task ReviewRenamedMappedOwnerRetainsNestedStorage([Values] bool explicitFlatten, [Values] bool management,
+            [Values] bool renamed)
+        {
+            var inner = InputFactory.Model("Details", properties: [InputFactory.Property("value", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model(renamed ? "RenamedOwner" : "Payload", properties: [wrapper]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner],
+                createModelCore: model => management ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            generator.SetupProperty(p => p.SourceInputModel, new SourceInput.SourceInputModel(customization, null));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            Assert.That(model.CustomCodeView, Is.Not.Null);
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(renamed ? 0 : 1));
+            await CompileFlattenRuntimeAsync(customization, "Sample.ReviewRenamedOwnerRuntime", [input.Name, renamed]);
+        }
+
+        [Test]
+        public async Task ReviewFlattenDescendantNames([Values] bool explicitFlatten, [Values] bool management,
+            [Values("collision", "grandchild", "independent")] string shape, [Values] bool childFirst)
+        {
+            var inner = InputFactory.Model("Details", properties:
+                [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var parent = InputFactory.Model("Parent", properties: [wrapper]);
+            var alias = explicitFlatten ? "name" : "detailsName";
+            var child = InputFactory.Model("Child", baseModel: parent, properties: shape == "grandchild" ? [] :
+                [InputFactory.Property(shape == "independent" ? "other" : alias, InputPrimitiveType.String, isRequired: true)]);
+            var grandchild = InputFactory.Model("Grandchild", baseModel: child, properties: shape == "grandchild" ?
+                [InputFactory.Property(alias, InputPrimitiveType.String, isRequired: true)] : []);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [parent, child, grandchild, inner],
+                createModelCore: model => management ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            if (childFirst)
+            {
+                _ = generator.Object.TypeFactory.CreateModel(grandchild)!.Constructors;
+            }
+            var model = generator.Object.TypeFactory.CreateModel(parent)!;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(shape == "independent" ? 1 : 0));
+            foreach (var input in new[] { parent, child, grandchild })
+            {
+                var constructor = generator.Object.TypeFactory.CreateModel(input)!.Constructors.Single(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+                Assert.That(constructor.Signature.Parameters.Select(p => p.Name).Distinct().Count(), Is.EqualTo(constructor.Signature.Parameters.Count));
+            }
+            await CompileFlattenRuntimeAsync(null, "Sample.ReviewDescendantRuntime", [explicitFlatten, shape]);
+        }
+
+        [Test]
+        public async Task ReviewFlattenCustomizedDescendantName([Values] bool explicitFlatten, [Values] bool management)
+        {
+            var inner = InputFactory.Model("Details", properties: [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var parent = InputFactory.Model("Parent", properties: [wrapper]);
+            var child = InputFactory.Model(explicitFlatten ? "ExplicitChild" : "SafeChild", baseModel: parent,
+                properties: [InputFactory.Property("other", InputPrimitiveType.String, isRequired: true)]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [parent, child, inner],
+                createModelCore: model => management ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            generator.SetupProperty(p => p.SourceInputModel, new SourceInput.SourceInputModel(customization, null));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            Assert.That(generator.Object.TypeFactory.CreateModel(child)!.CustomCodeView, Is.Not.Null);
+            Assert.That(generator.Object.TypeFactory.CreateModel(parent)!.Properties.OfType<FlattenedPropertyProvider>(), Is.Empty);
+            Assert.DoesNotThrow(() => _ = generator.Object.TypeFactory.CreateModel(child)!.Constructors);
+        }
+
+        [Test]
+        public async Task ReviewFlattenMappedAccessor([Values] bool explicitFlatten, [Values] bool management,
+            [Values("Public", "Private", "Init")] string accessor, [Values] bool customOwner)
+        {
+            var inner = InputFactory.Model(customOwner ? "Details" : accessor + "Details", properties:
+                [InputFactory.Property("value", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model(customOwner ? accessor + "Owner" : "Payload", properties: [wrapper]);
+            var directory = Path.Combine(Helpers.GetAssetFileOrDirectoryPath(false), customOwner ? "Owner" : "Leaf");
+            var customization = await Helpers.GetCompilationFromDirectoriesAsync([directory], Path.Combine(directory, "Generated"));
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner],
+                createModelCore: model => management ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            generator.SetupProperty(p => p.SourceInputModel, new SourceInput.SourceInputModel(customization, null));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var customized = generator.Object.TypeFactory.CreateModel(customOwner ? input : inner)!;
+            Assert.That(customized.CustomCodeView, Is.Not.Null);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(accessor == "Public" ? 1 : 0));
+            Assert.DoesNotThrow(() => _ = model.Constructors);
+            await CompileFlattenRuntimeAsync(customization, "Sample.ReviewMappedAccessorRuntime", [customOwner ? accessor + "Owner" : "Payload"]);
+        }
+
+        [Test]
+        public async Task ReviewFlattenRequiredNullableManagementWrapper([Values] bool explicitFlatten, [Values] bool collection)
+        {
+            var inner = InputFactory.Model("Details", properties: [InputFactory.Property("value",
+                collection ? InputFactory.Array(InputPrimitiveType.String) : InputPrimitiveType.String)]);
+            var wrapper = InputFactory.Property("details", new InputNullableType(inner), isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner],
+                createModelCore: model => new RecursiveReadOnlyModelProvider(model));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            Assert.That(projection.Type.IsCollection, Is.EqualTo(collection));
+            await CompileFlattenRuntimeAsync(null, "Sample.ReviewNullableRuntime", [projection.Name, collection]);
+        }
+
+        [Test]
+        public async Task ReviewFlattenRequiredNullableHistoricalCollection([Values] bool explicitFlatten)
+        {
+            var inner = InputFactory.Model("Details", properties: [InputFactory.Property("value", InputFactory.Array(InputPrimitiveType.String))]);
+            var wrapper = InputFactory.Property("details", new InputNullableType(inner), isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner]);
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var previous = SetHistoricalFlattenContract(model);
+            previous.Update(properties: [new PropertyProvider(null, MethodSignatureModifiers.Public,
+                new CSharpType(typeof(IList<>), typeof(string)), explicitFlatten ? "Value" : "DetailsValue", new AutoPropertyBody(true), previous)]);
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            Assert.That(projection.Body.HasSetter, Is.True);
+            Assert.That(((MethodPropertyBody)projection.Body).Setter!.ToDisplayString(), Does.Contain("Details.Value = value"));
+            Assert.DoesNotThrow(() => _ = model.Constructors);
+            await CompileFlattenRuntimeAsync(null, "Sample.ReviewNullableRuntime", [projection.Name, true],
+                method: nameof(ReviewFlattenRequiredNullableManagementWrapper));
+        }
+
+        [Test]
+        public async Task ReviewFlattenConstructorRequiredness([Values] bool explicitFlatten, [Values] bool management,
+            [Values("outer", "middle", "leaf", "unchanged")] string position, [Values] bool promoted)
+        {
+            var leaf = InputFactory.Property("value", InputPrimitiveType.String, isRequired: position != "leaf" || !promoted);
+            var inner = InputFactory.Model("Details", properties: [leaf]);
+            var middleWrapper = InputFactory.Property("settings", inner, isRequired: position != "middle" || !promoted);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(middleWrapper, explicitFlatten);
+            var middle = InputFactory.Model("Middle", properties: [middleWrapper]);
+            var wrapper = InputFactory.Property("details", middle, isRequired: position != "outer" || !promoted);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            if (position != "unchanged")
+            {
+                (position == "outer" ? wrapper : position == "middle" ? middleWrapper : leaf).Update(isRequiredInConstructor: promoted);
+            }
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, middle, inner],
+                createModelCore: model => management ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            var required = position == "unchanged" || promoted;
+            var constructor = model.Constructors.Single(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+            Assert.That(constructor.Signature.Parameters.Count, Is.EqualTo(required ? 1 : 0));
+            Assert.That(projection.Path[^1].WireInfo!.IsRequired, Is.EqualTo(position != "leaf" || !promoted), "Constructor policy must not rewrite wire requiredness.");
+            await CompileFlattenRuntimeAsync(null, "Sample.ReviewConstructorRuntime", [projection.Name, required]);
+        }
+
+        [TestCase("Azure.ResourceManager.@flattenProperty")]
+        [TestCase("Azure.ClientGenerator.Core.Legacy.@flattenProperty")]
+        public void DecoratorMetadataDoesNotOverrideFlattenFlag(string decoratorName)
+        {
+            var inner = InputFactory.Model("Details", properties:
+                [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var wrapper = InputFactory.Property("properties", inner);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Decorators))!
+                .SetValue(wrapper, new[] { new InputDecoratorInfo(decoratorName, null) });
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner]);
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(false);
+
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+
+            Assert.IsFalse(wrapper.Flatten);
+            Assert.IsEmpty(model.Properties.OfType<FlattenedPropertyProvider>());
+            Assert.That(model.Properties.Single(p => p.Name == "Properties").Modifiers,
+                Is.EqualTo(MethodSignatureModifiers.Public));
+        }
+
+        [Test]
         public void ManagementOutputSafeFlattenRetainsRequiredReadOnlyWireConstructor([Values] bool requiredWrapper)
         {
             var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
@@ -914,6 +1257,38 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task DynamicDerivedSerializationPreservesInheritedLazyCollection([Values] bool safeFlatten,
+            [Values] bool dictionary, [Values] bool customized)
+        {
+            const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var inner = InputFactory.Model("LazyDetails", usage: usage, properties:
+                [InputFactory.Property("items", dictionary ? InputFactory.Dictionary(InputPrimitiveType.String) : InputFactory.Array(InputPrimitiveType.String))]);
+            var wrapper = InputFactory.Property("collectionProperties", inner);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, !safeFlatten);
+            var parent = InputFactory.Model("LazyBase", usage: usage, properties: [wrapper]);
+            var input = InputFactory.Model("LazyDerived", usage: usage, isDynamicModel: true, baseModel: parent,
+                properties: [InputFactory.Property("name", InputPrimitiveType.String)]);
+            var customization = customized ? await Helpers.GetCompilationFromDirectoryAsync() : null;
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [parent, input, inner],
+                compilation: customization == null ? null : () => Task.FromResult<Compilation>(customization));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(safeFlatten);
+            var baseModel = generator.Object.TypeFactory.CreateModel(parent)!;
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = baseModel.Properties.OfType<FlattenedPropertyProvider>().Single();
+            Assert.That(projection.Path[0].FlattenedCollectionIsLazy, Is.Not.Null);
+            Assert.That(baseModel.CanonicalView.Properties.Single(p => p.WireInfo?.SerializedName == "collectionProperties"),
+                Is.SameAs(projection.Path[0]));
+            Assert.That(model.Properties.All(p => p.Name != projection.Path[0].Name), Is.True,
+                "The wire wrapper belongs to the non-dynamic base, not the serializing derived model.");
+            if (customized)
+            {
+                Assert.That(baseModel.CustomCodeView, Is.Not.Null);
+                Assert.That(baseModel.CanonicalView.Properties.Single(p => p.Name == "Helper").WireInfo, Is.Null);
+            }
+            await CompileFlattenRuntimeAsync(customization, "Sample.InheritedLazyCollectionRuntime", [projection.Name, dictionary]);
+        }
+
+        [Test]
         public async Task HistoricalCollectionSetterPreservesCallerValues([Values] bool safeFlatten, [Values] bool dictionary,
             [Values] bool chained, [Values] bool nullableLeaf)
         {
@@ -1743,6 +2118,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.DoesNotThrow(() => _ = model.Constructors);
         }
 
+        [Test]
+        public async Task AutomaticSafeFlattenSampleControlsPreserveRuntime(
+            [Values("Plain", "StaticHelper", "InternalSibling", "PrivateSibling", "Multiple")] string shape,
+            [Values] bool enabled)
+        {
+            var inner = InputFactory.Model(shape + "Details", properties: shape == "Multiple"
+                ? [InputFactory.Property("value", InputPrimitiveType.Int32, isRequired: true),
+                   InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]
+                : [InputFactory.Property("value", InputPrimitiveType.Int32, isRequired: true)]);
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property("details", inner, isRequired: true)]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input, inner],
+                compilation: () => Task.FromResult(customization));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(enabled);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var flattened = enabled && shape is "Plain" or "StaticHelper";
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(flattened ? 1 : 0));
+            var wire = model.Properties.Single(p => p.Name == "Details");
+            Assert.That(wire.Modifiers, Is.EqualTo(flattened ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public));
+            Assert.That(wire.WireInfo!.SerializedName, Is.EqualTo("details"));
+            Assert.That(model.FullConstructor.Signature.Parameters.Any(p => p.Property == wire), Is.True);
+            await CompileFlattenRuntimeAsync(customization, "Sample.SafeFlattenPolicyRuntime", [shape, enabled]);
+        }
+
         [TestCase(false, false)]
         [TestCase(true, false)]
         [TestCase(false, true)]
@@ -1822,10 +2222,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             await CompileFlattenRuntimeAsync(null, "Sample.OptionalFlattenRuntime", [safe, nullableWrapper, optionalInner, nullableInner, optionalOuter]);
         }
 
-        [TestCase("optional-nullable")]
-        [TestCase("optional-multiple")]
-        [TestCase("nested-optional-multiple")]
-        public void OptionalFlattenRejectsAmbiguousState(string shape)
+        [Test]
+        public void OptionalFlattenRejectsAmbiguousState(
+            [Values("optional-nullable", "optional-multiple", "nested-optional-multiple")] string shape,
+            [Values] bool safeFlatten)
         {
             var usage = InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json;
             var inner = InputFactory.Model("Details", usage: usage, properties: shape == "optional-multiple"
@@ -1834,15 +2234,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             if (shape == "nested-optional-multiple")
             {
                 var nested = InputFactory.Property("settings", inner);
-                typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(nested, true);
+                typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(nested, !safeFlatten);
                 inner = InputFactory.Model("Middle", usage: usage, properties: [nested,
                     InputFactory.Property("other", InputPrimitiveType.String, isRequired: true)]);
             }
             var wrapper = InputFactory.Property("details", shape == "optional-nullable" ? new InputNullableType(inner) : inner,
                 isRequired: shape == "nested-optional-multiple");
-            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
-            MockHelpers.LoadMockGenerator(inputModels: () => [inner, InputFactory.Model("Payload", usage: usage, properties: [wrapper])]);
-            Assert.IsEmpty(ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(wrapper.EnclosingType!)!.Properties.OfType<FlattenedPropertyProvider>());
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, !safeFlatten);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [inner, InputFactory.Model("Payload", usage: usage, properties: [wrapper])]);
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(safeFlatten);
+            var model = generator.Object.TypeFactory.CreateModel(wrapper.EnclosingType!)!;
+            Assert.IsEmpty(model.Properties.OfType<FlattenedPropertyProvider>());
+            var storage = model.Properties.Single();
+            Assert.That(storage.Modifiers, Is.EqualTo(MethodSignatureModifiers.Public));
+            Assert.That(storage.WireInfo!.SerializedName, Is.EqualTo("details"));
+            Assert.That(model.FullConstructor.Signature.Parameters.Any(p => p.Property == storage), Is.True);
         }
 
         private static async Task CompileFlattenRuntimeAsync(Compilation? customization, string runtimeType, object[] arguments,
@@ -2161,7 +2567,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.IsEmpty(model.Properties.OfType<FlattenedPropertyProvider>());
             Assert.AreEqual(MethodSignatureModifiers.Public, model.Properties.Single(p => p.Name == "Properties").Modifiers);
             Assert.DoesNotThrow(() => _ = model.Constructors);
-    }
+        }
 
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Output, "WidgetContent")]

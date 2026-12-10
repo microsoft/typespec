@@ -93,6 +93,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
             initializer.ArgumentList.Arguments is [var argument] && argument.NameColon == null &&
             (argument.Expression.IsKind(SyntaxKind.DefaultLiteralExpression) || argument.Expression is DefaultExpressionSyntax);
 
+        internal bool CanDelegateToFlattenedParameter(CSharpType parameterType)
+        {
+            var constructor = _namedTypeSymbol.InstanceConstructors.Single();
+            var syntax = (ConstructorDeclarationSyntax)constructor.DeclaringSyntaxReferences.Single().GetSyntax();
+            var expression = syntax.Initializer!.ArgumentList.Arguments.Single().Expression;
+            // A typed default keeps its original CLR type after projection. Unlike the
+            // default literal, default(Wrapper) cannot bind to a replacement scalar slot.
+            return expression is not DefaultExpressionSyntax ||
+                _compilation.GetSemanticModel(expression.SyntaxTree).GetTypeInfo(expression).Type is { } type &&
+                type.GetCSharpType().Equals(parameterType);
+        }
+
         private static bool HasExperimentalAttribute(ISymbol symbol)
             => symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == typeof(ExperimentalAttribute).FullName);
 

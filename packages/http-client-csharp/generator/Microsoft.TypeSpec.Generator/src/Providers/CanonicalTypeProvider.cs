@@ -54,7 +54,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
             _serializedNameMap = BuildSerializationNameMap();
             _renamedProperties = (_generatedTypeProvider.CustomCodeView?.Properties ?? [])
-                .Where(p => p.OriginalName != null).SelectMany(p => new[] { p.OriginalName!, p.OriginalName!.ToIdentifierName() }).ToHashSet();
+                .Where(p => p.OriginalName != null).SelectMany(p =>
+                {
+                    var originalName = p.OriginalName!;
+                    var normalizedName = originalName.ToIdentifierName();
+                    // Exact spec names may differ only by case. Reserve a normalized
+                    // alias only when it identifies the same wire property.
+                    return TryGetSpecProperty(originalName, out var original) &&
+                        TryGetSpecProperty(normalizedName, out var normalized) && original == normalized
+                        ? new[] { originalName, normalizedName } : [originalName];
+                }).ToHashSet();
             _renamedFields = (_generatedTypeProvider.CustomCodeView?.Fields ?? [])
                 .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
         }

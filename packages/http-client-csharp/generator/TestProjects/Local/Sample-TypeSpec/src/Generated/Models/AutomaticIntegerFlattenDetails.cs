@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 namespace SampleTypeSpec
 {
-    /// <summary> Unmarked safe candidates: default generator off, separate test generator on. </summary>
+    /// <summary> Unmarked candidates stay nested here; opt-in behavior is covered by unit runtime fixtures. </summary>
     public partial class AutomaticIntegerFlattenDetails
     {
         /// <summary> Keeps track of any properties unknown to the library. </summary>

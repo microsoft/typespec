@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="src/SafeFlattenSample.csproj" />
-  <Project Path="tests/SafeFlattenSample.Tests.csproj" />
-</Solution>

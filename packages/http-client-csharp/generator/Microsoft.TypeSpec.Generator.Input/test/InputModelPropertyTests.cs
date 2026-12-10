@@ -10,13 +10,13 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
 {
     public class InputModelPropertyTests
     {
-        [TestCase("Azure.ResourceManager.@flattenProperty", true)]
-        [TestCase("Azure.ClientGenerator.Core.Legacy.@flattenProperty", true)]
+        [TestCase("Azure.ResourceManager.@flattenProperty", false)]
+        [TestCase("Azure.ClientGenerator.Core.Legacy.@flattenProperty", false)]
         [TestCase("Other.@flattenProperty", false)]
         [TestCase("Azure.ResourceManager.@FlattenProperty", false)]
         [TestCase("Azure.ResourceManager.flattenProperty", false)]
         [TestCase(null, false)]
-        public void ExplicitFlattenMetadataIdentifiesLegacyDecorator(string? decoratorName, bool expected)
+        public void DecoratorMetadataDoesNotSetFlattenFlag(string? decoratorName, bool expected)
         {
             var property = InputFactory.Property("properties", InputPrimitiveType.String);
             if (decoratorName != null)
@@ -24,22 +24,26 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
                 property.Decorators = [new InputDecoratorInfo(decoratorName, null)];
             }
 
-            Assert.AreEqual(expected, property.IsFlatteningRequested);
+            Assert.AreEqual(expected, property.Flatten);
         }
 
         [Test]
         public void ExplicitFlattenMetadataRecordsIntentNotEligibility()
         {
             var property = InputFactory.Property("kind", InputPrimitiveType.String, isDiscriminator: true);
+            property.Flatten = true;
             property.Decorators =
             [
                 new InputDecoratorInfo("Other.@flattenProperty", null),
                 new InputDecoratorInfo("Azure.ResourceManager.@flattenProperty", null),
             ];
-            Assert.IsTrue(property.IsFlatteningRequested);
+            Assert.IsTrue(property.Flatten);
 
             property.Decorators = [];
-            Assert.IsFalse(property.IsFlatteningRequested);
+            Assert.IsTrue(property.Flatten);
+
+            property.Flatten = false;
+            Assert.IsFalse(property.Flatten);
         }
 
         [TestCase(true)]
@@ -52,7 +56,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             var property = JsonSerializer.Deserialize<InputModelProperty>($$$"""
                 {"$id":"property","name":"value","flatten":{{{flatten.ToString().ToLowerInvariant()}}},"type":{"$id":"type","kind":"string","name":"string"}}
                 """, options)!;
-            Assert.AreEqual(flatten, property.IsFlatteningRequested);
+            Assert.AreEqual(flatten, property.Flatten);
         }
 
         [Test]

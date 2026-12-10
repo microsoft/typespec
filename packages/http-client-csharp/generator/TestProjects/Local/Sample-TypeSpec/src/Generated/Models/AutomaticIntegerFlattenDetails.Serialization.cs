@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace SampleTypeSpec
 {
-    /// <summary> Unmarked safe candidates: default generator off, separate test generator on. </summary>
+    /// <summary> Unmarked candidates stay nested here; opt-in behavior is covered by unit runtime fixtures. </summary>
     public partial class AutomaticIntegerFlattenDetails : IJsonModel<AutomaticIntegerFlattenDetails>
     {
         /// <summary> Initializes a new instance of <see cref="AutomaticIntegerFlattenDetails"/> for deserialization. </summary>

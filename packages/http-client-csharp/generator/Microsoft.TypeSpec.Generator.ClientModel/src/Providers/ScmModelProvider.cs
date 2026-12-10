@@ -291,6 +291,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var baseFields = base.BuildFields();
             var baseModels = GetPresenceBaseModels();
             var reservedNames = new HashSet<string>(properties.Select(p => p.Name));
+            reservedNames.UnionWith(properties.Where(p => p.FlattenedCollectionIsLazy != null).Select(p => p.FlattenedCollectionIsLazy!.Name));
             reservedNames.UnionWith(baseFields.Select(f => f.Name));
             reservedNames.UnionWith(CustomCodeView?.Fields.Select(f => f.Name) ?? []);
             reservedNames.UnionWith(CustomCodeView?.Properties.Select(p => p.Name) ?? []);

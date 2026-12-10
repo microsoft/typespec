@@ -12513,7 +12513,7 @@
             "namespace": "SampleTypeSpec",
             "crossLanguageDefinitionId": "SampleTypeSpec.AutomaticIntegerFlattenDetails",
             "usage": "Input,Output,Json",
-            "doc": "Unmarked safe candidates: default generator off, separate test generator on.",
+            "doc": "Unmarked candidates stay nested here; opt-in behavior is covered by unit runtime fixtures.",
             "decorators": [],
             "serializationOptions": {
               "json": {
