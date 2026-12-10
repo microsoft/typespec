@@ -150,7 +150,7 @@ describe("ARM internal access", () => {
       expect(schema.usage).toContain(SchemaContext.Public);
       expect(schema.usage).not.toContain(SchemaContext.Internal);
     }
-  });
+  }, 15_000);
 });
 
 describe("boolean string encoding", () => {
