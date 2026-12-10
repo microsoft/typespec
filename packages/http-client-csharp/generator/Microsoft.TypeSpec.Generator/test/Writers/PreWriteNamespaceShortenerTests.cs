@@ -820,117 +820,168 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         {
             var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
             var externalSource = ReadTestData("TokenWithCreateVoid.cs");
+            var lexicalForms = new[] { "Token", "@Token", "\\u0054oken", "To\u200Cken", "To\u200Dken", "@To\u200Cken" };
 
-            // Matrix of C# lexical & scoping edge cases that must never break compilation or change symbol binding.
-            var scenarios = new (string Name, Func<(CSharpCompilation Compilation, TypeProvider[] Providers, string[] ExternalSources)> Build)[]
+            // Combinatorial sweep: lexical forms x collision kinds x multiple usage sites
+            // (static invocation, typeof, object creation, cast, property/return types, attributes).
+            foreach (var lex in lexicalForms)
             {
-                ("VerbatimGeneratedType", () =>
+                // 1. Colliding generated type in same namespace
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var colliding = new TestTypeProvider("@Token", "Sample");
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
-                    return (compilation, [colliding, consumer], [externalSource]);
-                }),
-                ("UnicodeEscapedGeneratedType", () =>
+                    var colliding = new TestTypeProvider(lex, "Sample");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [colliding, consumer], [externalSource], $"GeneratedType[{lex}]");
+                }
+
+                // 2. Colliding generated namespace segment
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var colliding = new TestTypeProvider("\\u0054oken", "Sample");
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
-                    return (compilation, [colliding, consumer], [externalSource]);
-                }),
-                ("FormatCharGeneratedType", () =>
-                {
-                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var colliding = new TestTypeProvider("To\u200Cken", "Sample");
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
-                    return (compilation, [colliding, consumer], [externalSource]);
-                }),
-                ("FormatCharForwardLocal_ZWNJ", () =>
-                {
-                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, "To\u200Cken");
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("FormatCharForwardLocal_ZWJ", () =>
-                {
-                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, "To\u200Dken");
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("VerbatimAndFormatCharForwardLocal", () =>
-                {
-                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, "@To\u200Cken");
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("FormatCharProperty", () =>
+                    var other = new TestTypeProvider("Helper", $"Sample.{lex}");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [other, consumer], [externalSource], $"NamespaceSegment[{lex}]");
+                }
+
+                // 3. Colliding field
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var owner = new TestTypeProvider("Consumer", "Sample");
-                    var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(int), "To\u200Cken", new AutoPropertyBody(false), owner);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, properties: [prop]);
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("FormatCharParameter", () =>
+                    var field = new FieldProvider(FieldModifiers.Private, typeof(int), lex, owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, fields: [field], includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"Field[{lex}]");
+                }
+
+                // 4. Colliding property
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var param = new ParameterProvider("To\u200Cken", $"", typeof(int));
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, parameters: [param]);
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("FormatCharMethod", () =>
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(int), lex, new AutoPropertyBody(false), owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, properties: [prop], includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"Property[{lex}]");
+                }
+
+                // 5. Colliding method
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var owner = new TestTypeProvider("Consumer", "Sample");
                     var helper = new MethodProvider(
-                        new MethodSignature("To\u200Cken", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                        new MethodSignature(lex, null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
                         MethodBodyStatement.Empty,
                         owner);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, extraMethods: [helper]);
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("FormatCharNamespaceSegment", () =>
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, extraMethods: [helper], includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"Method[{lex}]");
+                }
+
+                // 6. Colliding parameter
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var other = new TestTypeProvider("Helper", "Sample.To\u200Cken");
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
-                    return (compilation, [other, consumer], [externalSource]);
-                }),
-                ("VerbatimNamespaceSegment", () =>
+                    var param = new ParameterProvider(lex, $"", typeof(int));
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, parameters: [param], includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"Parameter[{lex}]");
+                }
+
+                // 7. Forward-declared local
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var other = new TestTypeProvider("Helper", "Sample.@Token");
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
-                    return (compilation, [other, consumer], [externalSource]);
-                }),
-                ("FormatCharNestedType", () =>
-                {
-                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var owner = new TestTypeProvider("Consumer", "Sample");
-                    var nested = new TestTypeProvider("To\u200Cken", "Sample", declaringTypeProvider: owner);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, nestedTypes: [nested]);
-                    return (compilation, [consumer], [externalSource]);
-                }),
-                ("FormatCharField", () =>
+                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, lex);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"ForwardLocal[{lex}]");
+                }
+
+                // 8. Colliding nested type
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var owner = new TestTypeProvider("Consumer", "Sample");
-                    var field = new FieldProvider(FieldModifiers.Private, typeof(int), "To\u200Cken", owner);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, fields: [field]);
-                    return (compilation, [consumer], [externalSource]);
-                }),
+                    var nested = new TestTypeProvider(lex, "Sample", declaringTypeProvider: owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, nestedTypes: [nested], includeTypeUsages: true);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"NestedType[{lex}]");
+                }
+
+                // 9. foreach loop variable
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var itemsParam = new ParameterProvider("items", $"", typeof(object[]));
+                    var loop = new ForEachStatement(typeof(object), lex, itemsParam, false, out _);
+                    loop.Add(new ExpressionStatement(Static(tokenType).Invoke("Create")));
+                    var method = new MethodProvider(
+                        new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, [itemsParam]),
+                        loop,
+                        owner);
+                    var consumer = new TestTypeProvider("Consumer", "Sample", methods: [method]);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"ForEach[{lex}]");
+                }
+
+                // 10. catch variable
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var tryCatch = new TryCatchFinallyStatement(
+                        new TryExpression(new ExpressionStatement(Static(tokenType).Invoke("Create"))),
+                        new CatchExpression(
+                            new DeclarationExpression(typeof(Exception), lex),
+                            new ExpressionStatement(Static(tokenType).Invoke("Create"))));
+                    var method = new MethodProvider(
+                        new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                        tryCatch,
+                        owner);
+                    var consumer = new TestTypeProvider("Consumer", "Sample", methods: [method]);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"Catch[{lex}]");
+                }
+
+                // 11. Lambda parameter
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var lambda = new FuncExpression([new CodeWriterDeclaration(lex)], Static(tokenType).Invoke("Create"));
+                    var method = new MethodProvider(
+                        new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                        new MethodBodyStatements(
+                        [
+                            new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(Action<object>), "action"), lambda)),
+                        ]),
+                        owner);
+                    var consumer = new TestTypeProvider("Consumer", "Sample", methods: [method]);
+                    AssertRoslynDifferentialParity(compilation, [consumer], [externalSource], $"LambdaParam[{lex}]");
+                }
+
+                // 12. Attribute suffix collision ([Token] vs Sample.<lex>Attribute)
+                {
+                    const string attrExternalSource = "namespace Alpha { public sealed class Token : System.Attribute { } }";
+                    var compilation = CompileGeneratedSources([attrExternalSource], Array.Empty<string>());
+                    var tokenAttrType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                    var collidingAttr = new TestTypeProvider($"{lex}Attribute", "Sample", baseType: typeof(Attribute));
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var method = new MethodProvider(
+                        new MethodSignature(
+                            "Run",
+                            null,
+                            MethodSignatureModifiers.Public,
+                            null,
+                            null,
+                            Array.Empty<ParameterProvider>(),
+                            Attributes: [new AttributeStatement(tokenAttrType)]),
+                        MethodBodyStatement.Empty,
+                        owner);
+                    var consumer = new TestTypeProvider("Consumer", "Sample", methods: [method]);
+                    AssertRoslynDifferentialParity(compilation, [collidingAttr, consumer], [attrExternalSource], $"AttributeSuffix[{lex}]");
+                }
+            }
+
+            // Targeted special scenarios
+            var targetedScenarios = new (string Name, Func<(CSharpCompilation Compilation, TypeProvider[] Providers, string[] ExternalSources)> Build)[]
+            {
                 ("ClassGenericTypeParameter", () =>
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var typeParam = new CSharpType(typeof(GenericTokenHolder<>).GetGenericArguments()[0]);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, typeArguments: [typeParam]);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, typeArguments: [typeParam], includeTypeUsages: true);
                     return (compilation, [consumer], [externalSource]);
                 }),
                 ("MethodGenericTypeParameter", () =>
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var typeParam = new CSharpType(typeof(GenericTokenHolder<>).GetGenericArguments()[0]);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, methodGenericArguments: [typeParam]);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, methodGenericArguments: [typeParam], includeTypeUsages: true);
                     return (compilation, [consumer], [externalSource]);
                 }),
                 ("VerbatimGeneratedBaseMatchingCustomPartialBase", () =>
@@ -938,7 +989,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                     const string customBaseSource = "namespace Sample { public partial class Base { public int Token; } }";
                     var compilation = CompileGeneratedSources([externalSource, customBaseSource], Array.Empty<string>());
                     var baseProvider = new TestTypeProvider("@Base", "Sample");
-                    var derived = BuildTokenConsumer("Derived", "Sample", tokenType, baseTypeProvider: baseProvider);
+                    var derived = BuildTokenConsumer("Derived", "Sample", tokenType, baseTypeProvider: baseProvider, includeTypeUsages: true);
                     return (compilation, [baseProvider, derived], [externalSource, customBaseSource]);
                 }),
                 ("FormatCharCodeWriterDeclarationPreservesAllocation", () =>
@@ -963,18 +1014,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var escapedTokenType = new CSharpType("@Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", escapedTokenType);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", escapedTokenType, includeTypeUsages: true);
                     return (compilation, [consumer], [externalSource]);
                 }),
                 ("SimpleUnambiguousShortening", () =>
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
-                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, includeTypeUsages: true);
                     return (compilation, [consumer], [externalSource]);
                 }),
             };
 
-            foreach (var (name, build) in scenarios)
+            foreach (var (name, build) in targetedScenarios)
             {
                 var (compilation, providers, externalSources) = build();
                 AssertRoslynDifferentialParity(compilation, providers, externalSources, name);
@@ -992,26 +1043,45 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             TypeProvider[]? nestedTypes = null,
             TypeProvider? baseTypeProvider = null,
             CSharpType[]? typeArguments = null,
-            CSharpType[]? methodGenericArguments = null)
+            CSharpType[]? methodGenericArguments = null,
+            bool includeTypeUsages = false)
         {
             var owner = new TestTypeProvider(name, @namespace);
+            var bodyStatements = new List<MethodBodyStatement>
+            {
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+            };
+
+            if (includeTypeUsages)
+            {
+                bodyStatements.Add(new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(Type), "tokenRuntimeType"), TypeOf(tokenType))));
+                bodyStatements.Add(new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(tokenType, "created"), New.Instance(tokenType))));
+                bodyStatements.Add(new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(tokenType, "casted"), new CastExpression(Null, tokenType))));
+            }
+
             var runMethod = new MethodProvider(
                 new MethodSignature(
                     "Run",
                     null,
                     MethodSignatureModifiers.Public,
-                    null,
+                    includeTypeUsages ? tokenType : null,
                     null,
                     parameters ?? Array.Empty<ParameterProvider>(),
                     GenericArguments: methodGenericArguments),
-                new MethodBodyStatements([new ExpressionStatement(Static(tokenType).Invoke("Create"))]),
+                includeTypeUsages
+                    ? new MethodBodyStatements([.. bodyStatements, Return(Null)])
+                    : new MethodBodyStatements(bodyStatements),
                 owner);
+            var allProperties = includeTypeUsages
+                ? (properties ?? Array.Empty<PropertyProvider>()).Append(
+                    new PropertyProvider(null, MethodSignatureModifiers.Public, tokenType, "TokenValue", new AutoPropertyBody(false), owner)).ToArray()
+                : properties;
             var methods = extraMethods is null ? [runMethod] : new[] { runMethod }.Concat(extraMethods).ToArray();
             return new TestTypeProvider(
                 name,
                 @namespace,
                 fields: fields,
-                properties: properties,
+                properties: allProperties,
                 methods: methods,
                 nestedTypes: nestedTypes,
                 baseTypeProvider: baseTypeProvider,
@@ -1066,31 +1136,115 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             Assert.That(offErrors, Is.Empty, $"[{caseName}] Baseline (pre-write OFF) failed to compile:\n{string.Join("\n", offErrors.Select(d => d.ToString()))}");
             Assert.That(onErrors, Is.Empty, $"[{caseName}] Candidate (pre-write ON) introduced compile errors:\n{string.Join("\n", onErrors.Select(d => d.ToString()))}");
 
-            // Semantic symbol parity: every invocation in each generated tree must bind to the exact same symbol.
+            // Semantic symbol parity: every invocation, type reference, and attribute in each generated tree must bind identically.
             for (int i = 0; i < providers.Length; i++)
             {
                 var offTree = offCompilation.SyntaxTrees[externalSources.Length + i];
                 var onTree = onCompilation.SyntaxTrees[externalSources.Length + i];
                 var offModel = offCompilation.GetSemanticModel(offTree);
                 var onModel = onCompilation.GetSemanticModel(onTree);
+                var offRoot = offTree.GetRoot();
+                var onRoot = onTree.GetRoot();
 
-                var offInvocations = offTree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>().ToArray();
-                var onInvocations = onTree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>().ToArray();
-                Assert.That(onInvocations.Length, Is.EqualTo(offInvocations.Length), $"[{caseName}] Invocation count mismatch.");
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>(),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>(),
+                    n => offModel.GetSymbolInfo(n).Symbol,
+                    n => onModel.GetSymbolInfo(n).Symbol,
+                    caseName,
+                    "invocation");
 
-                for (int j = 0; j < offInvocations.Length; j++)
-                {
-                    var offSym = offModel.GetSymbolInfo(offInvocations[j]).Symbol;
-                    var onSym = onModel.GetSymbolInfo(onInvocations[j]).Symbol;
-                    Assert.That(onSym, Is.Not.Null, $"[{caseName}] Candidate invocation failed to bind: {onInvocations[j]}");
-                    Assert.That(
-                        onSym!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        Is.EqualTo(offSym!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
-                        $"[{caseName}] Symbol mismatch for invocation {onInvocations[j]}");
-                }
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax>(),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax>(),
+                    n => offModel.GetSymbolInfo(n).Symbol,
+                    n => onModel.GetSymbolInfo(n).Symbol,
+                    caseName,
+                    "attribute");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>().Select(p => p.Type),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>().Select(p => p.Type),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "property type");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.FieldDeclarationSyntax>().Select(f => f.Declaration.Type),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.FieldDeclarationSyntax>().Select(f => f.Declaration.Type),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "field type");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>().Select(m => m.ReturnType),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>().Select(m => m.ReturnType),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "method return type");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ParameterSyntax>().Where(p => p.Type is not null).Select(p => p.Type!),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ParameterSyntax>().Where(p => p.Type is not null).Select(p => p.Type!),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "parameter type");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.CastExpressionSyntax>().Select(c => c.Type),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.CastExpressionSyntax>().Select(c => c.Type),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "cast type");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ObjectCreationExpressionSyntax>(),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ObjectCreationExpressionSyntax>(),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "object creation type");
+
+                AssertNodeSymbolParity(
+                    offRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.TypeOfExpressionSyntax>().Select(t => t.Type),
+                    onRoot.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.TypeOfExpressionSyntax>().Select(t => t.Type),
+                    n => offModel.GetTypeInfo(n).Type,
+                    n => onModel.GetTypeInfo(n).Type,
+                    caseName,
+                    "typeof type");
             }
 
             return (offSources, onSources);
+        }
+
+        private static void AssertNodeSymbolParity<TNode>(
+            IEnumerable<TNode> offNodes,
+            IEnumerable<TNode> onNodes,
+            Func<TNode, ISymbol?> getOffSymbol,
+            Func<TNode, ISymbol?> getOnSymbol,
+            string caseName,
+            string kind)
+            where TNode : SyntaxNode
+        {
+            var offList = offNodes.ToArray();
+            var onList = onNodes.ToArray();
+            Assert.That(onList.Length, Is.EqualTo(offList.Length), $"[{caseName}] {kind} count mismatch.");
+
+            for (int j = 0; j < offList.Length; j++)
+            {
+                var offSym = getOffSymbol(offList[j]);
+                var onSym = getOnSymbol(onList[j]);
+                Assert.That(onSym, Is.Not.Null, $"[{caseName}] Candidate {kind} failed to bind: {onList[j]}");
+                Assert.That(
+                    onSym!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                    Is.EqualTo(offSym!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                    $"[{caseName}] Symbol mismatch for {kind} {onList[j]}");
+            }
         }
 
         private static CSharpCompilation CompileGeneratedSources(string[] externalSources, string[] generatedSources)
