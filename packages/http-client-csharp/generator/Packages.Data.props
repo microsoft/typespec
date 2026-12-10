@@ -19,4 +19,9 @@
     <PackageReference Update="Microsoft.Extensions.Caching.Memory" Version="10.0.0" />
     <PackageReference Update="System.Memory.Data" Version="10.0.10" />
   </ItemGroup>
+
+  <ItemGroup Condition="'$(IsGeneratedTestProject)' == 'true' And '$(TargetFramework)' == 'netstandard2.0'">
+    <!-- Override the transitive dependency from System.ClientModel for GHSA-jhxf-6qff-p2jg. -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
 </Project>
