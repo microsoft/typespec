@@ -253,14 +253,59 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
+        internal static bool IsSimpleAsciiIdentifier(string identifier)
+        {
+            foreach (var c in identifier)
+            {
+                if (c >= 128 || c == '@' || c == '\\')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         internal static string NormalizeIdentifier(string identifier)
         {
-            if (identifier.Contains('\\'))
+            if (IsSimpleAsciiIdentifier(identifier))
             {
-                return SyntaxFactory.ParseToken(identifier).ValueText;
+                return identifier;
+            }
+
+            var token = SyntaxFactory.ParseToken(identifier);
+            if (!token.IsMissing &&
+                token.Text.Length == identifier.Length &&
+                token.ValueText.Length > 0)
+            {
+                return token.ValueText;
             }
 
             return identifier.Length > 0 && identifier[0] == '@' ? identifier[1..] : identifier;
+        }
+
+        internal static string NormalizeNamespace(string? @namespace)
+        {
+            if (string.IsNullOrEmpty(@namespace))
+            {
+                return string.Empty;
+            }
+
+            if (IsSimpleAsciiIdentifier(@namespace))
+            {
+                return @namespace;
+            }
+
+            var segments = @namespace.Split('.');
+            for (int i = 0; i < segments.Length; i++)
+            {
+                if (segments[i].Length > 0)
+                {
+                    segments[i] = NormalizeIdentifier(segments[i]);
+                }
+            }
+
+            return string.Join(".", segments);
         }
 
         private static void AddBlockedName(string name, HashSet<string> blocked)

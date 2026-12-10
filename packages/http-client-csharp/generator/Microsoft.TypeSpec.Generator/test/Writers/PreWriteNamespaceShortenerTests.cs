@@ -760,6 +760,363 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalWhenGeneratedTypeUsesVerbatimOrEscapedIdentifier()
+        {
+            foreach (var generatedName in new[] { "@Token", "\\u0054oken", "To\u200Cken" })
+            {
+                var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                var generatedToken = new TestTypeProvider(generatedName, "Sample");
+                var methodBody = new MethodBodyStatements(
+                [
+                    new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                ]);
+                var consumer = new TestTypeProvider("Consumer", "Sample");
+                var method = new MethodProvider(
+                    new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                    methodBody,
+                    consumer);
+                consumer = new TestTypeProvider("Consumer", "Sample", methods: [method]);
+
+                AssertRoslynDifferentialParity(
+                    compilation,
+                    [generatedToken, consumer],
+                    externalSources: [ReadTestData("TokenWithCreateVoid.cs")],
+                    caseName: $"GeneratedType={generatedName}");
+            }
+        }
+
+        [Test]
+        public void KeepsGlobalWhenFormatCharacterIdentifierForwardDeclaresLocal()
+        {
+            var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var formatLocalName = "To\u200Cken";
+            var methodBody = new MethodBodyStatements(
+            [
+                new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), formatLocalName), Null)),
+            ]);
+            var method = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                methodBody,
+                new TestTypeProvider("SampleModel", "Sample"));
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [method]);
+
+            var (offContent, onContent) = AssertRoslynDifferentialParity(
+                compilation,
+                [provider],
+                externalSources: [ReadTestData("TokenWithCreateVoid.cs")],
+                caseName: "FormatCharForwardLocal");
+
+            Assert.That(onContent[0], Does.Contain("global::Alpha.Token.Create()"));
+            // Name allocation must remain unchanged (the local retains its declared spelling).
+            Assert.That(onContent[0], Does.Contain($"object {formatLocalName} = null;"));
+            Assert.That(offContent[0], Does.Contain($"object {formatLocalName} = null;"));
+        }
+
+        [Test]
+        public void RoslynDifferentialSelfCheckMatrix_PreservesCompilationAndSymbolParity()
+        {
+            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var externalSource = ReadTestData("TokenWithCreateVoid.cs");
+
+            // Matrix of C# lexical & scoping edge cases that must never break compilation or change symbol binding.
+            var scenarios = new (string Name, Func<(CSharpCompilation Compilation, TypeProvider[] Providers, string[] ExternalSources)> Build)[]
+            {
+                ("VerbatimGeneratedType", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var colliding = new TestTypeProvider("@Token", "Sample");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    return (compilation, [colliding, consumer], [externalSource]);
+                }),
+                ("UnicodeEscapedGeneratedType", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var colliding = new TestTypeProvider("\\u0054oken", "Sample");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    return (compilation, [colliding, consumer], [externalSource]);
+                }),
+                ("FormatCharGeneratedType", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var colliding = new TestTypeProvider("To\u200Cken", "Sample");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    return (compilation, [colliding, consumer], [externalSource]);
+                }),
+                ("FormatCharForwardLocal_ZWNJ", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, "To\u200Cken");
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("FormatCharForwardLocal_ZWJ", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, "To\u200Dken");
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("VerbatimAndFormatCharForwardLocal", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var consumer = BuildTokenConsumerWithForwardLocal("Consumer", "Sample", tokenType, "@To\u200Cken");
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("FormatCharProperty", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(int), "To\u200Cken", new AutoPropertyBody(false), owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, properties: [prop]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("FormatCharParameter", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var param = new ParameterProvider("To\u200Cken", $"", typeof(int));
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, parameters: [param]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("FormatCharMethod", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var helper = new MethodProvider(
+                        new MethodSignature("To\u200Cken", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                        MethodBodyStatement.Empty,
+                        owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, extraMethods: [helper]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("FormatCharNamespaceSegment", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var other = new TestTypeProvider("Helper", "Sample.To\u200Cken");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    return (compilation, [other, consumer], [externalSource]);
+                }),
+                ("VerbatimNamespaceSegment", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var other = new TestTypeProvider("Helper", "Sample.@Token");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    return (compilation, [other, consumer], [externalSource]);
+                }),
+                ("FormatCharNestedType", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var nested = new TestTypeProvider("To\u200Cken", "Sample", declaringTypeProvider: owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, nestedTypes: [nested]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("FormatCharField", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var field = new FieldProvider(FieldModifiers.Private, typeof(int), "To\u200Cken", owner);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, fields: [field]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("ClassGenericTypeParameter", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var typeParam = new CSharpType(typeof(GenericTokenHolder<>).GetGenericArguments()[0]);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, typeArguments: [typeParam]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("MethodGenericTypeParameter", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var typeParam = new CSharpType(typeof(GenericTokenHolder<>).GetGenericArguments()[0]);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType, methodGenericArguments: [typeParam]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("VerbatimGeneratedBaseMatchingCustomPartialBase", () =>
+                {
+                    const string customBaseSource = "namespace Sample { public partial class Base { public int Token; } }";
+                    var compilation = CompileGeneratedSources([externalSource, customBaseSource], Array.Empty<string>());
+                    var baseProvider = new TestTypeProvider("@Base", "Sample");
+                    var derived = BuildTokenConsumer("Derived", "Sample", tokenType, baseTypeProvider: baseProvider);
+                    return (compilation, [baseProvider, derived], [externalSource, customBaseSource]);
+                }),
+                ("FormatCharCodeWriterDeclarationPreservesAllocation", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var owner = new TestTypeProvider("Consumer", "Sample");
+                    var first = new VariableExpression(typeof(object), "To\u200Cken");
+                    var second = new VariableExpression(typeof(object), "To\u200Cken");
+                    var runMethod = new MethodProvider(
+                        new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                        new MethodBodyStatements(
+                        [
+                            new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                            Declare(first, Null),
+                            Declare(second, Null),
+                        ]),
+                        owner);
+                    var consumer = new TestTypeProvider("Consumer", "Sample", methods: [runMethod]);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("NonSimpleReferencedCSharpTypeStaysQualified", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var escapedTokenType = new CSharpType("@Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", escapedTokenType);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+                ("SimpleUnambiguousShortening", () =>
+                {
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs");
+                    var consumer = BuildTokenConsumer("Consumer", "Sample", tokenType);
+                    return (compilation, [consumer], [externalSource]);
+                }),
+            };
+
+            foreach (var (name, build) in scenarios)
+            {
+                var (compilation, providers, externalSources) = build();
+                AssertRoslynDifferentialParity(compilation, providers, externalSources, name);
+            }
+        }
+
+        private static TestTypeProvider BuildTokenConsumer(
+            string name,
+            string @namespace,
+            CSharpType tokenType,
+            FieldProvider[]? fields = null,
+            PropertyProvider[]? properties = null,
+            ParameterProvider[]? parameters = null,
+            MethodProvider[]? extraMethods = null,
+            TypeProvider[]? nestedTypes = null,
+            TypeProvider? baseTypeProvider = null,
+            CSharpType[]? typeArguments = null,
+            CSharpType[]? methodGenericArguments = null)
+        {
+            var owner = new TestTypeProvider(name, @namespace);
+            var runMethod = new MethodProvider(
+                new MethodSignature(
+                    "Run",
+                    null,
+                    MethodSignatureModifiers.Public,
+                    null,
+                    null,
+                    parameters ?? Array.Empty<ParameterProvider>(),
+                    GenericArguments: methodGenericArguments),
+                new MethodBodyStatements([new ExpressionStatement(Static(tokenType).Invoke("Create"))]),
+                owner);
+            var methods = extraMethods is null ? [runMethod] : new[] { runMethod }.Concat(extraMethods).ToArray();
+            return new TestTypeProvider(
+                name,
+                @namespace,
+                fields: fields,
+                properties: properties,
+                methods: methods,
+                nestedTypes: nestedTypes,
+                baseTypeProvider: baseTypeProvider,
+                typeArguments: typeArguments);
+        }
+
+        private static TestTypeProvider BuildTokenConsumerWithForwardLocal(
+            string name,
+            string @namespace,
+            CSharpType tokenType,
+            string localName)
+        {
+            var owner = new TestTypeProvider(name, @namespace);
+            var runMethod = new MethodProvider(
+                new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
+                new MethodBodyStatements(
+                [
+                    new ExpressionStatement(Static(tokenType).Invoke("Create")),
+                    new ExpressionStatement(new AssignmentExpression(new DeclarationExpression(typeof(object), localName), Null)),
+                ]),
+                owner);
+            return new TestTypeProvider(name, @namespace, methods: [runMethod]);
+        }
+
+        /// <summary>
+        /// Differential self-check: emits providers with pre-write shortening OFF vs ON, compiles both
+        /// with Roslyn, and verifies zero errors plus identical semantic symbol resolution for all invocations.
+        /// </summary>
+        private static (string[] OffSources, string[] OnSources) AssertRoslynDifferentialParity(
+            CSharpCompilation inputCompilation,
+            TypeProvider[] providers,
+            string[] externalSources,
+            string caseName)
+        {
+            // Baseline: pre-write shortening OFF
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
+            var offSources = providers.Select(p => new TypeProviderWriter(p).Write().Content).ToArray();
+
+            // Candidate: pre-write shortening ON
+            PreWriteNamespaceShortener.PrepareForGeneration(inputCompilation, providers);
+            var onSources = providers.Select(p => new TypeProviderWriter(p).Write().Content).ToArray();
+
+            // Reset static state for subsequent tests.
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
+
+            var offCompilation = CompileGeneratedSources(externalSources, offSources);
+            var onCompilation = CompileGeneratedSources(externalSources, onSources);
+
+            var offErrors = offCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+            var onErrors = onCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+
+            Assert.That(offErrors, Is.Empty, $"[{caseName}] Baseline (pre-write OFF) failed to compile:\n{string.Join("\n", offErrors.Select(d => d.ToString()))}");
+            Assert.That(onErrors, Is.Empty, $"[{caseName}] Candidate (pre-write ON) introduced compile errors:\n{string.Join("\n", onErrors.Select(d => d.ToString()))}");
+
+            // Semantic symbol parity: every invocation in each generated tree must bind to the exact same symbol.
+            for (int i = 0; i < providers.Length; i++)
+            {
+                var offTree = offCompilation.SyntaxTrees[externalSources.Length + i];
+                var onTree = onCompilation.SyntaxTrees[externalSources.Length + i];
+                var offModel = offCompilation.GetSemanticModel(offTree);
+                var onModel = onCompilation.GetSemanticModel(onTree);
+
+                var offInvocations = offTree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>().ToArray();
+                var onInvocations = onTree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>().ToArray();
+                Assert.That(onInvocations.Length, Is.EqualTo(offInvocations.Length), $"[{caseName}] Invocation count mismatch.");
+
+                for (int j = 0; j < offInvocations.Length; j++)
+                {
+                    var offSym = offModel.GetSymbolInfo(offInvocations[j]).Symbol;
+                    var onSym = onModel.GetSymbolInfo(onInvocations[j]).Symbol;
+                    Assert.That(onSym, Is.Not.Null, $"[{caseName}] Candidate invocation failed to bind: {onInvocations[j]}");
+                    Assert.That(
+                        onSym!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        Is.EqualTo(offSym!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                        $"[{caseName}] Symbol mismatch for invocation {onInvocations[j]}");
+                }
+            }
+
+            return (offSources, onSources);
+        }
+
+        private static CSharpCompilation CompileGeneratedSources(string[] externalSources, string[] generatedSources)
+        {
+            var trees = new List<SyntaxTree>(externalSources.Length + generatedSources.Length);
+            foreach (var src in externalSources)
+            {
+                trees.Add(CSharpSyntaxTree.ParseText(src));
+            }
+            foreach (var src in generatedSources)
+            {
+                trees.Add(CSharpSyntaxTree.ParseText(src));
+            }
+
+            return CSharpCompilation.Create(
+                "DifferentialCheck",
+                trees,
+                [
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    MetadataReference.CreateFromFile(typeof(List<>).Assembly.Location),
+                    MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
+                ],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        }
+
+        [Test]
         public void GateDisablesShorteningWhenDisableRoslynReduceOrCustomRewriterIsConfigured()
         {
             var compilation = CreateCompilation("UniqueWidget.cs");
@@ -797,6 +1154,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             doc = doc.WithSyntaxRoot(root);
             var reduced = await Simplifier.ReduceAsync(doc);
             return (await reduced.GetTextAsync()).ToString();
+        }
+
+        private sealed class GenericTokenHolder<Token>
+        {
         }
 
         private sealed class NoOpRewriter : LibraryRewriter

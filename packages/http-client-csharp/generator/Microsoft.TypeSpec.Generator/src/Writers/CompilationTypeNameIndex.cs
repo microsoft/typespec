@@ -79,7 +79,7 @@ namespace Microsoft.TypeSpec.Generator
 
         internal bool IsUniqueInNamespace(string name, int arity, string @namespace) =>
             _uniqueTypeNamespace.TryGetValue((name, arity), out var uniqueNs) &&
-            string.Equals(uniqueNs, @namespace, StringComparison.Ordinal);
+            string.Equals(uniqueNs, TypeScopeBlockedNameCollector.NormalizeNamespace(@namespace), StringComparison.Ordinal);
 
         internal bool TryGetGeneratedProvider(string metadataName, out TypeProvider? provider) =>
             _generatedProvidersByMetadataName.TryGetValue(metadataName, out provider);
@@ -103,8 +103,23 @@ namespace Microsoft.TypeSpec.Generator
 
         internal static string GetFullMetadataName(CSharpType type)
         {
-            var clrName = type.ClrMetadataName;
-            return string.IsNullOrEmpty(type.Namespace) ? clrName : $"{type.Namespace}.{clrName}";
+            var clrName = GetNormalizedClrMetadataName(type);
+            var ns = TypeScopeBlockedNameCollector.NormalizeNamespace(type.Namespace);
+            return string.IsNullOrEmpty(ns) ? clrName : $"{ns}.{clrName}";
+        }
+
+        private static string GetNormalizedClrMetadataName(CSharpType type)
+        {
+            if (type.DeclaringType is null && TypeScopeBlockedNameCollector.IsSimpleAsciiIdentifier(type.Name))
+            {
+                return type.ClrMetadataName;
+            }
+
+            var normalizedName = TypeScopeBlockedNameCollector.NormalizeIdentifier(type.Name);
+            var simpleName = type.Arguments.Count > 0 ? $"{normalizedName}`{type.Arguments.Count}" : normalizedName;
+            return type.DeclaringType is null
+                ? simpleName
+                : $"{GetNormalizedClrMetadataName(type.DeclaringType)}+{simpleName}";
         }
 
         private static bool HasGlobalUsingAliasOrStatic(Compilation compilation)
@@ -139,7 +154,7 @@ namespace Microsoft.TypeSpec.Generator
             if (!ns.IsGlobalNamespace)
             {
                 namespaceSegments.Add(ns.Name);
-                nsFullName = ns.ToDisplayString();
+                nsFullName = TypeScopeBlockedNameCollector.NormalizeNamespace(ns.ToDisplayString());
             }
 
             foreach (var type in ns.GetTypeMembers())
@@ -174,7 +189,7 @@ namespace Microsoft.TypeSpec.Generator
             HashSet<string> namespaceSegments,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
-            var ns = provider.Type.Namespace;
+            var ns = TypeScopeBlockedNameCollector.NormalizeNamespace(provider.Type.Namespace);
             if (!string.IsNullOrEmpty(ns))
             {
                 foreach (var segment in ns.Split('.'))
@@ -188,7 +203,8 @@ namespace Microsoft.TypeSpec.Generator
 
             if (provider.DeclaringTypeProvider is null)
             {
-                RecordType(provider.Type.Name, provider.Type.Arguments.Count, ns, uniqueTypeNamespace);
+                var normalizedName = TypeScopeBlockedNameCollector.NormalizeIdentifier(provider.Type.Name);
+                RecordType(normalizedName, provider.Type.Arguments.Count, ns, uniqueTypeNamespace);
             }
 
             var metadataName = GetFullMetadataName(provider.Type);
