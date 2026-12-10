@@ -762,7 +762,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         [Test]
         public void KeepsGlobalWhenGeneratedTypeUsesVerbatimOrEscapedIdentifier()
         {
-            foreach (var generatedName in new[] { "@Token", "\\u0054oken", "To\u200Cken" })
+            const string tokenName = "Token";
+            var generatedNames = new[]
+            {
+                $"@{tokenName}",
+                "\\u0054" + tokenName[1..],
+                tokenName[..2] + "\u200C" + tokenName[2..],
+            };
+            foreach (var generatedName in generatedNames)
             {
                 var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                 var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
@@ -791,7 +798,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         {
             var compilation = CreateCompilation("TokenWithCreateVoid.cs");
             var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var formatLocalName = "To\u200Cken";
+            const string tokenName = "Token";
+            var formatLocalName = tokenName[..2] + "\u200C" + tokenName[2..];
             var methodBody = new MethodBodyStatements(
             [
                 new ExpressionStatement(Static(tokenType).Invoke("Create")),
@@ -818,9 +826,20 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         [Test]
         public void RoslynDifferentialSelfCheckMatrix_PreservesCompilationAndSymbolParity()
         {
-            var tokenType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            const string tokenName = "Token";
+            var tokenType = new CSharpType(tokenName, "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
             var externalSource = ReadTestData("TokenWithCreateVoid.cs");
-            var lexicalForms = new[] { "Token", "@Token", "\\u0054oken", "To\u200Cken", "To\u200Dken", "@To\u200Cken" };
+            var nonJoinerToken = tokenName[..2] + "\u200C" + tokenName[2..];
+            var joinerToken = tokenName[..2] + "\u200D" + tokenName[2..];
+            var lexicalForms = new[]
+            {
+                tokenName,
+                $"@{tokenName}",
+                "\\u0054" + tokenName[1..],
+                nonJoinerToken,
+                joinerToken,
+                $"@{nonJoinerToken}",
+            };
 
             // Combinatorial sweep: lexical forms x collision kinds x multiple usage sites
             // (static invocation, typeof, object creation, cast, property/return types, attributes).
@@ -946,9 +965,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
                 // 12. Attribute suffix collision ([Token] vs Sample.<lex>Attribute)
                 {
-                    const string attrExternalSource = "namespace Alpha { public sealed class Token : System.Attribute { } }";
-                    var compilation = CompileGeneratedSources([attrExternalSource], Array.Empty<string>());
-                    var tokenAttrType = new CSharpType("Token", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                    var attrExternalSource = ReadTestData("TokenAttribute.cs");
+                    var compilation = CreateCompilation("TokenAttribute.cs");
+                    var tokenAttrType = new CSharpType(tokenName, "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
                     var collidingAttr = new TestTypeProvider($"{lex}Attribute", "Sample", baseType: typeof(Attribute));
                     var owner = new TestTypeProvider("Consumer", "Sample");
                     var method = new MethodProvider(
@@ -986,8 +1005,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 }),
                 ("VerbatimGeneratedBaseMatchingCustomPartialBase", () =>
                 {
-                    const string customBaseSource = "namespace Sample { public partial class Base { public int Token; } }";
-                    var compilation = CompileGeneratedSources([externalSource, customBaseSource], Array.Empty<string>());
+                    var customBaseSource = ReadTestData("CustomPartialBaseWithTokenField.cs");
+                    var compilation = CreateCompilation("TokenWithCreateVoid.cs", "CustomPartialBaseWithTokenField.cs");
                     var baseProvider = new TestTypeProvider("@Base", "Sample");
                     var derived = BuildTokenConsumer("Derived", "Sample", tokenType, baseTypeProvider: baseProvider, includeTypeUsages: true);
                     return (compilation, [baseProvider, derived], [externalSource, customBaseSource]);
@@ -996,8 +1015,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 {
                     var compilation = CreateCompilation("TokenWithCreateVoid.cs");
                     var owner = new TestTypeProvider("Consumer", "Sample");
-                    var first = new VariableExpression(typeof(object), "To\u200Cken");
-                    var second = new VariableExpression(typeof(object), "To\u200Cken");
+                    var first = new VariableExpression(typeof(object), nonJoinerToken);
+                    var second = new VariableExpression(typeof(object), nonJoinerToken);
                     var runMethod = new MethodProvider(
                         new MethodSignature("Run", null, MethodSignatureModifiers.Public, null, null, Array.Empty<ParameterProvider>()),
                         new MethodBodyStatements(
