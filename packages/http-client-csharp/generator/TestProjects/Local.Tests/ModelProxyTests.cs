@@ -13,6 +13,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using System.Xml.Linq;
 using NUnit.Framework;
 using SampleTypeSpec;
@@ -495,6 +496,28 @@ namespace TestProjects.Local.Tests
             Assert.AreSame(xmlOptions, xmlOptions.ToXmlOptions());
             Assert.AreEqual("proxy:response", tree?.Id);
             Assert.AreEqual("X", proxy.LastReadFormat);
+        }
+
+        // Models that also support JSON are written with the XML copy of the client's options when nested in XML, so the
+        // client's proxies still apply to them.
+        [Test]
+        public void NestedXmlWritesOfDualFormatModelsUseClientOptionsProxies()
+        {
+            var proxy = new TreeProxy();
+            var clientOptions = new SampleTypeSpecClientOptions();
+            clientOptions.AddProxy(proxy);
+            var builder = new StringBuilder();
+
+            using (var writer = XmlWriter.Create(builder, new XmlWriterSettings { OmitXmlDeclaration = true }))
+            {
+                writer.WriteStartElement("tree");
+                writer.WriteObjectValue(new Tree("request", 10, 5), clientOptions.ToWireOptions());
+                writer.WriteEndElement();
+            }
+
+            Assert.AreEqual("proxied:request", XElement.Parse(builder.ToString()).Element("id")?.Value);
+            Assert.AreEqual("X", proxy.LastWriteFormat);
+            Assert.AreEqual(1, proxy.WriteCount);
         }
 
         // Clients without proxies keep the shared options, whose XML counterpart is the shared XML options.

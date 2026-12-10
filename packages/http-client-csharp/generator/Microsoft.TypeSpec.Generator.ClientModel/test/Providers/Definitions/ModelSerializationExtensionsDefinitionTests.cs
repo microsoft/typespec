@@ -1006,6 +1006,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
+
+        // Pipelines whose options don't carry model proxies have no XML copy of the options, so models that also support
+        // JSON are written with the shared XML options when nested in XML.
+        [Test]
+        public void ValidateWriteObjectValueXmlWithoutModelProxies()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var method = new ModelSerializationExtensionsDefinition().Methods.Single(m =>
+                m.Signature.Name == "WriteObjectValue" && m.Signature.Parameters[0].Type.Equals(typeof(XmlWriter)));
+            using var writer = new CodeWriter();
+            writer.WriteMethod(method);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.ToString(false));
+        }
     }
 }
 #pragma warning restore SCME0004

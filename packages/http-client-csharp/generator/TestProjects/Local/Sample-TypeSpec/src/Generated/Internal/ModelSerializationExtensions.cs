@@ -507,7 +507,12 @@ namespace SampleTypeSpec
             switch (value)
             {
                 case IPersistableModel<T> persistableModel:
-                    BinaryData data = ModelReaderWriter.Write(persistableModel, options ?? WireOptions, SampleTypeSpecContext.Default);
+                    options ??= WireOptions;
+                    if (options.Format == "W" && persistableModel.GetFormatFromOptions(options) != "X")
+                    {
+                        options = options.ToXmlOptions();
+                    }
+                    BinaryData data = ModelReaderWriter.Write(persistableModel, options, SampleTypeSpecContext.Default);
                     using (Stream stream = data.ToStream())
                     {
                         using (XmlReader reader = XmlReader.Create(stream, XmlReaderSettings))
@@ -515,23 +520,20 @@ namespace SampleTypeSpec
                             reader.MoveToContent();
                             if (nameHint != null)
                             {
-                                writer.WriteStartElement(nameHint);
-                                writer.WriteAttributes(reader, true);
-                                reader.ReadStartElement();
-                                while (reader.NodeType != XmlNodeType.EndElement)
-                                {
-                                    writer.WriteNode(reader, true);
-                                }
-                                writer.WriteEndElement();
+                                writer.WriteStartElement(reader.Prefix, nameHint, reader.NamespaceURI);
                             }
-                            else
+                            writer.WriteAttributes(reader, true);
+                            if (!reader.IsEmptyElement)
                             {
-                                writer.WriteAttributes(reader, true);
                                 reader.ReadStartElement();
                                 while (reader.NodeType != XmlNodeType.EndElement)
                                 {
                                     writer.WriteNode(reader, true);
                                 }
+                            }
+                            if (nameHint != null)
+                            {
+                                writer.WriteEndElement();
                             }
                         }
                     }
