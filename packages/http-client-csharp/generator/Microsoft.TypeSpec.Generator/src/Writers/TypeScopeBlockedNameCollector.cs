@@ -38,22 +38,66 @@ namespace Microsoft.TypeSpec.Generator
         internal static HashSet<string>? CollectCrefBasePrivateNames(TypeProvider provider, CompilationTypeNameIndex index)
         {
             HashSet<string>? blocked = null;
+            HashSet<TypeProvider>? visitedProviders = null;
             HashSet<string>? visitedMetadataNames = null;
 
             var owner = provider.SerializationProviderOwner ?? provider;
-            for (var currentOwner = owner; currentOwner is not null; currentOwner = currentOwner.DeclaringTypeProvider)
+            CollectProviderCrefBasePrivateNames(owner, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+
+            for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
             {
-                CollectBasePrivateHierarchyMembers(currentOwner.Type.BaseType, index, ref blocked, ref visitedMetadataNames);
-                if (currentOwner.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Interface))
-                {
-                    foreach (var implemented in currentOwner.Implements)
-                    {
-                        CollectBasePrivateHierarchyMembers(implemented, index, ref blocked, ref visitedMetadataNames);
-                    }
-                }
+                CollectProviderCrefBasePrivateNames(declaring, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
             }
 
             return blocked;
+        }
+
+        private static void CollectProviderCrefBasePrivateNames(
+            TypeProvider? provider,
+            CompilationTypeNameIndex index,
+            ref HashSet<string>? blocked,
+            ref HashSet<TypeProvider>? visitedProviders,
+            ref HashSet<string>? visitedMetadataNames)
+        {
+            if (provider is null)
+            {
+                return;
+            }
+
+            visitedProviders ??= new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
+            if (!visitedProviders.Add(provider))
+            {
+                return;
+            }
+
+            CollectBasePrivateHierarchyMembers(provider.Type.BaseType, index, ref blocked, ref visitedMetadataNames);
+            if (provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Interface))
+            {
+                foreach (var implemented in provider.Implements)
+                {
+                    CollectBasePrivateHierarchyMembers(implemented, index, ref blocked, ref visitedMetadataNames);
+                }
+            }
+
+            foreach (var serialization in provider.SerializationProviders)
+            {
+                CollectProviderCrefBasePrivateNames(serialization, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            foreach (var nested in provider.NestedTypes)
+            {
+                CollectProviderCrefBasePrivateNames(nested, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            if (provider.CustomCodeView is { } customView)
+            {
+                CollectProviderCrefBasePrivateNames(customView, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            if (provider.BaseTypeProvider is { } baseProvider)
+            {
+                CollectProviderCrefBasePrivateNames(baseProvider, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
         }
 
         private static void CollectBasePrivateHierarchyMembers(

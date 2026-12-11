@@ -496,6 +496,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalInCrefOnNestedTypeWhenBaseClassHasPrivateNestedType()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var nestedOwner = new TestTypeProvider("InnerDerived", "Sample", baseType: baseContent);
+            var prop = new PropertyProvider($"Uses {streamContent:C}.", MethodSignatureModifiers.Public, streamContent, "Content", new AutoPropertyBody(false), nestedOwner);
+            var nestedDerived = new TestTypeProvider("InnerDerived", "Sample", baseType: baseContent, properties: [prop]);
+            var outer = new TestTypeProvider("OuterModel", "Sample", nestedTypes: [nestedDerived]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outer]);
+            var output = new TypeProviderWriter(outer).Write().Content;
+
+            Assert.That(output, Does.Contain("public StreamContent Content"));
+            Assert.That(output, Does.Contain("<see cref=\"global::Beta.StreamContent\"/>"));
+        }
+
+        [Test]
         public void KeepsGlobalInCrefWhenReferencedAssemblyHasInternalTypeWithSameName()
         {
             var externalCompilation = CreateCompilation("InternalReferencedType.cs");
