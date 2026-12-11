@@ -125,10 +125,10 @@ final class HttpHeaderNameConstants {
             return null;
         }
 
-        JavaFile file = factory.createSourceFile(packageName, className);
+        JavaFile file = factory.createSourceFileWithDefaultLicense(packageName, className);
         while (existingPaths.contains(file.getFilePath())) {
             packageName += ".headers";
-            file = factory.createSourceFile(packageName, className);
+            file = factory.createSourceFileWithDefaultLicense(packageName, className);
         }
         file.declareImport(headerType);
         file.javadocComment(comment -> comment.description("Shared header names for internal use."));

@@ -21,9 +21,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @Isolated
 public class JavaPackageHeaderNamesTests {
+    private static final List<String> MIT_HEADER
+        = List.of("// Copyright (c) Microsoft Corporation. All rights reserved.", "// Licensed under the MIT License.");
+
     @AfterEach
     public void restoreSettings() {
         new MockUnitJavagen();
@@ -58,7 +63,9 @@ public class JavaPackageHeaderNamesTests {
             .filter(file -> file.getFilePath().endsWith("/ComAzureMockCustomHeaderNames.java"))
             .findFirst()
             .orElseThrow();
-        List<MethodCallExpr> creations = StaticJavaParser.parse(constants.getContents().toString())
+        String constantsSource = constants.getContents().toString();
+        Assertions.assertEquals(MIT_HEADER, constantsSource.lines().limit(2).toList());
+        List<MethodCallExpr> creations = StaticJavaParser.parse(constantsSource)
             .findAll(MethodCallExpr.class, call -> call.getNameAsString().equals("fromString"));
         Assertions.assertEquals(1,
             creations.stream()
@@ -240,11 +247,31 @@ public class JavaPackageHeaderNamesTests {
         javaPackage.addCustomHeaderNames();
 
         Assertions.assertSame(annotation, javaPackage.getJavaFiles().get(1));
-        Assertions.assertTrue(javaPackage.getJavaFiles()
-            .get(2)
-            .getFilePath()
-            .endsWith("/implementation/headers/ComAzureMockCustomHeaderNames.java"));
+        JavaFile constants = javaPackage.getJavaFiles().get(2);
+        Assertions
+            .assertTrue(constants.getFilePath().endsWith("/implementation/headers/ComAzureMockCustomHeaderNames.java"));
+        Assertions.assertEquals(MIT_HEADER, constants.getContents().toString().lines().limit(2).toList());
         compile(directory, javaPackage.getJavaFiles());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "Custom header, // Custom header", "NONE, package com.azure.mock.implementation;" })
+    public void preservesExplicitLicenseHeaderSettings(String licenseHeader, String expectedFirstLine) {
+        JavaSettings.clear();
+        JavaPackage javaPackage = new JavaPackage(new MockUnitJavagen() {
+            @Override
+            public String getStringValue(String key) {
+                return "license-header".equals(key) ? licenseHeader : super.getStringValue(key);
+            }
+        });
+        javaPackage.addJavaFile(source("First", ClassType.HTTP_HEADER_NAME.getFullName(), """
+            HttpHeaderName header() { return HttpHeaderName.fromString("x-marker"); }
+            """));
+
+        javaPackage.addCustomHeaderNames();
+
+        String constants = javaPackage.getJavaFiles().get(1).getContents().toString();
+        Assertions.assertEquals(expectedFirstLine, constants.lines().findFirst().orElseThrow());
     }
 
     @Test

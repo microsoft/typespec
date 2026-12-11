@@ -1,3 +1,6 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
 package payload.pageable.implementation;
 
 import io.clientcore.core.http.models.HttpHeaderName;
