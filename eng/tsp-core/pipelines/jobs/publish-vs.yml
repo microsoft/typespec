@@ -73,6 +73,7 @@ jobs:
               Write-Output "Successfully published VSIX"
             } elseif ($errorLines.Count -eq 1 -and $errorLines[0] -match "error VsixPub0029 : .*Version number must increase each time an extension is published\..*Existing version: ([\d.]*\d), Submitted version: ([\d.]*\d)\." -and $Matches[1] -eq $Matches[2]) {
               Write-Output "##vso[task.logissue type=warning]Version $($Matches[2]) is already published to the Marketplace; skipping."
+              exit 0
             } else {
               exit $publisherExitCode
             }
