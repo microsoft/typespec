@@ -205,11 +205,6 @@ describe("ClientInitialization", () => {
   it("project_endpoint parameter is being propagated", async () => {
     const program = await typeSpecCompile(
       `
-        import "@typespec/http";
-        import "@azure-tools/typespec-client-generator-core";
-
-        using TypeSpec.Http;
-
         @service
         @server("{project_endpoint}", "Test", {
           @Azure.ClientGenerator.Core.clientName("endpoint")
@@ -222,7 +217,7 @@ describe("ClientInitialization", () => {
         op ping(): void;
       `,
       runner,
-      { IsNamespaceNeeded: false },
+      { IsNamespaceNeeded: false, IsTCGCNeeded: true },
     );
     const context = createEmitterContext(program);
     const sdkContext = await createCSharpSdkContext(context);
