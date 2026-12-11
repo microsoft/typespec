@@ -38,6 +38,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string XmlMediaType = "application/xml";
         private readonly InputPagingServiceMethod? _pagingServiceMethod;
         private IReadOnlyList<ScmMethodProvider>? _methods;
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<InputMethodParameter, object> _reportedOptionalBagsWithRequiredParameters = new();
         private readonly bool _generateConvenienceMethod;
         private readonly Lazy<InputStreamingType?> _streamingResponse;
         private ScmMethodProvider? _legacySyncProtocol;
@@ -112,8 +113,44 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     && ReferenceEquals(segments[0], inputParameter));
         }
 
+        /// <summary>
+        /// Warns about options bags that the spec marks optional but that carry a required wire parameter. Such a bag
+        /// is generated as required, because that parameter can only be supplied through it. Client methods can be
+        /// rebuilt (for example during back-compat processing), so each bag is reported only once.
+        /// </summary>
+        private void ReportOptionalBagsWithRequiredParameters()
+        {
+            if (!_generateConvenienceMethod && !RestClientProvider.ShouldGroupProtocolParameters(ServiceMethod))
+            {
+                return;
+            }
+
+            foreach (var parameter in ServiceMethod.Parameters)
+            {
+                if (parameter.Location == InputRequestLocation.Body)
+                {
+                    continue;
+                }
+
+                var requiredParameters = RestClientProvider.GetRequiredParametersInOptionalBag(ServiceMethod, parameter)
+                    .Select(p => $"'{p.Name}'")
+                    .ToList();
+                if (requiredParameters.Count == 0
+                    || !_reportedOptionalBagsWithRequiredParameters.TryAdd(parameter, new object()))
+                {
+                    continue;
+                }
+
+                ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                    DiagnosticCodes.OptionalParameterWithRequiredParameters,
+                    $"Parameter '{parameter.Name}' of operation '{ServiceMethod.Name}' is optional but contains required parameter(s) {string.Join(", ", requiredParameters)}, so it is generated as a required parameter. Mark '{parameter.Name}' as required to remove this warning.",
+                    ServiceMethod.Operation.CrossLanguageDefinitionId);
+            }
+        }
+
         protected virtual IReadOnlyList<ScmMethodProvider> BuildMethods()
         {
+            ReportOptionalBagsWithRequiredParameters();
             bool shouldMakeParametersRequired = ShouldMakeProtocolMethodParametersRequired();
             var methods = new List<ScmMethodProvider>(4);
             var asyncProtocol = BuildProtocolMethod(_createRequestMethod, true, shouldMakeParametersRequired);
@@ -1553,16 +1590,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     if (ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(convenienceParam.Type, out var typeProvider) &&
                         typeProvider is ModelProvider paramModel)
                     {
-                        // An optional bag may be null. When it carries a required wire parameter the method asserts it
-                        // instead (a null-safe access would yield no value for that parameter), so a nullable struct
-                        // bag only needs unwrapping.
-                        var bagSegment = segments[0];
+                        // An optional bag may be null. A bag carrying a required wire parameter is generated as required,
+                        // so it can be read directly.
                         ValueExpression bag = convenienceParam;
-                        if (!bagSegment.IsRequired)
+                        if (!RestClientProvider.IsRequiredBag(ServiceMethod, segments[0]))
                         {
-                            bag = RestClientProvider.IsOptionalBagWithRequiredParameter(ServiceMethod, bagSegment)
-                                ? bag.NullableStructValue(convenienceParam.Type)
-                                : bag.NullConditional();
+                            bag = bag.NullConditional();
                         }
 
                         var propertyExpression = paramModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);
@@ -2035,9 +2068,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
 
                 var propertySegments = segments.Skip(1).Select(s => s.Name).ToList();
-                // An optional bag may be null. Grouping requires every required wire parameter to come from a
-                // required bag, so every value read from an optional bag is optional and can be null.
-                ValueExpression bag = segments[0].IsRequired ? groupParameter : ((ValueExpression)groupParameter).NullConditional();
+                // An optional bag may be null. A bag carrying a required wire parameter is generated as required, so
+                // every value read from a bag that is still optional is optional and can be null.
+                ValueExpression bag = RestClientProvider.IsRequiredBag(ServiceMethod, segments[0])
+                    ? groupParameter
+                    : ((ValueExpression)groupParameter).NullConditional();
                 var propertyExpression = groupModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);
 
                 // CreateRequest takes the serialized (string/number) form of an enum, so convert before forwarding.

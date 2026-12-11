@@ -10,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Net.ServerSentEvents;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -4360,12 +4361,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 
         [TestCase(false)]
         [TestCase(true)]
-        public async Task OptionsBagOverride_OptionalBagWithRequiredParam_ProtocolStaysFlattened(bool modelAsStruct)
+        public async Task OptionsBagOverride_OptionalBagWithRequiredParam_TreatedAsRequired(bool modelAsStruct)
         {
-            // An optional bag can be omitted entirely, so it cannot guarantee a required wire parameter. The
-            // protocol method stays flattened, and the convenience method asserts the bag rather than expanding
-            // it null-safely (`options?.Count` would be `int?`, which cannot be passed where `int` is required).
-            // A struct bag is `GetWidgetOptions?`, so it is also unwrapped after the assertion.
+            // The spec marks the bag optional, but required wire parameters can only be supplied through it, so it is
+            // generated as required on both the convenience and protocol methods, and a warning is reported.
             var optionsModel = InputFactory.Model(
                 "GetWidgetOptions",
                 modelAsStruct: modelAsStruct,
@@ -4391,7 +4390,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 parameters: [optionsMethodParameter]);
 
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
-            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+            using var diagnostics = new MemoryStream();
+            using var emitter = new Emitter(diagnostics);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
 
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
             var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
@@ -4402,14 +4404,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotNull(protocolMethod);
             Assert.IsNotNull(convenienceMethod);
 
-            // The protocol method stays flattened, while the bag stays optional on the convenience signature.
-            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
-            Assert.AreEqual(
-                Helpers.GetExpectedFromFile(modelAsStruct ? "Convenience,Struct" : "Convenience"),
-                WriteMethod(convenienceMethod!));
+            var baselineSuffix = modelAsStruct ? ",Struct" : string.Empty;
+            Assert.AreEqual(Helpers.GetExpectedFromFile($"Protocol{baselineSuffix}"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile($"Convenience{baselineSuffix}"), WriteMethod(convenienceMethod!));
             Assert.AreEqual(
                 Helpers.GetExpectedFromFile("CreateRequest"),
                 WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+
+            // Client methods can be rebuilt (for example during back-compat processing); the warning is reported once.
+            _ = new ScmMethodProviderCollection(serviceMethod, client!).Count;
+            var diagnostic = GetDiagnostics(diagnostics).Single();
+            Assert.AreEqual("optional-parameter-with-required-parameters", diagnostic.GetProperty("code").GetString());
+            Assert.AreEqual("warning", diagnostic.GetProperty("severity").GetString());
+            Assert.AreEqual(
+                "Parameter 'options' of operation 'GetWidget' is optional but contains required parameter(s) 'id', 'count', so it is generated as a required parameter. Mark 'options' as required to remove this warning.",
+                diagnostic.GetProperty("message").GetString());
         }
 
         [TestCase("Constant")]
@@ -4443,7 +4452,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 parameters: [optionsMethodParameter]);
 
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
-            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+            using var diagnostics = new MemoryStream();
+            using var emitter = new Emitter(diagnostics);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
 
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
             var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
@@ -4459,6 +4471,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.AreEqual(
                 Helpers.GetExpectedFromFile($"CreateRequest,{headerKind}"),
                 WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+
+            // The caller never supplies the header, so the bag is not treated as required and no warning is reported.
+            Assert.IsEmpty(GetDiagnostics(diagnostics));
+        }
+
+        private static List<JsonElement> GetDiagnostics(MemoryStream notifications)
+        {
+            return Encoding.UTF8.GetString(notifications.ToArray())
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => JsonDocument.Parse(line).RootElement)
+                .Where(notification => notification.GetProperty("method").GetString() == "diagnostic")
+                .Select(notification => notification.GetProperty("params"))
+                .ToList();
         }
 
         private static string WriteMethod(MethodProvider method)
