@@ -1391,6 +1391,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             // Get the custom serialization attributes
             var serializationAttributes = GetSerializationAttributes();
+            var handledWireNames = new HashSet<string>(StringComparer.Ordinal);
 
             // Create each property's deserialization statement
             for (int i = 0; i < parameters.Count; i++)
@@ -1418,6 +1419,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         continue;
                     }
                     var propertySerializationName = GetJsonSerializedName(wireInfo);
+                    handledWireNames.Add(propertySerializationName);
                     var propertyName = parameter.Property?.Name ?? parameter.Field?.Name;
                     var propertyType = parameter.Property?.Type ?? parameter.Field?.Type;
                     var propertyExpression = parameter.Property?.AsVariableExpression ?? parameter.Field?.AsVariableExpression;
@@ -1434,6 +1436,34 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 else
                 {
                     Debug.Assert(parameter.Field != null);
+                }
+            }
+
+            // Consume known payload wire names for non-assignable custom getter-only properties
+            // omitted from the serialization constructor so they are not captured as unknown raw data.
+            foreach (var model in new[] { _model }.Concat(EnumerateBaseModelProviders()))
+            {
+                foreach (var property in model.CanonicalView.Properties)
+                {
+                    if (property.EnclosingType != model.CustomCodeView
+                        || property.Body.HasSetter
+                        || property.Body is AutoPropertyBody
+                        || property.BackingField is not null
+                        || property.IsAdditionalProperties
+                        || property.WireInfo is not { IsHttpMetadata: false } wireInfo)
+                    {
+                        continue;
+                    }
+
+                    var propertySerializationName = GetJsonSerializedName(wireInfo);
+                    if (handledWireNames.Add(propertySerializationName))
+                    {
+                        propertyDeserializationStatements.Add(
+                            new IfStatement(jsonProperty.NameEquals(propertySerializationName))
+                            {
+                                Continue
+                            });
+                    }
                 }
             }
 

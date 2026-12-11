@@ -272,7 +272,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private static bool IsNonAutoGetterOnlyProperty(IPropertySymbol propertySymbol)
         {
-            if (propertySymbol.SetMethod is not null)
+            if (propertySymbol.SetMethod is not null || propertySymbol.ReturnsByRef)
             {
                 return false;
             }

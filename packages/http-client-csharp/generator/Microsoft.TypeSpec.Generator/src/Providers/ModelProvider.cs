@@ -1253,7 +1253,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (IsMultiLevelDiscriminator)
             {
                 var protectedConstructor = BuildProtectedInheritanceConstructor();
-                constructors.Add(protectedConstructor);
+                if (!constructors.Any(c =>
+                    c.Signature.Parameters.Count == protectedConstructor.Signature.Parameters.Count &&
+                    c.Signature.Parameters.Zip(protectedConstructor.Signature.Parameters)
+                        .All(pair => ModelBaseMemberCompatibility.AreClrTypesEqual(pair.First.Type, pair.Second.Type))))
+                {
+                    constructors.Add(protectedConstructor);
+                }
             }
 
             return [.. constructors];

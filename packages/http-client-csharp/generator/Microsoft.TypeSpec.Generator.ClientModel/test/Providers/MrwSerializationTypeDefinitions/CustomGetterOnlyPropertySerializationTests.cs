@@ -47,6 +47,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
 
             Assert.That(generatedSerialization, Does.Not.Contain("organizationName"));
             Assert.That(generatedSerialization, Does.Not.Contain("string jsonAlias"));
+            Assert.That(generatedSerialization, Does.Contain("if (prop.NameEquals(\"jsonAlias\"u8))"));
             Assert.That(generatedSerialization, Does.Contain("return new global::Sample.Models.OrganizationData(name, additionalBinaryDataProperties);"));
         }
     }
