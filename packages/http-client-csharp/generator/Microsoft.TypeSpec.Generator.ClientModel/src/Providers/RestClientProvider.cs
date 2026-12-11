@@ -1429,7 +1429,39 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
-            return [.. sortedParams.Values];
+            List<ParameterProvider> result = [.. sortedParams.Values];
+            if (methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)
+            {
+                MoveRequiredLocationlessParametersBeforeOptional(result);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// C# requires optional parameters to follow required ones, but method parameters without a request location
+        /// (such as <c>@@override</c> options bags) sort with the optional parameters regardless of requiredness. Move
+        /// each required one that follows an optional parameter to just before the first optional parameter. An
+        /// already valid order is left unchanged, synthesized parameters (such as the multipart content type) keep their
+        /// position, and the convenience and protocol lists stay aligned.
+        /// </summary>
+        private static void MoveRequiredLocationlessParametersBeforeOptional(List<ParameterProvider> parameters)
+        {
+            int insertIndex = parameters.FindIndex(p => p.DefaultValue != null);
+            if (insertIndex < 0)
+            {
+                return;
+            }
+
+            for (int i = insertIndex + 1; i < parameters.Count; i++)
+            {
+                if (parameters[i] is { DefaultValue: null, Location: ParameterLocation.Unknown, InputParameter: InputMethodParameter })
+                {
+                    var parameter = parameters[i];
+                    parameters.RemoveAt(i);
+                    parameters.Insert(insertIndex++, parameter);
+                }
+            }
         }
 
         /// <summary>

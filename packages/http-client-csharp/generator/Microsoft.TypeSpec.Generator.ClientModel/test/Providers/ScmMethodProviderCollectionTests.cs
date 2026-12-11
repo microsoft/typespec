@@ -4421,6 +4421,52 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 diagnostic.GetProperty("message").GetString());
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OptionsBagOverride_LocationlessRequiredBag_PrecedesOptionalParameters(bool bagIsRequired)
+        {
+            // The emitter gives an options bag no request location, so it sorts with the optional parameters. When the
+            // bag is required (as declared, or because it carries a required wire parameter) and follows an optional
+            // parameter, it must move ahead of it; otherwise the convenience method fails to compile (CS1737).
+            var optionsModel = InputFactory.Model(
+                "GetWidgetOptions",
+                properties:
+                [
+                    InputFactory.Property("id", InputPrimitiveType.String, isRequired: true, isHttpMetadata: true, wireName: "id"),
+                    InputFactory.Property("count", InputPrimitiveType.Int32, isRequired: true, isHttpMetadata: true, wireName: "count"),
+                ]);
+
+            var filterMethodParameter = InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false, location: InputRequestLocation.Query);
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: bagIsRequired, location: InputRequestLocation.None);
+
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            var idParam = InputFactory.PathParameter("id", InputPrimitiveType.String, isRequired: true);
+            idParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("id", InputPrimitiveType.String, isRequired: true)]);
+            var countParam = InputFactory.QueryParameter("count", InputPrimitiveType.Int32, isRequired: true, serializedName: "count");
+            countParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("count", InputPrimitiveType.Int32, isRequired: true)]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "GetWidget",
+                InputFactory.Operation("GetWidget", parameters: [filterParam, idParam, countParam], responses: [InputFactory.OperationResponse([200])]),
+                parameters: [filterMethodParameter, optionsMethodParameter]);
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
+            // Whether the bag is required as declared or promoted, the generated methods are the same.
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
+        }
+
         [TestCase("Constant")]
         [TestCase("Repeatability")]
         public async Task OptionsBagOverride_OptionalBagWithRequestSuppliedHeader_StaysOptional(string headerKind)
