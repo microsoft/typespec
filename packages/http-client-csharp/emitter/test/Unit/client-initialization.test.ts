@@ -229,6 +229,8 @@ describe("ClientInitialization", () => {
     const [root] = createModel(sdkContext);
 
     const client = root.clients[0];
+    ok(client, "Client should exist");
+    ok(client.parameters, "Client should have parameters");
     const endpoint = client.parameters.find((p) => p.kind === "endpoint");
     ok(endpoint && endpoint.kind === "endpoint");
 

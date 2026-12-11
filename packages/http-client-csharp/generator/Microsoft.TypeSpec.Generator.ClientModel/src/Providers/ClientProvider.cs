@@ -1963,7 +1963,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // The server template references the endpoint by its wire name, which may differ from the client name
-            if (_inputEndpointParam?.SerializedName is { } endpointSerializedName && !paramsByName.ContainsKey(endpointSerializedName))
+            if (_inputEndpointParam?.SerializedName is { } endpointSerializedName)
             {
                 paramsByName[endpointSerializedName] = _endpointParameter;
             }
