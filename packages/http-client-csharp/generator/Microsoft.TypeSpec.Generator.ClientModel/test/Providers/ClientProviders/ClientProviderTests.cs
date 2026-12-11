@@ -1510,6 +1510,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public void TestBuildConstructors_StringEndpoint_RenamedTemplatePlaceholder()
+        {
+            var endpointParameter = InputFactory.EndpointParameter(
+                "endpoint",
+                InputPrimitiveType.String,
+                isRequired: true,
+                serializedName: "project_endpoint",
+                serverUrlTemplate: "https://{project_endpoint}",
+                scope: InputParameterScope.Client,
+                isEndpoint: true);
+            MockHelpers.LoadMockGenerator();
+            var client = InputFactory.Client("TestClient", parameters: [endpointParameter]);
+
+            var clientProvider = new ClientProvider(client);
+            var constructor = clientProvider.Constructors.FirstOrDefault(
+                c => c.Signature.Initializer == null && c.Signature?.Modifiers == MethodSignatureModifiers.Internal);
+
+            StringAssert.Contains("_endpoint = new global::System.Uri($\"https://{endpoint}\");", constructor?.BodyStatements?.ToDisplayString());
+        }
+
+        [Test]
         public void TestBuildConstructors_ForSubClient_InitializedByBoth_HasBothConstructors()
         {
             var endpointParameter = InputFactory.EndpointParameter(

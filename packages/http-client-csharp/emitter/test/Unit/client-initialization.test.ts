@@ -222,7 +222,7 @@ describe("ClientInitialization", () => {
         op ping(): void;
       `,
       runner,
-      	  { IsNamespaceNeeded: false },
+      { IsNamespaceNeeded: false },
     );
     const context = createEmitterContext(program);
     const sdkContext = await createCSharpSdkContext(context);
