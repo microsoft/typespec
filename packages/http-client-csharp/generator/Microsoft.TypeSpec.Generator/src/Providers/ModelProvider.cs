@@ -1999,7 +1999,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         && overriddenProperties.Contains(p.Property)
                         && !constructorParameters.Any(available => available.Property?.BaseProperty == p.Property))
                         || CanonicalView.Properties.Any(p => p.BaseProperty is { WireInfo.IsReadOnly: true } baseProperty
-                            && p.Name != baseProperty.Name && p.WireInfo is { IsRequiredInConstructor: true }));
+                            && p.Name != baseProperty.Name && p.WireInfo is { IsRequiredInConstructor: true })
+                        || RequiresFullBaseConstructorForShadowedOptionalDiscriminator());
                 // Check if we should call multi-level discriminator constructor
                 if (requiresFullBaseConstructor)
                 {
@@ -2134,6 +2135,47 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private PropertyProvider? GetInheritedDiscriminatorProperty()
             => EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
                 .FirstOrDefault(property => property.IsDiscriminator);
+
+        private bool RequiresFullBaseConstructorForShadowedOptionalDiscriminator()
+        {
+            if (DiscriminatorValueExpression is null)
+            {
+                return false;
+            }
+
+            var (owner, property) = FindAssignableInheritedDiscriminator();
+            if (owner is null || property is not { WireInfo.IsRequired: false })
+            {
+                return false;
+            }
+
+            var isShadowedByIntermediate = EnumerateBaseModelProviders()
+                .TakeWhile(m => m != owner)
+                .Any(m => m.CanonicalView.Properties.Any(p => p.Name == property.Name));
+            return isShadowedByIntermediate && !HasAccessibleSetterThroughBaseCast(property);
+        }
+
+        private static bool HasAccessibleSetterThroughBaseCast(PropertyProvider property)
+        {
+            if (!property.Body.HasSetter || property.IsInitOnly)
+            {
+                return false;
+            }
+
+            var setterModifiers = property.Body switch
+            {
+                AutoPropertyBody body => body.SetterModifiers,
+                MethodPropertyBody body => body.SetterModifiers,
+                _ => MethodSignatureModifiers.None,
+            };
+            if (setterModifiers == MethodSignatureModifiers.None)
+            {
+                setterModifiers = property.Modifiers;
+            }
+
+            return setterModifiers.HasFlag(MethodSignatureModifiers.Public)
+                || setterModifiers.HasFlag(MethodSignatureModifiers.Internal);
+        }
 
         private bool HasAssignableInheritedDiscriminator()
             => FindAssignableInheritedDiscriminator().Property is not null;
@@ -2320,15 +2362,26 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         .TakeWhile(m => m != baseDiscriminatorOwner)
                         .Any(m => m.CanonicalView.Properties.Any(p => p.Name == baseDiscriminatorProperty.Name));
 
-                    ValueExpression target = isShadowedByIntermediate
-                        ? This.CastTo(baseDiscriminatorOwner.Type).Property(baseDiscriminatorProperty.Name)
-                        : isShadowedBySelf
+                    if (isShadowedByIntermediate)
+                    {
+                        if (HasAccessibleSetterThroughBaseCast(baseDiscriminatorProperty))
+                        {
+                            ValueExpression target = This.CastTo(baseDiscriminatorOwner.Type).Property(baseDiscriminatorProperty.Name);
+                            methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                                target.Assign(DiscriminatorValueExpression).Terminate(),
+                                ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                        }
+                    }
+                    else
+                    {
+                        ValueExpression target = isShadowedBySelf
                             ? Base.Property(baseDiscriminatorProperty.Name)
                             : baseDiscriminatorProperty;
 
-                    methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
-                        target.Assign(DiscriminatorValueExpression).Terminate(),
-                        ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                        methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                            target.Assign(DiscriminatorValueExpression).Terminate(),
+                            ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                    }
                 }
             }
 

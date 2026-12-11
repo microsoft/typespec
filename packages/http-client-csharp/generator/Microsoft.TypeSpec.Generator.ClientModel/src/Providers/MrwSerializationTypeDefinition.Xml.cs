@@ -766,15 +766,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 var ctorPropertySet = new HashSet<PropertyProvider>();
                 var ctorFieldSet = new HashSet<FieldProvider>();
                 var seenFields = new HashSet<FieldProvider>();
+                var ctorXmlKeys = new HashSet<(string Name, string? Namespace, bool IsAttribute)>();
                 for (int i = 0; i < parameters.Count; i++)
                 {
                     if (parameters[i].Property is { } prop)
                     {
                         ctorPropertySet.Add(prop);
+                        if ((prop.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } xmlInfo)
+                        {
+                            ctorXmlKeys.Add((xmlInfo.Name, xmlInfo.Namespace?.Namespace, xmlInfo.Attribute == true));
+                        }
                     }
                     else if (parameters[i].Field is { } field)
                     {
                         ctorFieldSet.Add(field);
+                        if ((field.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } xmlInfo)
+                        {
+                            ctorXmlKeys.Add((xmlInfo.Name, xmlInfo.Namespace?.Namespace, xmlInfo.Attribute == true));
+                        }
                     }
                 }
 
@@ -785,12 +794,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     foreach (var property in model.CanonicalView.Properties)
                     {
-                        var isNonAssignableCustom = property.EnclosingType == model.CustomCodeView
+                        var isInCtor = ctorPropertySet.Contains(property);
+                        var isNonAssignableCustom = !isInCtor
+                            && property.EnclosingType == model.CustomCodeView
                             && !property.Body.HasSetter
                             && property.Body is not AutoPropertyBody
                             && property.BackingField is null;
-                        if ((!ctorPropertySet.Contains(property) && !isNonAssignableCustom)
-                            || !seenProperties!.Add(property))
+                        if ((!isInCtor && !isNonAssignableCustom) || !seenProperties!.Add(property))
+                        {
+                            continue;
+                        }
+
+                        if (isNonAssignableCustom
+                            && (property.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } customXmlInfo
+                            && !ctorXmlKeys.Add((customXmlInfo.Name, customXmlInfo.Namespace?.Namespace, customXmlInfo.Attribute == true)))
                         {
                             continue;
                         }

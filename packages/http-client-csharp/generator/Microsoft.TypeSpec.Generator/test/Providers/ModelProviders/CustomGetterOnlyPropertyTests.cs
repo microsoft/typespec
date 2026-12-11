@@ -522,5 +522,86 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.That(catCode, Does.Not.Contain("Kind = \"cat\""),
                 $"Leaf constructor must not overwrite root 'Kind' with subkind value 'cat':\n{catCode}");
         }
+
+        [Test]
+        public async Task IntermediateShadowingComputedDiscriminatorWithProtectedRootSetter_InitializesViaBaseConstructor()
+        {
+            var leafModel = InputFactory.Model(
+                "LeafProtectedDisc",
+                properties:
+                [
+                    InputFactory.Property("breed", InputPrimitiveType.String),
+                ],
+                discriminatedKind: "leaf",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var midModel = new InputModelType(
+                "MidProtectedDisc",
+                "Sample.Models",
+                "Sample.Models.MidProtectedDisc",
+                "public",
+                null,
+                null,
+                "Intermediate model shadowing root discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [InputFactory.Property("meows", InputPrimitiveType.Boolean)],
+                null,
+                [],
+                "mid",
+                null,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var rootModel = new InputModelType(
+                "RootProtectedDisc",
+                "Sample.Models",
+                "Sample.Models.RootProtectedDisc",
+                "public",
+                null,
+                null,
+                "Root model with optional protected-setter discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [rootDiscriminator],
+                null,
+                [],
+                null,
+                rootDiscriminator,
+                new Dictionary<string, InputModelType> { ["mid"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class RootProtectedDisc
+                    {
+                        public string Kind { get; protected set; }
+                    }
+
+                    public partial class MidProtectedDisc
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("ProtectedDisc.cs", customSource)]));
+
+            var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "LeafProtectedDisc");
+            var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
+
+            Assert.That(leafCode, Does.Not.Contain("((global::Sample.Models.RootProtectedDisc)this).Kind"),
+                $"Leaf must not emit CS1540 cast assignment:\n{leafCode}");
+            Assert.That(leafCode, Does.Contain(": base(\"leaf\""),
+                $"Leaf should initialize optional protected-setter discriminator via base constructor:\n{leafCode}");
+        }
     }
 }
