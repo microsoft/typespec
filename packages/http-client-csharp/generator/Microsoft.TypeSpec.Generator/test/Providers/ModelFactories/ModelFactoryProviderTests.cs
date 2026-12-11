@@ -1562,6 +1562,45 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         }
 
         [Test]
+        public async Task BackCompatibility_PropertyTypeOfRemovedModelIsNotPreserved()
+        {
+            // The last contract's ToolboxPolicies.ContentFilterConfiguration property and factory methods use the
+            // ContentFilterConfiguration model, which has since been renamed to ContentSafetyConfiguration.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var toolboxPolicies = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel)
+                ]);
+
+            _instance = (await MockHelpers.LoadMockGeneratorAsync(
+                inputNamespaceName: "Sample.Namespace",
+                inputModelTypes: [toolboxPolicies, renamedModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync())).Object;
+
+            var modelFactory = _instance.OutputLibrary.ModelFactory.Value;
+            modelFactory.ProcessTypeForBackCompatibility();
+
+            var toolboxPoliciesMethods = modelFactory.Methods
+                .Where(method => method.Signature.Name == "ToolboxPolicies")
+                .ToList();
+            Assert.AreEqual(1, toolboxPoliciesMethods.Count);
+            var parameter = toolboxPoliciesMethods[0].Signature.Parameters.Single();
+            Assert.AreEqual("contentFilterConfiguration", parameter.Name);
+            Assert.AreEqual("ContentSafetyConfiguration", parameter.Type.Name);
+            Assert.IsFalse(modelFactory.Methods.Any(method => method.Signature.Name == "ContentFilterConfiguration"));
+
+            var content = new TypeProviderWriter(modelFactory).Write().Content;
+            StringAssert.DoesNotContain("Models.ContentFilterConfiguration", content);
+        }
+
+        [Test]
         public void ModelWithNestedDiscriminators()
         {
             var discriminatorProperty =

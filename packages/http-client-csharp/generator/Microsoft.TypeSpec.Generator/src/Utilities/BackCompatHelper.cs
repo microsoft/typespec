@@ -82,6 +82,122 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         }
 
         /// <summary>
+        /// Returns the fully-qualified names, in ordinal order, of the types referenced by <paramref name="types"/>
+        /// (including generic arguments) that are no longer available: they are not generated and are not
+        /// defined in custom code or a referenced assembly. Back compatibility must not preserve a member
+        /// whose signature needs one of these types, because the generated code would not compile.
+        /// </summary>
+        public static IReadOnlyList<string> GetUnavailableTypes(IEnumerable<CSharpType> types)
+        {
+            IReadOnlyList<CSharpType> typeList = [.. types];
+            var unavailableTypes = CollectUnavailableTypes(typeList);
+            if (unavailableTypes.Count > 0)
+            {
+                // Models and enums are created lazily, so make sure all of them have been created before
+                // reporting that a type is no longer generated.
+                var typeFactory = CodeModelGenerator.Instance.TypeFactory;
+                var inputNamespace = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
+                foreach (var inputEnum in inputNamespace.Enums)
+                {
+                    if (!inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
+                    {
+                        typeFactory.CreateEnum(inputEnum);
+                    }
+                }
+                foreach (var inputModel in inputNamespace.Models)
+                {
+                    typeFactory.CreateModel(inputModel);
+                }
+
+                unavailableTypes = CollectUnavailableTypes(typeList);
+            }
+
+            return [.. unavailableTypes.OrderBy(type => type, StringComparer.Ordinal)];
+        }
+
+        private static HashSet<string> CollectUnavailableTypes(IEnumerable<CSharpType> types)
+        {
+            var unavailableTypes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var type in types)
+            {
+                CollectUnavailableTypes(type, unavailableTypes);
+            }
+
+            return unavailableTypes;
+        }
+
+        private static void CollectUnavailableTypes(CSharpType type, ISet<string> unavailableTypes)
+        {
+            foreach (var argument in type.Arguments)
+            {
+                CollectUnavailableTypes(argument, unavailableTypes);
+            }
+
+            if (type.IsFrameworkType)
+            {
+                return;
+            }
+
+            if (TryGetArrayElementName(type, out var elementName))
+            {
+                if (!IsTypeAvailable(type.Namespace, elementName, type.DeclaringType?.Name))
+                {
+                    unavailableTypes.Add(string.IsNullOrEmpty(type.Namespace) ? elementName : $"{type.Namespace}.{elementName}");
+                }
+                return;
+            }
+
+            var typeFactory = CodeModelGenerator.Instance.TypeFactory;
+            if (typeFactory.CSharpTypeMap.Keys.Any(type.AreNamesEqual))
+            {
+                return;
+            }
+
+            var declaringTypeName = type.DeclaringType?.Name;
+            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                type.Namespace,
+                type.Name,
+                declaringTypeName,
+                includeReferencedAssemblies: true) != null)
+            {
+                return;
+            }
+
+            unavailableTypes.Add(type.FullyQualifiedName);
+        }
+
+        private static bool TryGetArrayElementName(CSharpType type, [NotNullWhen(true)] out string? elementName)
+        {
+            var bracketIndex = type.Name.IndexOf('[');
+            if (bracketIndex <= 0)
+            {
+                elementName = null;
+                return false;
+            }
+
+            elementName = type.Name[..bracketIndex];
+            return true;
+        }
+
+        private static bool IsTypeAvailable(string ns, string name, string? declaringTypeName)
+        {
+            var typeFactory = CodeModelGenerator.Instance.TypeFactory;
+            if (typeFactory.CSharpTypeMap.Keys.Any(
+                type => type.Name == name &&
+                    (string.IsNullOrEmpty(ns) || type.Namespace == ns) &&
+                    type.DeclaringType?.Name == declaringTypeName))
+            {
+                return true;
+            }
+
+            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                ns,
+                name,
+                declaringTypeName,
+                includeReferencedAssemblies: true) != null;
+        }
+
+        /// <summary>
         /// Finds the current method that has the same parameter set as <paramref name="previousSignature"/>
         /// (matched by name and return type) but in a different order, or null when there is none.
         /// </summary>

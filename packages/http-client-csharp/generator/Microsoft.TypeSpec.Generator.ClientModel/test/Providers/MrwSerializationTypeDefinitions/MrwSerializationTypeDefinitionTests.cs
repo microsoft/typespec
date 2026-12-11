@@ -849,6 +849,46 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         }
 
         [Test]
+        public async Task LastContractRemovedModelPropertyTypeIsNotUsed()
+        {
+            // The last contract's ToolboxPolicies.ContentFilterConfiguration property uses the ContentFilterConfiguration
+            // model, which has since been renamed to ContentSafetyConfiguration and is no longer generated.
+            // Serialization must use the current model rather than the removed one.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel, wireName: "rai_config")
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel, renamedModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+            Assert.IsNotNull(model);
+            var serialization = model!.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single();
+
+            var writeBody = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            var readBody = serialization.BuildDeserializationMethod()!.BodyStatements!.ToDisplayString();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(writeBody, Does.Contain("\"rai_config\""));
+                Assert.That(writeBody, Does.Contain("WriteObjectValue<global::Sample.Models.ContentSafetyConfiguration>(ContentFilterConfiguration, options)"));
+                Assert.That(readBody, Does.Contain("global::Sample.Models.ContentSafetyConfiguration.DeserializeContentSafetyConfiguration(prop.Value, options)"));
+                Assert.That(writeBody, Does.Not.Contain("global::Sample.Models.ContentFilterConfiguration"));
+                Assert.That(readBody, Does.Not.Contain("global::Sample.Models.ContentFilterConfiguration"));
+            });
+        }
+
+        [Test]
         public void TestBuildDeserializationMethodNestedSARD()
         {
             var baseModel = InputFactory.Model("BaseModel");
