@@ -6,6 +6,7 @@ using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
@@ -23,6 +24,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
     {
         private const string XmlWriterSettingsFieldName = "XmlWriterSettings";
         private const string XmlReaderSettingsFieldName = "XmlReaderSettings";
+        private const string ClientXmlOptionsFieldName = "ClientXmlOptions";
 
         private readonly ParameterProvider _xElementParameter =
             new("element", FormattableStringHelpers.Empty, typeof(XElement));
@@ -32,6 +34,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private FieldProvider _xmlWriterSettingsField;
         private FieldProvider _xmlReaderSettingsField;
+        private FieldProvider? _clientXmlOptionsField;
+
+        // The XML copy of the options each client creates from its client options, keyed by the client's wire options.
+        // A model that also supports JSON is read with these when it's nested in an XML payload, so it keeps the proxies.
+        private FieldProvider ClientXmlOptionsField => _clientXmlOptionsField ??= new FieldProvider(
+            modifiers: FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly,
+            type: typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>),
+            name: ClientXmlOptionsFieldName,
+            initializationValue: New.Instance(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)),
+            enclosingType: this);
 
         private FieldProvider[] BuildXmlFields()
         {
@@ -40,7 +52,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return [];
             }
 
-            return [_xmlWriterSettingsField, _xmlReaderSettingsField];
+            return ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
+                ? [_xmlWriterSettingsField, _xmlReaderSettingsField, ClientXmlOptionsField]
+                : [_xmlWriterSettingsField, _xmlReaderSettingsField];
         }
 
         private MethodProvider[] BuildXmlExtensionMethods()
@@ -55,11 +69,66 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 BuildXmlGetDateTimeOffsetMethodProvider(),
                 BuildXmlGetTimeSpanMethodProvider(),
                 BuildXmlGetBytesFromBase64MethodProvider(),
+                // Only proxy-aware nested reads use these.
+                .. ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
+                    ? [BuildXmlGetUtf8BytesMethodProvider(), BuildToXmlOptionsMethodProvider()]
+                    : Array.Empty<MethodProvider>(),
                 BuildXmlWriteStringValueDateTimeOffsetMethodProvider(),
                 BuildXmlWriteStringValueTimeSpanMethodProvider(),
                 BuildXmlWriteBase64StringValueMethodProvider(),
                 BuildXmlWriteObjectValueMethodProvider()
             ];
+        }
+
+        // Re-serializes a nested element, including inherited namespace declarations, so it can be read through ModelReaderWriter.
+        private MethodProvider BuildXmlGetUtf8BytesMethodProvider()
+        {
+            var signature = new MethodSignature(
+                Name: ModelSerializationExtensionsSnippets.GetUtf8BytesMethodName,
+                Modifiers: _methodModifiers,
+                Parameters: [_xElementParameter],
+                ReturnType: typeof(BinaryData),
+                Description: null,
+                ReturnDescription: null);
+
+            var element = _xElementParameter.As<XElement>();
+            var body = BinaryDataSnippets.FromString(
+                element.Invoke(nameof(XElement.ToString), FrameworkEnumValue(SaveOptions.DisableFormatting)));
+
+            return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
+        }
+
+        // A model that also supports JSON reports "J" for the wire format. When an XML-only parent reads it with "W",
+        // its proxy-aware read must request XML explicitly while keeping the registered proxies. System.ClientModel
+        // can't copy proxies into options with another format, so clients create the XML copy with their wire options;
+        // other options fall back to the shared XML options.
+        private MethodProvider BuildToXmlOptionsMethodProvider()
+        {
+            var optionsParameter = new ParameterProvider("options", FormattableStringHelpers.Empty, typeof(ModelReaderWriterOptions));
+            var signature = new MethodSignature(
+                Name: ModelSerializationExtensionsSnippets.ToXmlOptionsMethodName,
+                Modifiers: _methodModifiers,
+                Parameters: [optionsParameter],
+                ReturnType: typeof(ModelReaderWriterOptions),
+                Description: null,
+                ReturnDescription: null);
+
+            var options = optionsParameter.As<ModelReaderWriterOptions>();
+            var body = new MethodBodyStatement[]
+            {
+                new IfStatement(options.Format().Equal(ModelReaderWriterOptionsSnippets.XmlFormat))
+                {
+                    Return(options)
+                },
+                Return(new TernaryConditionalExpression(
+                    ClientXmlOptionsField.Invoke(
+                        nameof(ConditionalWeakTable<object, object>.TryGetValue),
+                        [options, new DeclarationExpression(typeof(ModelReaderWriterOptions), "xmlOptions", out var xmlOptions, isOut: true)]),
+                    xmlOptions,
+                    ModelReaderWriterOptionsSnippets.XmlFormatProperty))
+            };
+
+            return new MethodProvider(signature, body, this, XmlDocProvider.Empty);
         }
 
         private MethodProvider BuildXmlGetDateTimeOffsetMethodProvider()
@@ -193,7 +262,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var writer = _xmlWriterParameter.As<XmlWriter>();
             ValueExpression value = valueParameter;
-            ValueExpression options = optionsParameter;
+            var options = optionsParameter.As<ModelReaderWriterOptions>();
             ValueExpression nameHint = nameHintParameter;
 
             // Build the switch statement
@@ -210,44 +279,48 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 XmlReaderSnippets.Create(streamVar, new MemberExpression(null, XmlReaderSettingsFieldName)),
                 out var readerVar);
 
+            // Copies the model's element: under a name hint, it keeps the prefix and namespace the model wrote it with, as
+            // the model's own serialization does; otherwise, the caller has written the element and only its content is
+            // copied. ReadStartElement moves past an empty element, so there's no content to copy then.
             var readerTyped = readerVar.As<XmlReader>();
-            var writeNodeLoop = new WhileStatement(readerTyped.NodeType().NotEqual(new MemberExpression(typeof(XmlNodeType), nameof(XmlNodeType.EndElement))))
-            {
-                writer.WriteNode(readerVar, True)
-            };
-
-            var nameHintBranch = new IfElseStatement(
-                nameHint.NotEqual(Null),
-                new MethodBodyStatement[]
+            innerUsing.AddRange(
+            [
+                readerTyped.MoveToContent(),
+                new IfStatement(nameHint.NotEqual(Null))
                 {
-                    writer.WriteStartElement(nameHint),
-                    writer.WriteAttributes(readerTyped, True),
-                    readerTyped.ReadStartElement(),
-                    writeNodeLoop,
-                    writer.WriteEndElement(),
+                    writer.WriteStartElement(readerTyped.Prefix(), nameHint, readerTyped.NamespaceURI())
                 },
-                new MethodBodyStatement[]
+                writer.WriteAttributes(readerTyped, True),
+                new IfStatement(Not(readerTyped.IsEmptyElement()))
                 {
-                    writer.WriteAttributes(readerTyped, True),
                     readerTyped.ReadStartElement(),
                     new WhileStatement(readerTyped.NodeType().NotEqual(new MemberExpression(typeof(XmlNodeType), nameof(XmlNodeType.EndElement))))
                     {
                         writer.WriteNode(readerVar, True)
                     }
-                });
-
-            innerUsing.AddRange([readerTyped.MoveToContent(), nameHintBranch]);
+                },
+                new IfStatement(nameHint.NotEqual(Null))
+                {
+                    writer.WriteEndElement()
+                }
+            ]);
             outerUsing.Add(innerUsing);
 
+            // A model that also supports JSON writes JSON for the wire format, so it's written with XML options here. Clients'
+            // options keep their proxies in the XML copy that ToXmlOptions returns.
             var persistableModelCase = new SwitchCaseStatement(
                 Declare("persistableModel", persistableModelType, out var persistableModelVar),
                 new MethodBodyStatement[]
                 {
-                    Declare(
-                        dataVar,
-                        ModelReaderWriterSnippets.Write(
-                            persistableModelVar,
-                            options.NullCoalesce(ModelSerializationExtensionsSnippets.Wire))),
+                    options.Assign(ModelSerializationExtensionsSnippets.Wire, nullCoalesce: true).Terminate(),
+                    new IfStatement(options.Format().Equal(ModelReaderWriterOptionsSnippets.WireFormat)
+                        .And(persistableModelVar.Invoke(nameof(IPersistableModel<object>.GetFormatFromOptions), options).NotEqual(ModelReaderWriterOptionsSnippets.XmlFormat)))
+                    {
+                        options.Assign(ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies
+                            ? options.ToXmlOptions()
+                            : ModelReaderWriterOptionsSnippets.XmlFormatProperty).Terminate()
+                    },
+                    Declare(dataVar, ModelReaderWriterSnippets.Write(persistableModelVar, options)),
                     outerUsing,
                     Return()
                 });

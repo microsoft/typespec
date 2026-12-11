@@ -14,6 +14,7 @@ using System.Xml.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -945,7 +946,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         listExpression.Assign(New.List(elementType)).Terminate(),
                     });
                 }
-                statements.Add(DeserializeXmlValue(childElement, elementType, serializationFormat, out var itemValue));
+                statements.Add(DeserializeXmlValue(childElement, elementType, serializationFormat, out var deserializedItem));
+                statements.Add(DeclareCollectionItem(elementType, deserializedItem, out var itemValue));
                 statements.Add(listExpression.Invoke("Add", itemValue).Terminate());
                 return new MethodBodyStatements([.. statements]);
             }
@@ -969,7 +971,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     .Add(new MethodBodyStatement[]
                     {
                         DeserializeXmlValue(item, elementType, serializationFormat, out var deserializedItem),
-                        listVariable.Add(deserializedItem)
+                        DeclareCollectionItem(elementType, deserializedItem, out var itemValue),
+                        listVariable.Add(itemValue)
                     });
 
                 return new MethodBodyStatements(
@@ -1028,7 +1031,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             return new MethodBodyStatement[]
             {
-                DeserializeXmlValue(element, valueType, serializationFormat, out var value),
+                DeserializeXmlValue(element, valueType, serializationFormat, out var deserializedValue),
+                DeclareCollectionItem(valueType, deserializedValue, out var value),
                 dictionary.Invoke("Add", element.GetLocalName(), value).Terminate()
             };
         }
@@ -1046,7 +1050,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     .Add(new MethodBodyStatement[]
                     {
                         DeserializeXmlValue(item, valueType.ElementType, serializationFormat, out var deserializedItem),
-                        listVariable.Add(deserializedItem)
+                        DeclareCollectionItem(valueType.ElementType, deserializedItem, out var itemValue),
+                        listVariable.Add(itemValue)
                     });
 
                 value = listVariable;
@@ -1111,10 +1116,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (!underlyingType.IsFrameworkType)
             {
-                return GetDeserializationMethodInvocationForType(underlyingType, element, null, mrwOptions);
+                return GetProxyAwareXmlDeserializationMethodInvocation(underlyingType, element, mrwOptions);
             }
 
             return CreateXmlDeserializePrimitiveExpression(element, valueType, format);
+        }
+
+        /// <summary>
+        /// XML counterpart of <see cref="GetProxyAwareDeserializationMethodInvocation"/>. A model that also supports JSON
+        /// reports "J" as its wire format, so its proxy-aware read requests XML explicitly; otherwise an XML-only parent
+        /// read with "W" would parse the child's XML payload as JSON.
+        /// </summary>
+        internal static ValueExpression GetProxyAwareXmlDeserializationMethodInvocation(
+            CSharpType valueType,
+            ScopedApi<XElement> element,
+            ScopedApi<ModelReaderWriterOptions> options)
+        {
+            var deserialize = GetDeserializationMethodInvocationForType(valueType, element, null, options);
+            if (!TryGetProxyableModelSerialization(valueType, out var serialization))
+            {
+                return deserialize;
+            }
+
+            var modelType = valueType.WithNullable(false);
+            var readOptions = serialization.SupportsJson ? options.ToXmlOptions() : options;
+
+            return new TernaryConditionalExpression(
+                options.ShouldReadThroughProxy(modelType),
+                ModelReaderWriterSnippets.Read(modelType, element.GetUtf8Bytes(), readOptions),
+                deserialize);
         }
 
         internal static MethodBodyStatement SerializeXmlValueCore(
@@ -1302,7 +1332,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 tryGetContentType = responseVar.ToApi<HttpResponseApi>().TryGetHeader(ContentTypeHeader, out contentTypeVar);
             }
 
-            var startsWithJson = contentTypeVar!.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase);
+            if (contentTypeVar is null)
+            {
+                // The response API couldn't provide the header value, so the operator can't tell JSON from XML.
+                ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                    DiagnosticCodes.ContentTypeHeaderUnavailable,
+                    $"explicit operator {Type.Name} reads responses as XML because the response API doesn't provide the Content-Type header value.",
+                    _inputModel.CrossLanguageDefinitionId,
+                    EmitterDiagnosticSeverity.Error);
+                return BuildXmlExplicitFromClientResult();
+            }
+
+            var startsWithJson = contentTypeVar.StartsWith(Literal("application/json"), StringComparison.OrdinalIgnoreCase);
             var isJsonCondition = tryGetContentType.And(startsWithJson);
             var jsonDeserializationBlock = new MethodBodyStatement[]
             {

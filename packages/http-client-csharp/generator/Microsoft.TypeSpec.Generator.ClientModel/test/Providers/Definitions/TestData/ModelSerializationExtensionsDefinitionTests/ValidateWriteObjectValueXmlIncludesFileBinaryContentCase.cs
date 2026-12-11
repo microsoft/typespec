@@ -23,7 +23,11 @@ namespace Sample
                     writer.WriteNullValue();
                     break;
                 case global::System.ClientModel.Primitives.IJsonModel<T> jsonModel:
-                    jsonModel.Write(writer, (options ?? global::Sample.ModelSerializationExtensions.WireOptions));
+                    options ??= global::Sample.ModelSerializationExtensions.WireOptions;
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    jsonModel = options.ResolveProxy(jsonModel);
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    jsonModel.Write(writer, options);
                     break;
                 case byte[] bytes:
                     writer.WriteBase64StringValue(bytes);
@@ -118,7 +122,12 @@ namespace Sample
             switch (value)
             {
                 case global::System.ClientModel.Primitives.IPersistableModel<T> persistableModel:
-                    global::System.BinaryData data = global::System.ClientModel.Primitives.ModelReaderWriter.Write(persistableModel, (options ?? global::Sample.ModelSerializationExtensions.WireOptions), global::Sample.SampleContext.Default);
+                    options ??= global::Sample.ModelSerializationExtensions.WireOptions;
+                    if (((options.Format == "W") && (persistableModel.GetFormatFromOptions(options) != "X")))
+                    {
+                        options = options.ToXmlOptions();
+                    }
+                    global::System.BinaryData data = global::System.ClientModel.Primitives.ModelReaderWriter.Write(persistableModel, options, global::Sample.SampleContext.Default);
                     using (global::System.IO.Stream stream = data.ToStream())
                     {
                         using (global::System.Xml.XmlReader reader = global::System.Xml.XmlReader.Create(stream, XmlReaderSettings))
@@ -126,23 +135,20 @@ namespace Sample
                             reader.MoveToContent();
                             if ((nameHint != null))
                             {
-                                writer.WriteStartElement(nameHint);
-                                writer.WriteAttributes(reader, true);
-                                reader.ReadStartElement();
-                                while ((reader.NodeType != global::System.Xml.XmlNodeType.EndElement))
-                                {
-                                    writer.WriteNode(reader, true);
-                                }
-                                writer.WriteEndElement();
+                                writer.WriteStartElement(reader.Prefix, nameHint, reader.NamespaceURI);
                             }
-                            else
+                            writer.WriteAttributes(reader, true);
+                            if (!reader.IsEmptyElement)
                             {
-                                writer.WriteAttributes(reader, true);
                                 reader.ReadStartElement();
                                 while ((reader.NodeType != global::System.Xml.XmlNodeType.EndElement))
                                 {
                                     writer.WriteNode(reader, true);
                                 }
+                            }
+                            if ((nameHint != null))
+                            {
+                                writer.WriteEndElement();
                             }
                         }
                     }

@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Xml;
 using NUnit.Framework;
 using SampleTypeSpec;
 
@@ -199,6 +200,67 @@ namespace TestProjects.Local.Tests
             document.Dispose();
 
             Assert.Throws<ObjectDisposedException>(() => element.GetUtf8Bytes());
+        }
+
+        // A model without content writes an empty element, which has no end element to copy up to, so the copy must not
+        // wait for one.
+        [TestCase(null, """<property id="1" />""")]
+        [TestCase("item", """<property><item id="1" /></property>""")]
+        public void XmlWriteObjectValueCopiesEmptyElements(string? nameHint, string expected)
+        {
+            var write = Task.Run(() => WriteXml(writer =>
+            {
+                writer.WriteStartElement("property");
+                writer.WriteObjectValue(new EmptyXmlModel(), ModelSerializationExtensions.WireOptions, nameHint);
+                writer.WriteEndElement();
+            }));
+
+            Assert.IsTrue(write.Wait(TimeSpan.FromSeconds(30)), "Copying the empty element didn't complete.");
+            Assert.AreEqual(expected, write.Result);
+        }
+
+        // Under a name hint, the element keeps the prefix and namespace the model writes it with, as the model's own
+        // serialization does.
+        [Test]
+        public void XmlWriteObjectValueKeepsModelNamespaceWithNameHint()
+        {
+            var xml = WriteXml(writer => writer.WriteObjectValue(new XmlModelWithNamespace("value"), ModelSerializationExtensions.WireOptions, "item"));
+
+            Assert.AreEqual("""<ns1:item xmlns:ns1="http://www.example.com/namespace"><foo>value</foo></ns1:item>""", xml);
+        }
+
+        // Models that also support JSON write JSON for the wire format, so they're written as XML when nested in XML.
+        [Test]
+        public void XmlWriteObjectValueWritesDualFormatModelsAsXml()
+        {
+            var xml = WriteXml(writer =>
+            {
+                writer.WriteStartElement("tree");
+                writer.WriteObjectValue(new Tree("id", 10, 5), ModelSerializationExtensions.WireOptions);
+                writer.WriteEndElement();
+            });
+
+            Assert.AreEqual("<tree><species>tree</species><id>id</id><height>10</height><age>5</age></tree>", xml);
+        }
+
+        private static string WriteXml(Action<XmlWriter> write)
+        {
+            var builder = new StringBuilder();
+            using (var writer = XmlWriter.Create(builder, new XmlWriterSettings { OmitXmlDeclaration = true }))
+            {
+                write(writer);
+            }
+            return builder.ToString();
+        }
+
+        // Writes an element without content, as a model whose properties are all unset does.
+        private sealed class EmptyXmlModel : IPersistableModel<EmptyXmlModel>
+        {
+            public BinaryData Write(ModelReaderWriterOptions options) => BinaryData.FromString("""<EmptyXmlModel id="1" />""");
+
+            public EmptyXmlModel Create(BinaryData data, ModelReaderWriterOptions options) => throw new NotSupportedException();
+
+            public string GetFormatFromOptions(ModelReaderWriterOptions options) => "X";
         }
 
         [TestCase(0, "D")]

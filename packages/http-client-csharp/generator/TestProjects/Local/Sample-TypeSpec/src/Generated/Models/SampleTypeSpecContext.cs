@@ -95,6 +95,7 @@ namespace SampleTypeSpec
     [ModelReaderWriterBuildable(typeof(SerializePetsUnion))]
     [ModelReaderWriterBuildable(typeof(StreamingItem))]
     [ModelReaderWriterBuildable(typeof(Thing))]
+    [ModelReaderWriterBuildable(typeof(ThingPage))]
     [ModelReaderWriterBuildable(typeof(Tree))]
     [ModelReaderWriterBuildable(typeof(UnionAdditionalProperties))]
     [ModelReaderWriterBuildable(typeof(UnionCat))]

@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -27,14 +28,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
 {
     internal class MrwSerializationTypeDefinitionTests
     {
-        internal static (ModelProvider Model, MrwSerializationTypeDefinition Serialization) CreateModelAndSerialization(InputModelType inputModel, bool isRootInput = true, bool isRootOutput = true)
+        internal static (ModelProvider Model, MrwSerializationTypeDefinition Serialization) CreateModelAndSerialization(InputModelType inputModel, bool isRootInput = true, bool isRootOutput = true, ClientPipelineApi? clientPipelineApi = null)
         {
             MockHelpers.LoadMockGenerator();
             var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
             var generator = MockHelpers.LoadMockGenerator(
                 inputModels: () => [inputModel],
                 createSerializationsCore: (inputType, typeProvider) =>
-                    inputType is InputModelType modelType ? [new MrwSerializationTypeDefinition(modelType, (typeProvider as ModelProvider)!)] : []);
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : [],
+                clientPipelineApi: clientPipelineApi);
             if (isRootInput)
             {
                 generator.Object.TypeFactory.RootInputModels.Add(inputModel);
@@ -1614,7 +1616,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         {
             // Create a model that supports both JSON and XML
             var inputModel = InputFactory.Model("DualFormatModel", usage: InputModelTypeUsage.Json | InputModelTypeUsage.Xml);
-            var (model, serialization) = CreateModelAndSerialization(inputModel);
+            var (model, serialization) = CreateModelAndSerialization(inputModel, clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             // Verify the ToBinaryContent method is generated
             var toBinaryContentMethod = serialization.Methods.FirstOrDefault(m =>
@@ -1632,7 +1634,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         {
             // Create a model that supports only JSON
             var inputModel = InputFactory.Model("JsonOnlyModel", usage: InputModelTypeUsage.Json);
-            var (model, serialization) = CreateModelAndSerialization(inputModel);
+            var (model, serialization) = CreateModelAndSerialization(inputModel, clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             // Verify the ToBinaryContent method is NOT generated
             var toBinaryContentMethod = serialization.Methods.FirstOrDefault(m =>
@@ -1640,6 +1642,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 m.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Internal));
 
             Assert.IsNull(toBinaryContentMethod, "ToBinaryContent method should not be generated for JSON-only models");
+            Assert.IsFalse(serialization.Methods.Any(m => m.Signature.Name == "FromClientResult"),
+                "FromClientResult should not be generated when the client options don't carry model proxies");
         }
 
         [Test]
@@ -1647,7 +1651,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         {
             // Create a model that supports only XML
             var inputModel = InputFactory.Model("XmlOnlyModel", usage: InputModelTypeUsage.Xml);
-            var (model, serialization) = CreateModelAndSerialization(inputModel);
+            var (model, serialization) = CreateModelAndSerialization(inputModel, clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             // Verify the ToBinaryContent method is NOT generated
             var toBinaryContentMethod = serialization.Methods.FirstOrDefault(m =>
@@ -1655,6 +1659,133 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
                 m.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Internal));
 
             Assert.IsNull(toBinaryContentMethod, "ToBinaryContent method should not be generated for XML-only models");
+        }
+
+        // Clients convert request bodies and responses with the options built from their configured model proxies,
+        // which the cast operators can't take.
+        [TestCase(InputModelTypeUsage.Json)]
+        [TestCase(InputModelTypeUsage.Xml)]
+        [TestCase(InputModelTypeUsage.Json | InputModelTypeUsage.Xml)]
+        public void ModelProxyConversionsTakeClientOptions(InputModelTypeUsage usage)
+        {
+            var inputModel = InputFactory.Model("TestModel", usage: usage);
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+
+            var conversions = serialization.Methods
+                .Where(m => m.Signature.Name is "ToBinaryContent" or "FromClientResult")
+                .ToArray();
+            Assert.AreEqual(2, conversions.Length);
+            Assert.IsTrue(conversions.All(m => m.Signature.Parameters[^1].Type.Equals(typeof(ModelReaderWriterOptions))));
+
+            using var writer = new CodeWriter();
+            foreach (var conversion in conversions)
+            {
+                writer.WriteMethod(conversion);
+            }
+            Assert.AreEqual(Helpers.GetExpectedFromFile(usage.ToString().Replace(", ", ",")), writer.ToString(false));
+        }
+
+        // ToBinaryContent is virtual and derived models override it. FromClientResult is static, so derived models hide it
+        // with "new".
+        [Test]
+        public void DerivedModelProxyConversionsOverrideOrHideBaseConversions()
+        {
+            var baseModel = InputFactory.Model("BaseModel");
+            var derivedModel = InputFactory.Model("DerivedModel", baseModel: baseModel);
+            var leafModel = InputFactory.Model("LeafModel", baseModel: derivedModel);
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModels: () => [baseModel, derivedModel, leafModel],
+                createSerializationsCore: (inputType, typeProvider) =>
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : []);
+            generator.Object.TypeFactory.RootInputModels.UnionWith([baseModel, derivedModel, leafModel]);
+            generator.Object.TypeFactory.RootOutputModels.UnionWith([baseModel, derivedModel, leafModel]);
+
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Virtual, GetConversion(baseModel, "ToBinaryContent")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Override, GetConversion(derivedModel, "ToBinaryContent")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Override, GetConversion(leafModel, "ToBinaryContent")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static, GetConversion(baseModel, "FromClientResult")?.Modifiers);
+            Assert.AreEqual(MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static | MethodSignatureModifiers.New, GetConversion(derivedModel, "FromClientResult")?.Modifiers);
+
+            static MethodSignature? GetConversion(InputModelType model, string name)
+                => ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(model)?.SerializationProviders
+                    .OfType<MrwSerializationTypeDefinition>().Single().Methods
+                    .SingleOrDefault(m => m.Signature.Name == name)?.Signature;
+        }
+
+        // Structs can't declare virtual members, so their ToBinaryContent isn't virtual.
+        [Test]
+        public void ProxyConversionIsNotVirtualForStructModels()
+        {
+            var structModel = InputFactory.Model("StructModel", modelAsStruct: true);
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModels: () => [structModel],
+                createSerializationsCore: (inputType, typeProvider) =>
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : []);
+            generator.Object.TypeFactory.RootInputModels.Add(structModel);
+
+            var conversion = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(structModel)?.SerializationProviders
+                .OfType<MrwSerializationTypeDefinition>().Single().Methods
+                .SingleOrDefault(m => m.Signature.Name == "ToBinaryContent");
+            Assert.AreEqual(MethodSignatureModifiers.Internal, conversion?.Signature.Modifiers);
+        }
+
+        // Models that support JSON and XML pick the format from the Content-Type header. A response API that can't provide
+        // the header value gets an error diagnostic instead of failing generation, and the conversions read XML.
+        [Test]
+        public void ResponseConversionsReportMissingContentTypeHeaderValue()
+        {
+            var inputModel = InputFactory.Model(
+                "TestModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json | InputModelTypeUsage.Xml);
+            using var output = new MemoryStream();
+            using var emitter = new Emitter(output);
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModels: () => [inputModel],
+                createSerializationsCore: (inputType, typeProvider) =>
+                    inputType is InputModelType modelType && typeProvider is ModelProvider modelProvider ? [new MrwSerializationTypeDefinition(modelType, modelProvider)] : [],
+                httpResponseApi: ResponseWithoutHeaderValues.Instance);
+            generator.SetupGet(p => p.Emitter).Returns(emitter);
+            generator.Object.TypeFactory.RootOutputModels.Add(inputModel);
+
+            var conversions = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)?.SerializationProviders
+                .OfType<MrwSerializationTypeDefinition>().Single().Methods
+                .Where(m => m.Signature.Name is "FromClientResult" or "TestModel")
+                .Select(m => m.BodyStatements?.ToDisplayString())
+                .ToArray();
+
+            Assert.AreEqual(2, conversions?.Length);
+            foreach (var body in conversions ?? [])
+            {
+                StringAssert.DoesNotContain("Content-Type", body);
+                StringAssert.Contains("global::System.Xml.Linq.XElement.Load", body);
+            }
+            output.Position = 0;
+            using var reader = new StreamReader(output, Encoding.UTF8);
+            var diagnostics = reader.ReadToEnd();
+            StringAssert.Contains(@"""code"":""content-type-header-unavailable""", diagnostics);
+            StringAssert.Contains("TestModel.FromClientResult", diagnostics);
+            StringAssert.Contains("explicit operator TestModel", diagnostics);
+        }
+
+        private record ResponseWithoutHeaderValues : PipelineResponseProvider
+        {
+            private static HttpResponseApi? _instance;
+            internal static new HttpResponseApi Instance => _instance ??= new ResponseWithoutHeaderValues(ValueExpression.Empty);
+
+            public ResponseWithoutHeaderValues(ValueExpression original) : base(original)
+            {
+            }
+
+            public override ScopedApi<bool> TryGetHeader(string name, out ScopedApi<string>? value)
+            {
+                var result = base.TryGetHeader(name, out _);
+                value = null;
+                return result;
+            }
+
+            public override HttpResponseApi FromExpression(ValueExpression original) => new ResponseWithoutHeaderValues(original);
+
+            public override HttpResponseApi ToExpression() => this;
         }
 
         [Test]

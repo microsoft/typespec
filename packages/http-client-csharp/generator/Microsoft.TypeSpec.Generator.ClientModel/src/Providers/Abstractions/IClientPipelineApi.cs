@@ -13,5 +13,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         CSharpType? KeyCredentialType { get; }
         CSharpType? TokenCredentialType { get; }
+
+        /// <summary>
+        /// Gets whether the client options of this pipeline carry model proxies. The generator only emits model proxy code,
+        /// for clients and for model serialization, when this is <c>true</c>.
+        /// </summary>
+        bool ClientPipelineOptionsSupportsModelProxies { get; }
     }
 }

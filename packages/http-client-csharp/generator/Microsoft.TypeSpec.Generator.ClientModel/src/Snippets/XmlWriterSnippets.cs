@@ -26,6 +26,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
         public static MethodBodyStatement WriteStartElement(this ScopedApi<XmlWriter> writer, string prefix, ValueExpression localName, string ns)
             => writer.Invoke(nameof(XmlWriter.WriteStartElement), [Literal(prefix), localName, Literal(ns)]).Terminate();
 
+        public static MethodBodyStatement WriteStartElement(this ScopedApi<XmlWriter> writer, ValueExpression prefix, ValueExpression localName, ValueExpression ns)
+            => writer.Invoke(nameof(XmlWriter.WriteStartElement), [prefix, localName, ns]).Terminate();
+
         public static MethodBodyStatement WriteEndElement(this ScopedApi<XmlWriter> writer)
             => writer.Invoke(nameof(XmlWriter.WriteEndElement)).Terminate();
 

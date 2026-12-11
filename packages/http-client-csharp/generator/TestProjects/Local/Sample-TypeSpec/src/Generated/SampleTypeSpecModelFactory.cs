@@ -180,6 +180,17 @@ namespace SampleTypeSpec
             return new ReturnsAnonymousModelResult(additionalBinaryDataProperties: null);
         }
 
+        /// <summary> A page of things whose model is public, so model proxies registered for it apply to paging. </summary>
+        /// <param name="things"></param>
+        /// <param name="next"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ThingPage"/> instance for mocking. </returns>
+        public static ThingPage ThingPage(IEnumerable<Thing> things = default, Uri next = default)
+        {
+            things ??= new ChangeTrackingList<Thing>();
+
+            return new ThingPage(things.ToList(), next, additionalBinaryDataProperties: null);
+        }
+
         /// <summary> The ModelWithEmbeddedNonBodyParameters. </summary>
         /// <param name="name"> name of the ModelWithEmbeddedNonBodyParameters. </param>
         /// <param name="requiredHeader"> required header parameter. </param>

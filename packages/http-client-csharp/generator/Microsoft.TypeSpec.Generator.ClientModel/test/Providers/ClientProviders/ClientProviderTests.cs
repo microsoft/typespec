@@ -1082,9 +1082,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var internalConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Internal);
             Assert.IsNotNull(internalConstructor);
-            // in the no auth case, the ctor no longer has the credentail parameter therefore here we expect 2 parameters.
+            // in the no auth case, the ctor no longer has the credentail parameter therefore here we expect the pipeline, model reader writer options, and endpoint parameters.
             var ctorParams = internalConstructor?.Signature?.Parameters;
-            Assert.AreEqual(2, ctorParams?.Count);
+            Assert.AreEqual(3, ctorParams?.Count);
+            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[1].Name);
 
             var mockingConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Protected);
@@ -1105,9 +1106,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var internalConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Internal);
             Assert.IsNotNull(internalConstructor);
-            // when there is only one approach of auth, we still have 2 parameters in the ctor because we should not have auth parameter in sub-client
+            // when there is only one approach of auth, we still have 3 parameters in the ctor because we should not have auth parameter in sub-client
             var ctorParams = internalConstructor?.Signature?.Parameters;
-            Assert.AreEqual(2, ctorParams?.Count);
+            Assert.AreEqual(3, ctorParams?.Count);
+            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[1].Name);
 
             var mockingConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Protected);
@@ -1127,13 +1129,148 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var internalConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Internal);
             Assert.IsNotNull(internalConstructor);
-            // when we have both auths, we still have 2 parameters in the ctor, because we should not have auth parameters in sub-client
+            // when we have both auths, we still have 3 parameters in the ctor, because we should not have auth parameters in sub-client
             var ctorParams = internalConstructor?.Signature?.Parameters;
-            Assert.AreEqual(2, ctorParams?.Count);
+            Assert.AreEqual(3, ctorParams?.Count);
+            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[1].Name);
 
             var mockingConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Protected);
             Assert.IsNotNull(mockingConstructor);
+        }
+
+        // The field defaults to the shared wire options, so constructors that don't create the options from the client
+        // options, such as the mocking constructor and custom constructors, still read and write models.
+        [Test]
+        public void ModelReaderWriterOptionsFieldDefaultsToWireOptions()
+        {
+            var clientProvider = new ClientProvider(InputFactory.Client(TestClientName));
+
+            Assert.AreEqual(
+                "global::Sample.ModelSerializationExtensions.WireOptions",
+                clientProvider.ModelReaderWriterOptionsField?.InitializationValue?.ToDisplayString());
+            var mockingConstructor = clientProvider.Constructors.Single(
+                c => c.Signature.Modifiers == MethodSignatureModifiers.Protected && c.Signature.Parameters.Count == 0);
+            StringAssert.DoesNotContain("_modelReaderWriterOptions", mockingConstructor.BodyStatements?.ToDisplayString());
+        }
+
+        // Pipelines whose client options don't carry model proxies keep the cast operators and the shared wire options.
+        [Test]
+        public void ClientWithoutModelProxiesKeepsCastConversions()
+        {
+            var item = InputFactory.Model("Item");
+            var page = InputFactory.Model("Page", properties: [InputFactory.Property("items", InputFactory.Array(item))]);
+            var listMethod = InputFactory.PagingServiceMethod(
+                "List",
+                InputFactory.Operation("List", responses: [InputFactory.OperationResponse([200], page)]),
+                pagingMetadata: InputFactory.PagingMetadata(["items"], null, null));
+            var updateMethod = InputFactory.BasicServiceMethod(
+                "Update",
+                InputFactory.Operation(
+                    "Update",
+                    parameters: [InputFactory.BodyParameter("body", item, isRequired: true)],
+                    responses: [InputFactory.OperationResponse([200], item)]),
+                parameters: [InputFactory.MethodParameter("body", item, isRequired: true, location: InputRequestLocation.Body)],
+                response: InputFactory.ServiceMethodResponse(item, null));
+            var parent = InputFactory.Client("ParentClient", methods: [listMethod, updateMethod]);
+            var child = InputFactory.Client("ChildClient", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            MockHelpers.LoadMockGenerator(
+                inputModels: () => [item, page],
+                clients: () => [parent, child],
+                clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var typeProviders = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var parentClient = typeProviders.OfType<ClientProvider>().Single(c => c.Name == "ParentClient");
+            Assert.IsNull(parentClient.ModelReaderWriterOptionsField);
+            var collectionResults = parentClient.CollectionResultProviders.NestedTypes.OfType<CollectionResultDefinition>().ToArray();
+            Assert.AreEqual(4, collectionResults.Length);
+
+            var parentCode = new TypeProviderWriter(parentClient).Write().Content;
+            StringAssert.Contains("this.Update(body, cancellationToken.ToRequestOptions())", parentCode);
+            StringAssert.Contains("(global::Sample.Models.Item)result", parentCode);
+            StringAssert.Contains("new global::Sample.ChildClient(Pipeline, _endpoint)", parentCode);
+            foreach (var code in collectionResults.Select(c => new TypeProviderWriter(c).Write().Content).Append(parentCode))
+            {
+                StringAssert.DoesNotContain("_modelReaderWriterOptions", code);
+                StringAssert.DoesNotContain("FromClientResult", code);
+                StringAssert.DoesNotContain("ToWireOptions", code);
+            }
+        }
+
+        // Pipelines whose client options don't carry model proxies get no model proxy code, in clients or in model
+        // serialization, so their libraries don't depend on the model proxy APIs of System.ClientModel.
+        [Test]
+        public void PipelineWithoutModelProxiesGeneratesNoModelProxyCode()
+        {
+            var item = InputFactory.Model("Item");
+            var container = InputFactory.Model("Container", properties:
+            [
+                InputFactory.Property("item", item, isRequired: true),
+                InputFactory.Property("items", InputFactory.Array(item)),
+                InputFactory.Property("itemMap", InputFactory.Dictionary(item))
+            ]);
+            var dynamicItem = InputFactory.Model("DynamicItem", isDynamicModel: true);
+            var dynamicContainer = InputFactory.Model("DynamicContainer", isDynamicModel: true, properties:
+            [
+                InputFactory.Property("child", dynamicItem),
+                InputFactory.Property("children", InputFactory.Array(dynamicItem))
+            ]);
+            var xmlChild = InputFactory.Model(
+                "XmlChild",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("value", InputPrimitiveType.String, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("value")))]);
+            var xmlParent = InputFactory.Model(
+                "XmlParent",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                properties:
+                [
+                    InputFactory.Property("child", xmlChild, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("child"))),
+                    InputFactory.Property("children", InputFactory.Array(xmlChild), serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("children")))
+                ]);
+            var page = InputFactory.Model("Page", properties: [InputFactory.Property("items", InputFactory.Array(item))]);
+
+            var client = InputFactory.Client("TestClient", methods:
+            [
+                BodyAndResponseMethod("UpdateContainer", container, "application/json"),
+                BodyAndResponseMethod("UpdateDynamicContainer", dynamicContainer, "application/json"),
+                BodyAndResponseMethod("UpdateXmlParent", xmlParent, "application/xml"),
+                InputFactory.BasicServiceMethod(
+                    "ListItems",
+                    InputFactory.Operation("ListItems", responses: [InputFactory.OperationResponse([200], InputFactory.Array(item))]),
+                    response: InputFactory.ServiceMethodResponse(InputFactory.Array(item), null)),
+                InputFactory.PagingServiceMethod(
+                    "ListPages",
+                    InputFactory.Operation("ListPages", responses: [InputFactory.OperationResponse([200], page)]),
+                    pagingMetadata: InputFactory.PagingMetadata(["items"], null, null))
+            ]);
+            MockHelpers.LoadMockGenerator(
+                inputModels: () => [item, container, dynamicItem, dynamicContainer, xmlChild, xmlParent, page],
+                clients: () => [client],
+                clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var providers = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders
+                .SelectMany(provider => provider.SerializationProviders.Prepend(provider))
+                .ToArray();
+            Assert.IsTrue(providers.Any(provider => provider.Name == "ModelSerializationExtensions"));
+            foreach (var provider in providers)
+            {
+                var code = new TypeProviderWriter(provider).Write().Content;
+                foreach (var proxyApi in new[] { "ResolveProxy", "ShouldReadThroughProxy", "TryCreateModelReaderWriterOptions", "ToWireOptions", "ToXmlOptions", "ClientXmlOptions", "FromClientResult", "_modelReaderWriterOptions", "SCME0007" })
+                {
+                    StringAssert.DoesNotContain(proxyApi, code, $"{provider.Name} uses {proxyApi}");
+                }
+            }
+
+            static InputServiceMethod BodyAndResponseMethod(string name, InputModelType model, string contentType)
+                => InputFactory.BasicServiceMethod(
+                    name,
+                    InputFactory.Operation(
+                        name,
+                        parameters: [InputFactory.BodyParameter("body", model, isRequired: true)],
+                        requestMediaTypes: [contentType],
+                        responses: [InputFactory.OperationResponse([200], model, contentTypes: [contentType])]),
+                    parameters: [InputFactory.MethodParameter("body", model, isRequired: true, location: InputRequestLocation.Body)],
+                    response: InputFactory.ServiceMethodResponse(model, null));
         }
 
         /// <summary>
