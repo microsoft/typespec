@@ -97,8 +97,11 @@ jobs:
             $stdout = (& $vsixPublisher publish -payload $vsixPath -publishManifest "publishManifest.json" -personalAccessToken $aadToken -ignoreWarnings "VSIXValidatorWarning01,VSIXValidatorWarning02,VSIXValidatorWarning08" 2>&1)
             $publisherExitCode = $LASTEXITCODE
             Write-Output $stdout
+            $output = $stdout -join "`n"
             if ($publisherExitCode -eq 0) {
               Write-Output "Successfully published VSIX"
+            } elseif ($output -match "Existing version: ([\d.]*\d), Submitted version: ([\d.]*\d)" -and $Matches[1] -eq $Matches[2]) {
+              Write-Output "##vso[task.logissue type=warning]Version $($Matches[2]) is already published to the Marketplace; skipping."
             } else {
               exit $publisherExitCode
             }
