@@ -86,9 +86,14 @@ steps:
   - ${{ parameters.AdditionalInitializeSteps }}
 
   - ${{ if parameters.UseTypeSpecNext }}:
-      - script: npx -y @azure-tools/typespec-bump-deps@latest --use-peer-ranges package.json
+      - task: PowerShell@2
         displayName: "Update TypeSpec dependencies to @next"
-        workingDirectory: $(selfRepositoryPath)${{ parameters.PackagePath }}
+        inputs:
+          pwsh: true
+          filePath: $(selfRepositoryPath)/eng/emitters/scripts/Update-TypeSpecNextDependencies.ps1
+          workingDirectory: $(selfRepositoryPath)${{ parameters.PackagePath }}
+        env:
+          NPM_CONFIG_USERCONFIG: $(resolvedNpmrcPath)
 
   - task: PowerShell@2
     displayName: "Run initialize script"
