@@ -178,11 +178,13 @@ def test_selected_uri_segment_and_body_precedence(polling, location):
     initial = response(url if location == "Self" else {"monitor": url}, {"monitor": url})
     state.initialize(initial)
     assert state.operation_id == "uri id"
+    assert state.details == {"operation_id": "uri id"}
     state.update(response({"wire-id": "body-id"}))
     assert state.operation_id == "body-id"
+    assert state.details == {"operation_id": "body-id"}
     state.update(response({"wire-id": None}))
     assert state.operation_id == "uri id"
-    assert "operation_id" not in state.details
+    assert state.details == {"operation_id": "uri id"}
 
 
 def test_unmatched_uri_does_not_invent_an_operation_id(polling):
@@ -197,6 +199,7 @@ def test_unmatched_uri_does_not_invent_an_operation_id(polling):
     )
     state.initialize(response(None, {"Operation-Location": "https://example.test/unrelated"}))
     assert state.operation_id is None
+    assert "operation_id" not in state.details
 
 
 def test_initial_monitor_and_rehydration(polling):
@@ -298,7 +301,7 @@ async def test_final_get_at_polling_url_preserves_monitor_metadata(polling, asyn
     result = await poller.result() if async_mode else poller.result()
     assert result == {"final": True}
     assert urls == [POLL_URL, POLL_URL]
-    assert poller.details == {"progress": 2}
+    assert poller.details == {"progress": 2, "operation_id": "body-id"}
     assert poller.operation_id == "body-id"
 
 

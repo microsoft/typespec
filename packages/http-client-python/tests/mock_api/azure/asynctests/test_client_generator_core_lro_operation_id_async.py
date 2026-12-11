@@ -21,11 +21,12 @@ async def client():
 async def test_polling_uri_id_and_resume(client):
     poller = await client.begin_analyze("document-1", polling_interval=0)
     assert poller.operation_id == "analysis-123"
-    assert poller.details == {}
+    assert poller.details == {"operation_id": "analysis-123"}
     resumed = await client.begin_analyze(
         "document-1", continuation_token=poller.continuation_token(), polling_interval=0
     )
     assert resumed.operation_id == "analysis-123"
+    assert resumed.details == {"operation_id": "analysis-123"}
     assert await resumed.result() == models.DocumentAnalysisResult(summary="The document contains three sections.")
 
 
