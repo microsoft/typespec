@@ -11,6 +11,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
@@ -38,7 +39,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string XmlMediaType = "application/xml";
         private readonly InputPagingServiceMethod? _pagingServiceMethod;
         private IReadOnlyList<ScmMethodProvider>? _methods;
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<InputMethodParameter, object> _reportedOptionalBagsWithRequiredParameters = new();
+        private static readonly ConditionalWeakTable<InputMethodParameter, object> _reportedOptionalBagsWithRequiredParameters = new();
         private readonly bool _generateConvenienceMethod;
         private readonly Lazy<InputStreamingType?> _streamingResponse;
         private ScmMethodProvider? _legacySyncProtocol;
