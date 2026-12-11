@@ -93,7 +93,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/bytes/property/default");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -123,7 +123,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/bytes/property/base64");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -153,7 +153,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/bytes/property/base64url");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -183,7 +183,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/bytes/property/base64url-array");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);

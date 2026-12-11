@@ -100,7 +100,7 @@ public final class BodiesImpl {
             long contentLength, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/type/file/body/request/specific-content-type");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("Content-Length"), String.valueOf(contentLength));
+            httpRequest.getHeaders().add(HttpHeaderName.CONTENT_LENGTH, String.valueOf(contentLength));
             if (file != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
                 if (file.getLength() != null) {
@@ -125,7 +125,7 @@ public final class BodiesImpl {
             long contentLength, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/type/file/body/request/json-content-type");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("Content-Length"), String.valueOf(contentLength));
+            httpRequest.getHeaders().add(HttpHeaderName.CONTENT_LENGTH, String.valueOf(contentLength));
             if (file != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
                 SerializationFormat requestFormat
@@ -152,7 +152,7 @@ public final class BodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/file/body/response/json-content-type");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -172,7 +172,7 @@ public final class BodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/file/body/response/specific-content-type");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -192,7 +192,7 @@ public final class BodiesImpl {
             RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/type/file/body/request/multiple-content-types");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("Content-Length"), String.valueOf(contentLength));
+            httpRequest.getHeaders().add(HttpHeaderName.CONTENT_LENGTH, String.valueOf(contentLength));
             if (file != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, String.valueOf(contentType));
                 SerializationFormat requestFormat
@@ -219,7 +219,7 @@ public final class BodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/file/body/response/multiple-content-types");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -238,7 +238,7 @@ public final class BodiesImpl {
             long contentLength, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/type/file/body/request/default-content-type");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("Content-Length"), String.valueOf(contentLength));
+            httpRequest.getHeaders().add(HttpHeaderName.CONTENT_LENGTH, String.valueOf(contentLength));
             if (file != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
                 if (file.getLength() != null) {
@@ -264,7 +264,7 @@ public final class BodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/file/body/response/default-content-type");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

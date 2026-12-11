@@ -94,6 +94,16 @@ public class JavaPackage {
         return javaFiles;
     }
 
+    public void addCustomHeaderNames() {
+        HttpHeaderNameConstants headerNames = new HttpHeaderNameConstants(settings);
+        javaFiles.forEach(headerNames::collect);
+        JavaFile file = headerNames.createFile(javaFileFactory, filePaths);
+        headerNames.replaceUsages(javaFiles);
+        if (file != null) {
+            addJavaFile(file);
+        }
+    }
+
     public void addClientUtils() {
         Set<ClientUtilitiesTemplate.UtilityMethod> used = ClientUtilitiesTemplate.getUsedMethods(javaFiles);
         if (!used.isEmpty()) {

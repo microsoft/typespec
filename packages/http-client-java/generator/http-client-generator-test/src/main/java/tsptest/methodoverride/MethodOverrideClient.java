@@ -20,6 +20,7 @@ import com.azure.core.util.BinaryData;
 import com.azure.core.util.DateTimeRfc1123;
 import java.time.OffsetDateTime;
 import tsptest.methodoverride.implementation.MethodOverrideClientImpl;
+import tsptest.methodoverride.implementation.TsptestMethodoverrideCustomHeaderNames;
 import tsptest.methodoverride.implementation.models.GroupAllRequest;
 import tsptest.methodoverride.implementation.models.GroupNoneRequest;
 import tsptest.methodoverride.implementation.models.GroupPartETagRequest;
@@ -543,7 +544,7 @@ public final class MethodOverrideClient {
             requestOptions.addQueryParam("foo", foo, false);
         }
         if (bar != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("bar"), bar);
+            requestOptions.setHeader(TsptestMethodoverrideCustomHeaderNames.BAR, bar);
         }
         groupNoneWithResponse(groupNoneRequest, requestOptions).getValue();
     }

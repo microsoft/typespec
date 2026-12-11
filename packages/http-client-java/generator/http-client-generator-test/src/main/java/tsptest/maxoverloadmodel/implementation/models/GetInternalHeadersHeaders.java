@@ -6,8 +6,8 @@ package tsptest.maxoverloadmodel.implementation.models;
 
 import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.HttpHeaders;
+import tsptest.maxoverloadmodel.implementation.TsptestMaxoverloadmodelCustomHeaderNames;
 import tsptest.maxoverloadmodel.models.RequestStatus;
 
 /**
@@ -27,10 +27,6 @@ public final class GetInternalHeadersHeaders {
     @Generated
     private final RequestStatus requestStatus;
 
-    private static final HttpHeaderName X_REQUEST_ID = HttpHeaderName.fromString("x-request-id");
-
-    private static final HttpHeaderName X_REQUEST_STATUS = HttpHeaderName.fromString("x-request-status");
-
     // HttpHeaders containing the raw property values.
     /**
      * Creates an instance of GetInternalHeadersHeaders class.
@@ -38,8 +34,8 @@ public final class GetInternalHeadersHeaders {
      * @param rawHeaders The raw HttpHeaders that will be used to create the property values.
      */
     public GetInternalHeadersHeaders(HttpHeaders rawHeaders) {
-        this.requestId = rawHeaders.getValue(X_REQUEST_ID);
-        String requestStatus = rawHeaders.getValue(X_REQUEST_STATUS);
+        this.requestId = rawHeaders.getValue(TsptestMaxoverloadmodelCustomHeaderNames.X_REQUEST_ID);
+        String requestStatus = rawHeaders.getValue(TsptestMaxoverloadmodelCustomHeaderNames.X_REQUEST_STATUS);
         if (requestStatus != null) {
             this.requestStatus = RequestStatus.fromString(requestStatus);
         } else {
