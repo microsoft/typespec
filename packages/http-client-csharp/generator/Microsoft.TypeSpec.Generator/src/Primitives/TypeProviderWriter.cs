@@ -20,6 +20,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         public virtual CodeFile Write()
         {
             using var writer = new CodeWriter();
+            writer.SetTypeProvider(_provider);
             using var containment = writer.SuppressWarnings(GetExperimentalContextSuppressions(), emitDirectives: false);
 
             using (writer.SuppressWarnings(_provider.DisabledFileWarnings))
