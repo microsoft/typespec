@@ -1,5 +1,9 @@
 # Change Log - @typespec/graphql
 
+## 0.6.0
+
+No changes, version bump only.
+
 ## 0.5.0
 
 ### Features

@@ -1,5 +1,12 @@
 # @typespec/http-specs
 
+## 0.1.0-alpha.47
+
+### Bug Fixes
+
+- [#12686](https://github.com/microsoft/typespec/pull/12686) Parameterize the version segment in the `versioning/madeOptional` mock API route so `v1` and `v2` client requests both match after literal colon escaping.
+
+
 ## 0.1.0-alpha.46
 
 No changes, version bump only.

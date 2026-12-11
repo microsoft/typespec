@@ -48,19 +48,27 @@ jobs:
           scriptLocation: inlineScript
           workingDirectory: packages/typespec-vs
           inlineScript: |
+            $ErrorActionPreference = "Stop"
+            $vssdkVersion = "18.13.1091"
+            $vssdkDir = Join-Path "$(Agent.TempDirectory)" "vssdk-buildtools"
+            $nupkg = "$vssdkDir.zip"
+            Invoke-WebRequest -Uri "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/flat2/microsoft.vssdk.buildtools/$vssdkVersion/microsoft.vssdk.buildtools.$vssdkVersion.nupkg" -OutFile $nupkg
+            Expand-Archive -Path $nupkg -DestinationPath $vssdkDir -Force
+            $vsixPublisher = Get-ChildItem -Path $vssdkDir -Filter "VsixPublisher.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+            if (!$vsixPublisher) {
+              throw "VsixPublisher.exe was not found in Microsoft.VSSDK.BuildTools $vssdkVersion."
+            }
+            Write-Output "Using $vsixPublisher (Microsoft.VSSDK.BuildTools $vssdkVersion)"
+
             # 499b84ac-1321-427f-aa17-267ca6975798 is ADO resource id.
             $aadToken = az account get-access-token --query accessToken --resource 499b84ac-1321-427f-aa17-267ca6975798 -o tsv
-            Install-Module VSSetup -Force
-            $vsixPublisher = Join-Path -Path (Get-VSSetupInstance -All | Select-VSSetupInstance -Latest).installationPath -ChildPath "VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe" -Resolve
-            $vsixPath = Resolve-Path "$(Pipeline.Workspace)/vs-extension-signed/Microsoft.Typespec.VS.vsix"  
-            echo "Path to vsix: $vsixPath"
-            $stdout = (& $vsixPublisher publish -payload $vsixPath -publishManifest "publishManifest.json" -personalAccessToken $aadToken -ignoreWarnings "VSIXValidatorWarning01,VSIXValidatorWarning02,VSIXValidatorWarning08"  2>&1)
+            $vsixPath = Resolve-Path "$(Pipeline.Workspace)/vs-extension-signed/Microsoft.Typespec.VS.vsix"
+            $ErrorActionPreference = "Continue"
+            $stdout = (& $vsixPublisher publish -payload $vsixPath -publishManifest "publishManifest.json" -personalAccessToken $aadToken -ignoreWarnings "VSIXValidatorWarning01,VSIXValidatorWarning02,VSIXValidatorWarning08" 2>&1)
+            $publisherExitCode = $LASTEXITCODE
             Write-Output $stdout
-            if ($LASTEXITCODE -eq 0) {
+            if ($publisherExitCode -eq 0) {
               Write-Output "Successfully published VSIX"
-            } elseif ($stdout -match "^VSSDK: error VsixPub0029 :") {
-              Write-Output "Version already exists, skipping publish"
-              exit 0
             } else {
-              exit 1
+              exit $publisherExitCode
             }

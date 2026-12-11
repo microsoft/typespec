@@ -99,7 +99,7 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            var prefix = currentNamespace;
+            var prefix = TypeScopeBlockedNameCollector.NormalizeNamespace(currentNamespace);
             while (true)
             {
                 if (_allNamespaces.Contains($"{prefix}.{name}"))
@@ -123,7 +123,7 @@ namespace Microsoft.TypeSpec.Generator
 
         internal bool IsUniqueInNamespace(string name, int arity, string @namespace) =>
             _uniqueTypeNamespace.TryGetValue((name, arity), out var uniqueNs) &&
-            string.Equals(uniqueNs, @namespace, StringComparison.Ordinal);
+            string.Equals(uniqueNs, TypeScopeBlockedNameCollector.NormalizeNamespace(@namespace), StringComparison.Ordinal);
 
         internal bool ContainsTypeName(string name, int arity) =>
             _uniqueTypeNamespace.ContainsKey((name, arity));
@@ -136,7 +136,7 @@ namespace Microsoft.TypeSpec.Generator
             HashSet<string> usingNamespaces)
         {
             if (!_multiNamespaceTypes.TryGetValue((name, arity), out var namespaces) ||
-                !namespaces.Contains(targetNamespace))
+                !namespaces.Contains(TypeScopeBlockedNameCollector.NormalizeNamespace(targetNamespace)))
             {
                 return false;
             }
@@ -156,6 +156,8 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
+            targetNamespace = TypeScopeBlockedNameCollector.NormalizeNamespace(targetNamespace);
+            currentNamespace = TypeScopeBlockedNameCollector.NormalizeNamespace(currentNamespace);
             var targetIsEnclosing = IsEnclosingNamespace(targetNamespace, currentNamespace);
             foreach (var ns in namespaces)
             {
@@ -176,9 +178,27 @@ namespace Microsoft.TypeSpec.Generator
                     continue;
                 }
 
-                if (usingNamespaces.Contains(ns) ||
+                if (ContainsNormalizedNamespace(usingNamespaces, ns) ||
                     _globalUsingNamespaces.Contains(ns) ||
                     IsEnclosingNamespace(ns, currentNamespace))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsNormalizedNamespace(HashSet<string> namespaces, string targetNamespace)
+        {
+            if (namespaces.Contains(targetNamespace))
+            {
+                return true;
+            }
+
+            foreach (var ns in namespaces)
+            {
+                if (string.Equals(TypeScopeBlockedNameCollector.NormalizeNamespace(ns), targetNamespace, StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -227,8 +247,23 @@ namespace Microsoft.TypeSpec.Generator
 
         internal static string GetFullMetadataName(CSharpType type)
         {
-            var clrName = type.ClrMetadataName;
-            return string.IsNullOrEmpty(type.Namespace) ? clrName : $"{type.Namespace}.{clrName}";
+            var clrName = GetNormalizedClrMetadataName(type);
+            var ns = TypeScopeBlockedNameCollector.NormalizeNamespace(type.Namespace);
+            return string.IsNullOrEmpty(ns) ? clrName : $"{ns}.{clrName}";
+        }
+
+        private static string GetNormalizedClrMetadataName(CSharpType type)
+        {
+            if (type.DeclaringType is null && TypeScopeBlockedNameCollector.IsSimpleAsciiIdentifier(type.Name))
+            {
+                return type.ClrMetadataName;
+            }
+
+            var normalizedName = TypeScopeBlockedNameCollector.NormalizeIdentifier(type.Name);
+            var simpleName = type.Arguments.Count > 0 ? $"{normalizedName}`{type.Arguments.Count}" : normalizedName;
+            return type.DeclaringType is null
+                ? simpleName
+                : $"{GetNormalizedClrMetadataName(type.DeclaringType)}+{simpleName}";
         }
 
         private static bool TryCollectGlobalUsings(Compilation compilation, out HashSet<string> globalUsingNamespaces)
@@ -255,7 +290,7 @@ namespace Microsoft.TypeSpec.Generator
 
                     if (usingDirective.Name?.ToString() is { Length: > 0 } nsName)
                     {
-                        globalUsingNamespaces.Add(nsName);
+                        globalUsingNamespaces.Add(TypeScopeBlockedNameCollector.NormalizeNamespace(nsName));
                     }
                 }
             }
@@ -275,7 +310,7 @@ namespace Microsoft.TypeSpec.Generator
             string? nsFullName = null;
             if (!ns.IsGlobalNamespace)
             {
-                nsFullName = ns.ToDisplayString();
+                nsFullName = TypeScopeBlockedNameCollector.NormalizeNamespace(ns.ToDisplayString());
                 allNamespaces.Add(nsFullName);
             }
 
@@ -341,7 +376,7 @@ namespace Microsoft.TypeSpec.Generator
             HashSet<string> allNamespaces,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName)
         {
-            var ns = provider.Type.Namespace;
+            var ns = TypeScopeBlockedNameCollector.NormalizeNamespace(provider.Type.Namespace);
             if (!string.IsNullOrEmpty(ns))
             {
                 var prefix = ns;
@@ -359,10 +394,11 @@ namespace Microsoft.TypeSpec.Generator
 
             if (provider.DeclaringTypeProvider is null)
             {
-                RecordType(provider.Type.Name, provider.Type.Arguments.Count, ns, uniqueTypeNamespace, multiNamespaceTypes);
+                var normalizedName = TypeScopeBlockedNameCollector.NormalizeIdentifier(provider.Type.Name);
+                RecordType(normalizedName, provider.Type.Arguments.Count, ns, uniqueTypeNamespace, multiNamespaceTypes);
                 if (IsAttributeProvider(provider))
                 {
-                    attributeTypes.Add((provider.Type.Name, provider.Type.Arguments.Count));
+                    attributeTypes.Add((normalizedName, provider.Type.Arguments.Count));
                 }
             }
 

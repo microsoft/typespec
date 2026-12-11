@@ -66,7 +66,9 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             var name = type.Name;
-            if (string.IsNullOrEmpty(name) || StringExtensions.IsCSharpKeyword(name))
+            if (string.IsNullOrEmpty(name) ||
+                !TypeScopeBlockedNameCollector.IsSimpleAsciiIdentifier(name) ||
+                StringExtensions.IsCSharpKeyword(name))
             {
                 return false;
             }
@@ -84,7 +86,10 @@ namespace Microsoft.TypeSpec.Generator
 
             var isGloballyUnique =
                 _index.IsUniqueInNamespace(name, type.Arguments.Count, type.Namespace) ||
-                string.Equals(type.Namespace, currentNamespace, StringComparison.Ordinal) ||
+                string.Equals(
+                    TypeScopeBlockedNameCollector.NormalizeNamespace(type.Namespace),
+                    TypeScopeBlockedNameCollector.NormalizeNamespace(currentNamespace),
+                    StringComparison.Ordinal) ||
                 (type.IsFrameworkType && !_index.ContainsTypeName(name, type.Arguments.Count));
 
             var usedOptimisticMultiNamespace = false;
