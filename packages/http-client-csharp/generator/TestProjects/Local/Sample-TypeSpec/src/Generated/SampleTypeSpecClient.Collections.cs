@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> This is a sample typespec project. </summary>
     public partial class SampleTypeSpecClient
     {
         internal partial class GetWithNextLinkCollectionResult : CollectionResult
