@@ -472,6 +472,54 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalInCrefWhenPrivateNestedTypeOnBaseClassShadows()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
+            var prop = new PropertyProvider($"Uses {streamContent:C}.", MethodSignatureModifiers.Public, streamContent, "Content", new AutoPropertyBody(false), owner);
+            var param = new ParameterProvider("value", $"The value.", typeof(string), validation: ParameterValidationType.AssertNotNull);
+            var method = new MethodProvider(
+                new MethodSignature("Run", $"Runs.", MethodSignatureModifiers.Public, null, null, [param]),
+                new MethodBodyStatement[] { new ExpressionStatement(param) },
+                owner);
+            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent, properties: [prop], methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            var output = new TypeProviderWriter(derived).Write().Content;
+
+            // Ordinary code still shortens StreamContent, while XML doc crefs keep global:: to avoid binding to private nested types on Alpha.BaseContent.
+            Assert.That(output, Does.Contain("public StreamContent Content"));
+            Assert.That(output, Does.Contain("<see cref=\"global::Beta.StreamContent\"/>"));
+            Assert.That(output, Does.Contain("<exception cref=\"global::System.ArgumentNullException\">"));
+        }
+
+        [Test]
+        public void KeepsGlobalInCrefWhenReferencedAssemblyHasInternalTypeWithSameName()
+        {
+            var externalCompilation = CreateCompilation("InternalReferencedType.cs");
+            using var peStream = new MemoryStream();
+            var emitResult = externalCompilation.Emit(peStream);
+            Assert.That(emitResult.Success, Is.True);
+            peStream.Position = 0;
+
+            var compilation = CreateCompilation("UniqueWidget.cs")
+                .AddReferences(MetadataReference.CreateFromStream(peStream));
+            var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop = new PropertyProvider($"Uses {widgetType:C}.", MethodSignatureModifiers.Public, widgetType, "Widget", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            // Ordinary code still shortens UniqueWidget, while XML doc cref keeps global:: because cref lookup sees internal types in referenced assemblies.
+            Assert.That(output, Does.Contain("public UniqueWidget Widget"));
+            Assert.That(output, Does.Contain("<see cref=\"global::Alpha.UniqueWidget\"/>"));
+        }
+
+        [Test]
         public void DoesNotBlockTypeNameFromCustomPartialStaticConstructor()
         {
             var compilation = CreateCompilation("CustomStaticCtorStruct.cs");

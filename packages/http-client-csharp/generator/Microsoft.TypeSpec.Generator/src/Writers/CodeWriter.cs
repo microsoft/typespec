@@ -32,7 +32,10 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string>? _collectedDeclarations;
         private readonly Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string>? _dryRunActualNames;
         private string? _currentNamespace;
+        private TypeProvider? _typeProvider;
         private HashSet<string>? _blockedTypeNames;
+        private HashSet<string>? _crefBasePrivateNames;
+        private bool _crefBasePrivateNamesComputed;
         private UnsafeBufferSequence? _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
@@ -92,7 +95,24 @@ namespace Microsoft.TypeSpec.Generator
 
         internal void SetTypeProvider(TypeProvider provider)
         {
+            _typeProvider = provider;
             _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
+            _crefBasePrivateNames = null;
+            _crefBasePrivateNamesComputed = false;
+        }
+
+        internal HashSet<string>? GetCrefBasePrivateNames()
+        {
+            if (!_crefBasePrivateNamesComputed)
+            {
+                _crefBasePrivateNamesComputed = true;
+                if (_typeProvider is not null)
+                {
+                    _crefBasePrivateNames = PreWriteNamespaceShortener.Current?.CollectCrefBasePrivateNames(_typeProvider);
+                }
+            }
+
+            return _crefBasePrivateNames;
         }
 
         internal IDisposable SuppressNamespaceShortening()
@@ -729,7 +749,7 @@ namespace Microsoft.TypeSpec.Generator
                 var allowInXml = !_writingXmlDocumentation || _writingSimpleTypeCref;
                 if (allowInXml &&
                     _suppressShorteningDepth == 0 &&
-                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
+                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this, _writingSimpleTypeCref) == true)
                 {
                     AppendRaw(type.Name);
                 }

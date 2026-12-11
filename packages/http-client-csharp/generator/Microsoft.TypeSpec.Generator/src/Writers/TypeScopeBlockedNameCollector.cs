@@ -35,6 +35,51 @@ namespace Microsoft.TypeSpec.Generator
             return blocked;
         }
 
+        internal static HashSet<string>? CollectCrefBasePrivateNames(TypeProvider provider, CompilationTypeNameIndex index)
+        {
+            HashSet<string>? blocked = null;
+            HashSet<string>? visitedMetadataNames = null;
+
+            var owner = provider.SerializationProviderOwner ?? provider;
+            for (var currentOwner = owner; currentOwner is not null; currentOwner = currentOwner.DeclaringTypeProvider)
+            {
+                CollectBasePrivateHierarchyMembers(currentOwner.Type.BaseType, index, ref blocked, ref visitedMetadataNames);
+                if (currentOwner.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Interface))
+                {
+                    foreach (var implemented in currentOwner.Implements)
+                    {
+                        CollectBasePrivateHierarchyMembers(implemented, index, ref blocked, ref visitedMetadataNames);
+                    }
+                }
+            }
+
+            return blocked;
+        }
+
+        private static void CollectBasePrivateHierarchyMembers(
+            CSharpType? baseType,
+            CompilationTypeNameIndex index,
+            ref HashSet<string>? blocked,
+            ref HashSet<string>? visitedMetadataNames)
+        {
+            for (var current = baseType; current is not null; current = current.BaseType)
+            {
+                var metadataName = CompilationTypeNameIndex.GetFullMetadataName(current);
+                visitedMetadataNames ??= new HashSet<string>(StringComparer.Ordinal);
+                if (!visitedMetadataNames.Add(metadataName))
+                {
+                    continue;
+                }
+
+                var privateMembers = index.GetCompilationBasePrivateMembers(metadataName);
+                if (privateMembers.Count > 0)
+                {
+                    blocked ??= new HashSet<string>(StringComparer.Ordinal);
+                    blocked.UnionWith(privateMembers);
+                }
+            }
+        }
+
         private static void CollectProviderWithHierarchy(
             TypeProvider? provider,
             CompilationTypeNameIndex index,
