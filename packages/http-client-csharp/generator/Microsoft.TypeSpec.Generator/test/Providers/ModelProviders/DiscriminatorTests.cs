@@ -863,5 +863,75 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             StringAssert.Contains("Gets the Reason.", discriminator.XmlDocs!.Summary!.ToDisplayString());
             StringAssert.DoesNotContain("Gets or sets", discriminator.XmlDocs!.Summary!.ToDisplayString());
         }
+
+        [Test]
+        public async Task FixedEnumDiscriminatorCustomizedAsExtensibleStructShouldBePublicWithInternalSetter()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var fixedEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                usage: usage,
+                isExtensible: false);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", fixedEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [InputFactory.Property("reason", fixedEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModelInput, derivedModel],
+                inputEnumTypes: [fixedEnum],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Public, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
+
+        [Test]
+        public async Task ExtensibleEnumDiscriminatorCustomizedAsFixedEnumShouldBeInternal()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var extensibleEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                usage: usage,
+                isExtensible: true);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", extensibleEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [InputFactory.Property("reason", extensibleEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModelInput, derivedModel],
+                inputEnumTypes: [extensibleEnum],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Public, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
     }
 }

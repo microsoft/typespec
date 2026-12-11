@@ -357,7 +357,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var unwrappedType = inputProperty.Type is InputNullableType nullableType ? nullableType.Type : inputProperty.Type;
-            return unwrappedType is InputEnumType { IsExtensible: true } && propertyType.IsPublic;
+            return unwrappedType is InputEnumType && propertyType is { IsEnum: true, IsStruct: true, IsPublic: true };
         }
 
         /// <summary>
