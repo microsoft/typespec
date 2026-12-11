@@ -58,8 +58,7 @@ namespace Microsoft.TypeSpec.Generator.Statements
 
         internal override void Write(CodeWriter writer)
         {
-            writer.AppendRaw("[");
-            writer.WriteAttributeType(Type);
+            writer.Append($"[{Type}");
             var hasArguments = Arguments.Count > 0 || PositionalArguments.Count > 0;
             if (hasArguments)
             {

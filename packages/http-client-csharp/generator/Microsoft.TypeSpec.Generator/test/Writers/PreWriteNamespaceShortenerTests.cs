@@ -134,35 +134,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void KeepsGlobalWhenNameMatchesNamespaceInEnclosingScope()
+        public void KeepsGlobalWhenNameMatchesNamespaceSegment()
         {
             var compilation = CreateCompilation("NamespaceSegmentModels.cs");
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
 
             using var writer = new CodeWriter();
-            using (writer.SetNamespace("Outer.Sub"))
+            using (writer.SetNamespace("Sample"))
             {
                 writer.Append($"public {new CSharpType("Models", "Outer.Models", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Outer.Models.Models"));
-        }
-
-        [Test]
-        public void ShortensTypeWhenNameMatchesOnlyUnrelatedNestedNamespaceSegment()
-        {
-            var compilation = CreateCompilation("UnrelatedUriHelper.cs");
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
-
-            using var writer = new CodeWriter();
-            using (writer.SetNamespace("Sample"))
-            {
-                writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
-            }
-
-            var output = writer.ToString();
-            Assert.That(output, Does.Contain("using System;"));
-            Assert.That(output, Does.Contain("public Uri Endpoint;"));
         }
 
         [Test]
@@ -355,7 +338,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
             {
-                new AttributeStatement(new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
+                writer.Append($"[{new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));
@@ -370,25 +353,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             using var writer = new CodeWriter();
             using (writer.SetNamespace("Sample"))
             {
-                new AttributeStatement(new CSharpType("MarkerAttribute", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
+                writer.Append($"[{new CSharpType("MarkerAttribute", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.MarkerAttribute"));
-        }
-
-        [Test]
-        public void ShortensNonAttributeTypeEvenWhenAttributeSuffixTypeExists()
-        {
-            var compilation = CreateCompilation("OptionalAlpha.cs", "OptionalAttributeBeta.cs");
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
-
-            using var writer = new CodeWriter();
-            using (writer.SetNamespace("Sample"))
-            {
-                writer.Append($"public {new CSharpType("Optional", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)} Value;");
-            }
-
-            Assert.That(writer.ToString(false), Does.Contain("public Optional Value;"));
         }
 
         [Test]
@@ -403,14 +371,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
                 var stmt = new IfElsePreprocessorStatement(
                     "NET9_0_OR_GREATER",
-                    new ExpressionStatement(new DeclarationExpression(widgetType, "w")),
-                    new ExpressionStatement(new DeclarationExpression(widgetType, "wElse")));
+                    new ExpressionStatement(new DeclarationExpression(widgetType, "w")));
                 stmt.Write(writer);
             }
 
-            var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("global::Alpha.UniqueWidget w"));
-            Assert.That(output, Does.Contain("global::Alpha.UniqueWidget wElse"));
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+        }
+
+        [Test]
+        public void KeepsGlobalInsideNonCrefXmlDocumentation()
+        {
+            var compilation = CreateCompilation("UniqueWidget.cs");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Uses {widgetType}."]));
+                writer.WriteXmlDocsNoScope(xmlDocs);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
         }
 
         [Test]
@@ -449,43 +431,85 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void ShortensFrameworkTypeAbsentFromCompilationReferencesWhenNoCollisionExists()
+        public void DoesNotBlockTypeNameFromPrivateNestedTypeOnBaseClass()
         {
-            var minimalCompilation = CSharpCompilation.Create(
-                "MinimalAssembly",
-                Array.Empty<SyntaxTree>(),
-                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
 
-            PreWriteNamespaceShortener.PrepareForGeneration(minimalCompilation, Array.Empty<TypeProvider>());
-            using (var writer = new CodeWriter())
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
             {
-                using (writer.SetNamespace("Sample"))
-                {
-                    writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
-                }
-
-                var output = writer.ToString();
-                Assert.That(output, Does.Contain("using System;"));
-                Assert.That(output, Does.Contain("public Uri Endpoint;"));
+                writer.Append($"var x = new {streamContent}();");
             }
 
-            var collidingCompilation = CSharpCompilation.Create(
-                "CollidingAssembly",
-                [CSharpSyntaxTree.ParseText(ReadTestData("CustomUri.cs"))],
-                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("var x = new StreamContent();"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
 
-            PreWriteNamespaceShortener.PrepareForGeneration(collidingCompilation, Array.Empty<TypeProvider>());
-            using (var writer = new CodeWriter())
+        [Test]
+        public void KeepsGlobalWhenNestedTypeInheritsEnclosingTypeWithPrivateNestedType()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContentType = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var nestedDerived = new TestTypeProvider("InnerDerived", "Alpha", baseType: baseContentType);
+            var enclosingBase = new TestTypeProvider("BaseContent", "Alpha", nestedTypes: [nestedDerived]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [enclosingBase]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(enclosingBase);
+            using (writer.SetNamespace("Alpha"))
             {
-                using (writer.SetNamespace("Sample"))
-                {
-                    writer.Append($"public {new CSharpType(typeof(Uri))} Endpoint;");
-                }
-
-                Assert.That(writer.ToString(false), Does.Contain("global::System.Uri Endpoint;"));
+                writer.Append($"var x = new {streamContent}();");
             }
+
+            Assert.That(writer.ToString(false), Does.Contain("var x = new global::Beta.StreamContent();"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromCustomPartialStaticConstructor()
+        {
+            var compilation = CreateCompilation("CustomStaticCtorStruct.cs");
+            var sym = compilation.GetTypeByMetadataName("Alpha.Models.RedactionCharacter")!;
+            var customView = new NamedTypeSymbolProvider(sym, compilation);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [customView]);
+            var blocked = PreWriteNamespaceShortener.Current!.CollectBlockedNames(customView);
+
+            Assert.That(blocked, Does.Not.Contain("RedactionCharacter"));
+            Assert.That(blocked, Does.Contain("EqualsSign"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromConversionOperatorSignatureName()
+        {
+            var compilation = CreateCompilation("BinaryContentAlpha.cs");
+            var bcType = new CSharpType("BinaryContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var param = new ParameterProvider("model", $"The model.", owner.Type);
+            var op = new MethodProvider(
+                new MethodSignature(
+                    "BinaryContent",
+                    null,
+                    MethodSignatureModifiers.Public | MethodSignatureModifiers.Static | MethodSignatureModifiers.Implicit | MethodSignatureModifiers.Operator,
+                    bcType,
+                    null,
+                    [param]),
+                Return(Static(bcType).Invoke("Create", param)),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [op]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("public static implicit operator BinaryContent(SampleModel model)"));
+            Assert.That(output, Does.Contain("return BinaryContent.Create(model);"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.BinaryContent"));
         }
 
         [Test]
@@ -515,13 +539,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var other = index.GetCompilationHierarchyMembers("Sample.Other");
             var missing = index.GetCompilationHierarchyMembers("Sample.Missing");
 
-            Assert.That(derived.ValueNames, Does.Contain("BaseMember").And.Contain("DerivedMember"));
-            Assert.That(other.ValueNames, Does.Contain("OtherMember").And.Not.Contain("DerivedMember"));
-            Assert.That(missing.TypeNames, Is.Empty);
-            Assert.That(missing.ValueNames, Is.Empty);
-            Assert.That(index.GetCompilationHierarchyMembers("Sample.Derived").ValueNames, Is.SameAs(derived.ValueNames));
-            Assert.That(index.GetCompilationHierarchyMembers("Sample.Other").ValueNames, Is.SameAs(other.ValueNames));
-            Assert.That(index.GetCompilationHierarchyMembers("Sample.Missing").ValueNames, Is.SameAs(missing.ValueNames));
+            Assert.That(derived, Does.Contain("BaseMember").And.Contain("DerivedMember"));
+            Assert.That(other, Does.Contain("OtherMember").And.Not.Contain("DerivedMember"));
+            Assert.That(missing, Is.Empty);
+            Assert.That(index.GetCompilationHierarchyMembers("Sample.Derived"), Is.SameAs(derived));
+            Assert.That(index.GetCompilationHierarchyMembers("Sample.Other"), Is.SameAs(other));
+            Assert.That(index.GetCompilationHierarchyMembers("Sample.Missing"), Is.SameAs(missing));
         }
 
         [Test]
@@ -538,7 +561,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             writer.SetTypeProvider(derived);
             using (writer.SetNamespace("Sample"))
             {
-                new AttributeStatement(new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
+                writer.Append($"[{new CSharpType("Marker", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)}]");
             }
 
             Assert.That(writer.ToString(false), Does.Contain("global::Alpha.Marker"));
@@ -831,236 +854,16 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void ShortensPropertyShadowedTypeInTypeOnlyPosition()
-        {
-            var compilation = CreateCompilation("ResourceTypeAlpha.cs");
-            var resType = new CSharpType("ResourceType", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("SampleModel", "Sample");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, resType, "ResourceType", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-
-            using var writer = new CodeWriter();
-            writer.SetTypeProvider(provider);
-            using (writer.SetNamespace("Sample"))
-            {
-                writer.WriteProperty(prop);
-            }
-
-            Assert.That(writer.ToString(false), Does.Contain("public ResourceType ResourceType"));
-            Assert.That(writer.ToString(false), Does.Not.Contain("global::Alpha.ResourceType"));
-        }
-
-        [Test]
-        public void ShortensPropertyShadowedTypeInDeclarationAndGenericMethodArgs()
-        {
-            var compilation = CreateCompilation("SystemDataAlpha.cs");
-            var sysDataType = new CSharpType("SystemData", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("SampleModel", "Sample");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, sysDataType, "SystemData", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-
-            using var writer = new CodeWriter();
-            writer.SetTypeProvider(provider);
-            using (writer.SetNamespace("Sample"))
-            {
-                new DeclarationExpression(sysDataType, "systemData").Write(writer);
-                writer.WriteLine();
-                writer.WriteTypeArguments([sysDataType]);
-            }
-
-            var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("SystemData systemData"));
-            Assert.That(output, Does.Contain("<SystemData>"));
-            Assert.That(output, Does.Not.Contain("global::Alpha.SystemData"));
-        }
-
-        [Test]
-        public void ShortensMultiNamespaceTypeWhenCollidingNamespaceIsNotImported()
-        {
-            var compilation = CreateCompilation("ResourceTypeAlpha.cs", "ResourceTypeBeta.cs");
-            var resType = new CSharpType("ResourceType", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("SampleModel", "Sample");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, resType, "Kind", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("using Alpha;"));
-            Assert.That(output, Does.Not.Contain("using Beta;"));
-            Assert.That(output, Does.Contain("public ResourceType Kind"));
-            Assert.That(output, Does.Not.Contain("global::Alpha.ResourceType"));
-        }
-
-        [Test]
-        public void RetriesAndKeepsGlobalWhenLaterTypeImportsCollidingNamespace()
-        {
-            var compilation = CreateCompilation("ConflictAlpha.cs", "ConflictBetaWithOther.cs");
-            var conflictType = new CSharpType("Conflict", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var otherType = new CSharpType("Other", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("SampleModel", "Sample");
-            var prop1 = new PropertyProvider(null, MethodSignatureModifiers.Public, conflictType, "First", new AutoPropertyBody(false), owner);
-            var prop2 = new PropertyProvider(null, MethodSignatureModifiers.Public, otherType, "Second", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("using Alpha;"));
-            Assert.That(output, Does.Contain("using Beta;"));
-            Assert.That(output, Does.Contain("public global::Alpha.Conflict First"));
-            Assert.That(output, Does.Contain("public Other Second"));
-        }
-
-        [Test]
-        public void KeepsGlobalWhenEscapedUsingImportsCollidingNamespace()
-        {
-            var compilation = CreateCompilation("EscapedNamespaceCollision.cs");
-            var conflictType = new CSharpType("EscapedCollision", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var otherType = new CSharpType("OtherForEscape", "@Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("SampleModel", "Sample");
-            var first = new PropertyProvider(null, MethodSignatureModifiers.Public, conflictType, "First", new AutoPropertyBody(false), owner);
-            var second = new PropertyProvider(null, MethodSignatureModifiers.Public, otherType, "Second", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [first, second]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("public global::Alpha.EscapedCollision First"));
-            Assert.That(output, Does.Contain("using @Beta;"));
-        }
-
-        [Test]
-        public void ShortensAttributeWhenNonAttributeSameNameClassExists()
-        {
-            var compilation = CreateCompilation("JsonConverterAlpha.cs");
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
-
-            using var writer = new CodeWriter();
-            using (writer.SetNamespace("Sample"))
-            {
-                new AttributeStatement(new CSharpType("JsonConverter", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false)).Write(writer);
-            }
-
-            Assert.That(writer.ToString(false), Does.Contain("[JsonConverter]"));
-            Assert.That(writer.ToString(false), Does.Not.Contain("global::Alpha.JsonConverter"));
-        }
-
-        [Test]
-        public void ShortensGenericTypeEvenWhenNameMatchesNamespaceSegment()
-        {
-            var compilation = CreateCompilation("GenericPageableNs.cs");
-            var pageableOfString = new CSharpType("Pageable", "Azure", false, false, null, [typeof(string)], true, false);
-            var owner = new TestTypeProvider("PageableClient", "Payload.Pageable");
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [owner]);
-            using var writer = new CodeWriter();
-            writer.SetTypeProvider(owner);
-            using (writer.SetNamespace("Payload.Pageable"))
-            {
-                writer.Append($"public {pageableOfString} GetAll();");
-            }
-
-            var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("public Pageable<string> GetAll();"));
-            Assert.That(output, Does.Not.Contain("global::"));
-        }
-
-        [Test]
-        public void DoesNotBlockTypeNameFromPrivateNestedTypeOnBaseClass()
-        {
-            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
-            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
-            using var writer = new CodeWriter();
-            writer.SetTypeProvider(derived);
-            using (writer.SetNamespace("Sample"))
-            {
-                writer.Append($"var x = new {streamContent}();");
-            }
-
-            var output = writer.ToString(false);
-            Assert.That(output, Does.Contain("var x = new StreamContent();"));
-            Assert.That(output, Does.Not.Contain("global::"));
-        }
-
-        [Test]
-        public void DoesNotBlockTypeNameFromCustomPartialStaticConstructor()
-        {
-            var compilation = CreateCompilation("CustomStaticCtorStruct.cs");
-            var sym = compilation.GetTypeByMetadataName("Alpha.Models.RedactionCharacter")!;
-            var customView = new NamedTypeSymbolProvider(sym, compilation);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [customView]);
-            var blocked = PreWriteNamespaceShortener.Current!.CollectBlockedNames(customView);
-
-            Assert.That(blocked.ValueNames, Does.Not.Contain("RedactionCharacter"));
-            Assert.That(blocked.ValueNames, Does.Contain("EqualsSign"));
-        }
-
-        [Test]
-        public void DoesNotBlockTypeNameFromConversionOperatorSignatureName()
-        {
-            var compilation = CreateCompilation("BinaryContentAlpha.cs");
-            var bcType = new CSharpType("BinaryContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("SampleModel", "Sample");
-            var param = new ParameterProvider("model", $"The model.", owner.Type);
-            var op = new MethodProvider(
-                new MethodSignature(
-                    "BinaryContent",
-                    null,
-                    MethodSignatureModifiers.Public | MethodSignatureModifiers.Static | MethodSignatureModifiers.Implicit | MethodSignatureModifiers.Operator,
-                    bcType,
-                    null,
-                    [param]),
-                Return(Static(bcType).Invoke("Create", param)),
-                owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [op]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("public static implicit operator BinaryContent(SampleModel model)"));
-            Assert.That(output, Does.Contain("return BinaryContent.Create(model);"));
-            Assert.That(output, Does.Not.Contain("global::Alpha.BinaryContent"));
-        }
-
-        [Test]
-        public void ShortensTypeFromCloserEnclosingNamespaceOverOuterEnclosingNamespace()
-        {
-            var compilation = CreateCompilation("WirePathOuter.cs", "WirePathInner.cs");
-            var targetAttr = new CSharpType("WirePathAttribute", "Azure.PostgreSql.FlexibleServers", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var owner = new TestTypeProvider("AdminModel", "Azure.PostgreSql.FlexibleServers.Models");
-            var prop = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Name", new AutoPropertyBody(false), owner, attributes: [new AttributeStatement(targetAttr)]);
-            var provider = new TestTypeProvider("AdminModel", "Azure.PostgreSql.FlexibleServers.Models", properties: [prop]);
-
-            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
-            var output = new TypeProviderWriter(provider).Write().Content;
-
-            Assert.That(output, Does.Contain("[WirePathAttribute]"));
-            Assert.That(output, Does.Not.Contain("global::Azure.PostgreSql.FlexibleServers.WirePathAttribute"));
-        }
-
-        [Test]
         public async Task RoslynSimplificationOutputMatchesWithPreWriteShorteningOnAndOff()
         {
             string externalSource = ReadTestData("RoslynParityExternal.cs");
             var compilation = CreateCompilation("RoslynParityExternal.cs");
             var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
             var conflictType = new CSharpType("Conflict", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
-            var gammaItemType = new CSharpType("GammaItem", "Gamma", false, false, null, Array.Empty<CSharpType>(), true, false);
             var owner = new TestTypeProvider("SampleModel", "Sample");
             var prop1 = new PropertyProvider(null, MethodSignatureModifiers.Public, widgetType, "Widget", new AutoPropertyBody(false), owner);
             var prop2 = new PropertyProvider(null, MethodSignatureModifiers.Public, conflictType, "Item", new AutoPropertyBody(false), owner);
-            var prop3 = new PropertyProvider(null, MethodSignatureModifiers.Public, gammaItemType, "Other", new AutoPropertyBody(false), owner);
-            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2, prop3]);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop1, prop2]);
 
             string offRaw = new TypeProviderWriter(provider).Write().Content;
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);

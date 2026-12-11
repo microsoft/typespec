@@ -32,19 +32,13 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string>? _collectedDeclarations;
         private readonly Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string>? _dryRunActualNames;
         private string? _currentNamespace;
-        private TypeScopeBlockedNames? _blockedTypeNames;
-        private List<(string Name, int Arity, string Namespace)>? _optimisticShortenedTypes;
+        private HashSet<string>? _blockedTypeNames;
         private UnsafeBufferSequence? _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
         private bool _writingSimpleTypeCref;
         private bool _writingNewInstance;
-        private bool _writingTypeOnlyPosition;
-        private bool _writingAttributeType;
         private int _suppressShorteningDepth;
-        internal bool AllowMultiNamespaceShortening { get; set; }
-        internal HashSet<string> UsingNamespaces => _usingNamespaces;
-
         internal CodeWriter() : this(allocateBuffer: true)
         {
         }
@@ -96,40 +90,15 @@ namespace Microsoft.TypeSpec.Generator
             return Scope();
         }
 
-        internal void SetTypeProvider(TypeProvider provider, bool allowMultiNamespaceShortening = true)
+        internal void SetTypeProvider(TypeProvider provider)
         {
             _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
-            AllowMultiNamespaceShortening = allowMultiNamespaceShortening;
         }
-
-        internal void RecordOptimisticShortenedType(string name, int arity, string @namespace)
-        {
-            _optimisticShortenedTypes ??= new List<(string, int, string)>();
-            _optimisticShortenedTypes.Add((name, arity, @namespace));
-        }
-
-        internal bool HasOptimisticNamespaceConflict() =>
-            _optimisticShortenedTypes is { Count: > 0 } &&
-            PreWriteNamespaceShortener.Current?.HasOptimisticConflict(_optimisticShortenedTypes, _currentNamespace, _usingNamespaces) == true;
 
         internal IDisposable SuppressNamespaceShortening()
         {
             _suppressShorteningDepth++;
             return Disposable.Create(() => _suppressShorteningDepth--);
-        }
-
-        internal void WriteAttributeType(CSharpType type)
-        {
-            var previous = _writingAttributeType;
-            _writingAttributeType = true;
-            try
-            {
-                AppendType(type, false, false);
-            }
-            finally
-            {
-                _writingAttributeType = previous;
-            }
         }
 
         internal void AppendSimpleTypeCref(CSharpType type)
@@ -143,20 +112,6 @@ namespace Microsoft.TypeSpec.Generator
             finally
             {
                 _writingSimpleTypeCref = previousCref;
-            }
-        }
-
-        internal void AppendTypeOnly(CSharpType type)
-        {
-            var previous = _writingTypeOnlyPosition;
-            _writingTypeOnlyPosition = true;
-            try
-            {
-                AppendType(type, false, false);
-            }
-            finally
-            {
-                _writingTypeOnlyPosition = previous;
             }
         }
 
@@ -426,8 +381,7 @@ namespace Microsoft.TypeSpec.Generator
 
             AppendRawIf("ref ", property.IsRef);
 
-            AppendTypeOnly(property.Type);
-            AppendRaw(" ");
+            Append($"{property.Type} ");
 
             if (property.ExplicitInterface is not null)
             {
@@ -568,8 +522,7 @@ namespace Microsoft.TypeSpec.Generator
             AppendRawIf("ref ", parameter.IsRef);
             AppendRawIf("params ", parameter.IsParams);
 
-            AppendTypeOnly(parameter.Type);
-            Append($" {parameter.AsVariable().Declaration}");
+            Append($"{parameter.Type} {parameter.AsVariable().Declaration}");
             if (parameter.DefaultValue != null)
             {
                 AppendRaw(" = ");
@@ -603,13 +556,11 @@ namespace Microsoft.TypeSpec.Generator
 
             if (field.Declaration.HasBeenDeclared(_scopes))
             {
-                AppendTypeOnly(field.Type);
-                Append($" {field.Declaration:I}");
+                Append($"{field.Type} {field.Declaration:I}");
             }
             else
             {
-                AppendTypeOnly(field.Type);
-                Append($" {field.Declaration:D}");
+                Append($"{field.Type} {field.Declaration:D}");
             }
 
             if (field.InitializationValue != null)
@@ -776,14 +727,11 @@ namespace Microsoft.TypeSpec.Generator
                 UseNamespace(type.Namespace);
 
                 var allowInXml = !_writingXmlDocumentation || _writingSimpleTypeCref;
-                var isTypeOnlyPosition = !_writingXmlDocumentation &&
-                    (genericDepth > 0 || _writingNewInstance || _writingTypeOnlyPosition);
-                var isAttributeType = _writingAttributeType && genericDepth == 0;
                 if (allowInXml &&
                     _suppressShorteningDepth == 0 &&
-                    PreWriteNamespaceShortener.Current?.TryGetShortenedName(type, _currentNamespace, _blockedTypeNames, this, isTypeOnlyPosition, isAttributeType, out var shortenedName) == true)
+                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
                 {
-                    AppendRaw(shortenedName);
+                    AppendRaw(type.Name);
                 }
                 else
                 {
@@ -1009,8 +957,7 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     if (method.ReturnType != null)
                     {
-                        AppendTypeOnly(method.ReturnType);
-                        AppendRaw(" ");
+                        Append($"{method.ReturnType} ");
                     }
                     else
                     {
@@ -1244,11 +1191,11 @@ namespace Microsoft.TypeSpec.Generator
             var iterator = typeArguments.GetEnumerator();
             if (iterator.MoveNext())
             {
-                AppendTypeOnly(iterator.Current);
+                Append($"{iterator.Current}");
                 while (iterator.MoveNext())
                 {
                     AppendRaw(", ");
-                    AppendTypeOnly(iterator.Current);
+                    Append($"{iterator.Current}");
                 }
             }
             AppendRaw(">");

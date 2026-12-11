@@ -45,19 +45,15 @@ namespace Microsoft.TypeSpec.Generator
             _current = index is not null ? new PreWriteNamespaceShortener(index) : null;
         }
 
-        internal TypeScopeBlockedNames CollectBlockedNames(TypeProvider provider) =>
+        internal HashSet<string> CollectBlockedNames(TypeProvider provider) =>
             TypeScopeBlockedNameCollector.Collect(provider, _index);
 
-        internal bool TryGetShortenedName(
+        internal bool CanShorten(
             CSharpType type,
             string? currentNamespace,
-            TypeScopeBlockedNames? blockedNames,
-            CodeWriter writer,
-            bool isTypeOnlyPosition,
-            bool isAttributeType,
-            out string shortenedName)
+            HashSet<string>? blockedNames,
+            CodeWriter writer)
         {
-            shortenedName = string.Empty;
             if (string.IsNullOrEmpty(currentNamespace) ||
                 type.DeclaringType is not null ||
                 string.IsNullOrEmpty(type.Namespace))
@@ -73,85 +69,36 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
-            if (type.Arguments.Count == 0 && _index.HasNamespaceCollisionInScope(name, currentNamespace))
+            if (_index.IsNamespaceSegment(name))
             {
                 return false;
             }
 
-            // Avoid CS1614 inside [Attribute] syntax when both [Foo] and [FooAttribute] exist.
-            if (isAttributeType && _index.HasAttributeSuffixCollision(name, type.Arguments.Count))
+            // Avoid CS1614 when both [Foo] and [FooAttribute] (or [FooAttribute] and [FooAttributeAttribute]) exist.
+            if (_index.HasAttributeSuffixCollision(name, type.Arguments.Count))
             {
                 return false;
             }
 
-            var isGloballyUnique =
+            var isUnambiguous =
                 _index.IsUniqueInNamespace(name, type.Arguments.Count, type.Namespace) ||
                 string.Equals(
                     TypeScopeBlockedNameCollector.NormalizeNamespace(type.Namespace),
                     TypeScopeBlockedNameCollector.NormalizeNamespace(currentNamespace),
-                    StringComparison.Ordinal) ||
-                (type.IsFrameworkType && !_index.ContainsTypeName(name, type.Arguments.Count));
+                    StringComparison.Ordinal);
 
-            var usedOptimisticMultiNamespace = false;
-            if (!isGloballyUnique)
-            {
-                if (!writer.AllowMultiNamespaceShortening ||
-                    !_index.CanOptimisticallyShortenMultiNamespace(name, type.Arguments.Count, type.Namespace, currentNamespace, writer.UsingNamespaces))
-                {
-                    return false;
-                }
-
-                usedOptimisticMultiNamespace = true;
-            }
-
-            if (blockedNames is { } blocked)
-            {
-                if (blocked.TypeNames.Contains(name))
-                {
-                    return false;
-                }
-
-                if (isAttributeType &&
-                    (blocked.TypeNames.Contains(name + "Attribute") || blocked.ValueNames.Contains(name + "Attribute")))
-                {
-                    return false;
-                }
-
-                if (!isTypeOnlyPosition && blocked.ValueNames.Contains(name))
-                {
-                    return false;
-                }
-            }
-
-            if (!isTypeOnlyPosition && writer.IsIdentifierInScope(name))
+            if (!isUnambiguous)
             {
                 return false;
             }
 
-            if (usedOptimisticMultiNamespace)
+            if (blockedNames is not null &&
+                (blockedNames.Contains(name) || blockedNames.Contains(name + "Attribute")))
             {
-                writer.RecordOptimisticShortenedType(name, type.Arguments.Count, type.Namespace);
+                return false;
             }
 
-            shortenedName = name;
-            return true;
-        }
-
-        internal bool HasOptimisticConflict(
-            IReadOnlyList<(string Name, int Arity, string Namespace)> optimisticTypes,
-            string? currentNamespace,
-            HashSet<string> usingNamespaces)
-        {
-            for (int i = 0; i < optimisticTypes.Count; i++)
-            {
-                var (name, arity, ns) = optimisticTypes[i];
-                if (_index.HasCollidingNamespaceInScope(name, arity, ns, currentNamespace, usingNamespaces))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return !writer.IsIdentifierInScope(name);
         }
     }
 }

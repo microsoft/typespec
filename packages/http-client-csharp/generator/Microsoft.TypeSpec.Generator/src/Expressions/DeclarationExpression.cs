@@ -28,8 +28,7 @@ namespace Microsoft.TypeSpec.Generator.Expressions
             writer.AppendRawIf("using ", IsUsing);
             writer.AppendRawIf("out ", IsOut);
             writer.AppendRawIf("const ", IsConst);
-            writer.AppendTypeOnly(Variable.Type);
-            writer.AppendRaw(" ");
+            writer.Append($"{Variable.Type} ");
             Variable.Write(writer);
         }
 
