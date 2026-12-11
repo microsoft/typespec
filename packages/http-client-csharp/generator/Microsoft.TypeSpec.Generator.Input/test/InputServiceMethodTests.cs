@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
 using System.IO;
@@ -24,9 +24,9 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             var baseMonitor = input.Models.Single(m => m.Name == "BaseMonitor");
             Assert.AreSame(baseMonitor, monitor.BaseModel);
 
-            Assert.AreEqual(2, metadata.OperationId.Count);
-            var path = (InputLroOperationIdPathMetadata)metadata.OperationId[0];
-            var property = (InputLroOperationIdPropertyMetadata)metadata.OperationId[1];
+            Assert.AreEqual(2, metadata.OperationIds.Count);
+            var path = (InputLroOperationIdPathMetadata)metadata.OperationIds[0];
+            var property = (InputLroOperationIdPropertyMetadata)metadata.OperationIds[1];
             Assert.AreSame(polling.Parameters.Single(p => p.Name == "id"), path.PathParameter);
             Assert.AreEqual("jobId", path.PathParameter.SerializedName);
             Assert.AreEqual("/jobs/{jobId}/status", path.PollingPath);
@@ -55,7 +55,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             var polling = methods.Single(m => m.Name == "getStatus").Operation;
             var metadata = ((InputLongRunningServiceMethod)methods.Single(m => m.Name == "begin"))
                 .LongRunningServiceMetadata;
-            var selection = (InputLroOperationIdPathMetadata)metadata.OperationId[0];
+            var selection = (InputLroOperationIdPathMetadata)metadata.OperationIds[0];
             Assert.AreSame(polling.Parameters.Single(p => p.Name == "id"), selection.PathParameter);
             Assert.AreEqual(expected, selection.PathParameter.Style);
         }
@@ -67,7 +67,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             var json = """
                 {
                   "finalStateVia": 1,
-                  "operationId": [{
+                  "operationIds": [{
                     "kind": "path",
                     "source": {
                       "location": "ResponseHeader",
@@ -111,13 +111,13 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             };
             var metadata = JsonSerializer.Deserialize<InputLongRunningServiceMetadata>(json, options)!;
 
-            Assert.AreEqual(2, metadata.OperationId.Count);
-            var path = (InputLroOperationIdPathMetadata)metadata.OperationId[0];
+            Assert.AreEqual(2, metadata.OperationIds.Count);
+            var path = (InputLroOperationIdPathMetadata)metadata.OperationIds[0];
             Assert.AreEqual(InputOperationLinkLocation.ResponseHeader, path.Source.Location);
             Assert.AreEqual("Operation-Location", path.Source.Property.SerializedName);
             Assert.AreEqual("jobId", path.PathParameter.SerializedName);
             Assert.AreEqual("/jobs/{jobId}/status", path.PollingPath);
-            var property = (InputLroOperationIdPropertyMetadata)metadata.OperationId[1];
+            var property = (InputLroOperationIdPropertyMetadata)metadata.OperationIds[1];
             Assert.AreEqual("jobId", property.Property.Name);
             Assert.AreEqual("job_id", property.Property.SerializedName);
             CollectionAssert.AreEqual(new[] { "job", "job_id" }, property.PropertySegments.Select(p => p.SerializedName));
@@ -151,7 +151,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             var registeredMetadata = method is InputLongRunningServiceMethod lro
                 ? lro.LongRunningServiceMetadata
                 : ((InputLongRunningPagingServiceMethod)method).LongRunningServiceMetadata;
-            var registeredProperty = (InputLroOperationIdPropertyMetadata)registeredMetadata.OperationId[1];
+            var registeredProperty = (InputLroOperationIdPropertyMetadata)registeredMetadata.OperationIds[1];
             Assert.AreSame(input.Models[0].Properties[0], registeredProperty.PropertySegments[0]);
             Assert.AreSame(input.Models[0].Properties[1], registeredProperty.Property);
         }
@@ -194,7 +194,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
                   "response": {},
                   "lroMetadata": {
                     "finalStateVia": 1,
-                    "operationId": [{
+                    "operationIds": [{
                       "kind": "path",
                       "source": { "location": "ResponseBody", "property": { "$ref": "link" } },
                       "pathParameter": {{(pollingFirst ? reference : parameter)}},
@@ -245,8 +245,8 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             var pollingOperation = methods.Single(m => m.Name == "getStatus").Operation;
             var metadata = ((InputLongRunningServiceMethod)methods.Single(m => m.Name == "begin"))
                 .LongRunningServiceMetadata;
-            var path = (InputLroOperationIdPathMetadata)metadata.OperationId[0];
-            var property = (InputLroOperationIdPropertyMetadata)metadata.OperationId[1];
+            var path = (InputLroOperationIdPathMetadata)metadata.OperationIds[0];
+            var property = (InputLroOperationIdPropertyMetadata)metadata.OperationIds[1];
             var baseModel = input.Models.Single(m => m.Name == "BaseMonitor");
             var monitor = input.Models.Single(m => m.Name == "Monitor");
             var startResponse = input.Models.Single(m => m.Name == "StartResponse");
@@ -321,8 +321,8 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
 
             Assert.AreEqual(2, metadata.FinalStateVia);
             Assert.AreEqual("result", metadata.ResultPath);
-            Assert.IsEmpty(metadata.OperationId);
-            Assert.IsEmpty(new InputLongRunningServiceMetadata().OperationId);
+            Assert.IsEmpty(metadata.OperationIds);
+            Assert.IsEmpty(new InputLongRunningServiceMetadata().OperationIds);
         }
 
         [Test]
@@ -345,7 +345,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
                       "response": {},
                       "lroMetadata": {
                         "finalStateVia": 1,
-                        "operationId": [{
+                        "operationIds": [{
                           "kind": "property",
                           "property": {
                             "$id": "id", "name": "jobId", "serializedName": "job_id",
@@ -360,7 +360,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
                 """)!;
             var method = (InputLongRunningServiceMethod)input.Clients.Single().Methods.Single();
             var metadata = method.LongRunningServiceMetadata;
-            var selection = (InputLroOperationIdPropertyMetadata)metadata.OperationId.Single();
+            var selection = (InputLroOperationIdPropertyMetadata)metadata.OperationIds.Single();
 
             Assert.IsNull(selection.Property.EnclosingType);
             Assert.AreEqual("job_id", selection.Property.SerializedName);

@@ -14,12 +14,12 @@ namespace Microsoft.TypeSpec.Generator.Input
         }
 
         public InputLongRunningServiceMetadata(int finalStateVia, InputOperationResponse finalResponse, string? resultPath,
-            IReadOnlyList<InputLroOperationIdMetadata> operationId)
+            IReadOnlyList<InputLroOperationIdMetadata> operationIds)
         {
             FinalStateVia = finalStateVia;
             FinalResponse = finalResponse;
             ResultPath = resultPath;
-            OperationId = operationId;
+            OperationIds = operationIds;
         }
 
         public InputLongRunningServiceMetadata() : this(1, new InputOperationResponse(), null) { }
@@ -31,7 +31,7 @@ namespace Microsoft.TypeSpec.Generator.Input
         /// Server-issued ID sources in availability order: polling URL, then polling response body.
         /// These selections do not replace the complete polling URL.
         /// </summary>
-        public IReadOnlyList<InputLroOperationIdMetadata> OperationId { get; }
+        public IReadOnlyList<InputLroOperationIdMetadata> OperationIds { get; }
 
         /// <summary>
         /// Meaningful return type of the long running operation.

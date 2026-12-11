@@ -454,7 +454,7 @@
               }
             },
             "resultPath": "result",
-            "operationId": [
+            "operationIds": [
               {
                 "$id": "30",
                 "kind": "path",

@@ -81,7 +81,7 @@ export interface InputLongRunningServiceMetadata {
   finalStateVia: OperationFinalStateVia;
   finalResponse: OperationResponse;
   resultPath?: string;
-  operationId?: InputLroOperationIdMetadata[];
+  operationIds?: InputLroOperationIdMetadata[];
 }
 
 export enum InputOperationLinkLocation {

@@ -30,13 +30,13 @@ namespace Microsoft.TypeSpec.Generator.Input
             int finalStateVia = default;
             InputOperationResponse? finalResponse = null;
             string? resultPath = null;
-            IReadOnlyList<InputLroOperationIdMetadata>? operationId = null;
+            IReadOnlyList<InputLroOperationIdMetadata>? operationIds = null;
             while (reader.TokenType != JsonTokenType.EndObject)
             {
                 var isKnownProperty = reader.TryReadInt32("finalStateVia", ref finalStateVia)
                     || reader.TryReadComplexType("finalResponse", options, ref finalResponse)
                     || reader.TryReadString("resultPath", ref resultPath)
-                    || reader.TryReadComplexType("operationId", options, ref operationId);
+                    || reader.TryReadComplexType("operationIds", options, ref operationIds);
 
                 if (!isKnownProperty)
                 {
@@ -44,7 +44,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                 }
             }
 
-            var result = new InputLongRunningServiceMetadata(finalStateVia, finalResponse ?? new InputOperationResponse(), resultPath, operationId ?? []);
+            var result = new InputLongRunningServiceMetadata(finalStateVia, finalResponse ?? new InputOperationResponse(), resultPath, operationIds ?? []);
 
             return result;
         }

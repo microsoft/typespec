@@ -126,15 +126,15 @@ describe("Operation Converter", () => {
       ok(method?.kind === "lro");
       const metadata = method.lroMetadata;
       if (!selected) {
-        strictEqual(metadata.operationId, undefined);
-        strictEqual(serializeCodeModel(sdkContext, root).includes('"operationId"'), false);
+        strictEqual(metadata.operationIds, undefined);
+        strictEqual(serializeCodeModel(sdkContext, root).includes('"operationIds"'), false);
         return;
       }
       deepStrictEqual(
-        metadata.operationId?.map((entry) => entry.kind),
+        metadata.operationIds?.map((entry) => entry.kind),
         selection === "both" ? ["path", "property"] : [selection === "body" ? "property" : "path"],
       );
-      for (const entry of metadata.operationId!) {
+      for (const entry of metadata.operationIds!) {
         if (entry.kind === "path") {
           strictEqual(entry.pollingPath, "/jobs/{jobId}/status");
           strictEqual(entry.pathParameter.serializedName, "jobId");
@@ -173,11 +173,11 @@ describe("Operation Converter", () => {
         (m: { name: string }) => m.name === "begin",
       ).lroMetadata;
       deepStrictEqual(
-        serializedMetadata.operationId.map((entry: { kind: string }) => entry.kind),
-        metadata.operationId!.map((entry) => entry.kind),
+        serializedMetadata.operationIds.map((entry: { kind: string }) => entry.kind),
+        metadata.operationIds!.map((entry) => entry.kind),
       );
       if (["both", "path"].includes(selection)) {
-        const serializedPath = serializedMetadata.operationId.find(
+        const serializedPath = serializedMetadata.operationIds.find(
           (entry: { kind: string }) => entry.kind === "path",
         ).pathParameter;
         const pollingMethod = root.clients[0].methods.find((m) => m.name === "getStatus")!;
@@ -246,7 +246,7 @@ describe("Operation Converter", () => {
     const method = root.clients[0].methods.find((m) => m.name === "begin");
     ok(method?.kind === "lro");
     deepStrictEqual(
-      method.lroMetadata.operationId?.map((entry) => entry.kind),
+      method.lroMetadata.operationIds?.map((entry) => entry.kind),
       ["property"],
     );
     expectDiagnostics(diagnostics, {
@@ -288,7 +288,7 @@ describe("Operation Converter", () => {
     const method = root.clients[0].methods.find((m) => m.name === "begin");
     ok(method?.kind === "lro");
     deepStrictEqual(
-      method.lroMetadata.operationId?.map((entry) => entry.kind),
+      method.lroMetadata.operationIds?.map((entry) => entry.kind),
       ["path"],
     );
     expectDiagnostics(diagnostics, {
@@ -333,7 +333,7 @@ describe("Operation Converter", () => {
     const poll = methods.find((method) => method.name === "getStatus");
     ok(start?.kind === "lro");
     ok(poll);
-    const path = start.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+    const path = start.lroMetadata.operationIds?.find((entry) => entry.kind === "path");
     ok(path?.kind === "path");
     strictEqual(
       path.pathParameter,
@@ -379,7 +379,7 @@ describe("Operation Converter", () => {
       pathParameters[0].crossLanguageDefinitionId,
       pathParameters[1].crossLanguageDefinitionId,
     );
-    const selected = start.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+    const selected = start.lroMetadata.operationIds?.find((entry) => entry.kind === "path");
     ok(selected?.kind === "path");
     strictEqual(
       selected.pathParameter,
@@ -429,7 +429,7 @@ describe("Operation Converter", () => {
     );
     const method = root.clients[0].methods.find((m) => m.name === "begin");
     ok(method?.kind === "lro");
-    const path = method.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+    const path = method.lroMetadata.operationIds?.find((entry) => entry.kind === "path");
     ok(path?.kind === "path");
     strictEqual(path.pathParameter.serializedName, "jobId");
     strictEqual(path.pathParameter.methodParameterSegments, undefined);
@@ -466,10 +466,10 @@ describe("Operation Converter", () => {
     ok(poll);
     deepStrictEqual(start.pagingMetadata?.itemPropertySegments, ["items"]);
     deepStrictEqual(
-      start.lroMetadata.operationId?.map((entry) => entry.kind),
+      start.lroMetadata.operationIds?.map((entry) => entry.kind),
       ["path", "property"],
     );
-    const [path, property] = start.lroMetadata.operationId!;
+    const [path, property] = start.lroMetadata.operationIds!;
     ok(path.kind === "path");
     ok(property.kind === "property");
     strictEqual(
@@ -486,7 +486,7 @@ describe("Operation Converter", () => {
       (method: { name: string }) => method.name === "begin",
     );
     strictEqual(serializedStart.kind, "lropaging");
-    const serializedProperty = serializedStart.lroMetadata.operationId.find(
+    const serializedProperty = serializedStart.lroMetadata.operationIds.find(
       (entry: { kind: string }) => entry.kind === "property",
     );
     strictEqual(
@@ -521,7 +521,7 @@ describe("Operation Converter", () => {
     deepStrictEqual(diagnostics, []);
     const method = root.clients[0].methods.find((m) => m.name === "begin");
     ok(method?.kind === "lro");
-    const path = method.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+    const path = method.lroMetadata.operationIds?.find((entry) => entry.kind === "path");
     ok(path?.kind === "path");
     strictEqual(path.pathParameter.serializedName, "jobId");
     strictEqual(path.pollingPath, "/jobs/{jobId}/status");
@@ -563,7 +563,7 @@ describe("Operation Converter", () => {
       const poll = root.clients[0].methods.find((method) => method.name === "getStatus");
       ok(start?.kind === "lro");
       ok(poll);
-      const selected = start.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+      const selected = start.lroMetadata.operationIds?.find((entry) => entry.kind === "path");
       ok(selected?.kind === "path");
       const parameter = poll.operation.parameters.find((parameter) => parameter.kind === "path");
       ok(parameter?.kind === "path");
@@ -579,7 +579,7 @@ describe("Operation Converter", () => {
       const serializedPoll = serialized.clients[0].methods.find(
         (method: { name: string }) => method.name === "getStatus",
       );
-      const serializedSelection = serializedStart.lroMetadata.operationId.find(
+      const serializedSelection = serializedStart.lroMetadata.operationIds.find(
         (entry: { kind: string }) => entry.kind === "path",
       );
       const serializedParameter = serializedPoll.operation.parameters.find(
@@ -647,21 +647,21 @@ describe("Operation Converter", () => {
       const method = root.clients[0].methods.find((m) => m.name === "begin");
       ok(method?.kind === "lro");
       deepStrictEqual(
-        method.lroMetadata.operationId?.map((entry) => entry.kind),
+        method.lroMetadata.operationIds?.map((entry) => entry.kind),
         hasPathId ? ["path", "property"] : ["property"],
       );
       strictEqual(
         root.models.some((model) => model.name === "Monitor"),
         false,
       );
-      const selection = method.lroMetadata.operationId?.find((entry) => entry.kind === "property");
+      const selection = method.lroMetadata.operationIds?.find((entry) => entry.kind === "property");
       ok(selection?.kind === "property");
       strictEqual(selection.propertySegments[0], selection.property);
       strictEqual(selection.property.serializedName, "job_id");
       const serialized = JSON.parse(serializeCodeModel(sdkContext, root));
       const serializedSelection = serialized.clients[0].methods
         .find((m: { name: string }) => m.name === "begin")
-        .lroMetadata.operationId.find((entry: { kind: string }) => entry.kind === "property");
+        .lroMetadata.operationIds.find((entry: { kind: string }) => entry.kind === "property");
       strictEqual(serializedSelection.propertySegments[0].$ref, serializedSelection.property.$id);
     },
   );
@@ -726,7 +726,7 @@ describe("Operation Converter", () => {
       deepStrictEqual(diagnostics, []);
       const method = root.clients[0].methods.find((m) => m.name === "begin");
       ok(method?.kind === "lro");
-      const path = method.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+      const path = method.lroMetadata.operationIds?.find((entry) => entry.kind === "path");
       ok(path?.kind === "path");
       strictEqual(path.source.location, expectedLocation);
       strictEqual(path.source.property.serializedName, expectedName);

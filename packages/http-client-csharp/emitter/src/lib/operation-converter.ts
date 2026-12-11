@@ -801,12 +801,12 @@ function loadLongRunningMetadata(
     return { property, propertySegments };
   };
 
-  const operationId: InputLroOperationIdMetadata[] = [];
+  const operationIds: InputLroOperationIdMetadata[] = [];
   for (const entry of metadata.operationId ?? []) {
     if (entry.kind === "property") {
       const selection = convertSelection(entry);
       if (selection) {
-        operationId.push({ kind: "property", ...selection });
+        operationIds.push({ kind: "property", ...selection });
       }
       continue;
     }
@@ -924,7 +924,7 @@ function loadLongRunningMetadata(
       reportInvalidSelection("the operation ID polling link property could not be converted.");
       continue;
     }
-    operationId.push({
+    operationIds.push({
       kind: "path",
       source: { location, property: sourceProperty },
       pathParameter,
@@ -946,7 +946,7 @@ function loadLongRunningMetadata(
           : undefined,
     } as OperationResponse,
     resultPath: method.lroMetadata.finalResultPath,
-    operationId: metadata.operationId ? operationId : undefined,
+    operationIds: metadata.operationId ? operationIds : undefined,
   });
 }
 
