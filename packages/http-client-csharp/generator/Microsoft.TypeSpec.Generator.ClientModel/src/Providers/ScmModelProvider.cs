@@ -265,7 +265,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         _nullablePropertyPresence[property] = basePresence;
                         property.Update(body: new MethodPropertyBody(
                             Return(Base.Property(baseProperty.Name)),
-                            property.Body.HasSetter ? Base.Property(baseProperty.Name).Assign(Value).Terminate() : null));
+                            property.Body.HasSetter ? Base.Property(baseProperty.Name).Assign(Value).Terminate() : null,
+                            GetSetterModifiers(property.Body)));
                     }
                     continue;
                 }
@@ -335,8 +336,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     presence.Assign(True).Terminate()
                 };
             }
-            property.Update(body: new MethodPropertyBody(Return(backingField), setter));
+            property.Update(body: new MethodPropertyBody(Return(backingField), setter, GetSetterModifiers(property.Body)));
         }
+
+        private static MethodSignatureModifiers GetSetterModifiers(PropertyBody body) => body switch
+        {
+            AutoPropertyBody autoBody => autoBody.SetterModifiers,
+            MethodPropertyBody methodBody => methodBody.SetterModifiers,
+            _ => MethodSignatureModifiers.None
+        };
 
         protected override ConstructorProvider[] BuildConstructors()
         {
