@@ -86,7 +86,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
 
             var inputModel = InputFactory.Model(
                 "XmlAliasedModel",
-                properties: [nameProp, xmlAliasProp],
+                properties: [xmlAliasProp, nameProp],
                 usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
                 serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("XmlAliasedModel", null, null, null, null, null)));
 
@@ -108,7 +108,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var serialization = model.SerializationProviders.Single();
             var generatedSerialization = new TypeProviderWriter(serialization).Write().Content;
 
-            Assert.That(generatedSerialization, Does.Contain("writer.WriteStartElement(\"xmlAlias\")"));
+            var xmlAliasIndex = generatedSerialization.IndexOf("writer.WriteStartElement(\"xmlAlias\")", System.StringComparison.Ordinal);
+            var nameIndex = generatedSerialization.IndexOf("writer.WriteStartElement(\"name\")", System.StringComparison.Ordinal);
+            Assert.That(xmlAliasIndex, Is.GreaterThan(-1));
+            Assert.That(nameIndex, Is.GreaterThan(xmlAliasIndex), "Computed XML element must preserve its canonical/spec order before 'name'.");
             Assert.That(generatedSerialization, Does.Contain("writer.WriteValue(XmlAlias)"));
             Assert.That(generatedSerialization, Does.Not.Contain("string xmlAlias = default;"));
         }

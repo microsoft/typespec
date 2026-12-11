@@ -394,5 +394,58 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.That(publicCtor.Signature.Initializer, Is.Not.Null);
             Assert.That(publicCtor.Signature.Initializer!.Arguments[0].ToDisplayString(), Is.EqualTo("\"domestic\""));
         }
+
+        [Test]
+        public async Task OptionalBaseDiscriminatorShadowedByDerivedComputedGetter_AssignsBaseExplicitly()
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var derivedModel = InputFactory.Model(
+                "DerivedOptionalDevice",
+                properties:
+                [
+                    InputFactory.Property("extra", InputPrimitiveType.String),
+                ],
+                discriminatedKind: "TypeA",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var baseModel = new InputModelType(
+                "BaseOptionalDevice",
+                "Sample.Models",
+                "Sample.Models.BaseOptionalDevice",
+                "public",
+                null,
+                null,
+                "Base device with optional discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [discriminator],
+                null,
+                [],
+                null,
+                discriminator,
+                new Dictionary<string, InputModelType> { ["TypeA"] = derivedModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class DerivedOptionalDevice
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModel, derivedModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("DerivedOptionalDevice.cs", customSource)]));
+
+            var derivedProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "DerivedOptionalDevice");
+            var derivedCode = new TypeProviderWriter(derivedProvider).Write().Content;
+
+            Assert.That(derivedCode, Does.Contain("base.Kind = \"TypeA\";"));
+        }
     }
 }

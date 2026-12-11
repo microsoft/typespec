@@ -739,62 +739,103 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 (elementProperties ??= []).Add(propertyInfo);
             }
 
-            for (int i = 0; i < parameters.Count; i++)
-            {
-                var parameter = parameters[i];
-                if (parameter.Property == null && parameter.Field == null)
-                {
-                    continue;
-                }
-
-                if (ownPropertiesOnly)
-                {
-                    if (parameter.Property != null)
-                    {
-                        ownProperties ??= [.. _model.CanonicalView.Properties];
-                        if (!ownProperties.Contains(parameter.Property))
-                        {
-                            continue;
-                        }
-                    }
-                    else if (parameter.Field != null)
-                    {
-                        ownFields ??= [.. _model.CanonicalView.Fields];
-                        if (!ownFields.Contains(parameter.Field))
-                        {
-                            continue;
-                        }
-                    }
-                }
-
-                if (parameter.Property != null)
-                {
-                    seenProperties?.Add(parameter.Property);
-                }
-                CategorizeMember(parameter.Property, parameter.Field);
-            }
-
             if (includeNonAssignableCustomProperties)
             {
+                var ctorPropertySet = new HashSet<PropertyProvider>();
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    if (parameters[i].Property is { } prop)
+                    {
+                        ctorPropertySet.Add(prop);
+                    }
+                }
+
                 IEnumerable<ModelProvider> models = ownPropertiesOnly
                     ? [_model]
-                    : new[] { _model }.Concat(EnumerateBaseModelProviders());
+                    : EnumerateBaseModelProviders().Reverse().Append(_model);
                 foreach (var model in models)
                 {
                     foreach (var property in model.CanonicalView.Properties)
                     {
-                        if (property.EnclosingType != model.CustomCodeView
-                            || property.Body.HasSetter
-                            || property.Body is AutoPropertyBody
-                            || property.BackingField is not null
-                            || seenProperties!.Contains(property))
+                        var isNonAssignableCustom = property.EnclosingType == model.CustomCodeView
+                            && !property.Body.HasSetter
+                            && property.Body is not AutoPropertyBody
+                            && property.BackingField is null;
+                        if ((!ctorPropertySet.Contains(property) && !isNonAssignableCustom)
+                            || !seenProperties!.Add(property))
                         {
                             continue;
                         }
 
-                        seenProperties.Add(property);
                         CategorizeMember(property, null);
                     }
+                }
+
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    var parameter = parameters[i];
+                    if (parameter.Property != null)
+                    {
+                        if (seenProperties!.Contains(parameter.Property))
+                        {
+                            continue;
+                        }
+                        if (ownPropertiesOnly)
+                        {
+                            ownProperties ??= [.. _model.CanonicalView.Properties];
+                            if (!ownProperties.Contains(parameter.Property))
+                            {
+                                continue;
+                            }
+                        }
+                        seenProperties.Add(parameter.Property);
+                        CategorizeMember(parameter.Property, null);
+                    }
+                    else if (parameter.Field != null)
+                    {
+                        if (ownPropertiesOnly)
+                        {
+                            ownFields ??= [.. _model.CanonicalView.Fields];
+                            if (!ownFields.Contains(parameter.Field))
+                            {
+                                continue;
+                            }
+                        }
+                        CategorizeMember(null, parameter.Field);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    var parameter = parameters[i];
+                    if (parameter.Property == null && parameter.Field == null)
+                    {
+                        continue;
+                    }
+
+                    if (ownPropertiesOnly)
+                    {
+                        if (parameter.Property != null)
+                        {
+                            ownProperties ??= [.. _model.CanonicalView.Properties];
+                            if (!ownProperties.Contains(parameter.Property))
+                            {
+                                continue;
+                            }
+                        }
+                        else if (parameter.Field != null)
+                        {
+                            ownFields ??= [.. _model.CanonicalView.Fields];
+                            if (!ownFields.Contains(parameter.Field))
+                            {
+                                continue;
+                            }
+                        }
+                    }
+
+                    CategorizeMember(parameter.Property, parameter.Field);
                 }
             }
 
