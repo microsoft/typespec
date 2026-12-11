@@ -117,6 +117,26 @@ public class SseMetadataTests {
     }
 
     @Test
+    public void loadsTerminalSentinelMetadataFromYaml() {
+        String sentinelYaml = YAML.replace("      sseMetadata:\n        streamName: Events\n",
+            "      sseMetadata:\n        streamName: Events\n        terminalSentinel:\n"
+                + "          eventName: message\n          literalValue: '[DONE]'\n          contentType: text/plain\n")
+            .replace("          streamName: Events\n          baseSchema: *base\n",
+                "          streamName: Events\n          baseSchema: *base\n          terminalSentinel:\n"
+                    + "            eventName: message\n            literalValue: '[DONE]'\n            contentType: text/plain\n");
+
+        CodeModel model = load(sentinelYaml);
+        SseMetadata metadata = model.getOperationGroups().get(0).getOperations().get(0).getSseMetadata();
+
+        Assertions.assertNotNull(metadata.getTerminalSentinel());
+        Assertions.assertEquals("message", metadata.getTerminalSentinel().getEventName());
+        Assertions.assertEquals("[DONE]", metadata.getTerminalSentinel().getLiteralValue());
+        Assertions.assertEquals("text/plain", metadata.getTerminalSentinel().getContentType());
+        Assertions.assertEquals(metadata.getTerminalSentinel(),
+            metadata.getBaseSchema().getSseMetadata().getTerminalSentinel());
+    }
+
+    @Test
     public void acceptsAbsentAndNullMetadata() {
         load("operationGroups: []");
         CodeModel model

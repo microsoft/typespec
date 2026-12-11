@@ -129,6 +129,348 @@ public class SseConvenienceMethodTemplateTests {
     }
 
     @Test
+    public void passesTerminalFramePredicateWhenTerminalSentinelPresent() {
+        for (boolean async : List.of(false, true)) {
+            SseMetadata metadata = metadata("test", eventDefinition("update", false));
+            ClientMethod protocol
+                = new ClientMethod.Builder().name(async ? "readWithResponseAsync" : "readWithResponse")
+                    .parameters(List.of(ClientMethodParameter.REQUEST_OPTIONS_PARAMETER))
+                    .proxyMethod(new ProxyMethod.Builder().name("read")
+                        .parameters(List.of())
+                        .allParameters(List.of())
+                        .httpMethod(io.clientcore.core.http.models.HttpMethod.GET)
+                        .returnType(ClassType.BINARY_DATA)
+                        .build())
+                    .type(async ? ClientMethodType.SimpleAsyncRestResponse : ClientMethodType.SimpleSyncRestResponse)
+                    .methodVisibility(JavaVisibility.Public)
+                    .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                    .returnValue(new ReturnValue("response",
+                        async
+                            ? GenericType.mono(GenericType.response(ClassType.BINARY_DATA))
+                            : GenericType.response(ClassType.BINARY_DATA)))
+                    .build();
+            ClassType eventType = eventType(metadata);
+            ClientMethod convenience = new ClientMethod.Builder().name(async ? "readAsync" : "read")
+                .description("Reads events.")
+                .parameters(List.of())
+                .parameterTransformations(new ParameterTransformations(List.of()))
+                .proxyMethod(protocol.getProxyMethod())
+                .sseMetadata(new ClientMethodSseMetadata(eventType, SseUtil.getSerializerType(metadata.getBaseSchema()),
+                    List.of(), true))
+                .type(async ? ClientMethodType.SseAsync : ClientMethodType.SseSync)
+                .methodVisibility(JavaVisibility.Public)
+                .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                .returnValue(new ReturnValue("events",
+                    async ? GenericType.flux(eventType) : GenericType.closeableIterableStream(eventType)))
+                .build();
+            JavaFileContents contents = new JavaFileContents();
+            ConvenienceMethodTemplateBase template
+                = async ? ConvenienceAsyncMethodTemplate.getInstance() : ConvenienceSyncMethodTemplate.getInstance();
+            template.write(new ConvenienceMethod(protocol, List.of(convenience)), new JavaClass(contents),
+                new HashSet<>());
+            String output = contents.toString();
+            Assertions.assertTrue(output.contains("EventSerializer::isTerminalFrame"), output);
+            Assertions.assertTrue(output.contains("ServerSentEventStreamHelper."), output);
+            Assertions.assertFalse(output.contains("ServerSentEventStreamReconnectHelper"), output);
+        }
+    }
+
+    @Test
+    public void emitsReconnectFactoryAndJavadocWhenSseReconnectEnabled() {
+        new MockUnitJavagen() {
+            @SuppressWarnings("unchecked")
+            @Override
+            public <T> T getValue(String key,
+                io.clientcore.core.utils.IOExceptionCheckedFunction<String, T> converter) {
+                if ("enable-sse-reconnect".equals(key)) {
+                    return (T) Boolean.TRUE;
+                }
+                return super.getValue(key, converter);
+            }
+        };
+        JavaSettings.clear();
+        for (boolean async : List.of(false, true)) {
+            SseMetadata metadata = metadata("test", eventDefinition("update", false));
+            ClientMethod protocol
+                = new ClientMethod.Builder().name(async ? "readWithResponseAsync" : "readWithResponse")
+                    .parameters(List.of(ClientMethodParameter.REQUEST_OPTIONS_PARAMETER))
+                    .proxyMethod(new ProxyMethod.Builder().name("read")
+                        .parameters(List.of())
+                        .allParameters(List.of())
+                        .httpMethod(io.clientcore.core.http.models.HttpMethod.GET)
+                        .returnType(ClassType.BINARY_DATA)
+                        .build())
+                    .type(async ? ClientMethodType.SimpleAsyncRestResponse : ClientMethodType.SimpleSyncRestResponse)
+                    .methodVisibility(JavaVisibility.Public)
+                    .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                    .returnValue(new ReturnValue("response",
+                        async
+                            ? GenericType.mono(GenericType.response(ClassType.BINARY_DATA))
+                            : GenericType.response(ClassType.BINARY_DATA)))
+                    .build();
+            ClassType eventType = eventType(metadata);
+            ClientMethod convenience = new ClientMethod.Builder().name(async ? "readAsync" : "read")
+                .description("Reads events.")
+                .parameters(List.of())
+                .parameterTransformations(new ParameterTransformations(List.of()))
+                .proxyMethod(protocol.getProxyMethod())
+                .sseMetadata(new ClientMethodSseMetadata(eventType, SseUtil.getSerializerType(metadata.getBaseSchema()),
+                    List.of(), true))
+                .type(async ? ClientMethodType.SseAsync : ClientMethodType.SseSync)
+                .methodVisibility(JavaVisibility.Public)
+                .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                .returnValue(new ReturnValue("events",
+                    async ? GenericType.flux(eventType) : GenericType.closeableIterableStream(eventType)))
+                .build();
+            Set<String> imports = new HashSet<>();
+            ConvenienceMethodTemplateBase template
+                = async ? ConvenienceAsyncMethodTemplate.getInstance() : ConvenienceSyncMethodTemplate.getInstance();
+            template.addImports(imports, List.of(new ConvenienceMethod(protocol, List.of(convenience))));
+            Assertions.assertTrue(imports.contains("java.util.function.Function"), imports.toString());
+            Assertions.assertTrue(imports.stream().anyMatch(i -> i.endsWith(".ServerSentEventStreamReconnectHelper")),
+                imports.toString());
+
+            JavaFileContents contents = new JavaFileContents();
+            template.write(new ConvenienceMethod(protocol, List.of(convenience)), new JavaClass(contents),
+                new HashSet<>());
+            String output = contents.toString();
+            Assertions.assertTrue(output.contains("Function<String, RequestOptions> requestOptionsFactory"), output);
+            Assertions.assertTrue(output.contains("HttpHeaderName.fromString(\"Last-Event-ID\")"), output);
+            Assertions.assertTrue(
+                output.contains("httpRequest.getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\"))"),
+                output);
+            Assertions.assertTrue(output.contains("ServerSentEventStreamReconnectHelper."), output);
+            Assertions.assertTrue(output.contains("EventSerializer::isTerminalFrame"), output);
+            Assertions.assertTrue(output.contains("automatically reconnects"), output);
+            Assertions.assertFalse(output.contains("The client does not reconnect automatically."), output);
+        }
+    }
+
+    @Test
+    public void preparesRequiredJsonMergePatchBodyOnceUpFrontWhenSseReconnectEnabled() {
+        new MockUnitJavagen() {
+            @SuppressWarnings("unchecked")
+            @Override
+            public <T> T getValue(String key,
+                io.clientcore.core.utils.IOExceptionCheckedFunction<String, T> converter) {
+                if ("enable-sse-reconnect".equals(key)) {
+                    return (T) Boolean.TRUE;
+                }
+                return super.getValue(key, converter);
+            }
+        };
+        JavaSettings.clear();
+
+        ClassType patchModelType = new ClassType.Builder().packageName("test.models").name("PatchModel").build();
+        ClientModel patchModel = new ClientModel.Builder().packageName("test.models")
+            .name("PatchModel")
+            .type(patchModelType)
+            .implementationDetails(
+                new com.microsoft.typespec.http.client.generator.core.model.clientmodel.ImplementationDetails.Builder()
+                    .usages(Set.of(
+                        com.microsoft.typespec.http.client.generator.core.model.clientmodel.ImplementationDetails.Usage.JSON_MERGE_PATCH))
+                    .build())
+            .build();
+        ClientModels.getInstance().addModel(patchModel);
+
+        com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter proxyBodyParam
+            = new com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter.Builder()
+                .name("body")
+                .requestParameterName("body")
+                .requestParameterLocation(
+                    com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation.BODY)
+                .rawType(patchModelType)
+                .wireType(ClassType.BINARY_DATA)
+                .clientType(ClassType.BINARY_DATA)
+                .required(true)
+                .build();
+        ClientMethodParameter protocolBodyParam = new ClientMethodParameter.Builder().name("body")
+            .annotations(List.of())
+            .requestParameterLocation(
+                com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation.BODY)
+            .rawType(patchModelType)
+            .wireType(ClassType.BINARY_DATA)
+            .required(true)
+            .build();
+        ClientMethodParameter convenienceBodyParam = new ClientMethodParameter.Builder().name("body")
+            .annotations(List.of())
+            .requestParameterLocation(
+                com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation.BODY)
+            .rawType(patchModelType)
+            .wireType(patchModelType)
+            .required(true)
+            .build();
+
+        for (boolean async : List.of(false, true)) {
+            SseMetadata metadata = metadata("test", eventDefinition("update", false));
+            ProxyMethod proxy = new ProxyMethod.Builder().name("patchStream")
+                .requestContentType("application/merge-patch+json")
+                .parameters(List.of(proxyBodyParam))
+                .allParameters(List.of(proxyBodyParam))
+                .httpMethod(io.clientcore.core.http.models.HttpMethod.PATCH)
+                .returnType(ClassType.BINARY_DATA)
+                .build();
+            ClientMethod protocol
+                = new ClientMethod.Builder().name(async ? "patchStreamWithResponseAsync" : "patchStreamWithResponse")
+                    .parameters(List.of(protocolBodyParam, ClientMethodParameter.REQUEST_OPTIONS_PARAMETER))
+                    .proxyMethod(proxy)
+                    .type(async ? ClientMethodType.SimpleAsyncRestResponse : ClientMethodType.SimpleSyncRestResponse)
+                    .methodVisibility(JavaVisibility.Public)
+                    .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                    .returnValue(new ReturnValue("response",
+                        async
+                            ? GenericType.mono(GenericType.response(ClassType.BINARY_DATA))
+                            : GenericType.response(ClassType.BINARY_DATA)))
+                    .build();
+            ClassType eventType = eventType(metadata);
+            ClientMethod convenience = new ClientMethod.Builder().name(async ? "patchStreamAsync" : "patchStream")
+                .description("Streams merge-patch updates.")
+                .parameters(List.of(convenienceBodyParam))
+                .parameterTransformations(new ParameterTransformations(List.of()))
+                .proxyMethod(proxy)
+                .sseMetadata(new ClientMethodSseMetadata(eventType, SseUtil.getSerializerType(metadata.getBaseSchema()),
+                    List.of(), false))
+                .type(async ? ClientMethodType.SseAsync : ClientMethodType.SseSync)
+                .methodVisibility(JavaVisibility.Public)
+                .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                .returnValue(new ReturnValue("events",
+                    async ? GenericType.flux(eventType) : GenericType.closeableIterableStream(eventType)))
+                .build();
+
+            JavaFileContents contents = new JavaFileContents();
+            ConvenienceMethodTemplateBase template
+                = async ? ConvenienceAsyncMethodTemplate.getInstance() : ConvenienceSyncMethodTemplate.getInstance();
+            template.write(new ConvenienceMethod(protocol, List.of(convenience)), new JavaClass(contents),
+                new HashSet<>());
+            String output = contents.toString();
+            Assertions.assertTrue(output.contains(
+                "JsonMergePatchHelper.getPatchModelAccessor().prepareModelForJsonMergePatch(body, true);"), output);
+            Assertions.assertTrue(output.contains("BinaryData bodyInBinaryData = BinaryData.fromObject(body);"),
+                output);
+            Assertions.assertTrue(output.contains("bodyInBinaryData.getLength();"), output);
+            Assertions.assertTrue(
+                output.contains(
+                    "JsonMergePatchHelper.getPatchModelAccessor().prepareModelForJsonMergePatch(body, false);"),
+                output);
+            Assertions.assertTrue(
+                output.contains("patchStreamWithResponse(bodyInBinaryData, requestOptionsFactory.apply(lastEventId))"),
+                output);
+        }
+    }
+
+    @Test
+    public void keepsMultipartRequestOptionsInSamePerAttemptLambdaWhenSseReconnectEnabled() {
+        new MockUnitJavagen() {
+            @SuppressWarnings("unchecked")
+            @Override
+            public <T> T getValue(String key,
+                io.clientcore.core.utils.IOExceptionCheckedFunction<String, T> converter) {
+                if ("enable-sse-reconnect".equals(key)) {
+                    return (T) Boolean.TRUE;
+                }
+                return super.getValue(key, converter);
+            }
+        };
+        JavaSettings.clear();
+
+        ClassType multipartModelType = new ClassType.Builder().packageName("test.models").name("UploadModel").build();
+        ClientModel multipartModel = new ClientModel.Builder().packageName("test.models")
+            .name("UploadModel")
+            .type(multipartModelType)
+            .properties(List.of(
+                new com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientModelProperty.Builder()
+                    .name("note")
+                    .serializedName("note")
+                    .clientType(ClassType.STRING)
+                    .wireType(ClassType.STRING)
+                    .required(true)
+                    .build()))
+            .serializationFormats(Set
+                .of(com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.KnownMediaType.MULTIPART
+                    .value()))
+            .build();
+        ClientModels.getInstance().addModel(multipartModel);
+
+        com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter proxyBodyParam
+            = new com.microsoft.typespec.http.client.generator.core.model.clientmodel.ProxyMethodParameter.Builder()
+                .name("body")
+                .requestParameterName("body")
+                .requestParameterLocation(
+                    com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation.BODY)
+                .rawType(multipartModelType)
+                .wireType(ClassType.BINARY_DATA)
+                .clientType(ClassType.BINARY_DATA)
+                .required(true)
+                .build();
+        ClientMethodParameter protocolBodyParam = new ClientMethodParameter.Builder().name("body")
+            .annotations(List.of())
+            .requestParameterLocation(
+                com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation.BODY)
+            .rawType(multipartModelType)
+            .wireType(ClassType.BINARY_DATA)
+            .required(true)
+            .build();
+        ClientMethodParameter convenienceBodyParam = new ClientMethodParameter.Builder().name("body")
+            .annotations(List.of())
+            .requestParameterLocation(
+                com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation.BODY)
+            .rawType(multipartModelType)
+            .wireType(multipartModelType)
+            .required(true)
+            .build();
+
+        for (boolean async : List.of(false, true)) {
+            SseMetadata metadata = metadata("test", eventDefinition("update", false));
+            ProxyMethod proxy = new ProxyMethod.Builder().name("uploadStream")
+                .requestContentType("multipart/form-data")
+                .parameters(List.of(proxyBodyParam))
+                .allParameters(List.of(proxyBodyParam))
+                .httpMethod(io.clientcore.core.http.models.HttpMethod.POST)
+                .returnType(ClassType.BINARY_DATA)
+                .build();
+            ClientMethod protocol
+                = new ClientMethod.Builder().name(async ? "uploadStreamWithResponseAsync" : "uploadStreamWithResponse")
+                    .parameters(List.of(protocolBodyParam, ClientMethodParameter.REQUEST_OPTIONS_PARAMETER))
+                    .proxyMethod(proxy)
+                    .type(async ? ClientMethodType.SimpleAsyncRestResponse : ClientMethodType.SimpleSyncRestResponse)
+                    .methodVisibility(JavaVisibility.Public)
+                    .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                    .returnValue(new ReturnValue("response",
+                        async
+                            ? GenericType.mono(GenericType.response(ClassType.BINARY_DATA))
+                            : GenericType.response(ClassType.BINARY_DATA)))
+                    .build();
+            ClassType eventType = eventType(metadata);
+            ClientMethod convenience = new ClientMethod.Builder().name(async ? "uploadStreamAsync" : "uploadStream")
+                .description("Streams multipart upload events.")
+                .parameters(List.of(convenienceBodyParam))
+                .parameterTransformations(new ParameterTransformations(List.of()))
+                .proxyMethod(proxy)
+                .sseMetadata(new ClientMethodSseMetadata(eventType, SseUtil.getSerializerType(metadata.getBaseSchema()),
+                    List.of(), false))
+                .type(async ? ClientMethodType.SseAsync : ClientMethodType.SseSync)
+                .methodVisibility(JavaVisibility.Public)
+                .methodVisibilityInWrapperClient(JavaVisibility.Public)
+                .returnValue(new ReturnValue("events",
+                    async ? GenericType.flux(eventType) : GenericType.closeableIterableStream(eventType)))
+                .build();
+
+            JavaFileContents contents = new JavaFileContents();
+            ConvenienceMethodTemplateBase template
+                = async ? ConvenienceAsyncMethodTemplate.getInstance() : ConvenienceSyncMethodTemplate.getInstance();
+            template.write(new ConvenienceMethod(protocol, List.of(convenience)), new JavaClass(contents),
+                new HashSet<>());
+            String output = contents.toString();
+            Assertions.assertFalse(output.contains("requestOptionsFactory"), output);
+            Assertions.assertTrue(output.contains("RequestOptions requestOptions = new RequestOptions();"), output);
+            Assertions.assertTrue(output.contains("new MultipartFormDataHelper(requestOptions)"), output);
+            Assertions.assertTrue(output.contains("HttpHeaderName.fromString(\"Last-Event-ID\")"), output);
+            Assertions.assertTrue(output.contains("return uploadStreamWithResponse("), output);
+            Assertions.assertTrue(output.contains(", requestOptions);"), output);
+        }
+    }
+
+    @Test
     public void importsReactorFluxForSseMethods() {
         SseMetadata metadata = metadata("test", eventDefinition("update", false));
         ClientMethod protocol = new ClientMethod.Builder().name("readWithResponseAsync")

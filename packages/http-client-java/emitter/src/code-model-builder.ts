@@ -89,7 +89,12 @@ import type {
   LongRunningOperationIdMetadata,
 } from "./common/long-running-metadata.js";
 import { createLongRunningMetadata } from "./common/long-running-metadata.js";
-import type { Operation as CodeModelOperation, Request, SseMetadata } from "./common/operation.js";
+import type {
+  Operation as CodeModelOperation,
+  Request,
+  SseMetadata,
+  SseTerminalSentinelMetadata,
+} from "./common/operation.js";
 import {
   addException,
   addOperation,
@@ -262,6 +267,7 @@ export interface EmitterOptionsDev {
   // configure
   "skip-special-headers"?: string[];
   "enable-subclient"?: boolean;
+  "enable-sse-reconnect"?: boolean;
 
   // not recommended to set
   "required-fields-as-ctor-args"?: boolean;
@@ -1395,13 +1401,36 @@ export class CodeModelBuilder {
       throw new Error(`SSE union '${streamType.name}' has no cross-language definition ID.`);
     }
     const seenEventNames = new Set<string>();
+    const regularSdkEvents: SdkSseMetadata["events"] = [];
+    let terminalSentinel: SseTerminalSentinelMetadata | undefined;
     for (const event of sseMetadata.events) {
       const contentType = (event.payloadContentType ?? "application/json")
         .split(";")[0]
         .trim()
         .toLowerCase();
       const isJson = /^application\/(?:[\w.+-]+\+)?json$/.test(contentType);
-      // TODO(xiaofei): Typed SSE is limited to nonliteral application/json or +json payloads; add event literals in a future PR.
+      const isPlainText = contentType === "text/plain";
+      if (
+        event.isTerminalEvent &&
+        event.payloadType.kind === "constant" &&
+        event.payloadType.valueType.kind === "string" &&
+        typeof event.payloadType.value === "string" &&
+        (isPlainText || isJson)
+      ) {
+        if (terminalSentinel !== undefined) {
+          return unsupported();
+        }
+        const sentinelEventName =
+          typeof event.eventType === "string" && event.eventType.length > 0
+            ? event.eventType
+            : "message";
+        terminalSentinel = {
+          eventName: sentinelEventName,
+          literalValue: event.payloadType.value,
+          contentType,
+        };
+        continue;
+      }
       if (
         typeof event.eventType !== "string" ||
         event.eventType.length === 0 ||
@@ -1413,9 +1442,13 @@ export class CodeModelBuilder {
         return unsupported();
       }
       seenEventNames.add(event.eventType);
+      regularSdkEvents.push(event);
+    }
+    if (regularSdkEvents.length === 0) {
+      return unsupported();
     }
 
-    const events = sseMetadata.events.map((event) => {
+    const events = regularSdkEvents.map((event) => {
       const payloadSchemaNameHint = event
         .eventType!.split(/[^A-Za-z0-9]+/)
         .filter((segment) => segment.length > 0)
@@ -1488,6 +1521,7 @@ export class CodeModelBuilder {
             schemaName,
             isExactName,
           })),
+          ...(terminalSentinel ? { terminalSentinel: { ...terminalSentinel } } : {}),
         }),
       };
       this.sseSchemaBundles.set(id, bundle);
@@ -1510,6 +1544,7 @@ export class CodeModelBuilder {
           terminal: event.isTerminalEvent,
         };
       }),
+      ...(terminalSentinel ? { terminalSentinel: { ...terminalSentinel } } : {}),
     };
     return metadata;
   }

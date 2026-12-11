@@ -10,6 +10,7 @@ public class SseSchemaMetadata {
     private String streamName;
     private String eventName;
     private boolean terminal;
+    private SseTerminalSentinelMetadata terminalSentinel;
 
     public String getStreamName() {
         return streamName;
@@ -33,5 +34,13 @@ public class SseSchemaMetadata {
 
     public void setTerminal(boolean terminal) {
         this.terminal = terminal;
+    }
+
+    public SseTerminalSentinelMetadata getTerminalSentinel() {
+        return terminalSentinel;
+    }
+
+    public void setTerminalSentinel(SseTerminalSentinelMetadata terminalSentinel) {
+        this.terminalSentinel = terminalSentinel;
     }
 }

@@ -1,4 +1,4 @@
-import type { ObjectSchema, Schema } from "./common/schemas/model.js";
+import type { ObjectSchema, Schema, SseTerminalSentinelMetadata } from "./common/schemas/model.js";
 import {
   addProperty,
   createObjectSchema,
@@ -18,6 +18,7 @@ export function createSseSchemas({
   sourceNamespace,
   javaNamespace,
   events,
+  terminalSentinel,
 }: {
   streamName: string;
   sourceNamespace: string | undefined;
@@ -29,6 +30,7 @@ export function createSseSchemas({
     schemaName?: string;
     isExactName?: boolean;
   }[];
+  terminalSentinel?: SseTerminalSentinelMetadata;
 }): SseSchemas {
   const { baseName, eventNames } = resolveSseSchemaNames(
     streamName,
@@ -50,7 +52,7 @@ export function createSseSchemas({
     {
       language: schemaLanguage(baseName),
       usage: [SchemaContext.Sse],
-      sseMetadata: { streamName },
+      sseMetadata: { streamName, ...(terminalSentinel ? { terminalSentinel } : {}) },
       children: createRelations(),
     },
   );
