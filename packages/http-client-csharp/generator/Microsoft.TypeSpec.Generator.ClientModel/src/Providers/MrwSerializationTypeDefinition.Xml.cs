@@ -62,8 +62,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private XmlPropertyCategories? _allCategorizedXmlProperties;
         private XmlPropertyCategories AllCategorizedXmlProperties => _allCategorizedXmlProperties ??= CategorizeXmlProperties();
 
-        private XmlPropertyCategories? _categorizedXmlProperties;
-        private XmlPropertyCategories CategorizedXmlProperties => _categorizedXmlProperties ??= CategorizeXmlProperties(ownPropertiesOnly: true);
+        private XmlPropertyCategories? _allWritableCategorizedXmlProperties;
+        private XmlPropertyCategories AllWritableCategorizedXmlProperties => _allWritableCategorizedXmlProperties ??= CategorizeXmlProperties(includeNonAssignableCustomProperties: true);
+
+        private XmlPropertyCategories? _writableCategorizedXmlProperties;
+        private XmlPropertyCategories WritableCategorizedXmlProperties => _writableCategorizedXmlProperties ??= CategorizeXmlProperties(ownPropertiesOnly: true, includeNonAssignableCustomProperties: true);
         private bool? _shouldOverrideXmlMethods;
         private bool ShouldOverrideXmlMethods => _shouldOverrideXmlMethods ??= !_isStruct &&
             (HasGeneratedBaseSerializationMethod(XmlModelWriteCoreMethodName) ||
@@ -128,8 +131,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private MethodBodyStatement[] BuildXmlModelWriteCoreMethodBody()
         {
             var categorizedProperties = ShouldOverrideXmlMethods
-                ? CategorizedXmlProperties
-                : AllCategorizedXmlProperties;
+                ? WritableCategorizedXmlProperties
+                : AllWritableCategorizedXmlProperties;
             var statements = new List<MethodBodyStatement>
             {
                 CreateValidateFormat(_persistableModelTInterface, WriteAction, ModelReaderWriterOptionsSnippets.XmlFormat),
@@ -193,7 +196,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var nsDeclarations = new List<MethodBodyStatement>();
             if (ns != null)
             {
-                var propertyNamespaces = AllCategorizedXmlProperties.Namespaces;
+                var propertyNamespaces = AllWritableCategorizedXmlProperties.Namespaces;
                 if (propertyNamespaces != null)
                 {
                     foreach (var kvp in propertyNamespaces)
@@ -662,7 +665,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return [.. statements];
         }
 
-        private XmlPropertyCategories CategorizeXmlProperties(bool ownPropertiesOnly = false)
+        private XmlPropertyCategories CategorizeXmlProperties(bool ownPropertiesOnly = false, bool includeNonAssignableCustomProperties = false)
         {
             List<XmlPropertyInfo>? attributeProperties = null;
             List<XmlPropertyInfo>? elementProperties = null;
@@ -672,9 +675,69 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var parameters = SerializationConstructor.Signature.Parameters;
             HashSet<PropertyProvider>? ownProperties = null;
             HashSet<FieldProvider>? ownFields = null;
+            HashSet<PropertyProvider>? seenProperties = includeNonAssignableCustomProperties ? [] : null;
 
             // Get the custom serialization attributes
             var serializationAttributes = GetSerializationAttributes();
+
+            void CategorizeMember(PropertyProvider? property, FieldProvider? field)
+            {
+                if (property == null && field == null)
+                {
+                    return;
+                }
+
+                var wireInfo = property?.WireInfo ?? field?.WireInfo;
+                var xmlWireInfo = (wireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml;
+                if (xmlWireInfo == null || wireInfo?.IsHttpMetadata == true)
+                {
+                    return;
+                }
+
+                var propertyType = property?.Type ?? field?.Type;
+                var propertyExpression = property?.AsVariableExpression ?? field?.AsVariableExpression;
+                var propertyName = property?.Name ?? field?.Name;
+                if (propertyType == null || propertyExpression == null || propertyName == null)
+                {
+                    return;
+                }
+
+                // Collect unique namespaces
+                if (xmlWireInfo.Namespace != null)
+                {
+                    namespaces ??= [];
+                    CollectNamespace(propertyName, xmlWireInfo.Namespace, namespaces);
+                }
+                if (xmlWireInfo.ItemsNamespace != null)
+                {
+                    namespaces ??= [];
+                    CollectNamespace(propertyName, xmlWireInfo.ItemsNamespace, namespaces);
+                }
+
+                var serializationFormat = wireInfo?.SerializationFormat ?? SerializationFormat.Default;
+                var isRequired = wireInfo?.IsRequired ?? false;
+                var isReadOnly = wireInfo?.IsReadOnly ?? false;
+                MemberExpression serializationExp = property is not null ? property : field!;
+
+                var suppressions = property is not null
+                    ? ExperimentalApiHelpers.GetMemberSuppressions(property)
+                    : ExperimentalApiHelpers.GetMemberSuppressions(field!);
+                var propertyInfo = new XmlPropertyInfo(propertyName, propertyType, serializationExp, propertyExpression, xmlWireInfo, serializationFormat, serializationAttributes, isRequired, isReadOnly, suppressions);
+
+                // Categorize by XML serialization type
+                if (xmlWireInfo.Attribute == true)
+                {
+                    (attributeProperties ??= []).Add(propertyInfo);
+                    return;
+                }
+                if (xmlWireInfo.Unwrapped == true && !propertyType.IsCollection)
+                {
+                    textContentProperty = propertyInfo;
+                    return;
+                }
+
+                (elementProperties ??= []).Add(propertyInfo);
+            }
 
             for (int i = 0; i < parameters.Count; i++)
             {
@@ -704,68 +767,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     }
                 }
 
-                var wireInfo = parameter.Property?.WireInfo ?? parameter.Field?.WireInfo;
-                var xmlWireInfo = (wireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml;
-                if (xmlWireInfo == null || wireInfo?.IsHttpMetadata == true)
-                {
-                    continue;
-                }
-
-                var propertyType = parameter.Property?.Type ?? parameter.Field?.Type;
-                var propertyExpression = parameter.Property?.AsVariableExpression ?? parameter.Field?.AsVariableExpression;
-                var propertyName = parameter.Property?.Name ?? parameter.Field?.Name;
-                if (propertyType == null || propertyExpression == null || propertyName == null)
-                {
-                    continue;
-                }
-
-                // Collect unique namespaces
-                if (xmlWireInfo.Namespace != null)
-                {
-                    namespaces ??= [];
-                    CollectNamespace(propertyName, xmlWireInfo.Namespace, namespaces);
-                }
-                if (xmlWireInfo.ItemsNamespace != null)
-                {
-                    namespaces ??= [];
-                    CollectNamespace(propertyName, xmlWireInfo.ItemsNamespace, namespaces);
-                }
-
-                var serializationFormat = wireInfo?.SerializationFormat ?? SerializationFormat.Default;
-                var isRequired = wireInfo?.IsRequired ?? false;
-                var isReadOnly = wireInfo?.IsReadOnly ?? false;
-                MemberExpression SerializationExp;
                 if (parameter.Property != null)
                 {
-                    SerializationExp = parameter.Property;
+                    seenProperties?.Add(parameter.Property);
                 }
-                else if (parameter.Field != null)
-                {
-                    SerializationExp = parameter.Field;
-                }
-                else
-                {
-                    continue;
-                }
+                CategorizeMember(parameter.Property, parameter.Field);
+            }
 
-                var suppressions = parameter.Property is not null
-                    ? ExperimentalApiHelpers.GetMemberSuppressions(parameter.Property)
-                    : ExperimentalApiHelpers.GetMemberSuppressions(parameter.Field!);
-                var propertyInfo = new XmlPropertyInfo(propertyName, propertyType, SerializationExp, propertyExpression, xmlWireInfo, serializationFormat, serializationAttributes, isRequired, isReadOnly, suppressions);
-
-                // Categorize by XML serialization type
-                if (xmlWireInfo.Attribute == true)
+            if (includeNonAssignableCustomProperties)
+            {
+                IEnumerable<ModelProvider> models = ownPropertiesOnly
+                    ? [_model]
+                    : new[] { _model }.Concat(EnumerateBaseModelProviders());
+                foreach (var model in models)
                 {
-                    (attributeProperties ??= []).Add(propertyInfo);
-                    continue;
-                }
-                if (xmlWireInfo.Unwrapped == true && !propertyType.IsCollection)
-                {
-                    textContentProperty = propertyInfo;
-                    continue;
-                }
+                    foreach (var property in model.CanonicalView.Properties)
+                    {
+                        if (property.EnclosingType != model.CustomCodeView
+                            || property.Body.HasSetter
+                            || property.Body is AutoPropertyBody
+                            || property.BackingField is not null
+                            || seenProperties!.Contains(property))
+                        {
+                            continue;
+                        }
 
-                (elementProperties ??= []).Add(propertyInfo);
+                        seenProperties.Add(property);
+                        CategorizeMember(property, null);
+                    }
+                }
             }
 
             return new XmlPropertyCategories(attributeProperties, elementProperties, textContentProperty, namespaces);

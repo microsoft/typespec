@@ -50,5 +50,67 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.That(generatedSerialization, Does.Contain("if (prop.NameEquals(\"jsonAlias\"u8))"));
             Assert.That(generatedSerialization, Does.Contain("return new global::Sample.Models.OrganizationData(name, additionalBinaryDataProperties);"));
         }
+
+        [Test]
+        public async Task CustomNonAutoGetterOnlyXmlProperty_WrittenInXmlModelWriteCoreButOmittedFromDeserializer()
+        {
+            var xmlAliasProp = new InputModelProperty(
+                name: "xmlAlias",
+                summary: null,
+                doc: "XML alias",
+                type: InputPrimitiveType.String,
+                isRequired: false,
+                isReadOnly: false,
+                isApiVersion: false,
+                defaultValue: null,
+                isHttpMetadata: false,
+                access: null,
+                isDiscriminator: false,
+                serializedName: "xmlAlias",
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("xmlAlias", null, null, null, null, null)));
+
+            var nameProp = new InputModelProperty(
+                name: "name",
+                summary: null,
+                doc: "Name",
+                type: InputPrimitiveType.String,
+                isRequired: true,
+                isReadOnly: false,
+                isApiVersion: false,
+                defaultValue: null,
+                isHttpMetadata: false,
+                access: null,
+                isDiscriminator: false,
+                serializedName: "name",
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("name", null, null, null, null, null)));
+
+            var inputModel = InputFactory.Model(
+                "XmlAliasedModel",
+                properties: [nameProp, xmlAliasProp],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("XmlAliasedModel", null, null, null, null, null)));
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class XmlAliasedModel
+                    {
+                        public string XmlAlias => Name;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("XmlAliasedModel.cs", customSource)]));
+
+            var model = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "XmlAliasedModel");
+            var serialization = model.SerializationProviders.Single();
+            var generatedSerialization = new TypeProviderWriter(serialization).Write().Content;
+
+            Assert.That(generatedSerialization, Does.Contain("writer.WriteStartElement(\"xmlAlias\")"));
+            Assert.That(generatedSerialization, Does.Contain("writer.WriteValue(XmlAlias)"));
+            Assert.That(generatedSerialization, Does.Not.Contain("string xmlAlias = default;"));
+        }
     }
 }

@@ -317,5 +317,82 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.That(signatures.Distinct().Count(), Is.EqualTo(signatures.Length),
                 $"Duplicate constructor signatures found on Cat: [{string.Join(" | ", signatures)}]");
         }
+
+        [Test]
+        public async Task IntermediateShadowingComputedDiscriminator_PreservesLeafDiscriminatorForwarding()
+        {
+            var leafDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true);
+            var leafModel = InputFactory.Model(
+                "DomesticCat",
+                discriminatedKind: "domestic",
+                properties:
+                [
+                    leafDiscriminator,
+                    InputFactory.Property("breed", InputPrimitiveType.String, isRequired: true),
+                ],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var midDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true);
+            var midModel = new InputModelType(
+                "Cat",
+                "Sample.Models",
+                "Sample.Models.Cat",
+                "public",
+                null,
+                null,
+                "Cat",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [midDiscriminator, InputFactory.Property("meows", InputPrimitiveType.Boolean, isRequired: true)],
+                null,
+                [],
+                "cat",
+                midDiscriminator,
+                new Dictionary<string, InputModelType> { ["domestic"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true);
+            var rootModel = new InputModelType(
+                "Pet",
+                "Sample.Models",
+                "Sample.Models.Pet",
+                "public",
+                null,
+                null,
+                "Pet",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [rootDiscriminator, InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)],
+                null,
+                [],
+                null,
+                rootDiscriminator,
+                new Dictionary<string, InputModelType> { ["cat"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class Cat
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Cat.cs", customSource)]));
+
+            var domesticCatProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "DomesticCat");
+            var publicCtor = domesticCatProvider.Constructors.Single(c => c.Signature.Modifiers == MethodSignatureModifiers.Public);
+
+            Assert.That(publicCtor.Signature.Initializer, Is.Not.Null);
+            Assert.That(publicCtor.Signature.Initializer!.Arguments[0].ToDisplayString(), Is.EqualTo("\"domestic\""));
+        }
     }
 }

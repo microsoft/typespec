@@ -2013,7 +2013,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 else if (isInitializationConstructor
                     && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator)
-                    && (GetInheritedDiscriminatorProperty() is not { } inheritedDiscriminator || !IsNonAssignableCustomProperty(inheritedDiscriminator)))
+                    && HasAssignableInheritedDiscriminator())
                 {
                     var baseDiscriminatorParam = baseParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true);
 
@@ -2134,6 +2134,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private PropertyProvider? GetInheritedDiscriminatorProperty()
             => EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
                 .FirstOrDefault(property => property.IsDiscriminator);
+
+        private bool HasAssignableInheritedDiscriminator()
+            => EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
+                .Any(property => property.IsDiscriminator && !IsNonAssignableCustomProperty(property));
 
         private ValueExpression GetExpressionForCtor(
             ParameterProvider parameter,
@@ -2281,8 +2285,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // primary constructor body.
             if (isPrimaryConstructor && DiscriminatorValueExpression != null)
             {
-                var baseDiscriminatorProperty = GetInheritedDiscriminatorProperty();
-                if (baseDiscriminatorProperty is { WireInfo.IsRequired: false } && !IsNonAssignableCustomProperty(baseDiscriminatorProperty))
+                var baseDiscriminatorProperty = EnumerateBaseModelProviders()
+                    .SelectMany(model => model.CanonicalView.Properties)
+                    .FirstOrDefault(property => property.IsDiscriminator && !IsNonAssignableCustomProperty(property));
+                if (baseDiscriminatorProperty is { WireInfo.IsRequired: false })
                 {
                     methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
                         baseDiscriminatorProperty.Assign(DiscriminatorValueExpression).Terminate(),
