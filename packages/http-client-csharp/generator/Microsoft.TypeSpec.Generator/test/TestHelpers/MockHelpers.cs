@@ -194,6 +194,7 @@ namespace Microsoft.TypeSpec.Generator.Tests
 
         private static void ResetCache()
         {
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
             TypeReferenceExpression.ResetCache();
 
             // Clear the CSharpType static cache

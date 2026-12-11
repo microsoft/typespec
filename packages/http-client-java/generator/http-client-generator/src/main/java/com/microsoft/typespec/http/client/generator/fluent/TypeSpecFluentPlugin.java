@@ -144,6 +144,7 @@ public class TypeSpecFluentPlugin extends FluentGen {
             TypeSpecMetadata metadata = new TypeSpecMetadata.Builder().artifactId(FluentUtils.getArtifactId())
                 .flavor(emitterOptions.getFlavor())
                 .apiVersions(codeModel.getApiVersionMap())
+                .resourceProviders(codeModel.getResourceProviders())
                 .crossLanguagePackageId(codeModel.getCrossLanguagePackageId())
                 .crossLanguageVersion(codeModel.getCrossLanguageVersion())
                 .crossLanguageDefinitions(collectCrossLanguageDefinitions(client))
