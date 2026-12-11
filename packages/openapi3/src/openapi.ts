@@ -88,7 +88,11 @@ import {
 import { stringify } from "yaml";
 import { getRef } from "./decorators.js";
 import type { OperationExamples } from "./examples.js";
-import { getExampleOrExamples, resolveOperationExamples } from "./examples.js";
+import {
+  getExampleOrExamples,
+  getParameterSchemaExamples,
+  resolveOperationExamples,
+} from "./examples.js";
 import type { JsonSchemaModule } from "./json-schema.js";
 import { resolveJsonSchemaModule } from "./json-schema.js";
 import type {
@@ -1671,6 +1675,21 @@ function createOAPIEmitter(
         schema = { allOf: [{ $ref: schema.$ref }], default: defaultValue };
       } else {
         schema.default = defaultValue;
+      }
+    }
+
+    // Like `@example` on a body property, `@example` on a parameter describes the data value, so it
+    // goes on the schema. Parameter-level examples are serialized values (see `experimental-parameter-examples`).
+    const examples = getParameterSchemaExamples(program, param);
+    if (examples.length > 0) {
+      if (specVersion === "3.0.0") {
+        // In OpenAPI 3.0, $ref cannot have sibling properties.
+        if ("$ref" in schema) {
+          schema = { allOf: [{ $ref: schema.$ref }] };
+        }
+        schema.example = examples[0];
+      } else {
+        schema.examples = examples;
       }
     }
     // Description is already provided in the parameter itself.
