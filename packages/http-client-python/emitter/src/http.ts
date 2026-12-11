@@ -21,7 +21,11 @@ import type {
   SdkSseEventMetadata,
   SdkType,
 } from "@azure-tools/typespec-client-generator-core";
-import { getHttpOperationParameter, UsageFlags } from "@azure-tools/typespec-client-generator-core";
+import {
+  getClientOptionValue,
+  getHttpOperationParameter,
+  UsageFlags,
+} from "@azure-tools/typespec-client-generator-core";
 import type { HttpStatusCodeRange } from "@typespec/http";
 import type { PythonSdkContext } from "./lib.js";
 import { reportDiagnostic } from "./lib.js";
@@ -45,6 +49,43 @@ export enum ReferredByOperationTypes {
 
 type StructuredStreamKind = "jsonl" | "sse";
 type EmittedType = ReturnType<typeof getType>;
+const pythonKeywords = new Set([
+  "False",
+  "None",
+  "True",
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "try",
+  "while",
+  "with",
+  "yield",
+]);
 
 interface StructuredStreamEvent {
   eventType: string | undefined;
@@ -285,6 +326,93 @@ function emitInitialLroHttpMethod(
   };
 }
 
+function emitLroMetadata(
+  context: PythonSdkContext,
+  method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
+) {
+  const metadata = method.lroMetadata;
+  if (!metadata?.statusMetadata?.length && !metadata?.operationId?.length) return undefined;
+  const operationIdProperty = method.__raw
+    ? getClientOptionValue(context, method.__raw, "lroOperationIdProperty")
+    : undefined;
+  const validOperationIdProperty =
+    operationIdProperty === undefined ||
+    (typeof operationIdProperty === "string" &&
+      /^[A-Za-z_]\w*$/.test(operationIdProperty) &&
+      !pythonKeywords.has(operationIdProperty) &&
+      operationIdProperty !== "details" &&
+      operationIdProperty !== "polling_method" &&
+      operationIdProperty !== "continuation_token" &&
+      operationIdProperty !== "result" &&
+      operationIdProperty !== "status" &&
+      operationIdProperty !== "wait" &&
+      operationIdProperty !== "done");
+  if (!validOperationIdProperty) {
+    reportDiagnostic(context.program, {
+      code: "invalid-lro-operation-id-property",
+      target: method.__raw ?? NoTarget,
+      format: { operationId: method.name, property: String(operationIdProperty) },
+    });
+  }
+  const wirePath = (segments: SdkModelPropertyType[]) =>
+    segments.map((property) => property.serializationOptions.json?.name ?? property.name);
+  const pathId = metadata.operationId?.find((id) => id.kind === "path");
+  const bodyId = metadata.operationId?.find((id) => id.kind === "property");
+  const step = metadata.statusMonitorStep;
+  const pollingOperation =
+    step?.kind === "nextOperationLink" ? step.operation : step?.target.operation;
+  let operationIdUri: { location: string; property: string; pattern: string } | undefined;
+  if (pathId) {
+    const template = pollingOperation?.uriTemplate;
+    const path = template?.split(/\{[?&]/, 1)[0].split("?", 1)[0];
+    const segments = path?.split(/(\{[^{}]*\})/);
+    const parameter = `{${pathId.pathParameter.serializedName}}`;
+    const valid =
+      segments &&
+      segments.filter((segment) => segment === parameter).length === 1 &&
+      segments.every((segment) => /^\{[a-zA-Z0-9._%~-]+\}$/.test(segment) || !/[{}]/.test(segment));
+    if (valid) {
+      const pattern =
+        segments
+          .map((segment) =>
+            segment === parameter
+              ? "(?P<operation_id>[^/]+)"
+              : segment.startsWith("{")
+                ? "[^/]+"
+                : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+          )
+          .join("") + "/?$";
+      const source = pathId.source;
+      operationIdUri = {
+        location: source.location,
+        property:
+          source.location === "ResponseHeader"
+            ? source.property.serializedName
+            : (source.property.serializationOptions.json?.name ?? source.property.name),
+        pattern,
+      };
+    } else {
+      reportDiagnostic(context.program, {
+        code: "unsupported-lro-operation-id-template",
+        target: NoTarget,
+        format: { operationId: method.name, template: template ?? "(missing)" },
+      });
+    }
+  }
+  return {
+    responseModel: getType(context, metadata.pollingInfo.responseModel),
+    statusMetadata: metadata.statusMetadata?.map((selection) => ({
+      propertySegments: wirePath(selection.propertySegments),
+    })),
+    operationIdPath: bodyId ? wirePath(bodyId.propertySegments) : undefined,
+    operationIdProperty: validOperationIdProperty ? operationIdProperty : undefined,
+    operationIdUri,
+    initialResponseIsMonitor: method.operation.responses.some(
+      (response) => response.type === metadata.pollingInfo.responseModel,
+    ),
+  };
+}
+
 function addLroInformation(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
@@ -313,6 +441,7 @@ function addLroInformation(
     exposeStreamKeyword: false,
     description: method.doc ?? "",
     summary: method.summary,
+    lroMetadata: emitLroMetadata(context, method),
   };
 }
 

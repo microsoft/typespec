@@ -329,6 +329,29 @@ The emitter supports different operation patterns:
 - **Paging**: Operations that return paginated results
 - **LRO + Paging**: Combined pattern
 
+### Selected LRO Metadata
+
+For Azure LROs annotated with `@lroStatusMetadata` or `@lroOperationId`, the emitter preserves the selected properties and status-monitor model in the intermediate code model. Each public operation gets its own poller class. For example, `begin_analyze_document` returns `AnalyzeDocumentLROPoller` from the SDK package or `AsyncAnalyzeDocumentLROPoller` from its `aio` package. If a name is taken, the generator inserts a number before `LROPoller` to keep the classes distinct. Resuming the operation returns the same poller type. The selected ID is included in `details["operation_id"]`; a top-level ID property is generated only when configured with `@clientOption("lroOperationIdProperty", "<name>", "python")` on the operation. Unannotated operations retain their existing poller types.
+
+The poller's `details` mapping exposes selected values by their Python client names, using the generated status-monitor deserializer. It reflects the latest successfully decoded monitor response: changed values replace earlier values, absent selected properties are `None`, and failed or canceled responses remain inspectable. Non-success HTTP responses, decoding failures, and a subsequent final-resource request do not replace the monitor snapshot. The `operation_id` property exposes a selected monitor-body ID, falling back to the selected parameter of the initial polling URI. When available, that ID also appears in `details["operation_id"]` unless a selected status property already uses that key. Polling still uses the complete URL, including its query parameters.
+
+Continuation tokens retain Azure Core's existing format. After resuming through the generated begin method, the URI identifier is immediately available, but selected monitor metadata is repopulated only after another monitor response. The default generated polling strategy refreshes metadata; an explicitly supplied custom polling strategy remains responsible for its own behavior.
+
+```python
+poller = client.begin_analyze_document(document, polling_interval=1)
+result = poller.result()
+print(poller.details["operation_id"])
+print(poller.details.get("percent_complete"))
+```
+
+To also expose the operation ID as a top-level property, opt in on that operation:
+
+```typespec
+#suppress "@azure-tools/typespec-client-generator-core/client-option" "configure the Python poller operation ID property"
+@clientOption("lroOperationIdProperty", "operation_id", "python")
+op beginAnalyzeDocument(...);
+```
+
 ### Model Modes
 
 Two model generation modes:
