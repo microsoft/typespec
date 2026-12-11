@@ -73,10 +73,18 @@ export function canNumericConstraintBeJsNumber(type: Type | undefined): boolean 
   }
 }
 
+function isUnconstrained(type: Type | undefined): boolean {
+  return type === undefined || (type.kind === "Intrinsic" && type.name === "unknown");
+}
+
 function numericValueToJs(type: NumericValue, valueConstraint: Type | undefined): number | Numeric {
   const canBeANumber = canNumericConstraintBeJsNumber(valueConstraint);
   if (canBeANumber) {
     const asNumber = type.value.asNumber();
+    // `unknown` (or no constraint) does not promise a JS number, so keep the exact value.
+    if (asNumber === null && isUnconstrained(valueConstraint)) {
+      return type.value;
+    }
     compilerAssert(
       asNumber !== null,
       `Numeric value '${type.value.toString()}' is not able to convert to a number without losing precision.`,
