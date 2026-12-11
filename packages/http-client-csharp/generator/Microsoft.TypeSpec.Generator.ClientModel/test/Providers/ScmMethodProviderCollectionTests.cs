@@ -10,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Net.ServerSentEvents;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -4253,6 +4254,289 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.AreEqual(
                 Helpers.GetExpectedFromFile(),
                 protocolMethod.BodyStatements!.ToDisplayString());
+        }
+
+        [Test]
+        public async Task OptionsBagOverride_OptionalBag_ProtocolExpandsBagNullSafe()
+        {
+            // An optional bag defaults to null, so expanding it for CreateRequest must not dereference it directly.
+            var resamplingEnum = InputFactory.StringEnum(
+                "Resampling",
+                [("Nearest", "nearest"), ("Bilinear", "bilinear")],
+                isExtensible: true);
+            var optionsModel = InputFactory.Model(
+                "GetWidgetOptions",
+                properties:
+                [
+                    InputFactory.Property("filter", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "filter"),
+                    InputFactory.Property("top", InputPrimitiveType.Int32, isRequired: false, isHttpMetadata: true, wireName: "top"),
+                    // Required in the bag but optional on the wire, so the enum leaf itself is not nullable.
+                    InputFactory.Property("resampling", resamplingEnum, isRequired: true, isHttpMetadata: true, wireName: "resampling"),
+                ]);
+
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: false, location: InputRequestLocation.Query);
+
+            var idParam = InputFactory.PathParameter("id", InputPrimitiveType.String, isRequired: true);
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            filterParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false)]);
+            var topParam = InputFactory.QueryParameter("top", InputPrimitiveType.Int32, isRequired: false, serializedName: "top");
+            topParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("top", InputPrimitiveType.Int32, isRequired: false)]);
+            var resamplingParam = InputFactory.QueryParameter("resampling", InputPrimitiveType.String, isRequired: false, serializedName: "resampling");
+            resamplingParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("resampling", resamplingEnum, isRequired: true)]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "GetWidget",
+                InputFactory.Operation("GetWidget", parameters: [idParam, filterParam, topParam, resamplingParam], responses: [InputFactory.OperationResponse([200])]),
+                parameters:
+                [
+                    InputFactory.MethodParameter("id", InputPrimitiveType.String, isRequired: true, location: InputRequestLocation.Path),
+                    optionsMethodParameter,
+                ]);
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            // The convenience method forwards the (possibly null) bag as-is, without asserting it.
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
+            Assert.AreEqual(
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+        }
+
+        [Test]
+        public async Task OptionsBagOverride_OptionalBag_PagingExpandsBagNullSafe()
+        {
+            // Both paging methods expand the bag for the collection result, so a null bag must not be dereferenced.
+            var optionsModel = InputFactory.Model(
+                "GetWidgetsOptions",
+                properties:
+                [
+                    InputFactory.Property("filter", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "filter"),
+                ]);
+            var itemModel = InputFactory.Model(
+                "Widget",
+                properties: [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: false, location: InputRequestLocation.Query);
+
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            filterParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false)]);
+
+            var response = InputFactory.OperationResponse(
+                [200],
+                InputFactory.Model("Page", properties: [InputFactory.Property("items", InputFactory.Array(itemModel))]));
+            var serviceMethod = InputFactory.PagingServiceMethod(
+                "GetWidgets",
+                InputFactory.Operation("GetWidgets", parameters: [filterParam], responses: [response]),
+                parameters: [optionsMethodParameter],
+                pagingMetadata: InputFactory.PagingMetadata(["items"], null, null));
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel, itemModel]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
+            Assert.AreEqual(
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OptionsBagOverride_OptionalBagWithRequiredParam_TreatedAsRequired(bool modelAsStruct)
+        {
+            // The spec marks the bag optional, but required wire parameters can only be supplied through it, so it is
+            // generated as required on both the convenience and protocol methods, and a warning is reported.
+            var optionsModel = InputFactory.Model(
+                "GetWidgetOptions",
+                modelAsStruct: modelAsStruct,
+                properties:
+                [
+                    InputFactory.Property("id", InputPrimitiveType.String, isRequired: true, isHttpMetadata: true, wireName: "id"),
+                    InputFactory.Property("count", InputPrimitiveType.Int32, isRequired: true, isHttpMetadata: true, wireName: "count"),
+                    InputFactory.Property("filter", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "filter"),
+                ]);
+
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: false, location: InputRequestLocation.Query);
+
+            var idParam = InputFactory.PathParameter("id", InputPrimitiveType.String, isRequired: true);
+            idParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("id", InputPrimitiveType.String, isRequired: true)]);
+            var countParam = InputFactory.QueryParameter("count", InputPrimitiveType.Int32, isRequired: true, serializedName: "count");
+            countParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("count", InputPrimitiveType.Int32, isRequired: true)]);
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            filterParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false)]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "GetWidget",
+                InputFactory.Operation("GetWidget", parameters: [idParam, countParam, filterParam], responses: [InputFactory.OperationResponse([200])]),
+                parameters: [optionsMethodParameter]);
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            using var diagnostics = new MemoryStream();
+            using var emitter = new Emitter(diagnostics);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
+            var baselineSuffix = modelAsStruct ? ",Struct" : string.Empty;
+            Assert.AreEqual(Helpers.GetExpectedFromFile($"Protocol{baselineSuffix}"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile($"Convenience{baselineSuffix}"), WriteMethod(convenienceMethod!));
+            Assert.AreEqual(
+                Helpers.GetExpectedFromFile("CreateRequest"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+
+            // Client methods can be rebuilt (for example during back-compat processing); the warning is reported once.
+            _ = new ScmMethodProviderCollection(serviceMethod, client!).Count;
+            var diagnostic = GetDiagnostics(diagnostics).Single();
+            Assert.AreEqual("optional-parameter-with-required-parameters", diagnostic.GetProperty("code").GetString());
+            Assert.AreEqual("warning", diagnostic.GetProperty("severity").GetString());
+            Assert.AreEqual(
+                "Parameter 'options' of operation 'GetWidget' is optional but contains required parameter(s) 'id', 'count', so it is generated as a required parameter. Mark 'options' as required to remove this warning.",
+                diagnostic.GetProperty("message").GetString());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OptionsBagOverride_LocationlessRequiredBag_PrecedesOptionalParameters(bool bagIsRequired)
+        {
+            // The emitter gives an options bag no request location, so it sorts with the optional parameters. When the
+            // bag is required (as declared, or because it carries a required wire parameter) and follows an optional
+            // parameter, it must move ahead of it; otherwise the convenience method fails to compile (CS1737).
+            var optionsModel = InputFactory.Model(
+                "GetWidgetOptions",
+                properties:
+                [
+                    InputFactory.Property("id", InputPrimitiveType.String, isRequired: true, isHttpMetadata: true, wireName: "id"),
+                    InputFactory.Property("count", InputPrimitiveType.Int32, isRequired: true, isHttpMetadata: true, wireName: "count"),
+                ]);
+
+            var filterMethodParameter = InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false, location: InputRequestLocation.Query);
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: bagIsRequired, location: InputRequestLocation.None);
+
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            var idParam = InputFactory.PathParameter("id", InputPrimitiveType.String, isRequired: true);
+            idParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("id", InputPrimitiveType.String, isRequired: true)]);
+            var countParam = InputFactory.QueryParameter("count", InputPrimitiveType.Int32, isRequired: true, serializedName: "count");
+            countParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("count", InputPrimitiveType.Int32, isRequired: true)]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "GetWidget",
+                InputFactory.Operation("GetWidget", parameters: [filterParam, idParam, countParam], responses: [InputFactory.OperationResponse([200])]),
+                parameters: [filterMethodParameter, optionsMethodParameter]);
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
+            // Whether the bag is required as declared or promoted, the generated methods are the same.
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
+        }
+
+        [TestCase("Constant")]
+        [TestCase("Repeatability")]
+        public async Task OptionsBagOverride_OptionalBagWithRequestSuppliedHeader_StaysOptional(string headerKind)
+        {
+            // A required header that CreateRequest writes itself (a constant, or a special header such as
+            // Repeatability-Request-ID) is not supplied by the caller, so it neither forces the protocol method to
+            // stay flattened nor requires the optional bag to be passed.
+            var (headerName, headerType, headerScope) = headerKind == "Constant"
+                ? ("x-kind", (InputType)InputFactory.Literal.String("fixed"), InputParameterScope.Constant)
+                : ("Repeatability-Request-ID", InputPrimitiveType.String, InputParameterScope.Method);
+            var optionsModel = InputFactory.Model(
+                "GetWidgetOptions",
+                properties:
+                [
+                    InputFactory.Property("header", headerType, isRequired: true, isHttpMetadata: true, wireName: headerName),
+                    InputFactory.Property("filter", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "filter"),
+                ]);
+
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: false, location: InputRequestLocation.Query);
+
+            var headerParam = InputFactory.HeaderParameter("header", headerType, isRequired: true, serializedName: headerName, scope: headerScope);
+            headerParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("header", headerType, isRequired: true)]);
+            var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
+            filterParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false)]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "GetWidget",
+                InputFactory.Operation("GetWidget", parameters: [headerParam, filterParam], responses: [InputFactory.OperationResponse([200])]),
+                parameters: [optionsMethodParameter]);
+
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            using var diagnostics = new MemoryStream();
+            using var emitter = new Emitter(diagnostics);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient], inputModels: () => [optionsModel]);
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
+            var protocolMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(protocolMethod);
+            Assert.IsNotNull(convenienceMethod);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
+            Assert.AreEqual(
+                Helpers.GetExpectedFromFile($"CreateRequest,{headerKind}"),
+                WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
+
+            // The caller never supplies the header, so the bag is not treated as required and no warning is reported.
+            Assert.IsEmpty(GetDiagnostics(diagnostics));
+        }
+
+        private static List<JsonElement> GetDiagnostics(MemoryStream notifications)
+        {
+            return Encoding.UTF8.GetString(notifications.ToArray())
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => JsonDocument.Parse(line).RootElement)
+                .Where(notification => notification.GetProperty("method").GetString() == "diagnostic")
+                .Select(notification => notification.GetProperty("params"))
+                .ToList();
+        }
+
+        private static string WriteMethod(MethodProvider method)
+        {
+            using var writer = new CodeWriter();
+            writer.WriteMethod(method);
+            return writer.ToString(false);
         }
 
         [Test]
