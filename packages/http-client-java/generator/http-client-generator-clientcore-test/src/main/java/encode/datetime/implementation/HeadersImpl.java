@@ -2,7 +2,6 @@ package encode.datetime.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -88,7 +87,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/datetime/header/default");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), String.valueOf(value));
+                httpRequest.getHeaders().add(EncodeDatetimeCustomHeaderNames.VALUE, String.valueOf(value));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -109,7 +108,7 @@ public final class HeadersImpl {
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/datetime/header/rfc3339");
             if (value != null) {
                 httpRequest.getHeaders()
-                    .add(HttpHeaderName.fromString("value"), value.format(DateTimeFormatter.ISO_INSTANT));
+                    .add(EncodeDatetimeCustomHeaderNames.VALUE, value.format(DateTimeFormatter.ISO_INSTANT));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -129,7 +128,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/datetime/header/rfc7231");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), String.valueOf(value));
+                httpRequest.getHeaders().add(EncodeDatetimeCustomHeaderNames.VALUE, String.valueOf(value));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -148,7 +147,7 @@ public final class HeadersImpl {
         public Response<Void> unixTimestamp(String endpoint, long value, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/datetime/header/unix-timestamp");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), String.valueOf(value));
+            httpRequest.getHeaders().add(EncodeDatetimeCustomHeaderNames.VALUE, String.valueOf(value));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -167,7 +166,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/datetime/header/unix-timestamp-array");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), value);
+                httpRequest.getHeaders().add(EncodeDatetimeCustomHeaderNames.VALUE, value);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

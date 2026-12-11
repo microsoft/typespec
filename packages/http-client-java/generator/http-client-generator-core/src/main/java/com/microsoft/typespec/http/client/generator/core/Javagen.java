@@ -291,6 +291,7 @@ public class Javagen extends NewPlugin {
                 }
             }
         }
+        javaPackage.addCustomHeaderNames();
         return javaPackage;
     }
 

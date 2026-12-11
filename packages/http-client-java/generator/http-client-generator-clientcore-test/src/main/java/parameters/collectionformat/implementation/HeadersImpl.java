@@ -2,7 +2,6 @@ package parameters.collectionformat.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -78,7 +77,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/parameters/collection-format/header/csv");
             if (colors != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("colors"), colors);
+                httpRequest.getHeaders().add(ParametersCollectionformatCustomHeaderNames.COLORS, colors);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

@@ -144,7 +144,7 @@ public final class ModelsImpl {
                 .setUri(endpoint + "/parameters/spread/model/composite-request-without-body/"
                     + UriEscapers.PATH_ESCAPER.escape(name));
             if (testHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("test-header"), testHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.TEST_HEADER, testHeader);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -166,7 +166,7 @@ public final class ModelsImpl {
                 .setUri(
                     endpoint + "/parameters/spread/model/composite-request/" + UriEscapers.PATH_ESCAPER.escape(name));
             if (testHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("test-header"), testHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.TEST_HEADER, testHeader);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -196,7 +196,7 @@ public final class ModelsImpl {
                 .setUri(endpoint + "/parameters/spread/model/composite-request-mix/"
                     + UriEscapers.PATH_ESCAPER.escape(name));
             if (testHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("test-header"), testHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.TEST_HEADER, testHeader);
             }
             if (spreadCompositeRequestMixRequest != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);

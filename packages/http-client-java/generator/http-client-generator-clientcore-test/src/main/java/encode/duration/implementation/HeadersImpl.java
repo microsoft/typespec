@@ -2,7 +2,6 @@ package encode.duration.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -104,7 +103,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/duration/header/default");
             if (duration != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+                httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -124,7 +123,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/duration/header/iso8601");
             if (duration != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+                httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -144,7 +143,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/iso8601-array");
             if (duration != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), duration);
+                httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, duration);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -163,7 +162,7 @@ public final class HeadersImpl {
         public Response<Void> int32Seconds(String endpoint, long duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/int32-seconds");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -181,7 +180,7 @@ public final class HeadersImpl {
         public Response<Void> int32SecondsLargerUnit(String endpoint, long duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/int32-seconds-larger-unit");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -199,7 +198,7 @@ public final class HeadersImpl {
         public Response<Void> floatSeconds(String endpoint, double duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/float-seconds");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -217,7 +216,7 @@ public final class HeadersImpl {
         public Response<Void> floatSecondsLargerUnit(String endpoint, double duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/float-seconds-larger-unit");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -235,7 +234,7 @@ public final class HeadersImpl {
         public Response<Void> float64Seconds(String endpoint, double duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/float64-seconds");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -253,7 +252,7 @@ public final class HeadersImpl {
         public Response<Void> int32Milliseconds(String endpoint, long duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/int32-milliseconds");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -272,7 +271,7 @@ public final class HeadersImpl {
             RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/int32-milliseconds-larger-unit");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -290,7 +289,7 @@ public final class HeadersImpl {
         public Response<Void> floatMilliseconds(String endpoint, double duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/float-milliseconds");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -309,7 +308,7 @@ public final class HeadersImpl {
             RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/float-milliseconds-larger-unit");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -327,7 +326,7 @@ public final class HeadersImpl {
         public Response<Void> float64Milliseconds(String endpoint, double duration, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/float64-milliseconds");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), String.valueOf(duration));
+            httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, String.valueOf(duration));
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
             try (Response<BinaryData> networkResponse = this.httpPipeline.send(httpRequest)) {
@@ -346,7 +345,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/duration/header/int32-milliseconds-array");
             if (duration != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("duration"), duration);
+                httpRequest.getHeaders().add(EncodeDurationCustomHeaderNames.DURATION, duration);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

@@ -11,11 +11,11 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
 import tsptest.naming.implementation.NamingOpsImpl;
+import tsptest.naming.implementation.TsptestNamingCustomHeaderNames;
 import tsptest.naming.models.DataRequest;
 import tsptest.naming.models.DataResponse;
 import tsptest.naming.models.GetAnonymousResponse;
@@ -110,7 +110,7 @@ public final class NamingClient {
         // Generated convenience method for postWithResponse
         RequestOptions requestOptions = new RequestOptions();
         if (etag != null) {
-            requestOptions.setHeader(HttpHeaderName.ETAG, etag);
+            requestOptions.setHeader(TsptestNamingCustomHeaderNames.ETAG, etag);
         }
         return postWithResponse(name, BinaryData.fromObject(body), requestOptions).getValue()
             .toObject(DataResponse.class);

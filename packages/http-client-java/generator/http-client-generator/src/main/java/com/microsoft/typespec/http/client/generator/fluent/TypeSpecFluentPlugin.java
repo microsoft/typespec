@@ -138,6 +138,7 @@ public class TypeSpecFluentPlugin extends FluentGen {
         if (JavaSettings.getInstance().getExperimentalAnnotation() != null) {
             javaPackage.addExperimentalAnnotation();
         }
+        javaPackage.addCustomHeaderNames();
 
         if (emitterOptions.getIncludeApiViewProperties() == Boolean.TRUE) {
             TypeSpecMetadata metadata = new TypeSpecMetadata.Builder().artifactId(FluentUtils.getArtifactId())

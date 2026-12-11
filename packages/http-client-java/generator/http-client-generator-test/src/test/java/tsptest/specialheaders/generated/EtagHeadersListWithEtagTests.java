@@ -22,7 +22,7 @@ public final class EtagHeadersListWithEtagTests extends SpecialHeadersClientTest
         // response assertion
         Assertions.assertEquals(200, response.iterableByPage().iterator().next().getStatusCode());
         Assertions.assertEquals("\"64e005\"",
-            response.iterableByPage().iterator().next().getHeaders().get(HttpHeaderName.fromString("ETag")).getValue());
+            response.iterableByPage().iterator().next().getHeaders().get(HttpHeaderName.ETAG).getValue());
         Resource firstItem = response.iterator().next();
         Assertions.assertNotNull(firstItem);
         // verify property "id"

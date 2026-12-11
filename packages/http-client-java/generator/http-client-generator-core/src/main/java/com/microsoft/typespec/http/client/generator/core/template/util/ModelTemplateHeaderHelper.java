@@ -15,13 +15,11 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.MapTy
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PrimitiveType;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaBlock;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaClass;
-import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaModifier;
-import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaVisibility;
 import com.microsoft.typespec.http.client.generator.core.template.ModelTemplate;
-import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.utils.CoreUtils;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,45 +32,9 @@ import java.util.TreeMap;
  * Utility class for {@link ModelTemplate} that handles generating {@code HttpHeaders} deserialization to POJOs.
  */
 public final class ModelTemplateHeaderHelper {
-    private static final Map<String, String> HEADER_TO_KNOWN_HTTPHEADERNAME;
-    private static final Map<String, String> CLIENTCORE_HEADER_TO_KNOWN_HTTPHEADERNAME;
-
-    static {
-        Map<String, String> headerToKnownHttpHeaderName = new TreeMap<>(String::compareToIgnoreCase);
-        Map<String, String> clientCoreHeaderToKnownHttpHeaderName = new TreeMap<>(String::compareToIgnoreCase);
-        for (Field httpHeaderNameConstant : io.clientcore.core.http.models.HttpHeaderName.class.getDeclaredFields()) {
-            if (httpHeaderNameConstant.getType() != io.clientcore.core.http.models.HttpHeaderName.class
-                || !isPublicConstant(httpHeaderNameConstant.getModifiers())) {
-                continue;
-            }
-
-            try {
-                io.clientcore.core.http.models.HttpHeaderName httpHeaderName
-                    = (io.clientcore.core.http.models.HttpHeaderName) httpHeaderNameConstant.get(null);
-                String constantName = httpHeaderNameConstant.getName();
-                headerToKnownHttpHeaderName.put(httpHeaderName.getCaseInsensitiveName(), constantName);
-                clientCoreHeaderToKnownHttpHeaderName.put(httpHeaderName.getCaseInsensitiveName(), constantName);
-            } catch (IllegalAccessException ignored) {
-                // Do nothing.
-            }
-        }
-
-        // ClientCore and azure-core have the same HttpHeaderNames for the most part, so just use ClientCore's
-        // HttpHeaderNames for both maps. Then add the few extra azure-core headers here.
-        // If HttpHeaderNames are missed from azure-core, they will be handled as unknown headers, which has effectively
-        // no difference from this optimization other than code bloat.
-        headerToKnownHttpHeaderName.put("Azure-AsyncOperation", "AZURE_ASYNCOPERATION");
-        headerToKnownHttpHeaderName.put("Operation-Location", "OPERATION_LOCATION");
-        headerToKnownHttpHeaderName.put("retry-after-ms", "RETRY_AFTER_MS");
-        headerToKnownHttpHeaderName.put("x-ms-client-id", "X_MS_CLIENT_ID");
-        headerToKnownHttpHeaderName.put("x-ms-client-request-id", "X_MS_CLIENT_REQUEST_ID");
-        headerToKnownHttpHeaderName.put("x-ms-date", "X_MS_DATE");
-        headerToKnownHttpHeaderName.put("x-ms-request-id", "X_MS_REQUEST_ID");
-        headerToKnownHttpHeaderName.put("x-ms-retry-after-ms", "X_MS_RETRY_AFTER_MS");
-
-        HEADER_TO_KNOWN_HTTPHEADERNAME = Collections.unmodifiableMap(headerToKnownHttpHeaderName);
-        CLIENTCORE_HEADER_TO_KNOWN_HTTPHEADERNAME = Collections.unmodifiableMap(clientCoreHeaderToKnownHttpHeaderName);
-    }
+    private static final Map<String, HeaderNameConstant> CLIENTCORE_HEADER_NAMES
+        = getHeaderNameConstants(HttpHeaderName.class);
+    private static final Map<String, HeaderNameConstant> AZURE_CORE_HEADER_NAMES = getAzureCoreHeaderNameConstants();
 
     /**
      * Adds an {@code HttpHeaders}-based constructor to a model.
@@ -83,8 +45,6 @@ public final class ModelTemplateHeaderHelper {
      */
     public static void addCustomStronglyTypedHeadersConstructor(JavaClass classBlock, ClientModel model,
         JavaSettings settings) {
-        addHttpHeaderNameConstants(classBlock, model);
-
         classBlock.lineComment("HttpHeaders containing the raw property values.");
         classBlock.javadocComment(comment -> {
             comment.description("Creates an instance of " + model.getName() + " class.");
@@ -114,67 +74,75 @@ public final class ModelTemplateHeaderHelper {
     }
 
     /**
-     * Gets an expression of HttpHeaderName instance.
-     * <p>
-     * For known name, it would be {@code HttpHeaderName.IF_MATCH}. For unknown name, it would be
-     * {@code HttpHeaderName.fromString("foo")}.
+     * Gets a predefined header constant when available, otherwise a creation expression for the generator to collect.
      *
-     * @param headerName the header name
-     * @return the expression of HttpHeaderName instance.
+     * @param headerName The header name.
+     * @return The header-name expression.
      */
     public static String getHttpHeaderNameInstanceExpression(String headerName) {
-        // match the init logic of HEADER_TO_KNOWN_HTTPHEADERNAME
-        String caseInsensitiveName = HttpHeaderName.fromString(headerName).getCaseInsensitiveName();
-        if (JavaSettings.getInstance().isAzureV1()) {
-            if (HEADER_TO_KNOWN_HTTPHEADERNAME.containsKey(caseInsensitiveName)) {
-                // known name
-                return "HttpHeaderName." + HEADER_TO_KNOWN_HTTPHEADERNAME.get(caseInsensitiveName);
-            } else {
-                return "HttpHeaderName.fromString(" + ClassType.STRING.defaultValueExpression(headerName) + ")";
-            }
-        } else {
-            if (CLIENTCORE_HEADER_TO_KNOWN_HTTPHEADERNAME.containsKey(caseInsensitiveName)) {
-                // known name
-                return "HttpHeaderName." + HEADER_TO_KNOWN_HTTPHEADERNAME.get(caseInsensitiveName);
-            } else {
-                return "HttpHeaderName.fromString(" + ClassType.STRING.defaultValueExpression(headerName) + ")";
-            }
-        }
-
+        String constant = getKnownHeaderNameConstant(headerName);
+        return constant == null
+            ? "HttpHeaderName.fromString(" + ClassType.STRING.defaultValueExpression(headerName) + ")"
+            : "HttpHeaderName." + constant;
     }
 
     /**
-     * Adds {@code private static final} {@link HttpHeaderName} constants representing the headers that are used by the
-     * {@link ClientModel}.
+     * Gets the name of the runtime {@code HttpHeaderName} constant for a header, if one exists.
      *
-     * @param classBlock The class block for the model.
-     * @param model The model itself.
+     * @param headerName The header name.
+     * @return The constant name, or {@code null} if the runtime has no constant for the header.
      */
-    private static void addHttpHeaderNameConstants(JavaClass classBlock, ClientModel model) {
-        for (ClientModelProperty property : model.getProperties()) {
-            if (!CoreUtils.isNullOrEmpty(property.getHeaderCollectionPrefix())) {
-                // Header collections aren't able to use HttpHeaderName.
-                continue;
-            }
+    public static String getKnownHeaderNameConstant(String headerName) {
+        HeaderNameConstant constant
+            = (JavaSettings.getInstance().isAzureV1() ? AZURE_CORE_HEADER_NAMES : CLIENTCORE_HEADER_NAMES)
+                .get(headerName);
+        return constant != null && constant.wireName().equals(headerName) ? constant.name() : null;
+    }
 
-            if (JavaSettings.getInstance().isAzureV1()
-                && HEADER_TO_KNOWN_HTTPHEADERNAME.containsKey(property.getSerializedName())) {
-                // Header is a well-known HttpHeaderName, don't need to create a private constant.
-                continue;
-            }
+    private static Map<String, HeaderNameConstant> getAzureCoreHeaderNameConstants() {
+        Map<String, HeaderNameConstant> constants = new TreeMap<>(String::compareToIgnoreCase);
+        constants.putAll(CLIENTCORE_HEADER_NAMES);
+        constants.remove("Keep-Alive");
+        addHeaderNameConstant(constants, "Azure-AsyncOperation", "AZURE_ASYNCOPERATION");
+        addHeaderNameConstant(constants, "azure-deprecating", "AZURE_DEPRECATING");
+        addHeaderNameConstant(constants, "HTTP2-Settings", "HTTP2_SETTINGS");
+        addHeaderNameConstant(constants, "Operation-Location", "OPERATION_LOCATION");
+        addHeaderNameConstant(constants, "retry-after-ms", "RETRY_AFTER_MS");
+        addHeaderNameConstant(constants, "x-ms-client-id", "X_MS_CLIENT_ID");
+        addHeaderNameConstant(constants, "x-ms-client-request-id", "X_MS_CLIENT_REQUEST_ID");
+        addHeaderNameConstant(constants, "x-ms-date", "X_MS_DATE");
+        addHeaderNameConstant(constants, "x-ms-request-id", "X_MS_REQUEST_ID");
+        addHeaderNameConstant(constants, "x-ms-retry-after-ms", "X_MS_RETRY_AFTER_MS");
+        return Collections.unmodifiableMap(constants);
+    }
 
-            if (!JavaSettings.getInstance().isAzureV1()
-                && CLIENTCORE_HEADER_TO_KNOWN_HTTPHEADERNAME.containsKey(property.getSerializedName())) {
-                // Header is a well-known HttpHeaderName, don't need to create a private constant.
-                continue;
-            }
+    private static void addHeaderNameConstant(Map<String, HeaderNameConstant> constants, String wireName,
+        String constantName) {
+        constants.put(wireName, new HeaderNameConstant(constantName, wireName));
+    }
 
-            String headerName = property.getSerializedName();
-            String constantName = CodeNamer.getEnumMemberName(headerName);
-            classBlock.variable(
-                "HttpHeaderName " + constantName + " = HttpHeaderName.fromString(\"" + headerName + "\")",
-                JavaVisibility.Private, JavaModifier.Static, JavaModifier.Final);
+    private static Map<String, HeaderNameConstant> getHeaderNameConstants(Class<?> headerNameClass) {
+        Map<String, HeaderNameConstant> constants = new TreeMap<>(String::compareToIgnoreCase);
+        try {
+            Method getCaseInsensitiveName = headerNameClass.getMethod("getCaseInsensitiveName");
+            Method getCaseSensitiveName = headerNameClass.getMethod("getCaseSensitiveName");
+            for (Field field : headerNameClass.getDeclaredFields()) {
+                if (field.getType() != headerNameClass || !isPublicConstant(field.getModifiers())) {
+                    continue;
+                }
+
+                Object value = field.get(null);
+                String key = (String) getCaseInsensitiveName.invoke(value);
+                String wireName = (String) getCaseSensitiveName.invoke(value);
+                constants.put(key, new HeaderNameConstant(field.getName(), wireName));
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
         }
+        return Collections.unmodifiableMap(constants);
+    }
+
+    private record HeaderNameConstant(String name, String wireName) {
     }
 
     private static void generateHeaderDeserializationFunction(ClientModelProperty property, JavaBlock javaBlock) {
@@ -186,12 +154,7 @@ public final class ModelTemplateHeaderHelper {
                 || wireType instanceof GenericType);
 
         // No matter the wire type the rawHeaders will need to be accessed.
-        String knownHttpHeaderNameConstant = JavaSettings.getInstance().isAzureV1()
-            ? HEADER_TO_KNOWN_HTTPHEADERNAME.get(property.getSerializedName())
-            : CLIENTCORE_HEADER_TO_KNOWN_HTTPHEADERNAME.get(property.getSerializedName());
-        String httpHeaderName = knownHttpHeaderNameConstant != null
-            ? "HttpHeaderName." + knownHttpHeaderNameConstant
-            : CodeNamer.getEnumMemberName(property.getSerializedName());
+        String httpHeaderName = getHttpHeaderNameInstanceExpression(property.getSerializedName());
 
         String rawHeaderAccess = "rawHeaders.getValue(" + httpHeaderName + ")";
         if (needsNullGuarding) {

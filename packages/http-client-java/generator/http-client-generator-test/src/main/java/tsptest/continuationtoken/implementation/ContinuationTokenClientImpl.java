@@ -19,7 +19,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.HttpPipeline;
 import com.azure.core.http.HttpPipelineBuilder;
 import com.azure.core.http.policy.RetryPolicy;
@@ -471,7 +470,7 @@ public final class ContinuationTokenClientImpl {
             .withContext(
                 context -> service.visibleHeader(this.getEndpoint(), APPLICATION_JSON, requestOptions, context))
             .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
-                res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null));
+                res.getHeaders().getValue(TsptestContinuationtokenCustomHeaderNames.NEXT_TOKEN), null));
     }
 
     /**
@@ -573,7 +572,7 @@ public final class ContinuationTokenClientImpl {
         Response<BinaryData> res
             = service.visibleHeaderSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
         return createPagedResponse(res, getValues(res.getValue(), "pets"),
-            res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null);
+            res.getHeaders().getValue(TsptestContinuationtokenCustomHeaderNames.NEXT_TOKEN), null);
     }
 
     /**
@@ -675,7 +674,7 @@ public final class ContinuationTokenClientImpl {
         return FluxUtil
             .withContext(context -> service.defaultQuery(this.getEndpoint(), APPLICATION_JSON, requestOptions, context))
             .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
-                res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null));
+                res.getHeaders().getValue(TsptestContinuationtokenCustomHeaderNames.NEXT_TOKEN), null));
     }
 
     /**
@@ -785,7 +784,7 @@ public final class ContinuationTokenClientImpl {
         Response<BinaryData> res
             = service.defaultQuerySync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
         return createPagedResponse(res, getValues(res.getValue(), "pets"),
-            res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null);
+            res.getHeaders().getValue(TsptestContinuationtokenCustomHeaderNames.NEXT_TOKEN), null);
     }
 
     /**

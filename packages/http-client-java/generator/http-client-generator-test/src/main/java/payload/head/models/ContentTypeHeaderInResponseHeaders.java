@@ -8,6 +8,7 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.HttpHeaders;
+import payload.head.implementation.PayloadHeadCustomHeaderNames;
 
 /**
  * The ContentTypeHeaderInResponseHeaders model.
@@ -26,8 +27,6 @@ public final class ContentTypeHeaderInResponseHeaders {
     @Generated
     private final String metadata;
 
-    private static final HttpHeaderName X_MS_META = HttpHeaderName.fromString("x-ms-meta");
-
     // HttpHeaders containing the raw property values.
     /**
      * Creates an instance of ContentTypeHeaderInResponseHeaders class.
@@ -36,7 +35,7 @@ public final class ContentTypeHeaderInResponseHeaders {
      */
     public ContentTypeHeaderInResponseHeaders(HttpHeaders rawHeaders) {
         this.contentType = rawHeaders.getValue(HttpHeaderName.CONTENT_TYPE);
-        this.metadata = rawHeaders.getValue(X_MS_META);
+        this.metadata = rawHeaders.getValue(PayloadHeadCustomHeaderNames.X_MS_META);
     }
 
     /**

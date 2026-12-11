@@ -8,6 +8,7 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.HttpHeaders;
+import tsptest.maxoverloadmodel.implementation.TsptestMaxoverloadmodelCustomHeaderNames;
 
 /**
  * The GetResourceMetadataHeaders model.
@@ -26,8 +27,6 @@ public final class GetResourceMetadataHeaders {
     @Generated
     private final Integer resourceCount;
 
-    private static final HttpHeaderName X_RESOURCE_COUNT = HttpHeaderName.fromString("x-resource-count");
-
     // HttpHeaders containing the raw property values.
     /**
      * Creates an instance of GetResourceMetadataHeaders class.
@@ -36,7 +35,7 @@ public final class GetResourceMetadataHeaders {
      */
     public GetResourceMetadataHeaders(HttpHeaders rawHeaders) {
         this.eTag = rawHeaders.getValue(HttpHeaderName.ETAG);
-        String resourceCount = rawHeaders.getValue(X_RESOURCE_COUNT);
+        String resourceCount = rawHeaders.getValue(TsptestMaxoverloadmodelCustomHeaderNames.X_RESOURCE_COUNT);
         if (resourceCount != null) {
             this.resourceCount = Integer.parseInt(resourceCount);
         } else {

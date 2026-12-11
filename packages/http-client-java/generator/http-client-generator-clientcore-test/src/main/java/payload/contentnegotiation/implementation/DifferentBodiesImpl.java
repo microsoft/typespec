@@ -2,7 +2,6 @@ package payload.contentnegotiation.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -81,7 +80,7 @@ public final class DifferentBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/content-negotiation/different-body");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("accept"), accept);
+                httpRequest.getHeaders().add(PayloadContentnegotiationCustomHeaderNames.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -100,7 +99,7 @@ public final class DifferentBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/content-negotiation/different-body");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("accept"), accept);
+                httpRequest.getHeaders().add(PayloadContentnegotiationCustomHeaderNames.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
