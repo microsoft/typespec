@@ -321,14 +321,14 @@ async def test_final_get_at_polling_url_preserves_monitor_metadata(polling, asyn
 @pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
 def test_operation_id_property_is_generated_only_when_configured(polling, async_mode):
     poller_class = polling.AsyncGetJobLROPoller if async_mode else polling.GetJobLROPoller
-    unconfigured_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
+    default_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
     state = metadata_state(polling)
     state.update(response({"status": "Running", "progress": 4, "id": "body-id"}))
     poller = poller_class.__new__(poller_class)
     poller._lro_metadata = state
 
     assert poller.id == "body-id"
-    assert not hasattr(unconfigured_class, "operation_id")
+    assert not hasattr(default_class, "operation_id")
 
 
 @pytest.mark.asyncio
