@@ -580,6 +580,7 @@ function fromPathParameter(
   sdkContext: CSharpEmitterContext,
   p: SdkPathParameter,
   rootApiVersions: string[],
+  isMetadataOnly = false,
 ): [InputPathParameter, readonly Diagnostic[]] {
   const diagnostics = createDiagnosticCollector();
   const parameterType = diagnostics.pipe(fromSdkType(sdkContext, p.type, p));
@@ -604,11 +605,17 @@ function fromPathParameter(
     decorators: p.decorators,
     readOnly: isReadOnly(p),
     crossLanguageDefinitionId: p.crossLanguageDefinitionId,
-    methodParameterSegments: diagnostics.pipe(getMethodParameterSegments(sdkContext, p)),
+    // A metadata-only parameter belongs to an operation that is not emitted, so its
+    // method parameters must not add unrelated types to the code model.
+    methodParameterSegments: isMetadataOnly
+      ? undefined
+      : diagnostics.pipe(getMethodParameterSegments(sdkContext, p)),
     isExactName: p.isExactName,
   };
 
-  sdkContext.__typeCache.updateSdkOperationParameterReferences(p, retVar);
+  if (!isMetadataOnly) {
+    sdkContext.__typeCache.updateSdkOperationParameterReferences(p, retVar);
+  }
   return diagnostics.wrap(retVar);
 }
 
@@ -751,11 +758,12 @@ function loadLongRunningMetadata(
       clients.push(...(client.children ?? []));
     }
   }
+  // Operation IDs do not drive polling, so an unresolvable selection is dropped without blocking generation.
   const reportInvalidSelection = (message: string) => {
     diagnostics.add(
       createDiagnostic({
-        code: "general-error",
-        format: { message: `Invalid LRO metadata for '${method.name}': ${message}` },
+        code: "general-warning",
+        format: { message: `Ignoring invalid LRO metadata for '${method.name}': ${message}` },
         target: method.__raw ?? NoTarget,
       }),
     );
@@ -817,11 +825,15 @@ function loadLongRunningMetadata(
 
     // TCGC constructs a separate polling operation for LRO metadata. Use the actual
     // client method's parameter when it is exposed so its cached input is shared.
+    // Match the TypeSpec parameter because definition IDs can collide, for example
+    // when @alternateType maps several parameters to the same scalar.
+    const selectedParameter = entry.pathParameter;
     const sdkPollingOperation = pollingMethod?.operation ?? pollingOperation;
     const sdkPathParameters = sdkPollingOperation.parameters.filter(
-      (parameter) =>
+      (parameter): parameter is SdkPathParameter =>
         parameter.kind === "path" &&
-        parameter.crossLanguageDefinitionId === entry.pathParameter.crossLanguageDefinitionId,
+        (parameter === selectedParameter ||
+          (selectedParameter.__raw !== undefined && parameter.__raw === selectedParameter.__raw)),
     );
     if (sdkPathParameters.length !== 1) {
       reportInvalidSelection(
@@ -829,9 +841,11 @@ function loadLongRunningMetadata(
       );
       continue;
     }
-    const pathParameter = diagnostics.pipe(
-      fromParameter(sdkContext, sdkPathParameters[0], rootApiVersions),
-    );
+    const pathParameter = pollingMethod
+      ? diagnostics.pipe(fromParameter(sdkContext, sdkPathParameters[0], rootApiVersions))
+      : diagnostics.pipe(
+          fromPathParameter(sdkContext, sdkPathParameters[0], rootApiVersions, true),
+        );
     if (!pathParameter || pathParameter.kind !== "path") {
       reportInvalidSelection("the operation ID path parameter could not be converted.");
       continue;

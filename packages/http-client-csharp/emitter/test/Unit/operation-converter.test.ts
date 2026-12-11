@@ -231,7 +231,7 @@ describe("Operation Converter", () => {
         sdkMethod.lroMetadata.statusMonitorStep = undefined;
         break;
       case "missing path parameter":
-        path.pathParameter.crossLanguageDefinitionId = "missing.parameter";
+        path.pathParameter = { ...path.pathParameter, __raw: undefined };
         break;
       case "missing header source":
         path.source.property = undefined as any;
@@ -250,9 +250,9 @@ describe("Operation Converter", () => {
       ["property"],
     );
     expectDiagnostics(diagnostics, {
-      severity: "error",
-      code: "@typespec/http-client-csharp/general-error",
-      message: /Invalid LRO metadata for 'begin': .*operation ID/,
+      severity: "warning",
+      code: "@typespec/http-client-csharp/general-warning",
+      message: /Ignoring invalid LRO metadata for 'begin': .*operation ID/,
     });
   });
 
@@ -292,10 +292,10 @@ describe("Operation Converter", () => {
       ["path"],
     );
     expectDiagnostics(diagnostics, {
-      severity: "error",
-      code: "@typespec/http-client-csharp/general-error",
+      severity: "warning",
+      code: "@typespec/http-client-csharp/general-warning",
       message:
-        "Invalid LRO metadata for 'begin': a selected property must have a nonempty property path.",
+        "Ignoring invalid LRO metadata for 'begin': a selected property must have a nonempty property path.",
     });
   });
 
@@ -338,6 +338,160 @@ describe("Operation Converter", () => {
     strictEqual(
       path.pathParameter,
       poll.operation.parameters.find((parameter) => parameter.kind === "path"),
+    );
+  });
+
+  it("matches an operation ID path parameter whose definition ID is shared", async () => {
+    const program = await typeSpecCompile(
+      `
+      model Monitor {
+        @lroStatus status: "Running" | "Succeeded" | "Failed" | "Canceled";
+        @lroResult result?: string;
+      }
+      scalar ScopeId extends string;
+      scalar JobId extends string;
+      @get @route("/scopes/{scopeId}/jobs/{jobId}/status")
+      op getStatus(
+        @alternateType(string, "csharp") @path("scopeId") scope: ScopeId,
+        @alternateType(string, "csharp") @lroOperationId @path("jobId") id: JobId
+      ): Monitor;
+      @post @route("/jobs") @pollingOperation(getStatus)
+      op begin(): {
+        @statusCode code: 202;
+        @pollingLocation @header("Operation-Location") location: ResourceLocation<Monitor>;
+      };
+      `,
+      runner,
+      { IsAzureCoreNeeded: true, IsTCGCNeeded: true },
+    );
+    const sdkContext = await createCSharpSdkContext(createEmitterContext(program));
+    const [root, diagnostics] = createModel(sdkContext);
+    deepStrictEqual(diagnostics, []);
+    const start = root.clients[0].methods.find((method) => method.name === "begin");
+    const poll = root.clients[0].methods.find((method) => method.name === "getStatus");
+    ok(start?.kind === "lro");
+    ok(poll);
+    const pathParameters = poll.operation.parameters.filter(
+      (parameter) => parameter.kind === "path",
+    );
+    strictEqual(pathParameters.length, 2);
+    strictEqual(
+      pathParameters[0].crossLanguageDefinitionId,
+      pathParameters[1].crossLanguageDefinitionId,
+    );
+    const selected = start.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+    ok(selected?.kind === "path");
+    strictEqual(
+      selected.pathParameter,
+      pathParameters.find((parameter) => parameter.serializedName === "jobId"),
+    );
+  });
+
+  it("does not emit the method parameters of an unexposed polling operation", async () => {
+    const program = await typeSpecCompile(
+      `
+      model Monitor {
+        @lroStatus status: "Running" | "Succeeded" | "Failed" | "Canceled";
+        @lroResult result?: string;
+      }
+      model FinalResult { value: string; }
+      model StatusOptions {
+        @lroOperationId @path("jobId") id: string;
+        @query unrelated?: string;
+        extra?: [string, int32];
+      }
+      @get @route("/jobs/{jobId}/status")
+      op getStatus(@lroOperationId @path("jobId") id: string, @query unrelated?: string): Monitor;
+      op getStatusOverride(options: StatusOptions): Monitor;
+      @@override(getStatus, getStatusOverride, "csharp");
+      @get @route("/jobs/{jobId}")
+      op getResult(@path("jobId") id: string): FinalResult;
+      @client({ service: Azure.Csharp.Testing })
+      interface PublicOperations {
+        @post @route("/jobs/{jobId}") @pollingOperation(getStatus) @finalOperation(getResult)
+        @useFinalStateVia("original-uri")
+        op begin(@path("jobId") id: string): {
+          @statusCode code: 202;
+          @pollingLocation @header("Operation-Location") location: ResourceLocation<Monitor>;
+          @finalLocation @header("Location") finalLocation: ResourceLocation<FinalResult>;
+        };
+      }
+      `,
+      runner,
+      { IsAzureCoreNeeded: true, IsTCGCNeeded: true },
+    );
+    const sdkContext = await createCSharpSdkContext(createEmitterContext(program));
+    const [root, diagnostics] = createModel(sdkContext);
+    deepStrictEqual(diagnostics, []);
+    strictEqual(
+      root.models.some((model) => model.name === "StatusOptions"),
+      false,
+    );
+    const method = root.clients[0].methods.find((m) => m.name === "begin");
+    ok(method?.kind === "lro");
+    const path = method.lroMetadata.operationId?.find((entry) => entry.kind === "path");
+    ok(path?.kind === "path");
+    strictEqual(path.pathParameter.serializedName, "jobId");
+    strictEqual(path.pathParameter.methodParameterSegments, undefined);
+  });
+
+  it("preserves operation ID selections on a long-running paging method", async () => {
+    const program = await typeSpecCompile(
+      `
+      model Item { name: string; }
+      model ItemPage { @pageItems items: Item[]; @nextLink nextLink?: url; }
+      model Monitor {
+        @lroStatus status: "Running" | "Succeeded" | "Failed" | "Canceled";
+        @lroResult result?: ItemPage;
+        @lroOperationId @encodedName("application/json", "job_id") jobId: string;
+      }
+      @get @route("/jobs/{jobId}/status")
+      op getStatus(@lroOperationId @path("jobId") id: string): Monitor;
+      @post @route("/jobs") @pollingOperation(getStatus) @list
+      op begin(): {
+        @statusCode code: 202;
+        @pollingLocation @header("Operation-Location") location: ResourceLocation<Monitor>;
+        @bodyRoot body: ItemPage;
+      };
+      `,
+      runner,
+      { IsAzureCoreNeeded: true, IsTCGCNeeded: true },
+    );
+    const sdkContext = await createCSharpSdkContext(createEmitterContext(program));
+    const [root, diagnostics] = createModel(sdkContext);
+    deepStrictEqual(diagnostics, []);
+    const start = root.clients[0].methods.find((method) => method.name === "begin");
+    const poll = root.clients[0].methods.find((method) => method.name === "getStatus");
+    ok(start?.kind === "lropaging");
+    ok(poll);
+    deepStrictEqual(start.pagingMetadata?.itemPropertySegments, ["items"]);
+    deepStrictEqual(
+      start.lroMetadata.operationId?.map((entry) => entry.kind),
+      ["path", "property"],
+    );
+    const [path, property] = start.lroMetadata.operationId!;
+    ok(path.kind === "path");
+    ok(property.kind === "property");
+    strictEqual(
+      path.pathParameter,
+      poll.operation.parameters.find((parameter) => parameter.kind === "path"),
+    );
+    strictEqual(path.source.location, "ResponseHeader");
+    strictEqual(path.source.property.serializedName, "Operation-Location");
+    strictEqual(property.property.serializedName, "job_id");
+    strictEqual(property.propertySegments[0], property.property);
+
+    const serialized = JSON.parse(serializeCodeModel(sdkContext, root));
+    const serializedStart = serialized.clients[0].methods.find(
+      (method: { name: string }) => method.name === "begin",
+    );
+    strictEqual(serializedStart.kind, "lropaging");
+    const serializedProperty = serializedStart.lroMetadata.operationId.find(
+      (entry: { kind: string }) => entry.kind === "property",
+    );
+    strictEqual(
+      serializedProperty.propertySegments[0].$ref ?? serializedProperty.propertySegments[0].$id,
+      serializedProperty.property.$id ?? serializedProperty.property.$ref,
     );
   });
 

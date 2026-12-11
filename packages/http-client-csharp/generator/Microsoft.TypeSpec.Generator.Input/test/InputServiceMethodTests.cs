@@ -43,6 +43,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
         [TestCase("path", InputPathParameterStyle.Path)]
         [TestCase("fragment", InputPathParameterStyle.Fragment)]
         [TestCase("future-style", InputPathParameterStyle.Unknown)]
+        [TestCase("2", InputPathParameterStyle.Unknown)]
         [TestCase(null, InputPathParameterStyle.Unknown)]
         public void LoadsPollingIdPathStyle(string? style, InputPathParameterStyle expected)
         {
@@ -261,6 +262,7 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
         [TestCase("ResponseBody", InputOperationLinkLocation.ResponseBody)]
         [TestCase("Self", InputOperationLinkLocation.Self)]
         [TestCase("FutureLocation", InputOperationLinkLocation.Unknown)]
+        [TestCase("1", InputOperationLinkLocation.Unknown)]
         public void LoadsOperationLinkLocations(string location, InputOperationLinkLocation expected)
         {
             var referenceHandler = new TypeSpecReferenceHandler();

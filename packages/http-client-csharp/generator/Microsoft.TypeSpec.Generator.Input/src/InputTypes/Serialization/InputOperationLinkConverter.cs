@@ -31,7 +31,10 @@ namespace Microsoft.TypeSpec.Generator.Input
             {
                 throw new JsonException("Operation link must have a location.");
             }
-            var parsedLocation = Enum.TryParse<InputOperationLinkLocation>(location, ignoreCase: true, out var value) && Enum.IsDefined(value)
+            // Accept only names; Enum.TryParse also accepts numeric strings.
+            var parsedLocation = Enum.TryParse<InputOperationLinkLocation>(location, ignoreCase: true, out var value)
+                && Enum.IsDefined(value)
+                && string.Equals(value.ToString(), location, StringComparison.OrdinalIgnoreCase)
                 ? value
                 : InputOperationLinkLocation.Unknown;
 
