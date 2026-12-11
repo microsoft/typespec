@@ -4412,30 +4412,34 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
         }
 
-        [Test]
-        public async Task OptionsBagOverride_OptionalBagWithConstant_StaysOptional()
+        [TestCase("Constant")]
+        [TestCase("Repeatability")]
+        public async Task OptionsBagOverride_OptionalBagWithRequestSuppliedHeader_StaysOptional(string headerKind)
         {
-            // A required constant is written by CreateRequest rather than supplied by the caller, so it neither forces
-            // the protocol method to stay flattened nor requires the optional bag to be passed.
-            var kindType = InputFactory.Literal.String("fixed");
+            // A required header that CreateRequest writes itself (a constant, or a special header such as
+            // Repeatability-Request-ID) is not supplied by the caller, so it neither forces the protocol method to
+            // stay flattened nor requires the optional bag to be passed.
+            var (headerName, headerType, headerScope) = headerKind == "Constant"
+                ? ("x-kind", (InputType)InputFactory.Literal.String("fixed"), InputParameterScope.Constant)
+                : ("Repeatability-Request-ID", InputPrimitiveType.String, InputParameterScope.Method);
             var optionsModel = InputFactory.Model(
                 "GetWidgetOptions",
                 properties:
                 [
-                    InputFactory.Property("kind", kindType, isRequired: true, isHttpMetadata: true, wireName: "x-kind"),
+                    InputFactory.Property("header", headerType, isRequired: true, isHttpMetadata: true, wireName: headerName),
                     InputFactory.Property("filter", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "filter"),
                 ]);
 
             var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: false, location: InputRequestLocation.Query);
 
-            var kindParam = InputFactory.HeaderParameter("kind", kindType, isRequired: true, serializedName: "x-kind", scope: InputParameterScope.Constant);
-            kindParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("kind", kindType, isRequired: true)]);
+            var headerParam = InputFactory.HeaderParameter("header", headerType, isRequired: true, serializedName: headerName, scope: headerScope);
+            headerParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("header", headerType, isRequired: true)]);
             var filterParam = InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: false, serializedName: "filter");
             filterParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("filter", InputPrimitiveType.String, isRequired: false)]);
 
             var serviceMethod = InputFactory.BasicServiceMethod(
                 "GetWidget",
-                InputFactory.Operation("GetWidget", parameters: [kindParam, filterParam], responses: [InputFactory.OperationResponse([200])]),
+                InputFactory.Operation("GetWidget", parameters: [headerParam, filterParam], responses: [InputFactory.OperationResponse([200])]),
                 parameters: [optionsMethodParameter]);
 
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
@@ -4453,7 +4457,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
             Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
             Assert.AreEqual(
-                Helpers.GetExpectedFromFile("CreateRequest"),
+                Helpers.GetExpectedFromFile($"CreateRequest,{headerKind}"),
                 WriteMethod(client!.RestClient.GetCreateRequestMethod(serviceMethod.Operation)));
         }
 

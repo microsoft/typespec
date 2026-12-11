@@ -1279,31 +1279,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
-                if (inputParam.IsReadOnly)
-                {
-                    continue;
-                }
-
-                if (TryGetAcceptHeaderWithMultipleContentTypes(inputParam, serviceMethod.Operation, out _))
-                {
-                    continue;
-                }
-
-                if (TryGetSpecialHeaderParam(inputParam, out _))
-                {
-                    continue;
-                }
-
-                if (inputParam.Scope != InputParameterScope.Method)
-                {
-                    if (inputParam is not InputBodyParameter &&
-                        !(inputParam is InputMethodParameter { Location: InputRequestLocation.Body }))
-                    {
-                        continue;
-                    }
-                }
-
-                if (inputParam is { IsRequired: true, Type: InputLiteralType or InputEnumTypeValue })
+                if (IsOmittedFromMethodSignatures(inputParam, serviceMethod.Operation))
                 {
                     continue;
                 }
@@ -1472,7 +1448,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     return false;
                 }
 
-                if (!SegmentsPreserveRequiredness(parameter, segments))
+                if (!SegmentsPreserveRequiredness(serviceMethod.Operation, parameter, segments))
                 {
                     return false;
                 }
@@ -1488,9 +1464,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// to supply it. TCGC does not validate this, and when it does not hold, grouping the protocol method
         /// would silently drop the compile-time guarantee that the flattened signature provides.
         /// </summary>
-        private static bool SegmentsPreserveRequiredness(InputParameter parameter, IReadOnlyList<InputMethodParameter> segments)
+        private static bool SegmentsPreserveRequiredness(InputOperation operation, InputParameter parameter, IReadOnlyList<InputMethodParameter> segments)
         {
-            if (!RequiresCallerValue(parameter))
+            if (!RequiresCallerValue(operation, parameter))
             {
                 return true;
             }
@@ -1535,7 +1511,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var parameter in serviceMethod.Operation.Parameters)
             {
-                if (RequiresCallerValue(parameter)
+                if (RequiresCallerValue(serviceMethod.Operation, parameter)
                     && parameter.MethodParameterSegments is { Count: > 1 } segments
                     && (ReferenceEquals(segments[0], methodParameter)
                         || string.Equals(segments[0].Name, methodParameter.Name, StringComparison.OrdinalIgnoreCase)))
@@ -1548,11 +1524,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         /// <summary>
-        /// Determines whether callers must supply a value for <paramref name="parameter"/>. Required constants are
-        /// omitted from method signatures and written by the generated request, so they never need one.
+        /// Determines whether callers must supply a value for <paramref name="parameter"/>. Parameters omitted from
+        /// method signatures are written by the generated request itself, so they never need one.
         /// </summary>
-        private static bool RequiresCallerValue(InputParameter parameter)
-            => parameter is { IsRequired: true } and not { Type: InputLiteralType or InputEnumTypeValue };
+        private static bool RequiresCallerValue(InputOperation operation, InputParameter parameter)
+            => parameter.IsRequired && !IsOmittedFromMethodSignatures(parameter, operation);
+
+        /// <summary>
+        /// Determines whether <paramref name="inputParam"/> is left out of every method signature because the generated
+        /// request supplies it (constants, client-scoped values, synthesized Accept headers, and special headers such as
+        /// Repeatability-Request-ID) or it is never sent (read-only).
+        /// </summary>
+        private static bool IsOmittedFromMethodSignatures(InputParameter inputParam, InputOperation operation)
+        {
+            return inputParam.IsReadOnly
+                || TryGetAcceptHeaderWithMultipleContentTypes(inputParam, operation, out _)
+                || TryGetSpecialHeaderParam(inputParam, out _)
+                || (inputParam.Scope != InputParameterScope.Method
+                    && inputParam is not InputBodyParameter
+                    && inputParam is not InputMethodParameter { Location: InputRequestLocation.Body })
+                || inputParam is { IsRequired: true, Type: InputLiteralType or InputEnumTypeValue };
+        }
 
         private static InputModelProperty? FindPropertyInHierarchy(InputModelType model, string name)
         {
