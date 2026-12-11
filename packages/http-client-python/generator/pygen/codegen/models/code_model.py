@@ -301,7 +301,7 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
 
     def _assign_metadata_poller_names(self) -> list[str]:
         # Both variants are defined in the same module and exported next to the SDK's clients.
-        used_names = {"_MetadataLROPoller", "_AsyncMetadataLROPoller"}
+        used_names = {"LROPoller", "AsyncLROPoller", "_MetadataLROPoller", "_AsyncMetadataLROPoller"}
         used_names.update(client.name for client in self.clients if client.client_namespace == self.namespace)
         names = []
         for client in self.clients:
