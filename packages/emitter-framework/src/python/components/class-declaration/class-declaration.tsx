@@ -75,7 +75,7 @@ export function ClassDeclaration(props: ClassDeclarationProps) {
 
   const namePolicy = py.usePythonNamePolicy();
 
-  let name = props.name ?? props.type.name;
+  let name = props.name ?? $.type.getName(props.type);
   if (!name) {
     reportDiagnostic($.program, { code: "type-declaration-missing-name", target: props.type });
   }

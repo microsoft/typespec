@@ -29,7 +29,7 @@ export interface ClassMemberProps {
 export function ClassMember(props: ClassMemberProps) {
   const { $ } = useTsp();
   const namer = py.usePythonNamePolicy();
-  const name = namer.getName(props.type.name, "class-member");
+  const name = namer.getName($.type.getName(props.type), "class-member");
   const doc = props.doc ?? $.type.getDoc(props.type);
 
   if ($.modelProperty.is(props.type)) {

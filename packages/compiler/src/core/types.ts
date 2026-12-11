@@ -1587,6 +1587,7 @@ export enum SyntaxKind {
   UnionDeclarationExpression,
   /** Keyword-form `enum` used as an expression without namespace registration. */
   EnumDeclarationExpression,
+  WhenClause,
 }
 
 /** Parser error-state and origin bits attached to syntax nodes. */
@@ -1719,6 +1720,7 @@ export type Node =
   | ModelSpreadPropertyNode
   | DecoratorExpressionNode
   | DirectiveExpressionNode
+  | WhenClauseNode
   | Statement
   | Expression
   | FunctionParameterNode
@@ -1947,6 +1949,28 @@ export interface DecoratorExpressionNode extends BaseNode {
   readonly target: IdentifierNode | MemberExpressionNode;
   /** Explicit arguments in source order; the decorated entity is supplied separately by the checker. */
   readonly arguments: readonly Expression[];
+  /** Condition restricting the scopes this decorator applies in. */
+  readonly when?: WhenClauseNode;
+}
+
+/**
+ * A condition in a {@link WhenClauseNode}.
+ *
+ * The grammar is deliberately closed rather than a general expression: it is what
+ * guarantees the clause terminates unambiguously in decorator position.
+ */
+export type WhenConditionNode = IdentifierNode | MemberExpressionNode | CallExpressionNode;
+
+/**
+ * A `when` clause scoping the thing it is attached to.
+ *
+ * Conditions are alternatives, separated by `|`. A comma-separated list is not used
+ * because `,` is the model-property and operation-parameter separator.
+ */
+export interface WhenClauseNode extends BaseNode {
+  readonly kind: SyntaxKind.WhenClause;
+  readonly conditions: readonly WhenConditionNode[];
+  readonly operators?: readonly ("|" | "&")[];
 }
 
 /** An out-of-line decorator application, such as `@@doc(MyModel, "description");`. */
@@ -1959,6 +1983,8 @@ export interface AugmentDecoratorStatementNode extends BaseNode {
   readonly targetType: TypeReferenceNode;
   /** Remaining source arguments, excluding the decorated entity reference. */
   readonly arguments: readonly Expression[];
+  /** Condition restricting the scopes this decorator applies in. */
+  readonly when?: WhenClauseNode;
   /** Containing file or namespace after binding. */
   readonly parent?: TypeSpecScriptNode | NamespaceStatementNode;
 }

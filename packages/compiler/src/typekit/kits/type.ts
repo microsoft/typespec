@@ -20,7 +20,8 @@ import type {
   Type,
   Union,
 } from "../../core/types.js";
-import { getDoc, getSummary, isErrorModel } from "../../lib/decorators.js";
+import { Realm } from "../../experimental/realm.js";
+import { getDoc, getName, getSummary, isErrorModel } from "../../lib/decorators.js";
 import { resolveEncodedName } from "../../lib/encoded-names.js";
 import type { Diagnosable } from "../create-diagnosable.js";
 import { createDiagnosable } from "../create-diagnosable.js";
@@ -53,6 +54,11 @@ export interface TypeTypekit {
    * @param type The type to check.
    */
   isError(type: Type): type is Model;
+  /**
+   * Get the emitted target name of this type, resolving `@Scopes.name` in the current
+   * program or scope view and falling back to `type.name`.
+   */
+  getName(type: Type & { name: string }): string;
   /**
    * Get the name of this type in the specified encoding.
    */
@@ -268,10 +274,14 @@ defineKit<TypekitExtension>({
           break;
       }
       this.realm.addType(clone);
+      Realm.sourceForType.set(clone, type);
       return clone;
     },
     isError(type) {
       return isErrorModel(this.program, type);
+    },
+    getName(type) {
+      return getName(this.program, type);
     },
     getEncodedName(type, encoding) {
       return resolveEncodedName(this.program, type, encoding);

@@ -175,6 +175,7 @@ export {
   getFriendlyName,
   getKeyName,
   getMediaTypeHint,
+  getName,
   getOpExamples,
   getOverloadedOperation,
   getOverloads,
