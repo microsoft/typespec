@@ -376,6 +376,162 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             Assert.AreEqual("element", ((InputExampleRawValue)((InputExampleObjectValue)value).Values["$id"]).RawValue);
         }
 
+        [Test]
+        public void ResponseExamplePayloadsPreserveReferenceIds([Values("unknown", "union")] string kind)
+        {
+            // the payload reuses the IDs of the fixture's real client and enum definitions
+            var input = DeserializeWithResponseExample(root => $$"""
+                {
+                  "kind": "{{kind}}",
+                  "type": { "kind": "unknown" },
+                  "value": { "$id": "{{GetId(root["clients"]![0]!)}}", "nested": { "$id": "{{GetId(root["enums"]![0]!)}}" } }
+                }
+                """);
+
+            AssertRealDefinitionsKept(input);
+        }
+
+        [Test]
+        public void ResponseExamplesPreserveRepeatedJsonSchemaIds([Values("unknown", "union")] string kind)
+        {
+            var schema = $$"""
+                {
+                  "kind": "{{kind}}",
+                  "type": { "kind": "unknown" },
+                  "value": {
+                    "$id": "https://example.com/person.schema.json",
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object"
+                  }
+                }
+                """;
+            var input = DeserializeWithResponseExample(_ => $$"""
+                {
+                  "kind": "array",
+                  "type": { "kind": "array", "name": "Array", "valueType": { "kind": "unknown" } },
+                  "value": [{{schema}}, {{schema}}, {{schema}}]
+                }
+                """);
+
+            AssertRealDefinitionsKept(input);
+        }
+
+        [Test]
+        public void NestedResponseExamplePayloadsPreserveReferenceIds(
+            [Values("unknown", "union")] string kind,
+            [Values("array", "model", "dict")] string containerKind)
+        {
+            var input = DeserializeWithResponseExample(root =>
+            {
+                // the payload reuses the IDs of the fixture's real enum and its value type
+                var enumId = GetId(root["enums"]![0]!);
+                var valueTypeId = GetId(root["enums"]![0]!["valueType"]!);
+                var opaque = $$"""
+                    {
+                      "kind": "{{kind}}",
+                      "type": { "kind": "unknown" },
+                      "value": [{ "$id": "{{enumId}}" }, { "$id": "{{enumId}}", "nested": { "$id": "{{valueTypeId}}" } }]
+                    }
+                    """;
+                return containerKind switch
+                {
+                    "array" => $$"""
+                        {
+                          "kind": "array",
+                          "type": { "kind": "array", "name": "Array", "valueType": { "kind": "unknown" } },
+                          "value": [{{opaque}}, {{opaque}}]
+                        }
+                        """,
+                    "model" => $$"""
+                        {
+                          "kind": "model",
+                          "type": { "$id": "container", "kind": "model", "name": "Container", "properties": [] },
+                          "value": { "first": {{opaque}}, "second": {{opaque}} }
+                        }
+                        """,
+                    _ => $$"""
+                        {
+                          "kind": "dict",
+                          "type": { "kind": "dict", "keyType": { "kind": "string" }, "valueType": { "kind": "unknown" } },
+                          "value": { "first": {{opaque}}, "second": {{opaque}} }
+                        }
+                        """
+                };
+            });
+
+            AssertRealDefinitionsKept(input);
+        }
+
+        [Test]
+        public void ResponseExampleTypeStillDefinesForwardReferences([Values("unknown", "union")] string kind)
+        {
+            // models precede clients, so the $ref below is resolved before the definition is read
+            var input = DeserializeWithResponseExample(_ => $$"""
+                {
+                  "kind": "{{kind}}",
+                  "type": { "$id": "response-model", "kind": "model", "name": "ResponseModel", "properties": [] },
+                  "value": { "$id": "response-model", "name": "Payload" }
+                }
+                """, root => root["models"]!.AsArray().Add(new JsonObject { ["$ref"] = "response-model" }));
+
+            Assert.AreEqual("ResponseModel", input.Models[^1].Name);
+        }
+
+        [TestCase("unknown")]
+        [TestCase("union")]
+        public void OpaqueResponseExampleCannotDefineModelReference(string kind)
+        {
+            var exception = Assert.Throws<JsonException>(() => DeserializeWithResponseExample(_ => $$"""
+                {
+                  "kind": "{{kind}}",
+                  "type": { "kind": "unknown" },
+                  "value": { "$id": "payload", "kind": "model", "name": "NotAReference" }
+                }
+                """, root => root["models"]!.AsArray().Add(new JsonObject { ["$ref"] = "payload" })));
+
+            Assert.That(exception!.Message, Does.Contain("cannot resolve reference payload"));
+        }
+
+        [Test]
+        public void ParameterAndResponseExamplesShareOpaquePayloadIds()
+        {
+            string? enumId = null;
+            var value = (InputExampleObjectValue)DeserializeExampleValue("""
+                { "kind": "unknown", "type": { "kind": "unknown" }, "value": { "$id": "placeholder" } }
+                """, root =>
+            {
+                // parameter and response payloads both reuse the ID of the fixture's real enum
+                enumId = GetId(root["enums"]![0]!);
+                var example = root["clients"]![0]!["children"]![0]!["methods"]![0]!["operation"]!["examples"]![0]!;
+                example["parameters"]![0]!["value"]!["value"]!["$id"] = enumId;
+                example["responses"]![0]!["bodyValue"] = JsonNode.Parse($$"""
+                    { "kind": "unknown", "type": { "kind": "unknown" }, "value": { "$id": "{{enumId}}" } }
+                    """);
+            });
+
+            Assert.AreEqual(enumId, ((InputExampleRawValue)value.Values["$id"]).RawValue);
+        }
+
+        private static string GetId(JsonNode definition) => definition["$id"]!.GetValue<string>();
+
+        private static void AssertRealDefinitionsKept(InputNamespace input)
+        {
+            Assert.AreEqual("StorageActionsClient", input.Clients[0].Name);
+            Assert.AreEqual("Origin", input.Enums[0].Name);
+            Assert.AreEqual(InputPrimitiveTypeKind.String, input.Enums[0].ValueType.Kind);
+        }
+
+        private static InputNamespace DeserializeWithResponseExample(Func<JsonNode, string> bodyValue, Action<JsonNode>? update = null)
+        {
+            var directory = Helpers.GetAssetFileOrDirectoryPath(false, method: nameof(LoadOperationExamples));
+            var root = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "tspCodeModel.json")))!;
+            var response = root["clients"]![0]!["children"]![0]!["methods"]![0]!["operation"]!["examples"]![0]!["responses"]![0]!;
+            response["bodyValue"] = JsonNode.Parse(bodyValue(root));
+            update?.Invoke(root);
+
+            return TypeSpecSerialization.Deserialize(root.ToJsonString())!;
+        }
+
         private static InputExampleValue DeserializeExampleValue(string exampleValue, Action<JsonNode>? update = null)
         {
             var directory = Helpers.GetAssetFileOrDirectoryPath(false, method: nameof(LoadOperationExamples));
