@@ -133,7 +133,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.StubLibrary
                 return null;
             }
 
-            var propertyBody = new ExpressionPropertyBody(_throwNull, property.Body.HasSetter ? _throwNull : null);
+            var setterModifiers = property.Body switch
+            {
+                AutoPropertyBody autoBody => autoBody.SetterModifiers,
+                MethodPropertyBody methodBody => methodBody.SetterModifiers,
+                _ => MethodSignatureModifiers.None
+            };
+            var includeSetter = property.Body.HasSetter &&
+                !(property.IsDiscriminator &&
+                  IsEffectivelyPublic(property.Modifiers) &&
+                  setterModifiers != MethodSignatureModifiers.None &&
+                  !IsEffectivelyPublic(setterModifiers));
+
+            var propertyBody = new ExpressionPropertyBody(_throwNull, includeSetter ? _throwNull : null);
 
             property.Update(
                 body: propertyBody,

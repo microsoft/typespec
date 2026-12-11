@@ -588,6 +588,165 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
+        public void ExtensibleEnumDiscriminatorRemainsPublicWhenOutputBaseModelIsRooted()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+            CodeModelGenerator.Instance.AddTypeToKeep(baseProvider);
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsFalse(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsUnrooted()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void FixedEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsRooted()
+        {
+            var kindEnum = InputFactory.StringEnum(
+                "SnakeKind",
+                [("Cobra", "cobra")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: false);
+            var discriminator = InputFactory.Property(
+                "kind",
+                kindEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "Cobra",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "cobra");
+            var baseInput = InputFactory.Model(
+                "Snake",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [kindEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "Snake");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "SnakeKind");
+            CodeModelGenerator.Instance.AddTypeToKeep(baseProvider);
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsExplicitlyInternal()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: "internal",
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: "internal",
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
         public void NestedKnownDiscriminatorVariantRemainsPublicWhenOuterBaseIsCustomRoot()
         {
             var innerDiscriminator = InputFactory.Property(
