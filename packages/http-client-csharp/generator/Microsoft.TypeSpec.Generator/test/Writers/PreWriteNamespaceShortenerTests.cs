@@ -489,7 +489,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
             var output = new TypeProviderWriter(derived).Write().Content;
 
-            // Ordinary code still shortens StreamContent, while XML doc crefs keep global:: to avoid binding to private nested types on Alpha.BaseContent.
+            // Ordinary code still shortens StreamContent, while XML doc cref attributes keep global:: to avoid binding to private nested types on Alpha.BaseContent.
             Assert.That(output, Does.Contain("public StreamContent Content"));
             Assert.That(output, Does.Contain("<see cref=\"global::Beta.StreamContent\"/>"));
             Assert.That(output, Does.Contain("<exception cref=\"global::System.ArgumentNullException\">"));
