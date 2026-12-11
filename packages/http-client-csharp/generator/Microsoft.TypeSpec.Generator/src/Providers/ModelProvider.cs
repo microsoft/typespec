@@ -2140,11 +2140,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private (ModelProvider? Owner, PropertyProvider? Property) FindAssignableInheritedDiscriminator()
         {
+            string? nearestWireName = null;
             foreach (var model in EnumerateBaseModelProviders())
             {
                 foreach (var property in model.CanonicalView.Properties)
                 {
-                    if (property.IsDiscriminator && !IsNonAssignableCustomProperty(property))
+                    if (!property.IsDiscriminator)
+                    {
+                        continue;
+                    }
+
+                    var wireName = property.WireInfo?.SerializedName ?? property.Name;
+                    nearestWireName ??= wireName;
+                    if (!string.Equals(wireName, nearestWireName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (!IsNonAssignableCustomProperty(property))
                     {
                         return (model, property);
                     }

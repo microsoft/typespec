@@ -739,14 +739,42 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 (elementProperties ??= []).Add(propertyInfo);
             }
 
+            var hasNonAssignableCustomXmlProperties = false;
             if (includeNonAssignableCustomProperties)
             {
+                IEnumerable<ModelProvider> checkModels = ownPropertiesOnly
+                    ? [_model]
+                    : EnumerateBaseModelProviders().Reverse().Append(_model);
+                foreach (var model in checkModels)
+                {
+                    if (model.CanonicalView.Properties.Any(p =>
+                        p.EnclosingType == model.CustomCodeView
+                        && !p.Body.HasSetter
+                        && p.Body is not AutoPropertyBody
+                        && p.BackingField is null
+                        && (p.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is not null
+                        && p.WireInfo?.IsHttpMetadata != true))
+                    {
+                        hasNonAssignableCustomXmlProperties = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasNonAssignableCustomXmlProperties)
+            {
                 var ctorPropertySet = new HashSet<PropertyProvider>();
+                var ctorFieldSet = new HashSet<FieldProvider>();
+                var seenFields = new HashSet<FieldProvider>();
                 for (int i = 0; i < parameters.Count; i++)
                 {
                     if (parameters[i].Property is { } prop)
                     {
                         ctorPropertySet.Add(prop);
+                    }
+                    else if (parameters[i].Field is { } field)
+                    {
+                        ctorFieldSet.Add(field);
                     }
                 }
 
@@ -768,6 +796,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         }
 
                         CategorizeMember(property, null);
+                    }
+
+                    foreach (var field in model.CanonicalView.Fields)
+                    {
+                        if (!ctorFieldSet.Contains(field) || !seenFields.Add(field))
+                        {
+                            continue;
+                        }
+
+                        CategorizeMember(null, field);
                     }
                 }
 
@@ -791,7 +829,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         seenProperties.Add(parameter.Property);
                         CategorizeMember(parameter.Property, null);
                     }
-                    else if (parameter.Field != null)
+                    else if (parameter.Field != null && !seenFields.Contains(parameter.Field))
                     {
                         if (ownPropertiesOnly)
                         {
@@ -801,6 +839,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                                 continue;
                             }
                         }
+                        seenFields.Add(parameter.Field);
                         CategorizeMember(null, parameter.Field);
                     }
                 }

@@ -447,5 +447,80 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
 
             Assert.That(derivedCode, Does.Contain("base.Kind = \"TypeA\";"));
         }
+
+        [Test]
+        public async Task DistinctWireNameComputedIntermediateDiscriminator_DoesNotOverwriteRootDiscriminator()
+        {
+            var leafModel = InputFactory.Model(
+                "CatWithDistinctDiscriminator",
+                properties:
+                [
+                    InputFactory.Property("breed", InputPrimitiveType.String),
+                ],
+                discriminatedKind: "cat",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var subkindDiscriminator = InputFactory.Property("subkind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var midModel = new InputModelType(
+                "PetWithSubkind",
+                "Sample.Models",
+                "Sample.Models.PetWithSubkind",
+                "public",
+                null,
+                null,
+                "Intermediate pet with distinct subkind discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [subkindDiscriminator],
+                null,
+                [],
+                "pet",
+                subkindDiscriminator,
+                new Dictionary<string, InputModelType> { ["cat"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var rootModel = new InputModelType(
+                "AnimalWithKind",
+                "Sample.Models",
+                "Sample.Models.AnimalWithKind",
+                "public",
+                null,
+                null,
+                "Root animal with optional kind discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [rootDiscriminator],
+                null,
+                [],
+                null,
+                rootDiscriminator,
+                new Dictionary<string, InputModelType> { ["pet"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class PetWithSubkind
+                    {
+                        public string Subkind => "cat";
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("PetWithSubkind.cs", customSource)]));
+
+            var catProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "CatWithDistinctDiscriminator");
+            var catCode = new TypeProviderWriter(catProvider).Write().Content;
+
+            Assert.That(catCode, Does.Not.Contain("Kind = \"cat\""),
+                $"Leaf constructor must not overwrite root 'Kind' with subkind value 'cat':\n{catCode}");
+        }
     }
 }
