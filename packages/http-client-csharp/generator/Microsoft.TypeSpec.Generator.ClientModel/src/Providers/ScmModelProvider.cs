@@ -33,6 +33,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly InputModelType _inputModel;
         private readonly Dictionary<PropertyProvider, FieldProvider> _nullablePropertyPresence = [];
 
+        protected override bool SupportsExplicitPropertyFlattening =>
+            _inputModel.Usage.HasFlag(InputModelTypeUsage.Json) &&
+            !_inputModel.Usage.HasFlag(InputModelTypeUsage.Xml) && !_inputModel.Usage.HasFlag(InputModelTypeUsage.MultipartFormData);
+
+        protected override bool SupportsSafePropertyFlattening(InputModelType model) =>
+            ScmCodeModelGenerator.Instance.IsSafeFlattenEnabled;
+
         // MRW and multipart serialization can add an empty constructor with an implicit base() call.
         // Do not invent default arguments for a framework base when that call cannot be made safely.
         protected override bool RequiresParameterlessBaseConstructor
@@ -144,6 +151,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             HashSet<string>? fieldNames = null;
             foreach (var property in Properties)
             {
+                if (property.FlattenedCollectionIsLazy is { } lazy)
+                {
+                    fields.Add(lazy);
+                }
                 if (_nullablePropertyPresence.TryGetValue(property, out var presence) && presence.EnclosingType == this)
                 {
                     fieldNames ??= new HashSet<string>(fields.Select(f => f.Name), StringComparer.Ordinal);
@@ -280,6 +291,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var baseFields = base.BuildFields();
             var baseModels = GetPresenceBaseModels();
             var reservedNames = new HashSet<string>(properties.Select(p => p.Name));
+            reservedNames.UnionWith(properties.Where(p => p.FlattenedCollectionIsLazy != null).Select(p => p.FlattenedCollectionIsLazy!.Name));
             reservedNames.UnionWith(baseFields.Select(f => f.Name));
             reservedNames.UnionWith(CustomCodeView?.Fields.Select(f => f.Name) ?? []);
             reservedNames.UnionWith(CustomCodeView?.Properties.Select(p => p.Name) ?? []);

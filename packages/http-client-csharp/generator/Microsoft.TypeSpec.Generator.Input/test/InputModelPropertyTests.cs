@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 
@@ -8,6 +10,55 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
 {
     public class InputModelPropertyTests
     {
+        [TestCase("Azure.ResourceManager.@flattenProperty", false)]
+        [TestCase("Azure.ClientGenerator.Core.Legacy.@flattenProperty", false)]
+        [TestCase("Other.@flattenProperty", false)]
+        [TestCase("Azure.ResourceManager.@FlattenProperty", false)]
+        [TestCase("Azure.ResourceManager.flattenProperty", false)]
+        [TestCase(null, false)]
+        public void DecoratorMetadataDoesNotSetFlattenFlag(string? decoratorName, bool expected)
+        {
+            var property = InputFactory.Property("properties", InputPrimitiveType.String);
+            if (decoratorName != null)
+            {
+                property.Decorators = [new InputDecoratorInfo(decoratorName, null)];
+            }
+
+            Assert.AreEqual(expected, property.Flatten);
+        }
+
+        [Test]
+        public void ExplicitFlattenMetadataRecordsIntentNotEligibility()
+        {
+            var property = InputFactory.Property("kind", InputPrimitiveType.String, isDiscriminator: true);
+            property.Flatten = true;
+            property.Decorators =
+            [
+                new InputDecoratorInfo("Other.@flattenProperty", null),
+                new InputDecoratorInfo("Azure.ResourceManager.@flattenProperty", null),
+            ];
+            Assert.IsTrue(property.Flatten);
+
+            property.Decorators = [];
+            Assert.IsTrue(property.Flatten);
+
+            property.Flatten = false;
+            Assert.IsFalse(property.Flatten);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CanonicalFlattenSignalIsDeserialized(bool flatten)
+        {
+            var options = new JsonSerializerOptions { ReferenceHandler = new TypeSpecReferenceHandler() };
+            options.Converters.Add(new InputModelPropertyConverter((TypeSpecReferenceHandler)options.ReferenceHandler));
+            options.Converters.Add(new InputTypeConverter((TypeSpecReferenceHandler)options.ReferenceHandler));
+            var property = JsonSerializer.Deserialize<InputModelProperty>($$$"""
+                {"$id":"property","name":"value","flatten":{{{flatten.ToString().ToLowerInvariant()}}},"type":{"$id":"type","kind":"string","name":"string"}}
+                """, options)!;
+            Assert.AreEqual(flatten, property.Flatten);
+        }
+
         [Test]
         public void CanUpdateModelPropertyName()
         {

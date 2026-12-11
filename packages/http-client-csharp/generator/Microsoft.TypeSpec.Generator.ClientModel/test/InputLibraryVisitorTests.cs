@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using System.Reflection;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Providers;
@@ -28,6 +29,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
                 createInputLibrary: () => _mockInputLibrary.Object,
                 createClientCore: inputClient => new ClientProvider(inputClient));
             _mockVisitor = new Mock<ScmLibraryVisitor> { CallBase = true };
+        }
+
+        [Test]
+        public void SafeFlattenHookIsProtectedVirtualAndDefaultsToFalse()
+        {
+            var hook = typeof(ScmCodeModelGenerator).GetMethod("EnableSafeFlatten", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(hook, "Safe flattening must have a generator extension hook, not an emitter option.");
+            Assert.IsTrue(hook!.IsFamily);
+            Assert.IsTrue(hook.IsVirtual);
+            Assert.AreEqual(typeof(bool), hook.ReturnType);
+            Assert.IsEmpty(hook.GetParameters());
+            Assert.IsFalse((bool)hook.Invoke(_mockGenerator.Object, null)!);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SafeFlattenPolicyUsesOnlyGeneratorHook(bool enabled)
+        {
+            _mockGenerator.Protected().Setup<bool>("EnableSafeFlatten").Returns(enabled);
+            Assert.AreEqual(enabled, _mockGenerator.Object.IsSafeFlattenEnabled);
         }
 
         [Test]

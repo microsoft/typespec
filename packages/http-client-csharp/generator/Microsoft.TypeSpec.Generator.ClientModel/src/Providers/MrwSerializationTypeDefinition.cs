@@ -2120,7 +2120,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                         propertyStatements.Add(ExperimentalApiHelpers.Suppress(
                             CreateWritePropertyStatement(property.WireInfo, property.Type, property.Name, property, property.WireInfo?.SerializationFormat,
-                                ScmModelProvider.GetNullablePropertyPresence(property)),
+                                ScmModelProvider.GetNullablePropertyPresence(property), property),
                             ExperimentalApiHelpers.GetMemberSuppressions(property)));
                     }
 
@@ -2149,7 +2149,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 propertyStatements.Add(ExperimentalApiHelpers.Suppress(
                     CreateWritePropertyStatement(property.WireInfo, property.Type, property.Name, property, property.WireInfo.SerializationFormat,
-                        ScmModelProvider.GetNullablePropertyPresence(property)),
+                        ScmModelProvider.GetNullablePropertyPresence(property), property),
                     ExperimentalApiHelpers.GetMemberSuppressions(property)));
             }
 
@@ -2174,7 +2174,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propertyName,
             MemberExpression propertyExpression,
             SerializationFormat? serializationFormat,
-            FieldProvider? presence = null)
+            FieldProvider? presence = null,
+            PropertyProvider? property = null)
         {
             var propertySerializationName = GetJsonSerializedName(wireInfo);
             var propertySerializationFormat = wireInfo.SerializationFormat;
@@ -2241,6 +2242,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writePropertySerializationStatements,
                 presence);
 
+            if (property is { FlattenedCollectionIsLazy: { } lazy } wrapper)
+            {
+                ValueExpression? defined = null;
+                foreach (var projection in wrapper.FlattenedProperties)
+                {
+                    ValueExpression collection = This;
+                    foreach (var part in projection.Path)
+                    {
+                        collection = collection.NullConditional().Property(part.Name);
+                    }
+                    var present = projection.Path[^1].Type.IsCollection
+                        ? OptionalSnippets.IsCollectionDefined(collection, projection.Path[^1].Type)
+                        : OptionalSnippets.IsDefined(collection);
+                    defined = defined == null ? present : defined.As<bool>().Or(present);
+                }
+                wrapInIsDefinedStatement = new IfStatement(Not(lazy).Or(defined!.As<bool>())) { wrapInIsDefinedStatement };
+            }
             return wrapInIsDefinedStatement;
         }
 

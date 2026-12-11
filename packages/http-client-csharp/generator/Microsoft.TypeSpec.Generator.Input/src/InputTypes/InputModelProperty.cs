@@ -58,6 +58,11 @@ namespace Microsoft.TypeSpec.Generator.Input
         public IReadOnlyList<string> ApiVersions { get; internal set; }
 
         /// <summary>
+        /// Whether TCGC requests explicit flattening. Automatic safe flattening is independent.
+        /// </summary>
+        public bool Flatten { get; internal set; }
+
+        /// <summary>
         /// Updates the properties of the input model property.
         /// </summary>
         /// <param name="name">The new name for the property.</param>

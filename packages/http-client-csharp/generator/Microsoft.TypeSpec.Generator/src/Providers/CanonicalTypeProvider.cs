@@ -39,6 +39,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 _specPropertiesMap.TryAdd(name, property);
                 _exactSpecPropertyNames.Add(name);
             }
+            foreach (var property in _specProperties)
+            {
+                _specPropertiesMap.TryAdd(property.Name, property);
+            }
             foreach (var replacement in externalReplacements)
             {
                 _specPropertiesMap.TryAdd(replacement.EmittedName, replacement.Property);
@@ -50,7 +54,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
             _serializedNameMap = BuildSerializationNameMap();
             _renamedProperties = (_generatedTypeProvider.CustomCodeView?.Properties ?? [])
-                .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
+                .Where(p => p.OriginalName != null).SelectMany(p =>
+                {
+                    var originalName = p.OriginalName!;
+                    var normalizedName = originalName.ToIdentifierName();
+                    // Exact spec names may differ only by case. Reserve a normalized
+                    // alias only when it identifies the same wire property.
+                    return TryGetSpecProperty(originalName, out var original) &&
+                        TryGetSpecProperty(normalizedName, out var normalized) && original == normalized
+                        ? new[] { originalName, normalizedName } : [originalName];
+                }).ToHashSet();
             _renamedFields = (_generatedTypeProvider.CustomCodeView?.Fields ?? [])
                 .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
         }
@@ -251,7 +264,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 foreach (var prop in customProperties)
                 {
                     // Check if custom property is in spec.
-                    if ((prop.OriginalName != null && TryGetSpecProperty(prop.OriginalName, out var specProp)) ||
+                    // A redefined instance alias retains the existing canonical filtering
+                    // contract. An unrelated static helper must remain outside wire storage.
+                    if (TryGetSpecProperty(prop, out var specProp) ||
+                        !prop.Modifiers.HasFlag(MethodSignatureModifiers.Static) &&
                         _specPropertiesMap.TryGetValue(prop.Name, out specProp))
                     {
                         inputProperties.Add(specProp);

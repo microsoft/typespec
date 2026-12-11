@@ -483,6 +483,242 @@ namespace SampleTypeSpec
         }
 #pragma warning restore SAMPLE0004 // This generated code depends on experimental functionality.
 
+        /// <summary> The ChainedExplicitFlattenModel. </summary>
+        /// <param name="name"> Gets or sets the Name. </param>
+        /// <param name="count"> Gets or sets the Count. </param>
+        /// <returns> A new <see cref="SampleTypeSpec.ChainedExplicitFlattenModel"/> instance for mocking. </returns>
+        public static ChainedExplicitFlattenModel ChainedExplicitFlattenModel(string name = default, int count = default)
+        {
+            return new ChainedExplicitFlattenModel(new ExplicitFlattenModel(new ExplicitFlattenProperties(name, count, default), default), additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> Explicitly flattened public leaves retain their nested JSON wire shape. </summary>
+        /// <param name="name"> Gets or sets the Name. </param>
+        /// <param name="count"> Gets or sets the Count. </param>
+        /// <returns> A new <see cref="SampleTypeSpec.ExplicitFlattenModel"/> instance for mocking. </returns>
+        public static ExplicitFlattenModel ExplicitFlattenModel(string name = default, int count = default)
+        {
+            return new ExplicitFlattenModel(new ExplicitFlattenProperties(name, count, default), additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The ExplicitFlattenProperties. </summary>
+        /// <param name="name"></param>
+        /// <param name="count"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ExplicitFlattenProperties"/> instance for mocking. </returns>
+        public static ExplicitFlattenProperties ExplicitFlattenProperties(string name = default, int count = default)
+        {
+            return new ExplicitFlattenProperties(name, count, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The UnflattenedModel. </summary>
+        /// <param name="properties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.UnflattenedModel"/> instance for mocking. </returns>
+        public static UnflattenedModel UnflattenedModel(ExplicitFlattenProperties properties = default)
+        {
+            return new UnflattenedModel(properties, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> Missing optional nonnullable wrappers expose nullable public values. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OptionalIntegerFlattenModel"/> instance for mocking. </returns>
+        public static OptionalIntegerFlattenModel OptionalIntegerFlattenModel(int? value = default, string sibling = default)
+        {
+            return new OptionalIntegerFlattenModel(value is null ? default : new IntegerFlattenLeaf(value.GetValueOrDefault(), default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The IntegerFlattenLeaf. </summary>
+        /// <param name="value"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.IntegerFlattenLeaf"/> instance for mocking. </returns>
+        public static IntegerFlattenLeaf IntegerFlattenLeaf(int value = default)
+        {
+            return new IntegerFlattenLeaf(value, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The OptionalFixedEnumFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OptionalFixedEnumFlattenModel"/> instance for mocking. </returns>
+        public static OptionalFixedEnumFlattenModel OptionalFixedEnumFlattenModel(FlattenFixedState? value = default, string sibling = default)
+        {
+            return new OptionalFixedEnumFlattenModel(value is null ? default : new FixedEnumFlattenLeaf(value.GetValueOrDefault(), default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The OptionalExtensibleEnumFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OptionalExtensibleEnumFlattenModel"/> instance for mocking. </returns>
+        public static OptionalExtensibleEnumFlattenModel OptionalExtensibleEnumFlattenModel(FlattenExtensibleState? value = default, string sibling = default)
+        {
+            return new OptionalExtensibleEnumFlattenModel(value is null ? default : new ExtensibleEnumFlattenLeaf(value.GetValueOrDefault(), default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> Required nullable wrappers preserve explicit JSON null. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullableIntegerFlattenModel"/> instance for mocking. </returns>
+        public static NullableIntegerFlattenModel NullableIntegerFlattenModel(int? value = default, string sibling = default)
+        {
+            return new NullableIntegerFlattenModel(value is null ? default : new IntegerFlattenLeaf(value.Value, default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The NullableFixedEnumFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullableFixedEnumFlattenModel"/> instance for mocking. </returns>
+        public static NullableFixedEnumFlattenModel NullableFixedEnumFlattenModel(FlattenFixedState? value = default, string sibling = default)
+        {
+            return new NullableFixedEnumFlattenModel(value is null ? default : new FixedEnumFlattenLeaf(value.Value, default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The NullableExtensibleEnumFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullableExtensibleEnumFlattenModel"/> instance for mocking. </returns>
+        public static NullableExtensibleEnumFlattenModel NullableExtensibleEnumFlattenModel(FlattenExtensibleState? value = default, string sibling = default)
+        {
+            return new NullableExtensibleEnumFlattenModel(value is null ? default : new ExtensibleEnumFlattenLeaf(value.Value, default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The MixedIntegerFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.MixedIntegerFlattenModel"/> instance for mocking. </returns>
+        public static MixedIntegerFlattenModel MixedIntegerFlattenModel(int? value = default, string sibling = default)
+        {
+            return new MixedIntegerFlattenModel(new MixedIntegerFlattenDetails(value is null ? default : new MixedIntegerFlattenSettings(value is null ? default : new IntegerFlattenLeaf(value.GetValueOrDefault(), default), default), default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The MixedFixedEnumFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.MixedFixedEnumFlattenModel"/> instance for mocking. </returns>
+        public static MixedFixedEnumFlattenModel MixedFixedEnumFlattenModel(FlattenFixedState? value = default, string sibling = default)
+        {
+            return new MixedFixedEnumFlattenModel(new MixedFixedEnumFlattenDetails(value is null ? default : new MixedFixedEnumFlattenSettings(value is null ? default : new FixedEnumFlattenLeaf(value.GetValueOrDefault(), default), default), default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The MixedExtensibleEnumFlattenModel. </summary>
+        /// <param name="value"> Gets or sets the Value. </param>
+        /// <param name="sibling"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.MixedExtensibleEnumFlattenModel"/> instance for mocking. </returns>
+        public static MixedExtensibleEnumFlattenModel MixedExtensibleEnumFlattenModel(FlattenExtensibleState? value = default, string sibling = default)
+        {
+            return new MixedExtensibleEnumFlattenModel(new MixedExtensibleEnumFlattenDetails(value is null ? default : new MixedExtensibleEnumFlattenSettings(value is null ? default : new ExtensibleEnumFlattenLeaf(value.GetValueOrDefault(), default), default), default), sibling, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The AutomaticIntegerFlattenModel. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.AutomaticIntegerFlattenModel"/> instance for mocking. </returns>
+        public static AutomaticIntegerFlattenModel AutomaticIntegerFlattenModel(AutomaticIntegerFlattenDetails details = default)
+        {
+            return new AutomaticIntegerFlattenModel(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> Unmarked candidates stay nested here; opt-in behavior is covered by unit runtime fixtures. </summary>
+        /// <param name="value"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.AutomaticIntegerFlattenDetails"/> instance for mocking. </returns>
+        public static AutomaticIntegerFlattenDetails AutomaticIntegerFlattenDetails(int value = default)
+        {
+            return new AutomaticIntegerFlattenDetails(value, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The AutomaticChainedIntegerFlattenModel. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.AutomaticChainedIntegerFlattenModel"/> instance for mocking. </returns>
+        public static AutomaticChainedIntegerFlattenModel AutomaticChainedIntegerFlattenModel(AutomaticChainedIntegerFlattenDetails details = default)
+        {
+            return new AutomaticChainedIntegerFlattenModel(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The AutomaticChainedIntegerFlattenDetails. </summary>
+        /// <param name="settings"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.AutomaticChainedIntegerFlattenDetails"/> instance for mocking. </returns>
+        public static AutomaticChainedIntegerFlattenDetails AutomaticChainedIntegerFlattenDetails(IntegerFlattenLeaf settings = default)
+        {
+            return new AutomaticChainedIntegerFlattenDetails(settings, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The StaticHelperFlattenModel. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.StaticHelperFlattenModel"/> instance for mocking. </returns>
+        public static StaticHelperFlattenModel StaticHelperFlattenModel(StaticHelperFlattenDetails details = default)
+        {
+            return new StaticHelperFlattenModel(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The StaticHelperFlattenDetails. </summary>
+        /// <param name="value"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.StaticHelperFlattenDetails"/> instance for mocking. </returns>
+        public static StaticHelperFlattenDetails StaticHelperFlattenDetails(int value = default)
+        {
+            return new StaticHelperFlattenDetails(value, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The InternalSiblingFlattenModel. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.InternalSiblingFlattenModel"/> instance for mocking. </returns>
+        public static InternalSiblingFlattenModel InternalSiblingFlattenModel(InternalSiblingFlattenDetails details = default)
+        {
+            return new InternalSiblingFlattenModel(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The InternalSiblingFlattenDetails. </summary>
+        /// <param name="value"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.InternalSiblingFlattenDetails"/> instance for mocking. </returns>
+        public static InternalSiblingFlattenDetails InternalSiblingFlattenDetails(int value = default)
+        {
+            return new InternalSiblingFlattenDetails(value, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The PrivateSiblingFlattenModel. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.PrivateSiblingFlattenModel"/> instance for mocking. </returns>
+        public static PrivateSiblingFlattenModel PrivateSiblingFlattenModel(PrivateSiblingFlattenDetails details = default)
+        {
+            return new PrivateSiblingFlattenModel(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The PrivateSiblingFlattenDetails. </summary>
+        /// <param name="value"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.PrivateSiblingFlattenDetails"/> instance for mocking. </returns>
+        public static PrivateSiblingFlattenDetails PrivateSiblingFlattenDetails(int value = default)
+        {
+            return new PrivateSiblingFlattenDetails(value, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> Unsupported controls, NOT implemented flattening scenarios. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OptionalNullableFlattenControl"/> instance for mocking. </returns>
+        public static OptionalNullableFlattenControl OptionalNullableFlattenControl(IntegerFlattenLeaf details = default)
+        {
+            return new OptionalNullableFlattenControl(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The ClearableMultipleLeavesFlattenControl. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ClearableMultipleLeavesFlattenControl"/> instance for mocking. </returns>
+        public static ClearableMultipleLeavesFlattenControl ClearableMultipleLeavesFlattenControl(ExplicitFlattenProperties details = default)
+        {
+            return new ClearableMultipleLeavesFlattenControl(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The OptionalLeafFlattenControl. </summary>
+        /// <param name="details"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OptionalLeafFlattenControl"/> instance for mocking. </returns>
+        public static OptionalLeafFlattenControl OptionalLeafFlattenControl(OptionalFlattenLeaf details = default)
+        {
+            return new OptionalLeafFlattenControl(details, additionalBinaryDataProperties: null);
+        }
+
+        /// <summary> The OptionalFlattenLeaf. </summary>
+        /// <param name="value"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OptionalFlattenLeaf"/> instance for mocking. </returns>
+        public static OptionalFlattenLeaf OptionalFlattenLeaf(int? value = default)
+        {
+            return new OptionalFlattenLeaf(value, additionalBinaryDataProperties: null);
+        }
+
         /// <summary> The LifecycleModel. </summary>
         /// <param name="preview"></param>
         /// <param name="choice"></param>

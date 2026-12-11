@@ -70,6 +70,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             InputSerializationOptions? serializationOptions = null;
             string? encodeString = null;
             bool isExactName = false;
+            bool flatten = false;
             IReadOnlyList<string>? apiVersions = null;
             InputExperimentalDetails? experimental = null;
 
@@ -85,6 +86,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                     || reader.TryReadString("deprecation", ref deprecation)
                     || reader.TryReadComplexType("type", options, ref propertyType)
                     || reader.TryReadBoolean("readOnly", ref isReadOnly)
+                    || reader.TryReadBoolean("flatten", ref flatten)
                     || reader.TryReadBoolean("isHttpMetadata", ref isHttpMetadata)
                     || reader.TryReadBoolean("optional", ref isOptional)
                     || reader.TryReadNullableBoolean("requiredInConstructor", ref isRequiredInConstructor)
@@ -114,6 +116,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             property.IsRequired = !isOptional;
             property.IsRequiredInConstructor = isRequiredInConstructor;
             property.IsReadOnly = isReadOnly;
+            property.Flatten = flatten;
             property.IsHttpMetadata = isHttpMetadata;
             property.Access = access;
             property.IsDiscriminator = isDiscriminator;
