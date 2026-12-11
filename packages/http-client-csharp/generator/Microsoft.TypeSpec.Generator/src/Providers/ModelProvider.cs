@@ -2005,7 +2005,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             ? [.. arguments, True]
                             : [.. arguments]);
                 }
-                else if (isInitializationConstructor && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator))
+                else if (isInitializationConstructor
+                    && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator)
+                    && (GetInheritedDiscriminatorProperty() is not { } inheritedDiscriminator || !IsNonAssignableCustomProperty(inheritedDiscriminator)))
                 {
                     var baseDiscriminatorParam = baseParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true);
 
@@ -2207,6 +2209,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
+        private static bool IsNonAssignableCustomProperty(PropertyProvider property)
+            => property.EnclosingType is NamedTypeSymbolProvider
+                && !property.Body.HasSetter
+                && property.Body is not AutoPropertyBody
+                && property.BackingField is null;
+
         private static void AddInitializationParameterForCtor(
             List<ParameterProvider> parameters,
             bool isStruct,
@@ -2219,6 +2227,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             // We only add those properties with wire info indicating they are coming from specs.
             if (wireInfo == null)
+            {
+                return;
+            }
+
+            if (property is not null && IsNonAssignableCustomProperty(property))
             {
                 return;
             }
@@ -2263,7 +2276,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (isPrimaryConstructor && DiscriminatorValueExpression != null)
             {
                 var baseDiscriminatorProperty = GetInheritedDiscriminatorProperty();
-                if (baseDiscriminatorProperty is { WireInfo.IsRequired: false })
+                if (baseDiscriminatorProperty is { WireInfo.IsRequired: false } && !IsNonAssignableCustomProperty(baseDiscriminatorProperty))
                 {
                     methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
                         baseDiscriminatorProperty.Assign(DiscriminatorValueExpression).Terminate(),
@@ -2314,6 +2327,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             // skip those non-spec properties
             if (wireInfo == null)
+            {
+                return;
+            }
+
+            if (property is not null && IsNonAssignableCustomProperty(property))
             {
                 return;
             }

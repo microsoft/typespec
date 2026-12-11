@@ -1,0 +1,240 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.TypeSpec.Generator.Input;
+using Microsoft.TypeSpec.Generator.Primitives;
+using Microsoft.TypeSpec.Generator.Providers;
+using Microsoft.TypeSpec.Generator.Tests.Common;
+using NUnit.Framework;
+
+namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
+{
+    public class CustomGetterOnlyPropertyTests
+    {
+        [TestCase("public string OrganizationName => Name;")]
+        [TestCase("public string OrganizationName { get => Name; }")]
+        [TestCase("public string OrganizationName { get { return Name; } }")]
+        public async Task CustomNonAutoGetterOnlyProperty_ExcludedFromConstructorsAndModelFactory(string propertyDeclaration)
+        {
+            var inputModel = InputFactory.Model(
+                "OrganizationData",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isReadOnly: true),
+                    InputFactory.Property("organizationName", InputPrimitiveType.String, isReadOnly: true, isHttpMetadata: true, serializedName: "name"),
+                ],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var customSource = $$"""
+                namespace Sample.Models
+                {
+                    public partial class OrganizationData
+                    {
+                        {{propertyDeclaration}}
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("OrganizationData.cs", customSource)]));
+
+            var model = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "OrganizationData");
+            var generatedModel = new TypeProviderWriter(model).Write().Content;
+            var fullCtorParams = model.FullConstructor.Signature.Parameters.Select(p => p.Name).ToArray();
+
+            Assert.That(model.CustomCodeView!.Properties.Single(p => p.Name == "OrganizationName").Body, Is.TypeOf<MethodPropertyBody>());
+            Assert.That(fullCtorParams, Does.Not.Contain("organizationName"));
+            Assert.That(generatedModel, Does.Not.Contain("OrganizationName = organizationName"));
+            Assert.That(generatedModel, Does.Not.Contain("<param name=\"organizationName\">"));
+
+            var modelFactory = mockGenerator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            var factoryMethod = modelFactory.Methods.Single(m => m.Signature.Name == "OrganizationData");
+            Assert.That(factoryMethod.Signature.Parameters.Select(p => p.Name), Does.Not.Contain("organizationName"));
+        }
+
+        [TestCase("public string OrganizationName { get; }")]
+        [TestCase("public string OrganizationName { get; init; }")]
+        [TestCase("public string OrganizationName { get; set; }")]
+        [TestCase("private string _org; public string OrganizationName { get => _org; set => _org = value; }")]
+        public async Task CustomAssignableProperty_RetainedInFullConstructor(string propertyDeclaration)
+        {
+            var inputModel = InputFactory.Model(
+                "OrganizationData",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isReadOnly: true),
+                    InputFactory.Property("organizationName", InputPrimitiveType.String, isReadOnly: true, isHttpMetadata: true, serializedName: "name"),
+                ],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var customSource = $$"""
+                namespace Sample.Models
+                {
+                    public partial class OrganizationData
+                    {
+                        {{propertyDeclaration}}
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("OrganizationData.cs", customSource)]));
+
+            var model = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "OrganizationData");
+            var generatedModel = new TypeProviderWriter(model).Write().Content;
+            var fullCtorParams = model.FullConstructor.Signature.Parameters.Select(p => p.Name).ToArray();
+
+            Assert.That(fullCtorParams, Does.Contain("organizationName"));
+            Assert.That(generatedModel, Does.Contain("OrganizationName = organizationName;"));
+        }
+
+        [Test]
+        public async Task DerivedModel_ExcludesBaseCustomComputedGetterFromConstructorsAndBaseInitializer()
+        {
+            var baseModel = InputFactory.Model(
+                "BaseItem",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("aliasName", InputPrimitiveType.String, isRequired: true),
+                ],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var derivedModel = InputFactory.Model(
+                "DerivedItem",
+                properties:
+                [
+                    InputFactory.Property("extra", InputPrimitiveType.String, isRequired: true),
+                ],
+                baseModel: baseModel,
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class BaseItem
+                    {
+                        public string AliasName => Name;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModel, derivedModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("BaseItem.cs", customSource)]));
+
+            var baseProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "BaseItem");
+            var derivedProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "DerivedItem");
+
+            var baseCode = new TypeProviderWriter(baseProvider).Write().Content;
+            var derivedCode = new TypeProviderWriter(derivedProvider).Write().Content;
+
+            Assert.That(baseCode, Does.Not.Contain("aliasName"));
+            Assert.That(baseCode, Does.Not.Contain("AliasName ="));
+            Assert.That(derivedCode, Does.Not.Contain("aliasName"));
+        }
+
+        [Test]
+        public async Task DiscriminatedBaseWithComputedGetterDiscriminator_OmitsLiteralFromDerivedBaseInitializer()
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isDiscriminator: true, isRequired: true);
+            var derivedModel = InputFactory.Model(
+                "DerivedPolyDevice",
+                properties:
+                [
+                    InputFactory.Property("extra", InputPrimitiveType.String),
+                ],
+                discriminatedKind: "TypeA",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var baseModel = new InputModelType(
+                "BasePolyDevice",
+                "Sample.Models",
+                "Sample.Models.BasePolyDevice",
+                "public",
+                null,
+                null,
+                "Base discriminated device",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [discriminator],
+                null,
+                [],
+                null,
+                discriminator,
+                new Dictionary<string, InputModelType> { ["TypeA"] = derivedModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class BasePolyDevice
+                    {
+                        public string Kind => "TypeA";
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModel, derivedModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("BasePolyDevice.cs", customSource)]));
+
+            var baseProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "BasePolyDevice");
+            var derivedProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "DerivedPolyDevice");
+
+            var baseCode = new TypeProviderWriter(baseProvider).Write().Content;
+            var derivedCode = new TypeProviderWriter(derivedProvider).Write().Content;
+
+            Assert.That(baseCode, Does.Not.Contain("Kind = kind"));
+            Assert.That(derivedCode, Does.Not.Contain(": base(\"TypeA\")"));
+        }
+
+        [Test]
+        public async Task ShadowingCustomGetterOnlyProperty_RetainsBaseConstructorParameter()
+        {
+            var baseModel = InputFactory.Model(
+                "BaseResource",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isReadOnly: true),
+                ],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var derivedModel = InputFactory.Model(
+                "DerivedResource",
+                properties:
+                [
+                    InputFactory.Property("extra", InputPrimitiveType.String),
+                ],
+                baseModel: baseModel,
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class DerivedResource
+                    {
+                        public new string Name => base.Name;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModel, derivedModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("DerivedResource.cs", customSource)]));
+
+            var derivedProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "DerivedResource");
+            var derivedCode = new TypeProviderWriter(derivedProvider).Write().Content;
+
+            Assert.That(derivedProvider.FullConstructor.Signature.Parameters.Select(p => p.Name), Does.Contain("name"));
+            Assert.That(derivedCode, Does.Contain(": base(name, additionalBinaryDataProperties)"));
+        }
+    }
+}

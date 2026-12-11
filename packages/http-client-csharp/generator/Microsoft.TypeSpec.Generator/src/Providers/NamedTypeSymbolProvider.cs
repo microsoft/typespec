@@ -237,17 +237,21 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     modifiers |= MethodSignatureModifiers.Sealed;
                 }
 
+                PropertyBody propertyBody = IsNonAutoGetterOnlyProperty(propertySymbol)
+                    ? new MethodPropertyBody(MethodBodyStatement.Empty)
+                    : new AutoPropertyBody(
+                        propertySymbol.SetMethod is not null,
+                        propertySymbol.SetMethod is null
+                            ? MethodSignatureModifiers.None
+                            : GetAccessModifier(propertySymbol.SetMethod.DeclaredAccessibility),
+                        GetPropertyInitializer(propertySymbol));
+
                 var propertyProvider = new PropertyProvider(
                     GetSymbolXmlDoc(propertySymbol, "summary"),
                     modifiers,
                     propertySymbol.Type.GetCSharpType(),
                     propertySymbol.Name,
-                    new AutoPropertyBody(
-                        propertySymbol.SetMethod is not null,
-                        propertySymbol.SetMethod is null
-                            ? MethodSignatureModifiers.None
-                            : GetAccessModifier(propertySymbol.SetMethod.DeclaredAccessibility),
-                        GetPropertyInitializer(propertySymbol)),
+                    propertyBody,
                     this,
                     attributes: propertySymbol.GetAttributes().Select(a => new AttributeStatement(a)).ToArray())
                 {
@@ -264,6 +268,44 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 properties.Add(propertyProvider);
             }
             return [.. properties];
+        }
+
+        private static bool IsNonAutoGetterOnlyProperty(IPropertySymbol propertySymbol)
+        {
+            if (propertySymbol.SetMethod is not null)
+            {
+                return false;
+            }
+
+            if (propertySymbol.IsAbstract || propertySymbol.IsExtern)
+            {
+                return true;
+            }
+
+            foreach (var syntaxReference in propertySymbol.DeclaringSyntaxReferences)
+            {
+                if (syntaxReference.GetSyntax() is PropertyDeclarationSyntax propertySyntax)
+                {
+                    if (propertySyntax.ExpressionBody is not null)
+                    {
+                        return true;
+                    }
+
+                    if (propertySyntax.AccessorList is { Accessors: var accessors })
+                    {
+                        foreach (var accessor in accessors)
+                        {
+                            if (accessor.IsKind(SyntaxKind.GetAccessorDeclaration)
+                                && (accessor.Body is not null || accessor.ExpressionBody is not null))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         private ValueExpression? GetPropertyInitializer(IPropertySymbol propertySymbol)
