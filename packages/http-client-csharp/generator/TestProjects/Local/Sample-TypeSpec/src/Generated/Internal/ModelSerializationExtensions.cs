@@ -244,13 +244,16 @@ namespace SampleTypeSpec
 
         public static void WriteObjectValue<T>(this Utf8JsonWriter writer, T value, ModelReaderWriterOptions options = null)
         {
+            options ??= WireOptions;
             switch (value)
             {
                 case null:
                     writer.WriteNullValue();
                     break;
                 case IJsonModel<T> jsonModel:
-                    jsonModel.Write(writer, options ?? WireOptions);
+#pragma warning disable SCME0007 // This generated code depends on experimental functionality.
+                    options.ResolveProxy(jsonModel).Write(writer, options);
+#pragma warning restore SCME0007 // This generated code depends on experimental functionality.
                     break;
                 case byte[] bytes:
                     writer.WriteBase64StringValue(bytes);

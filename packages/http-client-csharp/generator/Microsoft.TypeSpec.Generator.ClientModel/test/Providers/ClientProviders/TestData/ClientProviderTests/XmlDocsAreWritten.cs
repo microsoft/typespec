@@ -14,6 +14,7 @@ namespace Sample
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
         private readonly string _queryParam;
 
         /// <summary> Initializes a new instance of TestClient for mocking. </summary>
@@ -43,6 +44,9 @@ namespace Sample
             options ??= new global::Sample.TestClientOptions();
 
             _endpoint = endpoint;
+#pragma warning disable SCME0007 // This generated code depends on experimental functionality.
+            _modelReaderWriterOptions = options.TryCreateModelReaderWriterOptions("W", out global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions) ? modelReaderWriterOptions : global::Sample.ModelSerializationExtensions.WireOptions;
+#pragma warning restore SCME0007 // This generated code depends on experimental functionality.
             _queryParam = queryParam;
             if ((authenticationPolicy != null))
             {
