@@ -2475,6 +2475,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             Assert.AreEqual(Helpers.GetExpectedFromFile(parameters: isRequired.ToString()), file.Content);
         }
 
+        [TestCase("{project_endpoint}")]
+        [TestCase("https://{project_endpoint}")]
+        [TestCase("http://{project_endpoint}")]
+        public void RenamedEndpointUsesTemplateName(string template)
+        {
+            InputEndpointParameter endpoint = InputFactory.EndpointParameter(
+                "endpoint",
+                InputPrimitiveType.Url,
+                isRequired: true,
+                serializedName: "project_endpoint",
+                serverUrlTemplate: template,
+                isEndpoint: true);
+
+            InputOperation operation = InputFactory.Operation(
+                "Ping", uri: template, path: "/ping");
+            InputClient client = InputFactory.Client(
+                "TestClient",
+                parameters: [endpoint],
+                methods: [InputFactory.BasicServiceMethod("Ping", operation)]);
+
+            ClientProvider provider = new(client);
+
+            Assert.AreEqual("{project_endpoint}", provider.EndpointParameterName);
+            string actual = new TypeProviderWriter(provider.RestClient).Write().Content;
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), actual);
+        }
+
         private static InputDateTimeType CreateRfc7231DateType() => new(
             DateTimeKnownEncoding.Rfc7231,
             "utcDateTime",

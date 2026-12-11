@@ -585,7 +585,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 if (param is InputEndpointParameter endpointParameter && endpointParameter.IsEndpoint)
                 {
                     //this will be the beginning of the url string so we will skip it when creating the uri builder
-                    return $"{{{param.Name}}}";
+                    return $"{{{param.SerializedName}}}";
                 }
             }
             return null;
