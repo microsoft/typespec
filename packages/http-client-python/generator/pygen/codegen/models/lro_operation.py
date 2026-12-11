@@ -50,6 +50,7 @@ class LROOperationBase(OperationBase[LROResponseType]):
             self.name = ("_begin" if self.internal else "begin_") + self.name
         self.lro_options: dict[str, Any] = self.yaml_data.get("lroOptions", {})
         self.lro_metadata: dict[str, Any] = self.yaml_data.get("lroMetadata") or {}
+        self.operation_id_property: Optional[str] = self.lro_metadata.get("operationIdProperty")
         self.status_monitor_type = (
             code_model.lookup_type(id(self.lro_metadata["responseModel"])) if self.lro_metadata else None
         )
@@ -63,9 +64,23 @@ class LROOperationBase(OperationBase[LROResponseType]):
                 self.operation_id_path = self._metadata_path(
                     self._metadata_properties(self.lro_metadata["operationIdPath"])
                 )
-            for response in self.responses:
-                response.has_lro_metadata = True
         self._initial_operation: Optional["OperationType"] = None
+
+    @property
+    def metadata_poller_stem(self) -> str:
+        name = self.name.lstrip("_").removeprefix("begin_")
+        stem = "".join(part[:1].upper() + part[1:] for part in name.split("_"))
+        if not stem.isidentifier():
+            stem = f"Operation{stem}"
+        return f"_{stem}" if self.internal else stem
+
+    def set_metadata_poller_name(self, name: str) -> None:
+        for response in self.responses:
+            response.metadata_poller_name = name
+            response.operation_id_property = self.operation_id_property
+        for overload in self.overloads:
+            if isinstance(overload, LROOperationBase):
+                overload.set_metadata_poller_name(name)
 
     def _metadata_properties(self, wire_path: list[str]) -> list[Property]:
         model = self.status_monitor_type

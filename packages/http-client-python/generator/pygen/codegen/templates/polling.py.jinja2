@@ -8,6 +8,7 @@ import re
 from typing import Any, Callable, Mapping, Optional, TypeVar
 from urllib.parse import unquote, urlsplit
 
+from typing_extensions import Self
 from azure.core.polling import LROPoller
 {% if not code_model.options.get("no-async") %}
 from azure.core.polling import AsyncLROPoller
@@ -23,8 +24,6 @@ from azure.core.polling.base_polling import LROBasePolling
 from azure.core.polling.async_base_polling import AsyncLROBasePolling
 {% endif %}
 {% endif %}
-
-__all__ = ["MetadataLROPoller"{% if not code_model.options.get("no-async") %}, "AsyncMetadataLROPoller"{% endif %}]
 
 T = TypeVar("T")
 _MISSING = object()
@@ -113,8 +112,8 @@ class _LroMetadata:
 {% for async_mode in ([false] if code_model.options.get("no-async") else [false, true]) %}
 {% set prefix = "Async" if async_mode else "" %}
 class _{{ prefix }}MetadataPolling({{ prefix }}{{ "ARMPolling" if code_model.options["azure-arm"] else "LROBasePolling[T, Any, Any]" }}):
-    def __init__(self, *args: Any, lro_metadata: _LroMetadata, **kwargs: Any) -> None:
-        self._lro_metadata = lro_metadata
+    def __init__(self, *args: Any, lro_metadata: Optional[_LroMetadata] = None, **kwargs: Any) -> None:
+        self._lro_metadata = lro_metadata or _LroMetadata({}, deserialize_monitor=lambda body: body)
         super().__init__(*args, **kwargs)
 
     {{ "async " if async_mode else "" }}def update_status(self) -> None:
@@ -122,7 +121,9 @@ class _{{ prefix }}MetadataPolling({{ prefix }}{{ "ARMPolling" if code_model.opt
         self._lro_metadata.update(self._pipeline_response.http_response)
 
 
-class {{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
+{% set pollers = code_model.get_metadata_pollers(async_mode) %}
+
+class _{{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
     """A poller with metadata from the latest received status-monitor response.
 
     :param client: The pipeline client used for polling.
@@ -133,16 +134,16 @@ class {{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
     :type deserialization_callback: callable
     :param polling_method: The polling strategy.
     :type polling_method: ~azure.core.polling.{{ prefix }}PollingMethod
-    :keyword lro_metadata: Generated metadata selection and deserializers.
+    :keyword lro_metadata: Optional generated metadata selection and deserializers.
     :paramtype lro_metadata: any
     """
 
     def __init__(
         self, client: Any, initial_response: Any, deserialization_callback: Any,
-        polling_method: Any, *, lro_metadata: _LroMetadata,
+        polling_method: Any, *, lro_metadata: Optional[_LroMetadata] = None,
     ) -> None:
-        self._lro_metadata = lro_metadata
-        lro_metadata.initialize(initial_response.http_response)
+        self._lro_metadata = lro_metadata or _LroMetadata({}, deserialize_monitor=lambda body: body)
+        self._lro_metadata.initialize(initial_response.http_response)
         super().__init__(client, initial_response, deserialization_callback, polling_method)
 
     @property
@@ -161,37 +162,40 @@ class {{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         """
         return self._lro_metadata.details
 
-    @property
-    def operation_id(self) -> Optional[str]:
-        """The selected server-issued ID, or None until it is available.
-
-        A received body ID takes precedence over the polling URI ID.
-        This value is never used as the polling URL.
-
-        :rtype: str or None
-        :return: The selected server-issued operation identifier.
-        """
-        return self._lro_metadata.operation_id
-
     @classmethod
     def from_continuation_token(
         cls, polling_method: Any, continuation_token: str, **kwargs: Any,
-    ) -> "{{ prefix }}MetadataLROPoller[T]":
+    ) -> Self:
         """Resume polling, repopulating metadata on the next monitor response.
 
         :param polling_method: The polling strategy.
         :type polling_method: ~azure.core.polling.{{ prefix }}PollingMethod
         :param str continuation_token: The opaque continuation token.
         :keyword dict[str, Any] ``**kwargs``: The ``client`` pipeline client,
-            ``deserialization_callback`` for the final result, and generated
-            ``lro_metadata`` selection and deserializers.
-        :rtype: ~{{ prefix }}MetadataLROPoller
+            ``deserialization_callback`` for the final result, and optional
+            generated ``lro_metadata`` selection and deserializers.
+        :rtype: Self
         :return: The resumed poller.
         """
-        metadata = kwargs.pop("lro_metadata")
+        metadata = kwargs.pop("lro_metadata", None)
+        if metadata is None:
+            metadata = _LroMetadata({}, deserialize_monitor=lambda body: body)
         metadata.rehydrated = True
         client, initial_response, callback = polling_method.from_continuation_token(continuation_token, **kwargs)
         return cls(client, initial_response, callback, polling_method, lro_metadata=metadata)
 
 
+{% for poller in pollers %}
+class {{ poller.name }}(_{{ prefix }}MetadataLROPoller[T]):
+    """Poller exposing this operation's selected status metadata."""
+
+    {% if poller.operation_id_property %}
+    @property
+    def {{ poller.operation_id_property }}(self) -> Optional[str]:
+        """The selected server-issued operation identifier."""
+        return self._lro_metadata.operation_id
+    {% endif %}
+
+
+{% endfor %}
 {% endfor %}

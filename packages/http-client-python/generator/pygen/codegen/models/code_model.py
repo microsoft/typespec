@@ -15,6 +15,7 @@ from .client import Client
 from .request_builder import RequestBuilder, OverloadedRequestBuilder
 from .operation_group import OperationGroup
 from .lro_operation import LROOperationBase
+from .response import LROResponse
 from .utils import NamespaceType
 from .._utils import DEFAULT_HEADER_TEXT, DEFAULT_LICENSE_DESCRIPTION
 from ... import OptionsDict
@@ -91,6 +92,8 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
         self.clients: list[Client] = [
             Client.from_yaml(client_yaml_data, self) for client_yaml_data in yaml_data["clients"]
         ]
+        self._metadata_poller_operation_id_properties: dict[str, Optional[str]] = {}
+        self._metadata_poller_names = self._assign_metadata_poller_names()
         if (self.options["models-mode"] or self.generate_typeddict_only) and self.model_types:
             self.sort_model_types()
         self.named_unions: list[CombinedType] = [
@@ -296,13 +299,42 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
             for op in og.operations
         )
 
-    @property
-    def has_lro_metadata(self) -> bool:
-        return any(
-            isinstance(operation, LROOperationBase) and operation.lro_metadata
-            for client in self.clients
-            for operation in client.lro_operations
-        )
+    def _assign_metadata_poller_names(self) -> list[str]:
+        # Both variants are defined in the same module and exported next to the SDK's clients.
+        used_names = {"_MetadataLROPoller", "_AsyncMetadataLROPoller"}
+        used_names.update(client.name for client in self.clients if client.client_namespace == self.namespace)
+        names = []
+        for client in self.clients:
+            for operation in client.lro_operations:
+                if not isinstance(operation, LROOperationBase) or not operation.lro_metadata or operation.abstract:
+                    continue
+                stem = operation.metadata_poller_stem
+                name = f"{stem}LROPoller"
+                index = 2
+                while name in used_names or LROResponse.metadata_poller_class_name(name, True) in used_names:
+                    name = f"{stem}{index}LROPoller"
+                    index += 1
+                used_names.update((name, LROResponse.metadata_poller_class_name(name, True)))
+                operation.set_metadata_poller_name(name)
+                names.append(name)
+                self._metadata_poller_operation_id_properties[name] = operation.operation_id_property
+        return names
+
+    def get_metadata_poller_names(self, async_mode: bool, *, public_only: bool = False) -> list[str]:
+        return [
+            LROResponse.metadata_poller_class_name(name, async_mode)
+            for name in self._metadata_poller_names
+            if not public_only or not name.startswith("_")
+        ]
+
+    def get_metadata_pollers(self, async_mode: bool) -> list[dict[str, Optional[str]]]:
+        return [
+            {
+                "name": LROResponse.metadata_poller_class_name(name, async_mode),
+                "operation_id_property": self._metadata_poller_operation_id_properties[name],
+            }
+            for name in self._metadata_poller_names
+        ]
 
     def need_utils_utils(self, async_mode: bool, client_namespace: str) -> bool:
         return (

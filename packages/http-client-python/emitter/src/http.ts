@@ -21,7 +21,11 @@ import type {
   SdkSseEventMetadata,
   SdkType,
 } from "@azure-tools/typespec-client-generator-core";
-import { getHttpOperationParameter, UsageFlags } from "@azure-tools/typespec-client-generator-core";
+import {
+  getClientOptionValue,
+  getHttpOperationParameter,
+  UsageFlags,
+} from "@azure-tools/typespec-client-generator-core";
 import type { HttpStatusCodeRange } from "@typespec/http";
 import type { PythonSdkContext } from "./lib.js";
 import { reportDiagnostic } from "./lib.js";
@@ -45,6 +49,43 @@ export enum ReferredByOperationTypes {
 
 type StructuredStreamKind = "jsonl" | "sse";
 type EmittedType = ReturnType<typeof getType>;
+const pythonKeywords = new Set([
+  "False",
+  "None",
+  "True",
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "try",
+  "while",
+  "with",
+  "yield",
+]);
 
 interface StructuredStreamEvent {
   eventType: string | undefined;
@@ -291,6 +332,28 @@ function emitLroMetadata(
 ) {
   const metadata = method.lroMetadata;
   if (!metadata?.statusMetadata?.length && !metadata?.operationId?.length) return undefined;
+  const operationIdProperty = method.__raw
+    ? getClientOptionValue(context, method.__raw, "lroOperationIdProperty")
+    : undefined;
+  const validOperationIdProperty =
+    operationIdProperty === undefined ||
+    (typeof operationIdProperty === "string" &&
+      /^[A-Za-z_]\w*$/.test(operationIdProperty) &&
+      !pythonKeywords.has(operationIdProperty) &&
+      operationIdProperty !== "details" &&
+      operationIdProperty !== "polling_method" &&
+      operationIdProperty !== "continuation_token" &&
+      operationIdProperty !== "result" &&
+      operationIdProperty !== "status" &&
+      operationIdProperty !== "wait" &&
+      operationIdProperty !== "done");
+  if (!validOperationIdProperty) {
+    reportDiagnostic(context.program, {
+      code: "invalid-lro-operation-id-property",
+      target: method.__raw ?? NoTarget,
+      format: { operationId: method.name, property: String(operationIdProperty) },
+    });
+  }
   const wirePath = (segments: SdkModelPropertyType[]) =>
     segments.map((property) => property.serializationOptions.json?.name ?? property.name);
   const pathId = metadata.operationId?.find((id) => id.kind === "path");
@@ -342,6 +405,7 @@ function emitLroMetadata(
       propertySegments: wirePath(selection.propertySegments),
     })),
     operationIdPath: bodyId ? wirePath(bodyId.propertySegments) : undefined,
+    operationIdProperty: validOperationIdProperty ? operationIdProperty : undefined,
     operationIdUri,
     initialResponseIsMonitor: method.operation.responses.some(
       (response) => response.type === metadata.pollingInfo.responseModel,

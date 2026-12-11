@@ -388,18 +388,24 @@ class PagingResponse(Response):
 
 
 class LROResponse(Response):
-    has_lro_metadata: bool = False
+    metadata_poller_name: Optional[str] = None
+    operation_id_property: Optional[str] = None
+
+    @staticmethod
+    def metadata_poller_class_name(name: str, async_mode: bool) -> str:
+        if not async_mode:
+            return name
+        return f"_Async{name[1:]}" if name.startswith("_") else f"Async{name}"
 
     def _get_metadata_package(self) -> str:
         subdir = self.code_model.options.get("generation-subdir")
         return f"{self.code_model.namespace}.{subdir}" if subdir else self.code_model.namespace
 
     def get_poller_path(self, async_mode: bool) -> str:
-        if self.has_lro_metadata:
-            return (
-                f"{self._get_metadata_package()}"
-                f"{'.aio' if async_mode else ''}.{'Async' if async_mode else ''}MetadataLROPoller"
-            )
+        if self.metadata_poller_name:
+            name = self.metadata_poller_class_name(self.metadata_poller_name, async_mode)
+            module = "._polling" if name.startswith("_") else (".aio" if async_mode else "")
+            return f"{self._get_metadata_package()}{module}.{name}"
         return self.yaml_data["pollerAsync"] if async_mode else self.yaml_data["pollerSync"]
 
     def get_poller(self, async_mode: bool) -> str:
@@ -408,7 +414,7 @@ class LROResponse(Response):
 
     def get_polling_method_path(self, async_mode: bool) -> str:
         """Get the full name of the poller path. Default are the azure core pollers"""
-        if self.has_lro_metadata:
+        if self.metadata_poller_name:
             return f"{self._get_metadata_package()}._polling._{'Async' if async_mode else ''}MetadataPolling"
         return self.yaml_data["pollingMethodAsync"] if async_mode else self.yaml_data["pollingMethodSync"]
 
@@ -452,25 +458,29 @@ class LROResponse(Response):
         async_mode = kwargs["async_mode"]
         poller_import_path = ".".join(self.get_poller_path(async_mode).split(".")[:-1])
         poller = self.get_poller(async_mode)
-        if self.has_lro_metadata:
+        if self.metadata_poller_name:
             poller_import_path = self.code_model.get_relative_import_path(
                 kwargs.get("serialize_namespace", self.code_model.namespace), module_name="_polling"
             )
         file_import.add_submodule_import(
             poller_import_path,
             poller,
-            ImportType.LOCAL if self.has_lro_metadata else self._get_import_type(poller_import_path),
+            ImportType.LOCAL if self.metadata_poller_name else self._get_import_type(poller_import_path),
         )
         async_mode = kwargs["async_mode"]
 
         default_polling_method_import_path = ".".join(self.get_polling_method_path(async_mode).split(".")[:-1])
         default_polling_method = self.get_polling_method(async_mode)
-        if self.has_lro_metadata:
+        if self.metadata_poller_name:
             default_polling_method_import_path = poller_import_path
         file_import.add_submodule_import(
             default_polling_method_import_path,
             default_polling_method,
-            (ImportType.LOCAL if self.has_lro_metadata else self._get_import_type(default_polling_method_import_path)),
+            (
+                ImportType.LOCAL
+                if self.metadata_poller_name
+                else self._get_import_type(default_polling_method_import_path)
+            ),
         )
         default_no_polling_method_import_path = ".".join(self.get_no_polling_method_path(async_mode).split(".")[:-1])
         default_no_polling_method = self.get_no_polling_method(async_mode)
@@ -500,7 +510,8 @@ class LROPagingResponse(LROResponse, PagingResponse):
         return f"~{self.get_poller_path(kwargs.get('async_mode', False))}[{paging_docstring_type}]"
 
     def docstring_text(self, **kwargs) -> str:
-        base_description = "An instance of LROPoller that returns an iterator like instance of "
+        poller = self.get_poller(kwargs.get("async_mode", False)) if self.metadata_poller_name else "LROPoller"
+        base_description = f"An instance of {poller} that returns an iterator like instance of "
         if not self.code_model.options["version-tolerant"]:
             base_description += "either "
         return base_description + Response.docstring_text(self)

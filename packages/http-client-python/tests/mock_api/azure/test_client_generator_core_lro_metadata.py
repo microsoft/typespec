@@ -7,7 +7,13 @@ from datetime import datetime, timezone
 
 import pytest
 from azure.core.exceptions import HttpResponseError
-from specs.azure.clientgenerator.core.lro.metadata import MetadataClient, MetadataLROPoller, models
+from specs.azure.clientgenerator.core.lro.metadata import (
+    AnalyzeJobLROPoller,
+    AnalyzeJobWithFailureLROPoller,
+    AnalyzeWithUsageLROPoller,
+    MetadataClient,
+    models,
+)
 
 pytestmark = pytest.mark.xdist_group(name="lro_metadata")
 
@@ -20,7 +26,7 @@ def client():
 
 def test_usage(client):
     poller = client.begin_analyze_with_usage("analyzer-1", polling_interval=0)
-    assert isinstance(poller, MetadataLROPoller)
+    assert type(poller) is AnalyzeWithUsageLROPoller
     assert poller.result() == models.ContentAnalysisResult(contents="The document contains three sections.")
     assert poller.details["usage"] == models.UsageDetails(document_pages_basic=1, tokens={"input": 10, "output": 4})
 
@@ -37,6 +43,7 @@ def test_job_initial_metadata(client):
 def test_latest_job_metadata_including_failure(client, fails):
     begin = client.begin_analyze_job_with_failure if fails else client.begin_analyze_job
     poller = begin(polling_interval=0)
+    assert type(poller) is (AnalyzeJobWithFailureLROPoller if fails else AnalyzeJobLROPoller)
     if fails:
         with pytest.raises(HttpResponseError):
             poller.result()
@@ -54,5 +61,6 @@ def test_metadata_repopulates_after_resume(client):
     poller = client.begin_analyze_job(polling_interval=0)
     poller.result()
     resumed = client.begin_analyze_job(continuation_token=poller.continuation_token(), polling_interval=0)
+    assert type(resumed) is AnalyzeJobLROPoller
     resumed.result()
     assert resumed.details["statistics"] == models.JobStatistics(total=3, succeeded=3, failed=0)

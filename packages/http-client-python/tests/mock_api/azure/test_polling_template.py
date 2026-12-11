@@ -38,7 +38,20 @@ def polling(request):
     namespace = {}
     exec(
         env.get_template("polling.py.jinja2").render(
-            code_model=SimpleNamespace(license_header="", options={"azure-arm": request.param})
+            code_model=SimpleNamespace(
+                license_header="",
+                options={"azure-arm": request.param},
+                get_metadata_pollers=lambda async_mode: [
+                    {
+                        "name": "AsyncAnalyzeDocumentLROPoller" if async_mode else "AnalyzeDocumentLROPoller",
+                        "operation_id_property": None,
+                    },
+                    {
+                        "name": "AsyncGetJobLROPoller" if async_mode else "GetJobLROPoller",
+                        "operation_id_property": "id",
+                    },
+                ],
+            )
         ),
         namespace,
     )
@@ -289,7 +302,7 @@ async def test_final_get_at_polling_url_preserves_monitor_metadata(polling, asyn
     initial.http_response.headers["Location"] = POLL_URL
     state = metadata_state(polling)
     method_class = polling._AsyncMetadataPolling if async_mode else polling._MetadataPolling
-    poller_class = polling.AsyncMetadataLROPoller if async_mode else polling.MetadataLROPoller
+    poller_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
     poller = poller_class(
         client,
         initial,
@@ -302,7 +315,42 @@ async def test_final_get_at_polling_url_preserves_monitor_metadata(polling, asyn
     assert result == {"final": True}
     assert urls == [POLL_URL, POLL_URL]
     assert poller.details == {"progress": 2, "operation_id": "body-id"}
-    assert poller.operation_id == "body-id"
+    assert not hasattr(type(poller), "operation_id")
+
+
+@pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
+def test_operation_id_property_is_generated_only_when_configured(polling, async_mode):
+    poller_class = polling.AsyncGetJobLROPoller if async_mode else polling.GetJobLROPoller
+    unconfigured_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
+    state = metadata_state(polling)
+    state.update(response({"status": "Running", "progress": 4, "id": "body-id"}))
+    poller = poller_class.__new__(poller_class)
+    poller._lro_metadata = state
+
+    assert poller.id == "body-id"
+    assert not hasattr(unconfigured_class, "operation_id")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
+async def test_metadata_poller_constructor_and_resume_accept_missing_metadata(polling, async_mode):
+    poller_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
+    polling_method_class = polling._AsyncMetadataPolling if async_mode else polling._MetadataPolling
+    client = SimpleNamespace(
+        send_request=AsyncMock() if async_mode else Mock(),
+        get=lambda url: HttpRequest("GET", url),
+        _pipeline=SimpleNamespace(run=AsyncMock() if async_mode else Mock(), _transport=SimpleNamespace(sleep=Mock())),
+    )
+    initial = pipeline_response({"status": "Running"}, initial=True)
+    polling_method = polling_method_class(0)
+    poller = poller_class(client, initial, lambda value: value.http_response.json(), polling_method)
+
+    assert poller.details == {}
+    polling_method.from_continuation_token = Mock(return_value=(client, initial, lambda value: value))
+    resumed = poller_class.from_continuation_token(polling_method, "token")
+
+    assert type(resumed) is poller_class
+    assert resumed.details == {}
 
 
 class _TestLROOperationSerializer(LROOperationSerializer):
@@ -390,15 +438,18 @@ def test_monitor_metadata_paths_use_model_names_or_wire_names(models_mode, expec
 
 @pytest.mark.parametrize("async_mode", [False, True])
 @pytest.mark.parametrize("subdir", [None, "_generated"])
-def test_metadata_poller_paths_use_the_public_package(async_mode, subdir):
+@pytest.mark.parametrize("name", ["AnalyzeDocumentLROPoller", "_AnalyzeDocumentLROPoller"])
+def test_metadata_poller_paths_use_the_public_package(async_mode, subdir, name):
     response = LROResponse.__new__(LROResponse)
     response.code_model = SimpleNamespace(namespace="sample", options={"generation-subdir": subdir})
-    response.has_lro_metadata = True
+    response.metadata_poller_name = name
     package = f"sample.{subdir}" if subdir else "sample"
 
-    assert response.get_poller_path(async_mode) == (
-        f"{package}.aio.AsyncMetadataLROPoller" if async_mode else f"{package}.MetadataLROPoller"
-    )
+    if name.startswith("_"):
+        expected = f"{package}._polling.{'_AsyncAnalyzeDocumentLROPoller' if async_mode else name}"
+    else:
+        expected = f"{package}.aio.AsyncAnalyzeDocumentLROPoller" if async_mode else f"{package}.{name}"
+    assert response.get_poller_path(async_mode) == expected
     assert response.get_polling_method_path(async_mode) == (
         f"{package}._polling._AsyncMetadataPolling" if async_mode else f"{package}._polling._MetadataPolling"
     )

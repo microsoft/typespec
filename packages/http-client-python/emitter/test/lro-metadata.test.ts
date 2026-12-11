@@ -36,7 +36,9 @@ it.each([true, false])(
   `);
     expectDiagnostics(diagnostics, []);
     const client = codeModel.clients[0] as {
-      operationGroups: { operations: { name: string; lroMetadata?: unknown }[] }[];
+      operationGroups: {
+        operations: { name: string; lroMetadata?: { operationIdProperty?: string } }[];
+      }[];
     };
     const start = client.operationGroups
       .flatMap((group) => group.operations)
@@ -46,6 +48,7 @@ it.each([true, false])(
       expect(start).not.toHaveProperty("lroMetadata");
       return;
     }
+    expect(start?.lroMetadata).not.toHaveProperty("operationIdProperty");
     expect(start).toEqual(
       expect.objectContaining({
         name: "start",
@@ -63,6 +66,66 @@ it.each([true, false])(
         }),
       }),
     );
+  },
+);
+
+it("emits an operation ID property name only when configured", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(`
+    import "@azure-tools/typespec-azure-core";
+    import "@azure-tools/typespec-client-generator-core";
+    using TypeSpec.Http;
+    using Azure.Core;
+    using Azure.ClientGenerator.Core;
+
+    @service namespace Test;
+    model Monitor {
+      @lroOperationId
+      id: string;
+      status: Foundations.OperationState;
+    }
+    @get @route("/operations/{id}")
+    op poll(@path id: string): Monitor;
+    #suppress "@azure-tools/typespec-client-generator-core/client-option" "configure the Python poller operation ID property"
+    @clientOption("lroOperationIdProperty", "id", "python")
+    @post @route("/jobs")
+    @pollingOperation(poll)
+    op start(): Foundations.AcceptedResponse<Monitor> &
+      Foundations.LongRunningStatusLocation<Monitor>;
+  `);
+  expectDiagnostics(diagnostics, []);
+  const client = codeModel.clients[0] as {
+    operationGroups: {
+      operations: { name: string; lroMetadata?: { operationIdProperty?: string } }[];
+    }[];
+  };
+  const start = client.operationGroups
+    .flatMap((group) => group.operations)
+    .find((op) => op.name === "start");
+  expect(start?.lroMetadata?.operationIdProperty).toBe("id");
+});
+
+it.each(["class", "invalid-name", "details"])(
+  "warns for invalid LRO operation ID properties (%s)",
+  async (name) => {
+    const { diagnostics } = await emitCodeModel(`
+    import "@azure-tools/typespec-azure-core";
+    import "@azure-tools/typespec-client-generator-core";
+    using TypeSpec.Http;
+    using Azure.Core;
+    using Azure.ClientGenerator.Core;
+
+    @service namespace Test;
+    model Monitor { @lroOperationId id: string; status: Foundations.OperationState; }
+    @get @route("/operations/{id}") op poll(@path id: string): Monitor;
+    #suppress "@azure-tools/typespec-client-generator-core/client-option" "configure the Python poller operation ID property"
+    @clientOption("lroOperationIdProperty", "${name}", "python")
+    @post @route("/jobs") @pollingOperation(poll)
+    op start(): Foundations.AcceptedResponse<Monitor> & Foundations.LongRunningStatusLocation<Monitor>;
+  `);
+    expectDiagnostics(diagnostics, {
+      code: "@typespec/http-client-python/invalid-lro-operation-id-property",
+      severity: "warning",
+    });
   },
 );
 

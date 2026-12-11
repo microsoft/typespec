@@ -224,6 +224,12 @@ const libDef = {
         default: paramMessage`Cannot extract the LRO operation ID for operation '${"operationId"}' from URI template '${"template"}'.`,
       },
     },
+    "invalid-lro-operation-id-property": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Ignoring invalid Python LRO operation ID property '${"property"}' for operation '${"operationId"}'.`,
+      },
+    },
     "invalid-continuation-token": {
       severity: "warning",
       messages: {
