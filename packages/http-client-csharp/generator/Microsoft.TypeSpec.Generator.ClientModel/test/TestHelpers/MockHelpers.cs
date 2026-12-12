@@ -212,6 +212,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
 
         private static void ResetCache()
         {
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
+
             // reset the type cache on TypeReferenceExpression
             var resetCacheMethod = typeof(TypeReferenceExpression).GetMethod("ResetCache", BindingFlags.Static | BindingFlags.NonPublic);
             resetCacheMethod!.Invoke(null, null);
