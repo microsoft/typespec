@@ -181,7 +181,7 @@ function fromSdkClient(
 
     const parameters: InputEndpointParameter[] = [];
     for (const parameter of type.templateArguments) {
-      const templateParameterName = parameter.__raw?.name ?? parameter.serializedName;
+      const templateParameterName = parameter.serializedName;
       const isEndpoint = templateParameterName === endpointVariableName;
       const parameterType: InputType = isEndpoint
         ? {
