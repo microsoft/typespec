@@ -32,10 +32,14 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string>? _collectedDeclarations;
         private readonly Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string>? _dryRunActualNames;
         private string? _currentNamespace;
+        private TypeProvider? _typeProvider;
         private HashSet<string>? _blockedTypeNames;
+        private HashSet<string>? _crefBasePrivateNames;
+        private bool _crefBasePrivateNamesComputed;
         private UnsafeBufferSequence? _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
+        private bool _writingSimpleTypeCref;
         private bool _writingNewInstance;
         private int _suppressShorteningDepth;
         internal CodeWriter() : this(allocateBuffer: true)
@@ -91,13 +95,44 @@ namespace Microsoft.TypeSpec.Generator
 
         internal void SetTypeProvider(TypeProvider provider)
         {
+            _typeProvider = provider;
             _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
+            _crefBasePrivateNames = null;
+            _crefBasePrivateNamesComputed = false;
+        }
+
+        internal HashSet<string>? GetCrefBasePrivateNames()
+        {
+            if (!_crefBasePrivateNamesComputed)
+            {
+                _crefBasePrivateNamesComputed = true;
+                if (_typeProvider is not null)
+                {
+                    _crefBasePrivateNames = PreWriteNamespaceShortener.Current?.CollectCrefBasePrivateNames(_typeProvider);
+                }
+            }
+
+            return _crefBasePrivateNames;
         }
 
         internal IDisposable SuppressNamespaceShortening()
         {
             _suppressShorteningDepth++;
             return Disposable.Create(() => _suppressShorteningDepth--);
+        }
+
+        internal void AppendSimpleTypeCref(CSharpType type)
+        {
+            var previousCref = _writingSimpleTypeCref;
+            _writingSimpleTypeCref = true;
+            try
+            {
+                AppendType(type, false, false);
+            }
+            finally
+            {
+                _writingSimpleTypeCref = previousCref;
+            }
         }
 
         internal bool IsIdentifierInScope(string identifier)
@@ -618,7 +653,7 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             AppendRaw($"<see cref=\"");
-            AppendType(type, false, false);
+            AppendSimpleTypeCref(type);
             AppendRaw($"\"/>");
 
             if (isNullable)
@@ -711,9 +746,10 @@ namespace Microsoft.TypeSpec.Generator
             {
                 UseNamespace(type.Namespace);
 
-                if (!_writingXmlDocumentation &&
+                var allowInXml = !_writingXmlDocumentation || _writingSimpleTypeCref;
+                if (allowInXml &&
                     _suppressShorteningDepth == 0 &&
-                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
+                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this, _writingSimpleTypeCref) == true)
                 {
                     AppendRaw(type.Name);
                 }

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 
@@ -44,7 +45,9 @@ namespace Microsoft.TypeSpec.Generator.Statements
         {
             using var scope = new CodeWriter.XmlDocWritingScope(writer);
 
-            writer.Append($"/// <exception cref=\"{ExceptionType}\">");
+            writer.AppendRaw("/// <exception cref=\"");
+            writer.AppendSimpleTypeCref(new CSharpType(ExceptionType));
+            writer.AppendRaw("\">");
 
             if (Parameters.Count > 0)
             {

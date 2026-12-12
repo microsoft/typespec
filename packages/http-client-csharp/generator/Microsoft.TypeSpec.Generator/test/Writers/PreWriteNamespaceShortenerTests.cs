@@ -29,8 +29,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
 
         [SetUp]
         [TearDown]
-        public void ResetShortener() =>
+        public void ResetShortener()
+        {
+            MockHelpers.LoadMockGenerator(includeXmlDocs: true);
             PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
+        }
 
         private static string ReadTestData(string fileName, [CallerFilePath] string filePath = "") =>
             File.ReadAllText(Path.Combine(Path.GetDirectoryName(filePath)!, "TestData", nameof(PreWriteNamespaceShortenerTests), fileName));
@@ -376,7 +379,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
-        public void KeepsGlobalInsideXmlDocumentation()
+        public void KeepsGlobalInsideNonCrefXmlDocumentation()
+        {
+            var compilation = CreateCompilation("UniqueWidget.cs");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+                var xmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([$"Uses {widgetType}."]));
+                writer.WriteXmlDocsNoScope(xmlDocs);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+        }
+
+        [Test]
+        public void ShortensSimpleTypeCrefInsideXmlDocumentation()
         {
             var compilation = CreateCompilation("UniqueWidget.cs");
             PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
@@ -389,7 +409,173 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
                 writer.WriteXmlDocsNoScope(xmlDocs);
             }
 
-            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.UniqueWidget"));
+            Assert.That(writer.ToString(false), Does.Contain("<see cref=\"UniqueWidget\"/>"));
+        }
+
+        [Test]
+        public void ShortensXmlDocExceptionCref()
+        {
+            var compilation = CreateCompilation();
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                var param = new ParameterProvider("value", $"The value.", typeof(string));
+                var stmt = new XmlDocExceptionStatement(typeof(ArgumentNullException), [param]);
+                stmt.Write(writer);
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("<exception cref=\"ArgumentNullException\">"));
+            Assert.That(writer.ToString(false), Does.Not.Contain("global::System.ArgumentNullException"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromPrivateNestedTypeOnBaseClass()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(derived);
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"var x = new {streamContent}();");
+            }
+
+            var output = writer.ToString(false);
+            Assert.That(output, Does.Contain("var x = new StreamContent();"));
+            Assert.That(output, Does.Not.Contain("global::"));
+        }
+
+        [Test]
+        public void KeepsGlobalWhenNestedTypeInheritsEnclosingTypeWithPrivateNestedType()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContentType = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var nestedDerived = new TestTypeProvider("InnerDerived", "Alpha", baseType: baseContentType);
+            var enclosingBase = new TestTypeProvider("BaseContent", "Alpha", nestedTypes: [nestedDerived]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [enclosingBase]);
+            using var writer = new CodeWriter();
+            writer.SetTypeProvider(enclosingBase);
+            using (writer.SetNamespace("Alpha"))
+            {
+                writer.Append($"var x = new {streamContent}();");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("var x = new global::Beta.StreamContent();"));
+        }
+
+        [Test]
+        public void KeepsGlobalInCrefWhenPrivateNestedTypeOnBaseClassShadows()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent);
+            var prop = new PropertyProvider($"Uses {streamContent:C}.", MethodSignatureModifiers.Public, streamContent, "Content", new AutoPropertyBody(false), owner);
+            var param = new ParameterProvider("value", $"The value.", typeof(string), validation: ParameterValidationType.AssertNotNull);
+            var method = new MethodProvider(
+                new MethodSignature("Run", $"Runs.", MethodSignatureModifiers.Public, null, null, [param]),
+                new MethodBodyStatement[] { new ExpressionStatement(param) },
+                owner);
+            var derived = new TestTypeProvider("DerivedContent", "Sample", baseType: baseContent, properties: [prop], methods: [method]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [derived]);
+            var output = new TypeProviderWriter(derived).Write().Content;
+
+            // Ordinary code still shortens StreamContent, while XML doc cref attributes keep global:: to avoid binding to private nested types on Alpha.BaseContent.
+            Assert.That(output, Does.Contain("public StreamContent Content"));
+            Assert.That(output, Does.Contain("<see cref=\"global::Beta.StreamContent\"/>"));
+            Assert.That(output, Does.Contain("<exception cref=\"global::System.ArgumentNullException\">"));
+        }
+
+        [Test]
+        public void KeepsGlobalInCrefOnNestedTypeWhenBaseClassHasPrivateNestedType()
+        {
+            var compilation = CreateCompilation("BaseWithPrivateNested.cs");
+            var baseContent = new CSharpType("BaseContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var streamContent = new CSharpType("StreamContent", "Beta", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var nestedOwner = new TestTypeProvider("InnerDerived", "Sample", baseType: baseContent);
+            var prop = new PropertyProvider($"Uses {streamContent:C}.", MethodSignatureModifiers.Public, streamContent, "Content", new AutoPropertyBody(false), nestedOwner);
+            var nestedDerived = new TestTypeProvider("InnerDerived", "Sample", baseType: baseContent, properties: [prop]);
+            var outer = new TestTypeProvider("OuterModel", "Sample", nestedTypes: [nestedDerived]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [outer]);
+            var output = new TypeProviderWriter(outer).Write().Content;
+
+            Assert.That(output, Does.Contain("public StreamContent Content"));
+            Assert.That(output, Does.Contain("<see cref=\"global::Beta.StreamContent\"/>"));
+        }
+
+        [Test]
+        public void KeepsGlobalInCrefWhenReferencedAssemblyHasInternalTypeWithSameName()
+        {
+            var externalCompilation = CreateCompilation("InternalReferencedType.cs");
+            using var peStream = new MemoryStream();
+            var emitResult = externalCompilation.Emit(peStream);
+            Assert.That(emitResult.Success, Is.True);
+            peStream.Position = 0;
+
+            var compilation = CreateCompilation("UniqueWidget.cs")
+                .AddReferences(MetadataReference.CreateFromStream(peStream));
+            var widgetType = new CSharpType("UniqueWidget", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var prop = new PropertyProvider($"Uses {widgetType:C}.", MethodSignatureModifiers.Public, widgetType, "Widget", new AutoPropertyBody(false), owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", properties: [prop]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            // Ordinary code still shortens UniqueWidget, while XML doc cref keeps global:: because cref lookup sees internal types in referenced assemblies.
+            Assert.That(output, Does.Contain("public UniqueWidget Widget"));
+            Assert.That(output, Does.Contain("<see cref=\"global::Alpha.UniqueWidget\"/>"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromCustomPartialStaticConstructor()
+        {
+            var compilation = CreateCompilation("CustomStaticCtorStruct.cs");
+            var sym = compilation.GetTypeByMetadataName("Alpha.Models.RedactionCharacter")!;
+            var customView = new NamedTypeSymbolProvider(sym, compilation);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [customView]);
+            var blocked = PreWriteNamespaceShortener.Current!.CollectBlockedNames(customView);
+
+            Assert.That(blocked, Does.Not.Contain("RedactionCharacter"));
+            Assert.That(blocked, Does.Contain("EqualsSign"));
+        }
+
+        [Test]
+        public void DoesNotBlockTypeNameFromConversionOperatorSignatureName()
+        {
+            var compilation = CreateCompilation("BinaryContentAlpha.cs");
+            var bcType = new CSharpType("BinaryContent", "Alpha", false, false, null, Array.Empty<CSharpType>(), true, false);
+            var owner = new TestTypeProvider("SampleModel", "Sample");
+            var param = new ParameterProvider("model", $"The model.", owner.Type);
+            var op = new MethodProvider(
+                new MethodSignature(
+                    "BinaryContent",
+                    null,
+                    MethodSignatureModifiers.Public | MethodSignatureModifiers.Static | MethodSignatureModifiers.Implicit | MethodSignatureModifiers.Operator,
+                    bcType,
+                    null,
+                    [param]),
+                Return(Static(bcType).Invoke("Create", param)),
+                owner);
+            var provider = new TestTypeProvider("SampleModel", "Sample", methods: [op]);
+
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, [provider]);
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.That(output, Does.Contain("public static implicit operator BinaryContent(SampleModel model)"));
+            Assert.That(output, Does.Contain("return BinaryContent.Create(model);"));
+            Assert.That(output, Does.Not.Contain("global::Alpha.BinaryContent"));
         }
 
         [Test]

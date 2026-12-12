@@ -48,11 +48,15 @@ namespace Microsoft.TypeSpec.Generator
         internal HashSet<string> CollectBlockedNames(TypeProvider provider) =>
             TypeScopeBlockedNameCollector.Collect(provider, _index);
 
+        internal HashSet<string>? CollectCrefBasePrivateNames(TypeProvider provider) =>
+            TypeScopeBlockedNameCollector.CollectCrefBasePrivateNames(provider, _index);
+
         internal bool CanShorten(
             CSharpType type,
             string? currentNamespace,
             HashSet<string>? blockedNames,
-            CodeWriter writer)
+            CodeWriter writer,
+            bool isCref = false)
         {
             if (string.IsNullOrEmpty(currentNamespace) ||
                 type.DeclaringType is not null ||
@@ -92,8 +96,20 @@ namespace Microsoft.TypeSpec.Generator
                 return false;
             }
 
+            if (isCref && _index.HasInaccessibleType(name, type.Arguments.Count))
+            {
+                return false;
+            }
+
             if (blockedNames is not null &&
                 (blockedNames.Contains(name) || blockedNames.Contains(name + "Attribute")))
+            {
+                return false;
+            }
+
+            if (isCref &&
+                writer.GetCrefBasePrivateNames() is { } crefPrivateNames &&
+                (crefPrivateNames.Contains(name) || crefPrivateNames.Contains(name + "Attribute")))
             {
                 return false;
             }
