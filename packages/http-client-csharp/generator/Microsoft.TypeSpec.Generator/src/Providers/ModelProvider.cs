@@ -1253,7 +1253,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (IsMultiLevelDiscriminator)
             {
                 var protectedConstructor = BuildProtectedInheritanceConstructor();
-                constructors.Add(protectedConstructor);
+                if (!constructors.Any(c =>
+                    c.Signature.Parameters.Count == protectedConstructor.Signature.Parameters.Count &&
+                    c.Signature.Parameters.Zip(protectedConstructor.Signature.Parameters)
+                        .All(pair => ModelBaseMemberCompatibility.AreClrTypesEqual(pair.First.Type, pair.Second.Type))))
+                {
+                    constructors.Add(protectedConstructor);
+                }
             }
 
             return [.. constructors];
@@ -1993,7 +1999,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         && overriddenProperties.Contains(p.Property)
                         && !constructorParameters.Any(available => available.Property?.BaseProperty == p.Property))
                         || CanonicalView.Properties.Any(p => p.BaseProperty is { WireInfo.IsReadOnly: true } baseProperty
-                            && p.Name != baseProperty.Name && p.WireInfo is { IsRequiredInConstructor: true }));
+                            && p.Name != baseProperty.Name && p.WireInfo is { IsRequiredInConstructor: true })
+                        || RequiresFullBaseConstructorForShadowedOptionalDiscriminator());
                 // Check if we should call multi-level discriminator constructor
                 if (requiresFullBaseConstructor)
                 {
@@ -2005,7 +2012,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             ? [.. arguments, True]
                             : [.. arguments]);
                 }
-                else if (isInitializationConstructor && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator))
+                else if (isInitializationConstructor
+                    && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator)
+                    && HasAssignableInheritedDiscriminator())
                 {
                     var baseDiscriminatorParam = baseParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true);
 
@@ -2127,6 +2136,78 @@ namespace Microsoft.TypeSpec.Generator.Providers
             => EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
                 .FirstOrDefault(property => property.IsDiscriminator);
 
+        private bool RequiresFullBaseConstructorForShadowedOptionalDiscriminator()
+        {
+            if (DiscriminatorValueExpression is null)
+            {
+                return false;
+            }
+
+            var (owner, property) = FindAssignableInheritedDiscriminator();
+            if (owner is null || property is not { WireInfo.IsRequired: false })
+            {
+                return false;
+            }
+
+            var isShadowedByIntermediate = EnumerateBaseModelProviders()
+                .TakeWhile(m => m != owner)
+                .Any(m => m.CanonicalView.Properties.Any(p => p.Name == property.Name));
+            return isShadowedByIntermediate && !HasAccessibleSetterThroughBaseCast(property);
+        }
+
+        private static bool HasAccessibleSetterThroughBaseCast(PropertyProvider property)
+        {
+            if (!property.Body.HasSetter || property.IsInitOnly)
+            {
+                return false;
+            }
+
+            var setterModifiers = property.Body switch
+            {
+                AutoPropertyBody body => body.SetterModifiers,
+                MethodPropertyBody body => body.SetterModifiers,
+                _ => MethodSignatureModifiers.None,
+            };
+            if (setterModifiers == MethodSignatureModifiers.None)
+            {
+                setterModifiers = property.Modifiers;
+            }
+
+            return setterModifiers.HasFlag(MethodSignatureModifiers.Public)
+                || setterModifiers.HasFlag(MethodSignatureModifiers.Internal);
+        }
+
+        private bool HasAssignableInheritedDiscriminator()
+            => FindAssignableInheritedDiscriminator().Property is not null;
+
+        private (ModelProvider? Owner, PropertyProvider? Property) FindAssignableInheritedDiscriminator()
+        {
+            string? nearestWireName = null;
+            foreach (var model in EnumerateBaseModelProviders())
+            {
+                foreach (var property in model.CanonicalView.Properties)
+                {
+                    if (!property.IsDiscriminator)
+                    {
+                        continue;
+                    }
+
+                    var wireName = property.WireInfo?.SerializedName ?? property.Name;
+                    nearestWireName ??= wireName;
+                    if (!string.Equals(wireName, nearestWireName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (!IsNonAssignableCustomProperty(property))
+                    {
+                        return (model, property);
+                    }
+                }
+            }
+            return (null, null);
+        }
+
         private ValueExpression GetExpressionForCtor(
             ParameterProvider parameter,
             HashSet<PropertyProvider> overriddenProperties,
@@ -2207,6 +2288,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
+        private static bool IsNonAssignableCustomProperty(PropertyProvider property)
+            => property.EnclosingType is NamedTypeSymbolProvider
+                && !property.Body.HasSetter
+                && property.Body is not AutoPropertyBody
+                && property.BackingField is null;
+
         private static void AddInitializationParameterForCtor(
             List<ParameterProvider> parameters,
             bool isStruct,
@@ -2219,6 +2306,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             // We only add those properties with wire info indicating they are coming from specs.
             if (wireInfo == null)
+            {
+                return;
+            }
+
+            if (property is not null && IsNonAssignableCustomProperty(property))
             {
                 return;
             }
@@ -2262,12 +2354,34 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // primary constructor body.
             if (isPrimaryConstructor && DiscriminatorValueExpression != null)
             {
-                var baseDiscriminatorProperty = GetInheritedDiscriminatorProperty();
-                if (baseDiscriminatorProperty is { WireInfo.IsRequired: false })
+                var (baseDiscriminatorOwner, baseDiscriminatorProperty) = FindAssignableInheritedDiscriminator();
+                if (baseDiscriminatorOwner is not null && baseDiscriminatorProperty is { WireInfo.IsRequired: false })
                 {
-                    methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
-                        baseDiscriminatorProperty.Assign(DiscriminatorValueExpression).Terminate(),
-                        ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                    var isShadowedBySelf = CanonicalView.Properties.Any(p => p.Name == baseDiscriminatorProperty.Name);
+                    var isShadowedByIntermediate = EnumerateBaseModelProviders()
+                        .TakeWhile(m => m != baseDiscriminatorOwner)
+                        .Any(m => m.CanonicalView.Properties.Any(p => p.Name == baseDiscriminatorProperty.Name));
+
+                    if (isShadowedByIntermediate)
+                    {
+                        if (HasAccessibleSetterThroughBaseCast(baseDiscriminatorProperty))
+                        {
+                            ValueExpression target = This.CastTo(baseDiscriminatorOwner.Type).Property(baseDiscriminatorProperty.Name);
+                            methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                                target.Assign(DiscriminatorValueExpression).Terminate(),
+                                ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                        }
+                    }
+                    else
+                    {
+                        ValueExpression target = isShadowedBySelf
+                            ? Base.Property(baseDiscriminatorProperty.Name)
+                            : baseDiscriminatorProperty;
+
+                        methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                            target.Assign(DiscriminatorValueExpression).Terminate(),
+                            ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                    }
                 }
             }
 
@@ -2314,6 +2428,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             // skip those non-spec properties
             if (wireInfo == null)
+            {
+                return;
+            }
+
+            if (property is not null && IsNonAssignableCustomProperty(property))
             {
                 return;
             }

@@ -62,8 +62,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private XmlPropertyCategories? _allCategorizedXmlProperties;
         private XmlPropertyCategories AllCategorizedXmlProperties => _allCategorizedXmlProperties ??= CategorizeXmlProperties();
 
-        private XmlPropertyCategories? _categorizedXmlProperties;
-        private XmlPropertyCategories CategorizedXmlProperties => _categorizedXmlProperties ??= CategorizeXmlProperties(ownPropertiesOnly: true);
+        private XmlPropertyCategories? _allWritableCategorizedXmlProperties;
+        private XmlPropertyCategories AllWritableCategorizedXmlProperties => _allWritableCategorizedXmlProperties ??= CategorizeXmlProperties(includeNonAssignableCustomProperties: true);
+
+        private XmlPropertyCategories? _writableCategorizedXmlProperties;
+        private XmlPropertyCategories WritableCategorizedXmlProperties => _writableCategorizedXmlProperties ??= CategorizeXmlProperties(ownPropertiesOnly: true, includeNonAssignableCustomProperties: true);
         private bool? _shouldOverrideXmlMethods;
         private bool ShouldOverrideXmlMethods => _shouldOverrideXmlMethods ??= !_isStruct &&
             (HasGeneratedBaseSerializationMethod(XmlModelWriteCoreMethodName) ||
@@ -128,8 +131,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private MethodBodyStatement[] BuildXmlModelWriteCoreMethodBody()
         {
             var categorizedProperties = ShouldOverrideXmlMethods
-                ? CategorizedXmlProperties
-                : AllCategorizedXmlProperties;
+                ? WritableCategorizedXmlProperties
+                : AllWritableCategorizedXmlProperties;
             var statements = new List<MethodBodyStatement>
             {
                 CreateValidateFormat(_persistableModelTInterface, WriteAction, ModelReaderWriterOptionsSnippets.XmlFormat),
@@ -193,7 +196,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var nsDeclarations = new List<MethodBodyStatement>();
             if (ns != null)
             {
-                var propertyNamespaces = AllCategorizedXmlProperties.Namespaces;
+                var propertyNamespaces = AllWritableCategorizedXmlProperties.Namespaces;
                 if (propertyNamespaces != null)
                 {
                     foreach (var kvp in propertyNamespaces)
@@ -662,7 +665,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return [.. statements];
         }
 
-        private XmlPropertyCategories CategorizeXmlProperties(bool ownPropertiesOnly = false)
+        private XmlPropertyCategories CategorizeXmlProperties(bool ownPropertiesOnly = false, bool includeNonAssignableCustomProperties = false)
         {
             List<XmlPropertyInfo>? attributeProperties = null;
             List<XmlPropertyInfo>? elementProperties = null;
@@ -672,51 +675,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var parameters = SerializationConstructor.Signature.Parameters;
             HashSet<PropertyProvider>? ownProperties = null;
             HashSet<FieldProvider>? ownFields = null;
+            HashSet<PropertyProvider>? seenProperties = includeNonAssignableCustomProperties ? [] : null;
 
             // Get the custom serialization attributes
             var serializationAttributes = GetSerializationAttributes();
 
-            for (int i = 0; i < parameters.Count; i++)
+            void CategorizeMember(PropertyProvider? property, FieldProvider? field)
             {
-                var parameter = parameters[i];
-                if (parameter.Property == null && parameter.Field == null)
+                if (property == null && field == null)
                 {
-                    continue;
+                    return;
                 }
 
-                if (ownPropertiesOnly)
-                {
-                    if (parameter.Property != null)
-                    {
-                        ownProperties ??= [.. _model.CanonicalView.Properties];
-                        if (!ownProperties.Contains(parameter.Property))
-                        {
-                            continue;
-                        }
-                    }
-                    else if (parameter.Field != null)
-                    {
-                        ownFields ??= [.. _model.CanonicalView.Fields];
-                        if (!ownFields.Contains(parameter.Field))
-                        {
-                            continue;
-                        }
-                    }
-                }
-
-                var wireInfo = parameter.Property?.WireInfo ?? parameter.Field?.WireInfo;
+                var wireInfo = property?.WireInfo ?? field?.WireInfo;
                 var xmlWireInfo = (wireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml;
                 if (xmlWireInfo == null || wireInfo?.IsHttpMetadata == true)
                 {
-                    continue;
+                    return;
                 }
 
-                var propertyType = parameter.Property?.Type ?? parameter.Field?.Type;
-                var propertyExpression = parameter.Property?.AsVariableExpression ?? parameter.Field?.AsVariableExpression;
-                var propertyName = parameter.Property?.Name ?? parameter.Field?.Name;
+                var propertyType = property?.Type ?? field?.Type;
+                var propertyExpression = property?.AsVariableExpression ?? field?.AsVariableExpression;
+                var propertyName = property?.Name ?? field?.Name;
                 if (propertyType == null || propertyExpression == null || propertyName == null)
                 {
-                    continue;
+                    return;
                 }
 
                 // Collect unique namespaces
@@ -734,38 +717,182 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 var serializationFormat = wireInfo?.SerializationFormat ?? SerializationFormat.Default;
                 var isRequired = wireInfo?.IsRequired ?? false;
                 var isReadOnly = wireInfo?.IsReadOnly ?? false;
-                MemberExpression SerializationExp;
-                if (parameter.Property != null)
-                {
-                    SerializationExp = parameter.Property;
-                }
-                else if (parameter.Field != null)
-                {
-                    SerializationExp = parameter.Field;
-                }
-                else
-                {
-                    continue;
-                }
+                MemberExpression serializationExp = property is not null ? property : field!;
 
-                var suppressions = parameter.Property is not null
-                    ? ExperimentalApiHelpers.GetMemberSuppressions(parameter.Property)
-                    : ExperimentalApiHelpers.GetMemberSuppressions(parameter.Field!);
-                var propertyInfo = new XmlPropertyInfo(propertyName, propertyType, SerializationExp, propertyExpression, xmlWireInfo, serializationFormat, serializationAttributes, isRequired, isReadOnly, suppressions);
+                var suppressions = property is not null
+                    ? ExperimentalApiHelpers.GetMemberSuppressions(property)
+                    : ExperimentalApiHelpers.GetMemberSuppressions(field!);
+                var propertyInfo = new XmlPropertyInfo(propertyName, propertyType, serializationExp, propertyExpression, xmlWireInfo, serializationFormat, serializationAttributes, isRequired, isReadOnly, suppressions);
 
                 // Categorize by XML serialization type
                 if (xmlWireInfo.Attribute == true)
                 {
                     (attributeProperties ??= []).Add(propertyInfo);
-                    continue;
+                    return;
                 }
                 if (xmlWireInfo.Unwrapped == true && !propertyType.IsCollection)
                 {
                     textContentProperty = propertyInfo;
-                    continue;
+                    return;
                 }
 
                 (elementProperties ??= []).Add(propertyInfo);
+            }
+
+            var hasNonAssignableCustomXmlProperties = false;
+            if (includeNonAssignableCustomProperties)
+            {
+                IEnumerable<ModelProvider> checkModels = ownPropertiesOnly
+                    ? [_model]
+                    : EnumerateBaseModelProviders().Reverse().Append(_model);
+                foreach (var model in checkModels)
+                {
+                    if (model.CanonicalView.Properties.Any(p =>
+                        p.EnclosingType == model.CustomCodeView
+                        && !p.Body.HasSetter
+                        && p.Body is not AutoPropertyBody
+                        && p.BackingField is null
+                        && (p.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is not null
+                        && p.WireInfo?.IsHttpMetadata != true))
+                    {
+                        hasNonAssignableCustomXmlProperties = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasNonAssignableCustomXmlProperties)
+            {
+                var ctorPropertySet = new HashSet<PropertyProvider>();
+                var ctorFieldSet = new HashSet<FieldProvider>();
+                var seenFields = new HashSet<FieldProvider>();
+                var ctorXmlKeys = new HashSet<(string Name, string? Namespace, bool IsAttribute)>();
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    if (parameters[i].Property is { } prop)
+                    {
+                        ctorPropertySet.Add(prop);
+                        if ((prop.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } xmlInfo)
+                        {
+                            ctorXmlKeys.Add((xmlInfo.Name, xmlInfo.Namespace?.Namespace, xmlInfo.Attribute == true));
+                        }
+                    }
+                    else if (parameters[i].Field is { } field)
+                    {
+                        ctorFieldSet.Add(field);
+                        if ((field.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } xmlInfo)
+                        {
+                            ctorXmlKeys.Add((xmlInfo.Name, xmlInfo.Namespace?.Namespace, xmlInfo.Attribute == true));
+                        }
+                    }
+                }
+
+                IEnumerable<ModelProvider> models = ownPropertiesOnly
+                    ? [_model]
+                    : EnumerateBaseModelProviders().Reverse().Append(_model);
+                foreach (var model in models)
+                {
+                    foreach (var property in model.CanonicalView.Properties)
+                    {
+                        var isInCtor = ctorPropertySet.Contains(property);
+                        var isNonAssignableCustom = !isInCtor
+                            && property.EnclosingType == model.CustomCodeView
+                            && !property.Body.HasSetter
+                            && property.Body is not AutoPropertyBody
+                            && property.BackingField is null;
+                        if ((!isInCtor && !isNonAssignableCustom) || !seenProperties!.Add(property))
+                        {
+                            continue;
+                        }
+
+                        if (isNonAssignableCustom
+                            && (property.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } customXmlInfo
+                            && !ctorXmlKeys.Add((customXmlInfo.Name, customXmlInfo.Namespace?.Namespace, customXmlInfo.Attribute == true)))
+                        {
+                            continue;
+                        }
+
+                        CategorizeMember(property, null);
+                    }
+
+                    foreach (var field in model.CanonicalView.Fields)
+                    {
+                        if (!ctorFieldSet.Contains(field) || !seenFields.Add(field))
+                        {
+                            continue;
+                        }
+
+                        CategorizeMember(null, field);
+                    }
+                }
+
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    var parameter = parameters[i];
+                    if (parameter.Property != null)
+                    {
+                        if (seenProperties!.Contains(parameter.Property))
+                        {
+                            continue;
+                        }
+                        if (ownPropertiesOnly)
+                        {
+                            ownProperties ??= [.. _model.CanonicalView.Properties];
+                            if (!ownProperties.Contains(parameter.Property))
+                            {
+                                continue;
+                            }
+                        }
+                        seenProperties.Add(parameter.Property);
+                        CategorizeMember(parameter.Property, null);
+                    }
+                    else if (parameter.Field != null && !seenFields.Contains(parameter.Field))
+                    {
+                        if (ownPropertiesOnly)
+                        {
+                            ownFields ??= [.. _model.CanonicalView.Fields];
+                            if (!ownFields.Contains(parameter.Field))
+                            {
+                                continue;
+                            }
+                        }
+                        seenFields.Add(parameter.Field);
+                        CategorizeMember(null, parameter.Field);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    var parameter = parameters[i];
+                    if (parameter.Property == null && parameter.Field == null)
+                    {
+                        continue;
+                    }
+
+                    if (ownPropertiesOnly)
+                    {
+                        if (parameter.Property != null)
+                        {
+                            ownProperties ??= [.. _model.CanonicalView.Properties];
+                            if (!ownProperties.Contains(parameter.Property))
+                            {
+                                continue;
+                            }
+                        }
+                        else if (parameter.Field != null)
+                        {
+                            ownFields ??= [.. _model.CanonicalView.Fields];
+                            if (!ownFields.Contains(parameter.Field))
+                            {
+                                continue;
+                            }
+                        }
+                    }
+
+                    CategorizeMember(parameter.Property, parameter.Field);
+                }
             }
 
             return new XmlPropertyCategories(attributeProperties, elementProperties, textContentProperty, namespaces);
