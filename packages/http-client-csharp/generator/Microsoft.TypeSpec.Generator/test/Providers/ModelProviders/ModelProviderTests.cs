@@ -4222,6 +4222,37 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task BackCompat_ArrayPropertyTypesCheckNestedElementAvailability()
+        {
+            var available = InputFactory.Model("Available");
+            var renamed = InputFactory.Model("Renamed");
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("availableItems", InputFactory.Array(available)),
+                    InputFactory.Property("removedItems", InputFactory.Array(renamed))
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, available, renamed],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = (ModelProvider)CodeModelGenerator.Instance.OutputLibrary.TypeProviders.Single(t => t.Name == "ToolboxPolicies");
+            var availableType = CodeModelGenerator.Instance.TypeFactory.CreateModel(available)!.Type;
+            var renamedType = CodeModelGenerator.Instance.TypeFactory.CreateModel(renamed)!.Type;
+            var availableProperty = model.Properties.Single(p => p.Name == "AvailableItems");
+            var removedProperty = model.Properties.Single(p => p.Name == "RemovedItems");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(availableProperty.Type.IsArray, Is.True);
+                Assert.That(availableProperty.Type.ElementType.AreNamesEqual(new CSharpType(typeof(List<>), availableType)), Is.True);
+                Assert.That(removedProperty.Type.AreNamesEqual(new CSharpType(typeof(IList<>), renamedType)), Is.True);
+            });
+        }
+
+        [Test]
         public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeStillGenerated()
         {
             // The previous property type is still generated from the spec, so it is preserved even when

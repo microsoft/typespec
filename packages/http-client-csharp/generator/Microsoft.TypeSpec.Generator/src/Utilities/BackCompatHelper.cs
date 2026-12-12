@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
@@ -128,6 +127,12 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 
         private static void CollectUnavailableTypes(CSharpType type, ISet<string> unavailableTypes)
         {
+            if (type.IsArray)
+            {
+                CollectUnavailableTypes(type.ElementType, unavailableTypes);
+                return;
+            }
+
             foreach (var argument in type.Arguments)
             {
                 CollectUnavailableTypes(argument, unavailableTypes);
@@ -135,15 +140,6 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 
             if (type.IsFrameworkType)
             {
-                return;
-            }
-
-            if (TryGetArrayElementName(type, out var elementName))
-            {
-                if (!IsTypeAvailable(type.Namespace, elementName, type.DeclaringType?.Name))
-                {
-                    unavailableTypes.Add(string.IsNullOrEmpty(type.Namespace) ? elementName : $"{type.Namespace}.{elementName}");
-                }
                 return;
             }
 
@@ -164,37 +160,6 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             }
 
             unavailableTypes.Add(type.FullyQualifiedName);
-        }
-
-        private static bool TryGetArrayElementName(CSharpType type, [NotNullWhen(true)] out string? elementName)
-        {
-            var bracketIndex = type.Name.IndexOf('[');
-            if (bracketIndex <= 0)
-            {
-                elementName = null;
-                return false;
-            }
-
-            elementName = type.Name[..bracketIndex];
-            return true;
-        }
-
-        private static bool IsTypeAvailable(string ns, string name, string? declaringTypeName)
-        {
-            var typeFactory = CodeModelGenerator.Instance.TypeFactory;
-            if (typeFactory.CSharpTypeMap.Keys.Any(
-                type => type.Name == name &&
-                    (string.IsNullOrEmpty(ns) || type.Namespace == ns) &&
-                    type.DeclaringType?.Name == declaringTypeName))
-            {
-                return true;
-            }
-
-            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
-                ns,
-                name,
-                declaringTypeName,
-                includeReferencedAssemblies: true) != null;
         }
 
         /// <summary>
