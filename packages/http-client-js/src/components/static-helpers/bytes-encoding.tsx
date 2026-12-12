@@ -43,7 +43,7 @@ export function DecodeBase64(): Children {
       export
       name="decodeBase64"
       parameters={[{ name: "value", type: "string", refkey: valueRef }]}
-      returnType="Uint8Array | undefined"
+      returnType="Uint8Array<ArrayBuffer> | undefined"
       refkey={key}
     >
       {code` 

@@ -19,7 +19,7 @@ op foo(...BytesBody): BytesBody;
 ```ts src/api/testClientOperations.ts function foo
 export async function foo(
   client: TestClientContext,
-  value: Uint8Array,
+  value: Uint8Array<ArrayBuffer>,
   options?: FooOptions,
 ): Promise<BytesBody> {
   const path = parse("/default").expand({});

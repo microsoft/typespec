@@ -11,7 +11,7 @@ import {
   StringClient,
 } from "../../../../generated/type/property/optionality/src/index.js";
 
-const base64EncodeToUint8Array = (input: string): Uint8Array => {
+const base64EncodeToUint8Array = (input: string) => {
   // Encode the string as Base64
   const base64String = btoa(input);
 
