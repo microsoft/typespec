@@ -64,7 +64,7 @@ catalog:
   "@scalar/openapi-parser": ^0.29.31
   "@scalar/openapi-types": ^0.9.10
   "@scalar/types": ^0.34.1
-  "@storybook/react-vite": ^10.6.9
+  "@storybook/react-vite": ^11.0.1
   "@testing-library/dom": ^10.4.2
   "@testing-library/jest-dom": ^8.0.0
   "@testing-library/react": ^16.3.3
@@ -150,7 +150,7 @@ catalog:
   semver: ^7.8.6
   sharp: ^0.35.6
   simple-git: ^4.1.0
-  storybook: ^10.6.9
+  storybook: ^11.0.1
   strip-json-comments: ^5.1.0
   swagger-ui-dist: ^5.36.0
   swagger-ui-express: ^5.0.1
