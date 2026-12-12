@@ -35,3 +35,12 @@ export function jsonAbToTransportTransform(input_?: Ab | null): any {
   return input_;
 }
 ```
+
+```ts src/models/internal/serializers.ts function jsonAbToApplicationTransform
+export function jsonAbToApplicationTransform(input_?: any): Ab {
+  if (!input_) {
+    return input_ as any;
+  }
+  return input_;
+}
+```

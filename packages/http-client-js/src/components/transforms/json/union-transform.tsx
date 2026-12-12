@@ -2,6 +2,7 @@ import type { Children, Refkey } from "@alloy-js/core";
 import { code, refkey } from "@alloy-js/core";
 import * as ts from "@alloy-js/typescript";
 import type { Type, Union } from "@typespec/compiler";
+import type { Typekit } from "@typespec/compiler/typekit";
 import { useTsp } from "@typespec/emitter-framework";
 import {
   getJsonTransformDiscriminatorRefkey,
@@ -13,6 +14,24 @@ export interface JsonUnionTransformProps {
   itemRef: Refkey | Children;
   type: Union;
   target: "transport" | "application";
+}
+
+function findExtensibleSupertype($: Typekit, union: Union): Type | undefined {
+  const variants = [...union.variants.values()];
+  for (let i = 0; i < variants.length; i++) {
+    const candidate = variants[i].type;
+    // The union itself must not be chosen: transforming through it recurses.
+    if (candidate === union) {
+      continue;
+    }
+    const isSupertype = variants.every(
+      (other, j) => i === j || $.type.isAssignableTo(other.type, candidate),
+    );
+    if (isSupertype) {
+      return candidate;
+    }
+  }
+  return undefined;
 }
 
 export function JsonUnionTransform(props: JsonUnionTransformProps) {
@@ -27,21 +46,13 @@ export function JsonUnionTransform(props: JsonUnionTransformProps) {
     );
   }
 
-  const variantType = props.type.variants.values().next().value!.type;
-
-  const isStringOnly = (type: Type): boolean =>
-    type.kind === "String" ||
-    (type.kind === "Scalar" && $.scalar.extendsString(type)) ||
-    (type.kind === "Union" &&
-      [...type.variants.values()].every((variant) => isStringOnly(variant.type)));
-
-  // Strings need no transformation, no single variant's transform applies to all of them.
-  if (!$.union.isExtensible(props.type) || isStringOnly(props.type)) {
+  const supertype = findExtensibleSupertype($, props.type);
+  if (!supertype) {
     return props.itemRef;
   }
 
   // TODO: Handle non-discriminated unions
-  return <JsonTransform {...props} type={variantType} />;
+  return <JsonTransform {...props} type={supertype} />;
 }
 
 export function getJsonUnionTransformRefkey(
