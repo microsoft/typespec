@@ -585,7 +585,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 if (param is InputEndpointParameter endpointParameter && endpointParameter.IsEndpoint)
                 {
                     //this will be the beginning of the url string so we will skip it when creating the uri builder
-                    return $"{{{param.Name}}}";
+                    return $"{{{param.SerializedName}}}";
                 }
             }
             return null;
@@ -1960,6 +1960,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (!paramsByName.ContainsKey(_endpointParameter.Name))
             {
                 paramsByName[_endpointParameter.Name] = _endpointParameter;
+            }
+
+            // The server template references the endpoint by its wire name, which may differ from the client name
+            if (_inputEndpointParam?.SerializedName is { } endpointSerializedName)
+            {
+                paramsByName[endpointSerializedName] = _endpointParameter;
             }
 
             // Also add fields from _additionalClientFields
