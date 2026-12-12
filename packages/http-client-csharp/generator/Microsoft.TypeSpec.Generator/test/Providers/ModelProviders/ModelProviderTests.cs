@@ -4135,6 +4135,200 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task BackCompat_PropertyTypeNotPreservedWhenLastContractTypeRemoved()
+        {
+            // The last contract has `ContentFilterConfiguration ContentFilterConfiguration { get; set; }`, but the
+            // ContentFilterConfiguration model has since been renamed and is no longer generated. Preserving the
+            // previous type would reference a type that no longer exists, so the current type must be kept.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel)
+                ]);
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, renamedModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            using var emitterStream = new MemoryStream();
+            using var emitter = new Emitter(emitterStream);
+            mockGenerator.Setup(generator => generator.Emitter).Returns(emitter);
+
+            var modelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.SingleOrDefault(t => t.Name == "ToolboxPolicies") as ModelProvider;
+            Assert.IsNotNull(modelProvider);
+            var renamedModelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.SingleOrDefault(t => t.Name == "ContentSafetyConfiguration") as ModelProvider;
+            Assert.IsNotNull(renamedModelProvider);
+
+            var property = modelProvider!.Properties.Single(p => p.Name == "ContentFilterConfiguration");
+            Assert.That(property.Type.AreNamesEqual(renamedModelProvider!.Type), Is.True);
+            var fullConstructorParameter = modelProvider.FullConstructor.Signature.Parameters.Single(p => p.Name == "contentFilterConfiguration");
+            Assert.That(fullConstructorParameter.Type.AreNamesEqual(renamedModelProvider.Type), Is.True);
+
+            // Re-building the properties must not report the same diagnostic again.
+            _ = modelProvider.SpecView.Properties;
+
+            emitterStream.Position = 0;
+            using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
+            var output = await reader.ReadToEndAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(output.Split(DiagnosticCodes.UnavailableBackcompatType, StringSplitOptions.None).Length - 1, Is.EqualTo(1));
+                Assert.That(output, Does.Contain("\"severity\":\"warning\""));
+                Assert.That(output, Does.Contain("ToolboxPolicies.ContentFilterConfiguration"));
+                Assert.That(output, Does.Contain("Sample.Models.ContentFilterConfiguration"));
+            });
+        }
+
+        [Test]
+        public async Task BackCompat_CollectionPropertyTypeNotPreservedWhenLastContractElementTypeRemoved()
+        {
+            // The last contract has `IReadOnlyList<ContentFilterConfiguration>` and
+            // `IReadOnlyDictionary<string, ContentFilterConfiguration>` properties, but the element type
+            // has since been renamed and is no longer generated, so the current types must be kept.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("items", InputFactory.Array(renamedModel)),
+                    InputFactory.Property("moreItems", InputFactory.Dictionary(renamedModel))
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, renamedModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var modelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.SingleOrDefault(t => t.Name == "ToolboxPolicies") as ModelProvider;
+            Assert.IsNotNull(modelProvider);
+            var renamedModelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.SingleOrDefault(t => t.Name == "ContentSafetyConfiguration") as ModelProvider;
+            Assert.IsNotNull(renamedModelProvider);
+
+            var itemsProperty = modelProvider!.Properties.Single(p => p.Name == "Items");
+            Assert.That(itemsProperty.Type.AreNamesEqual(new CSharpType(typeof(IList<>), renamedModelProvider!.Type)), Is.True);
+
+            var moreItemsProperty = modelProvider.Properties.Single(p => p.Name == "MoreItems");
+            Assert.That(moreItemsProperty.Type.AreNamesEqual(new CSharpType(typeof(IDictionary<,>), typeof(string), renamedModelProvider.Type)), Is.True);
+        }
+
+        [Test]
+        public async Task BackCompat_ArrayPropertyTypesCheckNestedElementAvailability()
+        {
+            var available = InputFactory.Model("Available");
+            var renamed = InputFactory.Model("Renamed");
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("availableItems", InputFactory.Array(available)),
+                    InputFactory.Property("removedItems", InputFactory.Array(renamed))
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, available, renamed],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = (ModelProvider)CodeModelGenerator.Instance.OutputLibrary.TypeProviders.Single(t => t.Name == "ToolboxPolicies");
+            var availableType = CodeModelGenerator.Instance.TypeFactory.CreateModel(available)!.Type;
+            var renamedType = CodeModelGenerator.Instance.TypeFactory.CreateModel(renamed)!.Type;
+            var availableProperty = model.Properties.Single(p => p.Name == "AvailableItems");
+            var removedProperty = model.Properties.Single(p => p.Name == "RemovedItems");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(availableProperty.Type.IsArray, Is.True);
+                Assert.That(availableProperty.Type.ElementType.AreNamesEqual(new CSharpType(typeof(List<>), availableType)), Is.True);
+                Assert.That(removedProperty.Type.AreNamesEqual(new CSharpType(typeof(IList<>), renamedType)), Is.True);
+            });
+        }
+
+        [Test]
+        public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeStillGenerated()
+        {
+            // The previous property type is still generated from the spec, so it is preserved even when
+            // the property is built before the model of the previous type has been created.
+            var previousModel = InputFactory.Model(
+                "ContentFilterConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel)
+                ]);
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, renamedModel, previousModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(method: "BackCompat_PropertyTypeNotPreservedWhenLastContractTypeRemoved"));
+            using var emitterStream = new MemoryStream();
+            using var emitter = new Emitter(emitterStream);
+            mockGenerator.Setup(generator => generator.Emitter).Returns(emitter);
+
+            var modelProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+            Assert.IsNotNull(modelProvider);
+
+            var property = modelProvider!.Properties.Single(p => p.Name == "ContentFilterConfiguration");
+            var previousModelProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(previousModel);
+            Assert.IsNotNull(previousModelProvider);
+            Assert.That(property.Type.AreNamesEqual(previousModelProvider!.Type), Is.True);
+
+            emitterStream.Position = 0;
+            using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
+            var output = await reader.ReadToEndAsync();
+            Assert.That(output, Does.Not.Contain(DiagnosticCodes.UnavailableBackcompatType));
+        }
+
+        [Test]
+        public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeDefinedInCustomCode()
+        {
+            // The previous property type is no longer generated from the spec, but custom code still
+            // defines it, so it is preserved.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel)
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, renamedModel],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(method: "BackCompat_PropertyTypeNotPreservedWhenLastContractTypeRemoved"));
+
+            var modelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.SingleOrDefault(t => t.Name == "ToolboxPolicies") as ModelProvider;
+            Assert.IsNotNull(modelProvider);
+
+            var property = modelProvider!.Properties.Single(p => p.Name == "ContentFilterConfiguration");
+            Assert.AreEqual("ContentFilterConfiguration", property.Type.Name);
+            Assert.AreEqual("Sample.Models", property.Type.Namespace);
+        }
+
+        [Test]
         public async Task BackCompat_InternalPropertyInLastContractIsIgnored()
         {
             var inputModel = InputFactory.Model(

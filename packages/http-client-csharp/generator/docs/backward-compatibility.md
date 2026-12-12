@@ -65,7 +65,7 @@ Sometimes a breaking change (such as removing a model or a model factory method)
 Without awareness of these files, the back-compat system would resurrect every member present in the last contract — re-introducing the very API that was intentionally removed (and potentially referencing types that no longer exist). To prevent this, the generator discovers the baseline file by walking up from the project directory and parses its `TypesMustExist`, `MembersMustExist`, and `EnumValuesMustMatch` suppressions. The back-compat code then consults the baseline in the following ways:
 
 - **Skipping resurrected members:** before regenerating a compatibility shim for a removed member, it checks whether the removal has been accepted in the baseline (matched by declaring-type full name, member name, and parameter count) and, if so, skips it.
-- **Allowing property type changes:** the back-compat system normally preserves a property's previous (last-contract) type to avoid a breaking change. When that previous type — or a type nested within it (e.g. the element type of a collection) — has itself been intentionally removed and accepted in the baseline, preserving it would reference a now-deleted type. In that case the generator allows the property to take its current (spec) type instead.
+- **Allowing property type changes:** the back-compat system normally preserves a property's previous (last-contract) type to avoid a breaking change. When that previous type — or a type nested within it (e.g. the element type of a collection) — has itself been intentionally removed and accepted in the baseline, preserving it would reference a now-deleted type. In that case the generator allows the property to take its current (spec) type instead. A previous type that no longer exists is not preserved even without a baseline entry, but the generator then reports a warning (see [Previous Property Type No Longer Available](#scenario-previous-property-type-no-longer-available)).
 - **Skipping re-added enum members:** before re-adding a fixed enum member that exists in the last contract but was dropped from the current spec, it checks whether that removal — or an accepted value difference recorded as `EnumValuesMustMatch` — has been accepted in the baseline (matched by the declaring enum's fully-qualified name and the member name) and, if so, omits the member.
 
 > [!NOTE]
@@ -304,6 +304,30 @@ public int? Count { get; set; }
 ```
 
 A diagnostic message is logged for every overridden property: `"Changed property {ModelName}.{PropertyName} type to {LastContractType} to match last contract."`
+
+#### Scenario: Previous Property Type No Longer Available
+
+**Description:** The previous property type is not preserved when it, or a type nested within it (e.g. the element type of a collection), is no longer available. A type is available if it is still generated, or defined in custom code or a referenced assembly. This happens, for example, when a model is renamed in the spec. Preserving the previous type would reference a type that no longer exists, so the generated property, serialization code, and model factory methods would not compile. Instead, the generator keeps the current spec type and reports an `unavailable-backcompat-type` warning. The property name and its serialized name are not affected.
+
+**Example:**
+
+Previous version:
+
+```csharp
+public ContentFilterConfiguration ContentFilterConfiguration { get; set; }
+```
+
+The `ContentFilterConfiguration` model has been renamed to `ContentSafetyConfiguration` in the current spec, so the current TypeSpec would generate:
+
+```csharp
+public ContentSafetyConfiguration ContentFilterConfiguration { get; set; }
+```
+
+**Result:** `ContentFilterConfiguration` is no longer generated, so the generator keeps the current type, and the serialization code and model factory method use `ContentSafetyConfiguration`:
+
+```csharp
+public ContentSafetyConfiguration ContentFilterConfiguration { get; set; }
+```
 
 ### AdditionalProperties Type Preservation
 
