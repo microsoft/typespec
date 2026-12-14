@@ -1646,6 +1646,43 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
             Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
         }
 
+        [Test]
+        public void NullableStructEnumConversionPreservesNull([Values] bool nullable, [Values] bool preserveNull)
+        {
+            var type = new CSharpType("JobType", "Sample.Models", isValueType: true, isNullable: nullable,
+                declaringType: null, args: [], isPublic: false, isStruct: true);
+            var parameter = new ParameterProvider("jobType", $"The job type.", typeof(string));
+
+            var expression = type.ToEnum(parameter, preserveNull).ToDisplayString();
+            Assert.That(expression.Contains("jobType is null"), Is.EqualTo(nullable && preserveNull));
+            Assert.That(expression, Does.Contain("new global::Sample.Models.JobType(jobType)"));
+        }
+
+        [Test]
+        public void ReadOnlyInternalDiscriminatorFactoryPreservesNull()
+        {
+            var discriminatorProperty = InputFactory.Property(
+                "Type",
+                InputFactory.StringEnum("toolType", [("function", "function")], access: "internal", isExtensible: true),
+                isReadOnly: true,
+                isDiscriminator: true);
+            var derivedModel = InputFactory.Model(
+                "FunctionTool",
+                properties: [discriminatorProperty],
+                discriminatedKind: "function");
+            var baseModel = InputFactory.Model(
+                "Tool",
+                properties: [discriminatorProperty],
+                discriminatorProperty: discriminatorProperty,
+                derivedModels: [derivedModel]);
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [derivedModel, baseModel]);
+            var method = CodeModelGenerator.Instance.OutputLibrary.ModelFactory.Value.Methods
+                .Single(method => method.Signature.Name == "Tool");
+
+            Assert.That(method.BodyStatements!.ToDisplayString(), Does.Contain("@type is null"));
+        }
+
         // A factory method is still generated when the discriminator extensible enum is made internal via custom code.
         [Test]
         public async Task InternalDiscriminatorEnumByCustomCodeStillGeneratesFactoryMethod()

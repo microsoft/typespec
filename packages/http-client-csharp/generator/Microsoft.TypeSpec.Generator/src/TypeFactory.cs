@@ -414,22 +414,26 @@ namespace Microsoft.TypeSpec.Generator
                 // cache the absence of patch propagation on a recursive child.
                 // System replacements can map multiple input inheritance levels to the
                 // same CLR type; register those only after their base has been resolved.
-                CSharpTypeMap[modelProvider.Type] = modelProvider;
+                RegisterTypeProvider(modelProvider);
             }
             foreach (var visitor in Visitors)
             {
                 var previous = modelProvider;
+                var previousType = previous is null ? null : CreateStableTypeKey(previous.Type);
                 modelProvider = visitor.PreVisitModel(model, modelProvider);
                 InputTypeToModelProvider[model] = modelProvider;
-                if (!ReferenceEquals(previous, modelProvider))
+                var currentType = modelProvider is null ? null : CreateStableTypeKey(modelProvider.Type);
+                var identityChanged = previousType != null &&
+                    (currentType == null || !previousType.Equals(currentType, ignoreNullable: true));
+                if (!ReferenceEquals(previous, modelProvider) || identityChanged)
                 {
-                    if (previous != null)
+                    if (previousType != null)
                     {
-                        CSharpTypeMap.Remove(previous.Type);
+                        CSharpTypeMap.Remove(previousType);
                     }
                     if (modelProvider != null)
                     {
-                        CSharpTypeMap[modelProvider.Type] = modelProvider;
+                        CSharpTypeMap[currentType!] = modelProvider;
                     }
                 }
             }
@@ -443,10 +447,33 @@ namespace Microsoft.TypeSpec.Generator
                     CodeModelGenerator.Instance.AddTypeToKeep(modelProvider);
                 }
 
-                CSharpTypeMap[modelProvider.Type] = modelProvider;
+                RegisterTypeProvider(modelProvider);
                 TypeProvidersByName[modelProvider.Type.Name] = modelProvider;
             }
             return modelProvider;
+        }
+
+        private void RegisterTypeProvider(TypeProvider provider)
+            => CSharpTypeMap[CreateStableTypeKey(provider.Type)] = provider;
+
+        private static CSharpType CreateStableTypeKey(CSharpType type)
+        {
+            if (type.IsFrameworkType)
+            {
+                return new CSharpType(type.FrameworkType, [.. type.Arguments.Select(CreateStableTypeKey)], type.IsNullable);
+            }
+
+            return new CSharpType(
+                type.Name,
+                type.Namespace,
+                type.IsValueType,
+                type.IsNullable,
+                type.DeclaringType is null ? null : CreateStableTypeKey(type.DeclaringType),
+                [.. type.Arguments.Select(CreateStableTypeKey)],
+                type.IsPublic,
+                type.IsStruct,
+                type.BaseType,
+                type.IsEnum ? type.UnderlyingEnumType : null);
         }
 
         protected virtual ModelProvider? CreateModelCore(InputModelType model)

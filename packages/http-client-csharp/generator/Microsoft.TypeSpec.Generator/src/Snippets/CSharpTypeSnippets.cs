@@ -12,11 +12,14 @@ namespace Microsoft.TypeSpec.Generator.Snippets
 {
     public static class CSharpTypeSnippets
     {
-        public static ValueExpression ToEnum(this CSharpType type, ValueExpression valueExpression)
+        public static ValueExpression ToEnum(this CSharpType type, ValueExpression valueExpression, bool preserveNull = false)
         {
             if (type.IsStruct)
             {
-                return New.Instance(type, valueExpression);
+                var instance = New.Instance(type.WithNullable(false), valueExpression);
+                return type.IsNullable && preserveNull
+                    ? new TernaryConditionalExpression(valueExpression.Is(Null), Default.CastTo(type), instance)
+                    : instance;
             }
             else if (type.IsFrameworkType && type.FrameworkType.IsEnum)
             {

@@ -221,14 +221,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input);
                 var hasSetter = leaf.Body.HasSetter && (historicalType != null ? historicalSetter :
                     supportsInput && wrapper.Body.HasSetter && wrapper.WireInfo?.IsReadOnly != true);
+                ValueExpression getterValue = type is { IsValueType: true, IsNullable: false } && leaf.Type.IsNullable
+                    ? new MemberExpression(wrapper, leaf.Name).Invoke("GetValueOrDefault")
+                    : new MemberExpression(wrapper, leaf.Name);
+                var shouldNullGuard = wrapper.Body.HasSetter || wrapper.Type.IsNullable || wrapper.WireInfo?.IsRequired != true;
                 return new MethodPropertyBody(
-                    // Legacy explicit projections guard even required, getter-only
-                    // wrappers. Safe flattening has a separate accessor contract.
-                    Return(new TernaryConditionalExpression(This.Property(wrapper.Name).Is(Null),
-                        type.IsNullable && leaf.Type.IsValueType && !leaf.Type.IsNullable ? Default.CastTo(type) : Default,
-                        type is { IsValueType: true, IsNullable: false } && leaf.Type.IsNullable
-                            ? new MemberExpression(wrapper, leaf.Name).Invoke("GetValueOrDefault")
-                            : new MemberExpression(wrapper, leaf.Name))),
+                    Return(shouldNullGuard
+                        ? new TernaryConditionalExpression(This.Property(wrapper.Name).Is(Null),
+                            type.IsNullable && leaf.Type.IsValueType && !leaf.Type.IsNullable ? Default.CastTo(type) : Default,
+                            getterValue)
+                        : getterValue),
                     hasSetter ? needsUnwrap ? new IfStatement(Value.Property("HasValue")) { assignment } : assignment : null);
             }
             // Legacy management explicit flattening always lazily creates storage and

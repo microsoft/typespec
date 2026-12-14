@@ -20,7 +20,7 @@ namespace Sample
             var empty = new CapacityModel();
             Assert.IsNull(empty.Size);
             var options = new ModelReaderWriterOptions("W");
-            Assert.AreEqual("{}", ((IPersistableModel<CapacityModel>)empty).Write(options).ToString());
+            Assert.AreEqual("{\"capacity\":null}", ((IPersistableModel<CapacityModel>)empty).Write(options).ToString());
             var populated = new CapacityModel(31L);
             Assert.AreEqual(31L, populated.Size);
             Assert.AreEqual("{\"capacity\":{\"size\":31}}", ((IPersistableModel<CapacityModel>)populated).Write(options).ToString());

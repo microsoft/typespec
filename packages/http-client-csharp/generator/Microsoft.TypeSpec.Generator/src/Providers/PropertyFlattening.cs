@@ -42,16 +42,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static PropertyProvider[] ApplyCore(ModelProvider model, PropertyProvider[] properties, Func<InputModelType, bool> isSafeFlattenEnabled,
             bool readOnlyProjections)
         {
-                // Alias bodies bind generated owner storage names. A renamed custom
-                // wrapper must stay nested until those bindings can be rewritten.
-                var customOwnerSupported = model.CustomCodeView is not { } customOwner || HasOnlyStaticPropertyHelpers(customOwner) ||
-                    HasOnlyMappedAutoProperties(model, customOwner) && customOwner.Properties.All(p => properties.Any(generated =>
-                    generated.Name == p.Name && generated.InputProperty is { } source &&
-                    (source.Name == p.OriginalName || source.Name.ToIdentifierName() == p.OriginalName))) ||
-                    readOnlyProjections && customOwner is { Properties.Count: 0, Fields.Count: 0, Constructors.Count: 0, Methods.Count: 0 } ||
-                    customOwner is NamedTypeSymbolProvider { HasOnlyStorageFreeDelegatingConstructor: true } ||
-                    model.InputModel.Properties.Any(p => p.Flatten) &&
-                        customOwner is NamedTypeSymbolProvider { HasOnlyNonWireForwardingMethods: true };
+            // Alias bodies bind generated owner storage names. A renamed custom
+            // wrapper must stay nested until those bindings can be rewritten.
+            var customOwnerSupported = model.CustomCodeView is not { } customOwner || HasOnlyStaticPropertyHelpers(customOwner) ||
+                HasOnlyMappedAutoProperties(model, customOwner) && customOwner.Properties.All(p => properties.Any(generated =>
+                generated.Name == p.Name && generated.InputProperty is { } source &&
+                (source.Name == p.OriginalName || source.Name.ToIdentifierName() == p.OriginalName))) ||
+                readOnlyProjections ||
+                customOwner is NamedTypeSymbolProvider { HasOnlyStorageFreeDelegatingConstructor: true } ||
+                model.InputModel.Properties.Any(p => p.Flatten) &&
+                    customOwner is NamedTypeSymbolProvider { HasOnlyNonWireForwardingMethods: true };
             // A getter-only alias can coexist with handwritten wire constructors: it
             // neither rewrites their bodies nor adds new client initialization state.
             var constructorOnlyOwner = readOnlyProjections && model.CustomCodeView is { Constructors.Count: > 0, Properties.Count: 0, Fields.Count: 0, Methods.Count: 0 };
@@ -63,6 +63,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var hasPublishedProperties = model.LastContractView?.Properties.Any(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes)) == true;
             var result = new List<PropertyProvider>(properties);
             var names = properties.Select(p => p.Name).Append(model.Name).ToHashSet();
+            HashSet<string>? customNames = null;
+            if (readOnlyProjections && model.CustomCodeView is { } customView)
+            {
+                customNames = customView.Properties.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+                foreach (var customProperty in customView.Properties)
+                {
+                    if (customProperty.OriginalName != null)
+                    {
+                        customNames.Add(customProperty.OriginalName);
+                    }
+                }
+                names.UnionWith(customNames);
+            }
             HashSet<string>? lazyFieldNames = null;
             for (var ancestor = model.BaseModelProvider; ancestor != null; ancestor = ancestor.BaseModelProvider)
             {
@@ -77,9 +90,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 if (wrapper.InputProperty is not InputModelProperty request || request.IsReadOnly && !readOnlyProjections ||
                     GetModel(request.Type) is not { } input ||
-                    !request.IsRequired && request.Type is InputNullableType ||
+                    (!readOnlyProjections && !request.IsRequired && request.Type is InputNullableType) ||
                     (!request.Flatten && !isSafeFlattenEnabled(input)) ||
                     wrapper.Modifiers != MethodSignatureModifiers.Public ||
+                    (readOnlyProjections && model.CustomCodeView?.Properties.FirstOrDefault(p =>
+                        p.Name == wrapper.Name || p.OriginalName == wrapper.Name ||
+                        p.OriginalName == request.Name || p.OriginalName == request.Name.ToIdentifierName()) is { } customWrapper &&
+                        !(customWrapper.Name == wrapper.Name && HasPublicAutoSetter(customWrapper) && customWrapper.Modifiers == MethodSignatureModifiers.Public)) ||
                     request.Flatten && !HasFiniteExplicitPaths(input, [model.InputModel]) ||
                     !IsSupportedGraph(input, [model.InputModel], isSafeFlattenEnabled, hasPublishedProperties, request.Flatten, readOnlyProjections))
                 {
@@ -92,8 +109,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // Keep the model-valued wire leaf at a recursive boundary. Its owner
                 // can still project this leaf after the child finishes; recursing into
                 // the ancestor's canonical properties would flatten forever.
-                if (inner is null || (inner.IsBuildingProperties || inner.IsBuildingFlattenedProperties) && !cycleBoundary || inner.LastContractView != null ||
-                    request.Flatten && inner.CustomCodeView is { } customInner && !HasOnlyObsoleteProperties(customInner) &&
+                if (inner is null || (inner.IsBuildingProperties || inner.IsBuildingFlattenedProperties) && !cycleBoundary ||
+                    (!readOnlyProjections && inner.LastContractView != null) ||
+                    !readOnlyProjections && request.Flatten && inner.CustomCodeView is { } customInner && !HasOnlyObsoleteProperties(customInner) &&
                         !HasOnlyMappedAutoProperties(inner, customInner))
                 {
                     continue;
@@ -103,16 +121,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // Project the original wire leaf, not the recursively transformed owner.
                 var innerProperties = cycleBoundary
                     ? new[] { CodeModelGenerator.Instance.TypeFactory.CreateProperty(input.Properties[0], inner)! }
-                    : request.Flatten ? GetExplicitProperties(inner) : inner.CanonicalView.Properties;
+                    : request.Flatten || readOnlyProjections ? GetExplicitProperties(inner) : inner.CanonicalView.Properties;
                 // Canonical properties include customized replacements and independent custom
                 // members, including internal/private members without wire information. Count
                 // those too; visibility is an eligibility check, not a counting filter.
                 // Retained wire wrappers are represented by their successful projections.
                 var flattenedWrappers = innerProperties.OfType<FlattenedPropertyProvider>()
                     .Select(p => p.Path[0]).ToHashSet();
-                var leaves = innerProperties.Where(p => !flattenedWrappers.Contains(p) && IsEffectiveProperty(p)).ToArray();
-                var getterOnlyProjection = readOnlyProjections && leaves.Length == 1 && !leaves[0].Body.HasSetter && !leaves[0].Type.IsCollection;
-                if (!customOwnerSupported && !getterOnlyProjection)
+                var leaves = innerProperties.Where(p => !flattenedWrappers.Contains(p) && IsEffectiveProperty(p) &&
+                    !(readOnlyProjections && request.Flatten && p.IsDiscriminator) &&
+                    !(readOnlyProjections && request.Flatten && p is not FlattenedPropertyProvider && p.WireInfo == null)).ToArray();
+                var getterOnlyProjection = readOnlyProjections && leaves.Length == 1 && !leaves[0].Body.HasSetter;
+                if (!customOwnerSupported && !(constructorOnlyOwner && (getterOnlyProjection || request.Flatten)))
                 {
                     continue;
                 }
@@ -125,7 +145,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 if (leaves.Length == 0 || (!request.Flatten && leaves.Length != 1) ||
                     !readOnlyProjections && leaves.Length == 1 && leaves[0].WireInfo?.IsReadOnly == true ||
-                    leaves.Any(p => p.Modifiers != MethodSignatureModifiers.Public ||
+                    leaves.Any(p => (readOnlyProjections
+                        ? !MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes) || p.Modifiers.HasFlag(MethodSignatureModifiers.Static)
+                        : p.Modifiers != MethodSignatureModifiers.Public) ||
                     p.OriginalName != null && !HasPublicAutoSetter(p) ||
                     (!p.Body.HasSetter && !IsMutableCollection(p) && !getterOnlyProjection && !readOnlyProjections && !(request.Flatten && p.WireInfo?.IsReadOnly == true)) || p.Type.IsLiteral ||
                     p is not FlattenedPropertyProvider && p.WireInfo == null ||
@@ -176,27 +198,45 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     for (int index = 0; index < leaves.Length; index++)
                     {
-                        historical[index] = FindHistoricalLeaf(contract, wrapper, leaves[index], projectedNames[index]);
+                        historical[index] = FindHistoricalLeaf(contract, wrapper, leaves[index], projectedNames[index], readOnlyProjections ? customNames : null);
                         if (historical[index] is { } previous)
                         {
                             projectedNames[index] = previous.Name;
                         }
                     }
                     // All projected leaves need an unambiguous shipped public contract.
-                    // Missing/incompatible mappings leave the whole wrapper unchanged.
+                    // Missing/incompatible mappings leave the whole wrapper unchanged,
+                    // except read-only projection consumers (management) which allow
+                    // newly added leaves on already-flattened historical models.
                     if (historical.Where(p => p != null).Distinct().Count() != historical.Count(p => p != null) ||
-                        historical.Select((p, index) => p == null && (!wrapper.Type.IsNullable ||
-                            !HasUnambiguousCurrentLeaf(contract, wrapper, leaves[index], projectedNames[index]))).Any(p => p))
+                        (!readOnlyProjections && historical.Select((p, index) => p == null && (!wrapper.Type.IsNullable ||
+                            !HasUnambiguousCurrentLeaf(contract, wrapper, leaves[index], projectedNames[index]))).Any(p => p)))
                     {
                         continue;
                     }
+                    // When a custom alias on the owner already owns a historical name (e.g.
+                    // deprecated backward-compat alias forwarding to the generated leaf),
+                    // do not let historical matching rename the generated leaf into that collision.
+                    if (readOnlyProjections && customNames is { Count: > 0 })
+                    {
+                        for (int index = 0; index < leaves.Length; index++)
+                        {
+                            if (historical[index] != null && customNames.Contains(projectedNames[index]))
+                            {
+                                historical[index] = null;
+                                projectedNames[index] = request.Flatten ? leaves[index].Name : GetSafeFlattenedName(wrapper, leaves[index]);
+                            }
+                        }
+                    }
                 }
-                if (projectedNames.Any(name => names.Contains(name) || descendantNames.Contains(name.ToVariableName())) || projectedNames.Distinct().Count() != projectedNames.Length)
+                if (projectedNames.Any(name => (customNames == null || !customNames.Contains(name)) && names.Contains(name) ||
+                    descendantNames.Contains(name.ToVariableName())) || projectedNames.Distinct().Count() != projectedNames.Length)
                 {
                     continue;
                 }
                 if (model.CustomCodeView is NamedTypeSymbolProvider { HasOnlyStorageFreeDelegatingConstructor: true } delegatingOwner &&
-                    (leaves.Length != 1 || !delegatingOwner.CanDelegateToFlattenedParameter(
+                    (leaves.Length != 1 || !IsRequiredInProjectedConstructor(wrapper, leaves[0]) ||
+                    !delegatingOwner.CanDelegateToFlattenedParameter(
                         leaves[0].Type.WithNullable(historical[0]?.Type.IsNullable ?? (wrapper.Type.IsNullable || leaves[0].Type.IsNullable)))))
                 {
                     continue;
@@ -273,11 +313,21 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (collections && request.IsRequired && !wrapper.Type.IsNullable && wrapper.Body is AutoPropertyBody body &&
                     (!readOnlyProjections || !body.HasSetter && inputOnly))
                 {
-                    wrapper.Update(body: new AutoPropertyBody(body.HasSetter, body.SetterModifiers,
-                        BuildValue(wrapper, flattened, [], constructMissing: true)));
+                    var initializedByOwnerConstructor = readOnlyProjections && model.CustomCodeView?.Constructors.Count is not > 0 &&
+                        flattened.Any(property => property.IsRequiredInConstructor && property.Path[^1].WireInfo?.IsReadOnly != true);
+                    if (!initializedByOwnerConstructor)
+                    {
+                        var parameterless = inner.Constructors.FirstOrDefault(constructor =>
+                            constructor.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) && constructor.Signature.Parameters.Count == 0);
+                        wrapper.Update(body: new AutoPropertyBody(body.HasSetter, body.SetterModifiers,
+                            parameterless is null ? BuildValue(wrapper, flattened, [], constructMissing: true) : New.Instance(inner.Type)));
+                    }
                 }
-                result.AddRange(flattened);
-                names.UnionWith(flattened.Select(p => p.Name));
+                var emittedFlattened = customNames is { Count: > 0 }
+                    ? flattened.Where(p => !customNames.Contains(p.Name)).ToArray()
+                    : flattened;
+                result.AddRange(emittedFlattened);
+                names.UnionWith(emittedFlattened.Select(p => p.Name));
             }
             return [.. result];
         }
@@ -347,6 +397,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return (inheritedFirst ? hierarchy : hierarchy.Reverse()).SelectMany(properties => properties).ToArray();
         }
 
+        private static bool IsRequiredInProjectedConstructor(PropertyProvider wrapper, PropertyProvider leaf)
+            => wrapper.WireInfo?.IsRequiredInConstructor == true &&
+                (leaf is FlattenedPropertyProvider flattened
+                    ? flattened.Path.All(property => property.WireInfo?.IsRequiredInConstructor == true)
+                    : leaf.WireInfo?.IsRequiredInConstructor == true);
+
         internal static IEnumerable<FlattenedPropertyProvider> GetInitializationLeaves(PropertyProvider wrapper,
             IReadOnlyList<FlattenedPropertyProvider> leaves)
         {
@@ -371,17 +427,33 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return leaves.OrderBy(leaf => Array.IndexOf(declarations, leaf.Path[1]));
         }
 
-        private static PropertyProvider? FindHistoricalLeaf(TypeProvider contract, PropertyProvider wrapper, PropertyProvider leaf, string currentName)
+        private static PropertyProvider? FindHistoricalLeaf(TypeProvider contract, PropertyProvider wrapper, PropertyProvider leaf, string currentName,
+            HashSet<string>? customNames = null)
         {
-            var path = string.Join('.', (leaf is FlattenedPropertyProvider flattened ? new[] { wrapper }.Concat(flattened.Path) : [wrapper, leaf])
-                .Select(p => p.WireInfo?.SerializedName));
+            var pathProperties = leaf is FlattenedPropertyProvider flattened
+                ? new[] { wrapper }.Concat(flattened.Path).ToArray()
+                : [wrapper, leaf];
+            var path = string.Join('.', pathProperties.Select(p => p.WireInfo?.SerializedName));
             var candidates = contract.Properties.Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes) &&
                 !p.Modifiers.HasFlag(MethodSignatureModifiers.Static) && (p.Body.HasSetter || !leaf.Body.HasSetter) &&
-                HasSameHistoricalLeafType(p.Type, leaf.Type)).ToArray();
+                HasSameHistoricalLeafType(p.Type, leaf.Type) &&
+                (customNames == null || !customNames.Contains(p.Name))).ToArray();
             var mapped = candidates.Where(p => GetHistoricalWirePath(p) == path).ToArray();
             if (mapped.Length != 0)
             {
                 return mapped.Length == 1 ? mapped[0] : null;
+            }
+            // MPG recorded a flattened path as the outer wrapper plus the terminal
+            // wire leaf, omitting any intermediate wrappers marked for flattening.
+            if (pathProperties.Length > 2)
+            {
+                var legacyPath = string.Join('.', new[] { pathProperties[0], pathProperties[^1] }
+                    .Select(p => p.WireInfo?.SerializedName));
+                var legacyMapped = candidates.Where(p => GetHistoricalWirePath(p) == legacyPath).ToArray();
+                if (legacyMapped.Length != 0)
+                {
+                    return legacyMapped.Length == 1 ? legacyMapped[0] : null;
+                }
             }
             // Metadata, when present, is authoritative. Only metadata-free contracts
             // may fall back to the exact explicit/safe projected name.
@@ -393,11 +465,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (source is { IsExactName: false } && source.Type.IsDateTimeInputType())
             {
                 var identifier = source.Name.ToIdentifierName();
-                var stem = identifier.NormalizeCSharpAcronyms().GetDateTimeStem();
-                if (stem != null && !identifier.EndsWith("On", StringComparison.Ordinal))
+                var stem = identifier.NormalizeCSharpAcronyms().GetDateTimeStem()
+                    ?? leaf.Name.GetDateTimeStem();
+                if (stem != null)
                 {
                     var dates = candidates.Where(p => GetHistoricalWirePath(p) == null &&
                         PropertyProvider.HasDateTimeStem(p.Name, stem, contract.Name)).ToArray();
+                    if (dates.Length == 0 && leaf.Name.GetDateTimeStem() is { } leafStem && leafStem != stem)
+                    {
+                        dates = candidates.Where(p => GetHistoricalWirePath(p) == null &&
+                            PropertyProvider.HasDateTimeStem(p.Name, leafStem, contract.Name)).ToArray();
+                    }
                     if (dates.Length != 0)
                     {
                         return dates.Length == 1 ? dates[0] : null;
@@ -531,7 +609,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     !((explicitOwner || readOnlyProjections) && !owner.InputModel.ModelAsStruct && owner.InputModel.External == null && owner.InputModel.AdditionalProperties == null)) ||
                     owner != model && owner.InputModel.IsDynamicModel &&
                         !model.InputModel.Properties.Any(p => p.Flatten) ||
-                    owner != model && (owner.CustomCodeView != null || owner.LastContractView != null))
+                    !readOnlyProjections && owner != model && owner is not SystemObjectModelProvider && (owner.CustomCodeView != null || owner.LastContractView != null))
                 {
                     return false;
                 }
@@ -564,9 +642,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static bool IsSupportedGraph(InputModelType model, HashSet<InputModelType> visiting, Func<InputModelType, bool> isSafeFlattenEnabled,
             bool historical = false, bool explicitRoot = false, bool readOnlyProjections = false)
         {
-            if (!(explicitRoot || readOnlyProjections ? IsPlainShape(model) : IsPlainModel(model)) || !model.Usage.HasFlag(InputModelTypeUsage.Json) ||
+            if (!(explicitRoot || readOnlyProjections ? IsPlainShape(model) : IsPlainModel(model)) &&
+                !(readOnlyProjections && explicitRoot && !model.ModelAsStruct && model.External == null && model.AdditionalProperties == null) ||
+                !model.Usage.HasFlag(InputModelTypeUsage.Json) ||
                 model.Usage.HasFlag(InputModelTypeUsage.Xml) || model.Usage.HasFlag(InputModelTypeUsage.MultipartFormData) ||
-                model.Properties.Count == 0)
+                model.Properties.Count == 0 && !((explicitRoot || readOnlyProjections) && model.BaseModel != null))
             {
                 return false;
             }
@@ -579,13 +659,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
             foreach (var property in model.Properties)
             {
                 var nested = GetModel(property.Type);
-                if (!explicitRoot && property.IsReadOnly && !readOnlyProjections || property.IsDiscriminator || property.IsHttpMetadata ||
+                if (readOnlyProjections && explicitRoot && property.IsDiscriminator)
+                {
+                    continue;
+                }
+                if (!explicitRoot && property.IsReadOnly && !readOnlyProjections ||
+                    (!(readOnlyProjections && explicitRoot) && property.IsDiscriminator) ||
+                    (!(readOnlyProjections && explicitRoot) && property.IsHttpMetadata) ||
                     property.Access is not (null or "public") ||
                     property.DefaultValue != null ||
                     (nested is null && property.Type is not (InputArrayType or InputDictionaryType or InputNullableType { Type: InputArrayType or InputDictionaryType }) &&
-                        property.Type is not (InputPrimitiveType or InputEnumType or InputDateTimeType) &&
-                        !(readOnlyProjections && property.Type is InputNullableType { Type: InputPrimitiveType or InputEnumType or InputDateTimeType })) ||
-                    (nested is not null && !property.IsRequired && property.Type is InputNullableType))
+                        property.Type is not (InputPrimitiveType or InputEnumType or InputDateTimeType or InputDurationType) &&
+                        !(readOnlyProjections && property.Type is InputNullableType { Type: InputPrimitiveType or InputEnumType or InputDateTimeType or InputDurationType })) ||
+                    (!readOnlyProjections && nested is not null && !property.IsRequired && property.Type is InputNullableType))
                 {
                     return false;
                 }
@@ -702,13 +788,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _ = model.Constructors;
             var args = new List<ValueExpression>();
             var constructor = publicInitialization
-                ? model.Constructors.FirstOrDefault(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public)) ?? model.FullConstructor
+                ? model.Constructors.FirstOrDefault(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public))
+                    ?? model.CustomCodeView?.Constructors.FirstOrDefault(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public))
+                    ?? model.FullConstructor
                 : model.FullConstructor;
             foreach (var parameter in constructor.Signature.Parameters)
             {
                 var matching = leaves.Where(p => p.Path.Count > depth &&
                     (p.Path[depth] == parameter.Property || publicInitialization && parameter.Property is FlattenedPropertyProvider projected &&
-                        p.Path.Skip(depth).SequenceEqual(projected.Path))).ToArray();
+                        p.Path.Skip(depth).SequenceEqual(projected.Path) ||
+                    publicInitialization && parameter.Property == null &&
+                        string.Equals(p.AsParameter.Name, parameter.Name, StringComparison.OrdinalIgnoreCase))).ToArray();
                 if (matching.Length == 0)
                 {
                     var retainedValue = parameters.FirstOrDefault(p => parameter.Property?.IsRetainedFlatteningStorage == true &&
@@ -725,7 +815,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             : parameter.DefaultValue ?? (parameter.Property is { } helper && IsPatchInfrastructure(helper)
                                 ? Default : Default.CastTo(parameter.Type)));
                 }
-                else if (matching[0].Path.Count > depth + 1 && !(publicInitialization && parameter.Property is FlattenedPropertyProvider))
+                else if (matching[0].Path.Count > depth + 1 && !(publicInitialization && (parameter.Property is FlattenedPropertyProvider || parameter.Property == null)))
                 {
                     args.Add(BuildValue(parameter.Property!, matching, parameters, depth + 1, constructMissing, factory, publicInitialization));
                 }

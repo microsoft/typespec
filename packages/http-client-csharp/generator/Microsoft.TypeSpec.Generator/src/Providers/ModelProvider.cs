@@ -2230,6 +2230,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             FieldProvider? field = default)
         {
             if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
+                !HasCustomConstructorParameterForWrapper(property) &&
                 !(PropertyFlattening.UsesLegacyFactory(property) && property.EnclosingType is ModelProvider owner &&
                     !owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
             {
@@ -2266,6 +2267,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 parameters.Add(parameter);
             }
         }
+
+        private static bool HasCustomConstructorParameterForWrapper(PropertyProvider property) =>
+            property.EnclosingType.CustomCodeView?.Constructors.Any(constructor =>
+                constructor.Signature.Parameters.Any(parameter => parameter.Type.AreNamesEqual(property.Type))) == true;
 
         private MethodBodyStatement GetPropertyInitializers(
             bool isPrimaryConstructor,
@@ -2340,17 +2345,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
                 !(SupportsReadOnlyPropertyFlattening && !_inputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
             {
+                var preserveLegacySeparator = SupportsReadOnlyPropertyFlattening && property.WireInfo?.IsRequired == true &&
+                    !parameterMap.Values.Any(p => p.Validation != ParameterValidationType.None);
+                if (preserveLegacySeparator && !methodBodyStatements.Any(statement => ReferenceEquals(statement, MethodBodyStatement.EmptyLine)))
+                {
+                    methodBodyStatements.Add(MethodBodyStatement.EmptyLine);
+                }
                 // Leave optional scalar storage absent when initialization supplies no leaf.
                 // Collection initialization and retained required wire slots stay unchanged.
                 if (!leaves.Any(p => parameterMap.ContainsKey(p.AsParameter.Name)) &&
                     (SupportsReadOnlyPropertyFlattening || leaves.All(p => p.BaselineProperty != null) ||
                      property.WireInfo?.IsRequired != true && !leaves.Any(p => p.Type.IsCollection) && !PropertyFlattening.GetRetainedStorageParameters(property).Any()))
                 {
-                    if (SupportsReadOnlyPropertyFlattening && property.WireInfo?.IsRequired == true &&
-                        !parameterMap.Values.Any(p => p.Validation != ParameterValidationType.None))
-                    {
-                        methodBodyStatements.Add(MethodBodyStatement.EmptyLine);
-                    }
                     return;
                 }
                 methodBodyStatements.Add(property.Assign(PropertyFlattening.BuildValue(property, leaves, [.. parameterMap.Values],

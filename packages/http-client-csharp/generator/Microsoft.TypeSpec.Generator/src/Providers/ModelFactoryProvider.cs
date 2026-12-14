@@ -89,7 +89,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     parameters,
                     returns: new XmlDocReturnsStatement($"A new {modelProvider.Type:C} instance for mocking."));
 
-                MethodBodyStatement statements = ConstructMethodBody(signature, typeToInstantiate);
+                MethodBodyStatement statements = ConstructMethodBody(signature, typeToInstantiate,
+                    UsesLegacyFlattenFactory(fullConstructor) ? GetHistoricalFactoryParameterTypes(signature) : null);
 
                 methods.Add(new MethodProvider(signature, statements, this, docs,
                     suppressions: ExperimentalApiHelpers.MergeSuppressions(
@@ -346,6 +347,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
             }
             return [.. factoryMethods];
+        }
+
+        private IReadOnlyDictionary<string, CSharpType>? GetHistoricalFactoryParameterTypes(MethodSignature current)
+        {
+            var matches = LastContractView?.Methods.Where(method => MethodSignatureHelper.IsPublicApi(method.Signature))
+                .Select(method => method.Signature)
+                .Where(previous => previous.Name == current.Name && previous.Parameters.Count == current.Parameters.Count &&
+                    previous.ReturnType?.FullyQualifiedName == current.ReturnType?.FullyQualifiedName &&
+                    previous.Parameters.Zip(current.Parameters).All(pair =>
+                        pair.First.Name == pair.Second.Name && pair.First.IsRef == pair.Second.IsRef &&
+                        pair.First.IsOut == pair.Second.IsOut && pair.First.IsIn == pair.Second.IsIn &&
+                        pair.First.Type.WithNullable(false).AreNamesEqual(pair.Second.Type.WithNullable(false))))
+                .ToArray();
+            return matches is [var match]
+                ? match.Parameters.ToDictionary(parameter => parameter.Name, parameter => parameter.Type, StringComparer.Ordinal)
+                : null;
         }
 
         private HashSet<MethodProvider> RestoreFlattenedFactoryContracts(List<MethodProvider> methods, IReadOnlyList<MethodProvider> customMethods)
@@ -739,7 +756,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return true;
         }
 
-        private MethodBodyStatements ConstructMethodBody(MethodSignature signature, ModelProvider modelToInstantiate)
+        private MethodBodyStatements ConstructMethodBody(MethodSignature signature, ModelProvider modelToInstantiate,
+            IReadOnlyDictionary<string, CSharpType>? historicalParameterTypes = null)
         {
             var (binaryDataParam, fullCtor) = GetBinaryDataParamAndFullCtorForFactoryMethod(modelToInstantiate);
             IReadOnlyList<MethodBodyStatement> collectionInitialization = GetCollectionInitialization(signature);
@@ -749,7 +767,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 collectionInitialization.Count > 0 ? MethodBodyStatement.EmptyLine : MethodBodyStatement.Empty,
                 Return(New.Instance(
                     modelToInstantiate.Type,
-                    [ ..GetCtorArgs(modelToInstantiate, signature, fullCtor, binaryDataParam)]))
+                    [ ..GetCtorArgs(modelToInstantiate, signature, fullCtor, binaryDataParam, historicalParameterTypes)]))
             ]);
             return body;
         }
@@ -802,7 +820,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             ModelProvider modelProvider,
             MethodSignature factoryMethodSignature,
             ConstructorProvider fullConstructor,
-            ParameterProvider? binaryDataParameter)
+            ParameterProvider? binaryDataParameter,
+            IReadOnlyDictionary<string, CSharpType>? historicalParameterTypes = null)
         {
             var modelCtorFullSignature = fullConstructor.Signature;
             var expressions = new List<ValueExpression>(modelCtorFullSignature.Parameters.Count);
@@ -814,7 +833,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (ctorParam.Property?.FlattenedProperties is { Count: > 0 } leaves)
                 {
                     expressions.Add(PropertyFlattening.UsesLegacyFactory(ctorParam.Property)
-                        ? BuildLegacyFlattenFactoryValue(ctorParam.Property, leaves, factoryMethodSignature.Parameters)
+                        ? BuildLegacyFlattenFactoryValue(ctorParam.Property, leaves, factoryMethodSignature.Parameters,
+                            historicalParameterTypes: historicalParameterTypes)
                         : PropertyFlattening.BuildValue(ctorParam.Property, leaves, factoryMethodSignature.Parameters, factory: true));
                     continue;
                 }
@@ -861,7 +881,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     else if (IsEnumDiscriminator(ctorParam))
                     {
-                        expressions.Add(ctorParam.Type.ToEnum(factoryParam));
+                        expressions.Add(ctorParam.Type.ToEnum(factoryParam,
+                            ctorParam.Property?.WireInfo?.IsReadOnly == true));
                     }
                     else
                     {
@@ -879,7 +900,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private static ValueExpression BuildLegacyFlattenFactoryValue(PropertyProvider wrapper,
             IReadOnlyList<FlattenedPropertyProvider> leaves, IReadOnlyList<ParameterProvider> parameters, int depth = 1,
-            List<ParameterProvider>? consumedParameters = null)
+            List<ParameterProvider>? consumedParameters = null,
+            IReadOnlyDictionary<string, CSharpType>? historicalParameterTypes = null)
         {
             var consumed = new List<ParameterProvider>();
             var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
@@ -908,6 +930,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         (parameter.Type.InputType.AreNamesEqual(leaf.Type.InputType) || parameter.Type.AreNamesEqual(leaf.Type))).ToArray();
                     direct = contextual.Length == 1 ? contextual[0] : null;
                 }
+                if (direct is null)
+                {
+                    var exactPath = matching.Where(leaf => !used.Contains(leaf) && leaf.Path.Count == depth + 1 &&
+                        !parameter.Type.IsCollection &&
+                        (parameter.Type.InputType.AreNamesEqual(leaf.Type.InputType) || parameter.Type.AreNamesEqual(leaf.Type))).ToArray();
+                    direct = exactPath.Length == 1 ? exactPath[0] : null;
+                }
                 if (direct is not null)
                 {
                     used.Add(direct);
@@ -920,7 +949,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         value.Type.IsValueType && value.Type.IsNullable && !parameter.Type.IsNullable
                             ? value.Invoke("GetValueOrDefault") :
                         IsNonReadOnlyMemoryList(value)
-                            ? value.NullCoalesce(New.Instance(value.Type.PropertyInitializationType)).ToList() : value);
+                            ? value.NullCoalesce(New.Instance(value.Type.PropertyInitializationType)).ToList() :
+                        value.Type.IsDictionary
+                            ? new BinaryOperatorExpression("??", value,
+                                New.Instance(value.Type.PropertyInitializationType), AddParentheses: false) : value);
                 }
                 else if (matching.Length == 0)
                 {
@@ -930,7 +962,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 else if (matching[0].Path.Count > depth + 1)
                 {
-                    arguments.Add(BuildLegacyFlattenFactoryValue(parameter.Property!, matching, parameters, depth + 1, consumed));
+                    arguments.Add(BuildLegacyFlattenFactoryValue(parameter.Property!, matching, parameters, depth + 1, consumed,
+                        historicalParameterTypes));
                 }
                 else
                 {
@@ -948,9 +981,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var values = model.FullConstructor.Signature.Parameters
                     .SelectMany(parameter => leaves.Where(leaf => leaf.Path.Count > depth && leaf.Path[depth] == parameter.Property))
                     .Select(leaf => parameters.FirstOrDefault(p => ReferenceEquals(p.Property, leaf) || p.Name == leaf.AsParameter.Name))
-                    .Where(p => p is not null && consumed.Contains(p) && (p.Type.IsNullable || !p.Type.IsValueType))
-                    .Cast<ParameterProvider>().ToArray();
-                if (values.Length > 0)
+                    .Where(p => p is not null && consumed.Contains(p))
+                    .Cast<ParameterProvider>().Distinct().ToArray();
+                if (values.Length > 0 && values.All(value =>
+                    (historicalParameterTypes?.GetValueOrDefault(value.Name) ?? value.Type) is { } type &&
+                    (type.IsNullable || !type.IsValueType)))
                 {
                     var missing = values.Select(value => (ValueExpression)new BinaryOperatorExpression("is", value, Null, AddParentheses: false))
                         .Aggregate((left, right) => ((BinaryOperatorExpression)left.As<bool>().And(right).Original) with { AddParentheses = false });

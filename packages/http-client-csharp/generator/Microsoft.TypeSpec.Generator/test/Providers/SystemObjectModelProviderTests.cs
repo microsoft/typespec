@@ -142,14 +142,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         {
             var resource = InputFactory.Model("Resource");
             var proxy = InputFactory.Model("ProxyResource", baseModel: resource);
-            var systemType = CreateSystemCSharpType("ResourceData", "TestFramework");
+            var baseSystemType = CreateSystemCSharpType("ResourceData", "TestFramework");
+            var derivedSystemType = CreateSystemCSharpType("ResourceData", "TestFramework", baseSystemType);
             var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [resource, proxy],
-                createModelCore: model => new SystemObjectModelProvider(systemType, model));
+                createModelCore: model => new SystemObjectModelProvider(
+                    model == resource ? baseSystemType : derivedSystemType,
+                    model));
             generator.Object.AddVisitor(new EagerMappedBaseVisitor());
 
             var provider = generator.Object.TypeFactory.CreateModel(proxy)!;
+            var expectedBase = generator.Object.TypeFactory.CreateModel(resource)!;
 
             Assert.That(provider.BaseModelProvider, Is.Not.SameAs(provider));
+            Assert.That(provider.BaseModelProvider, Is.SameAs(expectedBase));
         }
 
         private sealed class EagerMappedBaseVisitor : LibraryVisitor
@@ -157,6 +162,55 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
             {
                 Assert.That(type!.BaseModelProvider, Is.Not.SameAs(type));
+                return type;
+            }
+        }
+
+        [Test]
+        public void RenamedModelRemovedByPreVisitorDoesNotRemainInTypeMap()
+        {
+            var inputModel = InputFactory.Model("RemovedModel");
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            var visitor = new RenameAndRemoveModelVisitor();
+            generator.Object.AddVisitor(visitor);
+
+            Assert.IsNull(generator.Object.TypeFactory.CreateModel(inputModel));
+            Assert.IsNotNull(visitor.RemovedProvider);
+            Assert.That(generator.Object.TypeFactory.CSharpTypeMap.Values,
+                Has.None.SameAs(visitor.RemovedProvider));
+        }
+
+        private sealed class RenameAndRemoveModelVisitor : LibraryVisitor
+        {
+            internal ModelProvider? RemovedProvider { get; private set; }
+
+            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
+            {
+                RemovedProvider = type;
+                type!.Update(name: "RenamedModel");
+                return null;
+            }
+        }
+
+        [Test]
+        public void ModelRenamedInPlaceByPreVisitorUsesUpdatedTypeMapKey()
+        {
+            var inputModel = InputFactory.Model("OriginalModel");
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            generator.Object.AddVisitor(new RenameModelVisitor());
+
+            var provider = generator.Object.TypeFactory.CreateModel(inputModel)!;
+
+            Assert.AreEqual("RenamedModel", provider.Name);
+            Assert.IsTrue(generator.Object.TypeFactory.CSharpTypeMap.TryGetValue(provider.Type, out var mapped));
+            Assert.That(mapped, Is.SameAs(provider));
+        }
+
+        private sealed class RenameModelVisitor : LibraryVisitor
+        {
+            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
+            {
+                type!.Update(name: "RenamedModel");
                 return type;
             }
         }
