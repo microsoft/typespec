@@ -54,31 +54,86 @@ export interface DiagnosticMatch {
 }
 
 /**
- * Match diagnostics by index, checking only the specified fields of each expectation.
+ * Options for {@link expectDiagnostics}.
+ */
+export interface ExpectDiagnosticsOptions {
+  /**
+   * When true, the number of diagnostics must equal the number of expectations.
+   * @default true
+   */
+  strict?: boolean;
+
+  /**
+   * When true, diagnostics must appear in the same order as the expectations.
+   * When false, expectations can match diagnostics in any order.
+   * @default true
+   */
+  fixedOrder?: boolean;
+}
+
+/**
+ * Match diagnostics by index (or in any order when `fixedOrder: false`), checking only the specified fields of each expectation.
  * Strict mode is enabled by default and also requires equal array lengths. With `strict: false`,
- * extra diagnostics after the expected prefix are allowed; expectations are not searched for or reordered.
+ * extra diagnostics are allowed.
  * File or offset expectations require the diagnostic to have a source target.
  *
  * @param diagnostics Diagnostics in reporting order.
- * @param match A single expectation or an ordered array of expectations.
- * @param options Controls whether extra diagnostics are rejected.
+ * @param match A single expectation or an array of expectations.
+ * @param options Controls strict length checking and ordering.
  */
 export function expectDiagnostics(
   diagnostics: readonly Diagnostic[],
   match: DiagnosticMatch | DiagnosticMatch[],
-  options = {
-    strict: true,
-  },
+  options: ExpectDiagnosticsOptions = {},
 ) {
+  const { strict = true, fixedOrder = true } = options;
   const array = isArray(match) ? match : [match];
 
-  if (options.strict && array.length !== diagnostics.length) {
+  if (strict && array.length !== diagnostics.length) {
     fail(
       `Expected ${array.length} diagnostics but found ${diagnostics.length}:\n ${formatDiagnostics(
         diagnostics,
       )}`,
     );
   }
+
+  if (!fixedOrder) {
+    if (array.length > diagnostics.length) {
+      fail(
+        `Expected at least ${array.length} diagnostics but found ${diagnostics.length}:\n ${formatDiagnostics(
+          diagnostics,
+        )}`,
+      );
+    }
+
+    // Bipartite matching: each expectation must match a distinct diagnostic.
+    const diagToExp = new Array<number>(diagnostics.length).fill(-1);
+    function tryMatch(expIndex: number, visited: boolean[]): boolean {
+      const expectation = array[expIndex];
+      for (let diagIndex = 0; diagIndex < diagnostics.length; diagIndex++) {
+        if (visited[diagIndex]) continue;
+        if (diagnosticMatches(diagnostics[diagIndex], expectation)) {
+          visited[diagIndex] = true;
+          if (diagToExp[diagIndex] === -1 || tryMatch(diagToExp[diagIndex], visited)) {
+            diagToExp[diagIndex] = expIndex;
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    for (let i = 0; i < array.length; i++) {
+      if (!tryMatch(i, new Array<boolean>(diagnostics.length).fill(false))) {
+        const sep = "-".repeat(100);
+        fail(
+          `Expected diagnostic at index ${i} (${JSON.stringify(array[i])}) was not found.\nDiagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`,
+        );
+      }
+    }
+    return;
+  }
+
   for (let i = 0; i < array.length; i++) {
     const diagnostic = diagnostics[i];
     const expectation = array[i];
@@ -143,6 +198,53 @@ export function expectDiagnostics(
       }
     }
   }
+}
+
+function diagnosticMatches(diagnostic: Diagnostic, expectation: DiagnosticMatch): boolean {
+  if (expectation.code !== undefined && diagnostic.code !== expectation.code) {
+    return false;
+  }
+  if (
+    expectation.message !== undefined &&
+    !strOrRegexMatches(diagnostic.message, expectation.message)
+  ) {
+    return false;
+  }
+  if (expectation.severity !== undefined && diagnostic.severity !== expectation.severity) {
+    return false;
+  }
+  if (
+    expectation.file !== undefined ||
+    expectation.pos !== undefined ||
+    expectation.end !== undefined
+  ) {
+    if (diagnostic.target === NoTarget) {
+      return false;
+    }
+    const source = getSourceLocation(diagnostic.target);
+    if (
+      expectation.file !== undefined &&
+      !strOrRegexMatches(
+        source.file.path,
+        typeof expectation.file === "string"
+          ? resolveVirtualPath(expectation.file)
+          : expectation.file,
+      )
+    ) {
+      return false;
+    }
+    if (expectation.pos !== undefined && source.pos !== expectation.pos) {
+      return false;
+    }
+    if (expectation.end !== undefined && source.end !== expectation.end) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function strOrRegexMatches(value: string, expectation: string | RegExp): boolean {
+  return typeof expectation === "string" ? value === expectation : expectation.test(value);
 }
 
 function matchStrOrRegex(value: string, expectation: string | RegExp, assertMessage: string) {
