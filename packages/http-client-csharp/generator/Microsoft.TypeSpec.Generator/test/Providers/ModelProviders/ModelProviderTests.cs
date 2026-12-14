@@ -4253,6 +4253,49 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task BackCompat_ArrayPropertyTypeChangeAllowedWhenElementSuppressed()
+        {
+            var renamed = InputFactory.Model("Renamed");
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("direct", InputFactory.Array(renamed)),
+                    InputFactory.Property("nested", InputFactory.Array(renamed)),
+                    InputFactory.Property("unsuppressed", InputFactory.Array(renamed))
+                ]);
+            var baseline = Helpers.GetApiCompatBaselineFromFile();
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel, renamed],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(),
+                apiCompatBaseline: baseline);
+            using var emitterStream = new MemoryStream();
+            using var emitter = new Emitter(emitterStream);
+            mockGenerator.Setup(generator => generator.Emitter).Returns(emitter);
+
+            var model = (ModelProvider)CodeModelGenerator.Instance.OutputLibrary.TypeProviders.Single(t => t.Name == "ToolboxPolicies");
+            var renamedType = CodeModelGenerator.Instance.TypeFactory.CreateModel(renamed)!.Type;
+            foreach (var name in new[] { "Direct", "Nested", "Unsuppressed" })
+            {
+                Assert.That(model.Properties.Single(p => p.Name == name).Type.AreNamesEqual(new CSharpType(typeof(IList<>), renamedType)), Is.True);
+            }
+
+            emitter.WriteBufferedMessages();
+            emitterStream.Position = 0;
+            using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
+            var output = await reader.ReadToEndAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(output, Does.Contain("ToolboxPolicies.Direct"));
+                Assert.That(output, Does.Contain("ToolboxPolicies.Nested"));
+                Assert.That(output, Does.Contain("accepted removal in the ApiCompat baseline"));
+                Assert.That(output, Does.Contain("\"level\":\"info\""));
+                Assert.That(output.Split(DiagnosticCodes.UnavailableBackcompatType, StringSplitOptions.None).Length - 1, Is.EqualTo(1));
+                Assert.That(output, Does.Contain("ToolboxPolicies.Unsuppressed"));
+            });
+        }
+
+        [Test]
         public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeStillGenerated()
         {
             // The previous property type is still generated from the spec, so it is preserved even when
