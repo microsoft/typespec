@@ -71,7 +71,7 @@ export function createPolicyChain<Out extends (ctx: HttpContext, ...rest: any[])
 
       return applyPolicy(ctx, 0);
     },
-  }[name] as Out;
+  }[name] as unknown as Out;
 }
 
 /**
