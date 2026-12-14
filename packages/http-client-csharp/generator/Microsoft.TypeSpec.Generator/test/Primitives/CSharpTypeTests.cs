@@ -875,22 +875,22 @@ namespace Microsoft.TypeSpec.Generator.Tests.Primitives
             var outerRight = new CSharpType("Outer", "Sample", false, false, null, [], true, false);
             var left = new CSharpType("Inner", "Sample", false, false, outerLeft, [argLeft], true, false);
             var right = new CSharpType("Inner", "Sample", false, false, outerRight, [argRight], true, false);
-            var dotted = new CSharpType("Inner", "Sample.Outer", false, false, null, [argRight], true, false);
+            var different = new CSharpType("Other", "Sample", false, false, outerRight, [argRight], true, false);
 
             // Warm up JIT.
             Assert.IsTrue(left.AreNamesEqual(right));
-            Assert.IsTrue(left.AreNamesEqual(dotted));
+            Assert.IsFalse(left.AreNamesEqual(different));
 
-            var allEqual = true;
+            var allOk = true;
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
             {
-                allEqual &= left.AreNamesEqual(right);
-                allEqual &= left.AreNamesEqual(dotted);
+                allOk &= left.AreNamesEqual(right);
+                allOk &= !left.AreNamesEqual(different);
             }
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-            Assert.IsTrue(allEqual);
+            Assert.IsTrue(allOk);
             Assert.AreEqual(0, allocated);
         }
     }

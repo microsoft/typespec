@@ -748,7 +748,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 }
             }
 
-            return AreFullyQualifiedNamesEqualSegmented(other);
+            return FullyQualifiedName == other.FullyQualifiedName;
         }
 
         private int GetFullyQualifiedNameLength() =>
@@ -756,62 +756,6 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             1 +
             (DeclaringType is null ? 0 : (DeclaringType.Name?.Length ?? 0) + 1) +
             (Name?.Length ?? 0);
-
-        private int GetFullyQualifiedNameSegmentCount() => DeclaringType is null ? 3 : 5;
-
-        private ReadOnlySpan<char> GetFullyQualifiedNameSegment(int index) =>
-            DeclaringType is null
-                ? index switch
-                {
-                    0 => Namespace.AsSpan(),
-                    1 => ".".AsSpan(),
-                    _ => Name.AsSpan(),
-                }
-                : index switch
-                {
-                    0 => Namespace.AsSpan(),
-                    1 => ".".AsSpan(),
-                    2 => DeclaringType.Name.AsSpan(),
-                    3 => ".".AsSpan(),
-                    _ => Name.AsSpan(),
-                };
-
-        private bool AreFullyQualifiedNamesEqualSegmented(CSharpType other)
-        {
-            var leftCount = GetFullyQualifiedNameSegmentCount();
-            var rightCount = other.GetFullyQualifiedNameSegmentCount();
-            var leftIndex = 0;
-            var rightIndex = 0;
-            var leftSpan = ReadOnlySpan<char>.Empty;
-            var rightSpan = ReadOnlySpan<char>.Empty;
-
-            while (true)
-            {
-                while (leftSpan.IsEmpty && leftIndex < leftCount)
-                {
-                    leftSpan = GetFullyQualifiedNameSegment(leftIndex++);
-                }
-
-                while (rightSpan.IsEmpty && rightIndex < rightCount)
-                {
-                    rightSpan = other.GetFullyQualifiedNameSegment(rightIndex++);
-                }
-
-                if (leftSpan.IsEmpty || rightSpan.IsEmpty)
-                {
-                    return leftSpan.IsEmpty && rightSpan.IsEmpty;
-                }
-
-                var length = Math.Min(leftSpan.Length, rightSpan.Length);
-                if (!leftSpan[..length].SequenceEqual(rightSpan[..length]))
-                {
-                    return false;
-                }
-
-                leftSpan = leftSpan[length..];
-                rightSpan = rightSpan[length..];
-            }
-        }
 
         /// <summary>
         /// This function is used to create a new CSharpType instance with a literal value.
