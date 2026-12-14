@@ -39,11 +39,17 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             }
         }
 
-        [Test]
-        public void TypeProviderWriter_WriteModel()
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("Use \"Current\" instead.\nSee C:\\sdk.")]
+        public void TypeProviderWriter_WriteModel(string? deprecation)
         {
-            var properties = new List<InputModelProperty> { RequiredStringProperty, RequiredIntProperty };
-            var inputModel = InputFactory.Model("TestModel", properties: properties);
+            var properties = new List<InputModelProperty>
+            {
+                InputFactory.Property("requiredString", InputPrimitiveType.String, isRequired: true, deprecation: deprecation),
+                RequiredIntProperty
+            };
+            var inputModel = InputFactory.Model("TestModel", properties: properties, deprecation: deprecation);
             MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
 
             var modelProvider = new ModelProvider(inputModel);
@@ -86,6 +92,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var expected = Helpers.GetExpectedFromFile();
 
             Assert.AreEqual(expected, result);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NestedTypeSeparatorRequiresPrecedingMembers(bool hasField)
+        {
+            var provider = new TestTypeProvider(name: "Outer", ns: "Sample",
+                declarationModifiers: TypeSignatureModifiers.Internal | TypeSignatureModifiers.Partial | TypeSignatureModifiers.Class);
+            var nested = new TestTypeProvider(name: "Inner", ns: "Sample",
+                declarationModifiers: TypeSignatureModifiers.Internal | TypeSignatureModifiers.Partial | TypeSignatureModifiers.Class);
+            provider.Update(nestedTypes: [nested]);
+            if (hasField)
+            {
+                provider.Update(fields: [new FieldProvider(FieldModifiers.Private, typeof(int), "_value", provider)]);
+            }
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(hasField.ToString()).ReplaceLineEndings("\n"), new TypeProviderWriter(provider).Write().Content);
         }
 
         private class TestEnumWithAttributesProvider : TypeProvider

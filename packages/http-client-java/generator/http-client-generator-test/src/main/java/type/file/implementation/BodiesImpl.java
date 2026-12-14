@@ -209,6 +209,14 @@ public final class BodiesImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String IMAGE_PNG_IMAGE_JPEG = "image/png, image/jpeg";
+
+    private static final String ASTERISK = "*/*";
+
     /**
      * The uploadFileSpecificContentType operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -230,9 +238,8 @@ public final class BodiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadFileSpecificContentTypeWithResponseAsync(BinaryData file,
         RequestOptions requestOptions) {
-        final String contentType = "image/png";
         return FluxUtil.withContext(context -> service.uploadFileSpecificContentType(this.client.getEndpoint(),
-            contentType, file, requestOptions, context));
+            IMAGE_PNG, file, requestOptions, context));
     }
 
     /**
@@ -255,8 +262,7 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadFileSpecificContentTypeWithResponse(BinaryData file, RequestOptions requestOptions) {
-        final String contentType = "image/png";
-        return service.uploadFileSpecificContentTypeSync(this.client.getEndpoint(), contentType, file, requestOptions,
+        return service.uploadFileSpecificContentTypeSync(this.client.getEndpoint(), IMAGE_PNG, file, requestOptions,
             Context.NONE);
     }
 
@@ -281,9 +287,8 @@ public final class BodiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadFileJsonContentTypeWithResponseAsync(BinaryData file,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.uploadFileJsonContentType(this.client.getEndpoint(), contentType,
-            file, requestOptions, context));
+        return FluxUtil.withContext(context -> service.uploadFileJsonContentType(this.client.getEndpoint(),
+            APPLICATION_JSON, file, requestOptions, context));
     }
 
     /**
@@ -306,8 +311,7 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadFileJsonContentTypeWithResponse(BinaryData file, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.uploadFileJsonContentTypeSync(this.client.getEndpoint(), contentType, file, requestOptions,
+        return service.uploadFileJsonContentTypeSync(this.client.getEndpoint(), APPLICATION_JSON, file, requestOptions,
             Context.NONE);
     }
 
@@ -330,9 +334,8 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> downloadFileJsonContentTypeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.downloadFileJsonContentType(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.downloadFileJsonContentType(this.client.getEndpoint(),
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -354,8 +357,8 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> downloadFileJsonContentTypeWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.downloadFileJsonContentTypeSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.downloadFileJsonContentTypeSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -377,9 +380,8 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> downloadFileSpecificContentTypeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/png";
         return FluxUtil.withContext(context -> service.downloadFileSpecificContentType(this.client.getEndpoint(),
-            accept, requestOptions, context));
+            IMAGE_PNG, requestOptions, context));
     }
 
     /**
@@ -401,8 +403,7 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> downloadFileSpecificContentTypeWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return service.downloadFileSpecificContentTypeSync(this.client.getEndpoint(), accept, requestOptions,
+        return service.downloadFileSpecificContentTypeSync(this.client.getEndpoint(), IMAGE_PNG, requestOptions,
             Context.NONE);
     }
 
@@ -486,9 +487,8 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> downloadFileMultipleContentTypesWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/png, image/jpeg";
         return FluxUtil.withContext(context -> service.downloadFileMultipleContentTypes(this.client.getEndpoint(),
-            accept, requestOptions, context));
+            IMAGE_PNG_IMAGE_JPEG, requestOptions, context));
     }
 
     /**
@@ -517,9 +517,8 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> downloadFileMultipleContentTypesWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/png, image/jpeg";
-        return service.downloadFileMultipleContentTypesSync(this.client.getEndpoint(), accept, requestOptions,
-            Context.NONE);
+        return service.downloadFileMultipleContentTypesSync(this.client.getEndpoint(), IMAGE_PNG_IMAGE_JPEG,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -612,9 +611,8 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> downloadFileDefaultContentTypeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "*/*";
-        return FluxUtil.withContext(context -> service.downloadFileDefaultContentType(this.client.getEndpoint(), accept,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.downloadFileDefaultContentType(this.client.getEndpoint(),
+            ASTERISK, requestOptions, context));
     }
 
     /**
@@ -643,8 +641,7 @@ public final class BodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> downloadFileDefaultContentTypeWithResponse(RequestOptions requestOptions) {
-        final String accept = "*/*";
-        return service.downloadFileDefaultContentTypeSync(this.client.getEndpoint(), accept, requestOptions,
+        return service.downloadFileDefaultContentTypeSync(this.client.getEndpoint(), ASTERISK, requestOptions,
             Context.NONE);
     }
 }

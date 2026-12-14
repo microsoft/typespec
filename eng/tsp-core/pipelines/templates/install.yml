@@ -2,7 +2,7 @@
 parameters:
   - name: nodeVersion
     type: string
-    default: 24.16.0
+    default: 26.x
 
   - name: useDotNet
     type: boolean
@@ -22,7 +22,7 @@ steps:
       - task: UseDotNet@2
         displayName: Install .NET
         inputs:
-          version: 8.0.x
+          version: 10.0.x
 
   - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
 

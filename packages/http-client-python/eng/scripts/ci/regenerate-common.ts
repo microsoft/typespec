@@ -69,7 +69,7 @@ export interface BuildTaskGroupsOptions {
 
 // ---- Public constants ----
 
-export const SKIP_SPECS: string[] = ["type/file"];
+export const SKIP_SPECS: string[] = ["type/file", "azure/core/authentication/configurations"];
 
 export const SpecialFlags: Record<string, Record<string, any>> = {
   azure: {
@@ -550,6 +550,12 @@ export async function compileSpec(
 
   try {
     const compilerOptions = {
+      configFile: {
+        projectRoot: ctx.pluginDir,
+        features: ["union-extends"],
+        diagnostics: [],
+        outputDir: ctx.pluginDir,
+      },
       emit: [ctx.pluginDir],
       options: {
         [ctx.emitterName]: options,

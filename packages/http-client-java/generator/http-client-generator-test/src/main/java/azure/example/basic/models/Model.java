@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -131,12 +130,8 @@ public final class Model implements JsonSerializable<Model> {
      */
     @Generated
     public static Model fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            Model deserializedModel = new Model();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.example.basic.implementation.ClientUtils.readObject(jsonReader, Model::new,
+            (deserializedModel, fieldName, reader) -> {
                 if ("int32Property".equals(fieldName)) {
                     deserializedModel.int32Property = reader.getNullable(JsonReader::getInt);
                 } else if ("float32Property".equals(fieldName)) {
@@ -146,9 +141,6 @@ public final class Model implements JsonSerializable<Model> {
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedModel;
-        });
+            });
     }
 }

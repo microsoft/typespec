@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.methodsubscriptionid.implementation;
 
+import static azure.resourcemanager.methodsubscriptionid.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.methodsubscriptionid.fluent.TwoSubscriptionResourcesMethodLevelSubscriptionResource2OperationsClient;
 import azure.resourcemanager.methodsubscriptionid.fluent.models.SubscriptionResource2Inner;
 import com.azure.core.annotation.BodyParam;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -118,6 +119,8 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
             @PathParam("subscriptionResource2Name") String subscriptionResource2Name, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a SubscriptionResource2.
      * 
@@ -131,11 +134,8 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SubscriptionResource2Inner>> getWithResponseAsync(String subscriptionId,
         String subscriptionResource2Name) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-                subscriptionResource2Name, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.get(this.client.getEndpoint(), this.client.getApiVersion(),
+            subscriptionId, subscriptionResource2Name, APPLICATION_JSON, context), () -> this.client.getContext());
     }
 
     /**
@@ -154,35 +154,15 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a SubscriptionResource2.
-     * 
-     * @param subscriptionId The ID of the target subscription. The value must be an UUID.
-     * @param subscriptionResource2Name The name of the SubscriptionResource2.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a SubscriptionResource2 along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SubscriptionResource2Inner> getWithResponse(String subscriptionId, String subscriptionResource2Name,
         Context context) {
-        final String accept = "application/json";
         return service.getSync(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-            subscriptionResource2Name, accept, context);
+            subscriptionResource2Name, APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a SubscriptionResource2.
-     * 
-     * @param subscriptionId The ID of the target subscription. The value must be an UUID.
-     * @param subscriptionResource2Name The name of the SubscriptionResource2.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a SubscriptionResource2.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public SubscriptionResource2Inner get(String subscriptionId, String subscriptionResource2Name) {
         return getWithResponse(subscriptionId, subscriptionResource2Name, Context.NONE).getValue();
@@ -203,12 +183,10 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SubscriptionResource2Inner>> putWithResponseAsync(String subscriptionId,
         String subscriptionResource2Name, SubscriptionResource2Inner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.put(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-                subscriptionResource2Name, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.put(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
+                subscriptionResource2Name, APPLICATION_JSON, APPLICATION_JSON, resource, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -230,39 +208,15 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a SubscriptionResource2.
-     * 
-     * @param subscriptionId The ID of the target subscription. The value must be an UUID.
-     * @param subscriptionResource2Name The name of the SubscriptionResource2.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SubscriptionResource2Inner> putWithResponse(String subscriptionId, String subscriptionResource2Name,
         SubscriptionResource2Inner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.putSync(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
-            subscriptionResource2Name, contentType, accept, resource, context);
+            subscriptionResource2Name, APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
-    /**
-     * Create a SubscriptionResource2.
-     * 
-     * @param subscriptionId The ID of the target subscription. The value must be an UUID.
-     * @param subscriptionResource2Name The name of the SubscriptionResource2.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public SubscriptionResource2Inner put(String subscriptionId, String subscriptionResource2Name,
         SubscriptionResource2Inner resource) {
@@ -281,10 +235,8 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteWithResponseAsync(String subscriptionId, String subscriptionResource2Name) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                subscriptionId, subscriptionResource2Name, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+            subscriptionId, subscriptionResource2Name, context), () -> this.client.getContext());
     }
 
     /**
@@ -302,32 +254,14 @@ public final class TwoSubscriptionResourcesMethodLevelSubscriptionResource2Opera
         return deleteWithResponseAsync(subscriptionId, subscriptionResource2Name).flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a SubscriptionResource2.
-     * 
-     * @param subscriptionId The ID of the target subscription. The value must be an UUID.
-     * @param subscriptionResource2Name The name of the SubscriptionResource2.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteWithResponse(String subscriptionId, String subscriptionResource2Name, Context context) {
         return service.deleteSync(this.client.getEndpoint(), this.client.getApiVersion(), subscriptionId,
             subscriptionResource2Name, context);
     }
 
-    /**
-     * Delete a SubscriptionResource2.
-     * 
-     * @param subscriptionId The ID of the target subscription. The value must be an UUID.
-     * @param subscriptionResource2Name The name of the SubscriptionResource2.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void delete(String subscriptionId, String subscriptionResource2Name) {
         deleteWithResponse(subscriptionId, subscriptionResource2Name, Context.NONE);

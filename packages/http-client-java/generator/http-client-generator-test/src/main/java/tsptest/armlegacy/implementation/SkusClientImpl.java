@@ -4,6 +4,8 @@
 
 package tsptest.armlegacy.implementation;
 
+import static tsptest.armlegacy.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.Delete;
 import com.azure.core.annotation.ExpectedResponses;
@@ -23,7 +25,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armlegacy.fluent.SkusClient;
 import tsptest.armlegacy.fluent.models.SkuResourceInner;
@@ -176,6 +177,8 @@ public final class SkusClientImpl implements SkusClient {
             @PathParam("sku") String sku, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a SkuResource.
      * 
@@ -191,12 +194,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> getNestedWithResponseAsync(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getNested(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, accept,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getNested(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, context), () -> this.client.getContext());
     }
 
     /**
@@ -218,40 +218,16 @@ public final class SkusClientImpl implements SkusClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param nestedResourceTypeFirst The first child resource type.
-     * @param sku The SKU.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a SkuResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> getNestedWithResponse(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku, Context context) {
-        final String accept = "application/json";
         return service.getNestedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, accept,
-            context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param nestedResourceTypeFirst The first child resource type.
-     * @param sku The SKU.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a SkuResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public SkuResourceInner getNested(String providerNamespace, String resourceType, String nestedResourceTypeFirst,
         String sku) {
@@ -276,13 +252,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> createNestedWithResponseAsync(String providerNamespace,
         String resourceType, String nestedResourceTypeFirst, String sku, SkuResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createNested(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
-                contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createNested(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -306,44 +278,16 @@ public final class SkusClientImpl implements SkusClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param nestedResourceTypeFirst The first child resource type.
-     * @param sku The SKU.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> createNestedWithResponse(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku, SkuResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createNestedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, contentType,
-            accept, resource, context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
-    /**
-     * Create a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param nestedResourceTypeFirst The first child resource type.
-     * @param sku The SKU.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public SkuResourceInner createNested(String providerNamespace, String resourceType, String nestedResourceTypeFirst,
         String sku, SkuResourceInner resource) {
@@ -366,11 +310,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteNestedWithResponseAsync(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku) {
-        return FluxUtil
-            .withContext(context -> service.deleteNested(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.deleteNested(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -392,19 +334,7 @@ public final class SkusClientImpl implements SkusClient {
             .flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param nestedResourceTypeFirst The first child resource type.
-     * @param sku The SKU.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteNestedWithResponse(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku, Context context) {
@@ -412,17 +342,7 @@ public final class SkusClientImpl implements SkusClient {
             this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, context);
     }
 
-    /**
-     * Delete a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param nestedResourceTypeFirst The first child resource type.
-     * @param sku The SKU.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void deleteNested(String providerNamespace, String resourceType, String nestedResourceTypeFirst,
         String sku) {
@@ -443,11 +363,10 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> getRootWithResponseAsync(String providerNamespace, String resourceType,
         String sku) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getRoot(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getRoot(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -467,37 +386,15 @@ public final class SkusClientImpl implements SkusClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param sku The SKU.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a SkuResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> getRootWithResponse(String providerNamespace, String resourceType, String sku,
         Context context) {
-        final String accept = "application/json";
         return service.getRootSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, accept, context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param sku The SKU.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a SkuResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public SkuResourceInner getRoot(String providerNamespace, String resourceType, String sku) {
         return getRootWithResponse(providerNamespace, resourceType, sku, Context.NONE).getValue();
@@ -519,13 +416,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> createRootWithResponseAsync(String providerNamespace, String resourceType,
         String sku, SkuResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createRoot(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, contentType, accept, resource,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createRoot(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, APPLICATION_JSON,
+            resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -548,42 +441,16 @@ public final class SkusClientImpl implements SkusClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param sku The SKU.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> createRootWithResponse(String providerNamespace, String resourceType, String sku,
         SkuResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createRootSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, contentType, accept, resource,
-            context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, APPLICATION_JSON,
+            resource, context);
     }
 
-    /**
-     * Create a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param sku The SKU.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public SkuResourceInner createRoot(String providerNamespace, String resourceType, String sku,
         SkuResourceInner resource) {
@@ -604,10 +471,10 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteRootWithResponseAsync(String providerNamespace, String resourceType,
         String sku) {
-        return FluxUtil
-            .withContext(context -> service.deleteRoot(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.deleteRoot(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -626,18 +493,7 @@ public final class SkusClientImpl implements SkusClient {
         return deleteRootWithResponseAsync(providerNamespace, resourceType, sku).flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param sku The SKU.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteRootWithResponse(String providerNamespace, String resourceType, String sku,
         Context context) {
@@ -645,16 +501,7 @@ public final class SkusClientImpl implements SkusClient {
             this.client.getSubscriptionId(), providerNamespace, resourceType, sku, context);
     }
 
-    /**
-     * Delete a SkuResource.
-     * 
-     * @param providerNamespace The name of the resource provider hosted within ProviderHub.
-     * @param resourceType The resource type.
-     * @param sku The SKU.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void deleteRoot(String providerNamespace, String resourceType, String sku) {
         deleteRootWithResponse(providerNamespace, resourceType, sku, Context.NONE);

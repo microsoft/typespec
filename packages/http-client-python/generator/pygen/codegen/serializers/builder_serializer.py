@@ -32,7 +32,7 @@ from ..models import (
     ParameterListType,
     ByteArraySchema,
 )
-from ..models.utils import NamespaceType, escape_sphinx_field_name
+from ..models.utils import NamespaceType, escape_sphinx_field_name, python_string_literal
 from .parameter_serializer import ParameterSerializer, PopKwargType, check_body_optional
 from ..models.parameter_list import ParameterType
 from ..models.response import (
@@ -99,7 +99,8 @@ def _escape_str(input_str: str) -> str:
 def _get_polymorphic_subtype_template(polymorphic_subtype: ModelType) -> list[str]:
     retval: list[str] = []
     retval.append("")
-    retval.append(f'# JSON input template for discriminator value "{polymorphic_subtype.discriminator_value}":')
+    discriminator_value = python_string_literal(polymorphic_subtype.discriminator_value)
+    retval.append(f"# JSON input template for discriminator value {discriminator_value}:")
     subtype_template = utils.json_dumps_template(
         polymorphic_subtype.get_json_template_representation(),
     )
@@ -170,7 +171,7 @@ def _serialize_json_model_body(body_parameter: BodyParameter, parameters: list[P
             retval.append(f"    if {p.client_name} is _Unset:")
             retval.append(f"            raise TypeError('missing required argument: {p.client_name}')")
     parameter_string = ", \n".join(
-        f'"{property_name}": {parameter_name}'
+        f"{python_string_literal(property_name)}: {parameter_name}"
         for property_name, parameter_name in body_parameter.property_to_parameter_name.items()
     )
     model_type = cast(ModelType, body_parameter.type)
@@ -190,7 +191,7 @@ def _serialize_multipart_body(builder: BuilderType) -> list[str]:
     retval.append("# Construct form data")
     retval.append(f"_{body_param.client_name} = {{")
     for param in body_param.entries:
-        retval.append(f'    "{param.wire_name}": {param.client_name},')
+        retval.append(f"    {python_string_literal(param.wire_name)}: {param.client_name},")
     retval.append("}")
     return retval
 
@@ -385,7 +386,7 @@ class _BuilderBaseSerializer(Generic[BuilderType]):
             discriminator_name = cast(Property, polymorphic_subtypes[0].discriminator).wire_name
             template.append(
                 "# The input is polymorphic. The following are possible polymorphic "
-                f'inputs based off discriminator "{discriminator_name}":'
+                f"inputs based off discriminator {python_string_literal(discriminator_name)}:"
             )
             for idx in range(
                 min(
@@ -582,7 +583,7 @@ class _OperationSerializer(_BuilderBaseSerializer[OperationType]):
                 retval.append("")
                 retval.append(
                     "# The response is polymorphic. The following are possible polymorphic "
-                    f'responses based off discriminator "{discriminator_name}":'
+                    f"responses based off discriminator {python_string_literal(discriminator_name)}:"
                 )
                 for idx in range(
                     min(

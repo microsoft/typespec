@@ -4,6 +4,8 @@
 
 package tsptest.armapiversionoverride.implementation;
 
+import static tsptest.armapiversionoverride.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;
@@ -20,7 +22,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armapiversionoverride.fluent.VmssNetworkInterfacesClient;
 import tsptest.armapiversionoverride.fluent.models.NetworkInterfaceInner;
@@ -80,6 +81,10 @@ public final class VmssNetworkInterfacesClientImpl implements VmssNetworkInterfa
             Context context);
     }
 
+    private static final String TWO_ZERO_ONE_EIGHT_ONE_ZERO_ZERO_ONE = "2018-10-01";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -95,12 +100,9 @@ public final class VmssNetworkInterfacesClientImpl implements VmssNetworkInterfa
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<NetworkInterfaceInner>> getWithResponseAsync(String resourceGroupName,
         String virtualMachineScaleSetName, String networkInterfaceName) {
-        final String apiVersion = "2018-10-01";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-                resourceGroupName, virtualMachineScaleSetName, networkInterfaceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.get(this.client.getEndpoint(), TWO_ZERO_ONE_EIGHT_ONE_ZERO_ZERO_ONE,
+            this.client.getSubscriptionId(), resourceGroupName, virtualMachineScaleSetName, networkInterfaceName,
+            APPLICATION_JSON, context), () -> this.client.getContext());
     }
 
     /**
@@ -122,39 +124,16 @@ public final class VmssNetworkInterfacesClientImpl implements VmssNetworkInterfa
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param virtualMachineScaleSetName The virtualMachineScaleSetName parameter.
-     * @param networkInterfaceName The networkInterfaceName parameter.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<NetworkInterfaceInner> getWithResponse(String resourceGroupName, String virtualMachineScaleSetName,
         String networkInterfaceName, Context context) {
-        final String apiVersion = "2018-10-01";
-        final String accept = "application/json";
-        return service.getSync(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-            resourceGroupName, virtualMachineScaleSetName, networkInterfaceName, accept, context);
+        return service.getSync(this.client.getEndpoint(), TWO_ZERO_ONE_EIGHT_ONE_ZERO_ZERO_ONE,
+            this.client.getSubscriptionId(), resourceGroupName, virtualMachineScaleSetName, networkInterfaceName,
+            APPLICATION_JSON, context);
     }
 
-    /**
-     * The get operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param virtualMachineScaleSetName The virtualMachineScaleSetName parameter.
-     * @param networkInterfaceName The networkInterfaceName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete proxy resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public NetworkInterfaceInner get(String resourceGroupName, String virtualMachineScaleSetName,
         String networkInterfaceName) {

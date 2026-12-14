@@ -1,5 +1,19 @@
 # Change Log - @typespec/spector
 
+## 0.1.0-alpha.32
+
+### Bug Fixes
+
+- [#12686](https://github.com/microsoft/typespec/pull/12686) Escape literal mid-segment colons (such as `/translations:start`) when registering Express mock API routes unless the parameter name is declared in `request.pathParams`.
+
+
+## 0.1.0-alpha.31
+
+### Bug Fixes
+
+- [#12288](https://github.com/microsoft/typespec/pull/12288) Honor per-scenario project feature flags when compiling scenarios and validating mock APIs, and report configuration diagnostics.
+
+
 ## 0.1.0-alpha.30
 
 No changes, version bump only.

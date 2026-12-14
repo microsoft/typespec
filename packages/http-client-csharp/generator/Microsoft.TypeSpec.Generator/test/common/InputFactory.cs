@@ -6,7 +6,6 @@ using System.Linq;
 using System.Reflection;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
-using Microsoft.TypeSpec.Generator.Primitives;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Common
 {
@@ -186,7 +185,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             string clientNamespace = "Sample.Models",
             InputExternalTypeMetadata? external = null,
             bool isExactName = false,
-            IReadOnlyList<string>? apiVersions = null)
+            IReadOnlyList<string>? apiVersions = null,
+            string? deprecation = null)
         {
             var enumValues = new List<InputEnumTypeValue>();
             var enumType = Enum(
@@ -198,7 +198,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
                 isExtensible: isExtensible,
                 clientNamespace: clientNamespace,
                 external: external,
-                isExactName: isExactName);
+                isExactName: isExactName,
+                deprecation: deprecation);
 
             foreach (var (valueName, value) in values)
             {
@@ -330,14 +331,15 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             string clientNamespace = "Sample.Models",
             InputExternalTypeMetadata? external = null,
             bool isExactName = false,
-            IReadOnlyList<string>? apiVersions = null)
+            IReadOnlyList<string>? apiVersions = null,
+            string? deprecation = null)
         {
             var enumType = new InputEnumType(
                 name,
                 clientNamespace,
                 name,
                 access,
-                null,
+                deprecation,
                 "",
                 $"{name} description",
                 usage,
@@ -371,7 +373,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             InputSerializationOptions? serializationOptions = null,
             ArrayKnownEncoding? encode = null,
             bool isExactName = false,
-            IReadOnlyList<string>? apiVersions = null)
+            IReadOnlyList<string>? apiVersions = null,
+            string? deprecation = null)
         {
             serializationOptions ??= new InputSerializationOptions();
             return new InputModelProperty(
@@ -389,7 +392,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
                 serializedName: serializedName ?? wireName ?? name.ToVariableName(),
                 serializationOptions: serializationOptions,
                 encode: encode,
-                apiVersions: apiVersions ?? [])
+                apiVersions: apiVersions ?? [],
+                deprecation: deprecation)
             {
                 IsExactName = isExactName,
             };
@@ -613,7 +617,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             InputExternalTypeMetadata? external = null,
             InputSerializationOptions? serializationOptions = null,
             bool isExactName = false,
-            IReadOnlyList<string>? apiVersions = null)
+            IReadOnlyList<string>? apiVersions = null,
+            string? deprecation = null)
         {
             IEnumerable<InputModelProperty> propertiesList = properties ?? [Property("StringProperty", InputPrimitiveType.String)];
 
@@ -622,7 +627,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
                 @namespace,
                 name,
                 access,
-                null,
+                deprecation,
                 "",
                 $"{name} description",
                 usage,
@@ -676,9 +681,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             return dictionary;
         }
 
-        public static InputType Union(IList<InputType> types, string name = "union", InputExternalTypeMetadata? external = null)
+        public static InputType Union(IList<InputType> types, string name = "union", InputExternalTypeMetadata? external = null,
+            InputModelType? baseModel = null, string? discriminatorPropertyName = null, string? envelopePropertyName = null,
+            IReadOnlyDictionary<string, InputModelType>? discriminatedSubtypes = null)
         {
-            var union = new InputUnionType(name, [.. types]);
+            var union = new InputUnionType(name, [.. types], baseModel, discriminatorPropertyName, envelopePropertyName, discriminatedSubtypes);
             if (external != null)
             {
                 union.External = external;
@@ -703,7 +710,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
                 null,
                 operation,
                 parameters ?? [],
-                response ?? ServiceMethodResponse(null, null),
+                response ?? ServiceMethodResponse(operation.Responses.FirstOrDefault(r => !r.IsErrorResponse)?.BodyType, null),
                 exception,
                 false,
                 true,
@@ -758,13 +765,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             string? ns = null,
             bool isExactName = false,
             bool generateProtocolMethod = true,
-            bool bufferResponse = true)
+            bool bufferResponse = true,
+            string? deprecated = null)
         {
             var operation = new InputOperation(
                 name,
                 "",
                 $"{name} description",
-                null,
+                deprecated,
                 access,
                 parameters is null ? [] : [.. parameters],
                 responses is null ? [OperationResponse()] : [.. responses],

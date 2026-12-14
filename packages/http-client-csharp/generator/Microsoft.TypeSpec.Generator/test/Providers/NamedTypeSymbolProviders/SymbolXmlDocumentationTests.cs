@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -66,6 +67,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
+        public void UnrequestedDeepParameterDoesNotPreventSummaryRetrieval()
+        {
+            const int depth = 30000;
+            var xml = "<member><summary>safe</summary><remarks><param name='unused'>" +
+                string.Concat(Enumerable.Repeat("<nested>", depth)) + "content" +
+                string.Concat(Enumerable.Repeat("</nested>", depth)) + "</param></remarks></member>";
+
+            // The original helper selects and renders only the requested summary.
+            Assert.AreEqual("safe", XDocument.Parse(xml).Descendants("summary").First().Value.Trim());
+            Assert.AreEqual("safe", SymbolXmlDocumentation.ForSymbol(Symbol(xml).Object).GetTag("summary"));
+        }
+
+        [Test]
         public void DistinctSymbolsDoNotShareResults()
         {
             var first = Symbol("<member><summary>first</summary></member>");
@@ -98,6 +112,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
                 Assert.AreEqual("parameter", documentation.GetParameter("x"));
             });
             VerifySingleRetrieval(symbol);
+        }
+
+        [Test]
+        public void ConcurrentScopesPreserveRequestedDocumentation()
+        {
+            var key = Symbol("<member><summary>summary</summary><param name='x'>parameter</param><param name='unused'>unused</param></member>").Object;
+            Parallel.For(0, 100, _ => {
+                using var scope = SymbolXmlDocumentation.BeginScope(key);
+                var documentation = SymbolXmlDocumentation.ForSymbol(key);
+                Assert.AreEqual("summary", documentation.GetTag("summary"));
+                Assert.AreEqual("parameter", documentation.GetParameter("x"));
+            });
         }
 
         [Test]

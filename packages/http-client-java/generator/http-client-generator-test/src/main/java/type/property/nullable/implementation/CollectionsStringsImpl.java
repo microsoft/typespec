@@ -136,6 +136,10 @@ public final class CollectionsStringsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * Get models that will return all properties in the model.
      * <p><strong>Response Body Schema</strong></p>
@@ -161,9 +165,8 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getNonNullWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getNonNull(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getNonNull(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -190,8 +193,7 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getNonNullWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getNonNullSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getNonNullSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -219,9 +221,8 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getNullWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getNull(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getNull(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -248,8 +249,7 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getNullWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getNullSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getNullSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -277,9 +277,8 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> patchNonNullWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        return FluxUtil.withContext(
-            context -> service.patchNonNull(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.patchNonNull(this.client.getEndpoint(),
+            APPLICATION_MERGE_PATCH_JSON, body, requestOptions, context));
     }
 
     /**
@@ -307,8 +306,8 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> patchNonNullWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        return service.patchNonNullSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.patchNonNullSync(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -336,9 +335,8 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> patchNullWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        return FluxUtil.withContext(
-            context -> service.patchNull(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.patchNull(this.client.getEndpoint(),
+            APPLICATION_MERGE_PATCH_JSON, body, requestOptions, context));
     }
 
     /**
@@ -366,7 +364,7 @@ public final class CollectionsStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> patchNullWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        return service.patchNullSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.patchNullSync(this.client.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, body, requestOptions,
+            Context.NONE);
     }
 }

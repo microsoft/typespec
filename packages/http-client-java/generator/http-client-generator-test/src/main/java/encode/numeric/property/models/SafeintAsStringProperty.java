@@ -73,7 +73,7 @@ public final class SafeintAsStringProperty implements JsonSerializable<SafeintAs
                 reader.nextToken();
 
                 if ("value".equals(fieldName)) {
-                    value = reader.getNullable(nonNullReader -> Long.parseLong(nonNullReader.getString()));
+                    value = Long.parseLong(encode.numeric.implementation.ClientUtils.readEncodedInteger(reader));
                 } else {
                     reader.skipChildren();
                 }

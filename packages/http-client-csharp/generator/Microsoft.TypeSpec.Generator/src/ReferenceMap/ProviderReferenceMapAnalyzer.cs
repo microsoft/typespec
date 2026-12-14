@@ -35,6 +35,7 @@ namespace Microsoft.TypeSpec.Generator
         }
 
         public static bool ShouldWriteProvider(TypeProvider provider) =>
+            !(provider.IsSiblingPartial && provider.IsEmpty) &&
             _latestResult?.RemoveCandidates.Contains(GetProviderTypeName(provider.Type)) != true;
 
         public static bool IsRemovedTypeReference(CSharpType type) => MatchesRemovedProvider(type);
@@ -279,6 +280,14 @@ namespace Microsoft.TypeSpec.Generator
             if (Configuration.UnreferencedTypesHandling == Configuration.UnreferencedTypesHandlingOption.RemoveOrInternalize)
             {
                 RemoveMethodsFromModelFactory(removeCandidates, graph.Nodes);
+                foreach (var provider in generatedProviders)
+                {
+                    var nestedTypes = provider.NestedTypes.Where(ShouldWriteProvider).ToArray();
+                    if (nestedTypes.Length != provider.NestedTypes.Count)
+                    {
+                        provider.Update(nestedTypes: nestedTypes);
+                    }
+                }
             }
         }
 
@@ -470,7 +479,10 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     foreach (var nestedType in provider.NestedTypes)
                     {
-                        AddTypeReference(references[current], nestedType.Type, nodes, serializationReferenceNamesByType, providerNamespace);
+                        if (nestedType.IsRootedByDeclaringType)
+                        {
+                            AddTypeReference(references[current], nestedType.Type, nodes, serializationReferenceNamesByType, providerNamespace);
+                        }
                     }
                 }
 

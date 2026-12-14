@@ -99,6 +99,8 @@ public final class PublicOperationsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The noDecoratorInPublic operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -122,9 +124,8 @@ public final class PublicOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> noDecoratorInPublicWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.noDecoratorInPublic(this.client.getEndpoint(), name, accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.noDecoratorInPublic(this.client.getEndpoint(), name,
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -149,8 +150,8 @@ public final class PublicOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> noDecoratorInPublicWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.noDecoratorInPublicSync(this.client.getEndpoint(), name, accept, requestOptions, Context.NONE);
+        return service.noDecoratorInPublicSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -177,9 +178,8 @@ public final class PublicOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> publicDecoratorInPublicWithResponseAsync(String name,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.publicDecoratorInPublic(this.client.getEndpoint(), name, accept,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.publicDecoratorInPublic(this.client.getEndpoint(), name,
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -204,8 +204,7 @@ public final class PublicOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> publicDecoratorInPublicWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.publicDecoratorInPublicSync(this.client.getEndpoint(), name, accept, requestOptions,
+        return service.publicDecoratorInPublicSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions,
             Context.NONE);
     }
 }

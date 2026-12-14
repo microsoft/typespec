@@ -81,6 +81,8 @@ public final class FormDataHttpPartsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data for mixed scenarios.
      * 
@@ -95,9 +97,8 @@ public final class FormDataHttpPartsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> jsonArrayAndFileArrayWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(context -> service.jsonArrayAndFileArray(this.client.getEndpoint(), contentType,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.jsonArrayAndFileArray(this.client.getEndpoint(),
+            MULTIPART_FORM_DATA, body, requestOptions, context));
     }
 
     /**
@@ -113,8 +114,7 @@ public final class FormDataHttpPartsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> jsonArrayAndFileArrayWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.jsonArrayAndFileArraySync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.jsonArrayAndFileArraySync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, requestOptions,
             Context.NONE);
     }
 }

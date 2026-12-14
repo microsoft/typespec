@@ -62,11 +62,7 @@ public final class NestedProxyResourceImpl
     }
 
     public NestedProxyResource create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getNesteds()
-            .createOrReplace(resourceGroupName, topLevelTrackedResourceName, nextedProxyResourceName, this.innerModel(),
-                Context.NONE);
-        return this;
+        return this.create(Context.NONE);
     }
 
     public NestedProxyResource create(Context context) {
@@ -88,11 +84,7 @@ public final class NestedProxyResourceImpl
     }
 
     public NestedProxyResource apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getNesteds()
-            .update(resourceGroupName, topLevelTrackedResourceName, nextedProxyResourceName, this.innerModel(),
-                Context.NONE);
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public NestedProxyResource apply(Context context) {
@@ -107,19 +99,19 @@ public final class NestedProxyResourceImpl
         azure.resourcemanager.resources.ResourcesManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroups");
-        this.topLevelTrackedResourceName
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "topLevelTrackedResources");
-        this.nextedProxyResourceName
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "nestedProxyResources");
+        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.Resources/topLevelTrackedResources/{topLevelTrackedResourceName}/nestedProxyResources/{nextedProxyResourceName}",
+            "resourceGroupName");
+        this.topLevelTrackedResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.Resources/topLevelTrackedResources/{topLevelTrackedResourceName}/nestedProxyResources/{nextedProxyResourceName}",
+            "topLevelTrackedResourceName");
+        this.nextedProxyResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.Resources/topLevelTrackedResources/{topLevelTrackedResourceName}/nestedProxyResources/{nextedProxyResourceName}",
+            "nextedProxyResourceName");
     }
 
     public NestedProxyResource refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getNesteds()
-            .getWithResponse(resourceGroupName, topLevelTrackedResourceName, nextedProxyResourceName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public NestedProxyResource refresh(Context context) {

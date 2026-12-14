@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -19,18 +18,50 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static readonly ConditionalWeakTable<ISymbol, Lazy<SymbolXmlDocumentation>> _cache = new();
         private readonly bool _empty;
         private readonly bool _whitespace;
-        private readonly Lazy<Dictionary<string, (string? Text, ExceptionDispatchInfo? Error)>> _entries;
+        private readonly Lazy<Dictionary<string, Lazy<string?>>> _entries;
 
         private SymbolXmlDocumentation(ISymbol symbol)
         {
             var xml = symbol.GetDocumentationCommentXml();
             _empty = string.IsNullOrEmpty(xml);
             _whitespace = string.IsNullOrWhiteSpace(xml);
-            _entries = new Lazy<Dictionary<string, (string?, ExceptionDispatchInfo?)>>(() => Parse(symbol, xml!));
+            _entries = new Lazy<Dictionary<string, Lazy<string?>>>(() => Parse(symbol, xml!));
         }
 
         public static SymbolXmlDocumentation ForSymbol(ISymbol symbol) =>
             _cache.GetValue(symbol, static key => new Lazy<SymbolXmlDocumentation>(() => new SymbolXmlDocumentation(key))).Value;
+
+        public static Scope BeginScope(ISymbol symbol) => new(symbol);
+
+        public readonly struct Scope(ISymbol symbol) : IDisposable
+        {
+            public void Dispose()
+            {
+                if (_cache.TryGetValue(symbol, out var cached) && cached.IsValueCreated &&
+                    cached.Value.HasUnprocessedEntries())
+                {
+                    // Unrequested elements retain their entire XML tree. Remove only
+                    // incomplete entries; fully rendered results can remain cached.
+                    _cache.Remove(symbol);
+                }
+            }
+        }
+
+        private bool HasUnprocessedEntries()
+        {
+            if (!_entries.IsValueCreated)
+            {
+                return false;
+            }
+            foreach (var entry in _entries.Value.Values)
+            {
+                if (!entry.IsValueCreated)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         public string? GetTag(string tag) => _empty ? null : Get("tag:" + tag);
 
@@ -38,15 +69,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private string? Get(string key)
         {
-            if (_entries.Value.TryGetValue(key, out var entry))
-            {
-                entry.Error?.Throw();
-                return entry.Text;
-            }
-            return null;
+            return _entries.Value.TryGetValue(key, out var entry) ? entry.Value : null;
         }
 
-        private static Dictionary<string, (string? Text, ExceptionDispatchInfo? Error)> Parse(ISymbol symbol, string xml)
+        private static Dictionary<string, Lazy<string?>> Parse(ISymbol symbol, string xml)
         {
             XDocument document;
             try
@@ -64,7 +90,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     $"The malformed XML documentation is located in one or more of the following files: {string.Join(',', files)}", ex);
             }
 
-            var entries = new Dictionary<string, (string?, ExceptionDispatchInfo?)>(StringComparer.Ordinal);
+            var entries = new Dictionary<string, Lazy<string?>>(StringComparer.Ordinal);
             foreach (var element in document.Descendants())
             {
                 if (element.Name.NamespaceName.Length != 0)
@@ -90,29 +116,28 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                string? text = null;
-                ExceptionDispatchInfo? error = null;
-                try
-                {
-                    text = ProcessElement(element);
-                }
-                catch (Exception ex)
-                {
-                    if (parameter)
-                    {
-                        // Preserve the old behavior: parameter errors are observed
-                        // only when that parameter's documentation is requested.
-                        error = ExceptionDispatchInfo.Capture(ex);
-                    }
-                    else
-                    {
-                        text = element.Value.Trim();
-                    }
-                }
-                entries.Add(key, (text, error));
+                // Keep the parsed element until requested. Lazy releases its factory
+                // after evaluation, and avoids rendering unrelated documentation.
+                entries.Add(key, new Lazy<string?>(() => ProcessEntry(element, parameter)));
             }
-            // Retain only processed results, not the parsed DOM or raw XML.
             return entries;
+        }
+
+        private static string ProcessEntry(XElement element, bool parameter)
+        {
+            if (parameter)
+            {
+                return ProcessElement(element);
+            }
+
+            try
+            {
+                return ProcessElement(element);
+            }
+            catch (Exception)
+            {
+                return element.Value.Trim();
+            }
         }
 
         internal static string ProcessElement(XElement element)

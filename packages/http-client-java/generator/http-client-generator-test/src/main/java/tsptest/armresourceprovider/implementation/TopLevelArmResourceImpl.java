@@ -119,10 +119,7 @@ public final class TopLevelArmResourceImpl
     }
 
     public TopLevelArmResource create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getTopLevelArmResourceInterfaces()
-            .createOrUpdate(resourceGroupName, topLevelArmResourceName, this.innerModel(), Context.NONE);
-        return this;
+        return this.create(Context.NONE);
     }
 
     public TopLevelArmResource create(Context context) {
@@ -144,11 +141,7 @@ public final class TopLevelArmResourceImpl
     }
 
     public TopLevelArmResource apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getTopLevelArmResourceInterfaces()
-            .updateWithResponse(resourceGroupName, topLevelArmResourceName, updateProperties, Context.NONE)
-            .getValue();
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public TopLevelArmResource apply(Context context) {
@@ -163,17 +156,36 @@ public final class TopLevelArmResourceImpl
         tsptest.armresourceprovider.ArmResourceProviderManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroups");
-        this.topLevelArmResourceName
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "topLevelArmResources");
+        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/TspTest.ArmResourceProvider/topLevelArmResources/{topLevelArmResourceName}",
+            "resourceGroupName");
+        if (this.resourceGroupName == null) {
+            this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+                "/subscriptions/{subscriptionId}/resourceGroups/{group}/providers/TspTest.ArmResourceProvider/accounts/{accountName}/topLevelArmResources/{resourceName}",
+                "group");
+        }
+        if (this.resourceGroupName == null) {
+            this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+                "/subscriptions/{subscriptionId}/resourceGroups/{group}/providers/TspTest.ArmResourceProvider/labs/{labName}/machines/{machineName}/topLevelArmResources/{resourceName}",
+                "group");
+        }
+        this.topLevelArmResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/TspTest.ArmResourceProvider/topLevelArmResources/{topLevelArmResourceName}",
+            "topLevelArmResourceName");
+        if (this.topLevelArmResourceName == null) {
+            this.topLevelArmResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+                "/subscriptions/{subscriptionId}/resourceGroups/{group}/providers/TspTest.ArmResourceProvider/accounts/{accountName}/topLevelArmResources/{resourceName}",
+                "resourceName");
+        }
+        if (this.topLevelArmResourceName == null) {
+            this.topLevelArmResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+                "/subscriptions/{subscriptionId}/resourceGroups/{group}/providers/TspTest.ArmResourceProvider/labs/{labName}/machines/{machineName}/topLevelArmResources/{resourceName}",
+                "resourceName");
+        }
     }
 
     public TopLevelArmResource refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getTopLevelArmResourceInterfaces()
-            .getByResourceGroupWithResponse(resourceGroupName, topLevelArmResourceName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public TopLevelArmResource refresh(Context context) {

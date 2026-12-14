@@ -7,7 +7,6 @@ package tsptest.armresourceprovider.models;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -40,16 +39,9 @@ public final class AnonymousEmptyModel implements JsonSerializable<AnonymousEmpt
      * @throws IOException If an error occurs while reading the AnonymousEmptyModel.
      */
     public static AnonymousEmptyModel fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            AnonymousEmptyModel deserializedAnonymousEmptyModel = new AnonymousEmptyModel();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.armresourceprovider.implementation.ResourceManagerUtils.readObject(jsonReader,
+            AnonymousEmptyModel::new, (deserializedAnonymousEmptyModel, fieldName, reader) -> {
                 reader.skipChildren();
-            }
-
-            return deserializedAnonymousEmptyModel;
-        });
+            });
     }
 }

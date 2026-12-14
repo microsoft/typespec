@@ -7,7 +7,6 @@ package azure.resourcemanager.resources.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -80,13 +79,8 @@ public final class NestedProxyResourceProperties implements JsonSerializable<Nes
      * @throws IOException If an error occurs while reading the NestedProxyResourceProperties.
      */
     public static NestedProxyResourceProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            NestedProxyResourceProperties deserializedNestedProxyResourceProperties
-                = new NestedProxyResourceProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.resourcemanager.resources.implementation.ResourceManagerUtils.readObject(jsonReader,
+            NestedProxyResourceProperties::new, (deserializedNestedProxyResourceProperties, fieldName, reader) -> {
                 if ("provisioningState".equals(fieldName)) {
                     deserializedNestedProxyResourceProperties.provisioningState
                         = ProvisioningState.fromString(reader.getString());
@@ -95,9 +89,6 @@ public final class NestedProxyResourceProperties implements JsonSerializable<Nes
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedNestedProxyResourceProperties;
-        });
+            });
     }
 }

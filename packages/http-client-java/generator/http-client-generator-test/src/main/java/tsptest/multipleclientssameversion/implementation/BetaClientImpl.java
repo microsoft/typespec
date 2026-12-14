@@ -163,6 +163,8 @@ public final class BetaClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getBeta operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -186,9 +188,8 @@ public final class BetaClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getBetaWithResponseAsync(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.getBeta(this.getEndpoint(), id, accept, requestOptions, context));
+            .withContext(context -> service.getBeta(this.getEndpoint(), id, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -214,7 +215,6 @@ public final class BetaClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getBetaWithResponse(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getBetaSync(this.getEndpoint(), id, accept, requestOptions, Context.NONE);
+        return service.getBetaSync(this.getEndpoint(), id, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

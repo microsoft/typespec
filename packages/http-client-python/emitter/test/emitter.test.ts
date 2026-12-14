@@ -1,6 +1,55 @@
 import { expectDiagnostics, t } from "@typespec/compiler/testing";
 import { expect, it } from "vitest";
-import { EmitterTester, emitCodeModel } from "./test-host.js";
+import { EmitterTester, UnionExtendsEmitterTester, emitCodeModel } from "./test-host.js";
+
+it("preserves numeric property names while fixing numeric enum members", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(`
+    import "@typespec/http";
+    using TypeSpec.Http;
+
+    @service namespace Test;
+    enum NumericNames {
+      WEB_SEARCH_PREVIEW_2025_03_11: "web",
+      DEFAULT_2024_11_15: "default",
+      A2A: "a2a",
+      int32: "int32",
+      enumMemberV2Preview: "preview",
+    }
+    model NumericProperties {
+      int32Property: int32;
+      float32Property: float32;
+      subscriptionResource1Name: string;
+      names: NumericNames;
+    }
+    @get op read(): NumericProperties;
+  `);
+
+  expectDiagnostics(diagnostics, []);
+  expect(codeModel.types).toContainEqual(
+    expect.objectContaining({
+      type: "enum",
+      name: "NumericNames",
+      values: expect.arrayContaining([
+        expect.objectContaining({ name: "WEB_SEARCH_PREVIEW_2025_03_11" }),
+        expect.objectContaining({ name: "DEFAULT_2024_11_15" }),
+        expect.objectContaining({ name: "A2A" }),
+        expect.objectContaining({ name: "INT32" }),
+        expect.objectContaining({ name: "ENUM_MEMBER_V2_PREVIEW" }),
+      ]),
+    }),
+  );
+  expect(codeModel.types).toContainEqual(
+    expect.objectContaining({
+      type: "model",
+      name: "NumericProperties",
+      properties: expect.arrayContaining([
+        expect.objectContaining({ clientName: "int32_property" }),
+        expect.objectContaining({ clientName: "float32_property" }),
+        expect.objectContaining({ clientName: "subscription_resource1_name" }),
+      ]),
+    }),
+  );
+});
 
 it("preserves an XML response body with the legacy bytes encoding", async () => {
   const { codeModel, diagnostics } = await emitCodeModel(`
@@ -80,5 +129,91 @@ it("generates models when no service exists", async () => {
   expect(codeModel.clients).toHaveLength(0);
   expect(codeModel.types.some((type) => type.type === "model" && type.name === "Widget")).toBe(
     true,
+  );
+});
+
+it("uses TCGC's model conversion for inherited discriminated unions", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(
+    `
+      import "@typespec/http";
+      using TypeSpec.Http;
+      @service namespace Test;
+      model PetBase { name: string; }
+      model Cat extends PetBase { meow: boolean; }
+      model Dog extends PetBase { bark: boolean; }
+      @discriminated(#{ envelope: "none", discriminatorPropertyName: "petType" })
+      union Pet extends PetBase { feline: Cat, canine: Dog }
+      @post op send(@body pet: Pet): Pet;
+    `,
+    {},
+    UnionExtendsEmitterTester,
+  );
+
+  expectDiagnostics(diagnostics, []);
+  expect(codeModel.types).toContainEqual(
+    expect.objectContaining({
+      type: "model",
+      name: "PetBase",
+      isDiscriminatedUnionBase: true,
+      properties: expect.arrayContaining([
+        expect.objectContaining({ wireName: "petType", isDiscriminator: true }),
+      ]),
+      discriminatedSubtypes: {
+        feline: expect.objectContaining({ name: "Cat", discriminatorValue: "feline" }),
+        canine: expect.objectContaining({ name: "Dog", discriminatorValue: "canine" }),
+      },
+    }),
+  );
+  expect(codeModel.types).not.toContainEqual(
+    expect.objectContaining({ type: "combined", name: "Pet" }),
+  );
+});
+
+it("leaves structural variants as a union when TCGC cannot convert them", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(
+    `
+      import "@typespec/http";
+      using TypeSpec.Http;
+      @service namespace Test;
+      model PetBase { name: string; }
+      model Cat { name: string; meow: boolean; }
+      model Dog { name: string; bark: boolean; }
+      @discriminated(#{ envelope: "none" })
+      union Pet extends PetBase { cat: Cat, dog: Dog }
+      @post op send(@body pet: Pet): Pet;
+    `,
+    {},
+    UnionExtendsEmitterTester,
+  );
+
+  expectDiagnostics(diagnostics, [
+    { code: "@azure-tools/typespec-azure-core/union-enums-invalid-kind", severity: "warning" },
+    { code: "@azure-tools/typespec-azure-core/union-enums-invalid-kind", severity: "warning" },
+  ]);
+  expect(codeModel.types).toContainEqual(
+    expect.objectContaining({
+      type: "combined",
+      name: "Pet",
+      types: [expect.objectContaining({ name: "Cat" }), expect.objectContaining({ name: "Dog" })],
+    }),
+  );
+  expect(codeModel.types.find((type) => type.name === "PetBase")).not.toHaveProperty(
+    "isDiscriminatedUnionBase",
+  );
+});
+it("does not mark an ordinary discriminator model as a discriminated union", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(`
+    import "@typespec/http";
+    using TypeSpec.Http;
+
+    @service namespace Test;
+    @discriminator("kind") model PetBase { kind: string; name: string; }
+    model Cat extends PetBase { kind: "cat"; meow: boolean; }
+    @post op send(@body pet: PetBase): PetBase;
+  `);
+
+  expectDiagnostics(diagnostics, []);
+  expect(codeModel.types.find((type) => type.name === "PetBase")).not.toHaveProperty(
+    "isDiscriminatedUnionBase",
   );
 });

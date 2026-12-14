@@ -72,6 +72,8 @@ public final class ErrorOpsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The read operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -114,9 +116,8 @@ public final class ErrorOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.read(this.client.getEndpoint(), accept, requestOptions, context));
+            .withContext(context -> service.read(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -161,7 +162,6 @@ public final class ErrorOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.readSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.readSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

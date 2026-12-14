@@ -11,6 +11,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
     internal static class JsonPropertySnippets
     {
         private const string ThrowNonNullablePropertyIsNullMethodName = "ThrowNonNullablePropertyIsNull";
+        internal const string GetJsonPatchPathMethodName = "GetJsonPatchPath";
 
         public static ScopedApi<string> Name(this ScopedApi<JsonProperty> jsonProperty)
             => jsonProperty.Property(nameof(JsonProperty.Name)).As<string>();
@@ -25,5 +26,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 
         public static MethodBodyStatement ThrowNonNullablePropertyIsNull(this ScopedApi<JsonProperty> property)
             => property.Invoke(ThrowNonNullablePropertyIsNullMethodName).Terminate();
+
+        public static ScopedApi<byte[]> GetJsonPatchPath(this ScopedApi<JsonProperty> property)
+            => property.Invoke(GetJsonPatchPathMethodName).As<byte[]>();
     }
 }

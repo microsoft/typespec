@@ -82,11 +82,7 @@ public final class ResourceGroupResourceImpl
     }
 
     public ResourceGroupResource create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getMixedSubscriptionPlacementResourceGroupResourceOperations()
-            .putWithResponse(resourceGroupName, resourceGroupResourceName, this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.create(Context.NONE);
     }
 
     public ResourceGroupResource create(Context context) {
@@ -109,11 +105,7 @@ public final class ResourceGroupResourceImpl
     }
 
     public ResourceGroupResource apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getMixedSubscriptionPlacementResourceGroupResourceOperations()
-            .putWithResponse(resourceGroupName, resourceGroupResourceName, this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public ResourceGroupResource apply(Context context) {
@@ -128,17 +120,16 @@ public final class ResourceGroupResourceImpl
         azure.resourcemanager.methodsubscriptionid.MethodSubscriptionIdManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroups");
-        this.resourceGroupResourceName
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroupResources");
+        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.MethodSubscriptionId/resourceGroupResources/{resourceGroupResourceName}",
+            "resourceGroupName");
+        this.resourceGroupResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.MethodSubscriptionId/resourceGroupResources/{resourceGroupResourceName}",
+            "resourceGroupResourceName");
     }
 
     public ResourceGroupResource refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getMixedSubscriptionPlacementResourceGroupResourceOperations()
-            .getByResourceGroupWithResponse(resourceGroupName, resourceGroupResourceName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public ResourceGroupResource refresh(Context context) {

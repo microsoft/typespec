@@ -69,7 +69,7 @@ function Generate-Compile ($folder) {
 
   Push-Location $folder
   try {
-    mvn package
+    mvn package --no-transfer-progress -T 1C
     if ($LASTEXITCODE -ne 0) {
       throw "Failed to compile smoke test of $folder"
     }
@@ -99,6 +99,7 @@ try {
 
   # generate for http-specs/azure-http-specs test sources
   Copy-Item -Path node_modules/@typespec/http-specs/specs -Destination ./ -Recurse -Force
+  Get-ChildItem ./specs -Filter tspconfig.yaml -File -Recurse | Remove-Item -Force
 
   Write-Host "Copied http-specs to current directory"
 

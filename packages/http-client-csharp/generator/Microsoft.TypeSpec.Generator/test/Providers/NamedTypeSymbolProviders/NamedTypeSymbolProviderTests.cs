@@ -33,6 +33,35 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
+        public async Task UnrequestedDocumentationIsReleased()
+        {
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var compilation = mockGenerator.Object.SourceInputModel.Customization!;
+            var symbol = compilation.GetTypeByMetadataName("Sample.DocumentationLifetimeModel")!;
+            var field = symbol.GetMembers("Field").OfType<IFieldSymbol>().Single();
+            var property = symbol.GetMembers("Property").OfType<IPropertySymbol>().Single();
+            var constructor = symbol.InstanceConstructors.Single();
+            var method = symbol.GetMembers("Method").OfType<IMethodSymbol>().Single();
+            var complete = symbol.GetMembers("Complete").OfType<IMethodSymbol>().Single();
+            var incompleteDocs = new ISymbol[] { field, property, constructor, method }
+                .Select(SymbolXmlDocumentation.ForSymbol).ToArray();
+            var completeDocs = SymbolXmlDocumentation.ForSymbol(complete);
+
+            var provider = new NamedTypeSymbolProvider(symbol, compilation);
+            _ = provider.Fields;
+            _ = provider.Properties;
+            _ = provider.Constructors;
+            _ = provider.Methods;
+
+            foreach (var (member, documentation) in new ISymbol[] { field, property, constructor, method }.Zip(incompleteDocs))
+            {
+                Assert.AreNotSame(documentation, SymbolXmlDocumentation.ForSymbol(member), member.Name);
+            }
+            Assert.AreSame(completeDocs, SymbolXmlDocumentation.ForSymbol(complete));
+        }
+
+        [Test]
         public void ValidateCSharpType()
         {
             var type = _iNamedSymbol.GetCSharpType();
@@ -475,6 +504,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
+        public async Task GlobalUsingCandidatesAreCachedPerCompilation()
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var symbol = CompilationHelper.GetSymbol(compilation.Assembly.Modules.First().GlobalNamespace, "Factory")!;
+            var provider = new NamedTypeSymbolProvider(symbol, compilation);
+            CollectionAssert.Contains(provider.BodyDependencyTypes.Select(type => type.Namespace), "Sample.TestClient");
+
+            var candidates = NamedTypeSymbolProvider.GetGlobalUsingNamespaceCandidates(compilation);
+            CollectionAssert.AreEquivalent(new[] { "Sample.TestClient", "Sample.Models" }, candidates);
+            Assert.AreSame(candidates, NamedTypeSymbolProvider.GetGlobalUsingNamespaceCandidates(compilation));
+            var otherCompilation = compilation.RemoveAllSyntaxTrees();
+            var otherCandidates = NamedTypeSymbolProvider.GetGlobalUsingNamespaceCandidates(otherCompilation);
+            Assert.AreNotSame(candidates, otherCandidates);
+            Assert.IsEmpty(otherCandidates);
+            Assert.AreSame(otherCandidates, NamedTypeSymbolProvider.GetGlobalUsingNamespaceCandidates(otherCompilation));
+        }
+
+        [Test]
         public async Task BodyDependenciesIncludeUsingNamespaceCandidatesForUnresolvedTypeSyntax()
         {
             var compilation = await Helpers.GetCompilationFromDirectoryAsync();
@@ -482,6 +529,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
             var provider = new NamedTypeSymbolProvider(symbol, compilation);
 
             Assert.IsTrue(provider.BodyDependencyTypes.Any(type => type.FullyQualifiedName == "Sample.Models.ReferencedModel"));
+            var globalCandidates = NamedTypeSymbolProvider.GetGlobalUsingNamespaceCandidates(compilation);
+            Assert.IsEmpty(globalCandidates);
+            Assert.AreSame(globalCandidates, NamedTypeSymbolProvider.GetGlobalUsingNamespaceCandidates(compilation));
         }
 
         [Test]
@@ -492,6 +542,46 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
             var provider = new NamedTypeSymbolProvider(symbol, compilation);
 
             Assert.IsTrue(provider.SignatureDependencyTypes.Any(type => type.FullyQualifiedName == "Sample.Models.GeneratedModel"));
+        }
+
+        [TestCase("RelativeClient", "Sample.TestClient.GetItemsCollectionResult")]
+        [TestCase("AbsoluteClient", "TestClient.GetItemsCollectionResult")]
+        [TestCase("ResolvedClient", "External.TestClient+GetItemsCollectionResult")]
+        [TestCase("ResolvedQualifierClient", "External.OtherClient.GetItemsCollectionResult")]
+        [TestCase("ParentScopeClient", "Sample.TestClient.GetItemsCollectionResult")]
+        public async Task QualifiedBodyDependenciesPreserveReferenceScope(string name, string expectedDependency)
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var ns = name == "ParentScopeClient" ? "Sample.Child" : "Sample";
+            var symbol = compilation.GetTypeByMetadataName($"{ns}.{name}");
+            Assert.IsNotNull(symbol);
+            var provider = new NamedTypeSymbolProvider(symbol!, compilation);
+            var dependencies = provider.BodyDependencyTypes
+                .Where(type => type.Name == "GetItemsCollectionResult")
+                .Select(type => $"{type.Namespace}.{type.ClrMetadataName}")
+                .ToArray();
+
+            CollectionAssert.Contains(dependencies, expectedDependency);
+            if (name != "RelativeClient" && name != "ParentScopeClient")
+            {
+                CollectionAssert.DoesNotContain(dependencies, "Sample.TestClient.GetItemsCollectionResult");
+                CollectionAssert.DoesNotContain(dependencies, ".GetItemsCollectionResult");
+            }
+        }
+
+        [Test]
+        public async Task QualifiedGenericBodyDependenciesIncludeTypeArguments()
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var symbol = compilation.GetTypeByMetadataName("Sample.PagingFactory");
+            Assert.IsNotNull(symbol);
+            var provider = new NamedTypeSymbolProvider(symbol!, compilation);
+            var dependencies = provider.BodyDependencyTypes;
+
+            Assert.IsTrue(dependencies.Any(type => type.Name == "GetItemsCollectionResult" &&
+                type.Namespace == "Sample.TestClient" && type.Arguments.Count == 1));
+            Assert.IsTrue(dependencies.Any(type => type.Name == "Item" && type.Namespace == "Sample.Models"));
+            Assert.IsFalse(dependencies.Any(type => type.Name == "GetItemsCollectionResult" && type.Namespace == ""));
         }
 
         [Test]
