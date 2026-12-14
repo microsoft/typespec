@@ -149,6 +149,15 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 return;
             }
 
+            // A model is added to CSharpTypeMap only after its Type is built, and building it can restore a
+            // last-contract base whose properties reference that same model. Match created models by identity
+            // without building their Type so an in-progress model is not reported as unavailable.
+            if (type.DeclaringType is null &&
+                typeFactory.CreatedModelProviders.ToArray().Any(model => model.HasTypeIdentity(type)))
+            {
+                return;
+            }
+
             var declaringTypeName = type.DeclaringType?.Name;
             if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 type.Namespace,

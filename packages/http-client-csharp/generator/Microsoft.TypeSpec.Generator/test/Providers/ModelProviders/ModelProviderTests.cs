@@ -4371,6 +4371,39 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual("Sample.Models", property.Type.Namespace);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeIsInProgress(bool derivedFirst)
+        {
+            // The last contract has `Derived : Parent` and `Parent.Value : Derived`. Restoring Derived's base
+            // builds Parent's properties while Derived's Type is still being built, so Derived must not be
+            // reported as unavailable regardless of the model creation order.
+            var derived = InputFactory.Model("Derived", properties: []);
+            var parent = InputFactory.Model("Parent", properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: derivedFirst ? [derived, parent] : [parent, derived],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            using var emitterStream = new MemoryStream();
+            using var emitter = new Emitter(emitterStream);
+            mockGenerator.Setup(generator => generator.Emitter).Returns(emitter);
+
+            var models = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.OfType<ModelProvider>().ToArray();
+            var derivedProvider = models.Single(model => model.Name == "Derived");
+            var parentProvider = models.Single(model => model.Name == "Parent");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(derivedProvider.BaseType?.Name, Is.EqualTo("Parent"));
+                Assert.That(parentProvider.Properties.Single(p => p.Name == "Value").Type.AreNamesEqual(derivedProvider.Type), Is.True);
+            });
+
+            emitter.WriteBufferedMessages();
+            emitterStream.Position = 0;
+            using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
+            Assert.That(await reader.ReadToEndAsync(), Does.Not.Contain(DiagnosticCodes.UnavailableBackcompatType));
+        }
+
         [Test]
         public async Task BackCompat_InternalPropertyInLastContractIsIgnored()
         {
