@@ -175,6 +175,153 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         }
 
         [Test]
+        public void Generate_IncludesVersionProperty_ForVersionedClient()
+        {
+            string[] apiVersions = ["2025-01-01", "2026-10-01-preview"];
+            var serviceVersionEnum = InputFactory.StringEnum(
+                "ServiceVersion",
+                apiVersions.Select(v => (v, v)),
+                usage: InputModelTypeUsage.ApiVersionEnum);
+
+            var singletonField = typeof(ClientOptionsProvider).GetField("_singletonInstance", BindingFlags.Static | BindingFlags.NonPublic);
+            singletonField?.SetValue(null, null);
+            MockHelpers.LoadMockGenerator(
+                apiVersions: () => apiVersions,
+                inputEnums: () => [serviceVersionEnum]);
+
+            InputParameter[] inputParameters =
+            [
+                InputFactory.EndpointParameter(
+                    "endpoint",
+                    InputPrimitiveType.Url,
+                    scope: InputParameterScope.Client,
+                    isEndpoint: true),
+                InputFactory.QueryParameter(
+                    "enableTenantDiscovery",
+                    InputPrimitiveType.Boolean,
+                    isRequired: false,
+                    defaultValue: new InputConstant(false, InputPrimitiveType.Boolean),
+                    scope: InputParameterScope.Client,
+                    isApiVersion: false)
+            ];
+            var client = InputFactory.Client("TestService", parameters: inputParameters);
+            var clientProvider = new ClientProvider(client);
+
+            // The generated C# version property should remain internal.
+            var versionProperty = clientProvider.ClientOptions!.Properties.Single(p => p.Name == "Version");
+            Assert.IsTrue(versionProperty.Modifiers.HasFlag(MethodSignatureModifiers.Internal));
+            Assert.IsFalse(versionProperty.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+
+            var output = new TestOutputLibrary([clientProvider]);
+            var result = ConfigurationSchemaGenerator.Generate(output);
+
+            Assert.IsNotNull(result);
+            var doc = JsonNode.Parse(result!)!;
+
+            var optionsDef = doc["definitions"]?["testServiceOptions"];
+            Assert.IsNotNull(optionsDef, "Options definition 'testServiceOptions' should exist");
+            var allOf = optionsDef!["allOf"]!.AsArray();
+            Assert.AreEqual(2, allOf.Count, "allOf should have base options + extension");
+
+            var extensionProperties = allOf[1]?["properties"];
+            Assert.IsNotNull(extensionProperties);
+
+            // The version property should be an optional string restricted to the service version wire values.
+            var versionSchema = extensionProperties!["Version"];
+            Assert.IsNotNull(versionSchema, "Options definition should include the configuration-bound 'Version' property");
+            Assert.AreEqual("string", versionSchema!["type"]?.GetValue<string>());
+            CollectionAssert.AreEqual(
+                apiVersions,
+                versionSchema["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
+            Assert.IsNull(optionsDef["required"], "Version should not be required");
+            Assert.IsNull(allOf[1]?["required"], "Version should not be required");
+
+            // Other public option properties should still be included alongside the version property.
+            Assert.AreEqual("boolean", extensionProperties["EnableTenantDiscovery"]?["type"]?.GetValue<string>());
+
+            var expected = GetExpectedJsonFromFile();
+            Assert.AreEqual(expected, result);
+        }
+
+        [Test]
+        public void Generate_IncludesApiVersionProperties_ForMultiServiceClient()
+        {
+            string[] serviceAVersions = ["1.0", "2.0"];
+            string[] serviceBVersions = ["2024-01-01", "2025-06-01-preview"];
+            var serviceAEnum = InputFactory.StringEnum(
+                "ServiceVersionA",
+                serviceAVersions.Select(v => (v, v)),
+                usage: InputModelTypeUsage.ApiVersionEnum,
+                clientNamespace: "Sample.ServiceA");
+            var serviceBEnum = InputFactory.StringEnum(
+                "ServiceVersionB",
+                serviceBVersions.Select(v => (v, v)),
+                usage: InputModelTypeUsage.ApiVersionEnum,
+                clientNamespace: "Sample.ServiceB");
+            var client = InputFactory.Client("TestService", isMultiServiceClient: true);
+
+            var singletonField = typeof(ClientOptionsProvider).GetField("_singletonInstance", BindingFlags.Static | BindingFlags.NonPublic);
+            singletonField?.SetValue(null, null);
+            MockHelpers.LoadMockGenerator(
+                apiVersions: () => [.. serviceAVersions, .. serviceBVersions],
+                clients: () => [client],
+                inputEnums: () => [serviceAEnum, serviceBEnum]);
+
+            var clientProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(client);
+            Assert.IsNotNull(clientProvider);
+
+            var output = new TestOutputLibrary([clientProvider!]);
+            var result = ConfigurationSchemaGenerator.Generate(output);
+
+            Assert.IsNotNull(result);
+            var doc = JsonNode.Parse(result!)!;
+
+            var optionsDef = doc["definitions"]?["testServiceOptions"];
+            Assert.IsNotNull(optionsDef, "Options definition 'testServiceOptions' should exist");
+            var allOf = optionsDef!["allOf"]!.AsArray();
+            Assert.AreEqual(2, allOf.Count, "allOf should have base options + extension");
+
+            JsonObject extensionProperties = allOf[1]?["properties"]?.AsObject()!;
+            Assert.IsNotNull(extensionProperties);
+            CollectionAssert.AreEqual(
+                new[] { "ServiceAApiVersion", "ServiceBApiVersion" },
+                extensionProperties.Select(kvp => kvp.Key).ToArray());
+
+            var serviceASchema = extensionProperties["ServiceAApiVersion"]!;
+            Assert.AreEqual("string", serviceASchema["type"]?.GetValue<string>());
+            CollectionAssert.AreEqual(
+                serviceAVersions,
+                serviceASchema["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
+
+            var serviceBSchema = extensionProperties["ServiceBApiVersion"]!;
+            Assert.AreEqual("string", serviceBSchema["type"]?.GetValue<string>());
+            CollectionAssert.AreEqual(
+                serviceBVersions,
+                serviceBSchema["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
+        }
+
+        [Test]
+        public void Generate_ExcludesVersionProperty_ForNonVersionedClient()
+        {
+            var client = InputFactory.Client("TestService");
+            var clientProvider = new ClientProvider(client);
+
+            Assert.IsNull(clientProvider.ClientOptions!.VersionProperties);
+
+            var output = new TestOutputLibrary([clientProvider]);
+            var result = ConfigurationSchemaGenerator.Generate(output);
+
+            Assert.IsNotNull(result);
+            var doc = JsonNode.Parse(result!)!;
+
+            var optionsDef = doc["definitions"]?["testServiceOptions"];
+            Assert.IsNotNull(optionsDef, "Options definition 'testServiceOptions' should exist");
+            var allOf = optionsDef!["allOf"]!.AsArray();
+            Assert.AreEqual(1, allOf.Count, "allOf should only reference the base options when there are no additional properties");
+            Assert.AreEqual("#/definitions/options", allOf[0]?["$ref"]?.GetValue<string>());
+        }
+
+        [Test]
         public void Generate_IncludesLocalDefinitions_ForEnumTypes()
         {
             // Create a non-api-version enum type

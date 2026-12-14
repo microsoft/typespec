@@ -187,14 +187,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
             if (!localDefinitions.ContainsKey(definitionName))
             {
+                // Service version properties are internal in the generated code, but the options
+                // configuration constructor still binds them (e.g. "Options:Version"), so expose them
+                // as optional strings restricted to the supported service version values.
+                var extensionProperties = new JsonObject();
+                if (clientOptions.VersionProperties is { } versionProperties)
+                {
+                    foreach (var (serviceVersionEnum, versionProperty) in versionProperties.OrderBy(kvp => kvp.Value.Name))
+                    {
+                        extensionProperties[versionProperty.Name] = BuildServiceVersionSchema(serviceVersionEnum);
+                    }
+                }
+
                 // Get client-specific option properties (public, non-version properties)
                 var customProperties = clientOptions.Properties
-                    .Where(p => p.Modifiers.HasFlag(MethodSignatureModifiers.Public))
+                    .Where(p => p.Modifiers.HasFlag(MethodSignatureModifiers.Public) && !extensionProperties.ContainsKey(p.Name))
                     .ToList();
 
                 // Also include custom code properties (e.g., hand-written properties added via partial classes)
                 // that are not already in the generated properties set.
                 var generatedPropNames = new HashSet<string>(customProperties.Select(p => p.Name));
+                generatedPropNames.UnionWith(extensionProperties.Select(kvp => kvp.Key));
                 var customCodeProperties = clientOptions.CustomCodeView?.Properties;
                 if (customCodeProperties != null)
                 {
@@ -214,14 +227,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     new JsonObject { ["$ref"] = $"#/definitions/{optionsRef}" }
                 };
 
-                if (customProperties.Count > 0)
+                foreach (var prop in customProperties)
                 {
-                    var extensionProperties = new JsonObject();
-                    foreach (var prop in customProperties)
-                    {
-                        extensionProperties[prop.Name] = GetJsonSchemaForType(prop.Type, localDefinitions);
-                    }
+                    extensionProperties[prop.Name] = GetJsonSchemaForType(prop.Type, localDefinitions);
+                }
 
+                if (extensionProperties.Count > 0)
+                {
                     allOfArray.Add(new JsonObject
                     {
                         ["type"] = "object",
@@ -238,6 +250,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             return new JsonObject
             {
                 ["$ref"] = $"#/definitions/{definitionName}"
+            };
+        }
+
+        private static JsonObject BuildServiceVersionSchema(EnumProvider serviceVersionEnum)
+        {
+            // Use the wire values (e.g. "2026-10-01-preview") rather than the C# member names,
+            // since these are the values the options configuration constructor binds.
+            var values = new JsonArray();
+            foreach (var value in serviceVersionEnum.EnumValues.Select(member => member.Value.ToString()).Distinct())
+            {
+                values.Add(JsonValue.Create(value));
+            }
+
+            return new JsonObject
+            {
+                ["type"] = "string",
+                ["enum"] = values
             };
         }
 
