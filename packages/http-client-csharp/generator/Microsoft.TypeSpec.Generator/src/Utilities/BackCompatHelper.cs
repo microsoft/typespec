@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
@@ -79,6 +78,102 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 $"Skipping back-compat for '{enclosingType.Type.FullyQualifiedName}..ctor'; removal is accepted in the ApiCompat baseline.",
                 BackCompatibilityChangeCategory.BaselineAcceptedRemovalSkipped);
             return true;
+        }
+
+        /// <summary>
+        /// Returns the fully-qualified names, in ordinal order, of the types referenced by <paramref name="types"/>
+        /// (including generic arguments) that are no longer available: they are not generated and are not
+        /// defined in custom code or a referenced assembly. Back compatibility must not preserve a member
+        /// whose signature needs one of these types, because the generated code would not compile.
+        /// </summary>
+        public static IReadOnlyList<string> GetUnavailableTypes(IEnumerable<CSharpType> types)
+        {
+            var unavailableTypes = CollectUnavailableTypes(types);
+            if (unavailableTypes.Count > 0)
+            {
+                // Models and enums are created lazily, so make sure all of them have been created before
+                // reporting that a type is no longer generated.
+                var inputNamespace = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
+                foreach (var inputEnum in inputNamespace.Enums)
+                {
+                    if (!inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
+                    {
+                        CodeModelGenerator.Instance.TypeFactory.CreateEnum(inputEnum);
+                    }
+                }
+                foreach (var inputModel in inputNamespace.Models)
+                {
+                    CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+                }
+
+                unavailableTypes = CollectUnavailableTypes(unavailableTypes);
+            }
+
+            if (unavailableTypes.Count == 0)
+            {
+                return [];
+            }
+
+            return [.. unavailableTypes.Select(type => type.FullyQualifiedName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)];
+        }
+
+        private static List<CSharpType> CollectUnavailableTypes(IEnumerable<CSharpType> types)
+        {
+            var unavailableTypes = new List<CSharpType>();
+            foreach (var type in types)
+            {
+                CollectUnavailableTypes(type, unavailableTypes);
+            }
+
+            return unavailableTypes;
+        }
+
+        private static void CollectUnavailableTypes(CSharpType type, ICollection<CSharpType> unavailableTypes)
+        {
+            if (type.IsArray)
+            {
+                CollectUnavailableTypes(type.ElementType, unavailableTypes);
+                return;
+            }
+
+            foreach (var argument in type.Arguments)
+            {
+                CollectUnavailableTypes(argument, unavailableTypes);
+            }
+
+            if (type.IsFrameworkType)
+            {
+                return;
+            }
+
+            var typeFactory = CodeModelGenerator.Instance.TypeFactory;
+            if (typeFactory.CSharpTypeMap.Keys.Any(type.AreNamesEqual))
+            {
+                return;
+            }
+
+            // A model is added to CSharpTypeMap only after its Type is built, and building it can restore a
+            // last-contract base whose properties reference that same model. Match created models by identity
+            // without building their Type so an in-progress model is not reported as unavailable.
+            if (type.DeclaringType is null &&
+                typeFactory.CreatedModelProviders.ToArray().Any(model => model.HasTypeIdentity(type)))
+            {
+                return;
+            }
+
+            var declaringTypeName = type.DeclaringType?.Name;
+            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                type.Namespace,
+                type.Name,
+                declaringTypeName,
+                includeReferencedAssemblies: true) != null)
+            {
+                return;
+            }
+
+            unavailableTypes.Add(type);
         }
 
         /// <summary>
