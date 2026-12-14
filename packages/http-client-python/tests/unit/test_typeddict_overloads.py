@@ -215,6 +215,26 @@ def test_add_overload_preserves_types_after_filtering_flattened_parameters():
     assert overload["parameters"][2]["type"] is match_condition_type
 
 
+def test_lro_overloads_preserve_monitor_schema_reference():
+    """LRO metadata in JSON-body overloads must point at the registered monitor schema."""
+    plugin = _plugin("dpg")
+    code_model, yaml_data, _ = _json_model_operation()
+    monitor_type = {"type": "model", "base": "dpg", "name": "Monitor", "properties": []}
+    yaml_data["discriminator"] = "lro"
+    yaml_data["lroMetadata"] = {
+        "responseModel": monitor_type,
+        "statusProperties": [],
+        "operationIdSources": [],
+    }
+
+    skip_single_body_json = plugin.add_body_param_type(code_model, yaml_data["bodyParameter"])
+    add_overloads_for_body_param(yaml_data, skip_single_body_json=skip_single_body_json)
+
+    assert len(yaml_data["overloads"]) >= 2
+    for overload in yaml_data["overloads"]:
+        assert overload["lroMetadata"]["responseModel"] is monitor_type
+
+
 @pytest.mark.parametrize("optional", [False, True])
 def test_spread_body_overloads_preserve_etag_parameter_types(optional: bool):
     """Flattened, JSON, and binary overloads keep the shared ETag pair."""

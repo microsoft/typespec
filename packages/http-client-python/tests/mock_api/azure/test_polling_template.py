@@ -353,6 +353,37 @@ async def test_metadata_poller_constructor_and_resume_accept_missing_metadata(po
     assert resumed.details == {}
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
+async def test_public_resume_restores_metadata_from_polling_method(polling, async_mode):
+    def run_sync(request, **kwargs):
+        return pipeline_response({"status": "Succeeded", "progress": 7, "id": "body-id"})
+
+    async def run_async(request, **kwargs):
+        return run_sync(request, **kwargs)
+
+    run = run_async if async_mode else run_sync
+    client = SimpleNamespace(
+        send_request=run,
+        get=lambda url: HttpRequest("GET", url),
+        _pipeline=SimpleNamespace(run=run, _transport=SimpleNamespace(sleep=lambda _: None)),
+    )
+    initial = pipeline_response({"status": "Running", "progress": 0}, initial=True)
+    original_state = metadata_state(polling)
+    method_class = polling._AsyncMetadataPolling if async_mode else polling._MetadataPolling
+    poller_class = polling.AsyncGetJobLROPoller if async_mode else polling.GetJobLROPoller
+    polling_method = method_class(0, lro_metadata=original_state)
+    polling_method.from_continuation_token = Mock(return_value=(client, initial, lambda value: None))
+
+    resumed = poller_class.from_continuation_token(polling_method, "token")
+
+    assert resumed.polling_method()._lro_metadata is resumed._lro_metadata
+    assert resumed._lro_metadata is not original_state
+    await resumed.result() if async_mode else resumed.result()
+    assert resumed.details == {"progress": 7, "operation_id": "body-id"}
+    assert resumed.id == "body-id"
+
+
 class _TestLROOperationSerializer(LROOperationSerializer):
     def response_headers_and_deserialization(self, builder, response):
         return ["deserialized = response.json()"]

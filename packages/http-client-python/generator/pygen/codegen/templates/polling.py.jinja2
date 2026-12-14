@@ -60,6 +60,15 @@ class _LroMetadata:
         self._uri_id: Optional[str] = None
         self.rehydrated = False
 
+    def clone(self) -> "_LroMetadata":
+        return _LroMetadata(
+            self._status_metadata,
+            deserialize_monitor=self._deserialize_monitor,
+            operation_id_path=self._operation_id_path,
+            operation_id_uri=self._operation_id_uri,
+            initial_response_is_monitor=self._initial_response_is_monitor,
+        )
+
     def initialize(self, response: Any) -> None:
         if self._operation_id_uri:
             source = self._operation_id_uri
@@ -142,7 +151,12 @@ class _{{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         self, client: Any, initial_response: Any, deserialization_callback: Any,
         polling_method: Any, *, lro_metadata: Optional[_LroMetadata] = None,
     ) -> None:
+        if lro_metadata is None:
+            lro_metadata = getattr(polling_method, "_lro_metadata", None)
         self._lro_metadata = lro_metadata or _LroMetadata({}, deserialize_monitor=lambda body: body)
+        if isinstance(polling_method, _{{ prefix }}MetadataPolling):
+            # The strategy records monitor responses; share state so details reflect them.
+            polling_method._lro_metadata = self._lro_metadata
         self._lro_metadata.initialize(initial_response.http_response)
         super().__init__(client, initial_response, deserialization_callback, polling_method)
 
@@ -173,13 +187,18 @@ class _{{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         :param str continuation_token: The opaque continuation token.
         :keyword dict[str, Any] ``**kwargs``: The ``client`` pipeline client,
             ``deserialization_callback`` for the final result, and optional
-            generated ``lro_metadata`` selection and deserializers.
+            generated ``lro_metadata`` selection and deserializers. When omitted,
+            the selection is restored from ``polling_method``.
         :rtype: Self
         :return: The resumed poller.
         """
         metadata = kwargs.pop("lro_metadata", None)
         if metadata is None:
-            metadata = _LroMetadata({}, deserialize_monitor=lambda body: body)
+            existing = getattr(polling_method, "_lro_metadata", None)
+            metadata = (
+                existing.clone() if existing is not None
+                else _LroMetadata({}, deserialize_monitor=lambda body: body)
+            )
         metadata.rehydrated = True
         client, initial_response, callback = polling_method.from_continuation_token(continuation_token, **kwargs)
         return cls(client, initial_response, callback, polling_method, lro_metadata=metadata)
