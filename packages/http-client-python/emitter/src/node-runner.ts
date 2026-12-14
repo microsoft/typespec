@@ -115,6 +115,11 @@ export async function runNodeEmit({
   const command = `${venvPath} ${root}/eng/scripts/setup/run_tsp.py ${commandFlags}`;
   execSync(command);
 
+  // Nothing was generated (e.g. no clients, models or enums), so there is nothing to format.
+  if (!fs.existsSync(outputDir)) {
+    return;
+  }
+
   const excludePattern = blackExcludeDirs.join("|");
   execSync(
     `${venvPath} -m black --line-length=120 --quiet --fast ${outputDir} --exclude "${excludePattern}"`,
