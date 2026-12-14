@@ -67,7 +67,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
-        public void UnrequestedDeepParameterDoesNotPreventSummaryRetrieval()
+        public void UnusedDeepParameterDoesNotPreventSummaryRetrieval()
         {
             const int depth = 30000;
             var xml = "<member><summary>safe</summary><remarks><param name='unused'>" +

@@ -33,7 +33,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
-        public async Task UnrequestedDocumentationIsReleased()
+        public async Task UnusedDocumentationIsReleased()
         {
             var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
                 compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());

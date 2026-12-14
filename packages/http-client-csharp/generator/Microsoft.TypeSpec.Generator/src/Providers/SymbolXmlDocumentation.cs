@@ -40,7 +40,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (_cache.TryGetValue(symbol, out var cached) && cached.IsValueCreated &&
                     cached.Value.HasUnprocessedEntries())
                 {
-                    // Unrequested elements retain their entire XML tree. Remove only
+                    // Unused elements retain their entire XML tree. Remove only
                     // incomplete entries; fully rendered results can remain cached.
                     _cache.Remove(symbol);
                 }
