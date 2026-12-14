@@ -190,6 +190,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     customProperty.IsDiscriminator = customProperty.WireInfo.IsDiscriminator;
                     customProperty.Update(description: customProperty.WireInfo.Description);
 
+                    var generatedProperty = generatedPropertiesBySpecName.Values
+                        .FirstOrDefault(property => property.InputProperty == specProperty);
+                    if (generatedProperty?.FlattenedCollectionIsLazy is { } lazy)
+                    {
+                        customProperty.FlattenedProperties = generatedProperty.FlattenedProperties;
+                        customProperty.FlattenedCollectionIsLazy = lazy;
+                    }
+
                     _propertyProviderMap[specProperty] = customProperty;
                 }
 

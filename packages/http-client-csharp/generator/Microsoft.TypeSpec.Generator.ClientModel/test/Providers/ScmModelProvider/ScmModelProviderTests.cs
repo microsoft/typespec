@@ -172,6 +172,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task MappedOptionalCollectionRetainsLazyField()
+        {
+            const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var inner = InputFactory.Model("Details", usage: usage, properties:
+                [InputFactory.Property("items", InputFactory.Array(InputPrimitiveType.String))]);
+            var input = InputFactory.Model("Payload", usage: usage, properties:
+                [InputFactory.Property("details", inner)]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [input, inner],
+                compilation: () => Task.FromResult(customization));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            var lazy = projection.Path[0].FlattenedCollectionIsLazy!;
+
+            Assert.IsNotNull(model.CustomCodeView);
+            Assert.AreEqual("DetailsItems", projection.Name);
+            Assert.That(model.Fields, Has.Some.Matches<FieldProvider>(field => field.Name == lazy.Name));
+            var canonicalWrapper = model.CanonicalView.Properties.Single(property => property.Name == "Details");
+            Assert.That(canonicalWrapper.FlattenedCollectionIsLazy, Is.SameAs(lazy));
+            Assert.That(canonicalWrapper.FlattenedProperties, Is.EqualTo(projection.Path[0].FlattenedProperties));
+            Assert.That(((MethodPropertyBody)projection.Body).Getter!.ToDisplayString(), Does.Contain($"{lazy.Name} = true"));
+            await CompileFlattenRuntimeAsync(customization, "Sample.MappedOptionalCollectionRuntime", [projection.Name, lazy.Name]);
+        }
+
+        [Test]
         public async Task ReviewExactRenamedCanonicalMembers([Values] bool exact)
         {
             var first = InputFactory.Property("foo", InputPrimitiveType.String, isExactName: exact);
@@ -1697,6 +1724,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.That(model.Properties.Single().Name, Is.EqualTo("Capacity"));
             Assert.That(model.Constructors, Has.Some.Matches<ConstructorProvider>(constructor =>
                 constructor.Signature.Parameters is [var parameter] && parameter.Type.AreNamesEqual(model.Properties.Single().Type)));
+        }
+
+        [Test]
+        public async Task FlattenRetainsWrapperWhenDelegatingConstructorNeedsRetainedStorage()
+        {
+            var inner = InputFactory.Model("CapacityProperties", properties:
+                [InputFactory.Property("size", InputPrimitiveType.Int64, isRequired: true),
+                 InputFactory.Property("helper", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("capacity", new InputNullableType(inner), isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var input = InputFactory.Model("CapacityModel", properties: [wrapper]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [input, inner],
+                compilation: () => Task.FromResult(customization));
+            var helper = generator.Object.TypeFactory.CreateModel(inner)!.Properties.Single(property => property.Name == "Helper");
+            helper.Update(modifiers: helper.Modifiers | MethodSignatureModifiers.Static);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+
+            Assert.IsEmpty(model.Properties.OfType<FlattenedPropertyProvider>());
+            Assert.That(model.Properties.Single().Name, Is.EqualTo("Capacity"));
+            await CompileFlattenRuntimeAsync(customization, "Sample.RetainedStorageDelegatingRuntime", []);
         }
 
         [Test]

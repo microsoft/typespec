@@ -151,9 +151,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             HashSet<string>? fieldNames = null;
             foreach (var property in Properties)
             {
-                if (property.FlattenedCollectionIsLazy is { } lazy)
+                var lazy = property.FlattenedCollectionIsLazy ??
+                    (property as FlattenedPropertyProvider)?.Path
+                        .Select(pathProperty => pathProperty.FlattenedCollectionIsLazy)
+                        .FirstOrDefault(field => field != null);
+                if (lazy != null)
                 {
-                    fields.Add(lazy);
+                    fieldNames ??= new HashSet<string>(fields.Select(field => field.Name), StringComparer.Ordinal);
+                    if (fieldNames.Add(lazy.Name))
+                    {
+                        fields.Add(lazy);
+                    }
                 }
                 if (_nullablePropertyPresence.TryGetValue(property, out var presence) && presence.EnclosingType == this)
                 {

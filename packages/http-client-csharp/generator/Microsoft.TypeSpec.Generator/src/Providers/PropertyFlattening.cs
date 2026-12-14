@@ -234,16 +234,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
+                var retained = innerProperties.Where(CanRetainStaticWireStorage).ToArray();
+                var retainedParameters = retained.Select(p => p.AsParameter).Concat(
+                    leaves.OfType<FlattenedPropertyProvider>().SelectMany(p => GetRetainedStorageParameters(p.Path[0]))).ToArray();
                 if (model.CustomCodeView is NamedTypeSymbolProvider { HasOnlyStorageFreeDelegatingConstructor: true } delegatingOwner &&
                     (leaves.Length != 1 || !IsRequiredInProjectedConstructor(wrapper, leaves[0]) ||
+                    retainedParameters.Any(parameter => parameter.Property?.WireInfo?.IsRequiredInConstructor == true) ||
                     !delegatingOwner.CanDelegateToFlattenedParameter(
                         leaves[0].Type.WithNullable(historical[0]?.Type.IsNullable ?? (wrapper.Type.IsNullable || leaves[0].Type.IsNullable)))))
                 {
                     continue;
                 }
-                var retained = innerProperties.Where(CanRetainStaticWireStorage).ToArray();
-                var retainedParameters = retained.Select(p => p.AsParameter).Concat(
-                    leaves.OfType<FlattenedPropertyProvider>().SelectMany(p => GetRetainedStorageParameters(p.Path[0]))).ToArray();
                 if (retainedParameters.Any(p => !p.Type.IsPublic) ||
                     retainedParameters.Select(p => p.Name).Concat(projectedNames.Select(n => n.ToVariableName())).Distinct().Count() !=
                         retainedParameters.Length + projectedNames.Length)
