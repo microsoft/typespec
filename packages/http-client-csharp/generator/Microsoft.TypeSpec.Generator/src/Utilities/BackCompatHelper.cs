@@ -88,35 +88,40 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         /// </summary>
         public static IReadOnlyList<string> GetUnavailableTypes(IEnumerable<CSharpType> types)
         {
-            IReadOnlyList<CSharpType> typeList = [.. types];
-            var unavailableTypes = CollectUnavailableTypes(typeList);
+            var unavailableTypes = CollectUnavailableTypes(types);
             if (unavailableTypes.Count > 0)
             {
                 // Models and enums are created lazily, so make sure all of them have been created before
                 // reporting that a type is no longer generated.
-                var typeFactory = CodeModelGenerator.Instance.TypeFactory;
                 var inputNamespace = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
                 foreach (var inputEnum in inputNamespace.Enums)
                 {
                     if (!inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
                     {
-                        typeFactory.CreateEnum(inputEnum);
+                        CodeModelGenerator.Instance.TypeFactory.CreateEnum(inputEnum);
                     }
                 }
                 foreach (var inputModel in inputNamespace.Models)
                 {
-                    typeFactory.CreateModel(inputModel);
+                    CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
                 }
 
-                unavailableTypes = CollectUnavailableTypes(typeList);
+                unavailableTypes = CollectUnavailableTypes(unavailableTypes);
             }
 
-            return [.. unavailableTypes.OrderBy(type => type, StringComparer.Ordinal)];
+            if (unavailableTypes.Count == 0)
+            {
+                return [];
+            }
+
+            return [.. unavailableTypes.Select(type => type.FullyQualifiedName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)];
         }
 
-        private static HashSet<string> CollectUnavailableTypes(IEnumerable<CSharpType> types)
+        private static List<CSharpType> CollectUnavailableTypes(IEnumerable<CSharpType> types)
         {
-            var unavailableTypes = new HashSet<string>(StringComparer.Ordinal);
+            var unavailableTypes = new List<CSharpType>();
             foreach (var type in types)
             {
                 CollectUnavailableTypes(type, unavailableTypes);
@@ -125,7 +130,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             return unavailableTypes;
         }
 
-        private static void CollectUnavailableTypes(CSharpType type, ISet<string> unavailableTypes)
+        private static void CollectUnavailableTypes(CSharpType type, ICollection<CSharpType> unavailableTypes)
         {
             if (type.IsArray)
             {
@@ -168,7 +173,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 return;
             }
 
-            unavailableTypes.Add(type.FullyQualifiedName);
+            unavailableTypes.Add(type);
         }
 
         /// <summary>

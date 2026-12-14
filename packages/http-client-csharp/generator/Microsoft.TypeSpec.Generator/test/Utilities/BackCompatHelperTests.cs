@@ -55,6 +55,31 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             });
         }
 
+        [Test]
+        public void GetUnavailableTypesEnumeratesInputOnceAndRechecksLazyModels()
+        {
+            var inputModel = InputFactory.Model("Available");
+            MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            var available = new CSharpType("Available", "Sample.Models", false, false, null, [], true, false);
+            var missingA = new CSharpType("MissingA", "Sample.Models", false, false, null, [], true, false);
+            var missingZ = new CSharpType("MissingZ", "Sample.Models", false, false, null, [], true, false);
+            var enumerated = false;
+
+            IEnumerable<CSharpType> Types()
+            {
+                Assert.That(enumerated, Is.False);
+                enumerated = true;
+                yield return missingZ;
+                yield return available;
+                yield return missingA;
+                yield return missingZ;
+            }
+
+            Assert.That(BackCompatHelper.GetUnavailableTypes(Types()),
+                Is.EqualTo(new[] { missingA.FullyQualifiedName, missingZ.FullyQualifiedName }));
+            Assert.That(BackCompatHelper.GetUnavailableTypes([]), Is.Empty);
+        }
+
         // Detection: a nullable value-type parameter that became non-nullable qualifies.
         [Test]
         public void HasRelaxedNullableValueTypeParametersOnlyMatchesNullableToNonNullableValueType()

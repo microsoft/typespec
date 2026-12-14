@@ -880,11 +880,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
 
             Assert.Multiple(() =>
             {
-                Assert.That(writeBody, Does.Contain("\"rai_config\""));
-                Assert.That(writeBody, Does.Contain("WriteObjectValue<global::Sample.Models.ContentSafetyConfiguration>(ContentFilterConfiguration, options)"));
-                Assert.That(readBody, Does.Contain("global::Sample.Models.ContentSafetyConfiguration.DeserializeContentSafetyConfiguration(prop.Value, options)"));
-                Assert.That(writeBody, Does.Not.Contain("global::Sample.Models.ContentFilterConfiguration"));
-                Assert.That(readBody, Does.Not.Contain("global::Sample.Models.ContentFilterConfiguration"));
+                Assert.AreEqual(Helpers.GetExpectedFromFile("serialize"), writeBody);
+                Assert.AreEqual(Helpers.GetExpectedFromFile("deserialize"), readBody);
             });
         }
 

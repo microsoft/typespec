@@ -474,6 +474,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal static IReadOnlyList<string> GetUnavailableSignatureTypes(MethodSignature signature)
         {
+            if (signature.ReturnType is null && signature.Parameters.Count == 0)
+            {
+                return [];
+            }
+
             var types = signature.Parameters.Select(parameter => parameter.Type);
             return BackCompatHelper.GetUnavailableTypes(
                 signature.ReturnType != null ? types.Prepend(signature.ReturnType) : types);

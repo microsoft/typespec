@@ -1481,6 +1481,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         }
 
         [Test]
+        public void GetUnavailableSignatureTypesChecksReturnTypeWithoutParameters()
+        {
+            var missing = new CSharpType("Missing", "Sample.Models", false, false, null, [], true, false);
+            var emptySignature = new MethodSignature("Empty", $"", MethodSignatureModifiers.Public, null, $"", []);
+            var missingReturnSignature = new MethodSignature("Missing", $"", MethodSignatureModifiers.Public, missing, $"", []);
+
+            Assert.That(ModelFactoryProvider.GetUnavailableSignatureTypes(emptySignature), Is.Empty);
+            Assert.That(ModelFactoryProvider.GetUnavailableSignatureTypes(missingReturnSignature),
+                Is.EqualTo(new[] { missing.FullyQualifiedName }));
+        }
+
+        [Test]
         public async Task BackCompatibility_PreservesMethodWithAvailableArrayParameterType()
         {
             var tool = InputFactory.Model("Tool");
