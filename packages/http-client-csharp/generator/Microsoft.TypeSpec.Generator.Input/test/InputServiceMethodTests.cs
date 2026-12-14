@@ -300,11 +300,20 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
         [TestCase("""{"kind":"future"}""")]
         [TestCase("""{"kind":"path"}""")]
         [TestCase("""{"kind":"property","propertySegments":[]}""")]
+        [TestCase("""{"kind":"property","property":{"$id":"id","name":"jobId","type":{"kind":"string"}}}""")]
+        [TestCase("""{"kind":"property","property":{"$id":"id","name":"jobId","type":{"kind":"string"}},"propertySegments":[]}""")]
         public void RejectsInvalidOperationIdMetadata(string json)
         {
+            var referenceHandler = new TypeSpecReferenceHandler();
             var options = new JsonSerializerOptions
             {
-                Converters = { new InputLroOperationIdMetadataConverter() }
+                Converters =
+                {
+                    new InputLroOperationIdMetadataConverter(),
+                    new InputModelPropertyConverter(referenceHandler),
+                    new InputTypeConverter(referenceHandler),
+                    new InputPrimitiveTypeConverter(referenceHandler),
+                }
             };
             Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<InputLroOperationIdMetadata>(json, options));
         }

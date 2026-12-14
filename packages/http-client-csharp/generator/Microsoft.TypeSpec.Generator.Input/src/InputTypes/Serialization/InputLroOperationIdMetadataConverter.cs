@@ -44,7 +44,9 @@ namespace Microsoft.TypeSpec.Generator.Input
                     pollingPath ?? throw new JsonException("Path operation ID must have a polling path.")),
                 "property" => new InputLroOperationIdPropertyMetadata(
                     property ?? throw new JsonException("Property operation ID must have a property."),
-                    propertySegments ?? throw new JsonException("Property operation ID must have property segments.")),
+                    propertySegments is { Count: > 0 }
+                        ? propertySegments
+                        : throw new JsonException("Property operation ID must have a nonempty property path.")),
                 _ => throw new JsonException($"Unknown LRO operation ID kind: '{kind}'.")
             };
         }
