@@ -265,6 +265,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         // Getter-only response projections do not need a writable/constructible leaf.
         // Opt in separately so existing emitter eligibility remains unchanged.
         protected virtual bool SupportsReadOnlyPropertyFlattening => false;
+
+        internal bool UsesLegacyModelFactoryArguments => SupportsReadOnlyPropertyFlattening;
         private protected virtual bool ShouldUseFullConstructorInDerivedTypes => true;
         /// <summary>
         /// Gets whether derived models should skip overriding serialization methods from this base model.

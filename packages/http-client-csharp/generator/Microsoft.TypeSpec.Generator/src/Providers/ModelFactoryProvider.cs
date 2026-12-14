@@ -276,8 +276,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 foreach (var currentOverload in currentOverloads)
                 {
-                    // If the parameter ordering is the only difference, just use the previous method.
+                    // Legacy flattened factories already exposed the current order alongside the
+                    // historical order. Retain their primary instead of replacing its signature.
                     if (MethodSignatureHelper.ContainsSameParameters(previousMethod.Signature, currentOverload)
+                        && !IsLegacyFlattenedFactoryMethod(currentOverload)
                         && !previousPublicSignatures.Any(previous =>
                             MethodSignature.MethodSignatureComparer.Equals(previous, currentOverload)))
                     {
@@ -733,7 +735,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return false;
             }
 
-            if (currentMethodSignature != null && TryBuildMethodArgumentsForOverload(previousMethod.Signature, currentMethodSignature, out var arguments))
+            if (currentMethodSignature != null && TryBuildMethodArgumentsForOverload(previousMethod.Signature, currentMethodSignature,
+                hideMethod && IsLegacyFlattenedFactoryMethod(currentMethodSignature), out var arguments))
             {
                 var callToOverload = Return(new InvokeMethodExpression(null, currentMethodSignature, arguments));
                 builtMethod = new MethodProvider(
@@ -775,11 +778,33 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static bool TryBuildMethodArgumentsForOverload(
             MethodSignature previousMethod,
             MethodSignature currentMethod,
+            bool allowReorderedParameters,
             [NotNullWhen(true)] out IReadOnlyList<ValueExpression>? overloadArguments)
         {
             overloadArguments = null;
             var currentMethodParameterCount = currentMethod.Parameters.Count;
             var previousParameterCount = previousMethod.Parameters.Count;
+
+            // Equal-arity delegation is safe only when the target is retained. A visible
+            // reorder replacement must not call the primary that it is about to remove.
+            if (allowReorderedParameters && currentMethodParameterCount == previousParameterCount
+                && previousMethod.ReturnType is { } previousReturnType && currentMethod.ReturnType is { } currentReturnType
+                && HaveSameEmittedFactoryType(previousReturnType, currentReturnType)
+                && MethodSignatureHelper.TryMatchParameterOrder(currentMethod.Parameters, previousMethod.Parameters, out var matchedParameters)
+                && previousMethod.Parameters.Zip(matchedParameters).All(pair =>
+                    HaveSameEmittedFactoryType(pair.First.Type, pair.Second.Type)
+                    && pair.First.IsRef == pair.Second.IsRef && pair.First.IsOut == pair.Second.IsOut && pair.First.IsIn == pair.Second.IsIn))
+            {
+                var previousByCurrent = new Dictionary<ParameterProvider, ParameterProvider>(ReferenceEqualityComparer.Instance);
+                for (int i = 0; i < matchedParameters.Length; i++)
+                {
+                    previousByCurrent.Add(matchedParameters[i], previousMethod.Parameters[i]);
+                }
+                // Named arguments would also bind the reordered historical overload when
+                // all names match. Exact-typed positional arguments select the retained primary.
+                overloadArguments = currentMethod.Parameters.Select(parameter => (ValueExpression)previousByCurrent[parameter]).ToArray();
+                return true;
+            }
 
             if (currentMethodParameterCount <= previousParameterCount || !Equals(previousMethod.ReturnType, currentMethod.ReturnType))
             {
@@ -825,7 +850,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var modelCtorFullSignature = fullConstructor.Signature;
             var expressions = new List<ValueExpression>(modelCtorFullSignature.Parameters.Count);
-            var legacyFlattenFactory = UsesLegacyFlattenFactory(fullConstructor);
+            var legacyFactoryArguments = modelProvider.UsesLegacyModelFactoryArguments || UsesLegacyFlattenFactory(fullConstructor);
 
             for (int i = 0; i < modelCtorFullSignature.Parameters.Count; i++)
             {
@@ -840,7 +865,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 if (ReferenceEquals(ctorParam, binaryDataParameter) && !modelProvider.SupportsBinaryDataAdditionalProperties)
                 {
-                    expressions.Add(legacyFlattenFactory ? Default.CastTo(ctorParam.Type) : binaryDataParameter.PositionalReference(Null));
+                    expressions.Add(legacyFactoryArguments ? Default.CastTo(ctorParam.Type) : binaryDataParameter.PositionalReference(Null));
                     continue;
                 }
 
@@ -870,11 +895,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     if (IsNonReadOnlyMemoryList(factoryParam))
                     {
-                        expressions.Add(legacyFlattenFactory
+                        expressions.Add(legacyFactoryArguments
                             ? factoryParam.NullCoalesce(New.Instance(factoryParam.Type.PropertyInitializationType)).ToList()
                             : factoryParam.ToList());
                     }
-                    else if (legacyFlattenFactory && factoryParam.Type.IsDictionary)
+                    else if (legacyFactoryArguments && factoryParam.Type.IsDictionary)
                     {
                         expressions.Add(new BinaryOperatorExpression("??", factoryParam,
                             New.Instance(factoryParam.Type.PropertyInitializationType), AddParentheses: false));
@@ -897,6 +922,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static bool UsesLegacyFlattenFactory(ConstructorProvider constructor) =>
             constructor.Signature.Parameters.Any(p => p.Property is { FlattenedProperties.Count: > 0 } wrapper &&
                 PropertyFlattening.UsesLegacyFactory(wrapper));
+
+        private static bool IsLegacyFlattenedFactoryMethod(MethodSignature signature) =>
+            signature.Parameters.Any(parameter => parameter.Property is FlattenedPropertyProvider leaf &&
+                PropertyFlattening.UsesLegacyFactory(leaf.Path[0]));
 
         private static ValueExpression BuildLegacyFlattenFactoryValue(PropertyProvider wrapper,
             IReadOnlyList<FlattenedPropertyProvider> leaves, IReadOnlyList<ParameterProvider> parameters, int depth = 1,

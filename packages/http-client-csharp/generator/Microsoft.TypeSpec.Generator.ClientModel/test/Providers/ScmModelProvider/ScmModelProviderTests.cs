@@ -547,6 +547,44 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task ManagementFlattenFactoryKeepsCurrentOrderAlongsideHistoricalOverload([Values] bool normalizedName)
+        {
+            var inner = InputFactory.Model("Details", properties:
+                [InputFactory.Property("name", InputPrimitiveType.String),
+                 InputFactory.Property("hostnames", InputFactory.Array(InputPrimitiveType.String))]);
+            var wrapper = InputFactory.Property("properties", inner);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var input = InputFactory.Model("Payload", properties: [wrapper, InputFactory.Property("eTag", InputPrimitiveType.String)]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner],
+                createModelCore: model => new RecursiveReadOnlyModelProvider(model));
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var factory = generator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            var primary = factory.Methods.Single(method => method.Signature.Name == model.Name);
+            var primaryBody = primary.BodyStatements!.ToDisplayString();
+            Assert.That(primary.Signature.Parameters.Select(parameter => parameter.Name), Is.EqualTo(new[] { "name", "hostnames", "eTag" }));
+            var historicalName = normalizedName ? "etag" : "eTag";
+            SetHistoricalFactory(factory, model,
+                [new ParameterProvider(historicalName, $"The ETag.", typeof(string), Snippet.Default),
+                 new ParameterProvider("name", $"The name.", typeof(string), Snippet.Default),
+                 new ParameterProvider("hostnames", $"The hostnames.", typeof(IEnumerable<string>), Snippet.Default)]);
+
+            factory.ProcessTypeForBackCompatibility();
+
+            var methods = factory.Methods.Where(method => method.Signature.Name == model.Name).ToArray();
+            Assert.That(methods, Has.Length.EqualTo(2), "A GA-only baseline must not replace the current flattened factory signature.");
+            Assert.That(methods, Does.Contain(primary));
+            Assert.That(primary.Signature.Parameters.All(parameter => parameter.DefaultValue != null), Is.True);
+            Assert.That(primary.Signature.Attributes, Is.Empty);
+            Assert.That(primary.BodyStatements!.ToDisplayString(), Is.EqualTo(primaryBody));
+            var historical = methods.Single(method => !ReferenceEquals(method, primary));
+            Assert.That(historical.Signature.Parameters.Select(parameter => parameter.Name), Is.EqualTo(new[] { historicalName, "name", "hostnames" }));
+            Assert.That(historical.Signature.Parameters.All(parameter => parameter.DefaultValue == null), Is.True);
+            Assert.That(historical.Signature.Attributes.Single().ToDisplayString(), Does.Contain("EditorBrowsableState.Never"));
+            Assert.That(historical.BodyStatements!.ToDisplayString(), Is.EqualTo($"return Payload(name, hostnames, {historicalName});\n"));
+            await CompileFlattenRuntimeAsync(null, "Sample.ReorderedFactoryRuntime", []);
+        }
+
+        [Test]
         public void ManagementFactoryWithoutFlatteningKeepsExistingOutput()
         {
             var input = InputFactory.Model("Payload", properties:
@@ -557,6 +595,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.That(method.XmlDocs.Summary, Is.Not.Null);
             // Unflattened factories still initialize collections before returning the model.
             Assert.That(method.BodyStatements!.Count(), Is.GreaterThan(1));
+        }
+
+        [Test]
+        public async Task ManagementFactoryWithoutFlatteningPreservesLegacyArguments([Values] bool management)
+        {
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property("values", InputFactory.Array(InputPrimitiveType.String)),
+                 InputFactory.Property("tags", InputFactory.Dictionary(InputPrimitiveType.String))]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input],
+                createModelCore: model => management ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            var factory = generator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            var method = factory.Methods.Single();
+            Assert.That(method.Signature.Parameters.All(parameter => parameter.Property is not FlattenedPropertyProvider), Is.True);
+            Assert.That(method.XmlDocs.Summary, Is.Not.Null);
+            var body = method.BodyStatements!.ToDisplayString();
+            Assert.That(body, Does.Contain("values ??= new global::Sample.ChangeTrackingList<string>();"));
+            Assert.That(body, Does.Contain("tags ??= new global::Sample.ChangeTrackingDictionary<string, string>();"));
+            Assert.That(body, management
+                ? Does.Contain("(values ?? new global::Sample.ChangeTrackingList<string>()).ToList()")
+                : Does.Contain("values.ToList()"));
+            Assert.That(body, management
+                ? Does.Contain("tags ?? new global::Sample.ChangeTrackingDictionary<string, string>()")
+                : Does.Not.Contain("tags ?? new"));
+            Assert.That(body, management
+                ? Does.Contain("(global::System.Collections.Generic.IDictionary<string, global::System.BinaryData>)default")
+                : Does.Contain("additionalBinaryDataProperties: null"));
+            await CompileFlattenRuntimeAsync(null, "Sample.UnflattenedFactoryRuntime", []);
         }
 
         [Test]
