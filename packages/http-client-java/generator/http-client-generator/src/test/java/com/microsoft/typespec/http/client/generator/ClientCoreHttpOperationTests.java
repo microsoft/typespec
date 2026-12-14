@@ -224,6 +224,7 @@ public class ClientCoreHttpOperationTests {
         }
     }
 
+    // cspell:ignore Zstacks deploymentz dzstacks
     @ParameterizedTest
     @CsvSource({
         "false,,ExampleClientCustomHeaderNames",
