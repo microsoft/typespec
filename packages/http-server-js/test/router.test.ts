@@ -26,7 +26,11 @@ describe("createPolicyChain", () => {
       called.push("policy");
       next();
     };
-    const out = async (_ctx: HttpContext, _req: http.IncomingMessage, _res: http.ServerResponse) => {
+    const out = async (
+      _ctx: HttpContext,
+      _req: http.IncomingMessage,
+      _res: http.ServerResponse,
+    ) => {
       called.push("out");
     };
 
@@ -145,10 +149,12 @@ describe("createPolicyChain", () => {
 describe("createPolicyChainForRoute", () => {
   it("runs before, method, and after policies in order and returns a Promise", async () => {
     const order: string[] = [];
-    const record = (label: string): Policy => (_ctx, next) => {
-      order.push(label);
-      next();
-    };
+    const record =
+      (label: string): Policy =>
+      (_ctx, next) => {
+        order.push(label);
+        next();
+      };
     const out = async (_ctx: HttpContext) => {
       order.push("handler");
     };
