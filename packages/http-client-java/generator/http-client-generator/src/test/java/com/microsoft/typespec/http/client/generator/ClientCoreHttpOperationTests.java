@@ -225,16 +225,24 @@ public class ClientCoreHttpOperationTests {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = { false, true })
-    public void centralizesHeadersFromLateFluentTemplates(boolean premium, @TempDir Path directory) throws Throwable {
-        verifyInNewClassLoader("verifyLateFluentHeaderNames", new Class<?>[] { boolean.class, Path.class }, premium,
-            directory);
+    @CsvSource({
+        "false,,ExampleClientCustomHeaderNames",
+        "false,deployments,ExampleClientFordeploymentsCustomHeaderNames",
+        "true,deployment-stacks,ExampleClientFordeploymentZ2dZstacksCustomHeaderNames",
+        "true,deploymentz2dzstacks,ExampleClientFordeploymentZ7aZ2dZ7aZstacksCustomHeaderNames" })
+    public void centralizesHeadersFromLateFluentTemplates(boolean premium, String metadataSuffix, String holderName,
+        @TempDir Path directory) throws Throwable {
+        verifyInNewClassLoader("verifyLateFluentHeaderNames",
+            new Class<?>[] { boolean.class, String.class, String.class, Path.class }, premium, metadataSuffix,
+            holderName, directory);
     }
 
-    public static void verifyLateFluentHeaderNames(boolean premium, Path directory) throws Exception {
+    public static void verifyLateFluentHeaderNames(boolean premium, String metadataSuffix, String holderName,
+        Path directory) throws Exception {
         EmitterOptions options;
         try (JsonReader reader = JsonReader.fromString("{\"namespace\":\"" + NAMESPACE + "\",\"arm\":true,\"premium\":"
-            + premium + ",\"include-api-view-properties\":false}")) {
+            + premium + ",\"include-api-view-properties\":false"
+            + (metadataSuffix == null ? "" : ",\"metadata-suffix\":\"" + metadataSuffix + "\"") + "}")) {
             options = EmitterOptions.fromJson(reader);
         }
         TypeSpecFluentPlugin plugin = new TypeSpecFluentPlugin(options, false) {
@@ -262,13 +270,13 @@ public class ClientCoreHttpOperationTests {
         Assertions.assertEquals(3, javaPackage.getJavaFiles().size());
         JavaFile pollingUtils = javaPackage.getJavaFiles().get(0);
         Assertions.assertTrue(pollingUtils.getContents().contains("HttpHeaderName.OPERATION_LOCATION"));
-        Assertions
-            .assertFalse(pollingUtils.getContents().contains("ExampleClientCustomHeaderNames.OPERATION_LOCATION"));
+        Assertions.assertFalse(pollingUtils.getContents().contains(holderName + ".OPERATION_LOCATION"));
         String lateHeaderSource = javaPackage.getJavaFiles().get(1).getContents().toString();
+        Assertions.assertTrue(lateHeaderSource.contains(holderName + ".X_LATE_CUSTOM"), lateHeaderSource);
         Assertions.assertTrue(lateHeaderSource.contains("HttpHeaderName.HTTP2_SETTINGS"), lateHeaderSource);
         Assertions.assertTrue(lateHeaderSource.contains("HttpHeaderName.AZURE_DEPRECATING"), lateHeaderSource);
         try (URLClassLoader loader = compile(directory, javaPackage.getJavaFiles())) {
-            Class<?> holder = loader.loadClass(NAMESPACE + ".implementation.ExampleClientCustomHeaderNames");
+            Class<?> holder = loader.loadClass(NAMESPACE + ".implementation." + holderName);
             Assertions.assertInstanceOf(com.azure.core.http.HttpHeaderName.class,
                 holder.getField("X_LATE_CUSTOM").get(null));
             Assertions.assertFalse(javaPackage.getJavaFiles()

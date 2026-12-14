@@ -41,12 +41,29 @@ final class HttpHeaderNameConstants {
     private final Map<String, String> customHeaders = new LinkedHashMap<>();
     private final Map<String, String> knownHeaders = new LinkedHashMap<>();
 
-    HttpHeaderNameConstants(JavaSettings settings) {
+    HttpHeaderNameConstants(JavaSettings settings, String metadataSuffix) {
         this.packageName = settings.getPackage(settings.getImplementationSubpackage());
         this.className = Arrays.stream(settings.getPackage().split("\\."))
             .map(CodeNamer::toPascalCase)
-            .collect(Collectors.joining()) + "CustomHeaderNames";
+            .collect(Collectors.joining()) + encodeMetadataSuffix(metadataSuffix) + "CustomHeaderNames";
         this.headerType = ClassType.HTTP_HEADER_NAME.getFullName();
+    }
+
+    private static String encodeMetadataSuffix(String metadataSuffix) {
+        if (metadataSuffix == null || metadataSuffix.isEmpty()) {
+            return "";
+        }
+
+        // Keep the encoding distinct even on case-insensitive file systems.
+        StringBuilder suffix = new StringBuilder("For");
+        metadataSuffix.codePoints().forEach(character -> {
+            if (character >= 'a' && character < 'z' || character >= '0' && character <= '9') {
+                suffix.appendCodePoint(character);
+            } else {
+                suffix.append('Z').append(Integer.toHexString(character)).append('Z');
+            }
+        });
+        return suffix.toString();
     }
 
     void collect(JavaFile file) {
@@ -148,6 +165,9 @@ final class HttpHeaderNameConstants {
         for (Usage usage : usages) {
             CompilationUnit unit = LexicalPreservingPrinter.setup(usage.unit());
             boolean conflictingType = conflictsWithClassName(unit);
+            boolean usesKnownHeader
+                = usage.calls().stream().anyMatch(call -> knownHeaders.containsKey(headerName(call)));
+            boolean shadowed = usesKnownHeader && shadowsHttpHeaderName(unit);
             boolean usesCustomHeader
                 = usage.calls().stream().anyMatch(call -> customHeaders.containsKey(headerName(call)));
             if (usesCustomHeader
@@ -157,19 +177,19 @@ final class HttpHeaderNameConstants {
                     .orElse(false)) {
                 unit.addImport(fullClassName);
             }
+            if (usesKnownHeader
+                && !shadowed
+                && !unit.getPackageDeclaration()
+                    .map(value -> value.getNameAsString().equals(ClassType.HTTP_HEADER_NAME.getPackage()))
+                    .orElse(false)) {
+                unit.addImport(headerType);
+            }
+            String typeName = shadowed ? headerType : "HttpHeaderName";
             for (MethodCallExpr call : usage.calls()) {
-                String field = customHeaders.get(headerName(call));
+                String name = headerName(call);
+                String field = customHeaders.get(name);
                 if (field == null) {
-                    String knownHeader = knownHeaders.get(headerName(call));
-                    boolean shadowed = shadowsHttpHeaderName(unit);
-                    if (!shadowed
-                        && !unit.getPackageDeclaration()
-                            .map(value -> value.getNameAsString().equals(ClassType.HTTP_HEADER_NAME.getPackage()))
-                            .orElse(false)) {
-                        unit.addImport(headerType);
-                    }
-                    String typeName = shadowed ? headerType : "HttpHeaderName";
-                    call.replace(StaticJavaParser.parseExpression(typeName + "." + knownHeader));
+                    call.replace(StaticJavaParser.parseExpression(typeName + "." + knownHeaders.get(name)));
                     continue;
                 }
                 if (conflictingType) {

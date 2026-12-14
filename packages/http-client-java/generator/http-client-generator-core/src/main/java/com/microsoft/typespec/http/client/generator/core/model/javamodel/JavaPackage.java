@@ -95,7 +95,11 @@ public class JavaPackage {
     }
 
     public void addCustomHeaderNames() {
-        HttpHeaderNameConstants headerNames = new HttpHeaderNameConstants(settings);
+        addCustomHeaderNames(null);
+    }
+
+    public void addCustomHeaderNames(String metadataSuffix) {
+        HttpHeaderNameConstants headerNames = new HttpHeaderNameConstants(settings, metadataSuffix);
         javaFiles.forEach(headerNames::collect);
         JavaFile file = headerNames.createFile(javaFileFactory, filePaths);
         headerNames.replaceUsages(javaFiles);

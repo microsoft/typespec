@@ -138,7 +138,8 @@ public class TypeSpecFluentPlugin extends FluentGen {
         if (JavaSettings.getInstance().getExperimentalAnnotation() != null) {
             javaPackage.addExperimentalAnnotation();
         }
-        javaPackage.addCustomHeaderNames();
+        String metadataSuffix = getFluentJavaSettings().getMetadataSuffix().orElse(null);
+        javaPackage.addCustomHeaderNames(metadataSuffix);
 
         if (emitterOptions.getIncludeApiViewProperties() == Boolean.TRUE) {
             TypeSpecMetadata metadata = new TypeSpecMetadata.Builder().artifactId(FluentUtils.getArtifactId())
@@ -151,7 +152,7 @@ public class TypeSpecFluentPlugin extends FluentGen {
                 .generatedFiles(
                     FileUtil.filterForJavaSourceFiles(javaPackage.getJavaFiles().stream().map(JavaFile::getFilePath)))
                 .build();
-            javaPackage.addTypeSpecMetadata(metadata, getFluentJavaSettings().getMetadataSuffix().orElse(null));
+            javaPackage.addTypeSpecMetadata(metadata, metadataSuffix);
         }
 
         return javaPackage;
