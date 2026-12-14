@@ -721,7 +721,96 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 return Name == other.Name;
             }
 
-            return FullyQualifiedName == other.FullyQualifiedName;
+            if (GetFullyQualifiedNameLength() != other.GetFullyQualifiedNameLength())
+            {
+                return false;
+            }
+
+            var leftName = Name.AsSpan();
+            var rightName = other.Name.AsSpan();
+            if (DeclaringType is null && other.DeclaringType is null)
+            {
+                if (leftName.Length == rightName.Length)
+                {
+                    return leftName.SequenceEqual(rightName) &&
+                        Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
+                }
+            }
+            else if (DeclaringType is not null && other.DeclaringType is not null)
+            {
+                var leftDeclaring = DeclaringType.Name.AsSpan();
+                var rightDeclaring = other.DeclaringType.Name.AsSpan();
+                if (leftName.Length == rightName.Length && leftDeclaring.Length == rightDeclaring.Length)
+                {
+                    return leftName.SequenceEqual(rightName) &&
+                        leftDeclaring.SequenceEqual(rightDeclaring) &&
+                        Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
+                }
+            }
+
+            return AreFullyQualifiedNamesEqualSegmented(other);
+        }
+
+        private int GetFullyQualifiedNameLength() =>
+            (Namespace?.Length ?? 0) +
+            1 +
+            (DeclaringType is null ? 0 : (DeclaringType.Name?.Length ?? 0) + 1) +
+            (Name?.Length ?? 0);
+
+        private int GetFullyQualifiedNameSegmentCount() => DeclaringType is null ? 3 : 5;
+
+        private ReadOnlySpan<char> GetFullyQualifiedNameSegment(int index) =>
+            DeclaringType is null
+                ? index switch
+                {
+                    0 => Namespace.AsSpan(),
+                    1 => ".".AsSpan(),
+                    _ => Name.AsSpan(),
+                }
+                : index switch
+                {
+                    0 => Namespace.AsSpan(),
+                    1 => ".".AsSpan(),
+                    2 => DeclaringType.Name.AsSpan(),
+                    3 => ".".AsSpan(),
+                    _ => Name.AsSpan(),
+                };
+
+        private bool AreFullyQualifiedNamesEqualSegmented(CSharpType other)
+        {
+            var leftCount = GetFullyQualifiedNameSegmentCount();
+            var rightCount = other.GetFullyQualifiedNameSegmentCount();
+            var leftIndex = 0;
+            var rightIndex = 0;
+            var leftSpan = ReadOnlySpan<char>.Empty;
+            var rightSpan = ReadOnlySpan<char>.Empty;
+
+            while (true)
+            {
+                while (leftSpan.IsEmpty && leftIndex < leftCount)
+                {
+                    leftSpan = GetFullyQualifiedNameSegment(leftIndex++);
+                }
+
+                while (rightSpan.IsEmpty && rightIndex < rightCount)
+                {
+                    rightSpan = other.GetFullyQualifiedNameSegment(rightIndex++);
+                }
+
+                if (leftSpan.IsEmpty || rightSpan.IsEmpty)
+                {
+                    return leftSpan.IsEmpty && rightSpan.IsEmpty;
+                }
+
+                var length = Math.Min(leftSpan.Length, rightSpan.Length);
+                if (!leftSpan[..length].SequenceEqual(rightSpan[..length]))
+                {
+                    return false;
+                }
+
+                leftSpan = leftSpan[length..];
+                rightSpan = rightSpan[length..];
+            }
         }
 
         /// <summary>
