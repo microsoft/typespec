@@ -544,7 +544,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 null,
                 "Intermediate model shadowing root discriminator",
                 InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
-                [InputFactory.Property("meows", InputPrimitiveType.Boolean)],
+                [
+                    InputFactory.Property("meows", InputPrimitiveType.Boolean),
+                    InputFactory.Property("region", InputPrimitiveType.String),
+                ],
                 null,
                 [],
                 "mid",
@@ -587,6 +590,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                     public partial class MidProtectedDisc
                     {
                         public new string Kind => base.Kind;
+                        public string Region { get; set; } = "west";
                     }
                 }
                 """;
@@ -602,6 +606,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 $"Leaf must not emit CS1540 cast assignment:\n{leafCode}");
             Assert.That(leafCode, Does.Contain(": base(\"leaf\""),
                 $"Leaf should initialize optional protected-setter discriminator via base constructor:\n{leafCode}");
+            Assert.That(leafCode, Does.Contain("\"west\""),
+                $"Leaf should preserve omitted intermediate property initializer:\n{leafCode}");
         }
     }
 }

@@ -826,9 +826,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             List<ValueExpression> expressions = new(spreadSource.Properties.Count);
             // we should make this find more deterministic
-            var ctor = spreadSource.CanonicalView.Constructors.First(c =>
-                c.Signature.Parameters.Count == spreadSource.CanonicalView.Properties.Count + 1 ||
-                    (c.EnclosingType is ScmModelProvider { IsDynamicModel: true } && c.Signature.Parameters.Count == spreadSource.CanonicalView.Properties.Count));
+            var assignablePropertyCount = spreadSource.CanonicalView.Properties.Count(p =>
+                !(p.EnclosingType == spreadSource.CustomCodeView
+                    && !p.Body.HasSetter
+                    && p.Body is not AutoPropertyBody
+                    && p.BackingField is null));
+            var ctor = spreadSource.CanonicalView.Constructors.FirstOrDefault(c =>
+                c.Signature.Parameters.Count == assignablePropertyCount + 1 ||
+                    (c.EnclosingType is ScmModelProvider { IsDynamicModel: true } && c.Signature.Parameters.Count == assignablePropertyCount))
+                ?? (spreadSource as ModelProvider)?.FullConstructor
+                ?? spreadSource.CanonicalView.Constructors.First();
 
             foreach (var param in ctor.Signature.Parameters)
             {

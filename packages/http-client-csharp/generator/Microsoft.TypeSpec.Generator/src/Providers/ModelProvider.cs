@@ -2240,6 +2240,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     return Literal(property.Type.Literal);
                 }
+                if (paramToUse.Property is { Body: AutoPropertyBody { InitializationExpression: { } initializationExpression } })
+                {
+                    return initializationExpression;
+                }
                 return parameter.Property is not null && parameter.Type.IsCollection
                     ? New.Instance(parameter.Type.PropertyInitializationType)
                     : Default;

@@ -3,6 +3,7 @@
 
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
@@ -114,6 +115,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.That(nameIndex, Is.GreaterThan(xmlAliasIndex), "Computed XML element must preserve its canonical/spec order before 'name'.");
             Assert.That(generatedSerialization, Does.Contain("writer.WriteValue(XmlAlias)"));
             Assert.That(generatedSerialization, Does.Not.Contain("string xmlAlias = default;"));
+        }
+
+        [Test]
+        public async Task SpreadModelWithCustomComputedGetter_GeneratesConvenienceMethodWithoutThrowing()
+        {
+            var nameProp = InputFactory.Property("name", InputPrimitiveType.String, isRequired: true);
+            var aliasProp = InputFactory.Property("alias", InputPrimitiveType.String, isRequired: true);
+            var spreadModel = InputFactory.Model(
+                "SpreadRequest",
+                properties: [nameProp, aliasProp],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Spread | InputModelTypeUsage.Json);
+
+            var bodyParam = InputFactory.BodyParameter("body", spreadModel, isRequired: true, scope: InputParameterScope.Spread);
+            var nameMethodParam = InputFactory.MethodParameter("name", InputPrimitiveType.String, isRequired: true, location: InputRequestLocation.Body, serializedName: "name");
+            var operation = InputFactory.Operation(
+                "create",
+                parameters: [bodyParam],
+                responses: [InputFactory.OperationResponse(statusCodes: [200])]);
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "create",
+                operation,
+                parameters: [nameMethodParam]);
+            var client = InputFactory.Client("SpreadClient", methods: [serviceMethod]);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class SpreadRequest
+                    {
+                        public string Alias => Name;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [spreadModel],
+                clients: () => [client],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("SpreadRequest.cs", customSource)]));
+
+            var clientProvider = mockGenerator.Object.OutputLibrary.TypeProviders.OfType<ClientProvider>().Single(t => t.Name == "SpreadClient");
+            var clientCode = new TypeProviderWriter(clientProvider).Write().Content;
+
+            Assert.That(clientCode, Does.Contain("new global::Sample.Models.SpreadRequest(name, default)"));
         }
     }
 }
