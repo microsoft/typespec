@@ -159,5 +159,94 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
 
             Assert.That(clientCode, Does.Contain("new global::Sample.Models.SpreadRequest(name, default)"));
         }
+
+        [Test]
+        public async Task XmlSerialization_DeduplicatesBaseNonAssignableCustomXmlProperty()
+        {
+            var baseTag = new InputModelProperty(
+                name: "tag",
+                summary: null,
+                doc: "Tag",
+                type: InputPrimitiveType.String,
+                isRequired: false,
+                isReadOnly: false,
+                isApiVersion: false,
+                defaultValue: null,
+                isHttpMetadata: false,
+                access: null,
+                isDiscriminator: false,
+                serializedName: "tag",
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("tag", null, null, null, null, null)));
+            var derivedTag = new InputModelProperty(
+                name: "tag",
+                summary: null,
+                doc: "Tag",
+                type: InputPrimitiveType.String,
+                isRequired: false,
+                isReadOnly: false,
+                isApiVersion: false,
+                defaultValue: null,
+                isHttpMetadata: false,
+                access: null,
+                isDiscriminator: false,
+                serializedName: "tag",
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("tag", null, null, null, null, null)));
+            var derivedName = new InputModelProperty(
+                name: "name",
+                summary: null,
+                doc: "Name",
+                type: InputPrimitiveType.String,
+                isRequired: true,
+                isReadOnly: false,
+                isApiVersion: false,
+                defaultValue: null,
+                isHttpMetadata: false,
+                access: null,
+                isDiscriminator: false,
+                serializedName: "name",
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("name", null, null, null, null, null)));
+
+            var derivedModel = InputFactory.Model(
+                "DerivedXmlShadow",
+                properties: [derivedTag, derivedName],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("DerivedXmlShadow", null, null, null, null, null)));
+
+            var baseModel = InputFactory.Model(
+                "BaseXmlShadow",
+                properties: [baseTag],
+                derivedModels: [derivedModel],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                serializationOptions: new InputSerializationOptions(xml: new InputXmlSerializationOptions("BaseXmlShadow", null, null, null, null, null)));
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class BaseXmlShadow
+                    {
+                        public string Tag => "base";
+                    }
+
+                    public partial class DerivedXmlShadow
+                    {
+                        public new string Tag => "derived";
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [baseModel, derivedModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("XmlShadow.cs", customSource)]));
+
+            var baseProvider = mockGenerator.Object.OutputLibrary.TypeProviders.OfType<ModelProvider>().Single(t => t.Name == "BaseXmlShadow");
+            var baseSerializationCode = new TypeProviderWriter(baseProvider.SerializationProviders.Single()).Write().Content;
+            var derivedProvider = mockGenerator.Object.OutputLibrary.TypeProviders.OfType<ModelProvider>().Single(t => t.Name == "DerivedXmlShadow");
+            var derivedSerializationCode = new TypeProviderWriter(derivedProvider.SerializationProviders.Single()).Write().Content;
+
+            Assert.That(baseSerializationCode, Does.Contain("writer.WriteStartElement(\"tag\")"));
+            Assert.That(derivedSerializationCode, Does.Contain("base.XmlModelWriteCore(writer, options);"));
+            Assert.That(derivedSerializationCode, Does.Not.Contain("writer.WriteStartElement(\"tag\")"),
+                $"Derived XmlModelWriteCore must not re-emit <tag> already written by BaseXmlShadow:\n{derivedSerializationCode}");
+        }
     }
 }

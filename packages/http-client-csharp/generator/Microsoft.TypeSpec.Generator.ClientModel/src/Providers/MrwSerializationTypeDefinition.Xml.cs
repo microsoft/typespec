@@ -787,6 +787,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     }
                 }
 
+                if (ownPropertiesOnly)
+                {
+                    foreach (var baseModel in EnumerateBaseModelProviders())
+                    {
+                        foreach (var baseProperty in baseModel.CanonicalView.Properties)
+                        {
+                            if (!ctorPropertySet.Contains(baseProperty)
+                                && baseProperty.EnclosingType == baseModel.CustomCodeView
+                                && !baseProperty.Body.HasSetter
+                                && baseProperty.Body is not AutoPropertyBody
+                                && baseProperty.BackingField is null
+                                && (baseProperty.WireInfo?.SerializationOptions as ScmSerializationOptions)?.Xml is { } baseCustomXmlInfo)
+                            {
+                                ctorXmlKeys.Add((baseCustomXmlInfo.Name, baseCustomXmlInfo.Namespace?.Namespace, baseCustomXmlInfo.Attribute == true));
+                            }
+                        }
+                    }
+                }
+
                 IEnumerable<ModelProvider> models = ownPropertiesOnly
                     ? [_model]
                     : EnumerateBaseModelProviders().Reverse().Append(_model);

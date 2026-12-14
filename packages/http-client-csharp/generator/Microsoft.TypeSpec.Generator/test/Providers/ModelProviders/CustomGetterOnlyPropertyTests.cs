@@ -675,5 +675,441 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.That(derivedCode, Does.Contain("Kind = \"TypeA\";"));
             Assert.That(derivedCode, Does.Not.Contain("base.Kind = \"TypeA\";"));
         }
+
+        [Test]
+        public async Task XmlOnlyIntermediateShadowedOptionalProtectedDiscriminator_DisambiguatesForwardingOverload()
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var nameProperty = InputFactory.Property("name", InputPrimitiveType.String, isRequired: true);
+
+            var leafModel = InputFactory.Model(
+                "XmlLeafProtectedDisc",
+                properties: [],
+                discriminatedKind: "leaf",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml);
+
+            var midModel = new InputModelType(
+                "XmlMidProtectedDisc",
+                "Sample.Models",
+                "Sample.Models.XmlMidProtectedDisc",
+                "public",
+                null,
+                null,
+                "XML-only intermediate model with required string Name and shadowed optional protected-set Kind",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                [nameProperty],
+                null,
+                [leafModel],
+                "mid",
+                null,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootModel = new InputModelType(
+                "XmlRootProtectedDisc",
+                "Sample.Models",
+                "Sample.Models.XmlRootProtectedDisc",
+                "public",
+                null,
+                null,
+                "XML-only root model with optional protected-set discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Xml,
+                [discriminator],
+                null,
+                [midModel],
+                null,
+                discriminator,
+                new Dictionary<string, InputModelType> { ["mid"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class XmlRootProtectedDisc
+                    {
+                        public string Kind { get; protected set; }
+                    }
+
+                    public partial class XmlMidProtectedDisc
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("XmlProtectedDisc.cs", customSource)]));
+
+            var midProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "XmlMidProtectedDisc");
+            var midCode = new TypeProviderWriter(midProvider).Write().Content;
+            var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "XmlLeafProtectedDisc");
+            var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
+
+            Assert.That(midCode, Does.Contain("internal XmlMidProtectedDisc(string kind, string name)"),
+                $"XML-only FullConstructor should be (string kind, string name):\n{midCode}");
+            Assert.That(midCode, Does.Contain("private protected XmlMidProtectedDisc(string name, string kind, bool isShadowedDiscriminator)"),
+                $"XML-only forwarding constructor must be disambiguated from FullConstructor:\n{midCode}");
+            Assert.That(midCode, Does.Contain("base.Kind = kind;"));
+            Assert.That(leafCode, Does.Contain("public XmlLeafProtectedDisc(string name) : base(name, \"leaf\", true)"),
+                $"Leaf must call the disambiguated forwarding overload rather than swapping (kind, name) in FullConstructor:\n{leafCode}");
+        }
+
+        [Test]
+        public async Task TwoDiscriminatorHierarchy_ShadowedRootDiscriminatorDoesNotInterceptSubkind()
+        {
+            var rootDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var subDiscriminator = InputFactory.Property("subkind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+
+            var leafModel = InputFactory.Model(
+                "LeafTwoDisc",
+                properties: [],
+                discriminatedKind: "leaf",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var midModel = new InputModelType(
+                "MidTwoDisc",
+                "Sample.Models",
+                "Sample.Models.MidTwoDisc",
+                "public",
+                null,
+                null,
+                "Intermediate model shadowing Root.Kind while introducing distinct optional Subkind discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [subDiscriminator],
+                null,
+                [leafModel],
+                "mid",
+                subDiscriminator,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootModel = new InputModelType(
+                "RootTwoDisc",
+                "Sample.Models",
+                "Sample.Models.RootTwoDisc",
+                "public",
+                null,
+                null,
+                "Root model with optional protected-set Kind discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [rootDiscriminator],
+                null,
+                [midModel],
+                null,
+                rootDiscriminator,
+                new Dictionary<string, InputModelType> { ["mid"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class RootTwoDisc
+                    {
+                        public string Kind { get; protected set; }
+                    }
+
+                    public partial class MidTwoDisc
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("TwoDisc.cs", customSource)]));
+
+            var midProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "MidTwoDisc");
+            var midCode = new TypeProviderWriter(midProvider).Write().Content;
+            var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "LeafTwoDisc");
+            var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
+
+            Assert.That(midCode, Does.Contain("base.Kind = \"mid\";"));
+            Assert.That(midCode, Does.Not.Contain("private protected MidTwoDisc(string kind)"),
+                $"Mid introduces its own Subkind discriminator and should not emit a Root.Kind forwarding constructor:\n{midCode}");
+            Assert.That(leafCode, Does.Contain("public LeafTwoDisc()"));
+            Assert.That(leafCode, Does.Not.Contain(": base(\"leaf\")"),
+                $"Leaf must not forward its Subkind value into Root.Kind:\n{leafCode}");
+            Assert.That(leafCode, Does.Contain("Subkind = \"leaf\";"),
+                $"Leaf must assign its own Subkind discriminator:\n{leafCode}");
+        }
+
+        [Test]
+        public async Task FourLevelHierarchyWithNonDiscriminatedIntermediate_PreservesBaseParametersWhenForwarding()
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var nameProperty = InputFactory.Property("name", InputPrimitiveType.String, isRequired: true);
+
+            var leafModel = InputFactory.Model(
+                "LeafFourLevel",
+                properties: [],
+                discriminatedKind: "leaf",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var mid2Model = new InputModelType(
+                "Mid2FourLevel",
+                "Sample.Models",
+                "Sample.Models.Mid2FourLevel",
+                "public",
+                null,
+                null,
+                "Non-discriminated intermediate model between shadowing Mid1 and Leaf",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [],
+                null,
+                [leafModel],
+                null,
+                null,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var mid1Model = new InputModelType(
+                "Mid1FourLevel",
+                "Sample.Models",
+                "Sample.Models.Mid1FourLevel",
+                "public",
+                null,
+                null,
+                "Intermediate model shadowing Root.Kind",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [],
+                null,
+                [mid2Model],
+                "mid1",
+                null,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootModel = new InputModelType(
+                "RootFourLevel",
+                "Sample.Models",
+                "Sample.Models.RootFourLevel",
+                "public",
+                null,
+                null,
+                "Root model with required Name and optional protected-set Kind",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [discriminator, nameProperty],
+                null,
+                [mid1Model],
+                null,
+                discriminator,
+                new Dictionary<string, InputModelType> { ["mid1"] = mid1Model },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class RootFourLevel
+                    {
+                        public string Kind { get; protected set; }
+                    }
+
+                    public partial class Mid1FourLevel
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, mid1Model, mid2Model, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("FourLevel.cs", customSource)]));
+
+            var mid2Provider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "Mid2FourLevel");
+            var mid2Code = new TypeProviderWriter(mid2Provider).Write().Content;
+            var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "LeafFourLevel");
+            var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
+
+            Assert.That(mid2Code, Does.Contain("private protected Mid2FourLevel(string name, string kind) : base(name, kind)"),
+                $"Non-discriminated Mid2 must preserve base parameters when forwarding kind to Mid1:\n{mid2Code}");
+            Assert.That(leafCode, Does.Contain("public LeafFourLevel(string name) : base(name, \"leaf\")"),
+                $"Leaf should forward both name and discriminator to Mid2:\n{leafCode}");
+        }
+
+        [Test]
+        public async Task OptionalMultiLevelDiscriminatorShadowedOnIntermediate_EmitsAndCallsForwardingConstructor()
+        {
+            var rootDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var midDiscriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+
+            var leafModel = InputFactory.Model(
+                "LeafMultiLevelOpt",
+                properties: [],
+                discriminatedKind: "leaf",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var midModel = new InputModelType(
+                "MidMultiLevelOpt",
+                "Sample.Models",
+                "Sample.Models.MidMultiLevelOpt",
+                "public",
+                null,
+                null,
+                "Intermediate model redeclaring the same optional discriminator while shadowing it",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [midDiscriminator],
+                null,
+                [leafModel],
+                "mid",
+                midDiscriminator,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootModel = new InputModelType(
+                "RootMultiLevelOpt",
+                "Sample.Models",
+                "Sample.Models.RootMultiLevelOpt",
+                "public",
+                null,
+                null,
+                "Root model with optional protected-set Kind discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [rootDiscriminator],
+                null,
+                [midModel],
+                null,
+                rootDiscriminator,
+                new Dictionary<string, InputModelType> { ["mid"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class RootMultiLevelOpt
+                    {
+                        public string Kind { get; protected set; }
+                    }
+
+                    public partial class MidMultiLevelOpt
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("MultiLevelOpt.cs", customSource)]));
+
+            var midProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "MidMultiLevelOpt");
+            var midCode = new TypeProviderWriter(midProvider).Write().Content;
+            var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "LeafMultiLevelOpt");
+            var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
+
+            Assert.That(midCode, Does.Contain("private protected MidMultiLevelOpt(string kind)"),
+                $"Mid must emit forwarding constructor instead of dropping BuildProtectedInheritanceConstructor:\n{midCode}");
+            Assert.That(midCode, Does.Contain("base.Kind = kind;"));
+            Assert.That(leafCode, Does.Contain("public LeafMultiLevelOpt() : base(\"leaf\")"),
+                $"Leaf should call Mid's forwarding constructor:\n{leafCode}");
+        }
+
+        [Test]
+        public async Task OptionalInitOnlyBaseDiscriminatorShadowedOnIntermediate_ForwardsDiscriminator()
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+
+            var leafModel = InputFactory.Model(
+                "LeafInitDisc",
+                properties: [],
+                discriminatedKind: "leaf",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var midModel = new InputModelType(
+                "MidInitDisc",
+                "Sample.Models",
+                "Sample.Models.MidInitDisc",
+                "public",
+                null,
+                null,
+                "Intermediate model shadowing optional init-only base discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [],
+                null,
+                [leafModel],
+                "mid",
+                null,
+                new Dictionary<string, InputModelType> { ["leaf"] = leafModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var rootModel = new InputModelType(
+                "RootInitDisc",
+                "Sample.Models",
+                "Sample.Models.RootInitDisc",
+                "public",
+                null,
+                null,
+                "Root model with optional init-only discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [discriminator],
+                null,
+                [midModel],
+                null,
+                discriminator,
+                new Dictionary<string, InputModelType> { ["mid"] = midModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class RootInitDisc
+                    {
+                        public string Kind { get; init; }
+                    }
+
+                    public partial class MidInitDisc
+                    {
+                        public new string Kind => base.Kind;
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [rootModel, midModel, leafModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("InitDisc.cs", customSource)]));
+
+            var midProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "MidInitDisc");
+            var midCode = new TypeProviderWriter(midProvider).Write().Content;
+            var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "LeafInitDisc");
+            var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
+
+            Assert.That(midCode, Does.Contain("private protected MidInitDisc(string kind)"));
+            Assert.That(midCode, Does.Contain("base.Kind = kind;"));
+            Assert.That(leafCode, Does.Contain("public LeafInitDisc() : base(\"leaf\")"));
+        }
     }
 }
