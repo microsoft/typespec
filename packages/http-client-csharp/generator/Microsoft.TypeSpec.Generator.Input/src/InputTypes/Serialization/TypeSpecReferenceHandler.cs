@@ -191,6 +191,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                             (ExampleContext.ResponseExample, "bodyValue") => ExampleContext.ExampleValue,
                             (ExampleContext.ExampleValue, "value") when kind == "array" => ExampleContext.ExampleValue,
                             (ExampleContext.ExampleValue, "value") when kind is "model" or "dict" => ExampleContext.ExampleDictionary,
+                            (ExampleContext.ExampleValue, "additionalPropertiesValue") when kind == "model" => ExampleContext.ExampleDictionary,
                             (ExampleContext.ExampleDictionary, _) => ExampleContext.ExampleValue,
                             _ => ExampleContext.None
                         };
