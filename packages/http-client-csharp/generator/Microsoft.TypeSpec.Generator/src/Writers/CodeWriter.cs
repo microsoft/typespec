@@ -125,14 +125,8 @@ namespace Microsoft.TypeSpec.Generator
         {
             var previousCref = _writingSimpleTypeCref;
             _writingSimpleTypeCref = true;
-            try
-            {
-                AppendType(type, false, false);
-            }
-            finally
-            {
-                _writingSimpleTypeCref = previousCref;
-            }
+            AppendType(type, false, false);
+            _writingSimpleTypeCref = previousCref;
         }
 
         internal bool IsIdentifierInScope(string identifier)
