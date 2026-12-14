@@ -389,7 +389,6 @@ class PagingResponse(Response):
 
 class LROResponse(Response):
     metadata_poller_name: Optional[str] = None
-    operation_id_property: Optional[str] = None
 
     @staticmethod
     def metadata_poller_class_name(name: str, async_mode: bool) -> str:

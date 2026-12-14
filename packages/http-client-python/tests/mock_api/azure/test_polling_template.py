@@ -43,7 +43,7 @@ def polling(request):
                 options={"azure-arm": request.param},
                 get_metadata_pollers=lambda async_mode: [
                     {
-                        "name": "AsyncAnalyzeDocumentLROPoller" if async_mode else "AnalyzeDocumentLROPoller",
+                        "name": "AsyncMetadataLROPoller" if async_mode else "MetadataLROPoller",
                         "operation_id_property": None,
                     },
                     {
@@ -302,7 +302,7 @@ async def test_final_get_at_polling_url_preserves_monitor_metadata(polling, asyn
     initial.http_response.headers["Location"] = POLL_URL
     state = metadata_state(polling)
     method_class = polling._AsyncMetadataPolling if async_mode else polling._MetadataPolling
-    poller_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
+    poller_class = polling.AsyncMetadataLROPoller if async_mode else polling.MetadataLROPoller
     poller = poller_class(
         client,
         initial,
@@ -321,7 +321,7 @@ async def test_final_get_at_polling_url_preserves_monitor_metadata(polling, asyn
 @pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
 def test_operation_id_property_is_generated_only_when_configured(polling, async_mode):
     poller_class = polling.AsyncGetJobLROPoller if async_mode else polling.GetJobLROPoller
-    default_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
+    default_class = polling.AsyncMetadataLROPoller if async_mode else polling.MetadataLROPoller
     state = metadata_state(polling)
     state.update(response({"status": "Running", "progress": 4, "id": "body-id"}))
     poller = poller_class.__new__(poller_class)
@@ -334,7 +334,7 @@ def test_operation_id_property_is_generated_only_when_configured(polling, async_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
 async def test_metadata_poller_constructor_and_resume_accept_missing_metadata(polling, async_mode):
-    poller_class = polling.AsyncAnalyzeDocumentLROPoller if async_mode else polling.AnalyzeDocumentLROPoller
+    poller_class = polling.AsyncMetadataLROPoller if async_mode else polling.MetadataLROPoller
     polling_method_class = polling._AsyncMetadataPolling if async_mode else polling._MetadataPolling
     client = SimpleNamespace(
         send_request=AsyncMock() if async_mode else Mock(),
@@ -484,3 +484,49 @@ def test_metadata_poller_paths_use_the_public_package(async_mode, subdir, name):
     assert response.get_polling_method_path(async_mode) == (
         f"{package}._polling._AsyncMetadataPolling" if async_mode else f"{package}._polling._MetadataPolling"
     )
+
+
+def _metadata_operation(name, *, poller_name=None, operation_id_property=None):
+    operation = LROOperationBase.__new__(LROOperationBase)
+    operation.name = name
+    operation.internal = False
+    operation.abstract = False
+    operation.lro_metadata = {"pollerName": poller_name} if poller_name else {"statusMetadata": []}
+    operation.operation_id_property = operation_id_property
+    operation.responses = [SimpleNamespace()]
+    operation.overloads = []
+    return operation
+
+
+@pytest.mark.parametrize("shared_name", [None, "LegacyLROPoller"])
+def test_metadata_pollers_share_the_configured_class(shared_name):
+    expected_name = shared_name or "MetadataLROPoller"
+    operations = [
+        _metadata_operation("begin_analyze_document", poller_name=shared_name, operation_id_property="id"),
+        _metadata_operation("begin_analyze_layout", poller_name=shared_name, operation_id_property="id"),
+        _metadata_operation("begin_translate", poller_name="TranslateLROPoller", operation_id_property="id"),
+        _metadata_operation("begin_sample", poller_name="SampleClient"),
+    ]
+    code_model = CodeModel.__new__(CodeModel)
+    code_model.namespace = "sample"
+    code_model.clients = [SimpleNamespace(name="SampleClient", client_namespace="sample", lro_operations=operations)]
+    code_model._metadata_poller_operation_id_properties = {}
+
+    code_model._metadata_poller_names = code_model._assign_metadata_poller_names()
+
+    assert [op.responses[0].metadata_poller_name for op in operations] == [
+        expected_name,
+        expected_name,
+        "TranslateLROPoller",
+        "SampleClient2",
+    ]
+    assert code_model.get_metadata_poller_names(async_mode=True) == [
+        f"Async{expected_name}",
+        "AsyncTranslateLROPoller",
+        "AsyncSampleClient2",
+    ]
+    assert code_model.get_metadata_pollers(async_mode=False) == [
+        {"name": expected_name, "operation_id_property": "id"},
+        {"name": "TranslateLROPoller", "operation_id_property": "id"},
+        {"name": "SampleClient2", "operation_id_property": None},
+    ]

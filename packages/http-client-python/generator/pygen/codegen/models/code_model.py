@@ -303,21 +303,27 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
         # Both variants are defined in the same module and exported next to the SDK's clients.
         used_names = {"LROPoller", "AsyncLROPoller", "_MetadataLROPoller", "_AsyncMetadataLROPoller"}
         used_names.update(client.name for client in self.clients if client.client_namespace == self.namespace)
+        assigned: dict[tuple[str, Optional[str]], str] = {}
         names = []
         for client in self.clients:
             for operation in client.lro_operations:
                 if not isinstance(operation, LROOperationBase) or not operation.lro_metadata or operation.abstract:
                     continue
-                stem = operation.metadata_poller_stem
-                name = f"{stem}LROPoller"
-                index = 2
-                while name in used_names or LROResponse.metadata_poller_class_name(name, True) in used_names:
-                    name = f"{stem}{index}LROPoller"
-                    index += 1
-                used_names.update((name, LROResponse.metadata_poller_class_name(name, True)))
-                operation.set_metadata_poller_name(name)
-                names.append(name)
-                self._metadata_poller_operation_id_properties[name] = operation.operation_id_property
+                requested = operation.lro_metadata.get("pollerName") or "MetadataLROPoller"
+                key = (requested, operation.operation_id_property)
+                if key not in assigned:
+                    stem = requested.removesuffix("LROPoller")
+                    suffix = requested[len(stem) :]
+                    name = requested
+                    index = 2
+                    while name in used_names or LROResponse.metadata_poller_class_name(name, True) in used_names:
+                        name = f"{stem}{index}{suffix}"
+                        index += 1
+                    used_names.update((name, LROResponse.metadata_poller_class_name(name, True)))
+                    assigned[key] = name
+                    names.append(name)
+                    self._metadata_poller_operation_id_properties[name] = operation.operation_id_property
+                operation.set_metadata_poller_name(assigned[key])
         return names
 
     def get_metadata_poller_names(self, async_mode: bool, *, public_only: bool = False) -> list[str]:

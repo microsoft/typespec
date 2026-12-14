@@ -4,7 +4,7 @@
 # license information.
 # --------------------------------------------------------------------------
 import pytest
-from specs.azure.clientgenerator.core.lro.operationid import AnalyzeLROPoller, OperationIdClient, models
+from specs.azure.clientgenerator.core.lro.operationid import MetadataLROPoller, OperationIdClient, models
 
 pytestmark = pytest.mark.xdist_group(name="lro_metadata")
 
@@ -17,7 +17,7 @@ def client():
 
 def test_polling_uri_id_and_resume(client):
     initial = client.begin_analyze("document-1", polling=False)
-    assert type(initial) is AnalyzeLROPoller
+    assert type(initial) is MetadataLROPoller
     assert not hasattr(initial, "operation_id")
     assert initial.details == {"operation_id": "analysis-123"}
     poller = client.begin_analyze("document-1", polling_interval=0)

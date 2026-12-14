@@ -6,7 +6,7 @@
 import pytest
 import pytest_asyncio
 from specs.azure.clientgenerator.core.lro.operationid import models
-from specs.azure.clientgenerator.core.lro.operationid.aio import AsyncAnalyzeLROPoller, OperationIdClient
+from specs.azure.clientgenerator.core.lro.operationid.aio import AsyncMetadataLROPoller, OperationIdClient
 
 pytestmark = pytest.mark.xdist_group(name="lro_metadata")
 
@@ -20,7 +20,7 @@ async def client():
 @pytest.mark.asyncio
 async def test_polling_uri_id_and_resume(client):
     poller = await client.begin_analyze("document-1", polling_interval=0)
-    assert type(poller) is AsyncAnalyzeLROPoller
+    assert type(poller) is AsyncMetadataLROPoller
     assert not hasattr(poller, "operation_id")
     assert poller.details == {"operation_id": "analysis-123"}
     resumed = await client.begin_analyze(

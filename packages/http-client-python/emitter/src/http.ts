@@ -1,6 +1,7 @@
 import { getNamespaceFullName, NoTarget } from "@typespec/compiler";
 
 import type {
+  DecoratedType,
   SdkBasicServiceMethod,
   SdkBodyParameter,
   SdkClientType,
@@ -13,6 +14,7 @@ import type {
   SdkLroServiceMethod,
   SdkMethodParameter,
   SdkModelPropertyType,
+  SdkNamespace,
   SdkPagingServiceMethod,
   SdkPathParameter,
   SdkQueryParameter,
@@ -85,6 +87,12 @@ const pythonKeywords = new Set([
   "while",
   "with",
   "yield",
+]);
+const reservedPollerNames = new Set([
+  "LROPoller",
+  "AsyncLROPoller",
+  "MetadataLROPoller",
+  "AsyncMetadataLROPoller",
 ]);
 
 interface StructuredStreamEvent {
@@ -326,15 +334,49 @@ function emitInitialLroHttpMethod(
   };
 }
 
+function getLroClientOption(
+  context: PythonSdkContext,
+  client: SdkClientType<SdkHttpOperation>,
+  method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
+  name: string,
+): unknown {
+  const findOption = (target: DecoratedType) =>
+    target.decorators.find(
+      (decorator) =>
+        decorator.name === "Azure.ClientGenerator.Core.@clientOption" &&
+        decorator.arguments.name === name,
+    );
+  const operationOption = findOption(method);
+  if (operationOption) return operationOption.arguments.value;
+  for (let current: typeof client | undefined = client; current; current = current.parent) {
+    const option = findOption(current);
+    if (option) return option.arguments.value;
+  }
+  const namespaces = new Map(
+    collectNamespaces(context.sdkPackage.namespaces).map((ns) => [ns.__raw, ns]),
+  );
+  for (let ns = method.__raw?.namespace; ns; ns = ns.namespace) {
+    const namespace = namespaces.get(ns);
+    const option = namespace && findOption(namespace);
+    if (option) return option.arguments.value;
+  }
+  return method.__raw && getClientOptionValue(context, method.__raw, name);
+}
+
+function collectNamespaces(
+  namespaces: SdkNamespace<SdkHttpOperation>[],
+): SdkNamespace<SdkHttpOperation>[] {
+  return namespaces.flatMap((ns) => [ns, ...collectNamespaces(ns.namespaces)]);
+}
+
 function emitLroMetadata(
   context: PythonSdkContext,
+  client: SdkClientType<SdkHttpOperation>,
   method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
 ) {
   const metadata = method.lroMetadata;
   if (!metadata?.statusMetadata?.length && !metadata?.operationId?.length) return undefined;
-  const operationIdProperty = method.__raw
-    ? getClientOptionValue(context, method.__raw, "lroOperationIdProperty")
-    : undefined;
+  const operationIdProperty = getLroClientOption(context, client, method, "lroOperationIdProperty");
   const validOperationIdProperty =
     operationIdProperty === undefined ||
     (typeof operationIdProperty === "string" &&
@@ -352,6 +394,20 @@ function emitLroMetadata(
       code: "invalid-lro-operation-id-property",
       target: method.__raw ?? NoTarget,
       format: { operationId: method.name, property: String(operationIdProperty) },
+    });
+  }
+  const pollerName = getLroClientOption(context, client, method, "lroPollerName");
+  const validPollerName =
+    pollerName === undefined ||
+    (typeof pollerName === "string" &&
+      /^[A-Za-z]\w*$/.test(pollerName) &&
+      !pythonKeywords.has(pollerName) &&
+      !reservedPollerNames.has(pollerName));
+  if (!validPollerName) {
+    reportDiagnostic(context.program, {
+      code: "invalid-lro-poller-name",
+      target: method.__raw ?? NoTarget,
+      format: { operationId: method.name, name: String(pollerName) },
     });
   }
   const wirePath = (segments: SdkModelPropertyType[]) =>
@@ -406,6 +462,7 @@ function emitLroMetadata(
     })),
     operationIdPath: bodyId ? wirePath(bodyId.propertySegments) : undefined,
     operationIdProperty: validOperationIdProperty ? operationIdProperty : undefined,
+    pollerName: validPollerName ? pollerName : undefined,
     operationIdUri,
     initialResponseIsMonitor: method.operation.responses.some(
       (response) => response.type === metadata.pollingInfo.responseModel,
@@ -417,14 +474,14 @@ function addLroInformation(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
   method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
-  operationGroupName: string,
+  operationGroup: SdkClientType<SdkHttpOperation>,
   serviceApiVersions: string[],
 ) {
   return {
     ...emitHttpOperation(
       context,
       rootClient,
-      operationGroupName,
+      operationGroup.name,
       method.operation,
       method,
       serviceApiVersions,
@@ -435,13 +492,13 @@ function addLroInformation(
       context,
       rootClient,
       method,
-      operationGroupName,
+      operationGroup.name,
       serviceApiVersions,
     ),
     exposeStreamKeyword: false,
     description: method.doc ?? "",
     summary: method.summary,
-    lroMetadata: emitLroMetadata(context, method),
+    lroMetadata: emitLroMetadata(context, operationGroup, method),
   };
 }
 
@@ -613,14 +670,14 @@ export function emitLroHttpMethod(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
   method: SdkLroServiceMethod<SdkHttpOperation>,
-  operationGroupName: string,
+  operationGroup: SdkClientType<SdkHttpOperation>,
   serviceApiVersions: string[],
 ): Record<string, any>[] {
   const lroMethod = addLroInformation(
     context,
     rootClient,
     method,
-    operationGroupName,
+    operationGroup,
     serviceApiVersions,
   );
   return [lroMethod.initialOperation, lroMethod];
@@ -647,21 +704,21 @@ export function emitLroPagingHttpMethod(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
   method: SdkLroPagingServiceMethod<SdkHttpOperation>,
-  operationGroupName: string,
+  operationGroup: SdkClientType<SdkHttpOperation>,
   serviceApiVersions: string[],
 ): Record<string, any>[] {
   const pagingMethod = addPagingInformation(
     context,
     rootClient,
     method,
-    operationGroupName,
+    operationGroup.name,
     serviceApiVersions,
   );
   const lroMethod = addLroInformation(
     context,
     rootClient,
     method,
-    operationGroupName,
+    operationGroup,
     serviceApiVersions,
   );
 

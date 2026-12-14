@@ -66,18 +66,9 @@ class LROOperationBase(OperationBase[LROResponseType]):
                 )
         self._initial_operation: Optional["OperationType"] = None
 
-    @property
-    def metadata_poller_stem(self) -> str:
-        name = self.name.lstrip("_").removeprefix("begin_")
-        stem = "".join(part[:1].upper() + part[1:] for part in name.split("_"))
-        if not stem.isidentifier():
-            stem = f"Operation{stem}"
-        return f"_{stem}" if self.internal else stem
-
     def set_metadata_poller_name(self, name: str) -> None:
         for response in self.responses:
             response.metadata_poller_name = name
-            response.operation_id_property = self.operation_id_property
         for overload in self.overloads:
             if isinstance(overload, LROOperationBase):
                 overload.set_metadata_poller_name(name)

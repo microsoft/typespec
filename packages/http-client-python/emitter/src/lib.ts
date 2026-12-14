@@ -230,6 +230,12 @@ const libDef = {
         default: paramMessage`Ignoring invalid Python LRO operation ID property '${"property"}' for operation '${"operationId"}'.`,
       },
     },
+    "invalid-lro-poller-name": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Ignoring invalid Python LRO poller name '${"name"}' for operation '${"operationId"}'.`,
+      },
+    },
     "invalid-continuation-token": {
       severity: "warning",
       messages: {

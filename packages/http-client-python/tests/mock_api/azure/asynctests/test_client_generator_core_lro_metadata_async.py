@@ -10,9 +10,7 @@ import pytest_asyncio
 from azure.core.exceptions import HttpResponseError
 from specs.azure.clientgenerator.core.lro.metadata import models
 from specs.azure.clientgenerator.core.lro.metadata.aio import (
-    AsyncAnalyzeJobLROPoller,
-    AsyncAnalyzeJobWithFailureLROPoller,
-    AsyncAnalyzeWithUsageLROPoller,
+    AsyncMetadataLROPoller,
     MetadataClient,
 )
 
@@ -28,7 +26,7 @@ async def client():
 @pytest.mark.asyncio
 async def test_usage(client):
     poller = await client.begin_analyze_with_usage("analyzer-1", polling_interval=0)
-    assert type(poller) is AsyncAnalyzeWithUsageLROPoller
+    assert type(poller) is AsyncMetadataLROPoller
     assert poller.details == {"usage": None}
     await poller.polling_method().update_status()
     assert poller.details["usage"] == models.UsageDetails(document_pages_basic=1, tokens={"input": 10})
@@ -41,7 +39,7 @@ async def test_usage(client):
 async def test_latest_job_metadata_including_failure(client, fails):
     begin = client.begin_analyze_job_with_failure if fails else client.begin_analyze_job
     poller = await begin(polling_interval=0)
-    assert type(poller) is (AsyncAnalyzeJobWithFailureLROPoller if fails else AsyncAnalyzeJobLROPoller)
+    assert type(poller) is AsyncMetadataLROPoller
     assert poller.details["job_id"] == ("job-failure" if fails else "job-success")
     assert poller.details["statistics"] is None
     assert poller.details["errors"] is None
@@ -65,7 +63,7 @@ async def test_metadata_repopulates_after_resume(client):
     await poller.polling_method().update_status()
     token = poller.continuation_token()
     resumed = await client.begin_analyze_job(continuation_token=token, polling_interval=0)
-    assert type(resumed) is AsyncAnalyzeJobLROPoller
+    assert type(resumed) is AsyncMetadataLROPoller
     assert all(value is None for value in resumed.details.values())
     await resumed.result()
     assert resumed.details["statistics"] == models.JobStatistics(total=3, succeeded=3, failed=0)

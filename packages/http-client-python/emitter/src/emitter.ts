@@ -62,6 +62,7 @@ async function createPythonSdkContext(
   const sdkContext = await createSdkContext<PythonEmitterOptions>(
     context,
     "@azure-tools/typespec-python",
+    { additionalDecorators: ["^Azure\\.ClientGenerator\\.Core\\.@clientOption$"] },
   );
   context.program.reportDiagnostics(sdkContext.diagnostics);
   return {

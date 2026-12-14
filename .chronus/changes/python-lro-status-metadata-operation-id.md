@@ -4,7 +4,7 @@ packages:
   - "@typespec/http-client-python"
 ---
 
-Generate operation-specific pollers for Azure operations using `@lroStatusMetadata` or `@lroOperationId`. For example, `begin_analyze_document` returns an `AnalyzeDocumentLROPoller` or an `AsyncAnalyzeDocumentLROPoller`. Their `details` mapping exposes selected status metadata and, when available, the server-issued identifier under `operation_id`. Configure `@clientOption("lroOperationIdProperty", "<name>", "python")` on an operation to also expose the identifier through the named top-level poller property. These values refresh on polling and repopulate after resuming from a continuation token. Operations without these annotations retain their existing pollers.
+Azure operations using `@lroStatusMetadata` or `@lroOperationId` share a `MetadataLROPoller` (or `AsyncMetadataLROPoller`) by default. Its `details` mapping exposes selected status metadata and, when available, the server-issued identifier under `operation_id`. Set `@clientOption("lroPollerName", "<Name>", "python")` on a namespace or client to rename the shared poller, and `@clientOption("lroOperationIdProperty", "<name>", "python")` to add the named top-level ID property to that class. Individual operations can override either option. These values refresh on polling and repopulate after resuming from a continuation token. Operations without these annotations retain their existing pollers.
 
 ```python
 poller = client.begin_analyze_document(document)
