@@ -115,6 +115,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                 Operation,
                 OperationExample,
                 ParameterExample,
+                ResponseExample,
                 ExampleValue,
                 ExampleDictionary
             }
@@ -186,6 +187,8 @@ namespace Microsoft.TypeSpec.Generator.Input
                             (ExampleContext.Operation, "examples") => ExampleContext.OperationExample,
                             (ExampleContext.OperationExample, "parameters") => ExampleContext.ParameterExample,
                             (ExampleContext.ParameterExample, "value") => ExampleContext.ExampleValue,
+                            (ExampleContext.OperationExample, "responses") => ExampleContext.ResponseExample,
+                            (ExampleContext.ResponseExample, "bodyValue") => ExampleContext.ExampleValue,
                             (ExampleContext.ExampleValue, "value") when kind == "array" => ExampleContext.ExampleValue,
                             (ExampleContext.ExampleValue, "value") when kind is "model" or "dict" => ExampleContext.ExampleDictionary,
                             (ExampleContext.ExampleDictionary, _) => ExampleContext.ExampleValue,

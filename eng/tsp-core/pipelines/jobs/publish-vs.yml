@@ -40,8 +40,6 @@ jobs:
         artifact: vs-extension-signed
         displayName: Download VS extension(.vsix) from pipeline artifacts
 
-      # The VsixPublisher.exe installed with VS 2022 on the agent image crashes with a System.Memory
-      # binding mismatch, so use the one shipped in the Microsoft.VSSDK.BuildTools package instead.
       - task: AzureCLI@2
         displayName: Publish
         inputs:
@@ -51,13 +49,15 @@ jobs:
           workingDirectory: packages/typespec-vs
           inlineScript: |
             $ErrorActionPreference = "Stop"
-            $csproj = [xml](Get-Content "src/Microsoft.TypeSpec.VS.csproj")
-            $vssdkVersion = ($csproj.Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq "Microsoft.VSSDK.BuildTools" }).Version
+            $vssdkVersion = "18.13.1091"
             $vssdkDir = Join-Path "$(Agent.TempDirectory)" "vssdk-buildtools"
             $nupkg = "$vssdkDir.zip"
             Invoke-WebRequest -Uri "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/flat2/microsoft.vssdk.buildtools/$vssdkVersion/microsoft.vssdk.buildtools.$vssdkVersion.nupkg" -OutFile $nupkg
             Expand-Archive -Path $nupkg -DestinationPath $vssdkDir -Force
-            $vsixPublisher = Join-Path $vssdkDir "tools/VSSDK/bin/VsixPublisher.exe" -Resolve
+            $vsixPublisher = Get-ChildItem -Path $vssdkDir -Filter "VsixPublisher.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+            if (!$vsixPublisher) {
+              throw "VsixPublisher.exe was not found in Microsoft.VSSDK.BuildTools $vssdkVersion."
+            }
             Write-Output "Using $vsixPublisher (Microsoft.VSSDK.BuildTools $vssdkVersion)"
 
             # 499b84ac-1321-427f-aa17-267ca6975798 is ADO resource id.
