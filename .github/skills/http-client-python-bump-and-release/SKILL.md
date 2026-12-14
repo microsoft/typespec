@@ -10,6 +10,7 @@ Create a PR to bump dependencies and release a new version of the http-client-py
 > **Note:** `{REPO}` refers to the root folder of the `microsoft/typespec` repository.
 >
 > **Local execution only (not Copilot cloud agent):** Run this skill locally for now rather than in GitHub Copilot cloud agent. It is not currently compatible with Copilot cloud agent because:
+>
 > - It requires the Azure Artifacts CFS feed (`pkgs.dev.azure.com`), which is not in Copilot cloud agent's default firewall allowlist.
 > - It creates and pushes a custom `publish/python-release-{MM-DD}` branch, opens a ready-for-review PR with an empty body, and runs `gh` PR commands, whereas cloud agent only pushes to its own `copilot/*` draft PR.
 > - `.github/workflows/copilot-setup-steps.yml` does not provision the required Node `>=22`, `pnpm`, `npm-check-updates`, or workspace dependencies (`chronus` and `pnpm format`).
