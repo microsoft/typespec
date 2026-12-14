@@ -135,18 +135,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 
         [Test]
         public async Task ReviewLazyFlagNames([Values] bool explicitFlatten, [Values] bool siblingFirst,
-            [Values("ordinary", "custom", "exact", "independent")] string collision)
+            [Values("ordinary", "custom", "exact", "independent")] string collision,
+            [Values("IsLazy", "LazyInstance")] string stateSuffix)
         {
             var usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
             var inner = InputFactory.Model("Details", usage: usage, properties: [InputFactory.Property("items", InputFactory.Array(InputPrimitiveType.String))]);
             var wrapper = InputFactory.Property("details", inner);
             typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
-            var sibling = InputFactory.Property(collision == "independent" ? "other" : "detailsIsLazy", new InputNullableType(InputPrimitiveType.String));
+            var sibling = InputFactory.Property(collision == "independent" ? "other" : "details" + stateSuffix, new InputNullableType(InputPrimitiveType.String));
             var properties = siblingFirst ? new List<InputModelProperty> { sibling, wrapper } : [wrapper, sibling];
             if (collision == "exact")
             {
-                properties.Add(InputFactory.Property("_detailsIsLazy", InputPrimitiveType.String, isExactName: true));
-                properties.Add(InputFactory.Property("_detailsIsLazy1", InputPrimitiveType.String, isExactName: true));
+                properties.Add(InputFactory.Property("_details" + stateSuffix, InputPrimitiveType.String, isExactName: true));
+                properties.Add(InputFactory.Property("_details" + stateSuffix + "1", InputPrimitiveType.String, isExactName: true));
             }
             var input = InputFactory.Model("Payload", usage: usage, properties: properties);
             Compilation? customization = null;
@@ -165,17 +166,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             var lazy = projection.Path[0].FlattenedCollectionIsLazy!;
             Assert.That(lazy, Is.Not.Null);
             Assert.That(model.Fields.Select(f => f.Name).Distinct().Count(), Is.EqualTo(model.Fields.Count));
-            Assert.That(model.CanonicalView.Properties.Any(p => p.Name == lazy.Name), Is.False);
-            var siblingName = collision == "independent" ? "Other" : "DetailsIsLazy";
-            Assert.That(model.Properties.Single(p => p.Name == siblingName).BackingField!.Name, Is.Not.EqualTo(lazy.Name));
-            await CompileFlattenRuntimeAsync(customization, "Sample.ReviewLazyFlagRuntime", [projection.Name, siblingName]);
+            var siblingName = collision == "independent" ? "Other" : "Details" + stateSuffix;
+            foreach (var field in new[] { lazy, projection.Path[0].FlattenedCollectionLazyInstance! })
+            {
+                Assert.That(model.CanonicalView.Properties.Any(p => p.Name == field.Name), Is.False);
+                Assert.That(model.Properties.Single(p => p.Name == siblingName).BackingField!.Name, Is.Not.EqualTo(field.Name));
+            }
+            await CompileFlattenRuntimeAsync(customization, "Sample.ReviewLazyFlagRuntime", [projection.Name, siblingName,
+                model.Properties.Single(property => property.Name == siblingName).WireInfo!.SerializedName]);
         }
 
         [Test]
-        public async Task MappedOptionalCollectionRetainsLazyField()
+        public async Task MappedOptionalCollectionRetainsLazyField([Values] bool dynamicWrapper)
         {
             const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
-            var inner = InputFactory.Model("Details", usage: usage, properties:
+            var inner = InputFactory.Model("Details", usage: usage, isDynamicModel: dynamicWrapper, properties:
                 [InputFactory.Property("items", InputFactory.Array(InputPrimitiveType.String))]);
             var input = InputFactory.Model("Payload", usage: usage, properties:
                 [InputFactory.Property("details", inner)]);
@@ -185,6 +190,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
                 compilation: () => Task.FromResult(customization));
             generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
             var model = generator.Object.TypeFactory.CreateModel(input)!;
+            if (dynamicWrapper)
+            {
+                Assert.That(model.Properties.OfType<FlattenedPropertyProvider>(), Is.Empty,
+                    "An undefined collection cannot prove that a dynamic wrapper has no nested patch edits.");
+                Assert.That(model.CanonicalView.Properties.Single(property => property.Name == "Details").Modifiers, Is.EqualTo(MethodSignatureModifiers.Public));
+                await CompileFlattenRuntimeAsync(customization, "Sample.MappedOptionalDynamicCollectionRuntime", [], runtimeFixture: "MappedOptionalDynamicCollectionRetainsPatch");
+                return;
+            }
             var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
             var lazy = projection.Path[0].FlattenedCollectionIsLazy!;
             var lazyInstance = projection.Path[0].FlattenedCollectionLazyInstance!;
@@ -201,6 +214,58 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.That(getter, Does.Contain($"{lazy.Name} = true"));
             Assert.That(getter, Does.Contain($"{lazyInstance.Name} = this.Details"));
             await CompileFlattenRuntimeAsync(customization, "Sample.MappedOptionalCollectionRuntime", [projection.Name, lazy.Name]);
+        }
+
+        [Test]
+        public void OptionalCollectionFlattenRetainsNestedDynamicPatchStorage([Values] bool inherited, [Values] bool explicitFlatten)
+        {
+            const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var parent = inherited ? InputFactory.Model("DynamicBase", usage: usage, isDynamicModel: true) : null;
+            var inner = InputFactory.Model("Details", usage: usage, isDynamicModel: !inherited, baseModel: parent,
+                properties: [InputFactory.Property("items", InputFactory.Array(InputPrimitiveType.String))]);
+            var middleWrapper = InputFactory.Property("details", inner);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(middleWrapper, explicitFlatten);
+            var middle = InputFactory.Model("Middle", usage: usage, properties: [middleWrapper]);
+            var wrapper = InputFactory.Property("middle", middle);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model("Payload", usage: usage, properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => parent == null ? [input, middle, inner] : [input, middle, inner, parent]);
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(!explicitFlatten);
+            var middleModel = generator.Object.TypeFactory.CreateModel(middle)!;
+            Assert.That(middleModel.Properties.OfType<FlattenedPropertyProvider>(), Is.Empty,
+                "A lazy collection path must not suppress a dynamic or inherited dynamic wire wrapper.");
+            Assert.That(middleModel.Properties.Single(property => property.Name == "Details").Modifiers, Is.EqualTo(MethodSignatureModifiers.Public));
+        }
+
+        [Test]
+        public async Task OptionalCollectionFlattenRetainsDynamicIntermediate([Values] bool inherited, [Values] bool requiredOuter,
+            [Values] bool flattenEnabled)
+        {
+            const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var items = InputFactory.Property("items", InputFactory.Array(InputPrimitiveType.String));
+            var parent = inherited ? InputFactory.Model("DynamicBase", usage: usage, isDynamicModel: true, properties: [items]) : null;
+            var inner = InputFactory.Model("Details", usage: usage, isDynamicModel: !inherited, baseModel: parent,
+                properties: inherited ? [] : [items]);
+            var nested = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(nested, flattenEnabled);
+            var middle = InputFactory.Model("Middle", usage: usage, properties: [nested]);
+            var wrapper = InputFactory.Property("middle", middle, isRequired: requiredOuter);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, flattenEnabled);
+            var input = InputFactory.Model("Payload", usage: usage, properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => parent == null ? [input, middle, inner] : [input, middle, inner, parent]);
+            var middleModel = generator.Object.TypeFactory.CreateModel(middle)!;
+            Assert.That(middleModel.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(flattenEnabled ? 1 : 0));
+            if (flattenEnabled)
+            {
+                Assert.That(middleModel.Properties.OfType<FlattenedPropertyProvider>().Single().Path.Select(property => property.Name),
+                    Is.EqualTo(new[] { "Details", "Items" }), "The required dynamic intermediate remains a supported projection.");
+            }
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Count(), Is.EqualTo(flattenEnabled && requiredOuter ? 1 : 0));
+            Assert.That(model.Properties.Single(property => property.Name == "Middle").Modifiers,
+                Is.EqualTo(flattenEnabled && requiredOuter ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public));
+            Assert.That(model.Fields.Any(field => field.Name.Contains("IsLazy") || field.Name.Contains("LazyInstance")), Is.False);
+            await CompileFlattenRuntimeAsync(null, "Sample.DynamicIntermediateRuntime", [inherited]);
         }
 
         [Test]
@@ -625,6 +690,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task ManagementFactoryPreservesDefaultEnumDiscriminator([Values] bool isExtensible, [Values] bool isNullable)
+        {
+            var kind = InputFactory.StringEnum("DiscriminatorKind", [("First", "First"), ("Known", "Known")], access: "internal", isExtensible: isExtensible);
+            var input = InputFactory.Model("DiscriminatorModel", properties:
+                [InputFactory.Property("kind", isNullable ? new InputNullableType(kind) : kind, isRequired: true, isDiscriminator: true)]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input], inputEnums: () => [kind],
+                createModelCore: model => new RecursiveReadOnlyModelProvider(model));
+            var factory = generator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            var method = factory.Methods.Single(candidate => candidate.Signature.Name == "DiscriminatorModel");
+            Assert.That(method.Signature.Parameters.Single().DefaultValue, Is.Not.Null);
+            Assert.That(method.BodyStatements!.ToDisplayString(), Does.Contain("kind == null ?"));
+            await CompileFlattenRuntimeAsync(null, "Sample.DefaultDiscriminatorRuntime", []);
+        }
+
+        [Test]
         public void ManagementFlattenFactoryPreservesNestedPredicateOrder()
         {
             var nested = InputFactory.Model("Nested", properties: [InputFactory.Property("innerValue", InputPrimitiveType.String)]);
@@ -1027,9 +1107,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
                 [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
             var input = InputFactory.Model("Payload", properties:
                 [InputFactory.Property("sku", sku, isRequired: true)]);
+            var overloaded = InputFactory.Model("OverloadPayload", properties:
+                [InputFactory.Property("sku", sku, isRequired: true)]);
             var customization = await Helpers.GetCompilationFromDirectoryAsync();
             var generator = MockHelpers.LoadMockGenerator(
-                inputModels: () => [input, sku],
+                inputModels: () => [input, overloaded, sku],
                 createModelCore: model => new RecursiveReadOnlyModelProvider(model));
             generator.SetupProperty(p => p.SourceInputModel, new SourceInput.SourceInputModel(customization, null));
             generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
@@ -1037,6 +1119,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 
             Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Single().Name, Is.EqualTo("SkuName"));
             Assert.That(model.Constructors.Where(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public)), Is.Empty);
+            var overloadedModel = generator.Object.TypeFactory.CreateModel(overloaded)!;
+            var constructor = overloadedModel.Constructors.Single(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+            Assert.That(constructor.Signature.Parameters.Single().Property, Is.SameAs(overloadedModel.Properties.Single(p => p.Name == "Sku")));
+            Assert.That(constructor.BodyStatements!.ToDisplayString(), Does.Contain("Sku = sku;"));
             await CompileFlattenRuntimeAsync(customization, "Sample.CustomConstructorRuntime", []);
         }
 
@@ -1435,25 +1521,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
                 Is.EqualTo(new[] { "propertyLeft", "anotherPropertyLeft", "innerProp1", "innerProp2", "middleProp1", "middleProp2", "prop1", "prop2", "discriminatorProperty" }));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task ExplicitFlattenAllowsNonWireForwardingMethodOnly(bool safeFlatten)
+        [Test]
+        public async Task ExplicitFlattenAllowsNonWireForwardingMethodOnly([Values] bool safeFlatten,
+            [Values("independent", "collision", "case-distinct")] string shape)
         {
-            var inner = InputFactory.Model("ForwardingProperties", properties: [InputFactory.Property("displayName", InputPrimitiveType.String)]);
+            var inner = InputFactory.Model("ForwardingProperties", properties:
+                [InputFactory.Property(shape == "independent" ? "displayName" : "name", InputPrimitiveType.String, isExactName: shape == "case-distinct")]);
             var wrapper = InputFactory.Property("properties", inner);
             typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, !safeFlatten);
-            var input = InputFactory.Model("ForwardingPatch", properties: [wrapper]);
+            var input = InputFactory.Model("ForwardingPatch", properties: [wrapper, InputFactory.Property("id", InputPrimitiveType.String),
+                .. shape == "independent" ? Array.Empty<InputModelProperty>() : [InputFactory.Property("displayName", InputPrimitiveType.String)]]);
             var customization = await Helpers.GetCompilationFromDirectoryAsync();
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input, inner], compilation: () => Task.FromResult(customization));
             generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(safeFlatten);
             var model = generator.Object.TypeFactory.CreateModel(input)!;
-            if (safeFlatten)
+            if (safeFlatten || shape == "collision")
             {
                 Assert.IsEmpty(model.Properties.OfType<FlattenedPropertyProvider>());
             }
             else
             {
-                Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Select(p => p.Name), Does.Contain("DisplayName"));
+                Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Select(p => p.Name), Does.Contain(shape == "case-distinct" ? "name" : "DisplayName"));
+            }
+            if (!safeFlatten)
+            {
                 await CompileFlattenRuntimeAsync(customization, "Sample.ForwardingPatchRuntime", []);
             }
         }
@@ -1591,7 +1682,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 
         [Test]
         public async Task DynamicDerivedSerializationPreservesInheritedLazyCollection([Values] bool safeFlatten,
-            [Values] bool dictionary, [Values] bool customized)
+            [Values] bool dictionary, [Values] bool customized, [Values] bool descendantShadow)
         {
             const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
             var inner = InputFactory.Model("LazyDetails", usage: usage, properties:
@@ -1600,7 +1691,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, !safeFlatten);
             var parent = InputFactory.Model("LazyBase", usage: usage, properties: [wrapper]);
             var input = InputFactory.Model("LazyDerived", usage: usage, isDynamicModel: true, baseModel: parent,
-                properties: [InputFactory.Property("name", InputPrimitiveType.String)]);
+                properties: [InputFactory.Property("name", InputPrimitiveType.String),
+                    .. descendantShadow ? new[] {
+                        InputFactory.Property("_collectionPropertiesIsLazy", InputPrimitiveType.String, serializedName: "_collectionPropertiesIsLazy", isExactName: true),
+                        InputFactory.Property("_collectionPropertiesLazyInstance", InputPrimitiveType.String, serializedName: "_collectionPropertiesLazyInstance", isExactName: true) } : []]);
             var customization = customized ? await Helpers.GetCompilationFromDirectoryAsync() : null;
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [parent, input, inner],
                 compilation: customization == null ? null : () => Task.FromResult<Compilation>(customization));
@@ -1609,6 +1703,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             var model = generator.Object.TypeFactory.CreateModel(input)!;
             var projection = baseModel.Properties.OfType<FlattenedPropertyProvider>().Single();
             Assert.That(projection.Path[0].FlattenedCollectionIsLazy, Is.Not.Null);
+            var suffix = customized ? "4" : descendantShadow ? "1" : "";
+            Assert.That(projection.Path[0].FlattenedCollectionIsLazy!.Name, Is.EqualTo("_collectionPropertiesIsLazy" + suffix));
+            Assert.That(projection.Path[0].FlattenedCollectionLazyInstance!.Name, Is.EqualTo("_collectionPropertiesLazyInstance" + suffix));
             Assert.That(baseModel.CanonicalView.Properties.Single(p => p.WireInfo?.SerializedName == "collectionProperties"),
                 Is.SameAs(projection.Path[0]));
             Assert.That(model.Properties.All(p => p.Name != projection.Path[0].Name), Is.True,
@@ -2485,7 +2582,41 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
                 c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public)).Signature.Parameters.Select(p => p.Name));
             Assert.IsTrue(innerModel.FullConstructor.Signature.Parameters.Any(p => p.Property == helper),
                 "Projection must retain the identical independent required instance wire constructor slot.");
-            await CompileFlattenRuntimeAsync(null, "Sample.StaticWireRuntime", [explicitFlatten]);
+            await CompileFlattenRuntimeAsync(null, "Sample.StaticWireRuntime", [explicitFlatten, management]);
+        }
+
+        [Test]
+        public async Task ManagementFlattenFactoryRetainsIndependentWireArguments(
+            [Values("value", "dictionary", "name-collision")] string shape, [Values] bool retainedFirst)
+        {
+            var helper = InputFactory.Property(shape == "name-collision" ? "SkuID" : "helper",
+                shape == "value" ? InputPrimitiveType.Int32 : shape == "dictionary" ? InputFactory.Dictionary(InputPrimitiveType.String) : InputPrimitiveType.String,
+                isRequired: true, isExactName: shape == "name-collision");
+            var leaf = InputFactory.Property(shape == "name-collision" ? "id" : "value", InputPrimitiveType.String, isRequired: true);
+            var inner = InputFactory.Model("Details", properties: retainedFirst ? [helper, leaf] : [leaf, helper]);
+            var wrapper = InputFactory.Property("sku", inner);
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner],
+                createModelCore: model => new RecursiveReadOnlyModelProvider(model));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
+            var innerModel = generator.Object.TypeFactory.CreateModel(inner)!;
+            var storage = innerModel.Properties.Single(property => property.InputProperty == helper);
+            storage.Update(modifiers: storage.Modifiers | MethodSignatureModifiers.Static);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            var factory = generator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            var factoryMethod = factory.Methods.Single(method => method.Signature.Name == "Payload");
+            var retained = factoryMethod.Signature.Parameters.Single(parameter => parameter.Property == storage);
+            if (shape == "value")
+            {
+                Assert.That(retained.Type.IsNullable, Is.True, "Omitted and explicit zero retained arguments must have distinct presence.");
+            }
+            if (shape == "dictionary")
+            {
+                Assert.That(factoryMethod.BodyStatements!.ToDisplayString(), Does.Not.Contain("helper ??="),
+                    "Collection normalization must not turn a missing retained argument into evidence of wrapper presence.");
+            }
+            await CompileFlattenRuntimeAsync(null, "Sample.RetainedFactoryArgumentsRuntime", [projection.Name, storage.Name, retained.Name, shape]);
         }
 
         [TestCase(false)]
@@ -2766,7 +2897,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         private static async Task CompileFlattenRuntimeAsync(Compilation? customization, string runtimeType, object[] arguments,
-            [System.Runtime.CompilerServices.CallerMemberName] string method = "", bool simplify = true)
+            [System.Runtime.CompilerServices.CallerMemberName] string method = "", bool simplify = true, string? runtimeFixture = null)
         {
             var generator = ScmCodeModelGenerator.Instance;
             var providers = generator.OutputLibrary.TypeProviders
@@ -2785,7 +2916,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             // Only append our handwritten customization; those generated helpers already exist.
             var customDirectory = Helpers.GetAssetFileOrDirectoryPath(false, method: method);
             var customTrees = customization?.SyntaxTrees.Where(tree => tree.FilePath.StartsWith(customDirectory, StringComparison.OrdinalIgnoreCase)) ?? [];
-            foreach (var tree in trees.Concat(customTrees).Append(CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(method: method))))
+            foreach (var tree in trees.Concat(customTrees).Append(CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(method: runtimeFixture ?? method))))
             {
                 project = project.AddDocument(tree.FilePath, tree.GetRoot().WithAdditionalAnnotations(Simplifier.Annotation)).Project;
             }

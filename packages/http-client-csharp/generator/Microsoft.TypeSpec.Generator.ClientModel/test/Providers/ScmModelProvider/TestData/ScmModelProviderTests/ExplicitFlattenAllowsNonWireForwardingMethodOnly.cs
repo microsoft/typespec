@@ -15,12 +15,17 @@ namespace Sample
     {
         public static void Run()
         {
-            var patch = new ForwardingPatch { DisplayName = "kept" };
+            var patch = new ForwardingPatch { DisplayName = "kept", Id = "independent-id" };
             string received = null;
             patch.Forward(value => received = value);
             if (received != "kept")
             {
                 throw new InvalidOperationException("Non-wire helper was lost.");
+            }
+            patch.Name(value => received = value);
+            if (received != "independent-id")
+            {
+                throw new InvalidOperationException("Conflicting helper was lost.");
             }
         }
     }

@@ -16,7 +16,7 @@ namespace Sample
 
     public static class StaticWireRuntime
     {
-        public static void Run(bool explicitFlatten)
+        public static void Run(bool explicitFlatten, bool management)
         {
             var model = new Payload("first", "required-helper");
             var projected = typeof(Payload).GetProperty(explicitFlatten ? "Value" : "DetailsValue");
@@ -45,6 +45,23 @@ namespace Sample
             using var factoryJson = JsonDocument.Parse(((IPersistableModel<Payload>)created).Write(options));
             Assert.AreEqual("factory-value", factoryJson.RootElement.GetProperty("details").GetProperty("value").GetString());
             Assert.AreEqual("factory-helper", factoryJson.RootElement.GetProperty("details").GetProperty("helper").GetString());
+            var helperOnly = SampleModelFactory.Payload(helper: "retained");
+            var helperDetails = helperOnly.Details;
+            Assert.IsNotNull(helperDetails);
+            Assert.AreEqual("retained", helperDetails.Helper);
+            Assert.IsNull(projected.GetValue(helperOnly));
+            projected.SetValue(helperOnly, "assigned");
+            Assert.AreSame(helperDetails, helperOnly.Details);
+            Assert.AreEqual("retained", helperDetails.Helper);
+            var helperRoundTrip = ((IPersistableModel<Payload>)helperOnly).Create(((IPersistableModel<Payload>)helperOnly).Write(options), options);
+            Assert.AreEqual("retained", helperRoundTrip.Details.Helper);
+            var leafOnly = (Payload)factory.Invoke(null, new object[] { "leaf-only", null });
+            Assert.AreEqual("leaf-only", projected.GetValue(leafOnly));
+            Assert.IsNull(leafOnly.Details.Helper);
+            foreach (var empty in new[] { SampleModelFactory.Payload(), (Payload)factory.Invoke(null, new object[] { null, null }) })
+            {
+                Assert.AreEqual(management, empty.Details is null);
+            }
         }
     }
 }

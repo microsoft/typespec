@@ -10,4 +10,12 @@ namespace Sample.Models
             Sku = sku;
         }
     }
+
+    public partial class OverloadPayload
+    {
+        public OverloadPayload(Sku sku, bool marker)
+        {
+            Sku = sku;
+        }
+    }
 }

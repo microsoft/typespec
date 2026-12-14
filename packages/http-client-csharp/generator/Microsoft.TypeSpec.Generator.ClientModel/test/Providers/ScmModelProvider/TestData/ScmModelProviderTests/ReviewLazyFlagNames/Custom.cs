@@ -6,5 +6,7 @@ namespace Sample.Models
     {
         public static bool _detailsIsLazy => false;
         public static bool _detailsIsLazy1 => false;
+        public static object _detailsLazyInstance => null;
+        public static object _detailsLazyInstance1 => null;
     }
 }

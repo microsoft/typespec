@@ -2345,6 +2345,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             FieldProvider? field = default)
         {
             if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
+                !HasCustomConstructorParameterForWrapper(property) &&
                 !(SupportsReadOnlyPropertyFlattening && !_inputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
             {
                 var hasLeafParameter = leaves.Any(p => parameterMap.ContainsKey(p.AsParameter.Name));

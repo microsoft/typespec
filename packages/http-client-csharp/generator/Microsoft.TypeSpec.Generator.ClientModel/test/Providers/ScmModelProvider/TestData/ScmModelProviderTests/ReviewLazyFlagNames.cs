@@ -11,11 +11,10 @@ namespace Sample
     public partial class SampleContext { public static SampleContext Default { get; } = new SampleContext(); }
     public static class ReviewLazyFlagRuntime
     {
-        public static void Run(string alias, string siblingName)
+        public static void Run(string alias, string siblingName, string wireName)
         {
             var instance = new Payload();
             var sibling = typeof(Payload).GetProperty(siblingName);
-            var wireName = siblingName == "Other" ? "other" : "detailsIsLazy";
             Assert.AreEqual("{}", Write(instance));
             var items = (IList<string>)typeof(Payload).GetProperty(alias).GetValue(instance);
             Assert.IsNotNull(items);

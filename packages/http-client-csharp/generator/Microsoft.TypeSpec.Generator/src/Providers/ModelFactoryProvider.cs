@@ -763,7 +763,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             IReadOnlyDictionary<string, CSharpType>? historicalParameterTypes = null)
         {
             var (binaryDataParam, fullCtor) = GetBinaryDataParamAndFullCtorForFactoryMethod(modelToInstantiate);
-            IReadOnlyList<MethodBodyStatement> collectionInitialization = GetCollectionInitialization(signature);
+            IReadOnlyList<MethodBodyStatement> collectionInitialization = GetCollectionInitialization(signature, fullCtor);
             var body = new MethodBodyStatements(
             [
                 .. collectionInitialization,
@@ -906,8 +906,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     else if (IsEnumDiscriminator(ctorParam))
                     {
-                        expressions.Add(ctorParam.Type.ToEnum(factoryParam,
-                            ctorParam.Property?.WireInfo?.IsReadOnly == true));
+                        expressions.Add(modelProvider.UsesLegacyModelFactoryArguments && (!factoryParam.Type.IsValueType || factoryParam.Type.IsNullable)
+                            ? new TernaryConditionalExpression(new BinaryOperatorExpression("==", factoryParam, Null, AddParentheses: false),
+                                Default.CastTo(ctorParam.Type), ctorParam.Type.ToEnum(factoryParam))
+                            : ctorParam.Type.ToEnum(factoryParam, ctorParam.Property?.WireInfo?.IsReadOnly == true));
                     }
                     else
                     {
@@ -939,6 +941,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var used = new HashSet<FlattenedPropertyProvider>();
             foreach (var parameter in model.FullConstructor.Signature.Parameters)
             {
+                // Retained wire slots have their own identity. Resolve them before
+                // case-insensitive legacy leaf naming can consume a different input.
+                if (parameter.Property?.IsRetainedFlatteningStorage == true)
+                {
+                    var retained = parameters.FirstOrDefault(candidate => ReferenceEquals(candidate.Property, parameter.Property));
+                    if (retained is not null)
+                    {
+                        consumed.Add(retained);
+                    }
+                    arguments.Add(retained is null ? Default.CastTo(parameter.Type) :
+                        retained.Type.IsValueType && retained.Type.IsNullable && !parameter.Type.IsNullable
+                            ? retained.Invoke("GetValueOrDefault") :
+                        IsNonReadOnlyMemoryList(retained)
+                            ? retained.NullCoalesce(New.Instance(retained.Type.PropertyInitializationType)).ToList() :
+                        retained.Type.IsDictionary
+                            ? new BinaryOperatorExpression("??", retained, New.Instance(retained.Type.PropertyInitializationType), AddParentheses: false) : retained);
+                    continue;
+                }
                 var matching = leaves.Where(leaf => leaf.Path.Count > depth && leaf.Path[depth] == parameter.Property).ToArray();
                 // Legacy factories resolve nested leaves by name, never by collection
                 // element type. A uniquely contextual name preserves combined public
@@ -985,9 +1005,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 else if (matching.Length == 0)
                 {
-                    var retained = parameters.FirstOrDefault(p => parameter.Property?.IsRetainedFlatteningStorage == true &&
-                        ReferenceEquals(p.Property, parameter.Property));
-                    arguments.Add(retained is not null ? retained : Default.CastTo(parameter.Type));
+                    arguments.Add(Default.CastTo(parameter.Type));
                 }
                 else if (matching[0].Path.Count > depth + 1)
                 {
@@ -1011,7 +1029,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     .SelectMany(parameter => leaves.Where(leaf => leaf.Path.Count > depth && leaf.Path[depth] == parameter.Property))
                     .Select(leaf => parameters.FirstOrDefault(parameter => PropertyFlattening.MatchesFlattenedParameter(parameter, leaf)))
                     .Where(p => p is not null && consumed.Contains(p))
-                    .Cast<ParameterProvider>().Distinct().ToArray();
+                    .Cast<ParameterProvider>()
+                    .Concat(consumed.Where(parameter => parameter.Property?.IsRetainedFlatteningStorage == true))
+                    .Distinct().ToArray();
                 if (values.Length > 0 && values.All(value =>
                     (historicalParameterTypes?.GetValueOrDefault(value.Name) ?? value.Type) is { } type &&
                     (type.IsNullable || !type.IsValueType)))
@@ -1141,12 +1161,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return (binaryDataParam, fullConstructor);
         }
 
-        private IReadOnlyList<MethodBodyStatement> GetCollectionInitialization(MethodSignature signature)
+        private IReadOnlyList<MethodBodyStatement> GetCollectionInitialization(MethodSignature signature, ConstructorProvider constructor)
         {
             var statements = new List<MethodBodyStatement>();
             foreach (var param in signature.Parameters)
             {
-                if (param.Property is FlattenedPropertyProvider && param.Type.IsCollection)
+                if (param.Type.IsCollection && (param.Property is FlattenedPropertyProvider ||
+                    param.Property?.IsRetainedFlatteningStorage == true && constructor.Signature.Parameters.Any(parameter =>
+                        parameter.Property is { FlattenedProperties.Count: > 0 } wrapper &&
+                        PropertyFlattening.GetRetainedStorageParameters(wrapper).Any(retained => ReferenceEquals(retained.Property, param.Property)))))
                 {
                     // Path construction handles null before materializing IEnumerable values.
                     // Pre-initializing then ToList-ing an undefined tracking list marks it empty.
@@ -1182,7 +1205,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         }
                         parameters.Add(parameter);
                     }
-                    parameters.AddRange(PropertyFlattening.GetRetainedStorageParameters(param.Property).Select(GetModelFactoryParam));
+                    foreach (var retained in PropertyFlattening.GetRetainedStorageParameters(param.Property))
+                    {
+                        var parameter = GetModelFactoryParam(retained);
+                        if (PropertyFlattening.UsesLegacyFactory(param.Property) &&
+                            (param.Property.Type.IsNullable || param.Property.WireInfo?.IsRequired == false))
+                        {
+                            parameter.Update(type: parameter.Type.WithNullable(true));
+                        }
+                        parameters.Add(parameter);
+                    }
                     continue;
                 }
                 bool isBinaryDataParam = param.Name.Equals(AdditionalBinaryDataParameterName)

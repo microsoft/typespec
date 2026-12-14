@@ -63,6 +63,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var hasPublishedProperties = model.LastContractView?.Properties.Any(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes)) == true;
             var result = new List<PropertyProvider>(properties);
             var names = properties.Select(p => p.Name).Append(model.Name).ToHashSet();
+            names.UnionWith(GetCustomMethodNames(model.CustomCodeView));
             HashSet<string>? customNames = null;
             if (readOnlyProjections && model.CustomCodeView is { } customView)
             {
@@ -85,7 +86,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // a base alias with a descendant's name can duplicate those parameters. Only
             // inspect input/custom metadata here: descendant canonical properties may be
             // waiting for this model's properties and would recursively re-enter Apply.
-            var descendantNames = GetDescendantNames(model.InputModel);
+            var (descendantNames, descendantMemberNames) = GetDescendantNames(model.InputModel);
             foreach (var wrapper in properties)
             {
                 if (wrapper.InputProperty is not InputModelProperty request || request.IsReadOnly && !readOnlyProjections ||
@@ -165,6 +166,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var collections = leaves.Any(p => p.Type.IsCollection);
                 var inputOnly = model.InputModel.Usage.HasFlag(InputModelTypeUsage.Input) && !model.InputModel.Usage.HasFlag(InputModelTypeUsage.Output);
                 var outputOnly = !model.InputModel.Usage.HasFlag(InputModelTypeUsage.Input) && model.InputModel.Usage.HasFlag(InputModelTypeUsage.Output);
+                // Undefined collections do not imply that a dynamic wrapper has no patch
+                // edits. JsonPatch offers no general mutation-state probe, so retain these
+                // wire wrappers instead of suppressing their independently edited state.
+                if (collections && !readOnlyProjections && inputOnly && wrapper.Type.IsNullable &&
+                    (HasDynamicPatch(request.Type) || leaves.OfType<FlattenedPropertyProvider>().Any(projection =>
+                        projection.Path.Take(projection.Path.Count - 1).Any(part => HasDynamicPatch(part.InputProperty?.Type)))))
+                {
+                    continue;
+                }
                 if ((!wrapper.Body.HasSetter && !collections && !getterOnlyProjection && !readOnlyProjections) || collections && !readOnlyProjections &&
                     (leaves.Any(p => !IsMutableCollection(p)) ||
                     !hasPublishedProperties && !inputOnly && !outputOnly && leaves.Any(p => p.Type.IsNullable) ||
@@ -278,6 +288,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         lazyFieldNames.UnionWith(properties.Where(p => p.BackingField != null).Select(p => p.BackingField!.Name));
                         lazyFieldNames.UnionWith(model.CustomCodeView?.Fields.Select(f => f.Name) ?? []);
                         lazyFieldNames.UnionWith(model.CustomCodeView?.Properties.Select(p => p.Name) ?? []);
+                        lazyFieldNames.UnionWith(descendantMemberNames);
                         for (var ancestor = model.BaseModelProvider; ancestor != null; ancestor = ancestor.BaseModelProvider)
                         {
                             lazyFieldNames.UnionWith(ancestor.CanonicalView.Fields.Select(f => f.Name));
@@ -338,9 +349,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. result];
         }
 
-        private static HashSet<string> GetDescendantNames(InputModelType model)
+        private static bool HasDynamicPatch(InputType? type) =>
+            type is not null && GetModel(type) is { } model && model.GetSelfAndBaseModels().Any(current => current.IsDynamicModel);
+
+        private static IEnumerable<string> GetCustomMethodNames(TypeProvider? custom) =>
+            custom?.Methods.Where(method => method.Signature.ExplicitInterface is null &&
+                !method.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Operator)).Select(method => method.Signature.Name) ?? [];
+
+        private static (HashSet<string> ProjectionNames, HashSet<string> MemberNames) GetDescendantNames(InputModelType model)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
+            var memberNames = new HashSet<string>(StringComparer.Ordinal);
             var visited = new HashSet<InputModelType> { model };
             var pending = new Stack<InputModelType>(model.DerivedModels);
             while (pending.TryPop(out var descendant))
@@ -368,6 +387,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 if (provider.CustomCodeView is { } custom)
                 {
+                    memberNames.UnionWith(GetCustomMethodNames(custom));
                     foreach (var name in custom.Properties.Where(p => p.EnclosingType == custom).Select(p => p.Name).Concat(custom.Fields.Select(f => f.Name)))
                     {
                         Reserve(name);
@@ -382,9 +402,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         Reserve(property.Name);
                     }
                 }
-                void Reserve(string name) => names.Add((name == provider.Name ? name + "Property" : name).ToVariableName());
+                void Reserve(string name)
+                {
+                    var memberName = name == provider.Name ? name + "Property" : name;
+                    names.Add(memberName.ToVariableName());
+                    memberNames.Add(memberName);
+                }
             }
-            return names;
+            return (names, memberNames);
         }
 
         private static IReadOnlyList<PropertyProvider> GetExplicitProperties(ModelProvider model, bool inheritedFirst = true)
