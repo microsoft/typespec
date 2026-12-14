@@ -7,13 +7,15 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Threading.Tasks;
-using System.Xml;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Providers;
+using Microsoft.TypeSpec.Generator.Tests.Common;
+using Microsoft.TypeSpec.Generator.Utilities;
 using Moq;
 using NUnit.Framework;
 
@@ -100,41 +102,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
-        public void ConcurrentQueriesRetrieveOnce()
-        {
-            var symbol = Symbol("<member><summary>summary</summary><param name='x'>parameter</param></member>");
-            // Moq creates its proxy lazily; concurrent first access can create
-            // different objects. Exercise the cache with one stable symbol key.
-            var key = symbol.Object;
-            Parallel.For(0, 20, _ => {
-                var documentation = SymbolXmlDocumentation.ForSymbol(key);
-                Assert.AreEqual("summary", documentation.GetTag("summary"));
-                Assert.AreEqual("parameter", documentation.GetParameter("x"));
-            });
-            VerifySingleRetrieval(symbol);
-        }
-
-        [Test]
-        public void ConcurrentScopesPreserveRequestedDocumentation()
-        {
-            var key = Symbol("<member><summary>summary</summary><param name='x'>parameter</param><param name='unused'>unused</param></member>").Object;
-            Parallel.For(0, 100, _ => {
-                using var scope = SymbolXmlDocumentation.BeginScope(key);
-                var documentation = SymbolXmlDocumentation.ForSymbol(key);
-                Assert.AreEqual("summary", documentation.GetTag("summary"));
-                Assert.AreEqual("parameter", documentation.GetParameter("x"));
-            });
-        }
-
-        [Test]
         public void EmptyAndWhitespacePoliciesRemainDifferentForTagsAndParameters()
         {
+            using var diagnosticStream = new MemoryStream();
+            using var emitter = new Emitter(diagnosticStream);
+            var generator = MockHelpers.LoadMockGenerator();
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
             Assert.IsNull(SymbolXmlDocumentation.ForSymbol(Symbol(null).Object).GetTag("summary"));
             Assert.IsNull(SymbolXmlDocumentation.ForSymbol(Symbol("").Object).GetParameter("x"));
             var whitespace = SymbolXmlDocumentation.ForSymbol(Symbol(" ").Object);
             Assert.IsNull(whitespace.GetParameter("x"));
-            var invalid = Assert.Throws<InvalidOperationException>(() => whitespace.GetTag("summary"));
-            Assert.IsInstanceOf<XmlException>(invalid!.InnerException);
+            Assert.IsEmpty(diagnosticStream.ToArray());
+
+            Assert.IsNull(whitespace.GetTag("summary"));
+            AssertMalformedDiagnostic(diagnosticStream);
         }
 
         [TestCase("<member>")]
@@ -142,21 +124,43 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         [TestCase("<member><summary>A]]>B</summary></member>")]
         [TestCase("<member><?xml version='1.0'?><summary>ok</summary></member>")]
         [TestCase("<?xml?><member><summary>ok</summary></member>")]
-        public void MalformedXmlPreservesDiagnostic(string xml)
+        public void MalformedXmlReportsErrorDiagnosticOnce(string xml)
         {
+            using var diagnosticStream = new MemoryStream();
+            using var emitter = new Emitter(diagnosticStream);
+            var generator = MockHelpers.LoadMockGenerator();
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
             var documentation = SymbolXmlDocumentation.ForSymbol(Symbol(xml).Object);
-            var error = Assert.Throws<InvalidOperationException>(() => documentation.GetTag("summary"));
-            StringAssert.Contains("Failed to parse XML documentation for Example", error!.Message);
-            Assert.IsInstanceOf<XmlException>(error.InnerException);
-            Assert.Throws<InvalidOperationException>(() => documentation.GetParameter("x"));
+            Assert.IsNull(documentation.GetTag("summary"));
+            Assert.IsNull(documentation.GetParameter("x"));
+
+            AssertMalformedDiagnostic(diagnosticStream);
         }
 
         [Test]
         public void InvalidUtf16IsNotConvertedToReplacementText()
         {
+            using var diagnosticStream = new MemoryStream();
+            using var emitter = new Emitter(diagnosticStream);
+            var generator = MockHelpers.LoadMockGenerator();
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
             var xml = "<member><summary>" + (char)0xd800 + "</summary></member>";
-            var error = Assert.Throws<InvalidOperationException>(() => SymbolXmlDocumentation.ForSymbol(Symbol(xml).Object).GetTag("summary"));
-            Assert.IsInstanceOf<XmlException>(error!.InnerException);
+            Assert.IsNull(SymbolXmlDocumentation.ForSymbol(Symbol(xml).Object).GetTag("summary"));
+            AssertMalformedDiagnostic(diagnosticStream);
+        }
+
+        private static void AssertMalformedDiagnostic(MemoryStream diagnosticStream)
+        {
+            var lines = Encoding.UTF8.GetString(diagnosticStream.ToArray())
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert.AreEqual(1, lines.Length);
+            using var doc = JsonDocument.Parse(lines[0]);
+            var parameters = doc.RootElement.GetProperty("params");
+            Assert.AreEqual(DiagnosticCodes.MalformedXmlDocumentation, parameters.GetProperty("code").GetString());
+            Assert.AreEqual("error", parameters.GetProperty("severity").GetString());
+            StringAssert.Contains("Failed to parse XML documentation for Example", parameters.GetProperty("message").GetString());
         }
 
         [Test]

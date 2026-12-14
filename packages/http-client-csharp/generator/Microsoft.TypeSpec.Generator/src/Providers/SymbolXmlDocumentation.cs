@@ -8,6 +8,8 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
+using Microsoft.TypeSpec.Generator.Utilities;
 
 namespace Microsoft.TypeSpec.Generator.Providers
 {
@@ -15,21 +17,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
     {
         // Symbols belong to immutable compilation snapshots. Weak keys let both
         // symbols and documentation go when their compilation is no longer used.
-        private static readonly ConditionalWeakTable<ISymbol, Lazy<SymbolXmlDocumentation>> _cache = new();
+        private static readonly ConditionalWeakTable<ISymbol, SymbolXmlDocumentation> _cache = new();
+        private readonly ISymbol _symbol;
         private readonly bool _empty;
         private readonly bool _whitespace;
-        private readonly Lazy<Dictionary<string, Lazy<string?>>> _entries;
+        private string? _xml;
+        private Dictionary<string, Entry>? _entries;
 
         private SymbolXmlDocumentation(ISymbol symbol)
         {
-            var xml = symbol.GetDocumentationCommentXml();
-            _empty = string.IsNullOrEmpty(xml);
-            _whitespace = string.IsNullOrWhiteSpace(xml);
-            _entries = new Lazy<Dictionary<string, Lazy<string?>>>(() => Parse(symbol, xml!));
+            _symbol = symbol;
+            _xml = symbol.GetDocumentationCommentXml();
+            _empty = string.IsNullOrEmpty(_xml);
+            _whitespace = string.IsNullOrWhiteSpace(_xml);
         }
 
         public static SymbolXmlDocumentation ForSymbol(ISymbol symbol) =>
-            _cache.GetValue(symbol, static key => new Lazy<SymbolXmlDocumentation>(() => new SymbolXmlDocumentation(key))).Value;
+            _cache.GetValue(symbol, static key => new SymbolXmlDocumentation(key));
 
         public static Scope BeginScope(ISymbol symbol) => new(symbol);
 
@@ -37,8 +41,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             public void Dispose()
             {
-                if (_cache.TryGetValue(symbol, out var cached) && cached.IsValueCreated &&
-                    cached.Value.HasUnprocessedEntries())
+                if (_cache.TryGetValue(symbol, out var cached) &&
+                    cached.HasUnprocessedEntries())
                 {
                     // Unused elements retain their entire XML tree. Remove only
                     // incomplete entries; fully rendered results can remain cached.
@@ -49,13 +53,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private bool HasUnprocessedEntries()
         {
-            if (!_entries.IsValueCreated)
+            if (_entries is null)
             {
                 return false;
             }
-            foreach (var entry in _entries.Value.Values)
+            foreach (var entry in _entries.Values)
             {
-                if (!entry.IsValueCreated)
+                if (entry.Element is not null)
                 {
                     return true;
                 }
@@ -69,10 +73,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private string? Get(string key)
         {
-            return _entries.Value.TryGetValue(key, out var entry) ? entry.Value : null;
+            if (_entries is null)
+            {
+                _entries = Parse(_symbol, _xml!);
+                _xml = null;
+            }
+            return _entries.TryGetValue(key, out var entry) ? entry.GetValue() : null;
         }
 
-        private static Dictionary<string, Lazy<string?>> Parse(ISymbol symbol, string xml)
+        private static Dictionary<string, Entry> Parse(ISymbol symbol, string xml)
         {
             XDocument document;
             try
@@ -86,11 +95,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     files.Add(reference.SyntaxTree.FilePath);
                 }
-                throw new InvalidOperationException($"Failed to parse XML documentation for {symbol.Name}. " +
-                    $"The malformed XML documentation is located in one or more of the following files: {string.Join(',', files)}", ex);
+                CodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                    DiagnosticCodes.MalformedXmlDocumentation,
+                    $"Failed to parse XML documentation for {symbol.Name}. " +
+                    $"The malformed XML documentation is located in one or more of the following files: {string.Join(',', files)}. {ex.Message}",
+                    severity: EmitterDiagnosticSeverity.Error);
+                return [];
             }
 
-            var entries = new Dictionary<string, Lazy<string?>>(StringComparer.Ordinal);
+            var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
             foreach (var element in document.Descendants())
             {
                 if (element.Name.NamespaceName.Length != 0)
@@ -98,8 +111,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
                 string key;
-                var parameter = element.Name.LocalName == "param";
-                if (parameter && element.Attribute("name") is { } name)
+                if (element.Name.LocalName == "param" && element.Attribute("name") is { } name)
                 {
                     key = "param:" + name.Value;
                 }
@@ -116,28 +128,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                // Keep the parsed element until requested. Lazy releases its factory
-                // after evaluation, and avoids rendering unrelated documentation.
-                entries.Add(key, new Lazy<string?>(() => ProcessEntry(element, parameter)));
+                // Keep the parsed element until requested so unused documentation is not rendered.
+                entries.Add(key, new Entry(element));
             }
             return entries;
-        }
-
-        private static string ProcessEntry(XElement element, bool parameter)
-        {
-            if (parameter)
-            {
-                return ProcessElement(element);
-            }
-
-            try
-            {
-                return ProcessElement(element);
-            }
-            catch (Exception)
-            {
-                return element.Value.Trim();
-            }
         }
 
         internal static string ProcessElement(XElement element)
@@ -155,7 +149,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 switch (node)
                 {
                     case XText text:
-                        builder.Append(text.Value);
+                        var value = text.Value;
+                        if (builder.Length == start)
+                        {
+                            var first = 0;
+                            while (first < value.Length && char.IsWhiteSpace(value[first]))
+                            {
+                                first++;
+                            }
+                            if (first < value.Length)
+                            {
+                                builder.Append(value.AsSpan(first));
+                            }
+                        }
+                        else
+                        {
+                            builder.Append(value);
+                        }
                         break;
                     case XElement child when child.Name.LocalName == "see":
                         var cref = child.Attribute("cref")?.Value;
@@ -175,22 +185,29 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
             }
 
-            // Each nested element used to return its own trimmed string. Trim
-            // that same segment in place instead of allocating another builder.
+            // Trim trailing whitespace in place without shifting or allocating another builder.
             var end = builder.Length;
             while (end > start && char.IsWhiteSpace(builder[end - 1]))
             {
                 end--;
             }
-            var first = start;
-            while (first < end && char.IsWhiteSpace(builder[first]))
-            {
-                first++;
-            }
             builder.Length = end;
-            if (first > start)
+        }
+
+        private sealed class Entry(XElement element)
+        {
+            private string? _value;
+
+            public XElement? Element { get; private set; } = element;
+
+            public string GetValue()
             {
-                builder.Remove(start, first - start);
+                if (Element is { } element)
+                {
+                    _value = ProcessElement(element);
+                    Element = null;
+                }
+                return _value!;
             }
         }
     }
