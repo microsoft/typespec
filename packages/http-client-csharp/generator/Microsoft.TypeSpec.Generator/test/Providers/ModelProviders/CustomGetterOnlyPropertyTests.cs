@@ -547,6 +547,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 [
                     InputFactory.Property("meows", InputPrimitiveType.Boolean),
                     InputFactory.Property("region", InputPrimitiveType.String),
+                    InputFactory.Property("count", InputPrimitiveType.Int32),
                 ],
                 null,
                 [],
@@ -591,6 +592,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                     {
                         public new string Kind => base.Kind;
                         public string Region { get; set; } = "west";
+                        public int Count { get; set; } = GetDefaultCount();
+                        private static int GetDefaultCount() => 42;
                     }
                 }
                 """;
@@ -599,15 +602,78 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 inputModelTypes: [rootModel, midModel, leafModel],
                 compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("ProtectedDisc.cs", customSource)]));
 
+            var midProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "MidProtectedDisc");
+            var midCode = new TypeProviderWriter(midProvider).Write().Content;
             var leafProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "LeafProtectedDisc");
             var leafCode = new TypeProviderWriter(leafProvider).Write().Content;
 
+            Assert.That(midCode, Does.Contain("private protected MidProtectedDisc(string kind)"));
+            Assert.That(midCode, Does.Contain("base.Kind = kind;"));
             Assert.That(leafCode, Does.Not.Contain("((global::Sample.Models.RootProtectedDisc)this).Kind"),
                 $"Leaf must not emit CS1540 cast assignment:\n{leafCode}");
-            Assert.That(leafCode, Does.Contain(": base(\"leaf\""),
-                $"Leaf should initialize optional protected-setter discriminator via base constructor:\n{leafCode}");
-            Assert.That(leafCode, Does.Contain("\"west\""),
-                $"Leaf should preserve omitted intermediate property initializer:\n{leafCode}");
+            Assert.That(leafCode, Does.Contain("public LeafProtectedDisc() : base(\"leaf\")"),
+                $"Leaf should call the discriminator-forwarding base constructor without touching optional properties:\n{leafCode}");
+            Assert.That(leafCode, Does.Not.Contain("GetDefaultCount"),
+                $"Leaf must not stringify non-constant property initializers:\n{leafCode}");
+        }
+
+        [Test]
+        public async Task OptionalBaseDiscriminatorWithWritableOverride_PreservesUnqualifiedAssignment()
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: false, isDiscriminator: true);
+            var derivedModel = InputFactory.Model(
+                "DerivedWritableOverride",
+                properties:
+                [
+                    InputFactory.Property("extra", InputPrimitiveType.String),
+                ],
+                discriminatedKind: "TypeA",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+
+            var baseModel = new InputModelType(
+                "BaseVirtualDevice",
+                "Sample.Models",
+                "Sample.Models.BaseVirtualDevice",
+                "public",
+                null,
+                null,
+                "Base device with virtual optional discriminator",
+                InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                [discriminator],
+                null,
+                [],
+                null,
+                discriminator,
+                new Dictionary<string, InputModelType> { ["TypeA"] = derivedModel },
+                null,
+                false,
+                new InputSerializationOptions(),
+                false);
+
+            var customSource = """
+                namespace Sample.Models
+                {
+                    public partial class BaseVirtualDevice
+                    {
+                        public virtual string Kind { get; set; }
+                    }
+
+                    public partial class DerivedWritableOverride
+                    {
+                        public override string Kind { get; set; }
+                    }
+                }
+                """;
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModel, derivedModel],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("VirtualOverride.cs", customSource)]));
+
+            var derivedProvider = (ModelProvider)mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "DerivedWritableOverride");
+            var derivedCode = new TypeProviderWriter(derivedProvider).Write().Content;
+
+            Assert.That(derivedCode, Does.Contain("Kind = \"TypeA\";"));
+            Assert.That(derivedCode, Does.Not.Contain("base.Kind = \"TypeA\";"));
         }
     }
 }
