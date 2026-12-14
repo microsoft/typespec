@@ -19,8 +19,10 @@ namespace Microsoft.TypeSpec.Generator
     internal static partial class ProviderReferenceMapAnalyzer
     {
         private static ProviderReferenceMapResult? _latestResult;
-        private static IReadOnlyList<TypeProvider>? _sessionProviders;
-        private static Dictionary<string, TypeProvider>? _sessionOutputProvidersByName;
+        // Scoped O(1) output-provider lookup active only during a proven-stable lookup scope
+        // (e.g. PrepareForGeneration or ModelReaderWriterContextDefinition.CollectBuildableTypes).
+        private static IReadOnlyList<TypeProvider>? _lookupProviders;
+        private static Dictionary<string, TypeProvider>? _outputProvidersByName;
         private static readonly ConditionalWeakTable<HashSet<string>, Dictionary<string, string[]>> _simpleNameLookupCache = new();
         private static readonly ConditionalWeakTable<HashSet<string>, Dictionary<string, string[]>> _metadataSimpleNameLookupCache = new();
         private static TypeProvider? _preWriteModelFactory;
@@ -33,8 +35,40 @@ namespace Microsoft.TypeSpec.Generator
             ResetPreWriteAccessibility();
             ApplyPreWriteAccessibility(providers);
             Analyze(providers);
-            _sessionProviders = providers;
+            _lookupProviders = providers;
             return new ProviderReferenceMapSession();
+        }
+
+        public static OutputProviderLookupScope BeginOutputProviderLookupScope() =>
+            BeginOutputProviderLookupScope(CodeModelGenerator.Instance.OutputLibrary.TypeProviders);
+
+        internal static OutputProviderLookupScope BeginOutputProviderLookupScope(IReadOnlyList<TypeProvider> providers)
+        {
+            if (ReferenceEquals(providers, _lookupProviders))
+            {
+                return default;
+            }
+
+            var previousProviders = _lookupProviders;
+            var previousLookup = _outputProvidersByName;
+            _lookupProviders = providers;
+            _outputProvidersByName = null;
+            return new OutputProviderLookupScope(previousProviders, previousLookup, restore: true);
+        }
+
+        internal readonly struct OutputProviderLookupScope(
+            IReadOnlyList<TypeProvider>? previousProviders,
+            Dictionary<string, TypeProvider>? previousLookup,
+            bool restore) : IDisposable
+        {
+            public void Dispose()
+            {
+                if (restore)
+                {
+                    _lookupProviders = previousProviders;
+                    _outputProvidersByName = previousLookup;
+                }
+            }
         }
 
         public static bool ShouldWriteProvider(TypeProvider provider) =>
@@ -114,16 +148,16 @@ namespace Microsoft.TypeSpec.Generator
         private static TypeProvider? FindOutputProvider(string name)
         {
             var outputProviders = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
-            if (_sessionProviders is not null && ReferenceEquals(outputProviders, _sessionProviders))
+            if (_lookupProviders is not null && ReferenceEquals(outputProviders, _lookupProviders))
             {
-                if (_sessionOutputProvidersByName is null)
+                if (_outputProvidersByName is null)
                 {
                     var lookup = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
                     AddOutputProviders(outputProviders, lookup);
-                    _sessionOutputProvidersByName = lookup;
+                    _outputProvidersByName = lookup;
                 }
 
-                return _sessionOutputProvidersByName.TryGetValue(name, out var provider) ? provider : null;
+                return _outputProvidersByName.TryGetValue(name, out var provider) ? provider : null;
             }
 
             return FindOutputProviderByName(outputProviders, name);
@@ -193,8 +227,8 @@ namespace Microsoft.TypeSpec.Generator
         {
             RestorePreWriteModelFactoryMethods();
             _latestResult = null;
-            _sessionProviders = null;
-            _sessionOutputProvidersByName = null;
+            _lookupProviders = null;
+            _outputProvidersByName = null;
         }
 
         public static void ApplyPreWriteAccessibility(IReadOnlyList<TypeProvider> providers)
@@ -311,8 +345,8 @@ namespace Microsoft.TypeSpec.Generator
                     generatedDiscriminatorBaseNames);
             }
 
-            _sessionProviders = null;
-            _sessionOutputProvidersByName = null;
+            _lookupProviders = null;
+            _outputProvidersByName = null;
             _latestResult = new ProviderReferenceMapResult(
                 internalizeCandidates,
                 publicCandidates,

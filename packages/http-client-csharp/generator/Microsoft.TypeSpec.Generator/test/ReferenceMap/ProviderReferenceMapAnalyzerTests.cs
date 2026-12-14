@@ -875,6 +875,44 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(lateNested.Type));
         }
 
+        [Test]
+        public void OutputProviderLookupScopeAcceleratesPreAnalysisLookupsAndSupportsNesting()
+        {
+            var extraProviders = Enumerable.Range(0, 100)
+                .Select(i => (TypeProvider)new GeneratedModelTestTypeProvider($"Extra{i}", TypeSignatureModifiers.Public, ns: "Sample"))
+                .ToArray();
+            var outputLibrary = new TestOutputLibrary(extraProviders);
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => outputLibrary);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
+            var unknown = CreateNamedType("Unknown", "Sample");
+            long scopedAllocated;
+            using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
+            {
+                using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
+                {
+                    Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown));
+                }
+
+                // Inner scope disposal must not discard the outer scope's lookup.
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 50; i++)
+                {
+                    _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+                }
+                scopedAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+
+            _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            var beforeLiveScan = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 50; i++)
+            {
+                _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            }
+            var liveScanAllocated = GC.GetAllocatedBytesForCurrentThread() - beforeLiveScan;
+            Assert.Less(scopedAllocated * 5, liveScanAllocated);
+        }
+
         private sealed class EmptySiblingPartialTestTypeProvider : TestTypeProvider
         {
             public EmptySiblingPartialTestTypeProvider(string name, string ns)
