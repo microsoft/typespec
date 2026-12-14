@@ -1,5 +1,23 @@
 # Changelog - @typespec/emitter-framework
 
+## 0.23.0
+
+### Breaking Changes
+
+- [#12495](https://github.com/microsoft/typespec/pull/12495) Make language-specific Alloy peer dependencies optional so emitters only need to install the language packages they use, while keeping Alloy core and the TypeSpec compiler required. The TypeScript-specific `Experimental_CustomTypeToProps` type is exported from the TypeScript entry point rather than the root entry point.
+
+
+## 0.22.0
+
+### Breaking Changes
+
+- [#11980](https://github.com/microsoft/typespec/pull/11980) Enum members use their `application/json` `@encodedName` as their value in the TypeScript and Python components. Rendering `EnumMember`, `ValueExpression` or `Atom` for an enum value now requires a `TspContext`.
+
+### Bug Fixes
+
+- [#12494](https://github.com/microsoft/typespec/pull/12494) Preserve TypeSpec deprecation directives as `@deprecated` JSDoc tags in generated TypeScript declarations and members.
+
+
 ## 0.21.0
 
 ### Features

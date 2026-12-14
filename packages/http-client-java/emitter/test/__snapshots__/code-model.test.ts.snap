@@ -2651,29 +2651,6 @@ clients:
                       - default
                 schema: *a9
             extensions:
-              x-ms-examples:
-                LongRunning CreateJob:
-                  operationId: CreateJob
-                  parameters:
-                    body:
-                      configuration: "{}"
-                      nullableFloatDict:
-                        average: 14.3
-                        max: 15
-                        min: 14
-                  responses:
-                    "202":
-                      headers:
-                        Operation-Location: https://www.example.org
-                    default:
-                      body:
-                        code: Error Code
-                        message: Error Message
-                      headers:
-                        Content-Type: application/json
-                        x-ms-error-code: Error Code
-                  title: LongRunning CreateJob
-                  x-ms-original-file: 2022-06-01-preview/LongRunning_CreateJob.json
               x-ms-long-running-operation: true
             generateProtocolApi: true
             internalApi: false

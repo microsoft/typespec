@@ -49,11 +49,7 @@ public final class SubscriptionResource2Impl
     private String subscriptionResource2Name;
 
     public SubscriptionResource2 create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getTwoSubscriptionResourcesMethodLevelSubscriptionResource2Operations()
-            .putWithResponse(subscriptionId, subscriptionResource2Name, this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.create(Context.NONE);
     }
 
     public SubscriptionResource2 create(Context context) {
@@ -76,11 +72,7 @@ public final class SubscriptionResource2Impl
     }
 
     public SubscriptionResource2 apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getTwoSubscriptionResourcesMethodLevelSubscriptionResource2Operations()
-            .putWithResponse(subscriptionId, subscriptionResource2Name, this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public SubscriptionResource2 apply(Context context) {
@@ -95,17 +87,16 @@ public final class SubscriptionResource2Impl
         azure.resourcemanager.methodsubscriptionid.MethodSubscriptionIdManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.subscriptionId = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "subscriptions");
-        this.subscriptionResource2Name
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "subscriptionResource2s");
+        this.subscriptionId = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/providers/Azure.ResourceManager.MethodSubscriptionId/subscriptionResource2s/{subscriptionResource2Name}",
+            "subscriptionId");
+        this.subscriptionResource2Name = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/providers/Azure.ResourceManager.MethodSubscriptionId/subscriptionResource2s/{subscriptionResource2Name}",
+            "subscriptionResource2Name");
     }
 
     public SubscriptionResource2 refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getTwoSubscriptionResourcesMethodLevelSubscriptionResource2Operations()
-            .getWithResponse(subscriptionId, subscriptionResource2Name, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public SubscriptionResource2 refresh(Context context) {

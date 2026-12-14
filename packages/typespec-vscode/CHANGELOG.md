@@ -1,5 +1,13 @@
 # Change Log - typespec-vscode
 
+## 1.19.0
+
+No changes, version bump only.
+
+## 1.18.0
+
+No changes, version bump only.
+
 ## 1.17.0
 
 No changes, version bump only.

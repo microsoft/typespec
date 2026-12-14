@@ -81,10 +81,7 @@ public final class StorageAccountImpl implements StorageAccount, StorageAccount.
     }
 
     public StorageAccount create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getStorageAccounts()
-            .createOrUpdate(resourceGroupName, accountName, this.innerModel(), Context.NONE);
-        return this;
+        return this.create(Context.NONE);
     }
 
     public StorageAccount create(Context context) {
@@ -106,10 +103,7 @@ public final class StorageAccountImpl implements StorageAccount, StorageAccount.
     }
 
     public StorageAccount apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getStorageAccounts()
-            .createOrUpdate(resourceGroupName, accountName, this.innerModel(), Context.NONE);
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public StorageAccount apply(Context context) {
@@ -123,16 +117,16 @@ public final class StorageAccountImpl implements StorageAccount, StorageAccount.
         azure.resourcemanager.multiservicesharedmodels.combined.CombinedManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroups");
-        this.accountName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "storageAccounts");
+        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Storage/storageAccounts/{accountName}",
+            "resourceGroupName");
+        this.accountName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Storage/storageAccounts/{accountName}",
+            "accountName");
     }
 
     public StorageAccount refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getStorageAccounts()
-            .getByResourceGroupWithResponse(resourceGroupName, accountName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public StorageAccount refresh(Context context) {

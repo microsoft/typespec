@@ -78,6 +78,8 @@ public final class SubclassImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The propertyInSubclass operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -129,10 +131,8 @@ public final class SubclassImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> propertyInSubclassWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.propertyInSubclass(this.client.getEndpoint(), contentType,
-            accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.propertyInSubclass(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -185,9 +185,7 @@ public final class SubclassImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> propertyInSubclassWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.propertyInSubclassSync(this.client.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.propertyInSubclassSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 }

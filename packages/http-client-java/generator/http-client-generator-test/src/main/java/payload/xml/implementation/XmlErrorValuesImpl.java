@@ -76,6 +76,8 @@ public final class XmlErrorValuesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -99,8 +101,8 @@ public final class XmlErrorValuesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return FluxUtil.withContext(context -> service.get(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.get(this.client.getEndpoint(), APPLICATION_XML, requestOptions, context));
     }
 
     /**
@@ -125,7 +127,6 @@ public final class XmlErrorValuesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/xml";
-        return service.getSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSync(this.client.getEndpoint(), APPLICATION_XML, requestOptions, Context.NONE);
     }
 }

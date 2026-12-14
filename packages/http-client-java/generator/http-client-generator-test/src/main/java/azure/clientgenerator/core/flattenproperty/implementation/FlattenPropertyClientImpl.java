@@ -206,6 +206,8 @@ public final class FlattenPropertyClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The putFlattenModel operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -248,10 +250,8 @@ public final class FlattenPropertyClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putFlattenModelWithResponseAsync(BinaryData input,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putFlattenModel(this.getEndpoint(), contentType, accept, input,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.putFlattenModel(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -294,10 +294,8 @@ public final class FlattenPropertyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putFlattenModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putFlattenModelSync(this.getEndpoint(), contentType, accept, input, requestOptions,
-            Context.NONE);
+        return service.putFlattenModelSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -348,10 +346,8 @@ public final class FlattenPropertyClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putNestedFlattenModelWithResponseAsync(BinaryData input,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putNestedFlattenModel(this.getEndpoint(), contentType, accept,
-            input, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putNestedFlattenModel(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -400,10 +396,8 @@ public final class FlattenPropertyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putNestedFlattenModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putNestedFlattenModelSync(this.getEndpoint(), contentType, accept, input, requestOptions,
-            Context.NONE);
+        return service.putNestedFlattenModelSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -442,10 +436,8 @@ public final class FlattenPropertyClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putFlattenUnknownModelWithResponseAsync(BinaryData input,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putFlattenUnknownModel(this.getEndpoint(), contentType, accept,
-            input, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putFlattenUnknownModel(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -482,10 +474,8 @@ public final class FlattenPropertyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putFlattenUnknownModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putFlattenUnknownModelSync(this.getEndpoint(), contentType, accept, input, requestOptions,
-            Context.NONE);
+        return service.putFlattenUnknownModelSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -532,10 +522,8 @@ public final class FlattenPropertyClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putFlattenReadOnlyModelWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putFlattenReadOnlyModel(this.getEndpoint(), contentType, accept,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putFlattenReadOnlyModel(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -580,9 +568,7 @@ public final class FlattenPropertyClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putFlattenReadOnlyModelWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putFlattenReadOnlyModelSync(this.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.putFlattenReadOnlyModelSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 }

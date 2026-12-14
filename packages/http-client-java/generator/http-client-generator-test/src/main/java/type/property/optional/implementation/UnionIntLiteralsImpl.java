@@ -136,6 +136,8 @@ public final class UnionIntLiteralsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * <p><strong>Response Body Schema</strong></p>
@@ -158,9 +160,8 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAllWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getAll(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAll(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -184,8 +185,7 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAllWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getAllSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAllSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -210,9 +210,8 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getDefaultWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getDefault(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getDefault(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -236,8 +235,7 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getDefaultWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getDefaultSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getDefaultSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -262,9 +260,8 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putAllWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putAll(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -289,8 +286,7 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putAllWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putAllSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.putAllSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -315,9 +311,8 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putDefaultWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putDefault(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.putDefault(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -342,7 +337,6 @@ public final class UnionIntLiteralsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putDefaultWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putDefaultSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.putDefaultSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

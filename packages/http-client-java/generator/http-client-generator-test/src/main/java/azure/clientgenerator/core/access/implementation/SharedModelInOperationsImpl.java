@@ -95,6 +95,8 @@ public final class SharedModelInOperationsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The publicMethod operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -118,9 +120,8 @@ public final class SharedModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> publicMethodWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.publicMethod(this.client.getEndpoint(), name, accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.publicMethod(this.client.getEndpoint(), name, APPLICATION_JSON,
+            requestOptions, context));
     }
 
     /**
@@ -145,8 +146,8 @@ public final class SharedModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> publicMethodWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.publicMethodSync(this.client.getEndpoint(), name, accept, requestOptions, Context.NONE);
+        return service.publicMethodSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -172,9 +173,8 @@ public final class SharedModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> internalWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.internal(this.client.getEndpoint(), name, accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.internal(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -199,7 +199,6 @@ public final class SharedModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> internalWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.internalSync(this.client.getEndpoint(), name, accept, requestOptions, Context.NONE);
+        return service.internalSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

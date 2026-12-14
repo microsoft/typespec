@@ -1,8 +1,23 @@
 import { ok, strictEqual } from "assert";
 import { describe, it } from "vitest";
-import { getDoc, getErrorsDoc, getReturnsDoc } from "../../src/lib/decorators.js";
-import { t } from "../../src/testing/index.js";
+import {
+  getDocData,
+  getErrorsDocData,
+  getReturnsDocData,
+  getSourceLocation,
+  type DiagnosticTarget,
+} from "../../src/index.js";
+import { $doc, getDoc, getErrorsDoc, getReturnsDoc } from "../../src/lib/decorators.js";
+import { expectDiagnostics, t } from "../../src/testing/index.js";
+import { $ } from "../../src/typekit/index.js";
 import { Tester } from "../tester.js";
+
+function sourceText(target: DiagnosticTarget | undefined): string {
+  ok(target, "Expected a documentation diagnostic target.");
+  const location = getSourceLocation(target);
+  ok(!location.isSynthetic, "Expected a real source location.");
+  return location.file.text.slice(location.pos, location.end).trim();
+}
 
 describe("compiler: checker: doc comments", () => {
   const expectedMainDoc = "This is a doc comment.";
@@ -342,19 +357,23 @@ describe("@param", () => {
   });
 
   it("preserves @param docs through wrappers over templated operation instances", async () => {
-    const result = (await Tester.compile(`
+    const { program, target } = await Tester.compile(t.code`
       /**
        * @param wrappedSelection Doc comment
        */
-      op /*source*/source<T>(wrappedSelection: T, other: string): void;
+      op source<T>(wrappedSelection: T, other: string): void;
       model ParametersWrapper<O extends Reflection.Operation> {
         value: O::parameters;
       }
       alias WrappedParameters = ParametersWrapper<source<string>>;
-      op /*target*/target(...WrappedParameters.value::type): void;
-    `)) as any;
-    const doc = getDoc(result.program, result.target.parameters.properties.get("wrappedSelection"));
-    strictEqual(doc, "Doc comment");
+      op ${t.op("target")}(...WrappedParameters.value::type): void;
+    `);
+    const parameter = target.parameters.properties.get("wrappedSelection")!;
+    strictEqual(getDoc(program, parameter), "Doc comment");
+    strictEqual(
+      sourceText(getDocData(program, parameter)?.sourceTarget),
+      "@param wrappedSelection Doc comment",
+    );
   });
 
   it("preserves @param docs through nested wrappers over templated operation instances", async () => {
@@ -560,5 +579,174 @@ describe("@prop", () => {
     strictEqual(getDoc(program, Base), "This is the model doc.");
     strictEqual(getDoc(program, Base.properties.get("name")!), "This is the name prop doc.");
     strictEqual(getDoc(program, Base.properties.get("age")!), "This is the age prop doc.");
+  });
+});
+
+describe("documentation source targets", () => {
+  it("exposes the source of a property tag alongside its documentation text", async () => {
+    const { Foo, program } = await Tester.compile(t.code`
+      /** @prop name Documented */
+      model ${t.model("Foo")} { name: string; }
+    `);
+    const docData = getDocData(program, Foo.properties.get("name")!);
+
+    ok(docData);
+    strictEqual(docData.value, "Documented");
+    strictEqual(sourceText(docData.sourceTarget), "@prop name Documented");
+  });
+
+  it("finds effective comment and decorator sources, or undefined when absent", async () => {
+    const { Foo, Decorated, program } = await Tester.compile(t.code`
+      model ${t.model("Foo")} {
+        /** Property documentation */
+        name: string;
+        other: string;
+      }
+      /** Original comment */
+      @doc("Explicit documentation")
+      model ${t.model("Decorated")} {}
+    `);
+
+    strictEqual(
+      sourceText(getDocData(program, Foo.properties.get("name")!)?.sourceTarget),
+      "/** Property documentation */",
+    );
+    strictEqual(getDocData(program, Foo.properties.get("other")!), undefined);
+    strictEqual(getDoc(program, Decorated), "Explicit documentation");
+    strictEqual(
+      sourceText(getDocData(program, Decorated)?.sourceTarget),
+      '@doc("Explicit documentation")',
+    );
+  });
+
+  it("returns undefined for documentation on a programmatically created type", async () => {
+    const { program } = await Tester.compile("");
+    const model = $(program).model.create({
+      name: "Programmatic",
+      properties: {},
+      decorators: [[$doc, "Programmatic documentation"]],
+    });
+
+    const docData = getDocData(program, model);
+    ok(docData);
+    strictEqual(docData.value, "Programmatic documentation");
+    strictEqual(docData.sourceTarget, undefined);
+  });
+
+  it("uses the declaration when multiple comments contribute to the main documentation", async () => {
+    const { Foo, program } = await Tester.compile(t.code`
+      /** First */
+      /** Second */
+      model ${t.model("Foo")} {}
+    `);
+
+    strictEqual(getDoc(program, Foo), "FirstSecond");
+    strictEqual(getDocData(program, Foo)?.sourceTarget, Foo.node);
+  });
+
+  it("preserves an augmented decorator as the source through property spreads", async () => {
+    const { Source, Copy, program } = await Tester.compile(t.code`
+      model ${t.model("Source")} { name: string; }
+      @@doc(Source.name, "Augmented documentation");
+      model ${t.model("Copy")} { ...Source; }
+    `);
+    const source = getDocData(program, Source.properties.get("name")!)?.sourceTarget;
+    const copy = getDocData(program, Copy.properties.get("name")!)?.sourceTarget;
+
+    strictEqual(sourceText(source), '@@doc(Source.name, "Augmented documentation");');
+    strictEqual(copy, source);
+  });
+
+  it("tracks property tag overrides, including unchanged and empty text", async () => {
+    const { Source, Middle, Copy, Empty, program } = await Tester.compile(t.code`
+      model ${t.model("Source")} {
+        /** Shared text */
+        name: string;
+      }
+      /** @prop name Shared text */
+      model ${t.model("Middle")} { ...Source; }
+      model ${t.model("Copy")} { ...Middle; }
+      /** @prop name */
+      model ${t.model("Empty")} { ...Source; }
+    `);
+    const source = getDocData(program, Source.properties.get("name")!)?.sourceTarget;
+    const middle = getDocData(program, Middle.properties.get("name")!)?.sourceTarget;
+    const copy = getDocData(program, Copy.properties.get("name")!)?.sourceTarget;
+
+    strictEqual(sourceText(source), "/** Shared text */");
+    strictEqual(sourceText(middle), "@prop name Shared text");
+    strictEqual(copy, middle);
+    strictEqual(getDocData(program, Empty.properties.get("name")!)?.sourceTarget, source);
+    strictEqual(getDoc(program, Empty.properties.get("name")!), "Shared text");
+  });
+
+  it("preserves parameter comment overrides across copied operations", async () => {
+    const { source, middle, copy, program } = await Tester.compile(t.code`
+      /** @param name Original */
+      op ${t.op("source")}(name: string): void;
+      /** @param name Override */
+      op ${t.op("middle")} is source;
+      op ${t.op("copy")} is middle;
+    `);
+    const original = getDocData(program, source.parameters.properties.get("name")!)?.sourceTarget;
+    const override = getDocData(program, middle.parameters.properties.get("name")!)?.sourceTarget;
+    const copied = getDocData(program, copy.parameters.properties.get("name")!)?.sourceTarget;
+
+    strictEqual(sourceText(original), "@param name Original");
+    strictEqual(sourceText(override), "@param name Override");
+    strictEqual(copied, override);
+  });
+
+  it("locates operation return and error documentation independently", async () => {
+    const { source, copy, program } = await Tester.compile(t.code`
+      /**
+       * @returns Result documentation
+       * @errors Error documentation
+       */
+      op ${t.op("source")}(): string;
+      @returnsDoc("Explicit result")
+      op ${t.op("copy")} is source;
+    `);
+
+    ok(
+      sourceText(getReturnsDocData(program, source)?.sourceTarget).startsWith(
+        "@returns Result documentation",
+      ),
+    );
+    strictEqual(
+      sourceText(getReturnsDocData(program, copy)?.sourceTarget),
+      '@returnsDoc("Explicit result")',
+    );
+    const errorSource = getErrorsDocData(program, source)?.sourceTarget;
+    ok(sourceText(errorSource).startsWith("@errors Error documentation"));
+    strictEqual(getErrorsDocData(program, copy)?.sourceTarget, errorSource);
+  });
+
+  it("honors suppression at the source of copied documentation", async () => {
+    const { Middle, Copy, Other, program } = await Tester.compile(t.code`
+      model Source { name: string; }
+      #suppress "deprecated" "Intentional"
+      /** @prop name Suppressed documentation */
+      model ${t.model("Middle")} { ...Source; }
+      model ${t.model("Copy")} { ...Middle; }
+      /** @prop name Other documentation */
+      model ${t.model("Other")} { ...Source; }
+    `);
+    const target = getDocData(program, Copy.properties.get("name")!)?.sourceTarget;
+    strictEqual(target, getDocData(program, Middle.properties.get("name")!)?.sourceTarget);
+    ok(target);
+    const otherTarget = getDocData(program, Other.properties.get("name")!)?.sourceTarget;
+    ok(otherTarget);
+
+    program.reportDiagnostic({ code: "deprecated", severity: "warning", message: "test", target });
+    program.reportDiagnostic({
+      code: "deprecated",
+      severity: "warning",
+      message: "test",
+      target: otherTarget,
+    });
+    expectDiagnostics(program.diagnostics, [{ code: "deprecated" }]);
+    strictEqual(program.diagnostics[0].target, otherTarget);
+    strictEqual(sourceText(otherTarget), "@prop name Other documentation");
   });
 });

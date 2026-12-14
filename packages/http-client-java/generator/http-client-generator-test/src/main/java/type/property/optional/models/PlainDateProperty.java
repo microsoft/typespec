@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -75,21 +74,14 @@ public final class PlainDateProperty implements JsonSerializable<PlainDateProper
      */
     @Generated
     public static PlainDateProperty fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            PlainDateProperty deserializedPlainDateProperty = new PlainDateProperty();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return type.property.optional.implementation.ClientUtils.readObject(jsonReader, PlainDateProperty::new,
+            (deserializedPlainDateProperty, fieldName, reader) -> {
                 if ("property".equals(fieldName)) {
                     deserializedPlainDateProperty.property
                         = reader.getNullable(nonNullReader -> LocalDate.parse(nonNullReader.getString()));
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedPlainDateProperty;
-        });
+            });
     }
 }

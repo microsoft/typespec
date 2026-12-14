@@ -220,6 +220,8 @@ public final class StandardClientImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Adds a user or replaces a user's fields.
      * 
@@ -258,10 +260,9 @@ public final class StandardClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> createOrReplaceWithResponseAsync(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.createOrReplace(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), name, contentType, accept, resource, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.createOrReplace(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                name, APPLICATION_JSON, APPLICATION_JSON, resource, requestOptions, context));
     }
 
     /**
@@ -302,10 +303,8 @@ public final class StandardClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrReplaceWithResponse(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createOrReplaceSync(this.getEndpoint(), this.getServiceVersion().getVersion(), name, contentType,
-            accept, resource, requestOptions, Context.NONE);
+        return service.createOrReplaceSync(this.getEndpoint(), this.getServiceVersion().getVersion(), name,
+            APPLICATION_JSON, APPLICATION_JSON, resource, requestOptions, Context.NONE);
     }
 
     /**
@@ -546,9 +545,8 @@ public final class StandardClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> deleteWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.delete(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            name, accept, requestOptions, context));
+            name, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -588,8 +586,7 @@ public final class StandardClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> deleteWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.deleteSync(this.getEndpoint(), this.getServiceVersion().getVersion(), name, accept,
+        return service.deleteSync(this.getEndpoint(), this.getServiceVersion().getVersion(), name, APPLICATION_JSON,
             requestOptions, Context.NONE);
     }
 
@@ -830,9 +827,8 @@ public final class StandardClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> exportWithResponseAsync(String name, String format,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.export(this.getEndpoint(), this.getServiceVersion().getVersion(),
-            name, format, accept, requestOptions, context));
+            name, format, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -877,9 +873,8 @@ public final class StandardClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> exportWithResponse(String name, String format, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.exportSync(this.getEndpoint(), this.getServiceVersion().getVersion(), name, format, accept,
-            requestOptions, Context.NONE);
+        return service.exportSync(this.getEndpoint(), this.getServiceVersion().getVersion(), name, format,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**

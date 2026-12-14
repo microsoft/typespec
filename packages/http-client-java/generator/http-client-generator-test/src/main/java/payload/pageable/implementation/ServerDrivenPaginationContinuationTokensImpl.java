@@ -4,6 +4,8 @@
 
 package payload.pageable.implementation;
 
+import static payload.pageable.implementation.ClientUtils.createPagedResponse;
+
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.HeaderParam;
@@ -21,7 +23,6 @@ import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
-import com.azure.core.http.rest.PagedResponseBase;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -175,6 +176,8 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The requestQueryResponseBody operation.
      * <p><strong>Query Parameters</strong></p>
@@ -212,12 +215,11 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> requestQueryResponseBodySinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(
-                context -> service.requestQueryResponseBody(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "nextToken"), null));
+            .withContext(context -> service.requestQueryResponseBody(this.client.getEndpoint(), APPLICATION_JSON,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
+                getNextLink(res.getValue(), "nextToken"), null));
     }
 
     /**
@@ -325,11 +327,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> requestQueryResponseBodySinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res
-            = service.requestQueryResponseBodySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "nextToken"), null);
+        Response<BinaryData> res = service.requestQueryResponseBodySync(this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "nextToken"),
+            null);
     }
 
     /**
@@ -437,11 +438,11 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> requestHeaderResponseBodySinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.requestHeaderResponseBody(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "nextToken"), null));
+        return FluxUtil
+            .withContext(context -> service.requestHeaderResponseBody(this.client.getEndpoint(), APPLICATION_JSON,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
+                getNextLink(res.getValue(), "nextToken"), null));
     }
 
     /**
@@ -541,11 +542,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> requestHeaderResponseBodySinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res
-            = service.requestHeaderResponseBodySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "nextToken"), null);
+        Response<BinaryData> res = service.requestHeaderResponseBodySync(this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"), getNextLink(res.getValue(), "nextToken"),
+            null);
     }
 
     /**
@@ -645,12 +645,11 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> requestQueryResponseHeaderSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.requestQueryResponseHeader(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")),
-                null));
+        return FluxUtil
+            .withContext(context -> service.requestQueryResponseHeader(this.client.getEndpoint(), APPLICATION_JSON,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
+                res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null));
     }
 
     /**
@@ -758,12 +757,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> requestQueryResponseHeaderSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res
-            = service.requestQueryResponseHeaderSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")),
-            null);
+        Response<BinaryData> res = service.requestQueryResponseHeaderSync(this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"),
+            res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null);
     }
 
     /**
@@ -871,12 +868,11 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>> requestHeaderResponseHeaderSinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.requestHeaderResponseHeader(this.client.getEndpoint(), accept, requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "pets"), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")),
-                null));
+        return FluxUtil
+            .withContext(context -> service.requestHeaderResponseHeader(this.client.getEndpoint(), APPLICATION_JSON,
+                requestOptions, context))
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
+                res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null));
     }
 
     /**
@@ -976,12 +972,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> requestHeaderResponseHeaderSinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res
-            = service.requestHeaderResponseHeaderSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "pets"), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")),
-            null);
+        Response<BinaryData> res = service.requestHeaderResponseHeaderSync(this.client.getEndpoint(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "pets"),
+            res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null);
     }
 
     /**
@@ -1082,12 +1076,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>>
         requestQueryNestedResponseBodySinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.requestQueryNestedResponseBody(this.client.getEndpoint(), accept,
+            .withContext(context -> service.requestQueryNestedResponseBody(this.client.getEndpoint(), APPLICATION_JSON,
                 requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "nestedItems", "pets"),
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
                 getNextLink(res.getValue(), "nestedNext", "nextToken"), null));
     }
 
@@ -1196,12 +1188,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> requestQueryNestedResponseBodySinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res = service.requestQueryNestedResponseBodySync(this.client.getEndpoint(), accept,
-            requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "nestedItems", "pets"), getNextLink(res.getValue(), "nestedNext", "nextToken"),
-            null);
+        Response<BinaryData> res = service.requestQueryNestedResponseBodySync(this.client.getEndpoint(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
+            getNextLink(res.getValue(), "nestedNext", "nextToken"), null);
     }
 
     /**
@@ -1310,12 +1300,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<PagedResponse<BinaryData>>
         requestHeaderNestedResponseBodySinglePageAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil
-            .withContext(context -> service.requestHeaderNestedResponseBody(this.client.getEndpoint(), accept,
+            .withContext(context -> service.requestHeaderNestedResponseBody(this.client.getEndpoint(), APPLICATION_JSON,
                 requestOptions, context))
-            .map(res -> new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                getValues(res.getValue(), "nestedItems", "pets"),
+            .map(res -> createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
                 getNextLink(res.getValue(), "nestedNext", "nextToken"), null));
     }
 
@@ -1416,12 +1404,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private PagedResponse<BinaryData> requestHeaderNestedResponseBodySinglePage(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        Response<BinaryData> res = service.requestHeaderNestedResponseBodySync(this.client.getEndpoint(), accept,
-            requestOptions, Context.NONE);
-        return new PagedResponseBase<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-            getValues(res.getValue(), "nestedItems", "pets"), getNextLink(res.getValue(), "nestedNext", "nextToken"),
-            null);
+        Response<BinaryData> res = service.requestHeaderNestedResponseBodySync(this.client.getEndpoint(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
+        return createPagedResponse(res, getValues(res.getValue(), "nestedItems", "pets"),
+            getNextLink(res.getValue(), "nestedNext", "nextToken"), null);
     }
 
     /**

@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.commonproperties.implementation;
 
+import static azure.resourcemanager.commonproperties.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.commonproperties.fluent.ArmResourceIdentifiersClient;
 import azure.resourcemanager.commonproperties.fluent.models.ArmResourceIdentifierResourceInner;
 import com.azure.core.annotation.BodyParam;
@@ -24,7 +26,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -100,6 +101,8 @@ public final class ArmResourceIdentifiersClientImpl implements ArmResourceIdenti
             @BodyParam("application/json") ArmResourceIdentifierResourceInner resource, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a ArmResourceIdentifierResource.
      * 
@@ -113,11 +116,9 @@ public final class ArmResourceIdentifiersClientImpl implements ArmResourceIdenti
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ArmResourceIdentifierResourceInner>>
         getByResourceGroupWithResponseAsync(String resourceGroupName, String armResourceIdentifierResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, APPLICATION_JSON,
+            context), () -> this.client.getContext());
     }
 
     /**
@@ -137,35 +138,16 @@ public final class ArmResourceIdentifiersClientImpl implements ArmResourceIdenti
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a ArmResourceIdentifierResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param armResourceIdentifierResourceName arm resource name for path.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ArmResourceIdentifierResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ArmResourceIdentifierResourceInner> getByResourceGroupWithResponse(String resourceGroupName,
         String armResourceIdentifierResourceName, Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, APPLICATION_JSON,
+            context);
     }
 
-    /**
-     * Get a ArmResourceIdentifierResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param armResourceIdentifierResourceName arm resource name for path.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ArmResourceIdentifierResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ArmResourceIdentifierResourceInner getByResourceGroup(String resourceGroupName,
         String armResourceIdentifierResourceName) {
@@ -189,13 +171,9 @@ public final class ArmResourceIdentifiersClientImpl implements ArmResourceIdenti
     private Mono<Response<ArmResourceIdentifierResourceInner>> createOrReplaceWithResponseAsync(
         String resourceGroupName, String armResourceIdentifierResourceName,
         ArmResourceIdentifierResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrReplace(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, contentType,
-                accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrReplace(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, APPLICATION_JSON,
+            APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -217,40 +195,16 @@ public final class ArmResourceIdentifiersClientImpl implements ArmResourceIdenti
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a ArmResourceIdentifierResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param armResourceIdentifierResourceName arm resource name for path.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ArmResourceIdentifierResourceInner> createOrReplaceWithResponse(String resourceGroupName,
         String armResourceIdentifierResourceName, ArmResourceIdentifierResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createOrReplaceSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, contentType, accept,
-            resource, context);
+            this.client.getSubscriptionId(), resourceGroupName, armResourceIdentifierResourceName, APPLICATION_JSON,
+            APPLICATION_JSON, resource, context);
     }
 
-    /**
-     * Create a ArmResourceIdentifierResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param armResourceIdentifierResourceName arm resource name for path.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ArmResourceIdentifierResourceInner createOrReplace(String resourceGroupName,
         String armResourceIdentifierResourceName, ArmResourceIdentifierResourceInner resource) {

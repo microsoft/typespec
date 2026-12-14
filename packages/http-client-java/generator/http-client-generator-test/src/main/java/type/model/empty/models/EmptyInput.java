@@ -8,7 +8,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -44,16 +43,9 @@ public final class EmptyInput implements JsonSerializable<EmptyInput> {
      */
     @Generated
     public static EmptyInput fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            EmptyInput deserializedEmptyInput = new EmptyInput();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return type.model.empty.implementation.ClientUtils.readObject(jsonReader, EmptyInput::new,
+            (deserializedEmptyInput, fieldName, reader) -> {
                 reader.skipChildren();
-            }
-
-            return deserializedEmptyInput;
-        });
+            });
     }
 }

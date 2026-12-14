@@ -79,6 +79,8 @@ public final class NamespaceUsagesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Serialize the 'NamespaceModel' as request body.
      * 
@@ -107,9 +109,8 @@ public final class NamespaceUsagesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> namespaceModelSerializableWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.namespaceModelSerializable(this.client.getEndpoint(),
-            contentType, body, requestOptions, context));
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -139,8 +140,7 @@ public final class NamespaceUsagesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> namespaceModelSerializableWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.namespaceModelSerializableSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.namespaceModelSerializableSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
             Context.NONE);
     }
 }

@@ -94,6 +94,10 @@ public final class DifferentBodiesImpl {
             @HeaderParam("accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getAvatarAsPng operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -113,9 +117,8 @@ public final class DifferentBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAvatarAsPngWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return FluxUtil
-            .withContext(context -> service.getAvatarAsPng(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAvatarAsPng(this.client.getEndpoint(), IMAGE_PNG, requestOptions, context));
     }
 
     /**
@@ -137,8 +140,7 @@ public final class DifferentBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAvatarAsPngWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return service.getAvatarAsPngSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAvatarAsPngSync(this.client.getEndpoint(), IMAGE_PNG, requestOptions, Context.NONE);
     }
 
     /**
@@ -162,9 +164,8 @@ public final class DifferentBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAvatarAsJsonWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(
-            context -> service.getAvatarAsJson(this.client.getEndpoint(), accept, requestOptions, context));
+            context -> service.getAvatarAsJson(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -188,7 +189,6 @@ public final class DifferentBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAvatarAsJsonWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getAvatarAsJsonSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAvatarAsJsonSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

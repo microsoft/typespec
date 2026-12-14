@@ -87,11 +87,7 @@ public final class ChildResourceImpl implements ChildResource, ChildResource.Def
     }
 
     public ChildResource create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getChildResourcesInterfaces()
-            .createOrUpdate(resourceGroupName, topLevelArmResourceName, childResourceName, this.innerModel(),
-                Context.NONE);
-        return this;
+        return this.create(Context.NONE);
     }
 
     public ChildResource create(Context context) {
@@ -113,12 +109,7 @@ public final class ChildResourceImpl implements ChildResource, ChildResource.Def
     }
 
     public ChildResource apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getChildResourcesInterfaces()
-            .updateWithResponse(resourceGroupName, topLevelArmResourceName, childResourceName, updateProperties,
-                Context.NONE)
-            .getValue();
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public ChildResource apply(Context context) {
@@ -134,18 +125,19 @@ public final class ChildResourceImpl implements ChildResource, ChildResource.Def
         tsptest.armresourceprovider.ArmResourceProviderManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroups");
-        this.topLevelArmResourceName
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "topLevelArmResources");
-        this.childResourceName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "childResources");
+        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/TspTest.ArmResourceProvider/topLevelArmResources/{topLevelArmResourceName}/childResources/{childResourceName}",
+            "resourceGroupName");
+        this.topLevelArmResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/TspTest.ArmResourceProvider/topLevelArmResources/{topLevelArmResourceName}/childResources/{childResourceName}",
+            "topLevelArmResourceName");
+        this.childResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/TspTest.ArmResourceProvider/topLevelArmResources/{topLevelArmResourceName}/childResources/{childResourceName}",
+            "childResourceName");
     }
 
     public ChildResource refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getChildResourcesInterfaces()
-            .getWithResponse(resourceGroupName, topLevelArmResourceName, childResourceName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public ChildResource refresh(Context context) {

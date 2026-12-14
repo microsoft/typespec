@@ -69,7 +69,7 @@ public final class Uint8AsStringProperty implements JsonSerializable<Uint8AsStri
                 reader.nextToken();
 
                 if ("value".equals(fieldName)) {
-                    value = reader.getNullable(nonNullReader -> Integer.parseInt(nonNullReader.getString()));
+                    value = Integer.parseInt(encode.numeric.implementation.ClientUtils.readEncodedInteger(reader));
                 } else {
                     reader.skipChildren();
                 }

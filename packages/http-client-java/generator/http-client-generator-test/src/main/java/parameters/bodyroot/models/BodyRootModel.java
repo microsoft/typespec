@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -131,12 +130,8 @@ public final class BodyRootModel implements JsonSerializable<BodyRootModel> {
      */
     @Generated
     public static BodyRootModel fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            BodyRootModel deserializedBodyRootModel = new BodyRootModel();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return parameters.bodyroot.implementation.ClientUtils.readObject(jsonReader, BodyRootModel::new,
+            (deserializedBodyRootModel, fieldName, reader) -> {
                 if ("category".equals(fieldName)) {
                     deserializedBodyRootModel.category = reader.getString();
                 } else if ("linkType".equals(fieldName)) {
@@ -146,9 +141,6 @@ public final class BodyRootModel implements JsonSerializable<BodyRootModel> {
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedBodyRootModel;
-        });
+            });
     }
 }

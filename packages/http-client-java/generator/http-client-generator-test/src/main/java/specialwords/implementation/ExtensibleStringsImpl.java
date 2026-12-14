@@ -79,6 +79,8 @@ public final class ExtensibleStringsImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The putExtensibleStringValue operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -109,10 +111,8 @@ public final class ExtensibleStringsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putExtensibleStringValueWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putExtensibleStringValue(this.client.getEndpoint(), contentType,
-            accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putExtensibleStringValue(this.client.getEndpoint(),
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -144,9 +144,7 @@ public final class ExtensibleStringsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putExtensibleStringValueWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putExtensibleStringValueSync(this.client.getEndpoint(), contentType, accept, body,
+        return service.putExtensibleStringValueSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
             requestOptions, Context.NONE);
     }
 }

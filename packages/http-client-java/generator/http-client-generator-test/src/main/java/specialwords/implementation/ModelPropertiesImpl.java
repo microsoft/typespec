@@ -119,6 +119,8 @@ public final class ModelPropertiesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The sameAsModel operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -141,9 +143,8 @@ public final class ModelPropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sameAsModelWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.sameAsModel(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.sameAsModel(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -168,8 +169,7 @@ public final class ModelPropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sameAsModelWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.sameAsModelSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.sameAsModelSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -203,9 +203,8 @@ public final class ModelPropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> dictMethodsWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.dictMethods(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.dictMethods(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -239,8 +238,7 @@ public final class ModelPropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> dictMethodsWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.dictMethodsSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.dictMethodsSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -265,9 +263,8 @@ public final class ModelPropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> withListWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.withList(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.withList(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -292,7 +289,6 @@ public final class ModelPropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> withListWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.withListSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.withListSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

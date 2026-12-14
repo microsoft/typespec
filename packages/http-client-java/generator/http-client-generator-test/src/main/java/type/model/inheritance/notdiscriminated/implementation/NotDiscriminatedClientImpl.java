@@ -186,6 +186,8 @@ public final class NotDiscriminatedClientImpl {
             @BodyParam("application/json") BinaryData input, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The postValid operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -210,9 +212,8 @@ public final class NotDiscriminatedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> postValidWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.postValid(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.postValid(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -239,8 +240,7 @@ public final class NotDiscriminatedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> postValidWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.postValidSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.postValidSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -267,8 +267,8 @@ public final class NotDiscriminatedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getValidWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getValid(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getValid(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -294,8 +294,7 @@ public final class NotDiscriminatedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getValidWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getValidSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getValidSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -335,10 +334,8 @@ public final class NotDiscriminatedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putValidWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.putValid(this.getEndpoint(), contentType, accept, input, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putValid(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+            input, requestOptions, context));
     }
 
     /**
@@ -377,8 +374,7 @@ public final class NotDiscriminatedClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putValidWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putValidSync(this.getEndpoint(), contentType, accept, input, requestOptions, Context.NONE);
+        return service.putValidSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input, requestOptions,
+            Context.NONE);
     }
 }

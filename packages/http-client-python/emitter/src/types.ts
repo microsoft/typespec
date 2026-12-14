@@ -14,7 +14,11 @@ import type {
   SdkType,
   SdkUnionType,
 } from "@azure-tools/typespec-client-generator-core";
-import { isHttpMetadata, UsageFlags } from "@azure-tools/typespec-client-generator-core";
+import {
+  getSdkModel,
+  isHttpMetadata,
+  UsageFlags,
+} from "@azure-tools/typespec-client-generator-core";
 import type { Type } from "@typespec/compiler";
 import { getEncode } from "@typespec/compiler";
 import type { HttpAuth } from "@typespec/http";
@@ -289,6 +293,9 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
       externalTypeInfo: type.external,
     });
   }
+  const isDiscriminatedUnionBase = [...(context.__discriminatedUnionModels?.values() ?? [])].some(
+    (base) => getSdkModel(context, base) === type,
+  );
   const parents: Record<string, any>[] = [];
   const newValue = {
     type: type.kind,
@@ -306,6 +313,7 @@ function emitModel(context: PythonSdkContext, type: SdkModelType): Record<string
     isXml: type.usage & UsageFlags.Xml ? true : false,
     xmlMetadata: getXmlMetadata(type),
     clientNamespace: getClientNamespace(context, type.namespace),
+    ...(isDiscriminatedUnionBase ? { isDiscriminatedUnionBase: true } : {}),
   };
 
   context.__typesMap.set(type, newValue);

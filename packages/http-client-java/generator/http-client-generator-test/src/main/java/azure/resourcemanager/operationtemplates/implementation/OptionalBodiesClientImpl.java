@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.operationtemplates.implementation;
 
+import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.OptionalBodiesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ActionResultInner;
 import azure.resourcemanager.operationtemplates.fluent.models.ChangeAllowanceResultInner;
@@ -29,7 +31,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -139,6 +140,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a Widget.
      * 
@@ -152,11 +155,10 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<WidgetInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String widgetName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -175,35 +177,15 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a Widget.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param widgetName The name of the Widget.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a Widget along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<WidgetInner> getByResourceGroupWithResponse(String resourceGroupName, String widgetName,
         Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a Widget.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param widgetName The name of the Widget.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a Widget.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public WidgetInner getByResourceGroup(String resourceGroupName, String widgetName) {
         return getByResourceGroupWithResponse(resourceGroupName, widgetName, Context.NONE).getValue();
@@ -224,11 +206,10 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<WidgetInner>> patchWithResponseAsync(String resourceGroupName, String widgetName,
         WidgetInner properties) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.patch(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, properties, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.patch(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, properties, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -249,37 +230,15 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Update a Widget.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param widgetName The name of the Widget.
-     * @param properties The resource properties to be updated.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<WidgetInner> patchWithResponse(String resourceGroupName, String widgetName, WidgetInner properties,
         Context context) {
-        final String accept = "application/json";
         return service.patchSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, properties, context);
+            this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, properties, context);
     }
 
-    /**
-     * Update a Widget.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param widgetName The name of the Widget.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public WidgetInner patch(String resourceGroupName, String widgetName) {
         final WidgetInner properties = null;
@@ -300,11 +259,10 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ActionResultInner>> postWithResponseAsync(String resourceGroupName, String widgetName,
         ActionRequest body) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.post(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, widgetName, accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.post(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, widgetName, APPLICATION_JSON, body, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -324,36 +282,15 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * A synchronous resource action.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param widgetName The name of the Widget.
-     * @param body The content of the action request.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response body along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ActionResultInner> postWithResponse(String resourceGroupName, String widgetName, ActionRequest body,
         Context context) {
-        final String accept = "application/json";
         return service.postSync(this.client.getEndpoint(), this.client.getApiVersion(), this.client.getSubscriptionId(),
-            resourceGroupName, widgetName, accept, body, context);
+            resourceGroupName, widgetName, APPLICATION_JSON, body, context);
     }
 
-    /**
-     * A synchronous resource action.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param widgetName The name of the Widget.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ActionResultInner post(String resourceGroupName, String widgetName) {
         final ActionRequest body = null;
@@ -371,11 +308,8 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ChangeAllowanceResultInner>> providerPostWithResponseAsync(ChangeAllowanceRequest body) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.providerPost(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), accept, body, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.providerPost(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), APPLICATION_JSON, body, context), () -> this.client.getContext());
     }
 
     /**
@@ -391,30 +325,14 @@ public final class OptionalBodiesClientImpl implements OptionalBodiesClient {
         return providerPostWithResponseAsync(body).flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * The providerPost operation.
-     * 
-     * @param body The request body.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response body along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ChangeAllowanceResultInner> providerPostWithResponse(ChangeAllowanceRequest body, Context context) {
-        final String accept = "application/json";
         return service.providerPostSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), accept, body, context);
+            this.client.getSubscriptionId(), APPLICATION_JSON, body, context);
     }
 
-    /**
-     * The providerPost operation.
-     * 
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ChangeAllowanceResultInner providerPost() {
         final ChangeAllowanceRequest body = null;

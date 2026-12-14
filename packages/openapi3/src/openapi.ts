@@ -843,8 +843,9 @@ function createOAPIEmitter(
     const values = operations
       .map((op) => func(program, op.operation))
       .filter((op) => op !== undefined) as string[];
-    if (values.length) {
-      return values.join(joinChar);
+    const uniqueValues = [...new Set(values)];
+    if (uniqueValues.length) {
+      return uniqueValues.join(joinChar);
     } else {
       return undefined;
     }
@@ -1418,10 +1419,13 @@ function createOAPIEmitter(
       required: requiredProperties,
     };
 
-    const name =
+    let name =
       "name" in body.type && body.type.name !== ""
         ? getOpenAPITypeName(program, body.type, typeNameOptions)
         : undefined;
+    if (name !== undefined) {
+      name = ensureValidComponentFixedFieldKey(program, body.type, name);
+    }
     if (name) {
       root.components!.schemas![name] = schema;
     }

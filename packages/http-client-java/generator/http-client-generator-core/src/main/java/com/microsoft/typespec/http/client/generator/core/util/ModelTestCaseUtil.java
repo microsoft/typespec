@@ -105,6 +105,8 @@ public class ModelTestCaseUtil {
             return RANDOM.nextDouble() * 100;
         } else if (type.asNullable() == ClassType.BOOLEAN) {
             return RANDOM.nextBoolean();
+        } else if (type.asNullable() == ClassType.BOOLEAN_AS_STRING) {
+            return Boolean.toString(RANDOM.nextBoolean());
         } else if (type == ClassType.STRING) {
             return randomString();
         } else if (type.asNullable() == ClassType.UNIX_TIME_LONG) {

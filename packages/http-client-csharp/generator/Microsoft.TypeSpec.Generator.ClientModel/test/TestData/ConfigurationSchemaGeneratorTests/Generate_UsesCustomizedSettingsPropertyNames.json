@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "properties": {
+    "Clients": {
+      "type": "object",
+      "properties": {
+        "TestService": {
+          "type": "object",
+          "description": "Configuration for TestService.",
+          "properties": {
+            "ServiceUri": {
+              "type": "string",
+              "format": "uri",
+              "description": "Gets or sets the Endpoint."
+            },
+            "RetryEnabled": {
+              "type": "boolean"
+            },
+            "StorageConnectionString": {
+              "type": "string"
+            },
+            "Credential": {
+              "$ref": "#/definitions/credential"
+            },
+            "ClientOptions": {
+              "$ref": "#/definitions/testServiceOptions"
+            }
+          }
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "description": "Configuration for a named client instance."
+      }
+    }
+  },
+  "definitions": {
+    "testServiceOptions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/options"
+        }
+      ]
+    }
+  }
+}

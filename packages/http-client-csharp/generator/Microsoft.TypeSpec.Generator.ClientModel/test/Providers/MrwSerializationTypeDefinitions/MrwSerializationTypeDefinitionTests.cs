@@ -5,8 +5,12 @@ using System;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -16,6 +20,7 @@ using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
+using Microsoft.TypeSpec.Generator.Utilities;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializationTypeDefinitions
@@ -758,6 +763,89 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.IsTrue(
                 writeBody.Contains("WriteStringValue(") && writeBody.Contains("ToString()"),
                 "Referenced extensible enum should serialize via its underlying string value.");
+        }
+
+        [Test]
+        [NonParallelizable]
+        [TestCase("ToolConfig")]
+        [TestCase("MyEnumType")]
+        [TestCase("MyNonExtensibleEnumType")]
+        public async Task LastContractExternalModelUsesMrwFallback(string extType)
+        {
+            // The last contract references an external model from a NuGet package. The backward compatibility
+            // logic must keep treating it as an external type (ModelReaderWriter.Read fallback) instead of
+            // calling a non-existent generated Deserialize method on it.
+            const string pkgName = "Test.External.Models";
+            const string pkgVersion = "1.0.0";
+            string tempDir = Path.Combine(Path.GetTempPath(), "TestArtifacts", Guid.NewGuid().ToString());
+            string nugetCacheDir = Path.Combine(tempDir, "NuGetCache");
+            Directory.CreateDirectory(nugetCacheDir);
+            string dllPath = FakeNuGetPackage.Create(
+                nugetCacheDir: nugetCacheDir,
+                packageName: pkgName,
+                version: pkgVersion,
+                sourceCode: File.ReadAllText(Helpers.GetAssetFileOrDirectoryPath(true, "External")),
+                assemblyVersion: Version.Parse(pkgVersion));
+            InputType inputType;
+            if (string.Equals(extType, "MyNonExtensibleEnumType"))
+            {
+                inputType = InputFactory.Enum(
+                    extType,
+                    underlyingType: InputPrimitiveType.Int32,
+                    values: [
+                        new InputEnumTypeValue("One", 1, InputPrimitiveType.Int32, summary: default, doc: default),
+                        new InputEnumTypeValue("Two", 2, InputPrimitiveType.Int32, summary: default, doc: default),
+                        new InputEnumTypeValue("Three", 3, InputPrimitiveType.Int32, summary: default, doc: default)
+                    ],
+                    external: new InputExternalTypeMetadata($"{pkgName}.{extType}", pkgName, null));
+            }
+            else
+            {
+                inputType = InputFactory.Model(
+                    extType,
+                    external: new InputExternalTypeMetadata($"{pkgName}.{extType}", pkgName, null));
+            }
+            InputModelType inputModel = InputFactory.Model("A2AToolboxTool", properties:
+                [
+                    InputFactory.Property("toolConfig", inputType),
+                    InputFactory.Property("toolConfigs", InputFactory.Dictionary(inputType))
+                ]);
+            try
+            {
+                await MockHelpers.LoadMockGeneratorAsync(
+                    inputModels: () => [inputModel],
+                    lastContractCompilation: async () =>
+                    {
+                        // Both the external type resolver and the last contract compilation need the package.
+                        ScmCodeModelGenerator.Instance.AddMetadataReference(MetadataReference.CreateFromFile(dllPath));
+                        return await Helpers.GetCompilationFromDirectoryAsync(parameters:extType);
+                    });
+
+                ModelProvider? model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+                Assert.IsNotNull(model);
+                foreach (var property in model!.Properties)
+                {
+                    CSharpType externalType = property.Type.IsDictionary ? property.Type.ElementType : property.Type;
+                    Assert.IsTrue(externalType.IsFrameworkType, $"{property.Name} should reference the external framework type.");
+                }
+
+                MrwSerializationTypeDefinition serialization = model.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single();
+                MethodProvider deserializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("Deserialize"));
+                MethodProvider serializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("JsonModelWriteCore"));
+                using var writer = new CodeWriter();
+                StringBuilder sbRoundtrip = new();
+                writer.WriteMethod(deserializationMethod);
+                sbRoundtrip.Append(writer.ToString(false));
+                writer.WriteMethod(serializationMethod);
+                sbRoundtrip.Append(writer.ToString(false));
+                Assert.AreEqual(Helpers.GetExpectedFromFile(parameters: extType), sbRoundtrip.ToString());
+
+            }
+            finally
+            {
+                ExternalTypeReferenceResolver.Reset();
+                Directory.Delete(tempDir, true);
+            }
         }
 
         [Test]

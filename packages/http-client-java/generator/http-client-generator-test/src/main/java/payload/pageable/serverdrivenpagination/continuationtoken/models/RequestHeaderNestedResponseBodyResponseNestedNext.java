@@ -8,7 +8,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -62,21 +61,14 @@ public final class RequestHeaderNestedResponseBodyResponseNestedNext
      */
     @Generated
     public static RequestHeaderNestedResponseBodyResponseNestedNext fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            RequestHeaderNestedResponseBodyResponseNestedNext deserializedRequestHeaderNestedResponseBodyResponseNestedNext
-                = new RequestHeaderNestedResponseBodyResponseNestedNext();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return payload.pageable.implementation.ClientUtils.readObject(jsonReader,
+            RequestHeaderNestedResponseBodyResponseNestedNext::new,
+            (deserializedRequestHeaderNestedResponseBodyResponseNestedNext, fieldName, reader) -> {
                 if ("nextToken".equals(fieldName)) {
                     deserializedRequestHeaderNestedResponseBodyResponseNestedNext.nextToken = reader.getString();
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedRequestHeaderNestedResponseBodyResponseNestedNext;
-        });
+            });
     }
 }

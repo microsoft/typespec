@@ -107,14 +107,9 @@ async function extractPackageNameFromTgzFile(tgzFilePath: string): Promise<strin
 
     await tar.t({
       file: tgzFilePath,
-      onReadEntry: (entry) => {
+      onEntry: async (entry) => {
         if (entry.path === "package/package.json") {
-          entry.on("data", (chunk) => {
-            if (packageJsonContent === null) {
-              packageJsonContent = "";
-            }
-            packageJsonContent += chunk.toString();
-          });
+          packageJsonContent = await entry.text();
         }
       },
     });
