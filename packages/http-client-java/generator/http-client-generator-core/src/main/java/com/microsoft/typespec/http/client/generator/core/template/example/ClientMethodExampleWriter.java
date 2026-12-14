@@ -6,6 +6,7 @@ package com.microsoft.typespec.http.client.generator.core.template.example;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.RequestParameterLocation;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClassType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethod;
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethodExample;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethodParameter;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethodType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientModel;
@@ -47,6 +48,11 @@ public class ClientMethodExampleWriter {
     private final Consumer<JavaBlock> responseAssertionWriter;
     private final ModelExampleWriter.ExampleNodeModelInitializationVisitor nodeVisitor
         = new ModelExampleWriter.ExampleNodeModelInitializationVisitor();
+
+    public ClientMethodExampleWriter(ClientMethodExample example) {
+        this(example.getClientMethod(), CodeNamer.toCamelCase(example.getSyncClient().getClassName()),
+            example.getProxyMethodExample());
+    }
 
     public ClientMethodExampleWriter(ClientMethod method, String clientVarName, ProxyMethodExample proxyMethodExample) {
 

@@ -450,6 +450,32 @@ describe("emit diagnostic", () => {
       message: "Cannot reference template instances.",
     });
   });
+
+  it("emit diagnostic if target is a template parameter via a template instance member", async () => {
+    const diagnostics = await diagnose(`
+      model Test<T> { a: T }
+      model Foo {}
+      model Bar is Test<Foo>;
+
+      @@customName(Bar.a::type, "A string Foo");
+    `);
+    expectDiagnostics(diagnostics, {
+      code: "augment-decorator-target",
+      message: "Cannot augment a template parameter.",
+    });
+  });
+
+  it("emit diagnostic if target is a template parameter via a template declaration member", async () => {
+    const diagnostics = await diagnose(`
+      model Test<T> { a: T }
+
+      @@customName(Test.a::type, "A string Foo");
+    `);
+    expectDiagnostics(diagnostics, {
+      code: "augment-decorator-target",
+      message: "Cannot augment a template parameter.",
+    });
+  });
 });
 
 describe("augment location", () => {

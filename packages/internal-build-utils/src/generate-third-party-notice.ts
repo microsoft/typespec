@@ -119,7 +119,7 @@ function getUrl(pkg: any) {
     url = pkg.repository?.url;
   }
   if (!url) {
-    throw new Error(`Cannot find URL for ${pkg}`);
+    url = pkg.homepage || `https://www.npmjs.com/package/${pkg.name}`;
   }
   url = url.replace(/^git\+/, "");
   url = url.replace(/\.git$/, "");

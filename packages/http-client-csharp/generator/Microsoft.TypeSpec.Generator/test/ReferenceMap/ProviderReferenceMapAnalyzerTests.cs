@@ -588,6 +588,165 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
+        public void ExtensibleEnumDiscriminatorRemainsPublicWhenOutputBaseModelIsRooted()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+            CodeModelGenerator.Instance.AddTypeToKeep(baseProvider);
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsFalse(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsUnrooted()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void FixedEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsRooted()
+        {
+            var kindEnum = InputFactory.StringEnum(
+                "SnakeKind",
+                [("Cobra", "cobra")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: false);
+            var discriminator = InputFactory.Property(
+                "kind",
+                kindEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "Cobra",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "cobra");
+            var baseInput = InputFactory.Model(
+                "Snake",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [kindEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "Snake");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "SnakeKind");
+            CodeModelGenerator.Instance.AddTypeToKeep(baseProvider);
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsExplicitlyInternal()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: "internal",
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: "internal",
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
         public void NestedKnownDiscriminatorVariantRemainsPublicWhenOuterBaseIsCustomRoot()
         {
             var innerDiscriminator = InputFactory.Property(
@@ -1776,6 +1935,106 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             var codeFile = new TypeProviderWriter(generatedModel).Write();
             StringAssert.DoesNotContain("RemovedModel", codeFile.Content);
             StringAssert.Contains("internal partial class GeneratedModel", codeFile.Content);
+        }
+
+        [Test]
+        public void EmptySiblingPartialIsNotWrittenWhileEmptyPrimaryAndNonEmptySiblingsAreWritten()
+        {
+            var client = new ClientTestTypeProvider("SampleClient", "Sample");
+            var emptySibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var trimmedSibling = new SiblingPartialTestTypeProvider("SampleClient", "Sample");
+            var unreferencedHelper = new NonRootedNestedTestTypeProvider("UnusedHelper", trimmedSibling, "Sample");
+            trimmedSibling.NestedTypesInternal = [unreferencedHelper];
+            var customBaseView = new TestTypeProvider(
+                "SampleClient",
+                TypeSignatureModifiers.Public,
+                ns: "Sample",
+                baseType: CreateNamedType("CustomBaseClient", "Sample"));
+            var emptySiblingWithCustomBase = new SiblingPartialTestTypeProvider(
+                "SampleClient",
+                "Sample",
+                customCodeView: customBaseView);
+            var nonEmptySibling = new SiblingPartialTestTypeProvider(
+                "SampleClient",
+                "Sample",
+                attributes: [new AttributeStatement(typeof(ObsoleteAttribute))]);
+            var baseModelType = CreateNamedType("BaseModel", "Sample");
+            var derivedModel = new TestTypeProvider(
+                "DerivedModel",
+                TypeSignatureModifiers.Public,
+                ns: "Sample",
+                baseType: baseModelType);
+            var emptySerializationSibling = new SiblingPartialTestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: baseModelType);
+            var nonEmptySerializationSibling = new SiblingPartialTestTypeProvider(
+                "DerivedModel",
+                "Sample",
+                baseType: CreateNamedType("OtherBaseModel", "Sample"));
+            derivedModel.Update(serializations: [emptySerializationSibling, nonEmptySerializationSibling]);
+            var outputLibrary = new TestOutputLibrary(
+                client,
+                emptySibling,
+                trimmedSibling,
+                emptySiblingWithCustomBase,
+                nonEmptySibling,
+                derivedModel);
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => outputLibrary,
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+            CodeModelGenerator.Instance.AddTypeToKeep(derivedModel.Type.FullyQualifiedName);
+
+            using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders);
+
+            Assert.IsEmpty(trimmedSibling.NestedTypes);
+            Assert.IsTrue(session.ShouldWriteProvider(client));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySibling));
+            Assert.IsFalse(session.ShouldWriteProvider(trimmedSibling));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySiblingWithCustomBase));
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptySibling));
+            Assert.IsTrue(session.ShouldWriteProvider(derivedModel));
+            Assert.IsFalse(session.ShouldWriteProvider(emptySerializationSibling));
+            Assert.IsTrue(session.ShouldWriteProvider(nonEmptySerializationSibling));
+        }
+
+        private sealed class NonRootedNestedTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider _declaringTypeProvider;
+
+            public NonRootedNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
+                : base(name, TypeSignatureModifiers.Internal, ns: ns)
+            {
+                _declaringTypeProvider = declaringTypeProvider;
+            }
+
+            protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
+
+            protected internal override bool IsRootedByDeclaringType => false;
+        }
+
+        private sealed class SiblingPartialTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider? _customCodeView;
+            private readonly MethodBodyStatement[] _attributes;
+
+            public SiblingPartialTestTypeProvider(
+                string name,
+                string ns,
+                TypeProvider? customCodeView = null,
+                MethodBodyStatement[]? attributes = null,
+                CSharpType? baseType = null)
+                : base(name, TypeSignatureModifiers.Public, ns: ns, baseType: baseType)
+            {
+                _customCodeView = customCodeView;
+                _attributes = attributes ?? [];
+            }
+
+            protected internal override bool IsSiblingPartial => true;
+
+            private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => _customCodeView;
+
+            protected override IReadOnlyList<MethodBodyStatement> BuildAttributes() => _attributes;
         }
 
         private sealed class BodyDependencyTestTypeProvider : TestTypeProvider

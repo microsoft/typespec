@@ -7,6 +7,7 @@ import { HttpCanonicalizer } from "@typespec/http-canonicalization";
 import { Enums } from "./components/enums/enums.jsx";
 import { Models } from "./components/models/models.jsx";
 import { Csproj } from "./components/project/csproj.jsx";
+import { GitIgnore } from "./components/project/gitignore.jsx";
 import { AppSettings, LaunchSettings } from "./components/project/launch-settings.jsx";
 import { ProgramCs } from "./components/project/program.jsx";
 import { ControllersAndInterfaces } from "./components/render-root.jsx";
@@ -112,6 +113,7 @@ export async function $onEmit(context: EmitContext<CSharpServiceEmitterOptions>)
               </Show>
               <Show when={emitProjectFiles}>
                 <Csproj projectName={projectName} useSwaggerUI={useSwaggerUI} />
+                <GitIgnore />
                 <LaunchSettings httpPort={httpPort} httpsPort={httpsPort} />
                 <AppSettings />
               </Show>

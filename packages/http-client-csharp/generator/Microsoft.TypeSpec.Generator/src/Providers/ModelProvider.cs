@@ -130,6 +130,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private IDictionary<string, CSharpType>? _lastContractPropertiesMap;
 
+        // Names of properties already reported as unable to keep their last contract type. Properties can be
+        // built more than once (e.g. for the spec view), so this is used to report each property only once.
+        private HashSet<string>? _reportedUnavailableBackcompatPropertyTypes;
+
         private IReadOnlyList<ModelProvider> BuildDerivedModels()
         {
             var derivedModels = new HashSet<ModelProvider>(_inputModel.DiscriminatedSubtypes.Count + _inputModel.DerivedModels.Count);
@@ -1013,6 +1017,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         CodeModelGenerator.Instance.Emitter.Info(
                             $"Allowing property '{Name}.{outputProperty.Name}' type change to '{outputProperty.Type}'; previous type '{lastContractPropertyType}' is an accepted removal in the ApiCompat baseline.",
                             BackCompatibilityChangeCategory.BaselineAcceptedRemovalSkipped);
+                    }
+                    // Likewise, if the previous property type (or a type nested in it) is no longer generated
+                    // and is not defined in custom code or a referenced assembly (e.g. the model was renamed),
+                    // preserving it would reference a type that does not exist. Keep the current type.
+                    else if (BackCompatHelper.GetUnavailableTypes([lastContractPropertyType]) is { Count: > 0 } unavailableTypes)
+                    {
+                        if ((_reportedUnavailableBackcompatPropertyTypes ??= new(StringComparer.Ordinal)).Add(outputProperty.Name))
+                        {
+                            CodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                                DiagnosticCodes.UnavailableBackcompatType,
+                                $"Could not preserve type '{lastContractPropertyType}' of property '{Name}.{outputProperty.Name}' from the last contract because it references unavailable type(s): {string.Join(", ", unavailableTypes)}. Using '{outputProperty.Type}' instead.");
+                        }
                     }
                     else
                     {

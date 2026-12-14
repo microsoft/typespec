@@ -48,11 +48,11 @@ setup(
         ]
     ),
     install_requires=[
-        "black==26.3.1",
+        "black==26.10.1",
         "docutils>=0.20.1",
         "Jinja2==3.1.6",
         "PyYAML==6.0.3",
-        "tomli==2.0.1",
-        "setuptools==83.0.0",
+        "tomli==2.5.0",
+        "setuptools==84.2.1",
     ],
 )

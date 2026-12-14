@@ -171,7 +171,7 @@ def _serialize_json_model_body(body_parameter: BodyParameter, parameters: list[P
             retval.append(f"    if {p.client_name} is _Unset:")
             retval.append(f"            raise TypeError('missing required argument: {p.client_name}')")
     parameter_string = ", \n".join(
-        f'"{property_name}": {parameter_name}'
+        f"{python_string_literal(property_name)}: {parameter_name}"
         for property_name, parameter_name in body_parameter.property_to_parameter_name.items()
     )
     model_type = cast(ModelType, body_parameter.type)
@@ -191,7 +191,7 @@ def _serialize_multipart_body(builder: BuilderType) -> list[str]:
     retval.append("# Construct form data")
     retval.append(f"_{body_param.client_name} = {{")
     for param in body_param.entries:
-        retval.append(f'    "{param.wire_name}": {param.client_name},')
+        retval.append(f"    {python_string_literal(param.wire_name)}: {param.client_name},")
     retval.append("}")
     return retval
 

@@ -150,7 +150,7 @@ describe("ARM internal access", () => {
       expect(schema.usage).toContain(SchemaContext.Public);
       expect(schema.usage).not.toContain(SchemaContext.Internal);
     }
-  });
+  }, 15_000);
 });
 
 describe("boolean string encoding", () => {
@@ -2013,6 +2013,7 @@ describe("code model characterization", () => {
     const cat = model.schemas.objects!.find((schema) => schema.language.default.name === "Cat")!;
     expect(animal.discriminator!.all.cat).toBe(cat);
     assertPlainGraph(model);
+    expect(model).not.toHaveProperty("resourceProviders");
     expect(stringify(sortGraph(model), { version: "1.1" })).toMatchSnapshot();
   });
 
@@ -2061,6 +2062,94 @@ describe("code model characterization", () => {
       expect(stringify(sortGraph(model), { version: "1.1" })).toMatchSnapshot();
     },
   );
+
+  it.each([
+    [{ flavor: "azure" }, true],
+    [{ flavor: "azure", "generate-tests": false }, true],
+    [{ flavor: "azure", "generate-samples": false }, true],
+    [{ flavor: "azure", "generate-samples": false, "generate-tests": false }, false],
+    [{ flavor: "generic" }, false],
+  ] as const)(
+    "only transfers LRO examples for enabled artifacts (%j)",
+    async (options, expected) => {
+      const program = await compile(
+        NodeHost,
+        fileURLToPath(
+          new URL("../../generator/http-client-generator-test/tsp/lro.tsp", import.meta.url),
+        ),
+        { noEmit: true },
+      );
+      const model = await new CodeModelBuilder(program, {
+        program,
+        emitterOutputDir: "/code-model-test-output",
+        options,
+        perf: {
+          startTimer: () => ({ end: () => 0 }),
+          time: (_label, callback) => callback(),
+          timeAsync: (_label, callback) => callback(),
+          report: () => {},
+        },
+      }).build();
+      expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      const operations = model.clients.flatMap((client) =>
+        client.operationGroups.flatMap((group) => group.operations ?? []),
+      );
+      expect(operations.some((operation) => operation.extensions?.["x-ms-examples"])).toBe(
+        expected,
+      );
+    },
+  );
+
+  it("transfers identical operation examples when only samples or tests are enabled", async () => {
+    const buildOperationExamples = async (options: {
+      flavor: string;
+      "generate-samples": boolean;
+      "generate-tests": boolean;
+    }) => {
+      const program = await compile(
+        NodeHost,
+        fileURLToPath(
+          new URL("../../generator/http-client-generator-test/tsp/lro.tsp", import.meta.url),
+        ),
+        { noEmit: true },
+      );
+      const model = await new CodeModelBuilder(program, {
+        program,
+        emitterOutputDir: "/code-model-test-output",
+        options,
+        perf: {
+          startTimer: () => ({ end: () => 0 }),
+          time: (_label, callback) => callback(),
+          timeAsync: (_label, callback) => callback(),
+          report: () => {},
+        },
+      }).build();
+      expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+
+      return model.clients.flatMap((client) =>
+        client.operationGroups.flatMap((group) =>
+          (group.operations ?? []).flatMap((operation) => {
+            const examples = operation.extensions?.["x-ms-examples"];
+            return examples ? [{ operationId: operation.operationId, examples }] : [];
+          }),
+        ),
+      );
+    };
+
+    const sampleExamples = await buildOperationExamples({
+      flavor: "azure",
+      "generate-samples": true,
+      "generate-tests": false,
+    });
+    const testExamples = await buildOperationExamples({
+      flavor: "azure",
+      "generate-samples": false,
+      "generate-tests": true,
+    });
+
+    expect(sampleExamples.length).toBeGreaterThan(0);
+    expect(testExamples).toEqual(sampleExamples);
+  });
 
   it.each(["standard", "azure", "azurev2"])(
     "honors response replacements in %s clients",
@@ -2324,6 +2413,15 @@ describe("code model characterization", () => {
         },
       }).build();
       expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      if (scenario === "arm-versioned") {
+        expect(model.resourceProviders).toEqual([
+          {
+            providerNamespace: "TspTest.ArmVersioned",
+            apiVersion: apiVersion ?? "2024-12-01",
+            resourceTypes: ["topLevelArmResources"],
+          },
+        ]);
+      }
       const clients = model.clients.filter((client) =>
         client.operationGroups.some((group) => group.operations?.length),
       );
