@@ -1540,10 +1540,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         /// <summary>
         /// Determines whether <paramref name="methodParameter"/> is an optional options bag that carries a required
-        /// wire parameter. Omitting the bag would leave no value for that parameter.
+        /// wire parameter. Omitting the bag would leave no value for that parameter. This runs for every optional
+        /// parameter while building method signatures, so it avoids allocations and checks bag membership first.
         /// </summary>
         internal static bool IsOptionalBagWithRequiredParameter(InputServiceMethod serviceMethod, InputParameter methodParameter)
-            => GetRequiredParametersInOptionalBag(serviceMethod, methodParameter).Any();
+        {
+            if (methodParameter.IsRequired)
+            {
+                return false;
+            }
+
+            foreach (var parameter in serviceMethod.Operation.Parameters)
+            {
+                if (IsRequiredParameterInBag(serviceMethod.Operation, parameter, methodParameter))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// Gets the required wire parameters that callers can only supply through the optional bag
@@ -1558,15 +1574,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var parameter in serviceMethod.Operation.Parameters)
             {
-                if (RequiresCallerValue(serviceMethod.Operation, parameter)
-                    && parameter.MethodParameterSegments is { Count: > 1 } segments
-                    && (ReferenceEquals(segments[0], methodParameter)
-                        || string.Equals(segments[0].Name, methodParameter.Name, StringComparison.OrdinalIgnoreCase)))
+                if (IsRequiredParameterInBag(serviceMethod.Operation, parameter, methodParameter))
                 {
                     yield return parameter;
                 }
             }
         }
+
+        private static bool IsRequiredParameterInBag(InputOperation operation, InputParameter parameter, InputParameter bag)
+            => parameter.MethodParameterSegments is { Count: > 1 } segments
+                && (ReferenceEquals(segments[0], bag)
+                    || string.Equals(segments[0].Name, bag.Name, StringComparison.OrdinalIgnoreCase))
+                && RequiresCallerValue(operation, parameter);
 
         /// <summary>
         /// Determines whether callers must supply a value for <paramref name="parameter"/>. Parameters omitted from

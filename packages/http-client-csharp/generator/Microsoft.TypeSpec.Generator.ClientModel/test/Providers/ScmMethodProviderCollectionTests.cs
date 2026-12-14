@@ -4112,13 +4112,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 protocolMethod.BodyStatements!.ToDisplayString());
         }
 
-        [Test]
-        public async Task OptionsBagOverride_RequiredParamOptionalInBag_ProtocolStaysFlattened()
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task OptionsBagOverride_RequiredParamOptionalInBag_ProtocolStaysFlattened(bool bagIsRequired)
         {
             // https://github.com/microsoft/typespec/issues/11214
             // TCGC does not validate that a required wire parameter maps to a required bag property, so
             // the bag's constructor would not force callers to supply it. Grouping the protocol method
             // would drop the compile-time guarantee the flattened signature provides, so it stays flat.
+            // An optional bag carrying the required wire parameter is generated as required, so both cases
+            // produce the same methods.
             var optionsModel = InputFactory.Model(
                 "GetWidgetOptions",
                 properties:
@@ -4126,7 +4129,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                     InputFactory.Property("id", InputPrimitiveType.String, isRequired: false, isHttpMetadata: true, wireName: "id"),
                 ]);
 
-            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: true, location: InputRequestLocation.Query);
+            var optionsMethodParameter = InputFactory.MethodParameter("options", optionsModel, isRequired: bagIsRequired, location: InputRequestLocation.Query);
 
             var idParam = InputFactory.PathParameter("id", InputPrimitiveType.String, isRequired: true);
             idParam.Update(methodParameterSegments: [optionsMethodParameter, InputFactory.MethodParameter("id", InputPrimitiveType.String, isRequired: false)]);
@@ -4158,6 +4161,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.AreEqual(
                 Helpers.GetExpectedFromFile(),
                 protocolMethod.BodyStatements!.ToDisplayString());
+
+            // The convenience method requires the bag and expands it with direct access for the flattened protocol method.
+            var convenienceMethod = methodCollection.FirstOrDefault(
+                m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
+            Assert.IsNotNull(convenienceMethod);
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
         }
 
         [Test]

@@ -128,23 +128,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var parameter in ServiceMethod.Parameters)
             {
-                if (parameter.Location == InputRequestLocation.Body)
-                {
-                    continue;
-                }
-
-                var requiredParameters = RestClientProvider.GetRequiredParametersInOptionalBag(ServiceMethod, parameter)
-                    .Select(p => $"'{p.Name}'")
-                    .ToList();
-                if (requiredParameters.Count == 0
+                // Check without allocating first; most operations have no such bag.
+                if (parameter.Location == InputRequestLocation.Body
+                    || !RestClientProvider.IsOptionalBagWithRequiredParameter(ServiceMethod, parameter)
                     || !_reportedOptionalBagsWithRequiredParameters.TryAdd(parameter, new object()))
                 {
                     continue;
                 }
 
+                var requiredParameters = string.Join(
+                    ", ",
+                    RestClientProvider.GetRequiredParametersInOptionalBag(ServiceMethod, parameter).Select(p => $"'{p.Name}'"));
                 ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
                     DiagnosticCodes.OptionalParameterWithRequiredParameters,
-                    $"Parameter '{parameter.Name}' of operation '{ServiceMethod.Name}' is optional but contains required parameter(s) {string.Join(", ", requiredParameters)}, so it is generated as a required parameter. Mark '{parameter.Name}' as required to remove this warning.",
+                    $"Parameter '{parameter.Name}' of operation '{ServiceMethod.Name}' is optional but contains required parameter(s) {requiredParameters}, so it is generated as a required parameter. Mark '{parameter.Name}' as required to remove this warning.",
                     ServiceMethod.Operation.CrossLanguageDefinitionId);
             }
         }
