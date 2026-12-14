@@ -244,7 +244,9 @@ function diagnosticMatches(diagnostic: Diagnostic, expectation: DiagnosticMatch)
 }
 
 function strOrRegexMatches(value: string, expectation: string | RegExp): boolean {
-  return typeof expectation === "string" ? value === expectation : expectation.test(value);
+  if (typeof expectation === "string") return value === expectation;
+  expectation.lastIndex = 0;
+  return expectation.test(value);
 }
 
 function matchStrOrRegex(value: string, expectation: string | RegExp, assertMessage: string) {
