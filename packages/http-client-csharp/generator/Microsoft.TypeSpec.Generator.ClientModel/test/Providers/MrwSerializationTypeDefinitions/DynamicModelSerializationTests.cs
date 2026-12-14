@@ -1771,5 +1771,56 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
+
+        [Test]
+        public void EscapesSpecialCharactersInDynamicJsonPath()
+        {
+            var childModel = InputFactory.Model(
+                "dynamicChild",
+                isDynamicModel: true,
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+
+            var inputModel = InputFactory.Model(
+                "dynamicModel",
+                isDynamicModel: true,
+                properties:
+                [
+                    InputFactory.Property(
+                        "items",
+                        InputFactory.Array(childModel),
+                        serializedName: "items\"\\{0}",
+                        isRequired: true),
+                    InputFactory.Property(
+                        "nestedDict",
+                        InputFactory.Array(InputFactory.Dictionary(InputPrimitiveType.String)),
+                        serializedName: "nested\"\\{k}",
+                        isRequired: true)
+                ]);
+
+            MockHelpers.LoadMockGenerator(inputModels: () => [inputModel, childModel]);
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel) as ClientModel.Providers.ScmModelProvider;
+
+            Assert.IsNotNull(model);
+            Assert.IsTrue(model!.IsDynamicModel);
+            var serialization = model.SerializationProviders.SingleOrDefault();
+            Assert.IsNotNull(serialization);
+
+            var writer = new TypeProviderWriter(serialization!);
+            var file = writer.Write();
+
+            var syntaxTree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(file.Content);
+            var syntaxErrors = syntaxTree.GetDiagnostics()
+                .Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
+                .ToList();
+            Assert.IsEmpty(syntaxErrors, $"Generated C# has syntax errors:\n{string.Join("\n", syntaxErrors)}");
+
+            StringAssert.Contains("\"$.items\\\"\\\\{0}\"u8", file.Content);
+            StringAssert.Contains("$\"$.items\\\"\\\\{{0}}[{i}]\"", file.Content);
+            StringAssert.Contains("\"$.nested\\\"\\\\{k}\"u8", file.Content);
+            StringAssert.Contains("$\"$.nested\\\"\\\\{{k}}[{i}]\"", file.Content);
+        }
     }
 }

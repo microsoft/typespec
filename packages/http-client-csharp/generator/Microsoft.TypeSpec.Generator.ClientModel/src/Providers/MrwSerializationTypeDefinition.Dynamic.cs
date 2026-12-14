@@ -6,6 +6,7 @@ using System.ClientModel.Primitives;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -247,7 +248,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var patchIsRemovedCondition = hasPatch.As<bool>().And(patchSnippet.IsRemoved(
                 Utf8Snippets.GetBytes(
-                    new FormattableStringExpression(jsonPathTemplate + $"[{{{parentIndices.Count}}}]", allIndices)
+                    new FormattableStringExpression(BuildJsonPathForElement(serializedName, allIndices), allIndices)
                 .As<string>())));
 
             if (childIsRemovedCondition != null)
@@ -844,7 +845,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private static string BuildJsonPathForElement(string propertySerializedName, List<ValueExpression> indices)
         {
             var count = indices.Count;
-            var result = $"$.{propertySerializedName}";
+            var escapedName = count > 0
+                ? SyntaxFactory.Literal(propertySerializedName).ToString()[1..^1]
+                    .Replace("{", "{{{{")
+                    .Replace("}", "}}}}")
+                : propertySerializedName;
+            var result = $"$.{escapedName}";
             for (int i = 0; i < count; i++)
             {
                 result += indices[i] is MemberExpression
