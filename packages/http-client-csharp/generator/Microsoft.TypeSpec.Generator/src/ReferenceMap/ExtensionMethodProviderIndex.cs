@@ -11,6 +11,7 @@ namespace Microsoft.TypeSpec.Generator
     // A snapshot for one body-reference analysis pass, not a cache across provider rewrites.
     internal sealed class ExtensionMethodProviderIndex
     {
+        private const int AmbiguousProviderIndex = -1;
         private readonly IReadOnlyList<TypeProvider> _providers;
         private readonly Dictionary<string, int> _byName = new(StringComparer.Ordinal);
         private readonly Dictionary<(string Name, string Receiver), int> _byReceiver = new();
@@ -19,9 +20,9 @@ namespace Microsoft.TypeSpec.Generator
         public ExtensionMethodProviderIndex(IReadOnlyList<TypeProvider> providers)
         {
             _providers = providers;
-            for (var i = 0; i < providers.Count; i++)
+            for (var providerIndex = 0; providerIndex < providers.Count; providerIndex++)
             {
-                foreach (var method in providers[i].Methods)
+                foreach (var method in providers[providerIndex].Methods)
                 {
                     var signature = method.Signature;
                     if ((signature.Modifiers & MethodSignatureModifiers.Extension) == 0)
@@ -29,10 +30,10 @@ namespace Microsoft.TypeSpec.Generator
                         continue;
                     }
 
-                    AddProvider(_byName, signature.Name, i);
+                    AddProvider(_byName, signature.Name, providerIndex);
                     if (signature.Parameters.Count > 0)
                     {
-                        AddProvider(_byReceiver, (signature.Name, GetTypeName(signature.Parameters[0].Type)), i);
+                        AddProvider(_byReceiver, (signature.Name, GetTypeName(signature.Parameters[0].Type)), providerIndex);
                     }
                 }
             }
@@ -42,9 +43,9 @@ namespace Microsoft.TypeSpec.Generator
         {
             // ValueTuple's string equality is ordinal, just like the original scan.
             var found = receiverType == null
-                ? _byName.TryGetValue(name, out var provider)
-                : _byReceiver.TryGetValue((name, GetTypeName(receiverType)), out provider);
-            return found && provider >= 0 ? _providers[provider] : null;
+                ? _byName.TryGetValue(name, out var providerIndex)
+                : _byReceiver.TryGetValue((name, GetTypeName(receiverType)), out providerIndex);
+            return found && providerIndex != AmbiguousProviderIndex ? _providers[providerIndex] : null;
         }
 
         private string GetTypeName(CSharpType type)
@@ -57,13 +58,17 @@ namespace Microsoft.TypeSpec.Generator
             return name;
         }
 
-        private static void AddProvider<TKey>(Dictionary<TKey, int> index, TKey key, int provider) where TKey : notnull
+        private static void AddProvider<TKey>(Dictionary<TKey, int> index, TKey key, int providerIndex) where TKey : notnull
         {
             // Multiple overloads within one provider are a single match. A match
             // in a different provider makes the key permanently ambiguous.
-            if (!index.TryAdd(key, provider) && index[key] != provider)
+            if (!index.TryGetValue(key, out var existingProviderIndex))
             {
-                index[key] = -1;
+                index[key] = providerIndex;
+            }
+            else if (existingProviderIndex != providerIndex)
+            {
+                index[key] = AmbiguousProviderIndex;
             }
         }
     }
