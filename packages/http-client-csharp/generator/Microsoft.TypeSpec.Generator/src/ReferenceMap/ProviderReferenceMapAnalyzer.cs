@@ -19,6 +19,8 @@ namespace Microsoft.TypeSpec.Generator
     internal static partial class ProviderReferenceMapAnalyzer
     {
         private static ProviderReferenceMapResult? _latestResult;
+        private static IReadOnlyList<TypeProvider>? _sessionProviders;
+        private static Dictionary<string, TypeProvider>? _sessionOutputProvidersByName;
         private static readonly ConditionalWeakTable<HashSet<string>, Dictionary<string, string[]>> _simpleNameLookupCache = new();
         private static readonly ConditionalWeakTable<HashSet<string>, Dictionary<string, string[]>> _metadataSimpleNameLookupCache = new();
         private static TypeProvider? _preWriteModelFactory;
@@ -31,6 +33,7 @@ namespace Microsoft.TypeSpec.Generator
             ResetPreWriteAccessibility();
             ApplyPreWriteAccessibility(providers);
             Analyze(providers);
+            _sessionProviders = providers;
             return new ProviderReferenceMapSession();
         }
 
@@ -42,17 +45,18 @@ namespace Microsoft.TypeSpec.Generator
 
         public static bool IsResolvableBuildableType(CSharpType type)
         {
-            if (TryGetProvider(type, exact: true, out var provider))
+            var providerName = GetProviderTypeName(type);
+            if (TryFindExactOutputProvider(providerName, out var provider))
             {
                 return IsResolvableBuildableProvider(provider);
             }
 
-            if (MatchesRemovedProvider(type))
+            if (MatchesRemovedProvider(type, providerName))
             {
                 return false;
             }
 
-            return !TryGetProvider(type, exact: false, out provider) ||
+            return !TryFindUnqualifiedOutputProvider(type, providerName, out provider) ||
                 IsResolvableBuildableProvider(provider);
         }
 
@@ -61,23 +65,27 @@ namespace Microsoft.TypeSpec.Generator
             provider is not ModelProvider { IsExternal: true } &&
             ShouldWriteProvider(provider);
 
-        private static bool TryGetProvider(CSharpType type, bool exact, out TypeProvider provider)
+        private static bool TryFindExactOutputProvider(string providerName, out TypeProvider provider)
         {
-            var outputProvider = FindOutputProviderByName(
-                CodeModelGenerator.Instance.OutputLibrary.TypeProviders,
-                GetProviderTypeName(type));
+            var outputProvider = FindOutputProvider(providerName);
             if (outputProvider != null)
             {
                 provider = outputProvider;
                 return true;
             }
 
-            if (!exact && string.IsNullOrEmpty(type.Namespace))
+            provider = null!;
+            return false;
+        }
+
+        private static bool TryFindUnqualifiedOutputProvider(CSharpType type, string providerName, out TypeProvider provider)
+        {
+            if (string.IsNullOrEmpty(type.Namespace))
             {
                 if (_latestResult != null)
                 {
                     var simpleNameLookup = _metadataSimpleNameLookupCache.GetValue(_latestResult.Nodes, BuildMetadataSimpleNameLookup);
-                    var simpleName = GetSimpleName(GetProviderTypeName(type));
+                    var simpleName = GetSimpleName(providerName);
                     if (!simpleNameLookup.TryGetValue(simpleName, out var matches) ||
                         matches.Length != 1)
                     {
@@ -85,9 +93,7 @@ namespace Microsoft.TypeSpec.Generator
                         return false;
                     }
 
-                    outputProvider = FindOutputProviderByName(
-                        CodeModelGenerator.Instance.OutputLibrary.TypeProviders,
-                        matches[0]);
+                    var outputProvider = FindOutputProvider(matches[0]);
                     if (outputProvider != null)
                     {
                         provider = outputProvider;
@@ -103,6 +109,35 @@ namespace Microsoft.TypeSpec.Generator
 
             provider = null!;
             return false;
+        }
+
+        private static TypeProvider? FindOutputProvider(string name)
+        {
+            var outputProviders = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            if (_sessionProviders is not null && ReferenceEquals(outputProviders, _sessionProviders))
+            {
+                if (_sessionOutputProvidersByName is null)
+                {
+                    var lookup = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
+                    AddOutputProviders(outputProviders, lookup);
+                    _sessionOutputProvidersByName = lookup;
+                }
+
+                return _sessionOutputProvidersByName.TryGetValue(name, out var provider) ? provider : null;
+            }
+
+            return FindOutputProviderByName(outputProviders, name);
+        }
+
+        private static void AddOutputProviders(IEnumerable<TypeProvider> providers, Dictionary<string, TypeProvider> lookup)
+        {
+            foreach (var provider in providers)
+            {
+                // Preserve first depth-first match semantics of FindOutputProviderByName.
+                lookup.TryAdd(GetProviderTypeName(provider.Type), provider);
+                AddOutputProviders(provider.NestedTypes, lookup);
+                AddOutputProviders(provider.SerializationProviders, lookup);
+            }
         }
 
         private static TypeProvider? FindOutputProviderByName(IEnumerable<TypeProvider> providers, string name)
@@ -130,14 +165,16 @@ namespace Microsoft.TypeSpec.Generator
             return null;
         }
 
-        private static bool MatchesRemovedProvider(CSharpType type)
+        private static bool MatchesRemovedProvider(CSharpType type) =>
+            MatchesRemovedProvider(type, GetProviderTypeName(type));
+
+        private static bool MatchesRemovedProvider(CSharpType type, string providerName)
         {
             if (_latestResult == null || _latestResult.RemoveCandidates.Count == 0)
             {
                 return false;
             }
 
-            var providerName = GetProviderTypeName(type);
             if (_latestResult.RemoveCandidates.Contains(providerName))
             {
                 return true;
@@ -156,6 +193,8 @@ namespace Microsoft.TypeSpec.Generator
         {
             RestorePreWriteModelFactoryMethods();
             _latestResult = null;
+            _sessionProviders = null;
+            _sessionOutputProvidersByName = null;
         }
 
         public static void ApplyPreWriteAccessibility(IReadOnlyList<TypeProvider> providers)
@@ -272,6 +311,8 @@ namespace Microsoft.TypeSpec.Generator
                     generatedDiscriminatorBaseNames);
             }
 
+            _sessionProviders = null;
+            _sessionOutputProvidersByName = null;
             _latestResult = new ProviderReferenceMapResult(
                 internalizeCandidates,
                 publicCandidates,

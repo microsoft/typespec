@@ -801,6 +801,109 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
+        public void QualifiedExactMissDoesNotForceLaterLazyChildrenAfterEarlierHit()
+        {
+            var first = new GeneratedModelTestTypeProvider("First", TypeSignatureModifiers.Public, ns: "Sample");
+            var lazySecond = new LazyChildrenProbeTypeProvider("Second", "Sample");
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => new TestOutputLibrary(first, lazySecond),
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
+            // Outside a generation session, matching an earlier provider must not eagerly build later providers' children.
+            Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(first.Type));
+            Assert.AreEqual(0, lazySecond.NestedTypesBuilds);
+        }
+
+        [Test]
+        public void SessionOutputProviderLookupPreservesFirstMatchNestedSerializationAndResetsOnDispose()
+        {
+            var keptModel = new ClientTestTypeProvider("Shared", ns: "Sample");
+            var nested = new NestedTestTypeProvider("Inner", TypeSignatureModifiers.Public, keptModel, ns: "Sample");
+            keptModel.NestedTypesInternal = [nested];
+            // Empty sibling partial has ShouldWriteProvider == false, so last-match would fail the assertion below.
+            var duplicateSecond = new EmptySiblingPartialTestTypeProvider("Shared", ns: "Sample");
+            var serialization = new GeneratedModelTestTypeProvider("SharedSerialization", TypeSignatureModifiers.Internal, ns: "Sample");
+            var owner = new ClientTestTypeProvider("Owner", ns: "Sample", serializationProviders: [serialization]);
+            var removed = new GeneratedModelTestTypeProvider("Removed", TypeSignatureModifiers.Public, ns: "Sample");
+
+            var extraProviders = Enumerable.Range(0, 100)
+                .Select(i => (TypeProvider)new GeneratedModelTestTypeProvider($"Extra{i}", TypeSignatureModifiers.Public, ns: "Sample"))
+                .ToArray();
+            var outputLibrary = new TestOutputLibrary([keptModel, duplicateSecond, owner, removed, .. extraProviders]);
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => outputLibrary,
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+            CodeModelGenerator.Instance.AddTypeToKeep(keptModel.Type.FullyQualifiedName);
+            CodeModelGenerator.Instance.AddTypeToKeep(owner.Type.FullyQualifiedName);
+
+            long sessionAllocated;
+            var unknown = CreateNamedType("Unknown", "Sample");
+            using (ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders))
+            {
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(keptModel.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(nested.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(serialization.Type));
+                Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(removed.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(CreateNamedType("Owner", string.Empty)));
+
+                // Warmed session lookup should be O(1), independent of provider count.
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                var resolvable = true;
+                for (var i = 0; i < 50; i++)
+                {
+                    resolvable &= ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+                }
+                sessionAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.IsTrue(resolvable);
+            }
+
+            // After session disposal, lookup falls back to live traversal (O(providers)) and reflects mutations.
+            _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            var beforeLiveScan = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 50; i++)
+            {
+                _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            }
+            var liveScanAllocated = GC.GetAllocatedBytesForCurrentThread() - beforeLiveScan;
+            Assert.Less(sessionAllocated * 5, liveScanAllocated);
+
+            var lateNested = new NestedTestTypeProvider("LateInner", TypeSignatureModifiers.Public, keptModel, ns: "Sample");
+            keptModel.Update(nestedTypes: [nested, lateNested]);
+            Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(lateNested.Type));
+        }
+
+        private sealed class EmptySiblingPartialTestTypeProvider : TestTypeProvider
+        {
+            public EmptySiblingPartialTestTypeProvider(string name, string ns)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+            }
+
+            protected internal override bool IsSiblingPartial => true;
+        }
+
+        private sealed class LazyChildrenProbeTypeProvider : TestTypeProvider
+        {
+            public int NestedTypesBuilds { get; private set; }
+
+            public LazyChildrenProbeTypeProvider(string name, string ns)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+            }
+
+            protected override TypeProvider[] BuildNestedTypes()
+            {
+                NestedTypesBuilds++;
+                return [];
+            }
+
+            protected override TypeProvider[] BuildSerializationProviders() => [];
+        }
+
+        [Test]
         public void HelperRootBodyDependencyRootsGeneratedGenericDependency()
         {
             var genericArgument = CreateNamedType("T", string.Empty);
