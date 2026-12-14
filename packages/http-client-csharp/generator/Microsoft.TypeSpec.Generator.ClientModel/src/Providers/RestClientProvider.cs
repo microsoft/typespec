@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
+using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -1250,6 +1251,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             int bodyOptional = 300;
             int contentType = 350;
             int optional = 400;
+            bool hasRequiredLocationlessParameter = false;
 
             var operation = serviceMethod.Operation;
             // Convenience methods use the service method parameters. The protocol method does too when
@@ -1407,6 +1409,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         sortedParams.Add(parameter.DefaultValue == null ? bodyRequired++ : bodyOptional++, parameter);
                         break;
                     default:
+                        // Location-less parameters (such as @@override options bags) sort with the optional ones even
+                        // when required, so they may need to move ahead of the optional parameters afterwards.
+                        hasRequiredLocationlessParameter |= parameter.DefaultValue == null;
                         sortedParams.Add(optional++, parameter);
                         break;
                 }
@@ -1430,7 +1435,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             List<ParameterProvider> result = [.. sortedParams.Values];
-            if (methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)
+            if (hasRequiredLocationlessParameter && methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)
             {
                 MoveRequiredLocationlessParametersBeforeOptional(result);
             }
@@ -1439,27 +1444,29 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         /// <summary>
-        /// C# requires optional parameters to follow required ones, but method parameters without a request location
-        /// (such as <c>@@override</c> options bags) sort with the optional parameters regardless of requiredness. Move
-        /// each required one that follows an optional parameter to just before the first optional parameter. An
-        /// already valid order is left unchanged, synthesized parameters (such as the multipart content type) keep their
-        /// position, and the convenience and protocol lists stay aligned.
+        /// C# requires optional parameters to follow required ones. Moves each required location-less method parameter
+        /// that follows an optional parameter to just before the first optional one, in a single pass. An already valid
+        /// order is left unchanged, synthesized parameters (such as the multipart content type) keep their position,
+        /// and the convenience and protocol lists stay aligned.
         /// </summary>
         private static void MoveRequiredLocationlessParametersBeforeOptional(List<ParameterProvider> parameters)
         {
-            int insertIndex = parameters.FindIndex(p => p.DefaultValue != null);
-            if (insertIndex < 0)
+            int firstOptional = -1;
+            for (int i = 0; i < parameters.Count; i++)
             {
-                return;
-            }
-
-            for (int i = insertIndex + 1; i < parameters.Count; i++)
-            {
-                if (parameters[i] is { DefaultValue: null, Location: ParameterLocation.Unknown, InputParameter: InputMethodParameter })
+                var parameter = parameters[i];
+                if (parameter.DefaultValue != null)
                 {
-                    var parameter = parameters[i];
+                    if (firstOptional < 0)
+                    {
+                        firstOptional = i;
+                    }
+                }
+                else if (firstOptional >= 0
+                    && parameter is { Location: ParameterLocation.Unknown, InputParameter: InputMethodParameter })
+                {
                     parameters.RemoveAt(i);
-                    parameters.Insert(insertIndex++, parameter);
+                    parameters.Insert(firstOptional++, parameter);
                 }
             }
         }
@@ -1501,12 +1508,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// <summary>
         /// A required wire parameter must map to a required property so the bag's constructor forces callers
         /// to supply it. TCGC does not validate this, and when it does not hold, grouping the protocol method
-        /// would silently drop the compile-time guarantee that the flattened signature provides. The bag itself
-        /// is always generated as required here (see <see cref="IsRequiredBag"/>).
+        /// would silently drop the compile-time guarantee that the flattened signature provides. An optional bag
+        /// carrying a required wire parameter is generated as required (see <see cref="IsOptionalBagWithRequiredParameter"/>).
         /// </summary>
         private static bool SegmentsPreserveRequiredness(InputOperation operation, InputParameter parameter, IReadOnlyList<InputMethodParameter> segments)
         {
-            if (!RequiresCallerValue(operation, parameter))
+            if (!parameter.IsRequired || IsOmittedFromMethodSignatures(parameter, operation))
             {
                 return true;
             }
@@ -1532,16 +1539,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         /// <summary>
-        /// Determines whether an options bag must be supplied: either the spec marks it required, or it carries a
-        /// required wire parameter that can only be supplied through it, in which case it is generated as required.
-        /// </summary>
-        internal static bool IsRequiredBag(InputServiceMethod serviceMethod, InputParameter methodParameter)
-            => methodParameter.IsRequired || IsOptionalBagWithRequiredParameter(serviceMethod, methodParameter);
-
-        /// <summary>
         /// Determines whether <paramref name="methodParameter"/> is an optional options bag that carries a required
-        /// wire parameter. Omitting the bag would leave no value for that parameter. This runs for every optional
-        /// parameter while building method signatures, so it avoids allocations and checks bag membership first.
+        /// wire parameter the caller must supply. Such a bag is generated as required, since omitting it would leave
+        /// no value for that parameter.
         /// </summary>
         internal static bool IsOptionalBagWithRequiredParameter(InputServiceMethod serviceMethod, InputParameter methodParameter)
         {
@@ -1552,7 +1552,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var parameter in serviceMethod.Operation.Parameters)
             {
-                if (IsRequiredParameterInBag(serviceMethod.Operation, parameter, methodParameter))
+                if (parameter.IsRequired
+                    && parameter.MethodParameterSegments is { Count: > 1 } segments
+                    && (ReferenceEquals(segments[0], methodParameter)
+                        || string.Equals(segments[0].Name, methodParameter.Name, StringComparison.OrdinalIgnoreCase))
+                    && !IsOmittedFromMethodSignatures(parameter, serviceMethod.Operation))
                 {
                     return true;
                 }
@@ -1562,37 +1566,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         /// <summary>
-        /// Gets the required wire parameters that callers can only supply through the optional bag
-        /// <paramref name="methodParameter"/>. Empty when the bag is required.
+        /// Warns about each options bag of <paramref name="serviceMethod"/> that the spec marks optional but that is
+        /// generated as required (see <see cref="IsOptionalBagWithRequiredParameter"/>).
         /// </summary>
-        internal static IEnumerable<InputParameter> GetRequiredParametersInOptionalBag(InputServiceMethod serviceMethod, InputParameter methodParameter)
+        internal static void ReportOptionalBagsWithRequiredParameters(InputServiceMethod serviceMethod)
         {
-            if (methodParameter.IsRequired)
+            // The bag only appears on a signature when a convenience method is generated or the protocol method groups.
+            if (!serviceMethod.Operation.GenerateConvenienceMethod && !ShouldGroupProtocolParameters(serviceMethod))
             {
-                yield break;
+                return;
             }
 
-            foreach (var parameter in serviceMethod.Operation.Parameters)
+            foreach (var parameter in serviceMethod.Parameters)
             {
-                if (IsRequiredParameterInBag(serviceMethod.Operation, parameter, methodParameter))
+                if (parameter.Location != InputRequestLocation.Body && IsOptionalBagWithRequiredParameter(serviceMethod, parameter))
                 {
-                    yield return parameter;
+                    ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                        DiagnosticCodes.OptionalParameterWithRequiredParameters,
+                        $"Parameter '{parameter.Name}' of operation '{serviceMethod.Name}' is optional but contains required parameters, so it is generated as a required parameter. Mark '{parameter.Name}' as required to remove this warning.",
+                        serviceMethod.Operation.CrossLanguageDefinitionId);
                 }
             }
         }
-
-        private static bool IsRequiredParameterInBag(InputOperation operation, InputParameter parameter, InputParameter bag)
-            => parameter.MethodParameterSegments is { Count: > 1 } segments
-                && (ReferenceEquals(segments[0], bag)
-                    || string.Equals(segments[0].Name, bag.Name, StringComparison.OrdinalIgnoreCase))
-                && RequiresCallerValue(operation, parameter);
-
-        /// <summary>
-        /// Determines whether callers must supply a value for <paramref name="parameter"/>. Parameters omitted from
-        /// method signatures are written by the generated request itself, so they never need one.
-        /// </summary>
-        private static bool RequiresCallerValue(InputOperation operation, InputParameter parameter)
-            => parameter.IsRequired && !IsOmittedFromMethodSignatures(parameter, operation);
 
         /// <summary>
         /// Determines whether <paramref name="inputParam"/> is left out of every method signature because the generated

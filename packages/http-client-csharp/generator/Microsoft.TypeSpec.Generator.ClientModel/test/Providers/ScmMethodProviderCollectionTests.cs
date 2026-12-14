@@ -4148,24 +4148,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 m => m.Kind == ScmMethodKind.Protocol && !m.Signature.Name.EndsWith("Async"));
             Assert.IsNotNull(protocolMethod);
 
-            var parameters = protocolMethod!.Signature.Parameters;
-            var actual = string.Join(", ", parameters.Select(p => $"{p.Type.Name} {p.Name}"));
-
             // The bag's constructor cannot force `id`, so the protocol method must keep requiring it directly.
             var publicCtor = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(optionsModel)!.Constructors
                 .FirstOrDefault(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
             Assert.That(publicCtor!.Signature.Parameters.Select(p => p.Name), Does.Not.Contain("id"));
 
-            Assert.IsFalse(parameters.Any(p => p.Type.Name == "GetWidgetOptions"), $"protocol must stay flattened, but was: ({actual})");
-            Assert.IsTrue(parameters.Any(p => p.Name == "id"), $"required parameter must stay on the signature, but was: ({actual})");
-            Assert.AreEqual(
-                Helpers.GetExpectedFromFile(),
-                protocolMethod.BodyStatements!.ToDisplayString());
-
-            // The convenience method requires the bag and expands it with direct access for the flattened protocol method.
+            // The protocol method stays flattened, and the convenience method requires the bag and expands it with
+            // direct access.
             var convenienceMethod = methodCollection.FirstOrDefault(
                 m => m.Kind == ScmMethodKind.Convenience && !m.Signature.Name.EndsWith("Async"));
             Assert.IsNotNull(convenienceMethod);
+            Assert.AreEqual(Helpers.GetExpectedFromFile("Protocol"), WriteMethod(protocolMethod!));
             Assert.AreEqual(Helpers.GetExpectedFromFile("Convenience"), WriteMethod(convenienceMethod!));
         }
 
@@ -4426,7 +4419,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.AreEqual("optional-parameter-with-required-parameters", diagnostic.GetProperty("code").GetString());
             Assert.AreEqual("warning", diagnostic.GetProperty("severity").GetString());
             Assert.AreEqual(
-                "Parameter 'options' of operation 'GetWidget' is optional but contains required parameter(s) 'id', 'count', so it is generated as a required parameter. Mark 'options' as required to remove this warning.",
+                "Parameter 'options' of operation 'GetWidget' is optional but contains required parameters, so it is generated as a required parameter. Mark 'options' as required to remove this warning.",
                 diagnostic.GetProperty("message").GetString());
         }
 
