@@ -181,8 +181,15 @@ namespace Microsoft.TypeSpec.Generator
             return null;
         }
 
-        private static bool MatchesRemovedProvider(CSharpType type) =>
-            MatchesRemovedProvider(type, GetProviderTypeName(type));
+        private static bool MatchesRemovedProvider(CSharpType type)
+        {
+            if (_latestResult == null || _latestResult.RemoveCandidates.Count == 0)
+            {
+                return false;
+            }
+
+            return MatchesRemovedProvider(type, GetProviderTypeName(type));
+        }
 
         private static bool MatchesRemovedProvider(CSharpType type, string providerName)
         {

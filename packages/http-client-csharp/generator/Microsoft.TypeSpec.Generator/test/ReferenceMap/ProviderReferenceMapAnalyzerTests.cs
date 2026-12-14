@@ -881,17 +881,25 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             var extraProviders = Enumerable.Range(0, 100)
                 .Select(i => (TypeProvider)new GeneratedModelTestTypeProvider($"Extra{i}", TypeSignatureModifiers.Public, ns: "Sample"))
                 .ToArray();
-            var outputLibrary = new TestOutputLibrary(extraProviders);
-            MockHelpers.LoadMockGenerator(createOutputLibrary: () => outputLibrary);
-            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
 
             var unknown = CreateNamedType("Unknown", "Sample");
+            var parent = new ClientTestTypeProvider("Parent", ns: "Sample");
+            var unresolvableNested = new EmptySiblingPartialNestedTestTypeProvider("EmptyNested", parent, ns: "Sample");
+            parent.NestedTypesInternal = [unresolvableNested];
+            var unresolvableSerialization = new EmptySiblingPartialTestTypeProvider("EmptySerialization", ns: "Sample");
+            var owner = new ClientTestTypeProvider("ChildOwner", ns: "Sample", serializationProviders: [unresolvableSerialization]);
+            var scopedLibrary = new TestOutputLibrary([parent, owner, .. extraProviders]);
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => scopedLibrary);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
             long scopedAllocated;
             using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
             {
                 using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
                 {
                     Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown));
+                    Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unresolvableNested.Type));
+                    Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unresolvableSerialization.Type));
                 }
 
                 // Inner scope disposal must not discard the outer scope's lookup.
@@ -919,6 +927,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
                 : base(name, TypeSignatureModifiers.Public, ns: ns)
             {
             }
+
+            protected internal override bool IsSiblingPartial => true;
+        }
+
+        private sealed class EmptySiblingPartialNestedTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider _declaringTypeProvider;
+
+            public EmptySiblingPartialNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+                _declaringTypeProvider = declaringTypeProvider;
+            }
+
+            protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
 
             protected internal override bool IsSiblingPartial => true;
         }
