@@ -1525,7 +1525,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithContinuationTokenHeaderResponse(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenHeaderResponseCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenHeaderResponseCollectionResult(this, token, options);
         }
 
         /// <summary>
@@ -1542,7 +1542,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithContinuationTokenHeaderResponseAsync(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResult(this, token, options);
         }
 
         /// <summary> List things with continuation token header response. </summary>
@@ -1576,7 +1576,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithPaging(RequestOptions options)
         {
-            return new GetWithPagingCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithPagingCollectionResult(this, options);
         }
 
         /// <summary>
@@ -1592,7 +1592,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithPagingAsync(RequestOptions options)
         {
-            return new GetWithPagingAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithPagingAsyncCollectionResult(this, options);
         }
 
         /// <summary> List things with paging. </summary>

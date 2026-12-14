@@ -50,9 +50,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly bool _supportsModelProxies;
         private readonly ScopedApi<ModelReaderWriterOptions> _clientModelReaderWriterOptions;
 
-        // Paging collections read their pages with the client's options, which follow the client argument.
-        private readonly ValueExpression[] _pagingCollectionOptionsArguments;
-
         // The BinaryContentHelper overloads that write models take the client's options when it carries model proxies.
         // BinaryData items are written by their own overloads, which don't take options.
         private ValueExpression? BinaryContentHelperOptions(CSharpType? elementType)
@@ -92,7 +89,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var modelReaderWriterOptionsField = Client.ModelReaderWriterOptionsField;
             _supportsModelProxies = modelReaderWriterOptionsField != null;
             _clientModelReaderWriterOptions = modelReaderWriterOptionsField?.As<ModelReaderWriterOptions>() ?? ModelSerializationExtensionsSnippets.Wire;
-            _pagingCollectionOptionsArguments = modelReaderWriterOptionsField != null ? [modelReaderWriterOptionsField] : [];
             _createRequestMethod = Client.RestClient.GetCreateRequestMethod(ServiceMethod.Operation);
             _generateConvenienceMethod = ServiceMethod.Operation.GenerateConvenienceMethod;
             _streamingResponse = new(GetStreamingResponseCore);
@@ -2141,6 +2137,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             IReadOnlyList<ParameterProvider> parameters,
             ParameterProvider? cancellationToken = null)
         {
+            // Collection results that read their pages take the client's options after the client argument.
+            ValueExpression[] optionsArguments = collection is CollectionResultDefinition { ModelReaderWriterOptionsField: not null }
+                && Client.ModelReaderWriterOptionsField is { } clientOptions
+                    ? [clientOptions]
+                    : [];
             if (cancellationToken != null)
             {
                 var conversionStatements = GetStackVariablesForProtocolParamConversion(parameters, out var declarations);
@@ -2153,7 +2154,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         collection.Type,
                         [
                             This,
-                            .. _pagingCollectionOptionsArguments,
+                            .. optionsArguments,
                             .. constructorArguments
                         ]))
                     ];
@@ -2163,7 +2164,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 collection.Type,
                 [
                     This,
-                    .. _pagingCollectionOptionsArguments,
+                    .. optionsArguments,
                     .. BuildCreateRequestArguments(createRequestSignature, parameters)
                 ]));
         }

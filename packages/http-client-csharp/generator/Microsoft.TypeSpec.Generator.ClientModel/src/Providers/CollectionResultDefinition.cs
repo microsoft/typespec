@@ -31,9 +31,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         /// <summary>
         /// Gets the field holding the client's <see cref="ModelReaderWriterOptions"/>, or <c>null</c> when the client
-        /// doesn't carry model proxies.
+        /// doesn't carry model proxies or the result doesn't read the page model.
         /// </summary>
-        protected FieldProvider? ModelReaderWriterOptionsField { get; }
+        protected internal FieldProvider? ModelReaderWriterOptionsField { get; }
 
         protected InputOperation Operation { get; }
         protected InputPagingServiceMetadata Paging { get; }
@@ -82,13 +82,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Client.Type,
                 "_client",
                 this);
-            ModelReaderWriterOptionsField = Client.ModelReaderWriterOptionsField != null
-                ? new FieldProvider(
-                    FieldModifiers.Private | FieldModifiers.ReadOnly,
-                    typeof(ModelReaderWriterOptions),
-                    "_modelReaderWriterOptions",
-                    this)
-                : null;
             Operation = serviceMethod.Operation;
             Paging = serviceMethod.PagingMetadata;
             IsAsync = isAsync;
@@ -119,6 +112,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             NextPageLocation = Paging.NextLink?.ResponseLocation ?? Paging.ContinuationToken?.ResponseLocation;
             NextPagePropertySegments = Paging.NextLink?.ResponseSegments ?? Paging.ContinuationToken?.ResponseSegments ?? [];
+
+            // Results read the page model to get its items, or the next link or continuation token from the body. Protocol
+            // results with a single page, or with the next page in a header, never read it, so they don't take the options.
+            ModelReaderWriterOptionsField = Client.ModelReaderWriterOptionsField != null
+                && (itemModelType != null || NextPageLocation == InputResponseLocation.Body)
+                && MrwSerializationTypeDefinition.HasConversion(ResponseModelType, ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels)
+                ? new FieldProvider(
+                    FieldModifiers.Private | FieldModifiers.ReadOnly,
+                    typeof(ModelReaderWriterOptions),
+                    "_modelReaderWriterOptions",
+                    this)
+                : null;
 
             NextPagePropertyType = GetNextPagePropertyType();
 
@@ -324,7 +329,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         // keep the cast operator.
         private ValueExpression ToResponseModel(ValueExpression response)
         {
-            if (ModelReaderWriterOptionsField != null && MrwSerializationTypeDefinition.HasConversion(ResponseModelType, ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels))
+            if (ModelReaderWriterOptionsField != null)
             {
                 return Static(ResponseModelType).Invoke(MrwSerializationTypeDefinition.FromResponseMethodName, [response, ModelReaderWriterOptionsField]);
             }

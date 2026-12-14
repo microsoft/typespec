@@ -105,7 +105,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetAll(RequestOptions options)
         {
-            return new GetAllCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetAllCollectionResult(this, options);
         }
 
         /// <summary>
@@ -121,7 +121,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetAllAsync(RequestOptions options)
         {
-            return new GetAllAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetAllAsyncCollectionResult(this, options);
         }
 
         /// <summary> GetAll. </summary>
