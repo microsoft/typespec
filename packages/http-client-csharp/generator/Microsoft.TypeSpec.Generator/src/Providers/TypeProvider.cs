@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
@@ -27,6 +28,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private protected string? DeclaringTypeName => _declaringTypeName.Value;
         private readonly InputType? _inputType;
         private readonly Dictionary<string, PropertyProvider> _generatedPropertiesBySpecName = new(StringComparer.Ordinal);
+        private IReadOnlyList<MethodBodyStatement>? _cachedSuppressionAttributesSource;
+        private AttributeData[]? _cachedSuppressionAttributes;
+        private static readonly ConditionalWeakTable<AttributeData, SuppressionAttributeDescriptor> _suppressionDescriptors = new();
+        private static readonly ConditionalWeakTable<Emitter, HashSet<AttributeData>> _loggedUnresolvedSuppressionAttributes = new();
 
         protected TypeProvider(InputType? inputType = default)
         {
@@ -1448,16 +1453,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private static bool IsMatch(PropertyProvider propertyProvider, AttributeData attribute)
         {
-            ValidateArguments(propertyProvider.EnclosingType, attribute);
-            var name = attribute.ConstructorArguments[0].Value as string;
-            return name == propertyProvider.Name;
+            var descriptor = ValidateArguments(propertyProvider.EnclosingType, attribute);
+            return descriptor.MemberName == propertyProvider.Name;
         }
 
         private static bool IsMatch(FieldProvider fieldProvider, AttributeData attribute)
         {
-            ValidateArguments(fieldProvider.EnclosingType, attribute);
-            var name = attribute.ConstructorArguments[0].Value as string;
-            return name == fieldProvider.Name;
+            var descriptor = ValidateArguments(fieldProvider.EnclosingType, attribute);
+            return descriptor.MemberName == fieldProvider.Name;
         }
 
         /// <summary>
@@ -1466,34 +1469,21 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// </summary>
         internal static bool IsMatch(TypeProvider enclosingType, MethodSignatureBase signature, AttributeData attribute)
         {
-            ValidateArguments(enclosingType, attribute);
-            var name = attribute.ConstructorArguments[0].Value as string;
-            if (name != GetFullMethodName(signature))
+            var descriptor = ValidateArguments(enclosingType, attribute);
+            if (descriptor.MemberName != GetFullMethodName(signature))
             {
                 return false;
             }
 
-            ISymbol?[]? parameterTypes;
-            if (attribute.ConstructorArguments.Length == 1)
-            {
-                parameterTypes = [];
-            }
-            else if (attribute.ConstructorArguments[1].Kind != TypedConstantKind.Array)
-            {
-                parameterTypes = attribute.ConstructorArguments[1..].Select(a => (ISymbol?)a.Value).ToArray();
-            }
-            else
-            {
-                parameterTypes = attribute.ConstructorArguments[1].Values.Select(v => (ISymbol?)v.Value).ToArray();
-            }
-            if (parameterTypes.Length != signature.Parameters.Count)
+            var parameterTypeSymbols = descriptor.ParameterTypeSymbols;
+            if (parameterTypeSymbols.Length != signature.Parameters.Count)
             {
                 return false;
             }
 
-            for (int i = 0; i < parameterTypes.Length; i++)
+            for (int i = 0; i < parameterTypeSymbols.Length; i++)
             {
-                var parameterType = ((ITypeSymbol)parameterTypes[i]!).GetCSharpType();
+                var parameterType = ((ITypeSymbol)parameterTypeSymbols[i]!).GetCSharpType();
                 var signatureParamType = signature.Parameters[i].Type;
 
                 // If the parameter type is a generic type alias, resolve to the constraint type for matching.
@@ -1569,53 +1559,38 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return method.Name;
         }
 
-        private static void ValidateArguments(TypeProvider type, AttributeData attributeData)
+        private static SuppressionAttributeDescriptor ValidateArguments(TypeProvider type, AttributeData attributeData)
         {
-            var arguments = attributeData.ConstructorArguments;
-            if (arguments.Length == 0)
+            var descriptor = _suppressionDescriptors.GetValue(attributeData, SuppressionAttributeDescriptor.Create);
+            if (descriptor.MissingMemberName)
             {
                 throw new InvalidOperationException($"CodeGenSuppress attribute on {type.Name} must specify a method, constructor, field, or property name as its first argument.");
             }
 
-            if (arguments[0].Kind != TypedConstantKind.Primitive || arguments[0].Value is not string)
+            if (descriptor.NonStringMemberName)
             {
-                var attribute = GetText(attributeData.ApplicationSyntaxReference);
-                throw new InvalidOperationException($"{attribute} attribute on {type.Name} must specify a method, constructor, field, or property name as its first argument.");
+                throw new InvalidOperationException($"{descriptor.AttributeText} attribute on {type.Name} must specify a method, constructor, field, or property name as its first argument.");
             }
 
-            if (arguments.Length == 2 && arguments[1].Kind == TypedConstantKind.Array)
+            if (descriptor.UnresolvedTypeInfoMessages.Length > 0)
             {
-                ValidateTypeArguments(type, attributeData, arguments[1].Values);
-            }
-            else
-            {
-                ValidateTypeArguments(type, attributeData, arguments.Skip(1));
-            }
-        }
-
-        private static void ValidateTypeArguments(TypeProvider type, AttributeData attributeData, IEnumerable<TypedConstant> arguments)
-        {
-            foreach (var argument in arguments)
-            {
-                if (argument.Kind == TypedConstantKind.Type)
+                var emitter = CodeModelGenerator.Instance.Emitter;
+                var logged = _loggedUnresolvedSuppressionAttributes.GetOrCreateValue(emitter);
+                if (logged.Add(attributeData))
                 {
-                    if (argument.Value is IErrorTypeSymbol errorType)
+                    foreach (var message in descriptor.UnresolvedTypeInfoMessages)
                     {
-                        var attribute = GetText(attributeData.ApplicationSyntaxReference);
-                        var fileLinePosition = GetFileLinePosition(attributeData.ApplicationSyntaxReference);
-                        var filePath = fileLinePosition.Path;
-                        var line = fileLinePosition.StartLinePosition.Line + 1;
-                        CodeModelGenerator.Instance.Emitter.Info(
-                            $"The undefined type '{errorType.Name}' is referenced in the '{attribute}' attribute ({filePath}, line: {line}). If this is not a generated type, " +
-                            $"please define this type or remove it from the attribute.");
+                        emitter.Info(message);
                     }
                 }
-                else
-                {
-                    var attribute = GetText(attributeData.ApplicationSyntaxReference);
-                    throw new InvalidOperationException($"Argument '{argument.ToCSharpString()}' in attribute '{attribute}' applied to '{type.Name}' must be a type.");
-                }
             }
+
+            if (descriptor.InvalidTypeArgumentValue is not null)
+            {
+                throw new InvalidOperationException($"Argument '{descriptor.InvalidTypeArgumentValue}' in attribute '{descriptor.AttributeText}' applied to '{type.Name}' must be a type.");
+            }
+
+            return descriptor;
         }
 
         private static string GetText(SyntaxReference? syntaxReference)
@@ -1625,7 +1600,135 @@ namespace Microsoft.TypeSpec.Generator.Providers
             => syntaxReference?.SyntaxTree.GetLocation(syntaxReference.Span).GetLineSpan() ?? default;
 
         internal IEnumerable<AttributeData> GetMemberSuppressionAttributes()
-            => CustomCodeView?.Attributes.Where(a => a.Data?.AttributeClass?.Name == CodeGenAttributes.CodeGenSuppressAttributeName).
-                Select(a => a.Data!).ToList() ?? [];
+        {
+            var customCodeView = CustomCodeView;
+            if (customCodeView is null)
+            {
+                return [];
+            }
+
+            var rawAttributes = customCodeView._attributes ??= customCodeView.BuildAttributes();
+            if (ReferenceEquals(rawAttributes, _cachedSuppressionAttributesSource) &&
+                _cachedSuppressionAttributes is not null)
+            {
+                return _cachedSuppressionAttributes;
+            }
+
+            var attributes = customCodeView.Attributes;
+            List<AttributeData>? suppressionAttributes = null;
+            for (int i = 0; i < attributes.Count; i++)
+            {
+                var data = attributes[i].Data;
+                if (data?.AttributeClass?.Name == CodeGenAttributes.CodeGenSuppressAttributeName)
+                {
+                    suppressionAttributes ??= [];
+                    suppressionAttributes.Add(data);
+                }
+            }
+
+            _cachedSuppressionAttributesSource = rawAttributes;
+            _cachedSuppressionAttributes = suppressionAttributes is null ? [] : [.. suppressionAttributes];
+            return _cachedSuppressionAttributes;
+        }
+
+        private sealed class SuppressionAttributeDescriptor
+        {
+            public bool MissingMemberName { get; }
+            public bool NonStringMemberName { get; }
+            public string? MemberName { get; }
+            public string? AttributeText { get; }
+            public string? InvalidTypeArgumentValue { get; }
+            public string[] UnresolvedTypeInfoMessages { get; }
+            public ISymbol?[] ParameterTypeSymbols { get; }
+
+            private SuppressionAttributeDescriptor(
+                bool missingMemberName,
+                bool nonStringMemberName,
+                string? memberName,
+                string? attributeText,
+                string? invalidTypeArgumentValue,
+                string[] unresolvedTypeInfoMessages,
+                ISymbol?[] parameterTypeSymbols)
+            {
+                MissingMemberName = missingMemberName;
+                NonStringMemberName = nonStringMemberName;
+                MemberName = memberName;
+                AttributeText = attributeText;
+                InvalidTypeArgumentValue = invalidTypeArgumentValue;
+                UnresolvedTypeInfoMessages = unresolvedTypeInfoMessages;
+                ParameterTypeSymbols = parameterTypeSymbols;
+            }
+
+            public static SuppressionAttributeDescriptor Create(AttributeData attributeData)
+            {
+                var arguments = attributeData.ConstructorArguments;
+                if (arguments.Length == 0)
+                {
+                    return new(true, false, null, null, null, [], []);
+                }
+
+                if (arguments[0].Kind != TypedConstantKind.Primitive || arguments[0].Value is not string memberName)
+                {
+                    return new(false, true, null, GetText(attributeData.ApplicationSyntaxReference), null, [], []);
+                }
+
+                if (arguments.Length == 1)
+                {
+                    return new(false, false, memberName, null, null, [], []);
+                }
+
+                var isParamsArray = arguments.Length == 2 && arguments[1].Kind == TypedConstantKind.Array;
+                var typeArgs = isParamsArray ? arguments[1].Values : arguments;
+                var startIndex = isParamsArray ? 0 : 1;
+                var count = typeArgs.Length - startIndex;
+
+                var parameterTypeSymbols = count > 0 ? new ISymbol?[count] : [];
+                List<string>? unresolvedMessages = null;
+                string? attributeText = null;
+                FileLinePositionSpan? fileLinePosition = null;
+
+                for (int i = 0; i < count; i++)
+                {
+                    var argument = typeArgs[startIndex + i];
+                    if (argument.Kind == TypedConstantKind.Type)
+                    {
+                        if (argument.Value is IErrorTypeSymbol errorType)
+                        {
+                            attributeText ??= GetText(attributeData.ApplicationSyntaxReference);
+                            fileLinePosition ??= GetFileLinePosition(attributeData.ApplicationSyntaxReference);
+                            var filePath = fileLinePosition.Value.Path;
+                            var line = fileLinePosition.Value.StartLinePosition.Line + 1;
+                            unresolvedMessages ??= [];
+                            unresolvedMessages.Add(
+                                $"The undefined type '{errorType.Name}' is referenced in the '{attributeText}' attribute ({filePath}, line: {line}). If this is not a generated type, " +
+                                $"please define this type or remove it from the attribute.");
+                        }
+
+                        parameterTypeSymbols[i] = (ISymbol?)argument.Value;
+                    }
+                    else
+                    {
+                        attributeText ??= GetText(attributeData.ApplicationSyntaxReference);
+                        return new(
+                            false,
+                            false,
+                            memberName,
+                            attributeText,
+                            argument.ToCSharpString(),
+                            unresolvedMessages is null ? [] : [.. unresolvedMessages],
+                            []);
+                    }
+                }
+
+                return new(
+                    false,
+                    false,
+                    memberName,
+                    attributeText,
+                    null,
+                    unresolvedMessages is null ? [] : [.. unresolvedMessages],
+                    parameterTypeSymbols);
+            }
+        }
     }
 }

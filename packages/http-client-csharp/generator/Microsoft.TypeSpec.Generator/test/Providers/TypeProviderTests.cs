@@ -5,10 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -2131,6 +2134,54 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual(2, specView.Properties.Count);
             Assert.AreEqual("SuppressedProp", specView.Properties[0].Name);
             Assert.AreEqual("Prop2", specView.Properties[1].Name);
+        }
+
+        [Test]
+        public async Task SuppressionAttributesAreCachedAndInvalidatedOnUpdate()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var typeProvider = new TestTypeProvider(name: "CachedSuppressionType");
+            var first = typeProvider.GetMemberSuppressionAttributes();
+            var second = typeProvider.GetMemberSuppressionAttributes();
+            Assert.AreSame(first, second);
+            Assert.AreEqual(1, first.Count());
+
+            typeProvider.CustomCodeView!.Update(attributes: []);
+            var afterUpdate = typeProvider.GetMemberSuppressionAttributes();
+            Assert.AreNotSame(first, afterUpdate);
+            Assert.IsEmpty(afterUpdate);
+            Assert.AreSame(afterUpdate, typeProvider.GetMemberSuppressionAttributes());
+        }
+
+        [Test]
+        public async Task UnresolvedSuppressionTypeInfoIsLoggedOncePerEmitter()
+        {
+            var generator = await MockHelpers.LoadMockGeneratorAsync(compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            using var stream = new MemoryStream();
+            using var emitter = new Emitter(stream);
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
+            var prop1 = new PropertyProvider($"", MethodSignatureModifiers.Public, typeof(string), "Prop1",
+                new AutoPropertyBody(HasSetter: true), new TestTypeProvider());
+            var prop2 = new PropertyProvider($"", MethodSignatureModifiers.Public, typeof(string), "Prop2",
+                new AutoPropertyBody(HasSetter: true), new TestTypeProvider());
+            var method = new MethodProvider(
+                new MethodSignature("OtherMethod", $"", MethodSignatureModifiers.Public, null, $"", []),
+                Snippet.Throw(Snippet.Null), new TestTypeProvider());
+            var typeProvider = new TestTypeProvider(
+                name: "UnresolvedSuppressionType",
+                properties: [prop1, prop2],
+                methods: [method]);
+
+            _ = typeProvider.Properties;
+            _ = typeProvider.Methods;
+
+            var lines = Encoding.UTF8.GetString(stream.ToArray())
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Where(line => line.Contains("UndefinedGeneratedType", StringComparison.Ordinal))
+                .ToArray();
+            Assert.AreEqual(1, lines.Length);
         }
 
         [Test]
