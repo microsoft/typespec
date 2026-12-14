@@ -2240,7 +2240,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writePropertySerializationStatements,
                 presence);
 
-            if (property is { FlattenedCollectionIsLazy: { } lazy } wrapper)
+            if (property is { FlattenedCollectionIsLazy: { } lazy, FlattenedCollectionLazyInstance: { } lazyInstance } wrapper)
             {
                 ValueExpression? defined = null;
                 foreach (var projection in wrapper.FlattenedProperties)
@@ -2255,7 +2255,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         : OptionalSnippets.IsDefined(collection);
                     defined = defined == null ? present : defined.As<bool>().Or(present);
                 }
-                wrapInIsDefinedStatement = new IfStatement(Not(lazy).Or(defined!.As<bool>())) { wrapInIsDefinedStatement };
+                var currentWrapper = This.Property(wrapper.Name);
+                var isLazyInstance = Static(typeof(object)).Invoke(nameof(object.ReferenceEquals), [currentWrapper, lazyInstance]).As<bool>();
+                wrapInIsDefinedStatement = new IfStatement(Not(lazy.As<bool>().And(isLazyInstance)).Or(defined!.As<bool>())) { wrapInIsDefinedStatement };
             }
             return wrapInIsDefinedStatement;
         }

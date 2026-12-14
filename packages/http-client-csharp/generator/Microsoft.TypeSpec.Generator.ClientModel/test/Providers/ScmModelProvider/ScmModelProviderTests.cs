@@ -187,14 +187,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             var model = generator.Object.TypeFactory.CreateModel(input)!;
             var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
             var lazy = projection.Path[0].FlattenedCollectionIsLazy!;
+            var lazyInstance = projection.Path[0].FlattenedCollectionLazyInstance!;
 
             Assert.IsNotNull(model.CustomCodeView);
             Assert.AreEqual("DetailsItems", projection.Name);
             Assert.That(model.Fields, Has.Some.Matches<FieldProvider>(field => field.Name == lazy.Name));
+            Assert.That(model.Fields, Has.Some.Matches<FieldProvider>(field => field.Name == lazyInstance.Name));
             var canonicalWrapper = model.CanonicalView.Properties.Single(property => property.Name == "Details");
             Assert.That(canonicalWrapper.FlattenedCollectionIsLazy, Is.SameAs(lazy));
+            Assert.That(canonicalWrapper.FlattenedCollectionLazyInstance, Is.SameAs(lazyInstance));
             Assert.That(canonicalWrapper.FlattenedProperties, Is.EqualTo(projection.Path[0].FlattenedProperties));
-            Assert.That(((MethodPropertyBody)projection.Body).Getter!.ToDisplayString(), Does.Contain($"{lazy.Name} = true"));
+            var getter = ((MethodPropertyBody)projection.Body).Getter!.ToDisplayString();
+            Assert.That(getter, Does.Contain($"{lazy.Name} = true"));
+            Assert.That(getter, Does.Contain($"{lazyInstance.Name} = this.Details"));
             await CompileFlattenRuntimeAsync(customization, "Sample.MappedOptionalCollectionRuntime", [projection.Name, lazy.Name]);
         }
 
@@ -1506,6 +1511,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.IsFalse(projection.Body.HasSetter);
             Assert.IsNull(projection.WireInfo);
             Assert.AreEqual(requiredOuter, ((AutoPropertyBody)projection.Path[0].Body).InitializationExpression != null);
+            foreach (var field in projection.Path.SelectMany(property =>
+                new[] { property.FlattenedCollectionIsLazy, property.FlattenedCollectionLazyInstance })
+                .Where(field => field != null).Cast<FieldProvider>())
+            {
+                Assert.That(field.EnclosingType.Fields, Has.Some.SameAs(field));
+                if (!ReferenceEquals(field.EnclosingType, model))
+                {
+                    Assert.That(model.Fields, Has.None.SameAs(field));
+                }
+            }
             await CompileFlattenRuntimeAsync(null, "Sample.OptionalCollectionRuntime", [dictionary, requiredOuter, chained]);
         }
 

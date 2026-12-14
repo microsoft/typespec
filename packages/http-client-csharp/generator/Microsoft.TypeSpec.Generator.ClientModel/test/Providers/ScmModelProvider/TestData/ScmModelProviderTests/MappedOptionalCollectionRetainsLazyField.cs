@@ -24,6 +24,9 @@ namespace Sample
             var lazy = typeof(Payload).GetField(lazyField, BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsTrue((bool)lazy.GetValue(payload));
             Assert.AreEqual("{}", Write(payload));
+            payload.Details = new Details();
+            Assert.AreEqual("{\"details\":{}}", Write(payload));
+            items = (IList<string>)typeof(Payload).GetProperty(alias).GetValue(payload);
             items.Add("item");
             using var json = JsonDocument.Parse(Write(payload));
             Assert.AreEqual("item", json.RootElement.GetProperty("details").GetProperty("items")[0].GetString());

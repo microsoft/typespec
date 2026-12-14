@@ -283,14 +283,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             lazyFieldNames.UnionWith(ancestor.CanonicalView.Fields.Select(f => f.Name));
                         }
                     }
-                    var preferredName = $"_{wrapper.Name.ToVariableName()}IsLazy";
-                    var fieldName = preferredName;
-                    for (var suffix = 1; !lazyFieldNames.Add(fieldName); suffix++)
+                    string GetFieldName(string preferredName)
                     {
-                        fieldName = $"{preferredName}{suffix}";
+                        var fieldName = preferredName;
+                        for (var suffix = 1; !lazyFieldNames.Add(fieldName); suffix++)
+                        {
+                            fieldName = $"{preferredName}{suffix}";
+                        }
+                        return fieldName;
                     }
                     wrapper.FlattenedCollectionIsLazy = new FieldProvider(modifiers, typeof(bool),
-                        fieldName, model);
+                        GetFieldName($"_{wrapper.Name.ToVariableName()}IsLazy"), model);
+                    wrapper.FlattenedCollectionLazyInstance = new FieldProvider(modifiers, wrapper.Type.WithNullable(true),
+                        GetFieldName($"_{wrapper.Name.ToVariableName()}LazyInstance"), model);
                 }
                 var flattened = leaves.Select((p, index) => new FlattenedPropertyProvider(wrapper, p, model, projectedNames[index], historical[index], !request.Flatten,
                     request.Flatten && leaves.Length > 1,

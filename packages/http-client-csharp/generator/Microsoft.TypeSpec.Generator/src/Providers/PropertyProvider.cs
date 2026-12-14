@@ -46,6 +46,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         public IReadOnlyList<FlattenedPropertyProvider> FlattenedProperties { get; internal set; } = [];
         /// <summary>Tracks optional collection storage created by lazy access rather than supplied on the wire.</summary>
         public FieldProvider? FlattenedCollectionIsLazy { get; internal set; }
+        /// <summary>Tracks the wrapper instance created by lazy collection access.</summary>
+        public FieldProvider? FlattenedCollectionLazyInstance { get; internal set; }
         // Generated static overrides without custom accessor/storage become instance wire
         // storage, not public projection candidates. Keep their identity and constructor slot.
         internal bool IsRetainedFlatteningStorage { get; set; }

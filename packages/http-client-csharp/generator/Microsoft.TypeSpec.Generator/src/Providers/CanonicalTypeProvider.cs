@@ -196,6 +196,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     {
                         customProperty.FlattenedProperties = generatedProperty.FlattenedProperties;
                         customProperty.FlattenedCollectionIsLazy = lazy;
+                        customProperty.FlattenedCollectionLazyInstance = generatedProperty.FlattenedCollectionLazyInstance;
                     }
 
                     _propertyProviderMap[specProperty] = customProperty;

@@ -682,6 +682,7 @@ namespace Microsoft.TypeSpec.Generator
                     property.Modifiers = MethodSignatureModifiers.Public;
                     property.FlattenedProperties = [];
                     property.FlattenedCollectionIsLazy = null;
+                    property.FlattenedCollectionLazyInstance = null;
                 }
             }
         }

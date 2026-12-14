@@ -151,16 +151,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             HashSet<string>? fieldNames = null;
             foreach (var property in Properties)
             {
-                var lazy = property.FlattenedCollectionIsLazy ??
-                    (property as FlattenedPropertyProvider)?.Path
-                        .Select(pathProperty => pathProperty.FlattenedCollectionIsLazy)
-                        .FirstOrDefault(field => field != null);
-                if (lazy != null)
+                var flattenStateFields = property.FlattenedCollectionIsLazy != null
+                    ? new[] { property.FlattenedCollectionIsLazy, property.FlattenedCollectionLazyInstance }
+                    : (property as FlattenedPropertyProvider)?.Path.SelectMany(pathProperty =>
+                        new[] { pathProperty.FlattenedCollectionIsLazy, pathProperty.FlattenedCollectionLazyInstance });
+                foreach (var field in (flattenStateFields ?? []).Where(field => field != null && ReferenceEquals(field.EnclosingType, this)).Cast<FieldProvider>())
                 {
                     fieldNames ??= new HashSet<string>(fields.Select(field => field.Name), StringComparer.Ordinal);
-                    if (fieldNames.Add(lazy.Name))
+                    if (fieldNames.Add(field.Name))
                     {
-                        fields.Add(lazy);
+                        fields.Add(field);
                     }
                 }
                 if (_nullablePropertyPresence.TryGetValue(property, out var presence) && presence.EnclosingType == this)
@@ -300,6 +300,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var baseModels = GetPresenceBaseModels();
             var reservedNames = new HashSet<string>(properties.Select(p => p.Name));
             reservedNames.UnionWith(properties.Where(p => p.FlattenedCollectionIsLazy != null).Select(p => p.FlattenedCollectionIsLazy!.Name));
+            reservedNames.UnionWith(properties.Where(p => p.FlattenedCollectionLazyInstance != null).Select(p => p.FlattenedCollectionLazyInstance!.Name));
             reservedNames.UnionWith(baseFields.Select(f => f.Name));
             reservedNames.UnionWith(CustomCodeView?.Fields.Select(f => f.Name) ?? []);
             reservedNames.UnionWith(CustomCodeView?.Properties.Select(p => p.Name) ?? []);

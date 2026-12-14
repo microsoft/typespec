@@ -87,7 +87,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     getter.Add(new IfStatement(This.Property(wrapper.Name).Is(Null))
                     {
                         This.Property(wrapper.Name).Assign(PropertyFlattening.BuildValue(wrapper, [], [], constructMissing: true)).Terminate(),
-                        lazy.Assign(True).Terminate()
+                        lazy.Assign(True).Terminate(),
+                        wrapper.FlattenedCollectionLazyInstance!.Assign(This.Property(wrapper.Name)).Terminate()
                     });
                 }
                 getter.Add(Return(new TernaryConditionalExpression(This.Property(wrapper.Name).Is(Null), Default.CastTo(type), value)));
@@ -110,6 +111,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     if (wrapper.FlattenedCollectionIsLazy is { } setterLazy)
                     {
                         statements.Add(setterLazy.Assign(False).Terminate());
+                        statements.Add(wrapper.FlattenedCollectionLazyInstance!.Assign(Null).Terminate());
                     }
                     ValueExpression creation;
                     var inner = PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!;
