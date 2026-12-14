@@ -822,7 +822,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 else
                 {
-                    var value = parameters.FirstOrDefault(p => ReferenceEquals(p.Property, matching[0]) || p.Name == matching[0].AsParameter.Name);
+                    var value = parameters.FirstOrDefault(parameter => MatchesFlattenedParameter(parameter, matching[0]));
                     if (publicInitialization && value != null)
                     {
                         args.Add(value.Type.IsNullable && !parameter.Type.IsNullable && parameter.Type.IsValueType
@@ -855,7 +855,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 wrapper.InputProperty is InputModelProperty { Flatten: false } && leaves[0].Type.IsNullable && !leaves[0].Path[^1].Type.IsNullable;
             if ((wrapper.Type.IsNullable || historicalSafeClear) && !constructMissing)
             {
-                var values = leaves.Select(leaf => parameters.FirstOrDefault(p => ReferenceEquals(p.Property, leaf) || p.Name == leaf.AsParameter.Name))
+                var values = leaves.Select(leaf => parameters.FirstOrDefault(parameter => MatchesFlattenedParameter(parameter, leaf)))
                     .Concat(parameters.Where(p => GetRetainedStorageParameters(wrapper).Any(s => ReferenceEquals(s.Property, p.Property))))
                     .Where(p => p != null).Cast<ParameterProvider>().ToArray();
                 if (values.Length == 0)
@@ -871,6 +871,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
             }
             return result;
+        }
+
+        internal static bool MatchesFlattenedParameter(ParameterProvider parameter, FlattenedPropertyProvider leaf)
+        {
+            if (ReferenceEquals(parameter.Property, leaf))
+            {
+                return true;
+            }
+
+            var matches = leaf.EnclosingType.Properties.OfType<FlattenedPropertyProvider>().Where(candidate =>
+                parameter.Property is { } property
+                    ? SameSourceProperty(candidate.BaselineProperty, property) ||
+                        candidate.Path.Any(path => SameSourceProperty(path, property))
+                    : parameter.Name == candidate.AsParameter.Name).Take(2).ToArray();
+            return matches is [var match] && ReferenceEquals(match, leaf);
+
+            static bool SameSourceProperty(PropertyProvider? candidate, PropertyProvider property) =>
+                ReferenceEquals(candidate, property) || candidate?.InputProperty is not null &&
+                    ReferenceEquals(candidate.InputProperty, property.InputProperty);
         }
     }
 }

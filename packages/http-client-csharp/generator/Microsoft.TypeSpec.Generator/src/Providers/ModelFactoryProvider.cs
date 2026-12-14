@@ -940,7 +940,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (direct is not null)
                 {
                     used.Add(direct);
-                    var value = parameters.FirstOrDefault(p => ReferenceEquals(p.Property, direct) || p.Name == direct.AsParameter.Name);
+                    var value = parameters.FirstOrDefault(parameter => PropertyFlattening.MatchesFlattenedParameter(parameter, direct));
                     if (value is not null)
                     {
                         consumed.Add(value);
@@ -980,7 +980,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 var values = model.FullConstructor.Signature.Parameters
                     .SelectMany(parameter => leaves.Where(leaf => leaf.Path.Count > depth && leaf.Path[depth] == parameter.Property))
-                    .Select(leaf => parameters.FirstOrDefault(p => ReferenceEquals(p.Property, leaf) || p.Name == leaf.AsParameter.Name))
+                    .Select(leaf => parameters.FirstOrDefault(parameter => PropertyFlattening.MatchesFlattenedParameter(parameter, leaf)))
                     .Where(p => p is not null && consumed.Contains(p))
                     .Cast<ParameterProvider>().Distinct().ToArray();
                 if (values.Length > 0 && values.All(value =>

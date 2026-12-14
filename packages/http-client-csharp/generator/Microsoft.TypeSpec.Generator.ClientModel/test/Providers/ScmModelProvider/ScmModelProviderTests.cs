@@ -1667,6 +1667,60 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             await CompileFlattenRuntimeAsync(null, "Sample.NestedFactoryRuntime", []);
         }
 
+        [Test]
+        public void HistoricalFactoryUsesLinkedFlattenedLeafWhenNameChanged()
+        {
+            var inner = InputFactory.Model("VolumeProperties", properties:
+                [InputFactory.Property("sizeGiB", InputPrimitiveType.Int64)]);
+            var wrapper = InputFactory.Property("properties", inner);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var input = InputFactory.Model("VolumePatch", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner]);
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            var innerProvider = generator.Object.TypeFactory.CreateModel(inner)!;
+            var factory = generator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            SetHistoricalFactory(factory, model,
+            [
+                new ParameterProvider("legacySize", $"The size.", typeof(long?), Snippet.Default,
+                    property: innerProvider.Properties.Single(property => property.Name == "SizeGiB"))
+            ]);
+
+            factory.ProcessTypeForBackCompatibility();
+
+            Assert.That(projection.Path, Does.Contain(innerProvider.Properties.Single(property => property.Name == "SizeGiB")));
+            var body = factory.Methods.Single(method => method.Signature.Parameters.Any(parameter => parameter.Name == "legacySize"))
+                .BodyStatements!.ToDisplayString();
+            Assert.That(body, Does.Contain("legacySize"));
+        }
+
+        [Test]
+        public void HistoricalFactoryDoesNotGuessDuplicateFlattenedNames()
+        {
+            var primary = InputFactory.Model("PrimaryProperties", properties:
+                [InputFactory.Property("clusterUri", InputPrimitiveType.Url, serializedName: "uri")]);
+            var secondary = InputFactory.Model("SecondaryProperties", properties:
+                [InputFactory.Property("backupUri", InputPrimitiveType.Url, serializedName: "uri")]);
+            var primaryWrapper = InputFactory.Property("primary", primary);
+            var secondaryWrapper = InputFactory.Property("secondary", secondary);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(primaryWrapper, true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(secondaryWrapper, true);
+            var input = InputFactory.Model("ClusterPatch", properties: [primaryWrapper, secondaryWrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, primary, secondary]);
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>(), Has.Exactly(2).Items);
+            var factory = generator.Object.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            SetHistoricalFactory(factory, model,
+                [new ParameterProvider("uri", $"The URI.", typeof(Uri), Snippet.Default)]);
+
+            factory.ProcessTypeForBackCompatibility();
+
+            var method = factory.Methods.Single(candidate => candidate.Signature.Parameters.Any(parameter => parameter.Name == "uri"));
+            Assert.That(method.BodyStatements!.ToDisplayString(), Does.Not.Contain("uri"));
+        }
+
         private static void SetHistoricalFactory(ModelFactoryProvider factory, ModelProvider model, IReadOnlyList<ParameterProvider> parameters)
         {
             var view = new Moq.Mock<TypeProvider> { CallBase = true };
