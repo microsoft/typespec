@@ -133,6 +133,8 @@ class ClientSerializer:
         host_variable_name = (
             f"cast(str, {self.host_variable_name})" if self.client.need_cloud_setting else self.host_variable_name
         )
+        if self.client.service_configurations:
+            host_variable_name = "self._config.endpoint"
         params = {
             endpoint_name: host_variable_name,
             "policies": "_policies",
@@ -282,7 +284,11 @@ class ConfigSerializer:
             function_def="def",
             method_name="__init__",
             need_self_param=True,
-            method_param_signatures=self.client.config.parameters.method_signature(async_mode),
+            method_param_signatures=(
+                self.client.config.parameters.method_signature(async_mode, serialize_namespace=self.serialize_namespace)
+                if self.client.service_configurations
+                else self.client.config.parameters.method_signature(async_mode)
+            ),
         )
 
     def init_signature_and_response_type_annotation(self, async_mode: bool) -> str:
@@ -306,6 +312,69 @@ class ConfigSerializer:
             for p in self.client.config.parameters.constant
             if p not in self.client.config.parameters.method
         ]
+
+    def select_service_configuration(self) -> list[str]:
+        catalog = self.client.service_configurations
+        if not catalog:
+            return []
+        lines = [
+            "if service_configuration is None:",
+            f"    service_configuration = {catalog['defaultConfiguration']!r}",
+        ]
+        for index, configuration in enumerate(catalog["configurations"]):
+            keyword = "elif" if index else "if"
+            lines.append(f"{keyword} service_configuration == {configuration['name']!r}:")
+            if not catalog.get("callerSuppliedEndpoint"):
+                lines.extend(self._resolve_endpoint(configuration))
+            if self.client.credential_scopes is not None:
+                lines.append(f"    _configuration_scopes = {configuration.get('scopes', [])!r}")
+            elif catalog.get("callerSuppliedEndpoint"):
+                lines.append("    pass")
+        lines.extend(
+            [
+                "else:",
+                '    raise ValueError(f"Unknown service configuration: {service_configuration!r}.")',
+            ]
+        )
+        if self.client.credential_scopes is not None:
+            lines.extend(
+                [
+                    'if "credential_scopes" in kwargs:',
+                    '    self.credential_scopes = kwargs.pop("credential_scopes")',
+                    'elif kwargs.get("authentication_policy") is None and audience is not None:',
+                    "    self.credential_scopes = [f\"{str(audience).rstrip('/')}/.default\"]",
+                    "else:",
+                    "    self.credential_scopes = _configuration_scopes",
+                ]
+            )
+        return lines
+
+    @staticmethod
+    def _resolve_endpoint(configuration: dict) -> list[str]:
+        template = configuration["endpoint"]
+        if not configuration["parameters"]:
+            return [f"    endpoint = endpoint or {template!r}"]
+        lines = ["    if not endpoint:", f"        _endpoint = {template!r}"]
+        for entry in configuration["parameters"]:
+            parameter = entry["parameter"]["clientName"]
+            placeholder = "{" + entry["wireName"] + "}"
+            default = entry.get("defaultValue")
+            if default is not None:
+                lines.extend([f"        if {parameter} is None:", f"            {parameter} = {default!r}"])
+            elif entry["required"]:
+                lines.extend(
+                    [
+                        f"        if {parameter} is None:",
+                        f'            raise ValueError(f"Parameter {parameter!r} is required '
+                        'for service configuration {service_configuration!r}.")',
+                    ]
+                )
+            lines.append(
+                f"        _endpoint = _endpoint.replace({placeholder!r}, "
+                f"str({parameter}) if {parameter} is not None else '')"
+            )
+        lines.append("        endpoint = _endpoint")
+        return lines
 
     def check_required_parameters(self) -> list[str]:
         return [

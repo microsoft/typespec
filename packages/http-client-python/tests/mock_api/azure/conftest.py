@@ -3,12 +3,49 @@
 # Licensed under the MIT License. See License.txt in the project root for
 # license information.
 # --------------------------------------------------------------------------
-import pytest
+import asyncio
+import json
 import re
+import time
 from typing import Literal
 from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+import pytest
+from azure.core.credentials import AccessToken
 
 FILE_FOLDER = Path(__file__).parent
+
+
+@pytest.fixture
+def configuration_credential():
+    def create(configuration, *, async_mode=False):
+        def exchange(*scopes):
+            body = urlencode(
+                {
+                    "grant_type": "client_credentials",
+                    "client_id": "mock-client-id",
+                    "client_secret": "mock-client-secret",
+                    "scope": " ".join(scopes),
+                }
+            ).encode()
+            url = f"http://localhost:3000/azure/core/authentication/configurations/oauth2/{configuration}/token"
+            with urlopen(url, data=body, timeout=10) as response:
+                token = json.load(response)
+            return AccessToken(token["access_token"], int(time.time()) + token["expires_in"])
+
+        class Credential:
+            get_token = staticmethod(exchange)
+
+        class AsyncCredential:
+            @staticmethod
+            async def get_token(*scopes):
+                return await asyncio.to_thread(exchange, *scopes)
+
+        return AsyncCredential() if async_mode else Credential()
+
+    return create
 
 
 _VALID_UUID = re.compile(r"^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$")

@@ -142,7 +142,10 @@ class EnumType(BaseType):
         value_type: BaseType,
     ) -> None:
         super().__init__(yaml_data=yaml_data, code_model=code_model)
-        self.name: str = yaml_data["name"][0].upper() + yaml_data["name"][1:]
+        name = yaml_data["name"]
+        self.name: str = (
+            name if self.is_service_audience and yaml_data.get("isExactName") else name[0].upper() + name[1:]
+        )
         self.values = values
         self.value_type = value_type
         self.internal: bool = self.yaml_data.get("internal", False)
@@ -180,12 +183,18 @@ class EnumType(BaseType):
     def is_typeddict_mode(self) -> bool:
         return self.code_model.generate_typeddict_only
 
+    @property
+    def is_service_audience(self) -> bool:
+        return self.yaml_data.get("isServiceAudience", False)
+
     def type_annotation(self, **kwargs: Any) -> str:
         """The python type used for type annotation
 
         :return: The type annotation for this schema
         :rtype: str
         """
+        if self.is_service_audience:
+            return f"Union[str, {self.name}]"
         if self.code_model.options["models-mode"] or self.code_model.generate_typeddict_only:
             if self.is_typeddict_mode:
                 # In typeddict mode, enums are Literal aliases defined in types.py
@@ -233,6 +242,8 @@ class EnumType(BaseType):
 
     def docstring_type(self, **kwargs: Any) -> str:
         """The python type used for RST syntax input and type annotation."""
+        if self.is_service_audience:
+            return f"str or ~{self.code_model.namespace}.{self.name}"
         if self.code_model.options["models-mode"] or self.code_model.generate_typeddict_only:
             type_annotation = self.value_type.type_annotation(**kwargs)
             enum_type_annotation = f"{self.client_namespace}.models.{self.name}"
@@ -266,6 +277,16 @@ class EnumType(BaseType):
 
     def imports(self, **kwargs: Any) -> FileImport:
         file_import = FileImport(self.code_model)
+        if self.is_service_audience:
+            file_import.add_submodule_import("typing", "Union", ImportType.STDLIB)
+            file_import.add_submodule_import(
+                self.code_model.get_relative_import_path(
+                    kwargs.get("serialize_namespace", self.code_model.namespace), module_name="_enums"
+                ),
+                self.name,
+                ImportType.LOCAL,
+            )
+            return file_import
         file_import.merge(self.value_type.imports(**kwargs))
         if self.code_model.options["models-mode"] or self.code_model.generate_typeddict_only:
             if self.is_typeddict_mode:

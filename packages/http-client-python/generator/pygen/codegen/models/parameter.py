@@ -416,4 +416,6 @@ class ConfigParameter(Parameter):
     def method_location(self) -> ParameterMethodLocation:
         if self.constant or self.is_api_version:
             return ParameterMethodLocation.KWARG
+        if self.location == ParameterLocation.KEYWORD and self.yaml_data.get("serviceConfigurationParameter"):
+            return ParameterMethodLocation.KEYWORD_ONLY
         return ParameterMethodLocation.POSITIONAL

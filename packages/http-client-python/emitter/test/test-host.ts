@@ -38,6 +38,16 @@ function withPythonEmitter(tester: typeof PythonTester) {
 }
 
 export const EmitterTester = withPythonEmitter(PythonTester);
+export const AzureServiceConfigurationsTester = withPythonEmitter(
+  createTester(resolvePath(import.meta.dirname, "../.."), {
+    libraries: [
+      "@azure-tools/typespec-client-generator-core",
+      "@azure-tools/typespec-azure-core",
+      "@typespec/http",
+    ],
+    features: ["typeref"],
+  }),
+);
 export const UnionExtendsEmitterTester = withPythonEmitter(
   createTester(resolvePath(import.meta.dirname, "../.."), {
     libraries: ["@azure-tools/typespec-client-generator-core", "@typespec/http"],
