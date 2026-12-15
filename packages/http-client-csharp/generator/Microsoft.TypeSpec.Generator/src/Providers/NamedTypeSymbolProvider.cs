@@ -360,7 +360,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 // skip constructors
-                if (methodSymbol.MethodKind == MethodKind.Constructor)
+                if (methodSymbol.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor)
                 {
                     continue;
                 }

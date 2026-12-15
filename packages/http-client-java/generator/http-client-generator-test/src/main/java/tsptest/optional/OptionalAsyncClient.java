@@ -12,13 +12,13 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.optional.implementation.OptionalOpsImpl;
+import tsptest.optional.implementation.TsptestOptionalCustomHeaderNames;
 import tsptest.optional.models.AllPropertiesOptional;
 import tsptest.optional.models.Optional;
 
@@ -187,7 +187,7 @@ public final class OptionalAsyncClient {
         // Generated convenience method for putWithResponse
         RequestOptions requestOptions = new RequestOptions();
         if (requestHeaderOptional != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("request-header-optional"), requestHeaderOptional);
+            requestOptions.setHeader(TsptestOptionalCustomHeaderNames.REQUEST_HEADER_OPTIONAL, requestHeaderOptional);
         }
         if (booleanNullable != null) {
             requestOptions.addQueryParam("booleanNullable", String.valueOf(booleanNullable), false);

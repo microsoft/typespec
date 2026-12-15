@@ -14,5 +14,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Utilities
         public const string UnsupportedClientSettingsParameter = "unsupported-client-settings-parameter";
         public const string UnsupportedStreamingType = "unsupported-streaming-type";
         public const string ContentTypeHeaderUnavailable = "content-type-header-unavailable";
+        public const string OptionalParameterWithRequiredParameters = "optional-parameter-with-required-parameters";
     }
 }

@@ -120,7 +120,7 @@ public final class ConditionalRequestClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/special-headers/conditional-request/if-match");
             if (ifMatch != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("If-Match"), ifMatch);
+                httpRequest.getHeaders().add(HttpHeaderName.IF_MATCH, ifMatch);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -140,7 +140,7 @@ public final class ConditionalRequestClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/special-headers/conditional-request/if-none-match");
             if (ifNoneMatch != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("If-None-Match"), ifNoneMatch);
+                httpRequest.getHeaders().add(HttpHeaderName.IF_NONE_MATCH, ifNoneMatch);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -161,8 +161,7 @@ public final class ConditionalRequestClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.HEAD)
                 .setUri(endpoint + "/special-headers/conditional-request/if-modified-since");
             if (ifModifiedSince != null) {
-                httpRequest.getHeaders()
-                    .add(HttpHeaderName.fromString("If-Modified-Since"), String.valueOf(ifModifiedSince));
+                httpRequest.getHeaders().add(HttpHeaderName.IF_MODIFIED_SINCE, String.valueOf(ifModifiedSince));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -183,8 +182,7 @@ public final class ConditionalRequestClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/special-headers/conditional-request/if-unmodified-since");
             if (ifUnmodifiedSince != null) {
-                httpRequest.getHeaders()
-                    .add(HttpHeaderName.fromString("If-Unmodified-Since"), String.valueOf(ifUnmodifiedSince));
+                httpRequest.getHeaders().add(HttpHeaderName.IF_UNMODIFIED_SINCE, String.valueOf(ifUnmodifiedSince));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

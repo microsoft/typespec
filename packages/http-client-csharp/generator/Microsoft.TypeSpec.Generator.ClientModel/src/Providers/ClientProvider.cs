@@ -121,6 +121,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             IsMultiServiceClient = _inputClient.IsMultiServiceClient;
             CleanOperationNames(inputClient);
 
+            // Reported here because the client is created once, while its methods can be rebuilt.
+            foreach (var serviceMethod in inputClient.Methods)
+            {
+                RestClientProvider.ReportOptionalBagsWithRequiredParameters(serviceMethod);
+            }
+
             _inputAuth = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Auth;
             _endpointParameter = BuildClientEndpointParameter();
             _subClientEndpointParameter = BuildSubClientEndpointParameter();

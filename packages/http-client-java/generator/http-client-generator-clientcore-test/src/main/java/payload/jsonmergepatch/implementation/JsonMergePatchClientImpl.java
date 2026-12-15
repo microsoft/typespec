@@ -123,7 +123,7 @@ public final class JsonMergePatchClientImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.PUT).setUri(endpoint + "/json-merge-patch/create/resource");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -153,7 +153,7 @@ public final class JsonMergePatchClientImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.PATCH).setUri(endpoint + "/json-merge-patch/update/resource");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -183,7 +183,7 @@ public final class JsonMergePatchClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.PATCH)
                 .setUri(endpoint + "/json-merge-patch/update/resource/optional");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/merge-patch+json");

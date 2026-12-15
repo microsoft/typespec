@@ -1567,11 +1567,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
 
                 // Try to find the corresponding convenience parameter using MethodParameterSegments
-                if (protocolParam.InputParameter?.MethodParameterSegments is { Count: > 1 }
+                if (protocolParam.InputParameter?.MethodParameterSegments is { Count: > 1 } segments
                     && nonBodyProperties?.ContainsKey(protocolParam.Name) != true)
                 {
                     // The MethodParameterSegments represents a path (e.g., ['Params', 'foo'] means params.foo)
-                    var rootParameterName = protocolParam.InputParameter.MethodParameterSegments[0].Name;
+                    var rootParameterName = segments[0].Name;
                     if (!convenienceParamsMap.TryGetValue(rootParameterName, out var convenienceParam))
                     {
                         continue;
@@ -1590,7 +1590,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     }
 
                     // Navigate through the property path
-                    var propertySegments = protocolParam.InputParameter.MethodParameterSegments
+                    var propertySegments = segments
                         .Skip(1)
                         .Select(p => p.Name)
                         .ToList();
@@ -1598,7 +1598,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     if (ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(convenienceParam.Type, out var typeProvider) &&
                         typeProvider is ModelProvider paramModel)
                     {
-                        var propertyExpression = paramModel.GetPropertyExpression(convenienceParam, propertySegments, out var leafProperty);
+                        // An optional bag may be null. A bag carrying a required wire parameter is generated as required
+                        // (non-nullable), so it can be read directly.
+                        ValueExpression bag = convenienceParam;
+                        if (convenienceParam.Type.IsNullable)
+                        {
+                            bag = bag.NullConditional();
+                        }
+
+                        var propertyExpression = paramModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);
 
                         // When the options property is an enum but the protocol method flattens it to its
                         // serialized (string/number) form, serialize it before forwarding, mirroring the
@@ -2068,7 +2076,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
 
                 var propertySegments = segments.Skip(1).Select(s => s.Name).ToList();
-                var propertyExpression = groupModel.GetPropertyExpression(groupParameter, propertySegments, out var leafProperty);
+                // An optional bag may be null. A bag carrying a required wire parameter is generated as required
+                // (non-nullable), so every value read from a nullable bag is optional and can be null.
+                ValueExpression bag = groupParameter.Type.IsNullable
+                    ? ((ValueExpression)groupParameter).NullConditional()
+                    : groupParameter;
+                var propertyExpression = groupModel.GetPropertyExpression(bag, propertySegments, out var leafProperty);
 
                 // CreateRequest takes the serialized (string/number) form of an enum, so convert before forwarding.
                 if (leafProperty.Type.IsEnum && !createRequestParameter.Type.IsEnum)
