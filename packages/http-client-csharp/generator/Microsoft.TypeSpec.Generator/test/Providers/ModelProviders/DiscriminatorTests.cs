@@ -678,5 +678,260 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.IsNotNull(original);
             Assert.AreEqual("#Microsoft.Skills.Util.ContentUnderstandingSkill", original!.Literal);
         }
+
+        [TestCase(InputModelTypeUsage.Output | InputModelTypeUsage.Json)]
+        [TestCase(InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json)]
+        public void ExtensibleEnumDiscriminatorPropertyOnOutputModelShouldBePublicWithInternalSetter(InputModelTypeUsage usage)
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                usage: usage,
+                isExtensible: true);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties:
+                [
+                    InputFactory.Property("reason", reasonEnum, isRequired: true, isDiscriminator: true),
+                    InputFactory.Property("limit", InputPrimitiveType.Int32, isRequired: true)
+                ]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties:
+                [
+                    InputFactory.Property("reason", reasonEnum, isRequired: true, isDiscriminator: true),
+                    InputFactory.Property("message", InputPrimitiveType.String, isRequired: true)
+                ],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseModelInput, derivedModel], inputEnumTypes: [reasonEnum]);
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.IsTrue(discriminator!.IsDiscriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Public, discriminator.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            var body = (AutoPropertyBody)discriminator.Body;
+            Assert.IsTrue(body.HasSetter);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, body.SetterModifiers);
+
+            var content = new TypeProviderWriter(baseModel).Write().Content;
+            StringAssert.Contains("public global::Sample.Models.WarningReason Reason { get; internal set; }", content);
+
+            // Derived constructors must still omit the discriminator parameter.
+            var derivedProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(derivedModel);
+            Assert.IsNotNull(derivedProvider);
+            var publicCtor = derivedProvider!.Constructors.FirstOrDefault(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+            if (usage.HasFlag(InputModelTypeUsage.Input))
+            {
+                Assert.IsNotNull(publicCtor);
+                Assert.IsFalse(publicCtor!.Signature.Parameters.Any(p => p.Name == "reason"));
+            }
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorPropertyOnInputOnlyModelShouldBeInternal()
+        {
+            var usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var reasonEnum = InputFactory.StringEnum(
+                "requestKind",
+                [("primary", "primary")],
+                usage: usage,
+                isExtensible: true);
+            var derivedModel = InputFactory.Model(
+                "primaryRequest",
+                usage: usage,
+                discriminatedKind: "primary",
+                properties: [InputFactory.Property("kind", reasonEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "baseRequest",
+                usage: usage,
+                properties: [InputFactory.Property("kind", reasonEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "primary", derivedModel } });
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseModelInput, derivedModel], inputEnumTypes: [reasonEnum]);
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Kind");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Public, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
+
+        [Test]
+        public void FixedEnumDiscriminatorPropertyOnOutputModelShouldBeInternal()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var fixedEnum = InputFactory.StringEnum(
+                "snakeKind",
+                [("cobra", "cobra")],
+                usage: usage,
+                isExtensible: false);
+            var derivedModel = InputFactory.Model(
+                "cobra",
+                usage: usage,
+                discriminatedKind: "cobra",
+                properties: [InputFactory.Property("kind", fixedEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "snake",
+                usage: usage,
+                properties: [InputFactory.Property("kind", fixedEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "cobra", derivedModel } });
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseModelInput, derivedModel], inputEnumTypes: [fixedEnum]);
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Kind");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Public, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
+
+        [Test]
+        public void InternalExtensibleEnumDiscriminatorPropertyOnOutputModelShouldBeInternal()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var internalEnum = InputFactory.StringEnum(
+                "internalReason",
+                [("quotaExceeded", "quotaExceeded")],
+                access: "internal",
+                usage: usage,
+                isExtensible: true);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", internalEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [InputFactory.Property("reason", internalEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseModelInput, derivedModel], inputEnumTypes: [internalEnum]);
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Public, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
+
+        [Test]
+        public void NullableExtensibleEnumDiscriminatorPropertyOnOutputModelShouldBePublicWithInternalSetterAndReadOnlyDoc()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var reasonEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                usage: usage,
+                isExtensible: true);
+            var nullableReason = new InputNullableType(reasonEnum);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [new InputModelProperty("reason", null, null, nullableReason, isRequired: true, isReadOnly: false, access: null, isDiscriminator: true, serializedName: "reason", isHttpMetadata: false, isApiVersion: false, defaultValue: null, serializationOptions: new InputSerializationOptions())]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [new InputModelProperty("reason", null, null, nullableReason, isRequired: true, isReadOnly: false, access: null, isDiscriminator: true, serializedName: "reason", isHttpMetadata: false, isApiVersion: false, defaultValue: null, serializationOptions: new InputSerializationOptions())],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseModelInput, derivedModel], inputEnumTypes: [reasonEnum]);
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Public, discriminator!.Modifiers);
+            Assert.IsTrue(discriminator.Type.IsNullable);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+            Assert.IsNotNull(discriminator.XmlDocs?.Summary);
+            StringAssert.Contains("Gets the Reason.", discriminator.XmlDocs!.Summary!.ToDisplayString());
+            StringAssert.DoesNotContain("Gets or sets", discriminator.XmlDocs!.Summary!.ToDisplayString());
+        }
+
+        [Test]
+        public async Task FixedEnumDiscriminatorCustomizedAsExtensibleStructShouldBePublicWithInternalSetter()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var fixedEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                usage: usage,
+                isExtensible: false);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", fixedEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [InputFactory.Property("reason", fixedEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModelInput, derivedModel],
+                inputEnumTypes: [fixedEnum],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Public, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
+
+        [Test]
+        public async Task ExtensibleEnumDiscriminatorCustomizedAsFixedEnumShouldBeInternal()
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var extensibleEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                usage: usage,
+                isExtensible: true);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", extensibleEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [InputFactory.Property("reason", extensibleEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModelInput, derivedModel],
+                inputEnumTypes: [extensibleEnum],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var baseModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput);
+            Assert.IsNotNull(baseModel);
+
+            var discriminator = baseModel!.Properties.FirstOrDefault(p => p.Name == "Reason");
+            Assert.IsNotNull(discriminator);
+            Assert.AreEqual(MethodSignatureModifiers.Internal, discriminator!.Modifiers);
+            Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
+            Assert.AreEqual(MethodSignatureModifiers.Public, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
     }
 }

@@ -1,5 +1,23 @@
 # Change Log - @typespec/http-client-python
 
+## 0.40.2
+
+### Bump dependencies
+
+- Update TypeSpec development dependencies and minimum peer versions to 1.19.0/0.89.0, and Azure TypeSpec packages to 0.75.0.
+
+### Bug Fixes
+
+- [#12499](https://github.com/microsoft/typespec/pull/12499) Fix invalid string literals in generated Python samples for quoted If-Match ETags, preserving the exact header value.
+- [#11236](https://github.com/microsoft/typespec/pull/11236) Fix a race condition in the generated `_model_base.py` where concurrent first-time model construction could raise `RuntimeError: dictionary changed size during iteration` in `Model.__new__`. Because deserialization swallows that error, affected responses were silently returned as raw dicts (or models with raw-dict nested fields) instead of deserialized models. The lazy metadata initialization is now thread-safe without locks: it iterates a snapshot of each class `__dict__` and publishes `_attr_to_rest_field` atomically, guarded by the class's own `__dict__`.
+- [#12785](https://github.com/microsoft/typespec/pull/12785) Escape wire names in the generated dictionary literals for spread JSON bodies and multipart form data, so a wire name containing quotes, backslashes or control characters produces valid Python.
+- [#12780](https://github.com/microsoft/typespec/pull/12780) Escape triple quotes in generated Python docstrings for client, model, and operation descriptions. Descriptions containing `"""` are now routed through the existing `wrap_docstring_content` helper so the generated docstrings stay valid Python.
+- [#12762](https://github.com/microsoft/typespec/pull/12762) Escape backslashes in model property docstrings to prevent invalid escape sequence warnings and preserve documentation text.
+- [#12689](https://github.com/microsoft/typespec/pull/12689) Support inline discriminated unions whose variants extend a base model, including variants that inherit through an intermediate model.
+- [#12615](https://github.com/microsoft/typespec/pull/12615) Fix playground generation by bundling the generator's Python dependencies with the emitter instead of resolving them from PyPI in the browser. The playground build obtains hash-pinned dependencies from the configured Python feed and builds pure-Python PyYAML and MarkupSafe wheels without downloading from the Pyodide CDN. Update the generator's PyYAML dependency to 6.0.3.
+- [#12641](https://github.com/microsoft/typespec/pull/12641) Fix optional fields of inherited models becoming required in the generated `types.py`. TypedDict subclasses are now declared with `total=False`, like base TypedDicts, because totality is not inherited. Required fields are still marked with `Required[...]`.
+
+
 ## 0.40.1
 
 ### Bug Fixes

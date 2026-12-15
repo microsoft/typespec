@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Metadata;
@@ -28,14 +29,31 @@ namespace Microsoft.TypeSpec.Generator
         private readonly HashSet<string> _usingNamespaces = new HashSet<string>();
 
         private readonly Stack<CodeScope> _scopes;
+        private readonly HashSet<string>? _collectedDeclarations;
+        private readonly Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string>? _dryRunActualNames;
         private string? _currentNamespace;
-        private UnsafeBufferSequence _builder;
+        private HashSet<string>? _blockedTypeNames;
+        private UnsafeBufferSequence? _builder;
         private bool _atBeginningOfLine;
         private bool _writingXmlDocumentation;
         private bool _writingNewInstance;
-        internal CodeWriter()
+        private int _suppressShorteningDepth;
+        internal CodeWriter() : this(allocateBuffer: true)
         {
-            _builder = new UnsafeBufferSequence(1024);
+        }
+
+        internal CodeWriter(HashSet<string> collectedDeclarations) : this(allocateBuffer: false)
+        {
+            _collectedDeclarations = collectedDeclarations;
+            _dryRunActualNames = new();
+        }
+
+        private CodeWriter(bool allocateBuffer)
+        {
+            if (allocateBuffer)
+            {
+                _builder = new UnsafeBufferSequence(1024);
+            }
 
             _scopes = new Stack<CodeScope>();
             _scopes.Push(new CodeScope(this, "", false, 0));
@@ -69,6 +87,35 @@ namespace Microsoft.TypeSpec.Generator
             _currentNamespace = @namespace;
             WriteLine($"namespace {@namespace}");
             return Scope();
+        }
+
+        internal void SetTypeProvider(TypeProvider provider)
+        {
+            _blockedTypeNames = PreWriteNamespaceShortener.Current?.CollectBlockedNames(provider);
+        }
+
+        internal IDisposable SuppressNamespaceShortening()
+        {
+            _suppressShorteningDepth++;
+            return Disposable.Create(() => _suppressShorteningDepth--);
+        }
+
+        internal bool IsIdentifierInScope(string identifier)
+        {
+            if (_scopes.TryPeek(out var currentScope) && currentScope.AllDefinedIdentifiers.Contains(identifier))
+            {
+                return true;
+            }
+
+            foreach (CodeScope codeWriterScope in _scopes)
+            {
+                if (codeWriterScope.Identifiers.Contains(identifier))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public CodeWriter Append(FormattableString formattableString)
@@ -350,6 +397,7 @@ namespace Microsoft.TypeSpec.Generator
                         {
                             getter.Write(AppendRaw("get => "));
                             WriteRawLine(";");
+                            _collectedDeclarations?.Add("value");
                             setter.Write(AppendRaw("set => "));
                             WriteRawLine(";");
                         }
@@ -379,6 +427,7 @@ namespace Microsoft.TypeSpec.Generator
                         // write setter
                         if (setter is not null)
                         {
+                            _collectedDeclarations?.Add("value");
                             WriteMethodPropertyAccessor("set", setter, setterModifiers);
                         }
                     }
@@ -410,7 +459,7 @@ namespace Microsoft.TypeSpec.Generator
 
         public void UseNamespace(string @namespace)
         {
-            if (_currentNamespace == @namespace)
+            if (_collectedDeclarations is not null || _currentNamespace == @namespace)
             {
                 return;
             }
@@ -623,6 +672,10 @@ namespace Microsoft.TypeSpec.Generator
 
         private void AppendType(CSharpType type, bool isDeclaration, bool writeTypeNameOnly, int genericDepth = 0)
         {
+            if (_collectedDeclarations is not null)
+            {
+                return;
+            }
             if (type.IsArray)
             {
                 var elementType = type.ElementType;
@@ -658,15 +711,24 @@ namespace Microsoft.TypeSpec.Generator
             {
                 UseNamespace(type.Namespace);
 
-                AppendRaw("global::");
-                AppendRaw(type.Namespace);
-                AppendRaw(".");
-                if (type.DeclaringType is not null)
+                if (!_writingXmlDocumentation &&
+                    _suppressShorteningDepth == 0 &&
+                    PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this) == true)
                 {
-                    AppendRaw($"{type.DeclaringType.Name}.");
+                    AppendRaw(type.Name);
                 }
+                else
+                {
+                    AppendRaw("global::");
+                    AppendRaw(type.Namespace);
+                    AppendRaw(".");
+                    if (type.DeclaringType is not null)
+                    {
+                        AppendRaw($"{type.DeclaringType.Name}.");
+                    }
 
-                AppendRaw(type.Name);
+                    AppendRaw(type.Name);
+                }
             }
 
             if (type.Arguments.Any())
@@ -708,7 +770,12 @@ namespace Microsoft.TypeSpec.Generator
 
         private CodeWriter AppendRawChar(char c)
         {
-            var destination = _builder.GetSpan(1);
+            if (_collectedDeclarations is not null)
+            {
+                return this;
+            }
+
+            var destination = _builder!.GetSpan(1);
             destination[0] = c;
             _builder.Advance(1);
             _atBeginningOfLine = true;
@@ -717,14 +784,14 @@ namespace Microsoft.TypeSpec.Generator
 
         private CodeWriter AppendRaw(ReadOnlySpan<char> span)
         {
-            if (span.Length == 0)
+            if (_collectedDeclarations is not null || span.Length == 0)
             {
                 return this;
             }
 
             AddSpaces(span);
 
-            var destination = _builder.GetSpan(span.Length);
+            var destination = _builder!.GetSpan(span.Length);
             span.CopyTo(destination);
             _builder.Advance(span.Length);
 
@@ -746,7 +813,7 @@ namespace Microsoft.TypeSpec.Generator
                 return;
             }
 
-            var destination = _builder.GetSpan(spaces);
+            var destination = _builder!.GetSpan(spaces);
             destination.Slice(0, spaces).Fill(_space);
             _builder.Advance(spaces);
         }
@@ -773,6 +840,12 @@ namespace Microsoft.TypeSpec.Generator
 
             _scopes.Peek().Identifiers.Add(declaration);
 
+            if (_collectedDeclarations is not null)
+            {
+                _collectedDeclarations.Add(TypeScopeBlockedNameCollector.NormalizeIdentifier(declaration));
+                return this;
+            }
+
             return WriteIdentifier(declaration);
         }
 
@@ -780,12 +853,40 @@ namespace Microsoft.TypeSpec.Generator
         {
             var currentScope = _scopes.Peek();
 
+            if (_dryRunActualNames is not null)
+            {
+                if (!TryGetDryRunActualName(_dryRunActualNames, declaration, out var actualName))
+                {
+                    actualName = GetTemporaryVariable(declaration.RequestedName);
+                    _dryRunActualNames[(declaration, currentScope)] = actualName;
+                }
+
+                return WriteDeclaration(actualName);
+            }
+
             if (!declaration.HasBeenDeclared(_scopes))
             {
                 declaration.SetActualName(GetTemporaryVariable(declaration.RequestedName), currentScope);
             }
 
             return WriteDeclaration(declaration.GetActualName(currentScope));
+        }
+
+        private bool TryGetDryRunActualName(
+            Dictionary<(CodeWriterDeclaration Declaration, CodeScope Scope), string> dryRunActualNames,
+            CodeWriterDeclaration declaration,
+            [NotNullWhen(true)] out string? actualName)
+        {
+            foreach (var scope in _scopes)
+            {
+                if (dryRunActualNames.TryGetValue((declaration, scope), out actualName))
+                {
+                    return true;
+                }
+            }
+
+            actualName = null;
+            return false;
         }
 
         public IDisposable WriteMethodDeclaration(MethodSignatureBase methodBase, params string[] disabledWarnings)
@@ -955,6 +1056,11 @@ namespace Microsoft.TypeSpec.Generator
 
         public string ToString(bool header)
         {
+            if (_builder is null)
+            {
+                return string.Empty;
+            }
+
             var reader = _builder.ExtractReader();
             var totalLength = reader.Length;
             if (totalLength == 0)
@@ -1018,6 +1124,15 @@ namespace Microsoft.TypeSpec.Generator
 
         internal void Append(CodeWriterDeclaration declaration, bool referenceOnly = false)
         {
+            if (_dryRunActualNames is not null)
+            {
+                if (!referenceOnly && !TryGetDryRunActualName(_dryRunActualNames, declaration, out _))
+                {
+                    WriteDeclaration(declaration);
+                }
+                return;
+            }
+
             if (declaration.HasBeenDeclared(_scopes))
             {
                 WriteIdentifier(declaration.GetActualName(_scopes.Peek()));
@@ -1110,6 +1225,7 @@ namespace Microsoft.TypeSpec.Generator
         public void Dispose()
         {
             _builder?.Dispose();
+            _blockedTypeNames = null;
         }
     }
 }
