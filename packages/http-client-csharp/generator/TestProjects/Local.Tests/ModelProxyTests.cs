@@ -6,9 +6,11 @@ using System.Buffers;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -520,6 +522,50 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(1, proxy.WriteCount);
         }
 
+        // A proxy can write a nested model as an empty element, which has no end element to copy up to, so writing the
+        // request must not wait for one.
+        [Test]
+        public void NestedXmlProxyOutputCanBeAnEmptyElement()
+        {
+            var handler = new StubHandler(("""<AdvancedXmlModel><name>response</name></AdvancedXmlModel>""", "application/xml"));
+            var client = CreateClient(handler, new EmptyXmlNestedModelProxy());
+
+            var update = Task.Run(() => client.UpdateXmlAdvancedModel(CreateXmlAdvancedModel()));
+
+            Assert.IsTrue(update.Wait(TimeSpan.FromSeconds(30)), "Writing the request didn't complete.");
+            AssertXml(ReadTestData(), handler.RequestBodies.Single());
+        }
+
+        // Under a name hint, proxy output keeps the prefix, namespace and namespace declarations it writes the element with,
+        // as the model's own serialization does.
+        [Test]
+        public void NestedXmlProxyOutputKeepsItsNamespacesWithNameHint()
+        {
+            var clientOptions = new SampleTypeSpecClientOptions();
+            clientOptions.AddProxy(new XmlModelWithNamespaceProxy());
+
+            using var content = BinaryContentHelper.FromEnumerable(new[] { new XmlModelWithNamespace("item") }, "items", "item", clientOptions.ToWireOptions());
+            using var stream = new MemoryStream();
+            content.WriteTo(stream);
+
+            AssertXml(ReadTestData(), Encoding.UTF8.GetString(stream.ToArray()));
+        }
+
+        // Without a name hint, the caller writes the element, so the namespace declarations a nested model's own element
+        // needed aren't copied onto it. The request matches the model's own serialization whether or not the client has
+        // proxies for other models.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void NestedXmlModelsDoNotDeclareTheirNamespacesOnTheParentElement(bool withUnrelatedProxy)
+        {
+            var handler = new StubHandler(("""<AdvancedXmlModel><name>response</name></AdvancedXmlModel>""", "application/xml"));
+            var client = withUnrelatedProxy ? CreateClient(handler, new ThingProxy()) : CreateClient(handler, _ => { });
+
+            client.UpdateXmlAdvancedModel(CreateXmlAdvancedModel());
+
+            AssertXml(ReadTestData(), handler.RequestBodies.Single());
+        }
+
         // Clients without proxies keep the shared options, whose XML counterpart is the shared XML options.
         [Test]
         public void ClientOptionsWithoutProxiesUseSharedOptions()
@@ -707,6 +753,30 @@ namespace TestProjects.Local.Tests
         private static Thing CreateThing(string name)
             => new(name, BinaryData.FromString("\"union\""), "nullable", null, "description", [1], "docs");
 
+        // The XML request body whose nested models, in and out of namespaces, the XML tests write.
+        private static XmlAdvancedModel CreateXmlAdvancedModel()
+            => SampleTypeSpecModelFactory.XmlAdvancedModel(
+                name: "root",
+                id: "id",
+                originalName: "original",
+                xmlIdentifier: "identifier",
+                label: "label",
+                data: BinaryData.FromString("data"),
+                nestedModel: SampleTypeSpecModelFactory.XmlNestedModel("nested", 7),
+                anotherModel: SampleTypeSpecModelFactory.XmlNestedModel("another", 8),
+                modelsWithNamespaces: [SampleTypeSpecModelFactory.XmlModelWithNamespace("wrapped")],
+                unwrappedModelsWithNamespaces: [SampleTypeSpecModelFactory.XmlModelWithNamespace("unwrapped")]);
+
+        // Reads the payload stored for the calling test in TestData/ModelProxyTests.
+        private static string ReadTestData([CallerMemberName] string testName = "")
+            => File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "TestData", nameof(ModelProxyTests), $"{testName}.xml"));
+
+        // Compares XML without the indentation of the stored payloads; namespace declarations still have to match.
+        private static void AssertXml(string expected, string actual)
+            => Assert.AreEqual(
+                XElement.Parse(expected).ToString(SaveOptions.DisableFormatting),
+                XElement.Parse(actual).ToString(SaveOptions.DisableFormatting));
+
         private static async IAsyncEnumerable<T> ToAsyncEnumerable<T>(params T[] items)
         {
             foreach (var item in items)
@@ -849,6 +919,24 @@ namespace TestProjects.Local.Tests
                 model.ItemName = $"proxy:{model.ItemName}";
                 return model;
             }
+        }
+
+        // Writes nested models as empty elements, as a model whose properties are all unset is written.
+        private sealed class EmptyXmlNestedModelProxy : XmlTestProxy<XmlNestedModel>
+        {
+            protected override XmlNestedModel Transform(XmlNestedModel model) => model;
+
+            protected override string DescribeXml(XmlNestedModel model) => $"""<XmlNestedModel nestedId="{model.NestedId}" />""";
+        }
+
+        // Writes the element in the model's namespace and declares a namespace for its content on it, as generated models
+        // with a namespace declare the namespaces of their properties.
+        private sealed class XmlModelWithNamespaceProxy : XmlTestProxy<XmlModelWithNamespace>
+        {
+            protected override XmlModelWithNamespace Transform(XmlModelWithNamespace model) => model;
+
+            protected override string DescribeXml(XmlModelWithNamespace model)
+                => $"""<ns1:XmlModelWithNamespace xmlns:ns1="http://www.example.com/namespace" xmlns:proxy="urn:proxy"><foo>{model.Foo}</foo><proxy:note>proxied</proxy:note></ns1:XmlModelWithNamespace>""";
         }
 
         // XML proxies override the non-JSON members; reads transform the model's own XML deserialization and writes

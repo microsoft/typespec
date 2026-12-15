@@ -47,6 +47,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
         public static MethodBodyStatement WriteAttributeString(this ScopedApi<XmlWriter> writer, string prefix, string localName, string ns, ValueExpression value)
             => writer.Invoke(nameof(XmlWriter.WriteAttributeString), [Literal(prefix), Literal(localName), Literal(ns), value]).Terminate();
 
+        public static MethodBodyStatement WriteAttributeString(this ScopedApi<XmlWriter> writer, ValueExpression prefix, ValueExpression localName, ValueExpression ns, ValueExpression value)
+            => writer.Invoke(nameof(XmlWriter.WriteAttributeString), [prefix, localName, ns, value]).Terminate();
+
         /// <summary>
         /// Generates a namespace declaration attribute on the current element: xmlns:prefix="namespace".
         /// </summary>

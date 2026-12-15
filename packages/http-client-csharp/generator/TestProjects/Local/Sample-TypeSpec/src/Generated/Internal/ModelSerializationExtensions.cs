@@ -536,8 +536,19 @@ namespace SampleTypeSpec
                             if (nameHint != null)
                             {
                                 writer.WriteStartElement(reader.Prefix, nameHint, reader.NamespaceURI);
+                                writer.WriteAttributes(reader, true);
                             }
-                            writer.WriteAttributes(reader, true);
+                            else
+                            {
+                                while (reader.MoveToNextAttribute())
+                                {
+                                    if (reader.NamespaceURI != "http://www.w3.org/2000/xmlns/")
+                                    {
+                                        writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
+                                    }
+                                }
+                                reader.MoveToElement();
+                            }
                             if (!reader.IsEmptyElement)
                             {
                                 reader.ReadStartElement();

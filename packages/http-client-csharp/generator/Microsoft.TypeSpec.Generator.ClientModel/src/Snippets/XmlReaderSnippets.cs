@@ -34,5 +34,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 
         public static ScopedApi<bool> IsEmptyElement(this ScopedApi<XmlReader> reader)
             => reader.Property(nameof(XmlReader.IsEmptyElement)).As<bool>();
+
+        public static ScopedApi<string> LocalName(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.LocalName)).As<string>();
+
+        public static ScopedApi<string> Value(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.Value)).As<string>();
+
+        public static ScopedApi<bool> MoveToNextAttribute(this ScopedApi<XmlReader> reader)
+            => reader.Invoke(nameof(XmlReader.MoveToNextAttribute)).As<bool>();
+
+        public static MethodBodyStatement MoveToElement(this ScopedApi<XmlReader> reader)
+            => reader.Invoke(nameof(XmlReader.MoveToElement)).Terminate();
     }
 }

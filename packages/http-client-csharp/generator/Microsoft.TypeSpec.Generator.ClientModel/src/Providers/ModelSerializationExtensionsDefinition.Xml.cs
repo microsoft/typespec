@@ -279,18 +279,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 XmlReaderSnippets.Create(streamVar, new MemberExpression(null, XmlReaderSettingsFieldName)),
                 out var readerVar);
 
-            // Copies the model's element: under a name hint, it keeps the prefix and namespace the model wrote it with, as
-            // the model's own serialization does; otherwise, the caller has written the element and only its content is
-            // copied. ReadStartElement moves past an empty element, so there's no content to copy then.
+            // Copies the model's element. Under a name hint, it writes the element with the prefix, namespace and namespace
+            // declarations the model wrote it with, as the model's own serialization does. Otherwise, the caller has written
+            // the element, so only the model's attributes are copied: its namespace declarations were only needed for its
+            // own element, and the writer declares the namespaces the copied attributes and content use. ReadStartElement
+            // moves past an empty element, so there's no content to copy then.
             var readerTyped = readerVar.As<XmlReader>();
             innerUsing.AddRange(
             [
                 readerTyped.MoveToContent(),
-                new IfStatement(nameHint.NotEqual(Null))
-                {
-                    writer.WriteStartElement(readerTyped.Prefix(), nameHint, readerTyped.NamespaceURI())
-                },
-                writer.WriteAttributes(readerTyped, True),
+                new IfElseStatement(
+                    nameHint.NotEqual(Null),
+                    new MethodBodyStatement[]
+                    {
+                        writer.WriteStartElement(readerTyped.Prefix(), nameHint, readerTyped.NamespaceURI()),
+                        writer.WriteAttributes(readerTyped, True)
+                    },
+                    new MethodBodyStatement[]
+                    {
+                        new WhileStatement(readerTyped.MoveToNextAttribute())
+                        {
+                            new IfStatement(readerTyped.NamespaceURI().NotEqual(Literal(XNamespace.Xmlns.NamespaceName)))
+                            {
+                                writer.WriteAttributeString(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI(), readerTyped.Value())
+                            }
+                        },
+                        readerTyped.MoveToElement()
+                    }),
                 new IfStatement(Not(readerTyped.IsEmptyElement()))
                 {
                     readerTyped.ReadStartElement(),
