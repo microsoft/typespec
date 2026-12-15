@@ -1,0 +1,48 @@
+name: Publish Breaking Change Report
+
+on:
+  workflow_run:
+    workflows: ["Breaking Change Report"]
+    types:
+      - completed
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  # DO NOT BUILD OR RUN ANYTHING FROM A PR HERE https://securitylab.github.com/research/github-actions-preventing-pwn-requests/
+  publish:
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # No artifact when no package with a public API report changed.
+        continue-on-error: true
+        with:
+          name: breaking-change-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/breaking-change-report
+
+      - name: Publish pull request artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPORT: ${{ runner.temp }}/breaking-change-report/report.md
+        run: |
+          if [ ! -f "$REPORT" ]; then
+            echo "No report to publish."
+            exit 0
+          fi
+          # Resolve the PR from the head commit instead of trusting data produced by the PR run.
+          pr_url=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq "[.[] | select(.state == \"open\" and .head.sha == \"$HEAD_SHA\")][0].html_url")
+          if [ -z "$pr_url" ]; then
+            echo "No open pull request found for $HEAD_SHA."
+            exit 0
+          fi
+          gh extension install github/gh-pr-artifact
+          gh pr-artifact publish "$pr_url" --name breaking-change-report --body-file "$REPORT" --commit "$HEAD_SHA"

@@ -1,0 +1,41 @@
+name: Breaking Change Report
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "packages/*/src/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs with a read-only token so it is safe for forks; the report is published by
+  # breaking-change-report-publish.yml.
+  report:
+    name: Generate report
+    runs-on: ubuntu-latest
+    steps:
+      # Checks out the PR merge commit, its first parent is the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup
+
+      - run: pnpm install
+        name: Install dependencies
+
+      - run: node eng/common/scripts/breaking-change-report.ts --base HEAD^1 --out ./breaking-change-report/report.md
+        name: Generate breaking change report
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: breaking-change-report
+          path: breaking-change-report/
+          if-no-files-found: ignore
+          retention-days: 1
