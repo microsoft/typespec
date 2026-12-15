@@ -88,11 +88,53 @@ const pythonKeywords = new Set([
   "with",
   "yield",
 ]);
+// Names defined or imported by the generated `_polling.py` module. A poller class (or its `Async`
+// variant) with one of these names would shadow them and break the module.
 const reservedPollerNames = new Set([
-  "LROPoller",
+  "Any",
+  "ARMPolling",
+  "AsyncARMPolling",
+  "AsyncLROBasePolling",
   "AsyncLROPoller",
-  "MetadataLROPoller",
   "AsyncMetadataLROPoller",
+  "Callable",
+  "Exception",
+  "LROBasePolling",
+  "LROPoller",
+  "Mapping",
+  "Optional",
+  "Self",
+  "T",
+  "TypeVar",
+  "bool",
+  "classmethod",
+  "dict",
+  "getattr",
+  "isinstance",
+  "list",
+  "logging",
+  "object",
+  "property",
+  "re",
+  "str",
+  "super",
+  "tuple",
+  "unquote",
+  "urlsplit",
+]);
+// Members of azure-core's `LROPoller` / `AsyncLROPoller` and the generated pollers. A top-level ID
+// property with one of these names would replace them and break the poller.
+const reservedPollerMembers = new Set([
+  "add_done_callback",
+  "continuation_token",
+  "details",
+  "done",
+  "from_continuation_token",
+  "polling_method",
+  "remove_done_callback",
+  "result",
+  "status",
+  "wait",
 ]);
 
 interface StructuredStreamEvent {
@@ -377,18 +419,13 @@ function emitLroMetadata(
   const metadata = method.lroMetadata;
   if (!metadata?.statusMetadata?.length && !metadata?.operationId?.length) return undefined;
   const operationIdProperty = getLroClientOption(context, client, method, "lroOperationIdProperty");
+  // Private and special names (`_lro_metadata`, `__init__`) and inherited poller members are rejected.
   const validOperationIdProperty =
     operationIdProperty === undefined ||
     (typeof operationIdProperty === "string" &&
-      /^[A-Za-z_]\w*$/.test(operationIdProperty) &&
+      /^[A-Za-z]\w*$/.test(operationIdProperty) &&
       !pythonKeywords.has(operationIdProperty) &&
-      operationIdProperty !== "details" &&
-      operationIdProperty !== "polling_method" &&
-      operationIdProperty !== "continuation_token" &&
-      operationIdProperty !== "result" &&
-      operationIdProperty !== "status" &&
-      operationIdProperty !== "wait" &&
-      operationIdProperty !== "done");
+      !reservedPollerMembers.has(operationIdProperty));
   if (!validOperationIdProperty) {
     reportDiagnostic(context.program, {
       code: "invalid-lro-operation-id-property",
@@ -397,12 +434,16 @@ function emitLroMetadata(
     });
   }
   const pollerName = getLroClientOption(context, client, method, "lroPollerName");
+  // `MetadataLROPoller` is the default name, so an operation may set it explicitly to opt back
+  // out of a namespace- or client-level name.
   const validPollerName =
     pollerName === undefined ||
+    pollerName === "MetadataLROPoller" ||
     (typeof pollerName === "string" &&
       /^[A-Za-z]\w*$/.test(pollerName) &&
       !pythonKeywords.has(pollerName) &&
-      !reservedPollerNames.has(pollerName));
+      !reservedPollerNames.has(pollerName) &&
+      !reservedPollerNames.has(`Async${pollerName}`));
   if (!validPollerName) {
     reportDiagnostic(context.program, {
       code: "invalid-lro-poller-name",
@@ -423,10 +464,17 @@ function emitLroMetadata(
     const path = template?.split(/\{[?&]/, 1)[0].split("?", 1)[0];
     const segments = path?.split(/(\{[^{}]*\})/);
     const parameter = `{${pathId.pathParameter.serializedName}}`;
+    // The ID must be the only parameter in its path segment: a greedy match cannot tell where
+    // `{id}` ends in a segment such as `{id}-{version}`.
+    const idSegment = path?.split("/").find((segment) => segment.includes(parameter));
     const valid =
       segments &&
       segments.filter((segment) => segment === parameter).length === 1 &&
-      segments.every((segment) => /^\{[a-zA-Z0-9._%~-]+\}$/.test(segment) || !/[{}]/.test(segment));
+      segments.every(
+        (segment) => /^\{[a-zA-Z0-9._%~-]+\}$/.test(segment) || !/[{}]/.test(segment),
+      ) &&
+      idSegment !== undefined &&
+      (idSegment.match(/\{[^{}]*\}/g) ?? []).length === 1;
     if (valid) {
       const pattern =
         segments
@@ -450,7 +498,8 @@ function emitLroMetadata(
     } else {
       reportDiagnostic(context.program, {
         code: "unsupported-lro-operation-id-template",
-        target: NoTarget,
+        // Target the annotated path parameter so authors can `#suppress` the warning.
+        target: pathId.pathParameter.__raw ?? method.__raw ?? NoTarget,
         format: { operationId: method.name, template: template ?? "(missing)" },
       });
     }

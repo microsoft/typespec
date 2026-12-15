@@ -97,7 +97,8 @@ def test_monitor_is_deserialized_once_and_selected_client_properties_are_preserv
     )
     state.update(response({"metadataId": "metadata", "progress": {"done": 2}, "serverId": "server"}))
     assert len(calls) == 1
-    assert state.details == {"operation_id": "metadata", "completed": 2}
+    # The operation ID always owns the ``operation_id`` key; the generator warns about the clash.
+    assert state.details == {"operation_id": "server", "completed": 2}
     assert state.operation_id == "server"
 
 
@@ -493,6 +494,8 @@ def _metadata_operation(name, *, poller_name=None, operation_id_property=None):
     operation.abstract = False
     operation.lro_metadata = {"pollerName": poller_name} if poller_name else {"statusMetadata": []}
     operation.operation_id_property = operation_id_property
+    operation.operation_id_path = None
+    operation.status_metadata = []
     operation.responses = [SimpleNamespace()]
     operation.overloads = []
     return operation
@@ -511,6 +514,7 @@ def test_metadata_pollers_share_the_configured_class(shared_name):
     code_model.namespace = "sample"
     code_model.clients = [SimpleNamespace(name="SampleClient", client_namespace="sample", lro_operations=operations)]
     code_model._metadata_poller_operation_id_properties = {}
+    code_model._metadata_poller_exported = {}
 
     code_model._metadata_poller_names = code_model._assign_metadata_poller_names()
 
@@ -530,3 +534,168 @@ def test_metadata_pollers_share_the_configured_class(shared_name):
         {"name": "TranslateLROPoller", "operation_id_property": "id"},
         {"name": "SampleClient2", "operation_id_property": None},
     ]
+
+
+def _assign_poller_names(operations, client_names=("SampleClient",)):
+    code_model = CodeModel.__new__(CodeModel)
+    code_model.namespace = "sample"
+    code_model.clients = [
+        SimpleNamespace(name=name, client_namespace="sample", lro_operations=operations if i == 0 else [])
+        for i, name in enumerate(client_names)
+    ]
+    code_model._metadata_poller_operation_id_properties = {}
+    code_model._metadata_poller_exported = {}
+    code_model._metadata_poller_names = code_model._assign_metadata_poller_names()
+    return code_model
+
+
+@pytest.mark.parametrize("requested", ["T", "Mapping", "LROBasePolling", "dict"])
+def test_poller_names_do_not_shadow_polling_module_names(requested, caplog):
+    operation = _metadata_operation("begin_sample", poller_name=requested)
+    code_model = _assign_poller_names([operation])
+    name = operation.responses[0].metadata_poller_name
+    assert name != requested
+    assert code_model.get_metadata_poller_names(async_mode=True) == [f"Async{name}"]
+    assert "already used" in caplog.text
+
+
+def test_configured_poller_name_collision_warns(caplog):
+    operations = [
+        _metadata_operation("begin_a", poller_name="LegacyLROPoller", operation_id_property="id"),
+        _metadata_operation("begin_b", poller_name="LegacyLROPoller", operation_id_property="operation_id"),
+    ]
+    _assign_poller_names(operations)
+    assert [op.responses[0].metadata_poller_name for op in operations] == ["LegacyLROPoller", "Legacy2LROPoller"]
+    assert "LegacyLROPoller" in caplog.text and "already used" in caplog.text
+
+
+def test_default_poller_name_does_not_warn(caplog):
+    _assign_poller_names([_metadata_operation("begin_a"), _metadata_operation("begin_b")])
+    assert "already used" not in caplog.text
+
+
+def test_pollers_used_only_by_internal_operations_are_not_exported():
+    internal = _metadata_operation("_begin_job", poller_name="JobLROPoller")
+    internal.internal = True
+    public = _metadata_operation("begin_analyze")
+    code_model = _assign_poller_names([internal, public])
+    assert code_model.get_metadata_poller_names(async_mode=False) == ["JobLROPoller", "MetadataLROPoller"]
+    assert code_model.get_metadata_poller_names(async_mode=False, public_only=True) == ["MetadataLROPoller"]
+    assert internal.responses[0].metadata_poller_exported is False
+    assert public.responses[0].metadata_poller_exported is True
+
+    response = LROResponse.__new__(LROResponse)
+    response.code_model = SimpleNamespace(namespace="sample", options={"generation-subdir": None})
+    response.metadata_poller_name = "JobLROPoller"
+    response.metadata_poller_exported = False
+    assert response.get_poller_path(async_mode=False) == "sample._polling.JobLROPoller"
+    assert response.get_poller_path(async_mode=True) == "sample._polling.AsyncJobLROPoller"
+
+
+def test_status_property_named_operation_id_warns(caplog):
+    operation = _metadata_operation("begin_a")
+    operation.status_metadata = [("operation_id", ["operation_id"])]
+    operation.operation_id_path = ["id"]
+    _assign_poller_names([operation])
+    assert "replaced by the operation ID" in caplog.text
+
+
+def test_omitted_status_values_are_none_even_with_model_defaults(polling):
+    def deserialize(body):
+        # Like a generated model, fill in a client default for omitted optional values.
+        return SimpleNamespace(progress=body.get("progress", 7), job=SimpleNamespace(id=body.get("id", "default")))
+
+    state = polling._LroMetadata(
+        {"progress": ["progress"]},
+        deserialize_monitor=deserialize,
+        operation_id_path=["job", "id"],
+        status_wire_paths={"progress": ["progress"]},
+        operation_id_wire_path=["id"],
+    )
+    state.update(response({}))
+    assert state.details == {"progress": None}
+    assert state.operation_id is None
+    state.update(response({"progress": 3, "id": "job-1"}))
+    assert state.details == {"progress": 3, "operation_id": "job-1"}
+    assert state.clone()._status_wire_paths == {"progress": ["progress"]}
+
+
+@pytest.mark.parametrize("value, expected", [(42, "42"), (True, None), (1.5, None), ("abc", "abc")])
+def test_body_ids_accept_strings_and_integers(polling, value, expected):
+    state = polling._LroMetadata({}, deserialize_monitor=lambda body: body, operation_id_path=["id"])
+    state.update(response({"id": value}))
+    assert state.operation_id == expected
+
+
+def test_metadata_decode_failures_warn_once(polling, caplog):
+    import logging
+
+    def deserialize(body):
+        raise ValueError("invalid monitor")
+
+    state = polling._LroMetadata({"progress": ["progress"]}, deserialize_monitor=deserialize)
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(3):
+            state.update(response({"progress": 1}))
+    levels = [record.levelno for record in caplog.records if "metadata" in record.getMessage().lower()]
+    assert levels == [logging.WARNING, logging.DEBUG, logging.DEBUG]
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_lro_paging_response_uses_the_metadata_poller(async_mode):
+    from pygen.codegen.models.response import LROPagingResponse
+
+    response = LROPagingResponse.__new__(LROPagingResponse)
+    response.code_model = SimpleNamespace(
+        namespace="sample", options={"generation-subdir": None, "version-tolerant": True}
+    )
+    response.metadata_poller_name = "AnalyzeDocumentsLROPoller"
+    response.metadata_poller_exported = True
+    expected = "AsyncAnalyzeDocumentsLROPoller" if async_mode else "AnalyzeDocumentsLROPoller"
+    assert response.get_poller_path(async_mode) == (f"sample.aio.{expected}" if async_mode else f"sample.{expected}")
+    assert response.get_polling_method_path(async_mode) == (
+        "sample._polling._AsyncMetadataPolling" if async_mode else "sample._polling._MetadataPolling"
+    )
+
+
+@pytest.mark.parametrize("internal", [False, True])
+def test_msrest_monitor_deserializer_passes_internal_models_as_classes(internal):
+    from pygen.codegen.models.model_type import MsrestModelType
+
+    class _Monitor(MsrestModelType):
+        def __init__(self):  # pylint: disable=super-init-not-called
+            self.internal = internal
+
+        def serialization_type(self, **kwargs):
+            return "_models._models.Monitor" if self.internal else "Monitor"
+
+    code_model = SimpleNamespace(
+        options={"models-mode": "msrest"},
+        generate_typeddict_only=False,
+        get_serialize_namespace=lambda *args, **kwargs: "test",
+    )
+    serializer = LROOperationSerializer(code_model, async_mode=False, client_namespace="test")
+    builder = SimpleNamespace(
+        lro_metadata={"operationIdUri": None, "initialResponseIsMonitor": False},
+        status_metadata=[("progress", ["progress"])],
+        status_wire_paths=[("progress", ["percentComplete"])],
+        operation_id_path=None,
+        operation_id_wire_path=None,
+        metadata_uses_models=True,
+        status_monitor_type=_Monitor(),
+        lro_options={},
+        parameters=SimpleNamespace(path=[]),
+        get_base_polling_method=lambda async_mode: "PollingMethod",
+        get_polling_method=lambda async_mode: "_MetadataPolling",
+        get_no_polling_method=lambda async_mode: "NoPolling",
+        get_poller_with_response_type=lambda async_mode: "MetadataLROPoller[Any]",
+    )
+    generated = "\n".join(serializer.return_lro_poller(builder))
+    if internal:
+        assert (
+            "deserialize_monitor=lambda value: self._deserialize(_models._models.Monitor, value),"
+            "  # pylint: disable=protected-access"
+        ) in generated
+    else:
+        assert "deserialize_monitor=lambda value: self._deserialize('Monitor', value)," in generated
+    assert "'progress': ['percentComplete']," in generated

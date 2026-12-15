@@ -56,22 +56,28 @@ class LROOperationBase(OperationBase[LROResponseType]):
         )
         self.status_metadata: list[tuple[str, list[str]]] = []
         self.operation_id_path: Optional[list[str]] = None
+        # Wire paths into the raw monitor JSON, used to tell an omitted value from a model default.
+        self.status_wire_paths: list[tuple[str, list[str]]] = []
+        self.operation_id_wire_path: Optional[list[str]] = None
         if self.lro_metadata:
             for selection in self.lro_metadata.get("statusMetadata") or []:
                 properties = self._metadata_properties(selection["propertySegments"])
                 self.status_metadata.append((properties[-1].client_name, self._metadata_path(properties)))
+                self.status_wire_paths.append((properties[-1].client_name, list(selection["propertySegments"])))
             if self.lro_metadata.get("operationIdPath"):
                 self.operation_id_path = self._metadata_path(
                     self._metadata_properties(self.lro_metadata["operationIdPath"])
                 )
+                self.operation_id_wire_path = list(self.lro_metadata["operationIdPath"])
         self._initial_operation: Optional["OperationType"] = None
 
-    def set_metadata_poller_name(self, name: str) -> None:
+    def set_metadata_poller_name(self, name: str, *, exported: bool = True) -> None:
         for response in self.responses:
             response.metadata_poller_name = name
+            response.metadata_poller_exported = exported
         for overload in self.overloads:
             if isinstance(overload, LROOperationBase):
-                overload.set_metadata_poller_name(name)
+                overload.set_metadata_poller_name(name, exported=exported)
 
     def _metadata_properties(self, wire_path: list[str]) -> list[Property]:
         model = self.status_monitor_type
@@ -86,10 +92,14 @@ class LROOperationBase(OperationBase[LROResponseType]):
             model = prop.type
         return properties
 
-    def _metadata_path(self, properties: list[Property]) -> list[str]:
-        use_models = self.code_model.options["models-mode"] in ("dpg", "msrest") and not (
+    @property
+    def metadata_uses_models(self) -> bool:
+        return self.code_model.options["models-mode"] in ("dpg", "msrest") and not (
             self.code_model.generate_typeddict_only
         )
+
+    def _metadata_path(self, properties: list[Property]) -> list[str]:
+        use_models = self.metadata_uses_models
         return [prop.client_name if use_models else prop.wire_name for prop in properties]
 
     @property
@@ -190,6 +200,12 @@ class LROOperationBase(OperationBase[LROResponseType]):
                 "_LroMetadata",
                 ImportType.LOCAL,
             )
+            if (
+                (self.status_metadata or self.operation_id_path)
+                and self.code_model.options["models-mode"] == "msrest"
+                and self.status_monitor_type
+            ):
+                file_import.merge(self.status_monitor_type.imports(**kwargs))
             if (
                 (self.status_metadata or self.operation_id_path)
                 and self.code_model.options["models-mode"] == "dpg"

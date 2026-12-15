@@ -154,7 +154,12 @@ it.each(["namespace", "client"])("inherits both poller options from the %s", asy
 
 it.each([
   ["AnalyzeLROPoller", "AnalyzeLROPoller", []],
-  ["MetadataLROPoller", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
+  ["MetadataLROPoller", "MetadataLROPoller", []],
+  ["AsyncMetadataLROPoller", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
+  ["LROPoller", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
+  ["T", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
+  ["Mapping", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
+  ["LROBasePolling", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
   ["class", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
   ["Invalid-Name", undefined, ["@typespec/http-client-python/invalid-lro-poller-name"]],
 ])("emits the configured LRO poller name (%s)", async (name, expected, codes) => {
@@ -188,10 +193,17 @@ it.each([
   expect(start?.lroMetadata?.pollerName).toBe(expected);
 });
 
-it.each(["class", "invalid-name", "details"])(
-  "warns for invalid LRO operation ID properties (%s)",
-  async (name) => {
-    const { diagnostics } = await emitCodeModel(`
+it.each([
+  "class",
+  "invalid-name",
+  "details",
+  "_lro_metadata",
+  "__init__",
+  "from_continuation_token",
+  "add_done_callback",
+  "remove_done_callback",
+])("warns for invalid LRO operation ID properties (%s)", async (name) => {
+  const { diagnostics } = await emitCodeModel(`
     import "@azure-tools/typespec-azure-core";
     import "@azure-tools/typespec-client-generator-core";
     using TypeSpec.Http;
@@ -206,14 +218,13 @@ it.each(["class", "invalid-name", "details"])(
     @post @route("/jobs") @pollingOperation(poll)
     op start(): Foundations.AcceptedResponse<Monitor> & Foundations.LongRunningStatusLocation<Monitor>;
   `);
-    expectDiagnostics(diagnostics, {
-      code: "@typespec/http-client-python/invalid-lro-operation-id-property",
-      severity: "warning",
-    });
-  },
-);
+  expectDiagnostics(diagnostics, {
+    code: "@typespec/http-client-python/invalid-lro-operation-id-property",
+    severity: "warning",
+  });
+});
 
-it.each(["{+id}", "{id*}"])(
+it.each(["{+id}", "{id*}", "{id}-{version}", "{version}.{id}"])(
   "diagnoses unsupported operation-ID URI templates (%s)",
   async (segment) => {
     const { diagnostics } = await emitCodeModel(`
@@ -226,7 +237,7 @@ it.each(["{+id}", "{id*}"])(
     @service namespace Test;
     model Monitor { status: Foundations.OperationState; result?: string; }
     @get @route("/operations/${segment}/status")
-    op poll(@lroOperationId @path id: string): Monitor;
+    op poll(@lroOperationId @path id: string, @path version?: string): Monitor;
     @post @route("/jobs")
     @pollingOperation(poll)
     op start(): Foundations.AcceptedResponse<Monitor> &
@@ -270,4 +281,60 @@ it("emits a path pattern for URI templates with other parameters and query expan
     property: "Operation-Location",
     pattern: "/v1\\.0/[^/]+/operations/(?P<operation_id>[^/]+)/status/?$",
   });
+});
+
+it("allows suppressing the unsupported operation-ID URI template warning", async () => {
+  const { diagnostics } = await emitCodeModel(`
+    import "@azure-tools/typespec-azure-core";
+    import "@azure-tools/typespec-client-generator-core";
+    using TypeSpec.Http;
+    using Azure.Core;
+    using Azure.ClientGenerator.Core;
+
+    @service namespace Test;
+    model Monitor { status: Foundations.OperationState; result?: string; }
+    @get @route("/operations/{id}-{version}/status")
+    op poll(
+      #suppress "@typespec/http-client-python/unsupported-lro-operation-id-template" "ID is read from the body"
+      @lroOperationId @path id: string,
+      @path version: string,
+    ): Monitor;
+    @post @route("/jobs")
+    @pollingOperation(poll)
+    op start(): Foundations.AcceptedResponse<Monitor> &
+      Foundations.LongRunningStatusLocation<Monitor>;
+  `);
+  expectDiagnostics(diagnostics, []);
+});
+
+it("keeps an ID with literal text around it in its own path segment", async () => {
+  const { codeModel, diagnostics } = await emitCodeModel(`
+    import "@azure-tools/typespec-azure-core";
+    import "@azure-tools/typespec-client-generator-core";
+    using TypeSpec.Http;
+    using Azure.Core;
+    using Azure.ClientGenerator.Core;
+
+    @service namespace Test;
+    model Monitor { status: Foundations.OperationState; result?: string; }
+    @get @route("/operations/job-{id}/status")
+    op poll(@lroOperationId @path id: string): Monitor;
+    @post @route("/jobs")
+    @pollingOperation(poll)
+    op start(): Foundations.AcceptedResponse<Monitor> &
+      Foundations.LongRunningStatusLocation<Monitor>;
+  `);
+  expectDiagnostics(diagnostics, []);
+  const start = (
+    codeModel.clients[0] as {
+      operationGroups: {
+        operations: { name: string; lroMetadata?: { operationIdUri?: { pattern: string } } }[];
+      }[];
+    }
+  ).operationGroups
+    .flatMap((group) => group.operations)
+    .find((op) => op.name === "start");
+  expect(start?.lroMetadata?.operationIdUri?.pattern).toBe(
+    "/operations/job-(?P<operation_id>[^/]+)/status/?$",
+  );
 });

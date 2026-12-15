@@ -1856,12 +1856,20 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
             for name, path in builder.status_metadata:
                 retval.append(f"        {name!r}: {path!r},")
             deserialize = "value"
+            deserialize_comment = ""
             if (builder.status_metadata or builder.operation_id_path) and builder.status_monitor_type:
                 if self.code_model.options["models-mode"] == "msrest":
                     serialization_type = builder.status_monitor_type.serialization_type(
                         serialize_namespace=self.serialize_namespace
                     )
-                    deserialize = f"self._deserialize({serialization_type!r}, value)"
+                    # The msrest deserializer looks public models up by name; an internal model is
+                    # passed as the class itself, as the paging deserializer does.
+                    monitor_type = builder.status_monitor_type
+                    if isinstance(monitor_type, ModelType) and monitor_type.internal:
+                        deserialize_comment = "  # pylint: disable=protected-access"
+                    else:
+                        serialization_type = repr(serialization_type)
+                    deserialize = f"self._deserialize({serialization_type}, value)"
                 elif self.code_model.options["models-mode"] == "dpg" and not self.code_model.generate_typeddict_only:
                     annotation = builder.status_monitor_type.type_annotation(
                         serialize_namespace=self.serialize_namespace, is_operation_file=True
@@ -1870,8 +1878,19 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
             retval.extend(
                 [
                     "    },",
-                    f"    deserialize_monitor=lambda value: {deserialize},",
+                    f"    deserialize_monitor=lambda value: {deserialize},{deserialize_comment}",
                     f"    operation_id_path={builder.operation_id_path!r},",
+                    *(
+                        [
+                            "    status_wire_paths={",
+                            *[f"        {name!r}: {path!r}," for name, path in builder.status_wire_paths],
+                            "    },",
+                            f"    operation_id_wire_path={builder.operation_id_wire_path!r},",
+                        ]
+                        if builder.metadata_uses_models
+                        and (builder.status_wire_paths or builder.operation_id_wire_path)
+                        else []
+                    ),
                     f"    operation_id_uri={builder.lro_metadata.get('operationIdUri')!r},",
                     f"    initial_response_is_monitor={builder.lro_metadata['initialResponseIsMonitor']!r},",
                     ")",

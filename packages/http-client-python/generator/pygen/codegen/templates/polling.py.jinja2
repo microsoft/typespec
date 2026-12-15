@@ -50,12 +50,18 @@ class _LroMetadata:
         operation_id_path: Optional[list[str]] = None,
         operation_id_uri: Optional[dict[str, str]] = None,
         initial_response_is_monitor: bool = False,
+        status_wire_paths: Optional[Mapping[str, list[str]]] = None,
+        operation_id_wire_path: Optional[list[str]] = None,
     ) -> None:
         self._status_metadata = status_metadata
         self._deserialize_monitor = deserialize_monitor
         self._operation_id_path = operation_id_path
         self._operation_id_uri = operation_id_uri
         self._initial_response_is_monitor = initial_response_is_monitor
+        # Paths into the raw JSON, so a value the service omitted reads as None rather than a model default.
+        self._status_wire_paths = status_wire_paths or {}
+        self._operation_id_wire_path = operation_id_wire_path
+        self._logged_failure = False
         self._snapshot: tuple[dict[str, Any], Optional[str]] = ({name: None for name in status_metadata}, None)
         self._uri_id: Optional[str] = None
         self.rehydrated = False
@@ -67,7 +73,15 @@ class _LroMetadata:
             operation_id_path=self._operation_id_path,
             operation_id_uri=self._operation_id_uri,
             initial_response_is_monitor=self._initial_response_is_monitor,
+            status_wire_paths=self._status_wire_paths,
+            operation_id_wire_path=self._operation_id_wire_path,
         )
+
+    def _log_failure(self, message: str) -> None:
+        # Warn once per operation; later failures on the same poller are logged at debug level.
+        level = logging.DEBUG if self._logged_failure else logging.WARNING
+        self._logged_failure = True
+        _LOGGER.log(level, message, exc_info=True)
 
     def initialize(self, response: Any) -> None:
         if self._operation_id_uri:
@@ -83,7 +97,7 @@ class _LroMetadata:
                     match = re.search(source["pattern"], urlsplit(url).path)
                     self._uri_id = unquote(match.group("operation_id")) if match else None
             except Exception:  # pylint: disable=broad-exception-caught
-                _LOGGER.warning("Unable to extract the LRO operation ID from the polling URI.", exc_info=True)
+                self._log_failure("Unable to extract the LRO operation ID from the polling URI.")
         if self._initial_response_is_monitor and not self.rehydrated:
             self.update(response)
 
@@ -95,12 +109,23 @@ class _LroMetadata:
             monitor = self._deserialize_monitor(body)
             details = {}
             for name, path in self._status_metadata.items():
+                wire_path = self._status_wire_paths.get(name)
+                if wire_path is not None and _read_property(body, wire_path) is _MISSING:
+                    details[name] = None
+                    continue
                 value = _read_property(monitor, path)
                 details[name] = None if value is _MISSING else value
-            body_id = _read_property(monitor, self._operation_id_path) if self._operation_id_path else None
+            body_id = None
+            if self._operation_id_path and (
+                self._operation_id_wire_path is None
+                or _read_property(body, self._operation_id_wire_path) is not _MISSING
+            ):
+                body_id = _read_property(monitor, self._operation_id_path)
         except Exception:  # pylint: disable=broad-exception-caught
-            _LOGGER.warning("Unable to deserialize LRO status-monitor metadata.", exc_info=True)
+            self._log_failure("Unable to deserialize LRO status-monitor metadata.")
             return
+        if isinstance(body_id, int) and not isinstance(body_id, bool):
+            body_id = str(body_id)
         self._snapshot = (details, body_id if isinstance(body_id, str) else None)
 
     @property
@@ -114,7 +139,7 @@ class _LroMetadata:
         details = values.copy()
         operation_id = body_id if body_id is not None else self._uri_id
         if operation_id is not None:
-            details.setdefault("operation_id", operation_id)
+            details["operation_id"] = operation_id
         return details
 
 
@@ -168,8 +193,7 @@ class _{{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         including failed or canceled responses. After resuming, the next poll
         repopulates metadata; it is not stored separately in continuation tokens.
 
-        When available, the operation ID is included under ``operation_id`` unless
-        that key is already used by a selected status property.
+        When available, the operation ID is included under ``operation_id``.
 
         :rtype: Mapping[str, Any]
         :return: The latest selected status metadata and the operation ID, when available.

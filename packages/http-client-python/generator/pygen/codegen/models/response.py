@@ -389,6 +389,7 @@ class PagingResponse(Response):
 
 class LROResponse(Response):
     metadata_poller_name: Optional[str] = None
+    metadata_poller_exported: bool = True
 
     @staticmethod
     def metadata_poller_class_name(name: str, async_mode: bool) -> str:
@@ -403,7 +404,8 @@ class LROResponse(Response):
     def get_poller_path(self, async_mode: bool) -> str:
         if self.metadata_poller_name:
             name = self.metadata_poller_class_name(self.metadata_poller_name, async_mode)
-            module = "._polling" if name.startswith("_") else (".aio" if async_mode else "")
+            exported = self.metadata_poller_exported and not name.startswith("_")
+            module = (".aio" if async_mode else "") if exported else "._polling"
             return f"{self._get_metadata_package()}{module}.{name}"
         return self.yaml_data["pollerAsync"] if async_mode else self.yaml_data["pollerSync"]
 

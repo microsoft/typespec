@@ -223,8 +223,9 @@ def test_lro_overloads_preserve_monitor_schema_reference():
     yaml_data["discriminator"] = "lro"
     yaml_data["lroMetadata"] = {
         "responseModel": monitor_type,
-        "statusProperties": [],
-        "operationIdSources": [],
+        "statusMetadata": [],
+        "operationIdPath": None,
+        "operationIdUri": None,
     }
 
     skip_single_body_json = plugin.add_body_param_type(code_model, yaml_data["bodyParameter"])
