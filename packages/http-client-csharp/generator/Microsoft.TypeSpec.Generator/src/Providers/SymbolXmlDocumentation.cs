@@ -75,7 +75,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             if (_entries is null)
             {
-                _entries = Parse(_symbol, _xml!);
+                _entries = _xml is not null ? Parse(_symbol, _xml) : [];
                 _xml = null;
             }
             return _entries.TryGetValue(key, out var entry) ? entry.GetValue() : null;
@@ -207,7 +207,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     _value = ProcessElement(element);
                     Element = null;
                 }
-                return _value!;
+                return _value ?? string.Empty;
             }
         }
     }
