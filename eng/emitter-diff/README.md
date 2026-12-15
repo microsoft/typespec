@@ -154,63 +154,55 @@ regenerate command accepts.
 `.github/workflows/ci-emitter-diff-<lang>.yml` runs on PRs that touch the language emitter or this
 tool. The **baseline** is the base-branch commit the PR is based on (the `git merge-base` with the
 target branch). Because the tool runs the regenerate command as-is, the workflow **prepares both
-trees** (installs deps, builds the emitter, creates any venv) before invoking the tool, then:
+trees** (installs deps, builds the emitter, creates any venv) before invoking the tool.
 
-- writes a **job summary** with the rendered diff,
-- relays a short **sticky PR comment** (summary line + link to the HTML report) for fork and
-  same-repository PRs,
-- publishes the rendered **HTML report** to the PR's **Artifacts** tab as `python-emitter-diff`, and
-- uploads the same report as an unzipped `emitter-diff.html` run artifact (`archive: false`).
-
-**Informational:** the check **always passes unless the tool hits a real tool/build error** — a
-generated-output diff does not fail the PR. CI runs the tool without `--fail-on-diff`, so a diff
-still exits `0`; only a non-zero exit (a build/venv/generate failure) fails the job.
-
-**Fork PR comments use an artifact relay.** The Python producer stays on `pull_request` with only
-`contents: read` and checkout credentials not persisted. It uploads a small
-**emitter-diff-python-comment** JSON artifact (retained for one day), including a failure message
-if setup or generation fails. Fork runs may require maintainer approval under the repository's
-Actions policy.
-
-`.github/workflows/ci-emitter-diff-python-commenter.yml` listens for completed **python / emitter diff**
-runs using `workflow_run`, with only `actions: read` and `pull-requests: write`. It never checks out,
-builds, or executes PR code or downloaded scripts. The artifact supplies only bounded comment text;
-the listener resolves exactly one open PR using the trusted run's head repository, branch, and SHA.
-It ignores artifact PR numbers and markers, skips stale/closed/ambiguous PRs, and rechecks the current
-head before posting. It paginates comments and updates only its fixed-marker, GitHub Actions bot-owned
-comment. Per-branch serialization and a trusted run stamp prevent an older run overwriting a newer
-comment.
-
-**HTML diff as a PR artifact.** The listener also downloads the producer's `emitter-diff.html` run
-artifact and treats it as untrusted data: it is never executed, only checked (regular, nonempty
-file of at most 10 MiB) and sent as the body of
-`PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/python-emitter-diff` with
-`type: embedded_html` and `commit_oid` set to the trusted run's head SHA. Publishing under the same
-name updates the existing artifact. This runs only after the same PR rechecks as the comment. The
-comment's link line is written by the listener, not the artifact: it points at the published PR
-artifact, or at the workflow run if the HTML is missing or publishing fails (a warning, not a
-failure).
+**PR runs are reviewed in the PR's Artifacts tab.** The rendered HTML report is published to the
+PR's **Artifacts** tab as `python-emitter-diff`, tied to the PR's head commit. That is the only
+reviewer-facing place a PR run publishes the diff: there is no PR comment and no job-summary
+rendering. Open the PR, select **Artifacts**, then **python-emitter-diff**.
 
 > [!NOTE]
 > [Pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts)
 > are in public preview. To see the **Artifacts** tab, each reviewer must enable
 > **Pull Request Artifacts** under their profile's **Feature preview**.
 
-Cancelled or skipped runs do not post comments. A failed run without a comment artifact produces
-an explicit warning; missing artifacts from successful runs, malformed payloads, and API/download
-errors fail the listener rather than silently reporting success.
+**Manual runs** (`workflow_dispatch`) have no PR to attach to, so they render the diff in the
+**job summary** and upload it as an unzipped `emitter-diff.html` run artifact (`archive: false`,
+retained for seven days) that opens in the browser.
 
-To review a PR's diff, click **View the HTML diff** in the PR comment (or open the PR's
-**Artifacts** tab). Otherwise open its **python / emitter diff** check and follow **Details** to the
-workflow run: read the rendered diff in the job summary or click **emitter-diff.html** in the run's
-**Artifacts** section (retained for seven days). Manual `workflow_dispatch` runs also produce
-reports without posting PR comments or PR artifacts.
+**Informational:** the check **always passes unless the tool hits a real tool/build error** — a
+generated-output diff does not fail the PR. CI runs the tool without `--fail-on-diff`, so a diff
+still exits `0`; only a non-zero exit (a build/venv/generate failure) fails the job.
 
-The listener must land on the repository's **default branch** before GitHub will trigger it.
+**Fork-safe publishing.** The producer stays on `pull_request` with only `contents: read` and
+checkout credentials not persisted, so it cannot write to the PR. It uploads `emitter-diff.html` as
+a run artifact purely as transport. Fork runs may require maintainer approval under the repository's
+Actions policy.
+
+`.github/workflows/ci-emitter-diff-python-publisher.yml` listens for completed **python / emitter diff**
+runs using `workflow_run`, with only `actions: read` and `pull-requests: write`. It never checks out,
+builds, or executes PR code, and never executes the downloaded HTML. It:
+
+- resolves exactly one open PR from the trusted run's head repository, branch, and SHA (skipping
+  stale, closed, missing, or ambiguous PRs);
+- downloads the producer's single `emitter-diff.html` artifact and validates it as untrusted data
+  (regular, nonempty file of at most 10 MiB; UTF-8 text without NUL bytes);
+- rechecks that the PR is still open with the same head immediately before writing, so an older run
+  never publishes over a newer head (runs are also serialized per branch); and
+- calls `PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/python-emitter-diff` with
+  `type: embedded_html` and `commit_oid` set to the run's head SHA. Publishing under the same name
+  updates the existing artifact.
+
+**Failures surface in Actions, not on the PR.** A tool/build error fails the producer's
+**python / emitter diff** check (its logs hold the error), and the publisher then skips. Cancelled
+or skipped producer runs are also skipped. A successful producer run with a missing, duplicate, or
+expired HTML artifact, an invalid HTML file, or an API/download error fails the publisher run
+rather than silently succeeding.
+
+The publisher must land on the repository's **default branch** before GitHub will trigger it.
 An existing PR also needs a new producer run using the updated workflow revision; rerunning an old
-run retains its original revision. After these workflow changes land, updating the PR branch from
-its target branch and pushing starts a new run with the comment artifact. Local listener tests do
-not establish that hosted fork commenting works before that default-branch activation.
+run retains its original revision. Local publisher tests do not establish that hosted fork
+publishing works before that default-branch activation.
 
 ## Adding a new language
 
