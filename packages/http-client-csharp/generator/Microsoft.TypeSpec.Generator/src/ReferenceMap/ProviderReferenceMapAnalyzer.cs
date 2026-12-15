@@ -20,6 +20,7 @@ namespace Microsoft.TypeSpec.Generator
     {
         private static ProviderReferenceMapResult? _latestResult;
         private static int _lookupScopeDepth;
+        private static bool _isBuildingOutputProvidersLookup;
         private static Dictionary<string, TypeProvider>? _outputProvidersByName;
         private static readonly ConditionalWeakTable<HashSet<string>, Dictionary<string, string[]>> _simpleNameLookupCache = new();
         private static readonly ConditionalWeakTable<HashSet<string>, Dictionary<string, string[]>> _metadataSimpleNameLookupCache = new();
@@ -130,12 +131,20 @@ namespace Microsoft.TypeSpec.Generator
 
         private static TypeProvider? FindOutputProvider(string name)
         {
-            if (_lookupScopeDepth > 0)
+            if (_lookupScopeDepth > 0 && !_isBuildingOutputProvidersLookup)
             {
                 if (_outputProvidersByName is null)
                 {
                     var lookup = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
-                    AddOutputProviders(CodeModelGenerator.Instance.OutputLibrary.TypeProviders, lookup);
+                    _isBuildingOutputProvidersLookup = true;
+                    try
+                    {
+                        AddOutputProviders(CodeModelGenerator.Instance.OutputLibrary.TypeProviders, lookup);
+                    }
+                    finally
+                    {
+                        _isBuildingOutputProvidersLookup = false;
+                    }
                     _outputProvidersByName = lookup;
                 }
 
