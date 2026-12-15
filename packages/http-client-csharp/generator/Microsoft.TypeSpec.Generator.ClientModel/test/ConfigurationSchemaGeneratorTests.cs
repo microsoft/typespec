@@ -35,7 +35,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         {
             var callingClass = Path.GetFileName(filePath).Split('.').First();
             var path = Path.Combine(Path.GetDirectoryName(filePath)!, "TestData", callingClass, $"{method}.json");
-            return File.ReadAllText(path);
+            // Baselines are formatted by prettier, so re-serialize them the same way the generator does
+            // to compare content and property order independent of whitespace.
+            var expected = JsonNode.Parse(File.ReadAllText(path));
+            return JsonSerializer.Serialize(expected, new JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n";
         }
 
         [Test]

@@ -39,10 +39,7 @@
           "properties": {
             "Version": {
               "type": "string",
-              "enum": [
-                "2025-01-01",
-                "2026-10-01-preview"
-              ]
+              "enum": ["2025-01-01", "2026-10-01-preview"]
             },
             "EnableTenantDiscovery": {
               "type": "boolean"
