@@ -13,6 +13,7 @@ export interface ChoiceSchema<
   choices: Array<ChoiceValue>;
 
   crossLanguageDefinitionId?: string;
+  audience?: boolean;
 }
 
 /** a schema that represents a choice of several values (ie, an 'enum') */

@@ -59,7 +59,9 @@ public final class MapperUtils {
         } else {
             String enumPackage = settings.getPackage();
             String[] packageSuffixes;
-            if (settings.isCustomType(enumTypeName)) {
+            if (enumType.isAudience()) {
+                packageSuffixes = new String[0];
+            } else if (settings.isCustomType(enumTypeName)) {
                 packageSuffixes = new String[] { settings.getCustomTypesSubpackage() };
             } else if ((settings.isDataPlaneClient() || settings.isFluent())
                 && (enumType.getUsage() != null && enumType.getUsage().contains(SchemaContext.INTERNAL))) {

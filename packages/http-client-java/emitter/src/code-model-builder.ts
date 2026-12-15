@@ -840,6 +840,27 @@ export class CodeModelBuilder {
       codeModelClient.language.java.name = clientName;
     }
 
+    const configurations = client.clientInitialization.serviceConfigurations;
+    if (this.isAzureV1() && configurations?.audience) {
+      const schema = this.processSchema(configurations.audience, configurations.audience.name);
+      compilerAssert(schema.type === SchemaType.Choice, "Audience must be an extensible enum.");
+      schema.audience = true;
+      schema.language.java!.namespace = this.baseJavaNamespace;
+      this.trackSchemaUsage(schema, { usage: [SchemaContext.Input, SchemaContext.Public] });
+      codeModelClient.audience = schema;
+      const defaultConfiguration = configurations.configurations.find(
+        (configuration) => configuration.name === configurations.defaultConfiguration,
+      );
+      codeModelClient.audienceDefaultScopes = defaultConfiguration?.authentication.options.flatMap(
+        (option) =>
+          option.schemes.flatMap((scheme) =>
+            scheme.type === "oauth2"
+              ? scheme.flows.flatMap((flow) => flow.scopes.map((scope) => scope.value))
+              : [],
+          ),
+      );
+    }
+
     // versioning, here we handle consistent api-versions for the client
     const apiVersionOption = resolveApiVersionOption(this.sdkContext.apiVersion);
     const versions = getServiceApiVersions(this.program, client, apiVersionOption);
@@ -887,7 +908,16 @@ export class CodeModelBuilder {
       if (initializationProperty.kind === "endpoint") {
         let sdkPathParameters: SdkPathParameter[] = [];
         if (initializationProperty.type.kind === "union") {
-          if (initializationProperty.type.variantTypes.length === 2) {
+          // Audience selection must not select or rewrite a catalog endpoint.
+          const endpoint =
+            this.isAzureV1() && configurations?.audience
+              ? initializationProperty.type.variantTypes.find(
+                  (variant) => variant.kind === "endpoint" && variant.serverUrl === "{endpoint}",
+                )
+              : undefined;
+          if (endpoint?.kind === "endpoint") {
+            sdkPathParameters = endpoint.templateArguments;
+          } else if (initializationProperty.type.variantTypes.length === 2) {
             // only get the sdkPathParameters from the endpoint whose serverUrl is not {"endpoint"}
             for (const endpointType of initializationProperty.type.variantTypes) {
               if (endpointType.kind === "endpoint" && endpointType.serverUrl !== "{endpoint}") {

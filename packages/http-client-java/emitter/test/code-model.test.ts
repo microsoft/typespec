@@ -54,6 +54,94 @@ import { cloneOperationParameter } from "../src/operation-utils.js";
 
 const sseFixturePath = resolvePath(fileURLToPath(new URL("./fixtures/sse.tsp", import.meta.url)));
 
+describe("audience", () => {
+  async function compileAudience(transform: (source: string) => string = (source) => source) {
+    const entrypoint = fileURLToPath(new URL("./fixtures/audience.tsp", import.meta.url));
+    const sourceFile = await NodeHost.readFile(entrypoint);
+    const host: CompilerHost = {
+      ...NodeHost,
+      readFile: (path) =>
+        resolvePath(path) === resolvePath(entrypoint)
+          ? Promise.resolve(createSourceFile(transform(sourceFile.text), entrypoint))
+          : NodeHost.readFile(path),
+    };
+    const program = await compile(host, entrypoint, {
+      noEmit: true,
+      ...{ configFile: { features: ["typeref"] } },
+    });
+    expectDiagnosticEmpty(program.diagnostics);
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure", "dev-options": {} },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+    expectDiagnosticEmpty(program.diagnostics);
+    return model;
+  }
+
+  it("shares TCGC names and the default configuration's scopes across clients", async () => {
+    const model = await compileAudience();
+    expect(model.clients).toHaveLength(2);
+    const [client, other] = model.clients;
+    expect(client.audience).toBe(other.audience);
+    expect(model.schemas.choices).toHaveLength(1);
+    expect(client.audience!.language.default.name).toBe("CustomAudience");
+    expect(client.audience!.choices.map((choice) => choice.language.default.name)).toEqual([
+      "AzurePublicCloud",
+      "CustomGovernment",
+      "AzureChina",
+    ]);
+    expect(client.audience!.choices.map((choice) => choice.value)).toEqual([
+      "https://public.example.com",
+      "https://government.example.com/",
+      "https://china.example.com",
+    ]);
+    expect(client.audienceDefaultScopes).toEqual(["https://public.example.com/.default"]);
+    expect(other.audienceDefaultScopes).toEqual(client.audienceDefaultScopes);
+    expect(client.globalParameters?.map((parameter) => parameter.language.default.name)).toContain(
+      "endpoint",
+    );
+  }, 15_000);
+
+  it("generates an audience for one eligible configuration", async () => {
+    const model = await compileAudience((source) =>
+      source
+        .replace(
+          / {2}government: #\{[\s\S]*?authentication: typeref\(GovernmentAuth\),\s*\},\s*/,
+          "",
+        )
+        .replace(/ {2}china: #\{[^}]*\},\s*/, ""),
+    );
+    expect(model.clients[0].audience!.choices).toHaveLength(1);
+  }, 15_000);
+
+  it("omits the audience when a scope cannot be represented", async () => {
+    const model = await compileAudience((source) =>
+      source
+        .replace("https://government.example.com//.default", "https://government.example.com/read")
+        .replace(/ {2}china: #\{[^}]*\},\s*/, ""),
+    );
+    expect(model.clients.every((client) => client.audience === undefined)).toBe(true);
+    expect(model.schemas.choices ?? []).toHaveLength(0);
+  }, 15_000);
+
+  it("preserves exact Java type and member names", async () => {
+    const model = await compileAudience((source) =>
+      source
+        .replace('"CustomAudience"', 'exact("customAUDIENCE")')
+        .replace('"CustomGovernment"', 'exact("customGOV")'),
+    );
+    expect(model.clients[0].audience!.language.java!.name).toBe("customAUDIENCE");
+    expect(model.clients[0].audience!.choices[1].language.java!.name).toBe("customGOV");
+  }, 15_000);
+});
+
 async function compileSseScenario(
   namespace: string,
   warningAsError = false,

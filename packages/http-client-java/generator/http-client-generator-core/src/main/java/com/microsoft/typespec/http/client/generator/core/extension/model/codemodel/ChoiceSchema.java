@@ -14,6 +14,15 @@ public class ChoiceSchema extends ValueSchema {
     private Schema choiceType;
     private List<ChoiceValue> choices = new ArrayList<>();
     private String summary;
+    private boolean audience;
+
+    public boolean isAudience() {
+        return audience;
+    }
+
+    public void setAudience(boolean audience) {
+        this.audience = audience;
+    }
 
     /**
      * Creates a new instance of the ChoiceSchema class.
