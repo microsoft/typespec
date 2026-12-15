@@ -87,7 +87,7 @@ def test_monitor_is_deserialized_once_and_selected_client_properties_are_preserv
         return SimpleNamespace(
             operation_id=body["metadataId"],
             progress=SimpleNamespace(completed=body["progress"]["done"]),
-            server_id=body["serverId"],
+            server_id=body.get("serverId"),
         )
 
     state = polling._LroMetadata(
@@ -97,9 +97,11 @@ def test_monitor_is_deserialized_once_and_selected_client_properties_are_preserv
     )
     state.update(response({"metadataId": "metadata", "progress": {"done": 2}, "serverId": "server"}))
     assert len(calls) == 1
-    # The operation ID always owns the ``operation_id`` key; the generator warns about the clash.
     assert state.details == {"operation_id": "server", "completed": 2}
     assert state.operation_id == "server"
+    state.update(response({"metadataId": "metadata", "progress": {"done": 3}}))
+    assert state.details == {"operation_id": "metadata", "completed": 3}
+    assert state.operation_id is None
 
 
 def test_metadata_decode_errors_preserve_last_snapshot(polling, caplog):
@@ -567,6 +569,38 @@ def test_configured_poller_name_collision_warns(caplog):
     _assign_poller_names(operations)
     assert [op.responses[0].metadata_poller_name for op in operations] == ["LegacyLROPoller", "Legacy2LROPoller"]
     assert "LegacyLROPoller" in caplog.text and "already used" in caplog.text
+
+
+def test_poller_export_preserves_models_module(tmp_path, monkeypatch, caplog):
+    from importlib import import_module
+
+    operation = _metadata_operation("begin_sample", poller_name="models")
+    code_model = _assign_poller_names([operation])
+    code_model.namespace = "poller_collision"
+    code_model.options = {"azure-arm": False, "flavor": "azure"}
+    code_model.yaml_data = {}
+    templates = Environment(
+        loader=FileSystemLoader(Path(__file__).parents[3] / "generator/pygen/codegen/templates"),
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    package = tmp_path / code_model.namespace
+    package.mkdir()
+    (package / "models.py").write_text("class SomeModel: pass\n")
+    (package / "_patch.py").write_text("__all__ = []\ndef patch_sdk(): pass\n")
+    for template, filename in [("init", "__init__.py"), ("polling", "_polling.py")]:
+        (package / filename).write_text(
+            templates.get_template(f"{template}.py.jinja2").render(
+                code_model=code_model, serialize_namespace=code_model.namespace, async_mode=False, clients=[]
+            )
+        )
+    monkeypatch.syspath_prepend(tmp_path)
+    sdk = import_module(code_model.namespace)
+    from poller_collision import models
+
+    assert models.SomeModel.__module__ == "poller_collision.models"
+    assert sdk.models2 is sdk._polling.models2
+    assert "already used" in caplog.text
 
 
 def test_default_poller_name_does_not_warn(caplog):

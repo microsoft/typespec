@@ -339,6 +339,7 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
     def _assign_metadata_poller_names(self) -> list[str]:
         # Both variants are defined in the same module and exported next to the SDK's clients.
         used_names = set(_POLLING_MODULE_NAMES)
+        used_names.add("models")
         used_names.update(client.name for client in self.clients if client.client_namespace == self.namespace)
         assigned: dict[tuple[str, Optional[str]], str] = {}
         operation_names: list[tuple[LROOperationBase, str]] = []
