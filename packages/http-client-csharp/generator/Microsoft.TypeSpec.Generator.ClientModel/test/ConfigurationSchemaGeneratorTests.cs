@@ -247,6 +247,71 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         }
 
         [Test]
+        public void Generate_PreservesVersionEnum_WhenGeneratedPropertyCollides()
+        {
+            string[] apiVersions = ["2025-01-01", "2026-10-01-preview"];
+            var serviceVersionEnum = InputFactory.StringEnum(
+                "ServiceVersion",
+                apiVersions.Select(v => (v, v)),
+                usage: InputModelTypeUsage.ApiVersionEnum);
+            MockHelpers.LoadMockGenerator(
+                apiVersions: () => apiVersions,
+                inputEnums: () => [serviceVersionEnum]);
+
+            var client = InputFactory.Client("TestService", parameters:
+            [
+                InputFactory.QueryParameter("version", InputPrimitiveType.String, isRequired: false,
+                    defaultValue: new InputConstant("other", InputPrimitiveType.String), scope: InputParameterScope.Client),
+                InputFactory.QueryParameter("audience", InputPrimitiveType.String, isRequired: false,
+                    defaultValue: new InputConstant("other", InputPrimitiveType.String), scope: InputParameterScope.Client)
+            ]);
+            var clientProvider = new ClientProvider(client);
+            Assert.IsTrue(clientProvider.ClientOptions!.Properties.Any(p =>
+                p.Name == "Version" && p.Modifiers.HasFlag(MethodSignatureModifiers.Public)));
+
+            AssertVersionEnumPreserved(clientProvider, apiVersions);
+        }
+
+        [Test]
+        public async Task Generate_PreservesVersionEnum_WhenCustomPropertyCollides()
+        {
+            string[] apiVersions = ["2025-01-01", "2026-10-01-preview"];
+            var serviceVersionEnum = InputFactory.StringEnum(
+                "ServiceVersion",
+                apiVersions.Select(v => (v, v)),
+                usage: InputModelTypeUsage.ApiVersionEnum);
+            await MockHelpers.LoadMockGeneratorAsync(
+                apiVersions: () => apiVersions,
+                inputEnums: () => [serviceVersionEnum],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var clientProvider = new ClientProvider(InputFactory.Client("TestService"));
+            var customProperties = clientProvider.ClientOptions!.CustomCodeView?.Properties;
+            Assert.IsNotNull(customProperties);
+            Assert.IsTrue(customProperties!.Any(p =>
+                p.Name == "Version" && p.Modifiers.HasFlag(MethodSignatureModifiers.Public)));
+
+            AssertVersionEnumPreserved(clientProvider, apiVersions);
+        }
+
+        private static void AssertVersionEnumPreserved(ClientProvider clientProvider, string[] apiVersions)
+        {
+            var result = ConfigurationSchemaGenerator.Generate(new TestOutputLibrary([clientProvider]));
+            Assert.IsNotNull(result);
+            var doc = JsonNode.Parse(result!)!;
+            var extensionProperties = doc["definitions"]?["testServiceOptions"]?["allOf"]?[1]?["properties"];
+            Assert.IsNotNull(extensionProperties);
+            var versionSchema = extensionProperties!["Version"];
+            Assert.IsNotNull(versionSchema);
+            Assert.AreEqual("string", versionSchema!["type"]?.GetValue<string>());
+            Assert.IsNotNull(versionSchema["enum"], "Version schema should retain the service version enum");
+            CollectionAssert.AreEqual(
+                apiVersions,
+                versionSchema["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
+            Assert.AreEqual("string", extensionProperties["Audience"]?["type"]?.GetValue<string>());
+        }
+
+        [Test]
         public void Generate_IncludesApiVersionProperties_ForMultiServiceClient()
         {
             string[] serviceAVersions = ["1.0", "2.0"];
