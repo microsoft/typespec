@@ -870,9 +870,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             var liveScanAllocated = GC.GetAllocatedBytesForCurrentThread() - beforeLiveScan;
             Assert.Less(sessionAllocated * 5, liveScanAllocated);
 
-            var lateNested = new NestedTestTypeProvider("LateInner", TypeSignatureModifiers.Public, keptModel, ns: "Sample");
+            var lateNested = new EmptySiblingPartialNestedTestTypeProvider("LateInner", keptModel, ns: "Sample");
             keptModel.Update(nestedTypes: [nested, lateNested]);
-            Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(lateNested.Type));
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(lateNested.Type));
+        }
+
+        [Test]
+        public void ReentrantBuildSerializationProvidersFallsBackWithoutRebuildingLookup()
+        {
+            var earlier = new EmptySiblingPartialTestTypeProvider("Earlier", ns: "Sample");
+            var reentrant = new ReentrantSerializationTestTypeProvider("Reentrant", "Sample", earlier.Type);
+            var outputLibrary = new TestOutputLibrary(earlier, reentrant);
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => outputLibrary);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
+            using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
+            {
+                Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(earlier.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(reentrant.Type));
+            }
+
+            Assert.AreEqual(1, reentrant.SerializationBuilds);
+            Assert.AreEqual(false, reentrant.EarlierWasResolvable);
         }
 
         [Test]
@@ -944,6 +963,27 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
             protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
 
             protected internal override bool IsSiblingPartial => true;
+        }
+
+        private sealed class ReentrantSerializationTestTypeProvider : TestTypeProvider
+        {
+            private readonly CSharpType _earlierType;
+
+            public int SerializationBuilds { get; private set; }
+            public bool? EarlierWasResolvable { get; private set; }
+
+            public ReentrantSerializationTestTypeProvider(string name, string ns, CSharpType earlierType)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+                _earlierType = earlierType;
+            }
+
+            protected override TypeProvider[] BuildSerializationProviders()
+            {
+                SerializationBuilds++;
+                EarlierWasResolvable = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(_earlierType);
+                return [];
+            }
         }
 
         private sealed class LazyChildrenProbeTypeProvider : TestTypeProvider
