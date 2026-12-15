@@ -842,6 +842,7 @@ export class CodeModelBuilder {
 
     const configurations = client.clientInitialization.serviceConfigurations;
     if (this.isAzureV1() && configurations?.audience) {
+      // TCGC exposes the synthesized enum through client initialization, not sdkPackage.enums.
       const schema = this.processSchema(configurations.audience, configurations.audience.name);
       compilerAssert(schema.type === SchemaType.Choice, "Audience must be an extensible enum.");
       schema.audience = true;
@@ -908,7 +909,8 @@ export class CodeModelBuilder {
       if (initializationProperty.kind === "endpoint") {
         let sdkPathParameters: SdkPathParameter[] = [];
         if (initializationProperty.type.kind === "union") {
-          // Audience selection must not select or rewrite a catalog endpoint.
+          // Use the caller-supplied URL instead of a catalog endpoint template;
+          // selecting an audience changes authentication, not the endpoint.
           const endpoint =
             this.isAzureV1() && configurations?.audience
               ? initializationProperty.type.variantTypes.find(

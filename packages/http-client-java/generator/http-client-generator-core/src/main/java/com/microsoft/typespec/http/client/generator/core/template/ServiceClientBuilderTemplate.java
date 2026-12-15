@@ -189,6 +189,7 @@ public class ServiceClientBuilderTemplate implements IJavaTemplate<ClientBuilder
                     addGeneratedAnnotation(classBlock);
                     classBlock.publicMethod(serviceClientBuilderName + " audience(" + audience.getName() + " audience)",
                         function -> {
+                            // A trailing slash can be part of the resource identifier; preserve it.
                             function.line("this.scopes = audience == null ? DEFAULT_SCOPES "
                                 + ": new String[] { audience.getValue() + \"/.default\" };");
                             function.methodReturn("this");
