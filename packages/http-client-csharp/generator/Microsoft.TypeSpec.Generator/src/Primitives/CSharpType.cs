@@ -735,6 +735,15 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                     return leftName.SequenceEqual(rightName) &&
                         Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
                 }
+
+                // Equal total length with different simple-name lengths can only match if the
+                // longer simple name has '.' at the shorter type's namespace separator boundary.
+                var diff = leftName.Length - rightName.Length;
+                var boundaryChar = diff > 0 ? leftName[diff - 1] : rightName[-diff - 1];
+                if (boundaryChar != '.')
+                {
+                    return false;
+                }
             }
             else if (DeclaringType is not null && other.DeclaringType is not null)
             {

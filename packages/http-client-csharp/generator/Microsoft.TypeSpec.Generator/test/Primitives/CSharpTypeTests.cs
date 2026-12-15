@@ -876,10 +876,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Primitives
             var left = new CSharpType("Inner", "Sample", false, false, outerLeft, [argLeft], true, false);
             var right = new CSharpType("Inner", "Sample", false, false, outerRight, [argRight], true, false);
             var different = new CSharpType("Other", "Sample", false, false, outerRight, [argRight], true, false);
+            var sameLengthLeft = new CSharpType(typeof(System.IO.FileStream));
+            var sameLengthRight = new CSharpType(typeof(System.Net.IPAddress));
 
             // Warm up JIT.
             Assert.IsTrue(left.AreNamesEqual(right));
             Assert.IsFalse(left.AreNamesEqual(different));
+            Assert.IsFalse(sameLengthLeft.AreNamesEqual(sameLengthRight));
 
             var allOk = true;
             var before = GC.GetAllocatedBytesForCurrentThread();
@@ -887,6 +890,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Primitives
             {
                 allOk &= left.AreNamesEqual(right);
                 allOk &= !left.AreNamesEqual(different);
+                allOk &= !sameLengthLeft.AreNamesEqual(sameLengthRight);
             }
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
