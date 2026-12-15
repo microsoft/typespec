@@ -26,7 +26,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     if (canonical.TryGetSpecProperty(property, out var input))
                     {
-                        customNames.TryAdd(input, (property.Name.ToVariableName(), false));
+                        customNames[input] = (property.Name.ToVariableName(), false);
                     }
                 }
                 foreach (var field in custom.Fields)

@@ -20,6 +20,40 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 {
     public partial class MrwSerializationTypeDefinition
     {
+        internal const string PropagateGetMethodName = "PropagateGet";
+        internal const string PropagateSetMethodName = "PropagateSet";
+
+        private static string GetTryResolveArrayMethodName(string propertyName) => $"TryResolve{propertyName}Array";
+        private static string GetActiveItemsMethodName(string propertyName) => $"Active{propertyName}";
+
+        private static void AddDynamicReservedMemberNames(HashSet<string> names, ScmModelProvider model,
+            IReadOnlyList<(string Name, CSharpType Type)> properties)
+        {
+            if (!model.IsDynamicModel)
+            {
+                return;
+            }
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var effective = new List<(string Name, CSharpType Type)>(properties);
+            if (!effective.Any(property => factory.CSharpTypeMap.TryGetValue(
+                property.Type.IsCollection ? property.Type.GetNestedElementType() : property.Type, out var provider) &&
+                provider is ScmModelProvider { IsDynamicModel: true }))
+            {
+                return;
+            }
+            names.UnionWith([PropagateGetMethodName, PropagateSetMethodName]);
+            for (var ancestor = model.BaseModelProvider; ancestor is ScmModelProvider; ancestor = ancestor.BaseModelProvider)
+            {
+                effective.AddRange(ancestor.CanonicalView.Properties.Where(property => property.WireInfo != null)
+                    .Select(property => (property.Name, property.Type)));
+            }
+            foreach (var property in effective.Where(property => IsDirectDynamicListType(property.Type)))
+            {
+                names.Add(GetTryResolveArrayMethodName(property.Name));
+                names.Add(GetActiveItemsMethodName(property.Name));
+            }
+        }
+
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
         private MethodBodyStatement CreateDictionarySerializationWithPatch(
             DictionaryExpression dictionary,
@@ -423,7 +457,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var valueParameter = new ParameterProvider("value", $"", typeof(JsonPatch.EncodedValue), isOut: true);
 
             var signature = new MethodSignature(
-                "PropagateGet",
+                PropagateGetMethodName,
                 $"",
                 MethodSignatureModifiers.Private,
                 typeof(bool),
@@ -450,7 +484,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var valueParameter = new ParameterProvider("value", $"", typeof(JsonPatch.EncodedValue));
 
             var signature = new MethodSignature(
-                "PropagateSet",
+                PropagateSetMethodName,
                 $"",
                 MethodSignatureModifiers.Private,
                 typeof(bool),
@@ -604,7 +638,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     // can be resolved via serialization of the CLR collection.
                     if (propagateGet && isFirstLevel && IsDirectDynamicListProperty(property))
                     {
-                        string tryResolveMethodName = $"TryResolve{property.Name}Array";
+                        string tryResolveMethodName = GetTryResolveArrayMethodName(property.Name);
                         VariableExpression valueVar = valueParameter;
                         statements.Add(new IfStatement(ReadOnlySpanSnippets.IsEmpty(currentSlice))
                         {
@@ -702,15 +736,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// Returns true if the property is a list or array whose direct element type is a dynamic model with a Patch property.
         /// Only such properties support the IsEmpty / TryResolveArray pattern.
         /// </summary>
-        private static bool IsDirectDynamicListProperty(PropertyProvider property)
+        private static bool IsDirectDynamicListProperty(PropertyProvider property) => IsDirectDynamicListType(property.Type);
+
+        private static bool IsDirectDynamicListType(CSharpType type)
         {
-            if (!property.Type.IsList && !property.Type.IsArray)
+            if (!type.IsList && !type.IsArray)
             {
                 return false;
             }
 
             return ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(
-                property.Type.ElementType,
+                type.ElementType,
                 out var provider) &&
                 provider is ScmModelProvider { JsonPatchProperty: not null };
         }
@@ -724,7 +760,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var valueParameter = new ParameterProvider("value", $"", typeof(JsonPatch.EncodedValue), isOut: true);
 
             var signature = new MethodSignature(
-                $"TryResolve{property.Name}Array",
+                GetTryResolveArrayMethodName(property.Name),
                 $"",
                 MethodSignatureModifiers.Private,
                 typeof(bool),
@@ -733,7 +769,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var dataDeclStatement = Declare("data", typeof(BinaryData),
                 ModelReaderWriterSnippets.Write(
-                    new InvokeMethodExpression(null, $"Active{property.Name}", []),
+                    new InvokeMethodExpression(null, GetActiveItemsMethodName(property.Name), []),
                     ModelReaderWriterOptionsSnippets.JsonFormatProperty),
                 out var dataVar);
 
@@ -765,7 +801,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var returnType = new CSharpType(typeof(IEnumerable<>), elementType);
 
             var signature = new MethodSignature(
-                $"Active{property.Name}",
+                GetActiveItemsMethodName(property.Name),
                 $"",
                 MethodSignatureModifiers.Private,
                 returnType,

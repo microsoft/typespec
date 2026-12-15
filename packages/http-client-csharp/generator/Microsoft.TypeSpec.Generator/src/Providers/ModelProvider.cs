@@ -929,7 +929,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         // Derived providers can reserve infrastructure members added after this builder,
         // without exposing their implementation types to the core flattening transform.
-        protected PropertyProvider[] BuildProperties(IReadOnlyCollection<string> reservedMemberNames)
+        protected PropertyProvider[] BuildProperties(IReadOnlyCollection<string> reservedMemberNames) => BuildProperties(_ => reservedMemberNames);
+
+        protected PropertyProvider[] BuildProperties(Func<IReadOnlyList<(string Name, CSharpType Type)>, IReadOnlyCollection<string>> getReservedMemberNames)
         {
             var propertiesCount = _inputModel.Properties.Count;
             var properties = new List<PropertyProvider>(propertiesCount + 1);
@@ -1146,7 +1148,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             return SupportsExplicitPropertyFlattening ? PropertyFlattening.Apply(this, [.. properties], SupportsSafePropertyFlattening,
-                SupportsReadOnlyPropertyFlattening, reservedMemberNames) : [.. properties];
+                SupportsReadOnlyPropertyFlattening, getReservedMemberNames(GetWirePropertyShapes(properties))) : [.. properties];
+        }
+
+        private IReadOnlyList<(string Name, CSharpType Type)> GetWirePropertyShapes(IReadOnlyList<PropertyProvider> properties)
+        {
+            return CustomCodeView is null
+                ? properties.Where(property => property.WireInfo != null).Select(property => (property.Name, property.Type)).ToArray()
+                : ((CanonicalTypeProvider)CanonicalView).GetWirePropertyShapes(properties);
         }
 
         private IEnumerable<InputModelType> EnumerateBaseModels()

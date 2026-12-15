@@ -1027,36 +1027,40 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
                 var matching = leaves.Where(leaf => leaf.Path.Count > depth && leaf.Path[depth] == parameter.Property).ToArray();
+                var terminal = matching.Where(leaf => !used.Contains(leaf) && leaf.Path.Count == depth + 1 &&
+                    IsCompatibleFactoryParameter(leaf.Type, parameter)).ToArray();
                 // Legacy factories resolve nested leaves by name, never by collection
                 // element type. A uniquely contextual name preserves combined public
                 // names without reviving historically unused inputs from another path.
-                var direct = leaves.FirstOrDefault(leaf => !used.Contains(leaf) &&
-                    string.Equals(parameter.Name, leaf.Name, StringComparison.OrdinalIgnoreCase));
+                var directNames = terminal.Where(leaf =>
+                    string.Equals(parameter.Name, leaf.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+                var direct = directNames.Length == 1 ? directNames[0] : null;
                 if (direct is null && parameter.Property is not null)
                 {
                     var combinedName = PropertyFlattening.GetSafeFlattenedName(wrapper, parameter.Property);
-                    direct = matching.SingleOrDefault(leaf => !used.Contains(leaf) && leaf.Path.Count == depth + 1 &&
-                        string.Equals(leaf.Name, combinedName, StringComparison.OrdinalIgnoreCase));
+                    var combined = terminal.Where(leaf => string.Equals(leaf.Name, combinedName, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    direct = combined.Length == 1 ? combined[0] : null;
                 }
                 if (direct is null)
                 {
-                    var contextual = matching.Where(leaf => !used.Contains(leaf) && leaf.Path.Count == depth + 1 &&
+                    var contextual = terminal.Where(leaf =>
                         leaf.Name.Contains(wrapper.Name, StringComparison.OrdinalIgnoreCase) &&
-                        leaf.Name.EndsWith(parameter.Name, StringComparison.OrdinalIgnoreCase) &&
-                        (parameter.Type.InputType.AreNamesEqual(leaf.Type.InputType) || parameter.Type.AreNamesEqual(leaf.Type))).ToArray();
+                        leaf.Name.EndsWith(parameter.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
                     direct = contextual.Length == 1 ? contextual[0] : null;
                 }
                 if (direct is null)
                 {
-                    var exactPath = matching.Where(leaf => !used.Contains(leaf) && leaf.Path.Count == depth + 1 &&
-                        !parameter.Type.IsCollection &&
-                        (parameter.Type.InputType.AreNamesEqual(leaf.Type.InputType) || parameter.Type.AreNamesEqual(leaf.Type))).ToArray();
+                    var exactPath = terminal.Where(leaf => !parameter.Type.IsCollection).ToArray();
                     direct = exactPath.Length == 1 ? exactPath[0] : null;
                 }
                 if (direct is not null)
                 {
                     used.Add(direct);
                     var value = bindings.Find(direct);
+                    if (value is not null && !IsCompatibleFactoryParameter(value.Type, parameter))
+                    {
+                        value = null;
+                    }
                     if (value is not null)
                     {
                         consumed.Add(value);
@@ -1194,15 +1198,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 (SameName(parameter.Name, leaf.Name) || SameName(parameter.Name, leaf.Path[^1].Name) ||
                     leaf.Path[^1].InputProperty is { } input && SameName(parameter.Name, input.Name));
 
-            private static bool Compatible(CSharpType type, ParameterProvider slot) =>
-                HaveSameEmittedFactoryType(type.InputType,
-                    IsEnumDiscriminator(slot) ? slot.Type.UnderlyingEnumType
-                        : slot.Type.ApplyInputSpecProperty(slot.Property?.InputProperty).InputType, ignoreRootNullable: true);
+            private static bool Compatible(CSharpType type, ParameterProvider slot) => IsCompatibleFactoryParameter(type, slot);
 
             private static bool SameName(string first, string second) => string.Equals(
                 first.NormalizeCSharpAcronyms(useCamelCase: true).ToVariableName(),
                 second.NormalizeCSharpAcronyms(useCamelCase: true).ToVariableName(), StringComparison.OrdinalIgnoreCase);
         }
+
+        private static bool IsCompatibleFactoryParameter(CSharpType type, ParameterProvider slot) =>
+            HaveSameEmittedFactoryType(type.InputType,
+                IsEnumDiscriminator(slot) ? slot.Type.UnderlyingEnumType
+                    : slot.Type.ApplyInputSpecProperty(slot.Property?.InputProperty).InputType, ignoreRootNullable: true);
 
         private static ValueExpression? GetDiscriminatorExpression(PropertyProvider property, ModelProvider? model)
         {

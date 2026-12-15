@@ -43,6 +43,37 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string DeserializationMethodNamePrefix = "Deserialize";
         private const string WriteAction = "writing";
         private const string ReadAction = "reading";
+        internal static HashSet<string> GetReservedMemberNames(ScmModelProvider model, InputModelType input,
+            IReadOnlyList<(string Name, CSharpType Type)> properties)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            if ((input.Usage & (InputModelTypeUsage.Json | InputModelTypeUsage.Xml)) == 0)
+            {
+                return names;
+            }
+            names.UnionWith([GetDeserializationMethodName(model.Name), PersistableModelWriteCoreMethodName, PersistableModelCreateCoreMethodName]);
+            if (input.Usage.HasFlag(InputModelTypeUsage.Json) || !input.Usage.HasFlag(InputModelTypeUsage.Xml))
+            {
+                names.UnionWith([JsonModelWriteCoreMethodName, JsonModelCreateCoreMethodName]);
+            }
+            if (input.Usage.HasFlag(InputModelTypeUsage.Xml))
+            {
+                names.UnionWith([XmlWriteMethodName, XmlModelWriteCoreMethodName]);
+                if (input.Usage.HasFlag(InputModelTypeUsage.Json) && !input.IsUnknownDiscriminatorModel &&
+                    ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels.Contains(input))
+                {
+                    names.Add(GetRequestContentMethodName());
+                }
+            }
+            AddDynamicReservedMemberNames(names, model, properties);
+            return names;
+        }
+
+        private static string GetDeserializationMethodName(string modelName) => DeserializationMethodNamePrefix + modelName;
+
+        private static string GetRequestContentMethodName() =>
+            "To" + ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType.Name;
+
         private static readonly IReadOnlySet<string> s_createCoreMethodNames = new HashSet<string>
         {
             JsonModelCreateCoreMethodName,
@@ -622,7 +653,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // return BinaryContent.Create(this, options);
             var requestContentType = ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType;
             return new MethodProvider(
-                new MethodSignature($"To{requestContentType.Name}", FormattableStringHelpers.FromString($"Converts the model to {requestContentType.Name} using the specified format"), MethodSignatureModifiers.Internal, requestContentType, null, [formatParameter]),
+                new MethodSignature(GetRequestContentMethodName(), FormattableStringHelpers.FromString($"Converts the model to {requestContentType.Name} using the specified format"), MethodSignatureModifiers.Internal, requestContentType, null, [formatParameter]),
                 new MethodBodyStatement[]
                 {
                     Declare("options", typeof(ModelReaderWriterOptions), New.Instance(typeof(ModelReaderWriterOptions), formatParameter), out var options),
@@ -869,7 +900,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         internal MethodProvider BuildDeserializationMethod()
         {
-            var methodName = $"{DeserializationMethodNamePrefix}{_model.Name}";
+            var methodName = GetDeserializationMethodName(_model.Name);
             var signatureModifiers = MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static;
             List<ParameterProvider> parameters = _model is ScmModelProvider { IsDynamicModel: true }
                 ? [_jsonElementDeserializationParam, _dataParameter, _serializationOptionsParameter]

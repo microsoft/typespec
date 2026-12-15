@@ -885,6 +885,130 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task LegacyFactoryHistoricalNamesStayWithinWireBranch(
+            [Values] bool nested, [Values] bool reverse, [Values] bool publishedNames)
+        {
+            var first = InputFactory.Model("FirstBranch", properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var config = InputFactory.Model("ConfigBranch", properties: [InputFactory.Property("text", InputPrimitiveType.String)]);
+            var firstProperty = InputFactory.Property("first", nested ? first : InputPrimitiveType.String);
+            var configProperty = InputFactory.Property("config", nested ? config : InputPrimitiveType.String);
+            var wrapper = InputFactory.Property("properties", InputFactory.Model("Details", properties:
+                reverse ? [configProperty, firstProperty] : [firstProperty, configProperty]));
+            foreach (var property in new[] { wrapper, firstProperty, configProperty })
+            {
+                typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(property, true);
+            }
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var inner = (InputModelType)wrapper.Type;
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => nested ? [input, inner, first, config] : [input, inner],
+                createModelCore: model => new RecursiveReadOnlyModelProvider(model));
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            if (publishedNames)
+            {
+                var previous = SetHistoricalFlattenContract(model);
+                previous.Update(properties:
+                    [new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Config", new AutoPropertyBody(true), previous,
+                        attributes: [new AttributeStatement(typeof(WirePathAttribute), new LiteralExpression(nested ? "properties.first.value" : "properties.first"))]),
+                     new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Other", new AutoPropertyBody(true), previous,
+                        attributes: [new AttributeStatement(typeof(WirePathAttribute), new LiteralExpression(nested ? "properties.config.text" : "properties.config"))])]);
+            }
+            var leaves = model.Properties.OfType<FlattenedPropertyProvider>().ToArray();
+            Assert.That(leaves.Length, Is.EqualTo(2));
+            var firstName = leaves.Single(leaf => leaf.Path[1].InputProperty == firstProperty).AsParameter.Name;
+            var configName = leaves.Single(leaf => leaf.Path[1].InputProperty == configProperty).AsParameter.Name;
+            await CompileFlattenRuntimeAsync(null, "Sample.HistoricalBranchRuntime", [nested, firstName, configName]);
+        }
+
+        [Test]
+        public async Task FlattenReservesSerializerMembers(
+            [Values("DeserializePayload", "JsonModelWriteCore", "JsonModelCreateCore", "PersistableModelWriteCore", "PersistableModelCreateCore",
+                "Write", "Create", "GetFormatFromOptions", "WriteXml", "XmlModelWriteCore", "ToMultipartFormContent")] string memberName,
+            [Values] bool legacy, [Values] bool chained)
+        {
+            // Core method names would already collide on an unflattened Details type.
+            // Restore those names only on the owner's historical projection so this
+            // tests collisions introduced by flattening, not invalid source models.
+            var historicalAlias = memberName.EndsWith("Core", StringComparison.Ordinal) && memberName != "XmlModelWriteCore";
+            var leaf = InputFactory.Property(historicalAlias ? "value" : memberName, InputPrimitiveType.String, isRequired: true, isExactName: !historicalAlias);
+            var inner = InputFactory.Model("Details", properties: [leaf]);
+            var nested = InputFactory.Property("inner", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(nested, true);
+            var middle = InputFactory.Model("Middle", properties: [nested]);
+            var wrapper = InputFactory.Property("details", chained ? middle : inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var input = InputFactory.Model("Payload", properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => chained ? [input, middle, inner] : [input, inner],
+                createModelCore: model => legacy ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            var rejected = memberName.EndsWith("Core", StringComparison.Ordinal) && memberName != "XmlModelWriteCore" || memberName == "DeserializePayload";
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            if (historicalAlias)
+            {
+                var previous = SetHistoricalFlattenContract(model);
+                previous.Update(properties: [new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), memberName,
+                    new AutoPropertyBody(true), previous, attributes: [new AttributeStatement(typeof(WirePathAttribute),
+                        new LiteralExpression(chained ? "details.inner.value" : "details.value"))])]);
+            }
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Any(), Is.EqualTo(!rejected));
+            var storage = model.Properties.Single(property => property.Name == "Details");
+            Assert.That(storage.Modifiers, Is.EqualTo(rejected ? MethodSignatureModifiers.Public : MethodSignatureModifiers.Internal));
+            await CompileFlattenRuntimeAsync(null, "Sample.SerializerReservationRuntime", [memberName, chained]);
+        }
+
+        [Test]
+        public async Task FlattenReservesDynamicSerializerMembers(
+            [Values("PropagateGet", "PropagateSet", "TryResolveItemsArray", "ActiveItems")] string memberName,
+            [Values] bool dynamicOwner, [Values] bool dynamicChild, [Values] bool legacy)
+        {
+            var inner = InputFactory.Model("Details", properties:
+                [InputFactory.Property(memberName, InputPrimitiveType.String, isRequired: true, isExactName: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var child = InputFactory.Model("Item", isDynamicModel: dynamicChild,
+                properties: [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
+            var input = InputFactory.Model("Payload", isDynamicModel: dynamicOwner,
+                properties: [wrapper, InputFactory.Property("items", InputFactory.Array(child))]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner, child],
+                createModelCore: model => legacy ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var rejected = dynamicOwner && dynamicChild;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Any(), Is.EqualTo(!rejected));
+            await CompileFlattenRuntimeAsync(null, "Sample.SerializerReservationRuntime", [memberName, false],
+                runtimeFixture: nameof(FlattenReservesSerializerMembers));
+        }
+
+        [Test]
+        public async Task SerializerReservationsFollowCanonicalCustomMembers(
+            [Values("custom-only", "field", "duplicate", "alias", "last-slot")] string shape)
+        {
+            var inner = InputFactory.Model("Details", properties:
+                [InputFactory.Property(shape == "last-slot" ? "lastItems" : "PropagateGet", InputPrimitiveType.String, isRequired: true, isExactName: true)]);
+            var wrapper = InputFactory.Property("details", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var child = InputFactory.Model("Item", isDynamicModel: true,
+                properties: [InputFactory.Property("name", InputPrimitiveType.String)]);
+            var input = InputFactory.Model("Payload", isDynamicModel: true,
+                properties: shape == "custom-only" ? [wrapper] : [wrapper, InputFactory.Property("items",
+                    shape is "alias" or "last-slot" ? InputPrimitiveType.String : InputFactory.Array(child), isRequired: shape == "last-slot")]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync(shape);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input, inner, child],
+                createModelCore: model => new RecursiveReadOnlyModelProvider(model));
+            generator.SetupProperty(property => property.SourceInputModel, new SourceInput.SourceInputModel(customization, null));
+            // Custom-only type references are resolved from the registered library,
+            // just as when the real output library materializes its model providers.
+            _ = generator.Object.TypeFactory.CreateModel(child)!.Type;
+            var model = (ScmModel)generator.Object.TypeFactory.CreateModel(input)!;
+            Assert.That(model.Properties.OfType<FlattenedPropertyProvider>().Any(), Is.EqualTo(shape is not ("custom-only" or "last-slot")));
+            Assert.That(model.HasDynamicProperties, Is.EqualTo(shape == "custom-only"));
+            foreach (var constructor in model.Constructors)
+            {
+                Assert.That(constructor.Signature.Parameters.Select(parameter => parameter.Name).Distinct().Count(),
+                    Is.EqualTo(constructor.Signature.Parameters.Count));
+            }
+            var methodNames = model.SerializationProviders.SelectMany(provider => provider.Methods).Select(method => method.Signature.Name);
+            Assert.That(methodNames.Contains("PropagateGet"), Is.EqualTo(shape == "custom-only"));
+        }
+
+        [Test]
         public async Task LegacyHistoricalFactoryPreservesNestedLeafAlias()
         {
             var subnet = InputFactory.Model("BackendSubnetConfiguration", properties:

@@ -365,6 +365,56 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. FilterCustomizedFields(generatedFields), .. customFields];
         }
 
+        internal IReadOnlyList<(string Name, CSharpType Type)> GetWirePropertyShapes(IReadOnlyList<PropertyProvider> generatedProperties)
+        {
+            RegisterGeneratedPropertyNames(generatedProperties);
+            var replacements = new Dictionary<InputModelProperty, PropertyProvider>();
+            var fieldInputs = new HashSet<InputModelProperty>();
+            var independent = new List<PropertyProvider>();
+            foreach (var property in _generatedTypeProvider.CustomCodeView?.Properties ?? [])
+            {
+                if (TryGetSpecProperty(property, out var input))
+                {
+                    // Canonical property construction processes explicit claims in order;
+                    // the last replacement owns the emitted wire slot.
+                    replacements[input] = property;
+                }
+                else if ((property.Modifiers.HasFlag(MethodSignatureModifiers.Static) || !_specPropertiesMap.ContainsKey(property.Name)) &&
+                    (_serializedNameMap.ContainsKey(property.Name) ||
+                    property.OriginalName is { } original && _serializedNameMap.ContainsKey(original)))
+                {
+                    independent.Add(property);
+                }
+            }
+            foreach (var field in _generatedTypeProvider.CustomCodeView?.Fields ?? [])
+            {
+                if (TryGetSpecProperty(field, out var input))
+                {
+                    fieldInputs.Add(input);
+                }
+            }
+            var result = new List<(string, CSharpType)>();
+            foreach (var property in generatedProperties.Where(property => property.WireInfo != null))
+            {
+                if (property.InputProperty is InputModelProperty input)
+                {
+                    if (replacements.TryGetValue(input, out var replacement))
+                    {
+                        result.Add((replacement.Name, replacement.Type.ApplyInputSpecProperty(input)));
+                        continue;
+                    }
+                    if (fieldInputs.Contains(input))
+                    {
+                        // Dynamic propagation enumerates canonical properties, not fields.
+                        continue;
+                    }
+                }
+                result.Add((property.Name, property.Type));
+            }
+            result.AddRange(independent.Select(property => (property.Name, property.Type.ApplyInputSpecProperty(null))));
+            return result;
+        }
+
         internal void RegisterGeneratedPropertyNames(IEnumerable<PropertyProvider> generatedProperties)
         {
             // Exact emitted names take precedence over aliases, but never over

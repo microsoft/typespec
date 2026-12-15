@@ -210,21 +210,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override PropertyProvider[] BuildProperties()
         {
+            IReadOnlyCollection<string> GetReservedMemberNames(IReadOnlyList<(string Name, CSharpType Type)> wireProperties)
+            {
+                var names = MrwSerializationTypeDefinition.GetReservedMemberNames(this, _inputModel, wireProperties);
+                if (JsonPatchProperty is { } patch)
+                {
+                    names.Add(patch.Name);
+                }
+                return names;
+            }
             PropertyProvider[] properties;
             if (JsonPatchProperty is null)
             {
-                properties = base.BuildProperties();
+                properties = base.BuildProperties(GetReservedMemberNames);
             }
             // For dynamic models with BinaryData additional properties (Record<unknown>),
             // skip generating AdditionalProperties since JsonPatch handles dynamic properties.
             // Exception: when backcompat requires preserving AdditionalProperties from the last contract.
             else if (SupportsBinaryDataAdditionalProperties && !NeedsBackCompatAdditionalProperties)
             {
-                properties = [JsonPatchProperty, .. base.BuildProperties([JsonPatchProperty.Name]).Where(p => !p.IsAdditionalProperties)];
+                properties = [JsonPatchProperty, .. base.BuildProperties(GetReservedMemberNames).Where(p => !p.IsAdditionalProperties)];
             }
             else
             {
-                properties = [JsonPatchProperty, .. base.BuildProperties([JsonPatchProperty.Name])];
+                properties = [JsonPatchProperty, .. base.BuildProperties(GetReservedMemberNames)];
             }
 
             AddNullablePropertyPresence(properties);
@@ -531,7 +540,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (JsonPatchField != null)
             {
 #pragma warning disable SCME0001
-                updatedBody.Add(JsonPatchField.As<JsonPatch>().SetPropagators(new MemberExpression(null, "PropagateSet"), new MemberExpression(null, "PropagateGet")));
+                updatedBody.Add(JsonPatchField.As<JsonPatch>().SetPropagators(new MemberExpression(null, MrwSerializationTypeDefinition.PropagateSetMethodName), new MemberExpression(null, MrwSerializationTypeDefinition.PropagateGetMethodName)));
 #pragma warning restore SCME0001
                 return true;
             }
@@ -541,7 +550,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 // Derived model has dynamic properties but inherits the JsonPatch field from base
                 // We need to call SetPropagators on the inherited patch field
 #pragma warning disable SCME0001
-                updatedBody.Add(BaseJsonPatchProperty.Value.As<JsonPatch>().SetPropagators(new MemberExpression(null, "PropagateSet"), new MemberExpression(null, "PropagateGet")));
+                updatedBody.Add(BaseJsonPatchProperty.Value.As<JsonPatch>().SetPropagators(new MemberExpression(null, MrwSerializationTypeDefinition.PropagateSetMethodName), new MemberExpression(null, MrwSerializationTypeDefinition.PropagateGetMethodName)));
 #pragma warning restore SCME0001
                 return true;
             }
