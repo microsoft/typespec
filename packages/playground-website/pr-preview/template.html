@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playground preview</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1f2328;
+        --muted: #59636e;
+        --border: #d1d9e0;
+        --subtle: #f6f8fa;
+        --accent: #0969da;
+        --add-bg: #dafbe1;
+        --del-bg: #ffebe9;
+        --error: #d1242f;
+        --warning: #9a6700;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1117;
+          --fg: #f0f6fc;
+          --muted: #9198a1;
+          --border: #3d444d;
+          --subtle: #151b23;
+          --accent: #4493f8;
+          --add-bg: #12261e;
+          --del-bg: #25171c;
+          --error: #f85149;
+          --warning: #d29922;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          "Noto Sans",
+          Helvetica,
+          Arial,
+          sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      a {
+        color: var(--accent);
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 16px;
+      }
+      header .meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      header .spacer {
+        flex: 1;
+      }
+      .button {
+        display: inline-block;
+        padding: 4px 12px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--subtle);
+        color: var(--fg);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .button.primary {
+        background: #1f883d;
+        border-color: #1f883d;
+        color: #ffffff;
+      }
+      .layout {
+        display: flex;
+        min-height: calc(100vh - 57px);
+      }
+      nav {
+        width: 260px;
+        flex-shrink: 0;
+        border-right: 1px solid var(--border);
+        padding: 8px;
+      }
+      nav button {
+        display: block;
+        width: 100%;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      nav button:hover {
+        background: var(--subtle);
+      }
+      nav button[aria-selected="true"] {
+        background: var(--subtle);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      nav .sample-id {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      main {
+        flex: 1;
+        min-width: 0;
+        padding: 16px;
+      }
+      .title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .title-row h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .description {
+        margin: 4px 0 12px;
+        color: var(--muted);
+      }
+      .badge {
+        padding: 0 7px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .badge.changed {
+        border-color: var(--warning);
+        color: var(--warning);
+      }
+      .badge.added {
+        border-color: #1f883d;
+        color: #1f883d;
+      }
+      .badge.removed,
+      .badge.error {
+        border-color: var(--error);
+        color: var(--error);
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .tabs button {
+        padding: 6px 10px;
+        border: 1px solid transparent;
+        border-bottom: 0;
+        border-radius: 6px 6px 0 0;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected="true"] {
+        border-color: var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        margin-bottom: -1px;
+      }
+      .segmented {
+        display: inline-flex;
+        margin-bottom: 6px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .segmented button {
+        padding: 3px 10px;
+        border: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .segmented button + button {
+        border-left: 1px solid var(--border);
+      }
+      .segmented button[aria-pressed="true"] {
+        background: var(--subtle);
+        font-weight: 600;
+      }
+      .segmented button:disabled {
+        color: var(--muted);
+        cursor: default;
+      }
+      .code {
+        margin: 0;
+        border: 1px solid var(--border);
+        border-top: 0;
+        border-radius: 0 0 6px 6px;
+        overflow: auto;
+        max-height: 70vh;
+        font:
+          12px/20px ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+      }
+      .code table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      .code td {
+        padding: 0 8px;
+        white-space: pre;
+        vertical-align: top;
+      }
+      .code td.num {
+        width: 1%;
+        color: var(--muted);
+        text-align: right;
+        user-select: none;
+      }
+      .code tr.add td {
+        background: var(--add-bg);
+      }
+      .code tr.del td {
+        background: var(--del-bg);
+      }
+      .code tr.skip td {
+        background: var(--subtle);
+        color: var(--muted);
+        font-style: italic;
+      }
+      .empty {
+        padding: 16px;
+        color: var(--muted);
+      }
+      .diagnostic {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .diagnostic .code-name {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+      }
+      .diagnostic.error .severity {
+        color: var(--error);
+      }
+      .diagnostic.warning .severity {
+        color: var(--warning);
+      }
+      .diagnostic .location {
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>🛝 Playground preview</h1>
+      <span class="meta" id="meta"></span>
+      <span class="spacer"></span>
+      <a class="button" id="open-playground" target="_blank" rel="noopener">Open PR playground ↗</a>
+    </header>
+    <div class="layout">
+      <nav id="samples" aria-label="Changed samples"></nav>
+      <main id="content"></main>
+    </div>
+    <script>
+      const DATA = /*__PREVIEW_DATA__*/ null;
+      const state = { sample: 0, file: undefined, mode: undefined };
+
+      function h(tag, props, ...children) {
+        const el = document.createElement(tag);
+        for (const [key, value] of Object.entries(props ?? {})) {
+          if (value === undefined || value === false) continue;
+          if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+          else el.setAttribute(key, value === true ? "" : value);
+        }
+        el.append(...children.flat().filter((x) => x !== undefined && x !== null));
+        return el;
+      }
+
+      function fileStatus(file) {
+        if (file.base === undefined) return "added";
+        if (file.head === undefined) return "removed";
+        return file.base === file.head ? "unchanged" : "changed";
+      }
+
+      function sampleFiles(sample) {
+        return [sample.source, ...sample.outputs];
+      }
+
+      function errorCount(sample) {
+        return sample.diagnostics.filter((x) => x.severity === "error").length;
+      }
+
+      /** Line diff based on the longest common subsequence, after trimming the common prefix/suffix. */
+      function diffLines(a, b) {
+        let start = 0;
+        while (start < a.length && start < b.length && a[start] === b[start]) start++;
+        let endA = a.length;
+        let endB = b.length;
+        while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+          endA--;
+          endB--;
+        }
+        const ops = a.slice(0, start).map((line) => ({ type: "same", line }));
+        const midA = a.slice(start, endA);
+        const midB = b.slice(start, endB);
+        if (midA.length * midB.length > 4_000_000) {
+          ops.push(...midA.map((line) => ({ type: "del", line })));
+          ops.push(...midB.map((line) => ({ type: "add", line })));
+        } else {
+          const n = midA.length;
+          const m = midB.length;
+          const lcs = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+          for (let i = n - 1; i >= 0; i--) {
+            for (let j = m - 1; j >= 0; j--) {
+              lcs[i][j] =
+                midA[i] === midB[j]
+                  ? lcs[i + 1][j + 1] + 1
+                  : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+            }
+          }
+          let i = 0;
+          let j = 0;
+          while (i < n || j < m) {
+            if (i < n && j < m && midA[i] === midB[j]) {
+              ops.push({ type: "same", line: midA[i++] });
+              j++;
+            } else if (i < n && (j === m || lcs[i + 1][j] >= lcs[i][j + 1])) {
+              ops.push({ type: "del", line: midA[i++] });
+            } else {
+              ops.push({ type: "add", line: midB[j++] });
+            }
+          }
+        }
+        ops.push(...a.slice(endA).map((line) => ({ type: "same", line })));
+        return ops;
+      }
+
+      function renderCode(text) {
+        const lines = text.replace(/\n$/, "").split("\n");
+        return h(
+          "table",
+          {},
+          lines.map((line, i) =>
+            h("tr", {}, h("td", { class: "num" }, String(i + 1)), h("td", {}, line)),
+          ),
+        );
+      }
+
+      function renderDiff(base, head) {
+        const ops = diffLines(
+          (base ?? "").replace(/\n$/, "").split("\n"),
+          (head ?? "").replace(/\n$/, "").split("\n"),
+        );
+        const context = 3;
+        const keep = ops.map((op, i) =>
+          ops.slice(Math.max(0, i - context), i + context + 1).some((x) => x.type !== "same"),
+        );
+        const rows = [];
+        let baseLine = 0;
+        let headLine = 0;
+        for (let i = 0; i < ops.length; i++) {
+          const op = ops[i];
+          if (!keep[i]) {
+            let skipped = 0;
+            while (i < ops.length && !keep[i]) {
+              baseLine++;
+              headLine++;
+              skipped++;
+              i++;
+            }
+            i--;
+            rows.push(
+              h("tr", { class: "skip" }, h("td", { colspan: 3 }, `⋯ ${skipped} unchanged lines`)),
+            );
+            continue;
+          }
+          const baseNum = op.type === "add" ? "" : String(++baseLine);
+          const headNum = op.type === "del" ? "" : String(++headLine);
+          const marker = op.type === "add" ? "+" : op.type === "del" ? "-" : " ";
+          rows.push(
+            h(
+              "tr",
+              { class: op.type },
+              h("td", { class: "num" }, baseNum),
+              h("td", { class: "num" }, headNum),
+              h("td", {}, `${marker} ${op.line}`),
+            ),
+          );
+        }
+        return h("table", {}, rows);
+      }
+
+      function renderFile(file) {
+        const status = fileStatus(file);
+        const modes = [
+          { id: "diff", label: "Diff", enabled: status === "changed" },
+          { id: "head", label: "PR", enabled: file.head !== undefined },
+          { id: "base", label: "Base", enabled: file.base !== undefined },
+        ];
+        if (!modes.find((x) => x.id === state.mode)?.enabled) {
+          state.mode = modes.find((x) => x.enabled).id;
+        }
+        const toggle = h(
+          "div",
+          { class: "segmented", role: "group", "aria-label": "Version" },
+          modes.map((mode) =>
+            h(
+              "button",
+              {
+                "aria-pressed": String(state.mode === mode.id),
+                disabled: !mode.enabled,
+                onclick: () => {
+                  state.mode = mode.id;
+                  render();
+                },
+              },
+              mode.label,
+            ),
+          ),
+        );
+        const body =
+          state.mode === "diff"
+            ? renderDiff(file.base, file.head)
+            : renderCode(state.mode === "head" ? file.head : file.base);
+        return { toggle, body: h("div", { class: "code" }, body) };
+      }
+
+      function renderDiagnostics(sample) {
+        if (sample.diagnostics.length === 0) {
+          return h(
+            "div",
+            { class: "code empty" },
+            "No diagnostics. The sample compiles cleanly with this PR.",
+          );
+        }
+        return h(
+          "div",
+          { class: "code" },
+          sample.diagnostics.map((x) =>
+            h(
+              "div",
+              { class: `diagnostic ${x.severity}` },
+              h("span", { class: "severity" }, x.severity),
+              " ",
+              h("span", { class: "code-name" }, x.code),
+              ": ",
+              x.message,
+              x.location ? h("div", { class: "location" }, x.location) : undefined,
+            ),
+          ),
+        );
+      }
+
+      function badgeFor(status) {
+        return status === "unchanged" ? undefined : h("span", { class: `badge ${status}` }, status);
+      }
+
+      function render() {
+        document.getElementById("meta").textContent =
+          `Built from ${DATA.commit.slice(0, 7)}, compared with base ${DATA.baseCommit.slice(0, 7)}`;
+        document.getElementById("open-playground").href = DATA.playgroundUrl;
+
+        const nav = document.getElementById("samples");
+        const content = document.getElementById("content");
+        nav.replaceChildren();
+        content.replaceChildren();
+
+        if (DATA.samples.length === 0) {
+          nav.hidden = true;
+          content.append(
+            h(
+              "p",
+              { class: "empty" },
+              "This pull request doesn't change any playground samples or their emitter output. ",
+              h(
+                "a",
+                { href: DATA.playgroundUrl, target: "_blank", rel: "noopener" },
+                "Open the PR playground",
+              ),
+              " to try it with any sample.",
+            ),
+          );
+          return;
+        }
+
+        nav.append(
+          ...DATA.samples.map((sample, index) => {
+            const changed = sampleFiles(sample).filter((x) => fileStatus(x) !== "unchanged").length;
+            return h(
+              "button",
+              {
+                "aria-selected": String(index === state.sample),
+                onclick: () => {
+                  state.sample = index;
+                  state.file = undefined;
+                  state.mode = undefined;
+                  render();
+                },
+              },
+              sample.title,
+              " ",
+              sample.isNew
+                ? badgeFor("added")
+                : h("span", { class: "badge" }, `${changed} changed`),
+              errorCount(sample) > 0
+                ? h("span", { class: "badge error" }, `${errorCount(sample)} errors`)
+                : undefined,
+              h("span", { class: "sample-id" }, sample.id),
+            );
+          }),
+        );
+        if (DATA.omittedSamples > 0) {
+          nav.append(
+            h(
+              "p",
+              { class: "empty" },
+              `${DATA.omittedSamples} more affected samples aren't shown.`,
+            ),
+          );
+        }
+
+        const sample = DATA.samples[state.sample];
+        const files = sampleFiles(sample);
+        // Start on the first file the PR changes.
+        state.file ??= Math.max(
+          0,
+          files.findIndex((x) => fileStatus(x) !== "unchanged"),
+        );
+        const tabs = [
+          ...files.map((file) => ({ label: file.path, badge: badgeFor(fileStatus(file)) })),
+          {
+            label: `Diagnostics (${sample.diagnostics.length})`,
+            badge:
+              errorCount(sample) > 0 ? h("span", { class: "badge error" }, "errors") : undefined,
+          },
+        ];
+        const file = files[state.file];
+        const view = file ? renderFile(file) : { body: renderDiagnostics(sample) };
+
+        content.append(
+          h(
+            "div",
+            { class: "title-row" },
+            h("h2", {}, sample.title),
+            h("span", { class: "spacer", style: "flex: 1" }),
+            h(
+              "a",
+              {
+                class: "button primary",
+                href: sample.playgroundUrl,
+                target: "_blank",
+                rel: "noopener",
+              },
+              "Open in PR playground ↗",
+            ),
+          ),
+          h("p", { class: "description" }, sample.description),
+          h(
+            "div",
+            { class: "toolbar" },
+            h(
+              "div",
+              { class: "tabs", role: "tablist" },
+              tabs.map((tab, index) =>
+                h(
+                  "button",
+                  {
+                    role: "tab",
+                    "aria-selected": String(index === state.file),
+                    onclick: () => {
+                      state.file = index;
+                      render();
+                    },
+                  },
+                  tab.label,
+                  tab.badge ? " " : undefined,
+                  tab.badge,
+                ),
+              ),
+            ),
+            view.toggle,
+          ),
+          view.body,
+        );
+      }
+
+      render();
+    </script>
+  </body>
+</html>

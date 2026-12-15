@@ -32,6 +32,8 @@ extends:
             steps:
               - checkout: self
                 persistCredentials: true
+                # The playground preview compares against the PR merge commit's first parent (the base branch).
+                fetchDepth: 2
 
               - template: /eng/tsp-core/pipelines/templates/install.yml
               - template: /eng/tsp-core/pipelines/templates/install-browsers.yml
@@ -65,6 +67,16 @@ extends:
                       --destination-path $(TYPESPEC_WEBSITE_BASE_PATH) \
                       --source "./website/dist/" \
                       --overwrite
+              - script: |
+                  mkdir -p $(Build.ArtifactStagingDirectory)/playground-preview
+                  node packages/playground-website/pr-preview/build.ts \
+                    $(Build.ArtifactStagingDirectory)/playground-preview/index.html \
+                    --playground-url https://cadlplayground.z22.web.core.windows.net$(TYPESPEC_WEBSITE_BASE_PATH) \
+                    --commit $(System.PullRequest.SourceCommitId)
+                displayName: Build playground preview
+                # The preview is supplementary, it shouldn't block the Try It comment.
+                continueOnError: true
+
               - task: CopyFiles@2
                 displayName: "Copy VSCode extension .vsix to artifact directory"
                 inputs:
@@ -77,9 +89,18 @@ extends:
                   path: $(Build.ArtifactStagingDirectory)/vscode-extension
                   artifact: vscode-extension
                   displayName: Copy VSCode extension .vsix to artifact directory
+                - output: pipelineArtifact
+                  path: $(Build.ArtifactStagingDirectory)/playground-preview
+                  artifact: playground-preview
+                  displayName: Publish playground preview
           - job: tryit_comment
             displayName: Create TryIt comment
             dependsOn: tryit
+            templateContext:
+              inputs:
+                - input: pipelineArtifact
+                  artifactName: playground-preview
+                  targetPath: $(Pipeline.Workspace)/playground-preview
             steps:
               - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
 
@@ -103,6 +124,11 @@ extends:
                 env:
                   GH_TOKEN: $(GH_TOKEN)
                   VSCODE_DOWNLOAD_URL: $(vscodeUrl)
+
+              - script: node eng/tsp-core/scripts/playground-preview/publish.ts $(Pipeline.Workspace)/playground-preview/index.html $(System.PullRequest.SourceCommitId)
+                displayName: Publish playground preview PR artifact
+                env:
+                  GH_TOKEN: $(GH_TOKEN)
 
           # - job: change_comment
           #   displayName: Describe changes on PR
