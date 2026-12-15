@@ -269,7 +269,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
             Assert.IsTrue(clientProvider.ClientOptions!.Properties.Any(p =>
                 p.Name == "Version" && p.Modifiers.HasFlag(MethodSignatureModifiers.Public)));
 
-            AssertVersionEnumPreserved(clientProvider, apiVersions);
+            AssertVersionEnumPreserved(clientProvider, apiVersions, GetExpectedJsonFromFile());
         }
 
         [Test]
@@ -291,10 +291,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
             Assert.IsTrue(customProperties!.Any(p =>
                 p.Name == "Version" && p.Modifiers.HasFlag(MethodSignatureModifiers.Public)));
 
-            AssertVersionEnumPreserved(clientProvider, apiVersions);
+            AssertVersionEnumPreserved(clientProvider, apiVersions, GetExpectedJsonFromFile());
         }
 
-        private static void AssertVersionEnumPreserved(ClientProvider clientProvider, string[] apiVersions)
+        private static void AssertVersionEnumPreserved(ClientProvider clientProvider, string[] apiVersions, string expected)
         {
             var result = ConfigurationSchemaGenerator.Generate(new TestOutputLibrary([clientProvider]));
             Assert.IsNotNull(result);
@@ -309,6 +309,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
                 apiVersions,
                 versionSchema["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
             Assert.AreEqual("string", extensionProperties["Audience"]?["type"]?.GetValue<string>());
+            Assert.AreEqual(expected, result);
         }
 
         [Test]
@@ -366,6 +367,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
             CollectionAssert.AreEqual(
                 serviceBVersions,
                 serviceBSchema["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
+            Assert.AreEqual(GetExpectedJsonFromFile(), result);
         }
 
         [Test]
@@ -387,6 +389,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
             var allOf = optionsDef!["allOf"]!.AsArray();
             Assert.AreEqual(1, allOf.Count, "allOf should only reference the base options when there are no additional properties");
             Assert.AreEqual("#/definitions/options", allOf[0]?["$ref"]?.GetValue<string>());
+            Assert.AreEqual(GetExpectedJsonFromFile(), result);
         }
 
         [Test]
