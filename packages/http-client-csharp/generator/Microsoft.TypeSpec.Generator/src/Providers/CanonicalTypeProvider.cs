@@ -153,26 +153,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var generatedPropertiesBySpecName = _generatedTypeProvider.GeneratedPropertiesBySpecName;
             var customProperties = _generatedTypeProvider.CustomCodeView?.Properties ?? [];
 
-            // Exact emitted names take precedence over canonical aliases. A canonical alias from an earlier
-            // property must not shadow a later property that actually emits that name.
-            foreach (var generatedProperty in generatedPropertiesBySpecName.Values)
-            {
-                if (generatedProperty.InputProperty is InputModelProperty preservedSpecProperty &&
-                    _exactSpecPropertyNames.Add(generatedProperty.Name))
-                {
-                    _specPropertiesMap[generatedProperty.Name] = preservedSpecProperty;
-                }
-            }
-
-            // Generation can add enclosing-type collision aliases after construction.
-            // Explicit custom ownership must reserve those aliases before implicit matching.
-            foreach (var customProperty in customProperties)
-            {
-                if (customProperty.OriginalName is { } originalName && TryGetSpecProperty(originalName, out var claimedProperty))
-                {
-                    _renamedProperties.UnionWith(_specPropertiesMap.Where(pair => pair.Value == claimedProperty).Select(pair => pair.Key));
-                }
-            }
+            RegisterGeneratedPropertyNames(generatedPropertiesBySpecName.Values);
 
             // Update the serializedName of generated properties if necessary
             foreach (var generatedProperty in generatedProperties)
@@ -384,7 +365,27 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. FilterCustomizedFields(generatedFields), .. customFields];
         }
 
-        private bool TryGetSpecProperty(
+        internal void RegisterGeneratedPropertyNames(IEnumerable<PropertyProvider> generatedProperties)
+        {
+            // Exact emitted names take precedence over aliases, but never over
+            // another input's exact declaration name.
+            foreach (var property in generatedProperties)
+            {
+                if (property.InputProperty is InputModelProperty input && _exactSpecPropertyNames.Add(property.Name))
+                {
+                    _specPropertiesMap[property.Name] = input;
+                }
+            }
+            foreach (var property in _generatedTypeProvider.CustomCodeView?.Properties ?? [])
+            {
+                if (property.OriginalName is { } originalName && TryGetSpecProperty(originalName, out var input))
+                {
+                    _renamedProperties.UnionWith(_specPropertiesMap.Where(pair => pair.Value == input).Select(pair => pair.Key));
+                }
+            }
+        }
+
+        internal bool TryGetSpecProperty(
             PropertyProvider customProperty,
             [NotNullWhen(true)] out InputModelProperty? candidateSpecProperty)
         {
@@ -404,7 +405,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return false;
         }
 
-        private bool TryGetSpecProperty(FieldProvider customField, [NotNullWhen(true)] out InputModelProperty? candidateSpecProperty)
+        internal bool TryGetSpecProperty(FieldProvider customField, [NotNullWhen(true)] out InputModelProperty? candidateSpecProperty)
         {
             if (customField.OriginalName != null && TryGetSpecProperty(customField.OriginalName, out candidateSpecProperty))
             {

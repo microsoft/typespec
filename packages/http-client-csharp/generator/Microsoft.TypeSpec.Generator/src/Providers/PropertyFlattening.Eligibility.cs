@@ -13,6 +13,85 @@ namespace Microsoft.TypeSpec.Generator.Providers
 {
     internal static partial class PropertyFlattening
     {
+        private static Dictionary<string, int> GetReservedParameterNames(ModelProvider model, PropertyProvider[] properties)
+        {
+            var names = new Dictionary<string, int>(StringComparer.Ordinal);
+            var customNames = new Dictionary<InputModelProperty, (string Name, bool IsField)>();
+            if (model.CustomCodeView is { } custom && model.CanonicalView is CanonicalTypeProvider canonical)
+            {
+                // Resolve ownership from metadata without building the unfinished owner's
+                // canonical properties or caching unresolved custom parameter types.
+                canonical.RegisterGeneratedPropertyNames(properties);
+                foreach (var property in custom.Properties)
+                {
+                    if (canonical.TryGetSpecProperty(property, out var input))
+                    {
+                        customNames.TryAdd(input, (property.Name.ToVariableName(), false));
+                    }
+                }
+                foreach (var field in custom.Fields)
+                {
+                    if (canonical.TryGetSpecProperty(field, out var input))
+                    {
+                        customNames.TryAdd(input, (field.Name.ToVariableName(), true));
+                    }
+                }
+            }
+            AddProperties(properties, mapCustomNames: true);
+            for (var ancestor = model.BaseModelProvider; ancestor != null; ancestor = ancestor.BaseModelProvider)
+            {
+                AddProperties(ancestor.CanonicalView.Properties);
+                foreach (var field in ancestor.CanonicalView.Fields.Where(field => field.WireInfo != null))
+                {
+                    Add(field.AsParameter.Name);
+                }
+            }
+            return names;
+
+            void AddProperties(IEnumerable<PropertyProvider> candidates, bool mapCustomNames = false)
+            {
+                foreach (var property in candidates)
+                {
+                    if (property.FlattenedProperties.Count > 0)
+                    {
+                        foreach (var leaf in property.FlattenedProperties)
+                        {
+                            Add(leaf.AsParameter.Name);
+                        }
+                        foreach (var retained in GetRetainedStorageParameters(property))
+                        {
+                            Add(retained.Name);
+                        }
+                        if (KeepsWrapperInitializationParameter(property))
+                        {
+                            Add(property.AsParameter.Name);
+                        }
+                    }
+                    else if (property.WireInfo != null)
+                    {
+                        // Factories include optional wire slots too, not only the slots
+                        // required by the public initialization constructor.
+                        var mapped = mapCustomNames && property.InputProperty is InputModelProperty input && customNames.ContainsKey(input)
+                            ? customNames[input] : (Name: property.Name.ToVariableName(), IsField: false);
+                        var omittedLiteral = !mapped.IsField && property.InputProperty is
+                            { IsRequired: true, Type: InputLiteralType or InputEnumTypeValue } &&
+                            (property.WireInfo.IsReadOnly || property.Type.IsLiteral);
+                        if (!omittedLiteral)
+                        {
+                            Add(mapped.Name);
+                        }
+                    }
+                }
+            }
+
+            void Add(string name) => names[name] = names.GetValueOrDefault(name) + 1;
+        }
+
+        private static bool KeepsWrapperInitializationParameter(PropertyProvider wrapper) =>
+            ModelProvider.HasCustomConstructorParameterForWrapper(wrapper) ||
+            UsesLegacyFactory(wrapper) && wrapper.EnclosingType is ModelProvider owner &&
+                !owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input);
+
         private static bool IsSupportedWrapper(ModelProvider model, PropertyProvider wrapper, InputModelProperty request, InputModelType input,
             Func<InputModelType, bool> isSafeFlattenEnabled, bool hasPublishedProperties, bool readOnlyProjections)
         {

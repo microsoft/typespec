@@ -26,12 +26,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
         internal static bool UsesLegacyFactory(PropertyProvider wrapper) => LegacyFactoryWrappers.TryGetValue(wrapper, out _);
 
         internal static PropertyProvider[] Apply(ModelProvider model, PropertyProvider[] properties, Func<InputModelType, bool> isSafeFlattenEnabled,
-            bool readOnlyProjections = false)
+            bool readOnlyProjections = false, IReadOnlyCollection<string>? reservedMemberNames = null)
         {
             model.IsBuildingFlattenedProperties = true;
             try
             {
-                return ApplyCore(model, properties, isSafeFlattenEnabled, readOnlyProjections);
+                return ApplyCore(model, properties, isSafeFlattenEnabled, readOnlyProjections, reservedMemberNames ?? []);
             }
             finally
             {
@@ -40,7 +40,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private static PropertyProvider[] ApplyCore(ModelProvider model, PropertyProvider[] properties, Func<InputModelType, bool> isSafeFlattenEnabled,
-            bool readOnlyProjections)
+            bool readOnlyProjections, IReadOnlyCollection<string> reservedMemberNames)
         {
             var customOwnerSupported = IsCustomOwnerSupported(model, properties, readOnlyProjections);
             // A getter-only alias can coexist with handwritten wire constructors: it
@@ -54,7 +54,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var hasPublishedProperties = model.LastContractView?.Properties.Any(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes)) == true;
             var result = new List<PropertyProvider>(properties);
             var names = properties.Select(p => p.Name).Append(model.Name).ToHashSet();
+            names.UnionWith(reservedMemberNames);
             names.UnionWith(GetCustomMethodNames(model.CustomCodeView));
+            var parameterNames = GetReservedParameterNames(model, properties);
             HashSet<string>? customNames = null;
             if (readOnlyProjections && model.CustomCodeView is { } customView)
             {
@@ -171,14 +173,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
-                if (projectedNames.Any(name => (customNames == null || !customNames.Contains(name)) && names.Contains(name) ||
+                if (projectedNames.Any(name => reservedMemberNames.Contains(name) ||
+                    (customNames == null || !customNames.Contains(name)) && names.Contains(name) ||
                     descendantNames.Contains(name.ToVariableName())) || projectedNames.Distinct().Count() != projectedNames.Length)
                 {
                     continue;
                 }
-                var retained = innerProperties.Where(CanRetainStaticWireStorage).ToArray();
+                var retained = innerProperties.Where(property => CanRetainStaticWireStorage(property) || property.IsRetainedFlatteningStorage).ToArray();
                 var retainedParameters = retained.Select(p => p.AsParameter).Concat(
-                    leaves.OfType<FlattenedPropertyProvider>().SelectMany(p => GetRetainedStorageParameters(p.Path[0]))).ToArray();
+                    leaves.OfType<FlattenedPropertyProvider>().Select(property => property.Path[0]).Distinct()
+                        .SelectMany(GetRetainedStorageParameters)).ToArray();
                 if (model.CustomCodeView is NamedTypeSymbolProvider delegatingOwner &&
                     GetCustomOwnerSource(delegatingOwner).HasOnlyDefaultDelegatingConstructor &&
                     (leaves.Length != 1 || !IsRequiredInProjectedConstructor(wrapper, leaves[0]) ||
@@ -188,9 +192,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
-                if (retainedParameters.Any(p => !p.Type.IsPublic) ||
-                    retainedParameters.Select(p => p.Name).Concat(projectedNames.Select(n => n.ToVariableName())).Distinct().Count() !=
-                        retainedParameters.Length + projectedNames.Length)
+                var candidateParameters = retainedParameters.Select(parameter => parameter.Name)
+                    .Concat(projectedNames.Select(name => name.ToVariableName())).ToArray();
+                if (retainedParameters.Any(parameter => !parameter.Type.IsPublic || descendantNames.Contains(parameter.Name)) ||
+                    candidateParameters.Distinct(StringComparer.Ordinal).Count() != candidateParameters.Length ||
+                    candidateParameters.Any(name => parameterNames.GetValueOrDefault(name) >
+                        (wrapper.WireInfo != null && name == wrapper.AsParameter.Name ? 1 : 0)))
                 {
                     continue;
                 }
@@ -229,6 +236,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     : flattened;
                 result.AddRange(emittedFlattened);
                 names.UnionWith(emittedFlattened.Select(p => p.Name));
+                if (wrapper.WireInfo != null && !KeepsWrapperInitializationParameter(wrapper))
+                {
+                    parameterNames[wrapper.AsParameter.Name]--;
+                }
+                foreach (var name in candidateParameters)
+                {
+                    parameterNames[name] = parameterNames.GetValueOrDefault(name) + 1;
+                }
             }
             return [.. result];
         }
@@ -730,6 +745,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     var retainedValue = parameters.FirstOrDefault(p => parameter.Property?.IsRetainedFlatteningStorage == true &&
                         ReferenceEquals(p.Property, parameter.Property));
+                    if (retainedValue != null && !publicInitialization && parameter.Type.IsCollection)
+                    {
+                        // Public list inputs are IEnumerable; wire constructors need storage
+                        // lists. Coalesce after conversion so omitted inputs remain undefined.
+                        ValueExpression collection = CSharpType.RequiresToList(retainedValue.Type, parameter.Type)
+                            ? retainedValue.NullConditional().ToList().CastTo(parameter.Type) : retainedValue;
+                        args.Add(collection.NullCoalesce(New.Instance(parameter.Type.PropertyInitializationType)));
+                        continue;
+                    }
                     // Typed defaults select the wire constructor even when the flattened
                     // public constructor has the same arity.
                     args.Add(retainedValue != null ? retainedValue :

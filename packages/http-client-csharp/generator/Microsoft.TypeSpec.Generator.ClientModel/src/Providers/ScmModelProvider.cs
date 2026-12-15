@@ -220,11 +220,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // Exception: when backcompat requires preserving AdditionalProperties from the last contract.
             else if (SupportsBinaryDataAdditionalProperties && !NeedsBackCompatAdditionalProperties)
             {
-                properties = [JsonPatchProperty, .. base.BuildProperties().Where(p => !p.IsAdditionalProperties)];
+                properties = [JsonPatchProperty, .. base.BuildProperties([JsonPatchProperty.Name]).Where(p => !p.IsAdditionalProperties)];
             }
             else
             {
-                properties = [JsonPatchProperty, .. base.BuildProperties()];
+                properties = [JsonPatchProperty, .. base.BuildProperties([JsonPatchProperty.Name])];
             }
 
             AddNullablePropertyPresence(properties);

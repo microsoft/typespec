@@ -925,7 +925,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal bool IsBuildingFlattenedProperties { get; set; }
 
-        protected internal override PropertyProvider[] BuildProperties()
+        protected internal override PropertyProvider[] BuildProperties() => BuildProperties([]);
+
+        // Derived providers can reserve infrastructure members added after this builder,
+        // without exposing their implementation types to the core flattening transform.
+        protected PropertyProvider[] BuildProperties(IReadOnlyCollection<string> reservedMemberNames)
         {
             var propertiesCount = _inputModel.Properties.Count;
             var properties = new List<PropertyProvider>(propertiesCount + 1);
@@ -1141,7 +1145,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 properties.AddRange(AdditionalPropertyProperties);
             }
 
-            return SupportsExplicitPropertyFlattening ? PropertyFlattening.Apply(this, [.. properties], SupportsSafePropertyFlattening, SupportsReadOnlyPropertyFlattening) : [.. properties];
+            return SupportsExplicitPropertyFlattening ? PropertyFlattening.Apply(this, [.. properties], SupportsSafePropertyFlattening,
+                SupportsReadOnlyPropertyFlattening, reservedMemberNames) : [.. properties];
         }
 
         private IEnumerable<InputModelType> EnumerateBaseModels()
@@ -2270,7 +2275,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
-        private static bool HasCustomConstructorParameterForWrapper(PropertyProvider property) =>
+        internal static bool HasCustomConstructorParameterForWrapper(PropertyProvider property) =>
             property.EnclosingType.CustomCodeView?.Constructors.Any(constructor =>
                 constructor.Signature.Parameters.Any(parameter => parameter.Type.AreNamesEqual(property.Type))) == true;
 
