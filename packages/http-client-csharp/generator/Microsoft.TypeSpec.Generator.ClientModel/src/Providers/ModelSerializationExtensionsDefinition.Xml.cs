@@ -281,11 +281,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             // Copies the model's element. Under a name hint, it writes the element with the prefix, namespace and namespace
             // declarations the model wrote it with, as the model's own serialization does. Otherwise, the caller has written
-            // the element, so only the model's attributes are copied: its namespace declarations, which XmlReader reports
-            // as attributes in the xmlns namespace, were only needed for its own element, and the writer declares the
-            // namespaces the copied attributes and content use. ReadStartElement moves past an empty element, so there's
-            // no content to copy then.
+            // the element, so only the model's attributes and namespace declarations are copied onto it; XmlReader reports
+            // declarations as attributes in the xmlns namespace. They're kept because the writer only declares the prefixes
+            // of the names it writes, not prefixes used in attribute values such as xsi:type="t:Special". The declaration of
+            // the model element's own prefix and a default namespace declaration are dropped: they only scoped the model's
+            // element, and a default declaration would change the namespace of the caller's element. ReadStartElement moves
+            // past an empty element, so there's no content to copy then.
             var readerTyped = readerVar.As<XmlReader>();
+            var copyAttributes = new MethodBodyStatement[]
+            {
+                Declare("elementPrefix", typeof(string), readerTyped.Prefix(), out var elementPrefix),
+                new WhileStatement(readerTyped.MoveToNextAttribute())
+                {
+                    new IfStatement(readerTyped.NamespaceURI().NotEqual(Static<XNamespace>().Property(nameof(XNamespace.Xmlns)).Property(nameof(XNamespace.NamespaceName)))
+                        .Or(readerTyped.Prefix().Equal(Literal("xmlns")).And(readerTyped.LocalName().NotEqual(elementPrefix))))
+                    {
+                        writer.WriteAttributeString(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI(), readerTyped.Value())
+                    }
+                },
+                readerTyped.MoveToElement()
+            };
             innerUsing.AddRange(
             [
                 readerTyped.MoveToContent(),
@@ -296,17 +311,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         writer.WriteStartElement(readerTyped.Prefix(), nameHint, readerTyped.NamespaceURI()),
                         writer.WriteAttributes(readerTyped, True)
                     },
-                    new MethodBodyStatement[]
-                    {
-                        new WhileStatement(readerTyped.MoveToNextAttribute())
-                        {
-                            new IfStatement(readerTyped.NamespaceURI().NotEqual(Static<XNamespace>().Property(nameof(XNamespace.Xmlns)).Property(nameof(XNamespace.NamespaceName))))
-                            {
-                                writer.WriteAttributeString(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI(), readerTyped.Value())
-                            }
-                        },
-                        readerTyped.MoveToElement()
-                    }),
+                    copyAttributes),
                 new IfStatement(Not(readerTyped.IsEmptyElement()))
                 {
                     readerTyped.ReadStartElement(),

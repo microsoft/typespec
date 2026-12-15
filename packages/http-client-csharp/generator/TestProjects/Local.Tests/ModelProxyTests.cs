@@ -551,12 +551,12 @@ namespace TestProjects.Local.Tests
             AssertXml(ReadTestData(), Encoding.UTF8.GetString(stream.ToArray()));
         }
 
-        // Without a name hint, the caller writes the element, so the namespace declarations a nested model's own element
-        // needed aren't copied onto it. The request matches the model's own serialization whether or not the client has
-        // proxies for other models.
+        // Without a name hint, the caller writes the element, so the declaration of a nested model's own element namespace
+        // isn't copied onto it. The request matches the model's own serialization whether or not the client has proxies for
+        // other models.
         [TestCase(true)]
         [TestCase(false)]
-        public void NestedXmlModelsDoNotDeclareTheirNamespacesOnTheParentElement(bool withUnrelatedProxy)
+        public void NestedXmlModelsDoNotDeclareTheirElementNamespaceOnTheParentElement(bool withUnrelatedProxy)
         {
             var handler = new StubHandler(("""<AdvancedXmlModel><name>response</name></AdvancedXmlModel>""", "application/xml"));
             var client = withUnrelatedProxy ? CreateClient(handler, new ThingProxy()) : CreateClient(handler, _ => { });
@@ -564,6 +564,20 @@ namespace TestProjects.Local.Tests
             client.UpdateXmlAdvancedModel(CreateXmlAdvancedModel());
 
             AssertXml(ReadTestData(), handler.RequestBodies.Single());
+        }
+
+        // A nested model's namespace declarations are kept, so a prefix used only in an attribute value, such as the type in
+        // xsi:type="t:Special", still resolves in the parent's XML.
+        [Test]
+        public void NestedXmlProxiesKeepNamespacesUsedInAttributeValues()
+        {
+            var handler = new StubHandler(("""<XmlAdvancedModel><name>response</name></XmlAdvancedModel>""", "application/xml"));
+
+            CreateClient(handler, new TypedXmlNestedModelProxy()).UpdateXmlAdvancedModel(CreateXmlAdvancedModel());
+
+            var nested = XElement.Parse(handler.RequestBodies.Single()).Element("nestedModel");
+            Assert.AreEqual("t:Special", nested?.Attribute(XName.Get("type", "http://www.w3.org/2001/XMLSchema-instance"))?.Value);
+            Assert.AreEqual("urn:types", nested?.GetNamespaceOfPrefix("t")?.NamespaceName);
         }
 
         // Clients without proxies keep the shared options, whose XML counterpart is the shared XML options.
@@ -927,6 +941,15 @@ namespace TestProjects.Local.Tests
             protected override XmlNestedModel Transform(XmlNestedModel model) => model;
 
             protected override string DescribeXml(XmlNestedModel model) => $"""<XmlNestedModel nestedId="{model.NestedId}" />""";
+        }
+
+        // Writes nested models with a schema type whose prefix is only used in the xsi:type attribute value.
+        private sealed class TypedXmlNestedModelProxy : XmlTestProxy<XmlNestedModel>
+        {
+            protected override XmlNestedModel Transform(XmlNestedModel model) => model;
+
+            protected override string DescribeXml(XmlNestedModel model)
+                => $"""<XmlNestedModel xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:t="urn:types" xsi:type="t:Special" nestedId="{model.NestedId}"><value>{model.Value}</value></XmlNestedModel>""";
         }
 
         // Writes the element in the model's namespace and declares a namespace for its content on it, as generated models

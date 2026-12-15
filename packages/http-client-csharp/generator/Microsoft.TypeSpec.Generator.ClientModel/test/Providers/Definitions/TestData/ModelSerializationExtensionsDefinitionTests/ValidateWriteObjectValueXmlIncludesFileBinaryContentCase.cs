@@ -141,9 +141,10 @@ namespace Sample
                             }
                             else
                             {
+                                string elementPrefix = reader.Prefix;
                                 while (reader.MoveToNextAttribute())
                                 {
-                                    if ((reader.NamespaceURI != global::System.Xml.Linq.XNamespace.Xmlns.NamespaceName))
+                                    if (((reader.NamespaceURI != global::System.Xml.Linq.XNamespace.Xmlns.NamespaceName) || ((reader.Prefix == "xmlns") && (reader.LocalName != elementPrefix))))
                                     {
                                         writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
                                     }
