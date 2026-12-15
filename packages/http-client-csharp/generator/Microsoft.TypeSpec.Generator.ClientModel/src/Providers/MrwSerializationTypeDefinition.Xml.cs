@@ -1334,12 +1334,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (contentTypeVar is null)
             {
-                // The response API couldn't provide the header value, so the operator can't tell JSON from XML.
+                // The response API couldn't provide the header value, so the operator and FromClientResult can't tell JSON
+                // from XML and read XML. Generation continues, and the warning, reported once for the model, can be
+                // suppressed on it.
                 ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
                     DiagnosticCodes.ContentTypeHeaderUnavailable,
-                    $"explicit operator {Type.Name} reads responses as XML because the response API doesn't provide the Content-Type header value.",
+                    $"{Type.Name} reads responses as XML because the response API doesn't provide the Content-Type header value, so its JSON responses can't be read.",
                     _inputModel.CrossLanguageDefinitionId,
-                    EmitterDiagnosticSeverity.Error);
+                    EmitterDiagnosticSeverity.Warning);
                 return BuildXmlExplicitFromClientResult();
             }
 

@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
@@ -1767,7 +1768,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         }
 
         // Models that support JSON and XML pick the format from the Content-Type header. A response API that can't provide
-        // the header value gets an error diagnostic instead of failing generation, and the conversions read XML.
+        // the header value gets one warning for the model instead of failing generation, and both conversions read XML.
         [Test]
         public void ResponseConversionsReportMissingContentTypeHeaderValue()
         {
@@ -1799,9 +1800,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             output.Position = 0;
             using var reader = new StreamReader(output, Encoding.UTF8);
             var diagnostics = reader.ReadToEnd();
-            StringAssert.Contains(@"""code"":""content-type-header-unavailable""", diagnostics);
-            StringAssert.Contains("TestModel.FromClientResult", diagnostics);
-            StringAssert.Contains("explicit operator TestModel", diagnostics);
+            Assert.AreEqual(1, Regex.Matches(diagnostics, @"""code"":""content-type-header-unavailable""").Count);
+            StringAssert.Contains(@"""severity"":""warning""", diagnostics);
+            StringAssert.Contains("TestModel reads responses as XML", diagnostics);
         }
 
         private record ResponseWithoutHeaderValues : PipelineResponseProvider

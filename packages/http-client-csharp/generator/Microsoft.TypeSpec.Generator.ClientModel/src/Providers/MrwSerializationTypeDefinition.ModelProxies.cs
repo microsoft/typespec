@@ -9,8 +9,6 @@ using System.Linq;
 using System.Text.Json;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
-using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
-using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
@@ -144,15 +142,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
             else if (supportsXml)
             {
-                if (tryGetContentType != null)
-                {
-                    // The response API couldn't provide the header value, so the conversion can't tell JSON from XML.
-                    ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
-                        DiagnosticCodes.ContentTypeHeaderUnavailable,
-                        $"{Type.Name}.{FromResponseMethodName} reads responses as XML because the response API doesn't provide the Content-Type header value.",
-                        _inputModel.CrossLanguageDefinitionId,
-                        EmitterDiagnosticSeverity.Error);
-                }
+                // A response API that can't provide the Content-Type header value leaves the conversion unable to tell JSON
+                // from XML, so it reads XML. The explicit cast operator, which every model with this conversion also has,
+                // reports the warning for the model.
                 body = [responseDeclaration, ReadThroughProxy(content, options, supportsJson ? options.ToXmlOptions() : options), .. BuildXmlFromClientResultBody(response, options)];
             }
             else
