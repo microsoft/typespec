@@ -21,6 +21,7 @@ import com.azure.core.util.FluxUtil;
 import java.util.Map;
 import reactor.core.publisher.Mono;
 import tsptest.requestheaders.implementation.RequestHeaderOpsImpl;
+import tsptest.requestheaders.implementation.TsptestRequestheadersCustomHeaderNames;
 import tsptest.requestheaders.models.MetadataValue;
 
 /**
@@ -338,18 +339,19 @@ public final class RequestHeadersAsyncClient {
             requestOptions.setHeader(HttpHeaderName.CONTENT_MD5, Base64Util.encodeToString(contentMD5));
         }
         if (xMsContentMD5 != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-content-md5"),
+            requestOptions.setHeader(TsptestRequestheadersCustomHeaderNames.X_MS_CONTENT_MD5,
                 Base64Util.encodeToString(xMsContentMD5));
         }
         if (xMsSourceContentCrc64 != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-source-content-crc64"),
+            requestOptions.setHeader(TsptestRequestheadersCustomHeaderNames.X_MS_SOURCE_CONTENT_CRC64,
                 Base64Util.encodeToString(xMsSourceContentCrc64));
         }
         if (data != null) {
             requestOptions.addQueryParam("data", Base64Util.encodeToString(data), false);
         }
         if (url != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-url"), String.valueOf(Base64Url.encode(url)));
+            requestOptions.setHeader(TsptestRequestheadersCustomHeaderNames.X_MS_URL,
+                String.valueOf(Base64Url.encode(url)));
         }
         return sendBytesWithResponseInternal(requestOptions);
     }
@@ -380,18 +382,19 @@ public final class RequestHeadersAsyncClient {
             requestOptions.setHeader(HttpHeaderName.CONTENT_MD5, Base64Util.encodeToString(contentMD5));
         }
         if (xMsContentMD5 != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-content-md5"),
+            requestOptions.setHeader(TsptestRequestheadersCustomHeaderNames.X_MS_CONTENT_MD5,
                 Base64Util.encodeToString(xMsContentMD5));
         }
         if (xMsSourceContentCrc64 != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-source-content-crc64"),
+            requestOptions.setHeader(TsptestRequestheadersCustomHeaderNames.X_MS_SOURCE_CONTENT_CRC64,
                 Base64Util.encodeToString(xMsSourceContentCrc64));
         }
         if (data != null) {
             requestOptions.addQueryParam("data", Base64Util.encodeToString(data), false);
         }
         if (url != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-url"), String.valueOf(Base64Url.encode(url)));
+            requestOptions.setHeader(TsptestRequestheadersCustomHeaderNames.X_MS_URL,
+                String.valueOf(Base64Url.encode(url)));
         }
         return sendBytesWithResponseInternal(requestOptions).flatMap(FluxUtil::toMono);
     }

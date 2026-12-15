@@ -20,6 +20,7 @@ import com.azure.core.util.BinaryData;
 import com.azure.core.util.DateTimeRfc1123;
 import java.time.OffsetDateTime;
 import tsptest.specialheaders.implementation.EtagHeadersOptionalBodiesImpl;
+import tsptest.specialheaders.implementation.TsptestSpecialheadersCustomHeaderNames;
 import tsptest.specialheaders.models.Resource;
 
 /**
@@ -136,7 +137,8 @@ public final class EtagHeadersOptionalBodyClient {
             requestOptions.addQueryParam("filter", filter, false);
         }
         if (timestamp != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("timestamp"), String.valueOf(timestamp.toEpochSecond()));
+            requestOptions.setHeader(TsptestSpecialheadersCustomHeaderNames.TIMESTAMP,
+                String.valueOf(timestamp.toEpochSecond()));
         }
         if (body != null) {
             requestOptions.setBody(BinaryData.fromObject(body));

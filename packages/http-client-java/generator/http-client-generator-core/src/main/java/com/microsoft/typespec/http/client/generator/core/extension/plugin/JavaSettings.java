@@ -745,6 +745,10 @@ public class JavaSettings {
         return fileHeaderText;
     }
 
+    public final String getFileHeaderTextOrMitLicense() {
+        return fileHeaderText == null ? MICROSOFT_MIT_SMALL_LICENSE_HEADER.stripTrailing() : fileHeaderText;
+    }
+
     private final String serviceName;
 
     /**

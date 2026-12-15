@@ -4,6 +4,7 @@
 
 package azure.specialheaders.conditionalrequest;
 
+import azure.specialheaders.conditionalrequest.implementation.AzureSpecialheadersConditionalrequestCustomHeaderNames;
 import azure.specialheaders.conditionalrequest.implementation.ConditionalRequestClientImpl;
 import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.ReturnType;
@@ -226,7 +227,8 @@ public final class ConditionalRequestClient {
         // Generated convenience method for postCustomIfMatchWithResponse
         RequestOptions requestOptions = new RequestOptions();
         if (ifMatch != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-blob-if-match"), ifMatch);
+            requestOptions.setHeader(AzureSpecialheadersConditionalrequestCustomHeaderNames.X_MS_BLOB_IF_MATCH,
+                ifMatch);
         }
         postCustomIfMatchWithResponse(requestOptions).getValue();
     }
@@ -265,7 +267,8 @@ public final class ConditionalRequestClient {
         // Generated convenience method for postCustomIfNoneMatchWithResponse
         RequestOptions requestOptions = new RequestOptions();
         if (ifNoneMatch != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-ms-blob-if-none-match"), ifNoneMatch);
+            requestOptions.setHeader(AzureSpecialheadersConditionalrequestCustomHeaderNames.X_MS_BLOB_IF_NONE_MATCH,
+                ifNoneMatch);
         }
         postCustomIfNoneMatchWithResponse(requestOptions).getValue();
     }

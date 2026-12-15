@@ -108,10 +108,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "bar", true, bar, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (foo != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("foo"), foo);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.FOO, foo);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -136,13 +136,13 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "bar", true, bar, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (token != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("token"), token);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.TOKEN, token);
             }
             if (foo != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("foo"), foo);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.FOO, foo);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -168,10 +168,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "bar", true, bar, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (foo != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("foo"), foo);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.FOO, foo);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -196,13 +196,13 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "bar", true, bar, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (token != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("token"), token);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.TOKEN, token);
             }
             if (foo != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("foo"), foo);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.FOO, foo);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -228,10 +228,10 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "bar", true, bar, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (foo != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("foo"), foo);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.FOO, foo);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -256,13 +256,13 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "bar", true, bar, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (token != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("token"), token);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.TOKEN, token);
             }
             if (foo != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("foo"), foo);
+                httpRequest.getHeaders().add(PayloadPageableCustomHeaderNames.FOO, foo);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -567,8 +567,8 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
                 Response<RequestQueryResponseHeaderResponse> res = service.requestQueryResponseHeader(
                     this.client.getEndpoint(), token, foo, bar, APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                    res.getValue().getPets(), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null,
-                    null, null, null);
+                    res.getValue().getPets(), res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN),
+                    null, null, null, null);
             });
     }
 
@@ -593,8 +593,8 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
                 Response<RequestQueryResponseHeaderResponse> res = service.requestQueryResponseHeader(
                     this.client.getEndpoint(), token, foo, bar, APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                    res.getValue().getPets(), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null,
-                    null, null, null);
+                    res.getValue().getPets(), res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN),
+                    null, null, null, null);
             });
     }
 
@@ -692,8 +692,8 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
                 Response<RequestHeaderResponseHeaderResponse> res = service.requestHeaderResponseHeader(
                     this.client.getEndpoint(), token, foo, bar, APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                    res.getValue().getPets(), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null,
-                    null, null, null);
+                    res.getValue().getPets(), res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN),
+                    null, null, null, null);
             });
     }
 
@@ -718,8 +718,8 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
                 Response<RequestHeaderResponseHeaderResponse> res = service.requestHeaderResponseHeader(
                     this.client.getEndpoint(), token, foo, bar, APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
-                    res.getValue().getPets(), res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null,
-                    null, null, null);
+                    res.getValue().getPets(), res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN),
+                    null, null, null, null);
             });
     }
 
