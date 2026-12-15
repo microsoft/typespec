@@ -41,11 +41,21 @@ namespace Microsoft.TypeSpec.Generator
 
         public TypeProvider? Find(string name, CSharpType? receiverType)
         {
+            if (!_byName.TryGetValue(name, out var providerIndex))
+            {
+                return null;
+            }
+
+            if (receiverType == null)
+            {
+                return providerIndex != AmbiguousProviderIndex ? _providers[providerIndex] : null;
+            }
+
             // ValueTuple's string equality is ordinal, just like the original scan.
-            var found = receiverType == null
-                ? _byName.TryGetValue(name, out var providerIndex)
-                : _byReceiver.TryGetValue((name, GetTypeName(receiverType)), out providerIndex);
-            return found && providerIndex != AmbiguousProviderIndex ? _providers[providerIndex] : null;
+            return _byReceiver.TryGetValue((name, GetTypeName(receiverType)), out providerIndex) &&
+                providerIndex != AmbiguousProviderIndex
+                ? _providers[providerIndex]
+                : null;
         }
 
         private string GetTypeName(CSharpType type)
