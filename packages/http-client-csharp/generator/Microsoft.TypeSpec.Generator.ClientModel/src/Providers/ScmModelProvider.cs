@@ -33,9 +33,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly InputModelType _inputModel;
         private readonly Dictionary<PropertyProvider, FieldProvider> _nullablePropertyPresence = [];
 
-        protected override bool SupportsExplicitPropertyFlattening =>
-            _inputModel.Usage.HasFlag(InputModelTypeUsage.Json) &&
-            !_inputModel.Usage.HasFlag(InputModelTypeUsage.Xml) && !_inputModel.Usage.HasFlag(InputModelTypeUsage.MultipartFormData);
+        protected override bool SupportsExplicitPropertyFlattening { get; }
 
         protected override bool SupportsSafePropertyFlattening(InputModelType model) =>
             ScmCodeModelGenerator.Instance.IsSafeFlattenEnabled;
@@ -84,6 +82,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         public ScmModelProvider(InputModelType inputModel) : base(inputModel)
         {
             _inputModel = inputModel;
+            SupportsExplicitPropertyFlattening = inputModel.Usage.HasFlag(InputModelTypeUsage.Json) &&
+                !inputModel.Usage.HasFlag(InputModelTypeUsage.Xml) && !inputModel.Usage.HasFlag(InputModelTypeUsage.MultipartFormData);
             IsDynamicModel = inputModel.IsDynamicModel;
             // Resolve the hierarchy only after TypeFactory has registered this provider. Eager
             // resolution here lets compatibility probes cache null types for recursive properties.
@@ -148,16 +148,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         protected override FieldProvider[] BuildFields()
         {
             var fields = base.BuildFields().ToList();
-            HashSet<string>? fieldNames = null;
+            var fieldNames = fields.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
             foreach (var property in Properties)
             {
-                var flattenStateFields = property.FlattenedCollectionIsLazy != null
-                    ? new[] { property.FlattenedCollectionIsLazy, property.FlattenedCollectionLazyInstance }
-                    : (property as FlattenedPropertyProvider)?.Path.SelectMany(pathProperty =>
-                        new[] { pathProperty.FlattenedCollectionIsLazy, pathProperty.FlattenedCollectionLazyInstance });
-                foreach (var field in (flattenStateFields ?? []).Where(field => field != null && ReferenceEquals(field.EnclosingType, this)).Cast<FieldProvider>())
+                foreach (var field in GetOwnedFlattenStateFields(property))
                 {
-                    fieldNames ??= new HashSet<string>(fields.Select(field => field.Name), StringComparer.Ordinal);
                     if (fieldNames.Add(field.Name))
                     {
                         fields.Add(field);
@@ -165,7 +160,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
                 if (_nullablePropertyPresence.TryGetValue(property, out var presence) && presence.EnclosingType == this)
                 {
-                    fieldNames ??= new HashSet<string>(fields.Select(f => f.Name), StringComparer.Ordinal);
                     if (property.BackingField is { } backingField && fieldNames.Add(backingField.Name))
                     {
                         fields.Add(backingField);
@@ -193,6 +187,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return [JsonPatchField, .. updatedFields];
+        }
+
+        private IEnumerable<FieldProvider> GetOwnedFlattenStateFields(PropertyProvider property)
+        {
+            // A mapped customization can hide the generated wrapper. Its surviving
+            // projection still carries the original state fields in its wire path.
+            IReadOnlyList<PropertyProvider> wrappers = property.FlattenedCollectionIsLazy != null ? [property] :
+                property is FlattenedPropertyProvider projection ? projection.Path : [];
+            foreach (var wrapper in wrappers)
+            {
+                if (wrapper.FlattenedCollectionIsLazy is { } lazy && ReferenceEquals(lazy.EnclosingType, this))
+                {
+                    yield return lazy;
+                }
+                if (wrapper.FlattenedCollectionLazyInstance is { } instance && ReferenceEquals(instance.EnclosingType, this))
+                {
+                    yield return instance;
+                }
+            }
         }
 
         protected override PropertyProvider[] BuildProperties()

@@ -57,12 +57,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .Where(p => p.OriginalName != null).SelectMany(p =>
                 {
                     var originalName = p.OriginalName!;
-                    var normalizedName = originalName.ToIdentifierName();
-                    // Exact spec names may differ only by case. Reserve a normalized
-                    // alias only when it identifies the same wire property.
-                    return TryGetSpecProperty(originalName, out var original) &&
-                        TryGetSpecProperty(normalizedName, out var normalized) && original == normalized
-                        ? new[] { originalName, normalizedName } : [originalName];
+                    // Reserve every raw/emitted/acronym alias of this exact wire identity.
+                    // A distinct exact-case spec property keeps its own aliases.
+                    return TryGetSpecProperty(originalName, out var original)
+                        ? _specPropertiesMap.Where(pair => pair.Value == original).Select(pair => pair.Key).Append(originalName)
+                        : [originalName];
                 }).ToHashSet();
             _renamedFields = (_generatedTypeProvider.CustomCodeView?.Fields ?? [])
                 .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
@@ -162,6 +161,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     _exactSpecPropertyNames.Add(generatedProperty.Name))
                 {
                     _specPropertiesMap[generatedProperty.Name] = preservedSpecProperty;
+                }
+            }
+
+            // Generation can add enclosing-type collision aliases after construction.
+            // Explicit custom ownership must reserve those aliases before implicit matching.
+            foreach (var customProperty in customProperties)
+            {
+                if (customProperty.OriginalName is { } originalName && TryGetSpecProperty(originalName, out var claimedProperty))
+                {
+                    _renamedProperties.UnionWith(_specPropertiesMap.Where(pair => pair.Value == claimedProperty).Select(pair => pair.Key));
                 }
             }
 

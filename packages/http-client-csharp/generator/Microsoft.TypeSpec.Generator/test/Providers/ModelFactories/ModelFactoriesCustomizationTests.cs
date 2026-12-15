@@ -252,7 +252,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         }
 
         [Test]
-        public async Task CustomFullConstructorModelParametersRetainNamespaces()
+        public async Task CustomFullConstructorModelParametersRetainNamespaces([Values] bool legacy)
         {
             var resource = InputFactory.Model("NetworkSubResource");
             var association = InputFactory.Model("EffectiveNetworkSecurityGroupAssociation");
@@ -266,6 +266,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
             ]);
             var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
                 inputModelTypes: [resource, association, rule, model],
+                createModelCore: legacy ? input => new LegacyModelProvider(input) : null,
                 compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(),
                 additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
 
@@ -289,7 +290,15 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
             Assert.That(content, Does.Contain("global::Sample.Models.EffectiveNetworkSecurityGroupAssociation association"));
             Assert.That(content, Does.Contain("IEnumerable<global::Sample.Models.EffectiveSecurityRule> effectiveSecurityRules"));
             Assert.That(content, Does.Contain("ChangeTrackingList<global::Sample.Models.EffectiveSecurityRule>"));
-            Assert.That(content, Does.Contain("effectiveSecurityRules.ToList(), tagMap, additionalBinaryDataProperties: null"));
+            Assert.That(method.BodyStatements!.ToDisplayString(), Does.Contain("networkSecurityGroup, association,"));
+            Assert.That(content, legacy
+                ? Does.Contain("()).ToList(), tagMap, ((global::System.Collections.Generic.IDictionary<string, global::System.BinaryData>)default)")
+                : Does.Contain("effectiveSecurityRules.ToList(), tagMap, additionalBinaryDataProperties: null"));
+        }
+
+        private sealed class LegacyModelProvider(InputModelType model) : ModelProvider(model)
+        {
+            protected override bool SupportsReadOnlyPropertyFlattening => true;
         }
 
         [TestCase(true)]

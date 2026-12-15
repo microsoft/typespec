@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -23,8 +24,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
     internal sealed class NamedTypeSymbolProvider : TypeProvider
     {
         private static readonly ConditionalWeakTable<Compilation, string[]> _globalUsingNamespaceCandidates = new();
-        private INamedTypeSymbol _namedTypeSymbol;
+        private readonly INamedTypeSymbol _namedTypeSymbol;
         private readonly Compilation _compilation;
+        private readonly Lazy<ImmutableArray<ISymbol>> _sourceMembers;
         private string? _metadataName;
         private string? _metadataSimpleName;
         private TypeProvider? _baseTypeProvider;
@@ -33,6 +35,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             _namedTypeSymbol = namedTypeSymbol;
             _compilation = compilation;
+            _sourceMembers = new(() => namedTypeSymbol.GetMembers());
             IsExperimental = HasExperimentalAttribute(namedTypeSymbol);
         }
 
@@ -56,54 +59,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal bool IsExperimental { get; }
 
-    internal IEnumerable<string> DeclaredMemberNames => _namedTypeSymbol.GetMembers().Select(member => member.Name);
+        internal ImmutableArray<ISymbol> SourceMembers => _sourceMembers.Value;
 
-        // Explicit flattening may be referenced by a storage-free forwarding helper.
-        // Do not admit constructors, custom storage/accessors, or arbitrary method bodies.
-        internal bool HasOnlyNonWireForwardingMethods =>
-            Properties.Count == 0 && Fields.Count == 0 && Constructors.Count == 0 && Methods.Count > 0 &&
-            _namedTypeSymbol.GetTypeMembers().Length == 0 &&
-            _namedTypeSymbol.GetMembers().OfType<IMethodSymbol>().Where(m => !m.IsImplicitlyDeclared).All(method =>
-                method.MethodKind == MethodKind.Ordinary && !method.IsStatic && method.ReturnsVoid &&
-                method.Parameters is [var parameter] &&
-                method.DeclaringSyntaxReferences is [var syntax] &&
-                syntax.GetSyntax() is MethodDeclarationSyntax
-                {
-                    Body: null,
-                    ExpressionBody.Expression: InvocationExpressionSyntax
-                    {
-                        Expression: IdentifierNameSyntax target,
-                        ArgumentList.Arguments: [var argument]
-                    }
-                } && target.Identifier.ValueText == parameter.Name && argument.Expression is IdentifierNameSyntax);
+        internal IEnumerable<string> DeclaredMemberNames => SourceMembers.Select(member => member.Name);
 
-        // ConstructorProvider intentionally does not retain custom bodies. Inspect
-        // source syntax before allowing a customized owner through flattening; an
-        // empty provider body is not evidence of a storage-free constructor.
-        internal bool HasOnlyStorageFreeDelegatingConstructor =>
-            _namedTypeSymbol.GetMembers() is var members && members.Length == 1 &&
-            members[0] is IMethodSymbol { MethodKind: MethodKind.Constructor, IsStatic: false, IsImplicitlyDeclared: false, Parameters.Length: 0 } constructor &&
-            constructor.DeclaringSyntaxReferences is [var syntax] &&
-            syntax.GetSyntax() is ConstructorDeclarationSyntax
-            {
-                ExpressionBody: null,
-                Body.Statements.Count: 0,
-                Initializer: { } initializer
-            } && initializer.ThisOrBaseKeyword.IsKind(SyntaxKind.ThisKeyword) &&
-            initializer.ArgumentList.Arguments is [var argument] && argument.NameColon == null &&
-            (argument.Expression.IsKind(SyntaxKind.DefaultLiteralExpression) || argument.Expression is DefaultExpressionSyntax);
-
-        internal bool CanDelegateToFlattenedParameter(CSharpType parameterType)
-        {
-            var constructor = _namedTypeSymbol.InstanceConstructors.Single();
-            var syntax = (ConstructorDeclarationSyntax)constructor.DeclaringSyntaxReferences.Single().GetSyntax();
-            var expression = syntax.Initializer!.ArgumentList.Arguments.Single().Expression;
-            // A typed default keeps its original CLR type after projection. Unlike the
-            // default literal, default(Wrapper) cannot bind to a replacement scalar slot.
-            return expression is not DefaultExpressionSyntax ||
-                _compilation.GetSemanticModel(expression.SyntaxTree).GetTypeInfo(expression).Type is { } type &&
-                type.GetCSharpType().Equals(parameterType);
-        }
+        internal ITypeSymbol? GetSourceExpressionType(ExpressionSyntax expression) =>
+            _compilation.GetSemanticModel(expression.SyntaxTree).GetTypeInfo(expression).Type;
 
         private static bool HasExperimentalAttribute(ISymbol symbol)
             => symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == typeof(ExperimentalAttribute).FullName);

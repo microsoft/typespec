@@ -3,10 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
@@ -57,6 +59,65 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         {
             Assert.AreEqual("Sample.Models", _namedTypeSymbolProvider.Type.Namespace);
             Assert.AreEqual(_namedSymbol.Type.Namespace, _namedTypeSymbolProvider.Type.Namespace);
+        }
+
+        [Test]
+        public async Task SourceMembersRemainStableAcrossProviderUpdates([Values] bool warmCache)
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var symbol = compilation.GetTypeByMetadataName("Sample.SourceShape")!;
+            Assert.IsNotNull(symbol);
+            var provider = new NamedTypeSymbolProvider(symbol, compilation);
+            var sourceMembers = symbol.GetMembers();
+            var sourceSyntax = sourceMembers.SelectMany(member => member.DeclaringSyntaxReferences)
+                .Select(reference => reference.GetSyntax().ToFullString()).ToArray();
+            var expression = symbol.DeclaringSyntaxReferences.Single().GetSyntax().DescendantNodes()
+                .OfType<DefaultExpressionSyntax>().Single();
+            var nullableInt = compilation.GetSpecialType(SpecialType.System_Nullable_T)
+                .Construct(compilation.GetSpecialType(SpecialType.System_Int32));
+            ImmutableArray<ISymbol> cachedMembers = default;
+
+            if (warmCache)
+            {
+                AssertSourceState();
+            }
+            provider.Update(methods: [], properties: [], fields: [], constructors: []);
+            Assert.IsEmpty(provider.Constructors);
+            AssertSourceState();
+            provider.Update(name: "Renamed", @namespace: "Changed");
+            Assert.AreEqual("Renamed", provider.Type.Name);
+            Assert.AreEqual("Changed", provider.Type.Namespace);
+            AssertSourceState();
+            provider.Reset();
+            AssertSourceState();
+
+            void AssertSourceState()
+            {
+                var members = provider.SourceMembers;
+                if (!cachedMembers.IsDefault)
+                {
+                    Assert.IsTrue(cachedMembers.Equals(members));
+                }
+                cachedMembers = members;
+                Assert.IsTrue(members.Equals(provider.SourceMembers));
+                Assert.IsTrue(sourceMembers.SequenceEqual(members, SymbolEqualityComparer.Default));
+                CollectionAssert.AreEqual(sourceSyntax, members.SelectMany(member => member.DeclaringSyntaxReferences)
+                    .Select(reference => reference.GetSyntax().ToFullString()));
+                var constructors = members.OfType<IMethodSymbol>().Where(method => method.MethodKind == MethodKind.Constructor).ToArray();
+                Assert.AreEqual(2, constructors.Length);
+                Assert.AreEqual(Accessibility.Public, constructors.Single(constructor => constructor.Parameters.Length == 0).DeclaredAccessibility);
+                var parameterizedConstructor = constructors.Single(constructor => constructor.Parameters.Length == 1);
+                Assert.AreEqual(Accessibility.Internal, parameterizedConstructor.DeclaredAccessibility);
+                Assert.AreEqual("value", parameterizedConstructor.Parameters.Single().Name);
+                Assert.IsTrue(SymbolEqualityComparer.Default.Equals(nullableInt, parameterizedConstructor.Parameters.Single().Type));
+                Assert.AreEqual("System.Action<string>",
+                    members.OfType<IMethodSymbol>().Single(method => method.Name == "Forward").Parameters.Single().Type.ToDisplayString());
+                Assert.IsTrue(members.OfType<IPropertySymbol>().Any(property => property.Name == "Value"));
+                Assert.IsTrue(members.OfType<INamedTypeSymbol>().Any(type => type.Name == "Nested"));
+                var expressionType = provider.GetSourceExpressionType(expression);
+                Assert.IsTrue(SymbolEqualityComparer.Default.Equals(nullableInt, expressionType));
+                Assert.IsTrue(SymbolEqualityComparer.Default.Equals(expressionType, provider.GetSourceExpressionType(expression)));
+            }
         }
 
         [Test]

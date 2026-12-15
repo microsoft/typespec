@@ -16,7 +16,7 @@ namespace Sample
 
     public static class StaticWireRuntime
     {
-        public static void Run(bool explicitFlatten, bool management)
+        public static void Run(bool explicitFlatten, bool legacy)
         {
             var model = new Payload("first", "required-helper");
             var projected = typeof(Payload).GetProperty(explicitFlatten ? "Value" : "DetailsValue");
@@ -60,7 +60,7 @@ namespace Sample
             Assert.IsNull(leafOnly.Details.Helper);
             foreach (var empty in new[] { SampleModelFactory.Payload(), (Payload)factory.Invoke(null, new object[] { null, null }) })
             {
-                Assert.AreEqual(management, empty.Details is null);
+                Assert.AreEqual(legacy, empty.Details is null);
             }
         }
     }
