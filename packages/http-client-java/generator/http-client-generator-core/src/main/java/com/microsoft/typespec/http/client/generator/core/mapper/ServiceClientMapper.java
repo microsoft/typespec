@@ -410,7 +410,11 @@ public class ServiceClientMapper implements IMapper<CodeModel, ServiceClient> {
             && client.getAudience() != null
             && securityInfo.getSecurityTypes().contains(Scheme.SecuritySchemeType.OAUTH2)) {
             securityInfo.setAudience((EnumType) Mappers.getChoiceMapper().map(client.getAudience()));
-            if (!CoreUtils.isNullOrEmpty(client.getAudienceDefaultScopes())) {
+            if (!CoreUtils.isNullOrEmpty(client.getAudienceDefaultScopes())
+                && !(settings.getCredentialTypes() != null
+                    && !settings.getCredentialTypes().contains(JavaSettings.CredentialType.NONE)
+                    && settings.getCredentialTypes().contains(JavaSettings.CredentialType.TOKEN_CREDENTIAL)
+                    && !CoreUtils.isNullOrEmpty(settings.getCredentialScopes()))) {
                 securityInfo.setScopes(client.getAudienceDefaultScopes()
                     .stream()
                     .map(ClassType.STRING::defaultValueExpression)
