@@ -20,6 +20,8 @@ from .lro_operation import LROOperationBase
 from .response import LROResponse
 from .utils import NamespaceType
 from .._utils import DEFAULT_HEADER_TEXT, DEFAULT_LICENSE_DESCRIPTION
+from ... import OptionsDict
+from ...utils import is_typeddict_only
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,8 +56,6 @@ _POLLING_MODULE_NAMES = frozenset(
         "_AsyncMetadataLROPoller",
     }
 ) | frozenset(dir(builtins))
-from ... import OptionsDict
-from ...utils import is_typeddict_only
 
 
 def _is_legacy(options) -> bool:
