@@ -69,6 +69,14 @@ jobs:
             if (comments.length !== 1 || comments[0].expired) {
               throw new Error('Expected one unexpired comment artifact from the producer run.');
             }
+            // Optional: the HTML report published to the PR's Artifacts tab. Missing
+            // or ambiguous only drops the link; the comment still posts.
+            const htmls = artifacts.filter((artifact) => artifact.name === 'emitter-diff.html' && !artifact.expired);
+            if (htmls.length === 1) {
+              core.setOutput('html', String(htmls[0].id));
+            } else {
+              core.warning(`Not publishing the HTML diff: found ${htmls.length} unexpired emitter-diff.html artifacts.`);
+            }
             core.setOutput('pr', String(matches[0].number));
             core.setOutput('artifact', String(comments[0].id));
 
@@ -82,11 +90,24 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/emitter-diff-comment
 
+      # Untrusted data: never executed, only size-checked and sent to the API as text.
+      - name: Download HTML diff artifact
+        if: steps.resolve.outputs.artifact != '' && steps.resolve.outputs.html != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.resolve.outputs.html }}
+          merge-multiple: true
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/emitter-diff-html
+
       - name: Post PR comment
         if: steps.resolve.outputs.artifact != ''
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ steps.resolve.outputs.pr }}
+          HTML_ARTIFACT: ${{ steps.resolve.outputs.html }}
         with:
           script: |
             const fs = require('node:fs');
@@ -109,8 +130,6 @@ jobs:
                 !payload.body.trim() || payload.body.length > 8000) {
               throw new Error('Comment body must be a nonempty string of at most 8000 characters.');
             }
-            // Force both control markers from trusted values before the untrusted body.
-            const body = `${marker}\n<!-- emitter-diff-python-run: ${run.id}:${run.run_attempt} -->\n${payload.body}`;
             const comments = await github.paginate(github.rest.issues.listComments, {
               owner, repo, issue_number, per_page: 100,
             });
@@ -138,6 +157,43 @@ jobs:
               core.info('Skipping PR that closed or changed head while preparing the comment.');
               return;
             }
+            // Publish the HTML report to the PR's Artifacts tab (preview). Any failure
+            // only falls back to linking the workflow run.
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${run.id}`;
+            let diffLink = `Full report: [workflow run](${runUrl}).`;
+            if (process.env.HTML_ARTIFACT) {
+              try {
+                const htmlFile = path.join(process.env.RUNNER_TEMP, 'emitter-diff-html', 'emitter-diff.html');
+                const htmlStat = fs.lstatSync(htmlFile);
+                if (!htmlStat.isFile() || htmlStat.size === 0 || htmlStat.size > 10 * 1024 * 1024) {
+                  throw new Error('HTML diff must be a nonempty regular file of at most 10 MiB.');
+                }
+                // Body is JSON ({ type, body, commit_oid }), as in the REST docs and gh-pr-artifact.
+                // Reading as utf8 turns invalid bytes into U+FFFD; refuse those and NULs
+                // (gh-pr-artifact does too) rather than publish silently altered content.
+                const html = fs.readFileSync(htmlFile, 'utf8');
+                if (html.includes('\uFFFD') || html.includes('\0') || !html.trim()) {
+                  throw new Error('HTML diff must be nonempty UTF-8 text without NUL bytes.');
+                }
+                const { data } = await github.request('PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{name}', {
+                  owner, repo, pull_number: issue_number, name: 'python-emitter-diff',
+                  type: 'embedded_html',
+                  body: html,
+                  commit_oid: run.head_sha,
+                  headers: {
+                    accept: 'application/vnd.github+json',
+                    'content-type': 'application/json; charset=utf-8',
+                    'X-GitHub-Api-Version': '2026-03-10',
+                  },
+                });
+                const page = Number.isSafeInteger(data?.number) && data.number > 0 ? `/${data.number}` : '';
+                diffLink = `**[View the HTML diff](${context.serverUrl}/${owner}/${repo}/pull/${issue_number}/artifacts${page})** in this PR's Artifacts tab (preview — enable "Pull Request Artifacts" under Feature preview), or see the [workflow run](${runUrl}).`;
+              } catch (error) {
+                core.warning(`Could not publish the HTML diff as a PR artifact: ${error.message}`);
+              }
+            }
+            // Force both control markers from trusted values before the untrusted body.
+            const body = `${marker}\n<!-- emitter-diff-python-run: ${run.id}:${run.run_attempt} -->\n${payload.body}\n${diffLink}\n\n_Informational check (eng/emitter-diff); does not block the PR._`;
             if (hit) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: hit.id, body });
             } else {

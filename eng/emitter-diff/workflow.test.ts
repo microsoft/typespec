@@ -8,6 +8,7 @@ interface Step {
   name?: string;
   uses?: string;
   if?: string;
+  "continue-on-error"?: boolean;
   env?: Record<string, string>;
   with?: Record<string, unknown> & { script?: string };
 }
@@ -49,7 +50,11 @@ function fixture() {
   const payload = { body: "### Python emitter diff\nDiff summary: 1 file(s), +1 / -0" };
   const comments: { id: number; body: string; user: { login: string; type: string } }[] = [];
   const outputs: Record<string, string> = {};
+  const env: Record<string, string> = { RUNNER_TEMP: "temp" };
   const github = {
+    request: vi.fn(async (_route: string, _params: Record<string, unknown>) => ({
+      data: { number: 5 } as { number?: unknown },
+    })),
     rest: {
       pulls: { list: vi.fn(), get: vi.fn(async () => ({ data: pr })) },
       actions: { listWorkflowRunArtifacts: vi.fn() },
@@ -72,8 +77,10 @@ function fixture() {
     setOutput: vi.fn((name: string, value: string) => (outputs[name] = String(value))),
   };
   const fs = {
-    lstatSync: vi.fn(() => ({ isFile: (): boolean => true, size: 100 })),
-    readFileSync: vi.fn(() => JSON.stringify(payload)),
+    lstatSync: vi.fn((_file: string) => ({ isFile: (): boolean => true, size: 100 })),
+    readFileSync: vi.fn((file: string) =>
+      file.endsWith(".html") ? "<!doctype html><p>diff</p>" : JSON.stringify(payload),
+    ),
   };
   const context = {
     repo: { owner: "microsoft", repo: "typespec" },
@@ -87,7 +94,7 @@ function fixture() {
       github,
       context,
       core,
-      process: { env: { RUNNER_TEMP: "temp", PR_NUMBER: outputs.pr || "42" } },
+      process: { env: { ...env, PR_NUMBER: outputs.pr || "42" } },
       require: (name: string) => {
         if (name === "node:fs") return fs;
         if (name === "node:path") return { join };
@@ -95,7 +102,7 @@ function fixture() {
       },
     });
   }
-  return { run, pr, artifact, payload, comments, outputs, github, core, fs, execute };
+  return { run, pr, artifact, payload, comments, outputs, env, github, core, fs, execute };
 }
 
 it("keeps generation read-only and comments exclusively in the listener", () => {
@@ -164,8 +171,23 @@ it.each(["0", "1", ""])("saves only comment text for producer status %s", async 
   expect(writeFileSync).toHaveBeenCalledOnce();
   const payload = JSON.parse(writeFileSync.mock.calls[0][1]);
   expect(Object.keys(payload)).toEqual(["body"]);
-  expect(payload.body).toContain("actions/runs/123");
-  expect(payload.body).toContain(status === "0" ? "emitter-diff-html" : "tool/build error");
+  if (status !== "0") expect(payload.body).toContain("actions/runs/123");
+  expect(payload.body).toContain(
+    status === "0" ? "Diff summary: 2 file(s), +2 / -1" : "tool/build error",
+  );
+});
+
+it("uploads the HTML report unzipped and relays it to the listener by ID", () => {
+  const upload = producer.jobs["emitter-diff"].steps.find(
+    (step) => step.name === "Upload HTML diff",
+  );
+  expect(upload?.with?.archive).toBe(false);
+  const download = listener().jobs.commenter.steps.find(
+    (step) => step.name === "Download HTML diff artifact",
+  );
+  expect(download?.["continue-on-error"]).toBe(true);
+  expect(download?.with?.["run-id"]).toBe("${{ github.event.workflow_run.id }}");
+  expect(download?.with?.["artifact-ids"]).toBe("${{ steps.resolve.outputs.html }}");
 });
 
 it.each(["pull_request", "workflow_dispatch"])("gates comment relay for %s", (event) => {
@@ -265,6 +287,98 @@ describe("trusted PR and artifact resolution", () => {
         .mockResolvedValueOnce([f.pr])
         .mockResolvedValueOnce([f.artifact, f.artifact]);
     await expect(f.execute("Resolve PR and artifact")).rejects.toThrow(/artifact/);
+  });
+
+  it.each([
+    ["one", 1, "88"],
+    ["no", 0, undefined],
+    ["duplicate", 2, undefined],
+  ])("handles %s HTML diff artifact(s) without failing", async (_kind, count, expected) => {
+    const f = fixture();
+    const html = { id: 88, name: "emitter-diff.html", expired: false };
+    f.github.paginate
+      .mockResolvedValueOnce([f.pr])
+      .mockResolvedValueOnce([f.artifact, ...Array(count).fill(html)]);
+    await f.execute("Resolve PR and artifact");
+    expect(f.outputs.artifact).toBe("77");
+    expect(f.outputs.html).toBe(expected);
+    if (!expected) expect(f.core.warning).toHaveBeenCalled();
+  });
+});
+
+describe("HTML diff PR artifact", () => {
+  it("publishes the HTML as a trusted-name PR artifact and links it", async () => {
+    const f = fixture();
+    f.env.HTML_ARTIFACT = "88";
+    await f.execute("Post PR comment");
+    expect(f.github.request).toHaveBeenCalledWith(
+      "PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{name}",
+      expect.objectContaining({
+        owner: "microsoft",
+        repo: "typespec",
+        pull_number: 42,
+        name: "python-emitter-diff",
+        type: "embedded_html",
+        body: "<!doctype html><p>diff</p>",
+        commit_oid: "abc123",
+        headers: {
+          accept: "application/vnd.github+json",
+          "content-type": "application/json; charset=utf-8",
+          "X-GitHub-Api-Version": "2026-03-10",
+        },
+      }),
+    );
+    const body = f.github.rest.issues.createComment.mock.calls[0][0].body as string;
+    expect(body).toContain(
+      "[View the HTML diff](https://github.com/microsoft/typespec/pull/42/artifacts/5)",
+    );
+  });
+
+  it.each(["api-error", "oversize", "symlink", "invalid-utf8", "nul", "no-number"])(
+    "falls back to the run link on %s",
+    async (kind) => {
+      const f = fixture();
+      f.env.HTML_ARTIFACT = "88";
+      if (kind === "api-error") f.github.request.mockRejectedValueOnce(new Error("Not Found"));
+      if (kind === "no-number") f.github.request.mockResolvedValueOnce({ data: { number: "x" } });
+      if (kind === "invalid-utf8" || kind === "nul") {
+        const bad = kind === "nul" ? "<p>\0</p>" : "<p>\uFFFD</p>";
+        const read = f.fs.readFileSync.getMockImplementation()!;
+        f.fs.readFileSync.mockImplementation((file: string) =>
+          file.endsWith(".html") ? bad : read(file),
+        );
+      }
+      if (kind === "oversize" || kind === "symlink") {
+        f.fs.lstatSync.mockImplementation((file: string) => ({
+          isFile: () => kind !== "symlink" || !file.endsWith(".html"),
+          size: kind === "oversize" && file.endsWith(".html") ? 10 * 1024 * 1024 + 1 : 100,
+        }));
+      }
+      await f.execute("Post PR comment");
+      const body = f.github.rest.issues.createComment.mock.calls[0][0].body as string;
+      if (kind === "no-number") {
+        expect(body).toContain("(https://github.com/microsoft/typespec/pull/42/artifacts)");
+      } else {
+        expect(f.core.warning).toHaveBeenCalled();
+        expect(body).not.toContain("View the HTML diff");
+        expect(body).toContain(
+          "[workflow run](https://github.com/microsoft/typespec/actions/runs/123)",
+        );
+      }
+      if (kind === "oversize" || kind === "symlink" || kind === "invalid-utf8" || kind === "nul")
+        expect(f.github.request).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not publish without an HTML artifact or to a changed PR", async () => {
+    const f = fixture();
+    await f.execute("Post PR comment");
+    expect(f.github.request).not.toHaveBeenCalled();
+    const g = fixture();
+    g.env.HTML_ARTIFACT = "88";
+    g.pr.head.sha = "new-sha";
+    await g.execute("Post PR comment");
+    expect(g.github.request).not.toHaveBeenCalled();
   });
 });
 

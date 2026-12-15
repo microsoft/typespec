@@ -106,12 +106,15 @@ jobs:
             cat "$RUNNER_TEMP/emitter-diff.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # archive: false uploads the self-contained HTML unzipped (artifact name =
+      # file name, emitter-diff.html). The commenter publishes it to the PR's
+      # Artifacts tab; it also opens directly in the browser from the run page.
       - name: Upload HTML diff
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: emitter-diff-html
           path: ${{ runner.temp }}/emitter-diff.html
+          archive: false
           if-no-files-found: ignore
           retention-days: 7
 
@@ -123,6 +126,7 @@ jobs:
           STATUS: ${{ steps.diff.outputs.status }}
           SUMMARY: ${{ steps.diff.outputs.summary }}
         with:
+          # The commenter appends the trusted link to the HTML diff and the footer.
           script: |
             const fs = require('node:fs');
             const path = require('node:path');
@@ -131,8 +135,7 @@ jobs:
             let body = `### Python emitter diff\nBaseline \`${BASELINE || "unavailable"}\` vs this PR.\n\n`;
             body += STATUS !== "0"
               ? `⚠️ **emitter-diff failed** (exit \`${STATUS || "unavailable"}\`) — tool/build error, not a diff. See the [run](${runUrl}).\n`
-              : `${SUMMARY}\n\nRendered diff: inline on the [run summary](${runUrl}), or the **emitter-diff-html** artifact.\n`;
-            body += `\n_Informational check (eng/emitter-diff); does not block the PR._`;
+              : `${SUMMARY}\n`;
             const commentDir = path.join(process.env.RUNNER_TEMP, 'emitter-diff-comment');
             fs.mkdirSync(commentDir, { recursive: true });
             fs.writeFileSync(path.join(commentDir, 'comment.json'), JSON.stringify({ body }));
