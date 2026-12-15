@@ -117,10 +117,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             parameter.DefaultValue = defaultValue;
             parameter.Scope = InputParameter.ParseScope(type, name, scope);
             parameter.Explode = explode;
-            // Accept only names; Enum.TryParse also accepts numeric strings.
             parameter.Style = Enum.TryParse<InputPathParameterStyle>(style, ignoreCase: true, out var parsedStyle)
-                && Enum.IsDefined(parsedStyle)
-                && string.Equals(parsedStyle.ToString(), style, StringComparison.OrdinalIgnoreCase)
                 ? parsedStyle
                 : InputPathParameterStyle.Unknown;
             parameter.SkipUrlEncoding = skipUrlEncoding;
