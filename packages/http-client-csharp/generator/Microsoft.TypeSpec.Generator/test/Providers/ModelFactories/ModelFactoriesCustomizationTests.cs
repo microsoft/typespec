@@ -291,7 +291,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
             Assert.That(content, Does.Contain("IEnumerable<global::Sample.Models.EffectiveSecurityRule> effectiveSecurityRules"));
             Assert.That(content, Does.Contain("ChangeTrackingList<global::Sample.Models.EffectiveSecurityRule>"));
             Assert.That(method.BodyStatements!.ToDisplayString(), Does.Contain("networkSecurityGroup, association,"));
-            Assert.That(content, legacy
+            Assert.That(method.BodyStatements!.ToDisplayString(), legacy
                 ? Does.Contain("()).ToList(), tagMap, ((global::System.Collections.Generic.IDictionary<string, global::System.BinaryData>)default)")
                 : Does.Contain("effectiveSecurityRules.ToList(), tagMap, additionalBinaryDataProperties: null"));
         }

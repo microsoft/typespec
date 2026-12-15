@@ -2350,15 +2350,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 var hasLeafParameter = leaves.Any(p => parameterMap.ContainsKey(p.AsParameter.Name));
                 var retainedParameters = PropertyFlattening.GetRetainedStorageParameters(property);
+                var hasRetainedParameter = retainedParameters.Any(retained => parameterMap.Values.Any(parameter =>
+                    ReferenceEquals(parameter.Property, retained.Property)));
                 var preserveLegacySeparator = SupportsReadOnlyPropertyFlattening && property.WireInfo?.IsRequired == true &&
                     !parameterMap.Values.Any(p => p.Validation != ParameterValidationType.None);
                 if (preserveLegacySeparator && !methodBodyStatements.Any(statement => ReferenceEquals(statement, MethodBodyStatement.EmptyLine)))
                 {
                     methodBodyStatements.Add(MethodBodyStatement.EmptyLine);
                 }
-                // Leave optional scalar and lazy collection storage absent when initialization supplies no leaf.
-                // Retained required wire slots stay unchanged.
-                if (!hasLeafParameter &&
+                // Omitted optional leaves do not imply absent storage when a required
+                // retained wire argument still needs to initialize the wrapper.
+                if (!hasLeafParameter && !hasRetainedParameter &&
                     (SupportsReadOnlyPropertyFlattening || leaves.All(p => p.BaselineProperty != null) ||
                      property.FlattenedCollectionIsLazy != null && retainedParameters.Count == 0 ||
                      property.WireInfo?.IsRequired != true && !leaves.Any(p => p.Type.IsCollection) && retainedParameters.Count == 0))

@@ -3072,6 +3072,36 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task FlattenInitializationRetainsRequiredStorageWithoutLeaf(
+            [Values] bool explicitFlatten, [Values] bool legacy, [Values] bool chained)
+        {
+            var usage = InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var inner = InputFactory.Model("Details", usage: usage, properties:
+                [InputFactory.Property("value", InputPrimitiveType.String),
+                 InputFactory.Property("helper", InputPrimitiveType.String, isRequired: true)]);
+            var nested = InputFactory.Property("inner", inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(nested, explicitFlatten);
+            var middle = InputFactory.Model("MiddleDetails", usage: usage, properties: [nested]);
+            var wrapper = InputFactory.Property("details", chained ? middle : inner, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, explicitFlatten);
+            var input = InputFactory.Model("Payload", usage: usage, properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => chained ? [input, middle, inner] : [input, inner],
+                createModelCore: model => legacy ? new RecursiveReadOnlyModelProvider(model) : new ScmModel(model));
+            generator.Protected().Setup<bool>("EnableSafeFlatten").Returns(true);
+            var innerModel = generator.Object.TypeFactory.CreateModel(inner)!;
+            var helper = innerModel.Properties.Single(property => property.Name == "Helper");
+            helper.Update(modifiers: helper.Modifiers | MethodSignatureModifiers.Static);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var projection = model.Properties.OfType<FlattenedPropertyProvider>().Single();
+            Assert.That(projection.IsRequiredInConstructor, Is.False);
+            Assert.That(helper.IsRetainedFlatteningStorage, Is.True);
+            var constructor = model.Constructors.Single(candidate => candidate.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+            CollectionAssert.AreEqual(new[] { "helper" }, constructor.Signature.Parameters.Select(parameter => parameter.Name));
+            Assert.That(constructor.Signature.Parameters.Single().Property, Is.SameAs(helper));
+            await CompileFlattenRuntimeAsync(null, "Sample.RetainedStorageInitializationRuntime", [projection.Name, chained]);
+        }
+
+        [Test]
         public async Task LegacyFlattenFactoryRetainsIndependentWireArguments(
             [Values("value", "dictionary", "name-collision")] string shape, [Values] bool retainedFirst)
         {
