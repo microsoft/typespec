@@ -281,9 +281,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             // Copies the model's element. Under a name hint, it writes the element with the prefix, namespace and namespace
             // declarations the model wrote it with, as the model's own serialization does. Otherwise, the caller has written
-            // the element, so only the model's attributes are copied: its namespace declarations were only needed for its
-            // own element, and the writer declares the namespaces the copied attributes and content use. ReadStartElement
-            // moves past an empty element, so there's no content to copy then.
+            // the element, so only the model's attributes are copied: its namespace declarations, which XmlReader reports
+            // as attributes in the xmlns namespace, were only needed for its own element, and the writer declares the
+            // namespaces the copied attributes and content use. ReadStartElement moves past an empty element, so there's
+            // no content to copy then.
             var readerTyped = readerVar.As<XmlReader>();
             innerUsing.AddRange(
             [
@@ -299,7 +300,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     {
                         new WhileStatement(readerTyped.MoveToNextAttribute())
                         {
-                            new IfStatement(readerTyped.NamespaceURI().NotEqual(Literal(XNamespace.Xmlns.NamespaceName)))
+                            new IfStatement(readerTyped.NamespaceURI().NotEqual(Static<XNamespace>().Property(nameof(XNamespace.Xmlns)).Property(nameof(XNamespace.NamespaceName))))
                             {
                                 writer.WriteAttributeString(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI(), readerTyped.Value())
                             }

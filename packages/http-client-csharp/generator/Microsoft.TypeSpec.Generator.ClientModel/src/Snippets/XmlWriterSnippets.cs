@@ -12,7 +12,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
     /// <summary>
     /// Provides extension methods for generating code that works with <see cref="XmlWriter"/>.
     /// </summary>
-    internal static class XmlWriterSnippets
+    public static class XmlWriterSnippets
     {
         public static MethodBodyStatement WriteStartElement(this ScopedApi<XmlWriter> writer, string localName)
             => writer.Invoke(nameof(XmlWriter.WriteStartElement), Literal(localName)).Terminate();

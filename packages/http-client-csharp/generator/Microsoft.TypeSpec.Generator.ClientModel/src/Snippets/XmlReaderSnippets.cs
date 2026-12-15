@@ -12,7 +12,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
     /// <summary>
     /// Provides extension methods for generating code that works with <see cref="XmlReader"/>.
     /// </summary>
-    internal static class XmlReaderSnippets
+    public static class XmlReaderSnippets
     {
         public static InvokeMethodExpression Create(ValueExpression input, ValueExpression settings)
             => Static<XmlReader>().Invoke(nameof(XmlReader.Create), [input, settings]);

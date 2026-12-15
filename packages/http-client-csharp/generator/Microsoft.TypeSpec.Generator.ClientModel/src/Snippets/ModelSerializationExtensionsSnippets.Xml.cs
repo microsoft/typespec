@@ -12,7 +12,7 @@ using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
 
 namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 {
-    internal static partial class ModelSerializationExtensionsSnippets
+    public static partial class ModelSerializationExtensionsSnippets
     {
         public static MethodBodyStatement WriteStringValue(ScopedApi<XmlWriter> writer, ValueExpression value, string? format)
             => writer.Invoke(WriteStringValueMethodName, [value, Literal(format)]).Terminate();

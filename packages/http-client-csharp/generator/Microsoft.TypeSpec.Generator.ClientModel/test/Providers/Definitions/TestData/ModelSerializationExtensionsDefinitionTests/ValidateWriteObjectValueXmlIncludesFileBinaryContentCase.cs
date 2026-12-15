@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Xml;
+using System.Xml.Linq;
 
 namespace Sample
 {
@@ -142,7 +143,7 @@ namespace Sample
                             {
                                 while (reader.MoveToNextAttribute())
                                 {
-                                    if ((reader.NamespaceURI != "http://www.w3.org/2000/xmlns/"))
+                                    if ((reader.NamespaceURI != global::System.Xml.Linq.XNamespace.Xmlns.NamespaceName))
                                     {
                                         writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
                                     }
