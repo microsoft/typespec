@@ -84,7 +84,7 @@ public final class ResponseBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/body/response/default");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -103,7 +103,7 @@ public final class ResponseBodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/bytes/body/response/octet-stream");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -122,7 +122,7 @@ public final class ResponseBodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/bytes/body/response/custom-content-type");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -141,7 +141,7 @@ public final class ResponseBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/body/response/base64");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -163,7 +163,7 @@ public final class ResponseBodiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/encode/bytes/body/response/base64url");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

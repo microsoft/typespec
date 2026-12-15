@@ -24,6 +24,7 @@ namespace TestProjects.Spector.Tests.Http._Type.Model.Inheritance.EnumDiscrimina
             var result = await new EnumDiscriminatorClient(host, null).GetExtensibleModelAsync();
             Assert.AreEqual(200, result.GetRawResponse().Status);
             Assert.AreEqual(10, result.Value.Weight);
+            Assert.AreEqual(DogKind.Golden, result.Value.Kind);
             Assert.IsInstanceOf<Golden>(result.Value);
         });
 
@@ -34,6 +35,7 @@ namespace TestProjects.Spector.Tests.Http._Type.Model.Inheritance.EnumDiscrimina
             Assert.AreEqual(200, result.GetRawResponse().Status);
             Assert.IsNotInstanceOf<Golden>(result.Value);
             Assert.AreEqual(10, result.Value.Weight);
+            Assert.AreEqual(new DogKind("unknown"), result.Value.Kind);
         });
 
         [SpectorTest]
@@ -46,6 +48,7 @@ namespace TestProjects.Spector.Tests.Http._Type.Model.Inheritance.EnumDiscrimina
             Assert.IsNotNull(unknownDogType);
             Assert.AreEqual(unknownDogType, result.Value.GetType());
             Assert.AreEqual(8, result.Value.Weight);
+            Assert.AreEqual(new DogKind("wrongKind"), result.Value.Kind);
         });
 
         [SpectorTest]

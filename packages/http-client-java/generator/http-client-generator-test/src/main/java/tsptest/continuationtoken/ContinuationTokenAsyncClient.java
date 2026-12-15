@@ -12,7 +12,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedResponse;
 import com.azure.core.http.rest.PagedResponseBase;
@@ -21,6 +20,7 @@ import com.azure.core.util.BinaryData;
 import java.util.stream.Collectors;
 import reactor.core.publisher.Flux;
 import tsptest.continuationtoken.implementation.ContinuationTokenClientImpl;
+import tsptest.continuationtoken.implementation.TsptestContinuationtokenCustomHeaderNames;
 import tsptest.continuationtoken.models.Pet;
 
 /**
@@ -225,7 +225,7 @@ public final class ContinuationTokenAsyncClient {
         // Generated convenience method for visibleQuery
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(TsptestContinuationtokenCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -309,7 +309,7 @@ public final class ContinuationTokenAsyncClient {
         // Generated convenience method for visibleHeader
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(TsptestContinuationtokenCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -392,7 +392,7 @@ public final class ContinuationTokenAsyncClient {
         // Generated convenience method for defaultQuery
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(TsptestContinuationtokenCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -475,7 +475,7 @@ public final class ContinuationTokenAsyncClient {
         // Generated convenience method for hiddenHeader
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(TsptestContinuationtokenCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
