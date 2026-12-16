@@ -4425,6 +4425,61 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.That(await reader.ReadToEndAsync(), Does.Not.Contain(DiagnosticCodes.UnavailableBackcompatType));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task BackCompat_KeepAllPromotesGenericPropertyArgument(bool customInternal)
+        {
+            var testDirectory = Helpers.GetAssetFileOrDirectoryPath(false, method: nameof(BackCompat_KeepAllPromotesGenericPropertyArgument));
+            var external = CSharpCompilation.Create(
+                "External",
+                [CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(testDirectory, "External", "Element.cs")))],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            using var dll = new MemoryStream();
+            var emitted = external.Emit(dll);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+
+            var dependency = InputFactory.Model("Dependency", access: "internal");
+            var container = InputFactory.Model("Container", properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [container, dependency],
+                configuration: "{\"unreferenced-types-handling\":\"keepAll\"}",
+                additionalMetadataReferences: [MetadataReference.CreateFromImage(dll.ToArray())],
+                compilation: async () => customInternal
+                    ? await Helpers.GetCompilationFromDirectoriesAsync([Path.Combine(testDirectory, "Custom")], Path.Combine(testDirectory, "Generated"))
+                    : await Helpers.GetCompilationFromSourceFilesAsync([]),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoriesAsync(
+                    [Path.Combine(testDirectory, "LastContract")],
+                    Path.Combine(testDirectory, "Generated")));
+            using var emitterStream = new MemoryStream();
+            using var emitter = new Emitter(emitterStream);
+            mockGenerator.Setup(generator => generator.Emitter).Returns(emitter);
+
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var containerProvider = providers.OfType<ModelProvider>().Single(model => model.Name == "Container");
+            var dependencyProvider = providers.OfType<ModelProvider>().Single(model => model.Name == "Dependency");
+            var property = containerProvider.Properties.Single(p => p.Name == "Value");
+            if (customInternal)
+            {
+                Assert.That(property.Type.Equals(typeof(string)), Is.True);
+            }
+            else
+            {
+                Assert.That(property.Type.Name, Is.EqualTo("Element"));
+                Assert.That(property.Type.Arguments.Single().Name, Is.EqualTo("Dependency"));
+            }
+            Assert.That(dependencyProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal), Is.True);
+
+            using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration(providers);
+
+            Assert.That(dependencyProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public), Is.EqualTo(!customInternal));
+            Assert.That(dependencyProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal), Is.EqualTo(customInternal));
+            emitter.WriteBufferedMessages();
+            emitterStream.Position = 0;
+            using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
+            Assert.That((await reader.ReadToEndAsync()).Contains(DiagnosticCodes.UnavailableBackcompatType), Is.EqualTo(customInternal));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeIsInProgress(bool derivedFirst)

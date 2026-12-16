@@ -134,6 +134,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             });
         }
 
+        [Test]
+        public async Task GetUnavailableTypesChecksCurrentDeclaringAccessibility()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                configuration: "{\"unreferenced-types-handling\":\"keepAll\"}",
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var internalOuter = new CSharpType("InternalOuter", "External", false, false, null, [], true, false);
+            var publicOuter = new CSharpType("PublicOuter", "External", false, false, null, [], true, false);
+            var inaccessible = new CSharpType("Inner", "External", false, false, internalOuter, [], true, false);
+            var accessible = new CSharpType("Inner", "External", false, false, publicOuter, [], true, false);
+
+            Assert.That(BackCompatHelper.GetUnavailableTypes([inaccessible]), Is.EqualTo(new[] { inaccessible.FullyQualifiedName }));
+            Assert.That(BackCompatHelper.GetUnavailableTypes([accessible]), Is.Empty);
+        }
+
         // Detection: a nullable value-type parameter that became non-nullable qualifies.
         [Test]
         public void HasRelaxedNullableValueTypeParametersOnlyMatchesNullableToNonNullableValueType()

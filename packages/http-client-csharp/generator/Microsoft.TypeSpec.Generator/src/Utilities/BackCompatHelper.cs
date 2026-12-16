@@ -83,8 +83,9 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         /// <summary>
         /// Returns the fully-qualified names, in ordinal order, of the types referenced by <paramref name="types"/>
         /// (including generic arguments) that are no longer available: they are not generated and are not
-        /// defined in custom code or a referenced assembly. Back compatibility must not preserve a member
-        /// whose signature needs one of these types, because the generated code would not compile.
+        /// defined in custom code or a referenced assembly, or are inaccessible source types under KeepAll.
+        /// Back compatibility must not preserve a member whose signature needs one of these types,
+        /// because the generated code would not compile.
         /// </summary>
         public static IReadOnlyList<string> GetUnavailableTypes(IEnumerable<CSharpType> types)
         {
@@ -154,6 +155,24 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             if (type.IsFrameworkType)
             {
                 return;
+            }
+
+            if (Configuration.UnreferencedTypesHandling == Configuration.UnreferencedTypesHandlingOption.KeepAll)
+            {
+                for (var current = type; current is not null; current = current.DeclaringType)
+                {
+                    var metadataName = current.IsGenericType ? $"{current.Name}`{current.Arguments.Count}" : current.Name;
+                    var sourceType = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                        current.Namespace,
+                        metadataName,
+                        current.DeclaringType?.ClrMetadataName,
+                        includeReferencedAssemblies: true);
+                    if (sourceType != null && !sourceType.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public))
+                    {
+                        unavailableTypes.Add(type);
+                        return;
+                    }
+                }
             }
 
             var typeFactory = CodeModelGenerator.Instance.TypeFactory;

@@ -231,11 +231,6 @@ namespace Microsoft.TypeSpec.Generator
 
         public static void ApplyPreWriteAccessibility(IReadOnlyList<TypeProvider> providers)
         {
-            if (Configuration.UnreferencedTypesHandling == Configuration.UnreferencedTypesHandlingOption.KeepAll)
-            {
-                return;
-            }
-
             // Accessibility has to be adjusted before files are written. Roslyn can remove files
             // later, but it cannot safely change provider declarations or model factory signatures.
             var internalizedProviderNames = new HashSet<string>(StringComparer.Ordinal);
@@ -247,7 +242,8 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     var providerName = GetProviderTypeName(provider.Type);
                     TypeSignatureModifiers? modifiers = null;
-                    if (internalizeCandidates.Contains(providerName))
+                    if (Configuration.UnreferencedTypesHandling != Configuration.UnreferencedTypesHandlingOption.KeepAll &&
+                        internalizeCandidates.Contains(providerName))
                     {
                         modifiers = MakeInternal(provider.DeclarationModifiers);
                     }
