@@ -524,12 +524,14 @@ namespace TestProjects.Local.Tests
         }
 
         // Generated models write a nested model straight into their XML writer, except when a registered proxy applies to it.
-        // A nested model that also supports JSON and derives from another model is written as XML either way.
-        [TestCase(true)]
-        [TestCase(false)]
-        public void NestedXmlRequestModelsUseProxiesOnlyWhenTheyApply(bool withTreeProxy)
+        // A nested model that also supports JSON and derives from another model is written as XML either way, and its proxies
+        // are resolved with the XML options it's written with, so a proxy that only handles XML applies to it.
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        [TestCase(false, false)]
+        public void NestedXmlRequestModelsUseProxiesOnlyWhenTheyApply(bool withTreeProxy, bool handlesOnlyXml)
         {
-            var proxy = new TreeProxy();
+            var proxy = new TreeProxy { HandlesOnlyXml = handlesOnlyXml };
             var handler = new StubHandler(("""<AdvancedXmlModel><name>response</name></AdvancedXmlModel>""", "application/xml"));
             var tree = new Tree("request", 10, 5);
             var body = SampleTypeSpecModelFactory.XmlAdvancedModel(
@@ -1120,6 +1122,11 @@ namespace TestProjects.Local.Tests
             public string? LastReadFormat { get; private set; }
 
             public string? LastWriteFormat { get; private set; }
+
+            // Whether the proxy only handles the model when it's written as XML.
+            public bool HandlesOnlyXml { get; init; }
+
+            public override bool CanHandle(Tree model, ModelReaderWriterOptions options) => !HandlesOnlyXml || options.Format == "X";
 
             public override string GetFormatFromOptions(ModelReaderWriterOptions options) => "J";
 

@@ -38,7 +38,7 @@ namespace Sample
             {
                 writer.WriteStartElement("dualFormat");
 #pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                if (object.ReferenceEquals(options.ResolveProxy<global::Sample.Models.DualFormatModel>(DualFormat), DualFormat))
+                if (object.ReferenceEquals(options.ToXmlOptions().ResolveProxy<global::Sample.Models.DualFormatModel>(DualFormat), DualFormat))
                 {
                     DualFormat.XmlModelWriteCore(writer, options.ToXmlOptions());
                 }

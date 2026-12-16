@@ -488,7 +488,7 @@ namespace SampleTypeSpec
             {
                 writer.WriteStartElement("tree");
 #pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                if (ReferenceEquals(options.ResolveProxy<Tree>(Tree), Tree))
+                if (ReferenceEquals(options.ToXmlOptions().ResolveProxy<Tree>(Tree), Tree))
                 {
                     Tree.XmlModelWriteCore(writer, options.ToXmlOptions());
                 }

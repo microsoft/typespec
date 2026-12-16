@@ -1197,11 +1197,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         // writes it through ModelReaderWriter, unless a registered proxy applies to it. WriteObjectValue writes the model to a
         // buffer and copies it into the writer, so the nested model only goes through it for its proxy. A model that also
         // supports JSON writes JSON for the wire format, so it's written with the XML options, as WriteObjectValue writes it.
+        // Its proxies are resolved with the same options, which proxies can check, as ModelReaderWriter resolves them.
         // Generators with a faster way through WriteObjectValue, or other reasons to keep it, can override
         // ScmTypeFactory.SerializeXmlValue to keep calling it.
-        // if (ReferenceEquals(options.ResolveProxy<T>(value), value))
+        // if (ReferenceEquals(writeOptions.ResolveProxy<T>(value), value))
         // {
-        //     value.XmlModelWriteCore(writer, options);
+        //     value.XmlModelWriteCore(writer, writeOptions);
         // }
         // else
         // {
@@ -1213,21 +1214,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             ScopedApi<ModelReaderWriterOptions> options,
             MethodBodyStatement writeObjectValue)
         {
-            var supportsModelProxies = ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies;
-            ValueExpression writeOptions = !SupportsJson
-                ? options
-                : supportsModelProxies ? options.ToXmlOptions() : ModelReaderWriterOptionsSnippets.XmlFormatProperty;
-            var directWrite = value.Invoke(XmlModelWriteCoreMethodName, xmlWriter, writeOptions).Terminate();
-            if (!supportsModelProxies)
+            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies)
             {
-                return directWrite;
+                return value.Invoke(XmlModelWriteCoreMethodName, xmlWriter, SupportsJson ? ModelReaderWriterOptionsSnippets.XmlFormatProperty : options).Terminate();
             }
+
+            var writeOptions = SupportsJson ? options.ToXmlOptions() : options;
 
             // ResolveProxy returns the model itself when no registered proxy handles it. The model type is given, since a derived
             // model also implements its base models' persistable types.
             return ModelSerializationExtensionsDefinition.SuppressModelProxyDiagnostic(new IfElseStatement(
-                Static<object>().Invoke(nameof(ReferenceEquals), options.ResolveProxy(value, _model.Type), value),
-                directWrite,
+                Static<object>().Invoke(nameof(ReferenceEquals), writeOptions.ResolveProxy(value, _model.Type), value),
+                value.Invoke(XmlModelWriteCoreMethodName, xmlWriter, writeOptions).Terminate(),
                 writeObjectValue));
         }
 
