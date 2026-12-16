@@ -334,8 +334,8 @@ catalogs:
       specifier: ^5.1.2
       version: 5.1.2
     prettier:
-      specifier: ^3.10.1
-      version: 3.10.1
+      specifier: ^3.10.2
+      version: 3.10.2
     prettier-plugin-astro:
       specifier: ^1.1.2
       version: 1.1.2
@@ -540,16 +540,16 @@ importers:
         version: 1.65.2
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       prettier-plugin-astro:
         specifier: 'catalog:'
-        version: 1.1.2(prettier@3.10.1)
+        version: 1.1.2(prettier@3.10.2)
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(@typescript/typescript6@6.0.2)(prettier@3.10.1)
+        version: 4.3.0(@typescript/typescript6@6.0.2)(prettier@3.10.2)
       prettier-plugin-sh:
         specifier: 'catalog:'
-        version: 0.20.2(prettier@3.10.1)
+        version: 0.20.2(prettier@3.10.2)
       rimraf:
         specifier: 'catalog:'
         version: 6.1.4
@@ -599,7 +599,7 @@ importers:
     dependencies:
       '@astrojs/check':
         specifier: 'catalog:'
-        version: 0.9.12(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.1))(prettier@3.10.1)
+        version: 0.9.12(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier@3.10.2)
       '@astrojs/starlight':
         specifier: 'catalog:'
         version: 0.43.2(@astrojs/markdown-remark@7.3.10)(@typescript/typescript6@6.0.2)(astro@7.4.14(@astrojs/markdown-remark@7.3.10)(@azure/identity@4.14.1)(@azure/storage-blob@12.34.0)(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
@@ -776,7 +776,7 @@ importers:
         version: 1.1.1
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       semver:
         specifier: 'catalog:'
         version: 7.8.6
@@ -876,7 +876,7 @@ importers:
         version: 2.0.3
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       tree-sitter-c-sharp:
         specifier: 'catalog:'
         version: 0.24.0
@@ -1122,7 +1122,7 @@ importers:
         version: 10.0.7
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
 
   packages/http-client:
     devDependencies:
@@ -1185,7 +1185,7 @@ importers:
         version: link:../rest
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
     devDependencies:
       '@alloy-js/cli':
         specifier: 'catalog:'
@@ -1364,7 +1364,7 @@ importers:
     dependencies:
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -1654,7 +1654,7 @@ importers:
         version: 10.0.7
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
 
   packages/openapi:
     devDependencies:
@@ -1882,7 +1882,7 @@ importers:
         version: 1.65.2
       '@storybook/react-vite':
         specifier: 'catalog:'
-        version: 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -1924,7 +1924,7 @@ importers:
         version: 6.1.4
       storybook:
         specifier: 'catalog:'
-        version: 10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1)
+        version: 10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -2066,7 +2066,7 @@ importers:
     dependencies:
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
     devDependencies:
       '@typespec/compiler':
         specifier: workspace:^
@@ -2683,7 +2683,7 @@ importers:
         version: 1.1.1
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -2879,7 +2879,7 @@ importers:
     dependencies:
       '@astrojs/check':
         specifier: 'catalog:'
-        version: 0.9.12(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.1))(prettier@3.10.1)
+        version: 0.9.12(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier@3.10.2)
       '@astrojs/react':
         specifier: 'catalog:'
         version: 7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
@@ -9732,6 +9732,11 @@ packages:
     engines: {node: '>=14'}
     hasBin: true
 
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+    engines: {node: '>=14'}
+    hasBin: true
+
   pretty-format@27.5.1:
     resolution: {integrity: sha512-Qb1gy5OrP5+zDf2Bvnzdl3jsTf1qXVMazbvCoKhtKqVs4/YK4ozX4gKQJJVyNe+cajNPn0KoC0MC3FUmaHWEmQ==}
     engines: {node: ^10.13.0 || ^12.13.0 || ^14.15.0 || >=15.0.0}
@@ -11478,9 +11483,9 @@ snapshots:
       '@emnapi/runtime': 1.11.3
       '@napi-rs/wasm-runtime': 1.2.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
 
-  '@astrojs/check@0.9.12(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.1))(prettier@3.10.1)':
+  '@astrojs/check@0.9.12(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier@3.10.2)':
     dependencies:
-      '@astrojs/language-server': 2.17.3(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.1))(prettier@3.10.1)
+      '@astrojs/language-server': 2.17.3(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier@3.10.2)
       chokidar: 5.0.0
       kleur: 4.1.5
       typescript: '@typescript/typescript6@6.0.2'
@@ -11562,7 +11567,7 @@ snapshots:
       unified: 11.0.5
       yaml: 2.9.1
 
-  '@astrojs/language-server@2.17.3(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.1))(prettier@3.10.1)':
+  '@astrojs/language-server@2.17.3(@typescript/typescript6@6.0.2)(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier@3.10.2)':
     dependencies:
       '@astrojs/astro2tsx': 0.1.5
       '@astrojs/yaml2ts': 0.2.4
@@ -11575,15 +11580,15 @@ snapshots:
       volar-service-css: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))
       volar-service-emmet: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))
       volar-service-html: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))
-      volar-service-prettier: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))(prettier@3.10.1)
+      volar-service-prettier: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))(prettier@3.10.2)
       volar-service-typescript: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))
       volar-service-typescript-twoslash-queries: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))
       volar-service-yaml: 0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))
       vscode-html-languageservice: 5.6.2
       vscode-uri: 3.2.0
     optionalDependencies:
-      prettier: 3.10.1
-      prettier-plugin-astro: 1.1.2(prettier@3.10.1)
+      prettier: 3.10.2
+      prettier-plugin-astro: 1.1.2(prettier@3.10.2)
     transitivePeerDependencies:
       - typescript
 
@@ -15112,9 +15117,9 @@ snapshots:
 
   '@sindresorhus/merge-streams@4.0.0': {}
 
-  '@storybook/builder-vite@10.6.9(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))':
+  '@storybook/builder-vite@10.6.9(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))':
     dependencies:
-      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1)
+      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1)
       ts-dedent: 2.3.0
       vite: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1)
 
@@ -15124,28 +15129,28 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@storybook/react-dom-shim@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))':
+  '@storybook/react-dom-shim@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1)
+      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@storybook/react-vite@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))':
+  '@storybook/react-vite@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))':
     dependencies:
       '@joshwooding/vite-plugin-react-docgen-typescript': 0.7.0(@typescript/typescript6@6.0.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
       '@rollup/pluginutils': 5.5.1
-      '@storybook/builder-vite': 10.6.9(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
-      '@storybook/react': 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))
+      '@storybook/builder-vite': 10.6.9(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
+      '@storybook/react': 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))
       empathic: 2.1.0
       magic-string: 1.4.5
       react: 19.3.1
       react-docgen: 8.0.4
       react-dom: 19.3.1(react@19.3.1)
       resolve: 1.22.14
-      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1)
+      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1)
       tsconfig-paths: 4.2.0
       vite: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1)
     optionalDependencies:
@@ -15156,15 +15161,15 @@ snapshots:
       - rollup
       - supports-color
 
-  '@storybook/react@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))':
+  '@storybook/react@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))':
     dependencies:
       '@storybook/global': 5.0.0
-      '@storybook/react-dom-shim': 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1))
+      '@storybook/react-dom-shim': 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))
       react: 19.3.1
       react-docgen: 8.0.4
       react-docgen-typescript: 2.4.0(@typescript/typescript6@6.0.2)
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1)
+      storybook: 10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
@@ -19205,25 +19210,27 @@ snapshots:
 
   powershell-utils@0.2.1: {}
 
-  prettier-plugin-astro@1.1.2(prettier@3.10.1):
+  prettier-plugin-astro@1.1.2(prettier@3.10.2):
     dependencies:
       '@astrojs/compiler-rs': 0.5.3
       '@prettier/parse-srcset': 3.1.0
-      prettier: 3.10.1
+      prettier: 3.10.2
       sass-formatter: 0.8.0
 
-  prettier-plugin-organize-imports@4.3.0(@typescript/typescript6@6.0.2)(prettier@3.10.1):
+  prettier-plugin-organize-imports@4.3.0(@typescript/typescript6@6.0.2)(prettier@3.10.2):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
       typescript: '@typescript/typescript6@6.0.2'
 
-  prettier-plugin-sh@0.20.2(prettier@3.10.1):
+  prettier-plugin-sh@0.20.2(prettier@3.10.2):
     dependencies:
       '@reteps/dockerfmt': 0.5.4
-      prettier: 3.10.1
+      prettier: 3.10.2
       sh-syntax: 0.7.0
 
   prettier@3.10.1: {}
+
+  prettier@3.10.2: {}
 
   pretty-format@27.5.1:
     dependencies:
@@ -19942,7 +19949,7 @@ snapshots:
 
   stdin-discarder@0.3.2: {}
 
-  storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.1)(react@19.3.1):
+  storybook@10.6.9(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1):
     dependencies:
       '@storybook/global': 5.0.0
       '@storybook/icons': 2.2.0(react@19.3.1)
@@ -19963,7 +19970,7 @@ snapshots:
       ws: 8.23.1
     optionalDependencies:
       '@types/react': 19.3.3
-      prettier: 3.10.1
+      prettier: 3.10.2
     transitivePeerDependencies:
       - bufferutil
       - react
@@ -20608,12 +20615,12 @@ snapshots:
     optionalDependencies:
       '@volar/language-service': 2.4.31(@typescript/typescript6@6.0.2)
 
-  volar-service-prettier@0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))(prettier@3.10.1):
+  volar-service-prettier@0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2))(prettier@3.10.2):
     dependencies:
       vscode-uri: 3.2.0
     optionalDependencies:
       '@volar/language-service': 2.4.31(@typescript/typescript6@6.0.2)
-      prettier: 3.10.1
+      prettier: 3.10.2
 
   volar-service-typescript-twoslash-queries@0.0.71(@volar/language-service@2.4.31(@typescript/typescript6@6.0.2)):
     dependencies:
