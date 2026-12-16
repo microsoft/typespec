@@ -609,6 +609,9 @@ model XmlAdvancedModel {
   dictionaryOfDictionaryFoo: Record<Record<XmlItem>>;
   dictionaryListFoo: Record<XmlItem[]>;
   listOfDictionaryFoo: Record<XmlItem>[];
+
+  @doc("A nested model that also supports JSON and derives from another model")
+  tree?: Tree;
 }
 
 @doc("A nested model for XML testing")

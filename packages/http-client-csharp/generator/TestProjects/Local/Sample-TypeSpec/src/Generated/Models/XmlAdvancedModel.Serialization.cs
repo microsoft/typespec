@@ -214,7 +214,16 @@ namespace SampleTypeSpec
             foreach (XmlItem item in UnwrappedItems)
             {
                 writer.WriteStartElement("unwrappedItems");
-                writer.WriteObjectValue(item, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy(item), item))
+                {
+                    item.XmlModelWriteCore(writer, options);
+                }
+                else
+                {
+                    writer.WriteObjectValue(item, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                 writer.WriteEndElement();
             }
             writer.WriteStartElement("wrappedColors");
@@ -229,17 +238,44 @@ namespace SampleTypeSpec
             foreach (XmlItem item in Items)
             {
                 writer.WriteStartElement("Item");
-                writer.WriteObjectValue(item, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy(item), item))
+                {
+                    item.XmlModelWriteCore(writer, options);
+                }
+                else
+                {
+                    writer.WriteObjectValue(item, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                 writer.WriteEndElement();
             }
             writer.WriteEndElement();
             writer.WriteStartElement("nestedModel");
-            writer.WriteObjectValue(NestedModel, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            if (ReferenceEquals(options.ResolveProxy(NestedModel), NestedModel))
+            {
+                NestedModel.XmlModelWriteCore(writer, options);
+            }
+            else
+            {
+                writer.WriteObjectValue(NestedModel, options);
+            }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             writer.WriteEndElement();
             if (Optional.IsDefined(OptionalNestedModel))
             {
                 writer.WriteStartElement("optionalNestedModel");
-                writer.WriteObjectValue(OptionalNestedModel, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy(OptionalNestedModel), OptionalNestedModel))
+                {
+                    OptionalNestedModel.XmlModelWriteCore(writer, options);
+                }
+                else
+                {
+                    writer.WriteObjectValue(OptionalNestedModel, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                 writer.WriteEndElement();
             }
             writer.WriteStartElement("metadata");
@@ -300,20 +336,47 @@ namespace SampleTypeSpec
             }
             writer.WriteEndElement();
             writer.WriteStartElement("bar", "anotherModel", "http://www.contoso.com/anothermodel.dtd");
-            writer.WriteObjectValue(AnotherModel, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+            if (ReferenceEquals(options.ResolveProxy(AnotherModel), AnotherModel))
+            {
+                AnotherModel.XmlModelWriteCore(writer, options);
+            }
+            else
+            {
+                writer.WriteObjectValue(AnotherModel, options);
+            }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             writer.WriteEndElement();
             writer.WriteStartElement("modelsWithNamespaces");
             foreach (XmlModelWithNamespace item in ModelsWithNamespaces)
             {
                 writer.WriteStartElement("ns1", "XmlModelWithNamespace", "http://www.example.com/namespace");
-                writer.WriteObjectValue(item, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy(item), item))
+                {
+                    item.XmlModelWriteCore(writer, options);
+                }
+                else
+                {
+                    writer.WriteObjectValue(item, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                 writer.WriteEndElement();
             }
             writer.WriteEndElement();
             foreach (XmlModelWithNamespace item in UnwrappedModelsWithNamespaces)
             {
                 writer.WriteStartElement("unwrappedModelsWithNamespaces");
-                writer.WriteObjectValue(item, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy(item), item))
+                {
+                    item.XmlModelWriteCore(writer, options);
+                }
+                else
+                {
+                    writer.WriteObjectValue(item, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                 writer.WriteEndElement();
             }
             writer.WriteStartElement("listOfListFoo");
@@ -323,7 +386,16 @@ namespace SampleTypeSpec
                 foreach (XmlItem item0 in item)
                 {
                     writer.WriteStartElement("XmlItem");
-                    writer.WriteObjectValue(item0, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    if (ReferenceEquals(options.ResolveProxy(item0), item0))
+                    {
+                        item0.XmlModelWriteCore(writer, options);
+                    }
+                    else
+                    {
+                        writer.WriteObjectValue(item0, options);
+                    }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     writer.WriteEndElement();
                 }
                 writer.WriteEndElement();
@@ -333,7 +405,16 @@ namespace SampleTypeSpec
             foreach (var pair in DictionaryFoo)
             {
                 writer.WriteStartElement(pair.Key);
-                writer.WriteObjectValue(pair.Value, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy(pair.Value), pair.Value))
+                {
+                    pair.Value.XmlModelWriteCore(writer, options);
+                }
+                else
+                {
+                    writer.WriteObjectValue(pair.Value, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                 writer.WriteEndElement();
             }
             writer.WriteEndElement();
@@ -344,7 +425,16 @@ namespace SampleTypeSpec
                 foreach (var pair0 in pair.Value)
                 {
                     writer.WriteStartElement(pair0.Key);
-                    writer.WriteObjectValue(pair0.Value, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    if (ReferenceEquals(options.ResolveProxy(pair0.Value), pair0.Value))
+                    {
+                        pair0.Value.XmlModelWriteCore(writer, options);
+                    }
+                    else
+                    {
+                        writer.WriteObjectValue(pair0.Value, options);
+                    }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     writer.WriteEndElement();
                 }
                 writer.WriteEndElement();
@@ -357,7 +447,16 @@ namespace SampleTypeSpec
                 foreach (XmlItem item in pair.Value)
                 {
                     writer.WriteStartElement("XmlItem");
-                    writer.WriteObjectValue(item, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    if (ReferenceEquals(options.ResolveProxy(item), item))
+                    {
+                        item.XmlModelWriteCore(writer, options);
+                    }
+                    else
+                    {
+                        writer.WriteObjectValue(item, options);
+                    }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     writer.WriteEndElement();
                 }
                 writer.WriteEndElement();
@@ -370,12 +469,36 @@ namespace SampleTypeSpec
                 foreach (var pair in item)
                 {
                     writer.WriteStartElement(pair.Key);
-                    writer.WriteObjectValue(pair.Value, options);
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    if (ReferenceEquals(options.ResolveProxy(pair.Value), pair.Value))
+                    {
+                        pair.Value.XmlModelWriteCore(writer, options);
+                    }
+                    else
+                    {
+                        writer.WriteObjectValue(pair.Value, options);
+                    }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
                     writer.WriteEndElement();
                 }
                 writer.WriteEndElement();
             }
             writer.WriteEndElement();
+            if (Optional.IsDefined(Tree))
+            {
+                writer.WriteStartElement("tree");
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                if (ReferenceEquals(options.ResolveProxy<Tree>(Tree), Tree))
+                {
+                    Tree.XmlModelWriteCore(writer, options.ToXmlOptions());
+                }
+                else
+                {
+                    writer.WriteObjectValue(Tree, options);
+                }
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                writer.WriteEndElement();
+            }
             writer.WriteValue(Content);
         }
 
@@ -434,6 +557,7 @@ namespace SampleTypeSpec
             IDictionary<string, IDictionary<string, XmlItem>> dictionaryOfDictionaryFoo = default;
             IDictionary<string, IList<XmlItem>> dictionaryListFoo = default;
             IList<IDictionary<string, XmlItem>> listOfDictionaryFoo = default;
+            Tree tree = default;
 
             foreach (var attr in element.Attributes())
             {
@@ -726,6 +850,11 @@ namespace SampleTypeSpec
                     listOfDictionaryFoo = array;
                     continue;
                 }
+                if (localName == "tree")
+                {
+                    tree = options.ShouldReadThroughProxy<Tree>(SampleTypeSpecContext.Default) ? ModelReaderWriter.Read<Tree>(child.GetUtf8Bytes(), options.ToXmlOptions(), SampleTypeSpecContext.Default) : Tree.DeserializeTree(child, options);
+                    continue;
+                }
             }
             content = element.Value;
 
@@ -769,7 +898,8 @@ namespace SampleTypeSpec
                 dictionaryFoo ?? new ChangeTrackingDictionary<string, XmlItem>(),
                 dictionaryOfDictionaryFoo ?? new ChangeTrackingDictionary<string, IDictionary<string, XmlItem>>(),
                 dictionaryListFoo ?? new ChangeTrackingDictionary<string, IList<XmlItem>>(),
-                listOfDictionaryFoo ?? new ChangeTrackingList<IDictionary<string, XmlItem>>());
+                listOfDictionaryFoo ?? new ChangeTrackingList<IDictionary<string, XmlItem>>(),
+                tree);
         }
     }
 }

@@ -523,6 +523,42 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(1, proxy.WriteCount);
         }
 
+        // Generated models write a nested model straight into their XML writer, except when a registered proxy applies to it.
+        // A nested model that also supports JSON and derives from another model is written as XML either way.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void NestedXmlRequestModelsUseProxiesOnlyWhenTheyApply(bool withTreeProxy)
+        {
+            var proxy = new TreeProxy();
+            var handler = new StubHandler(("""<AdvancedXmlModel><name>response</name></AdvancedXmlModel>""", "application/xml"));
+            var tree = new Tree("request", 10, 5);
+            var body = SampleTypeSpecModelFactory.XmlAdvancedModel(
+                name: "root",
+                id: "id",
+                originalName: "original",
+                xmlIdentifier: "identifier",
+                label: "label",
+                data: BinaryData.FromString("data"),
+                nestedModel: SampleTypeSpecModelFactory.XmlNestedModel("nested", 7),
+                anotherModel: SampleTypeSpecModelFactory.XmlNestedModel("another", 8),
+                tree: tree);
+
+            (withTreeProxy ? CreateClient(handler, proxy) : CreateClient(handler, _ => { })).UpdateXmlAdvancedModel(body);
+
+            var written = XElement.Parse(handler.RequestBodies.Single()).Element("tree");
+            var own = XElement.Parse(ModelReaderWriter.Write(tree, ModelReaderWriterOptions.Xml, SampleTypeSpecContext.Default).ToString());
+            Assert.AreEqual(withTreeProxy ? "proxied:request" : "request", written?.Element("id")?.Value);
+            Assert.AreEqual(withTreeProxy ? 1 : 0, proxy.WriteCount);
+            if (withTreeProxy)
+            {
+                Assert.AreEqual("X", proxy.LastWriteFormat);
+            }
+            else
+            {
+                Assert.IsTrue(XNode.DeepEquals(new XElement("tree", own.Attributes(), own.Nodes()), written), written?.ToString());
+            }
+        }
+
         // A proxy can write a nested model as an empty element, which has no end element to copy up to, so writing the
         // request must not wait for one.
         [Test]
