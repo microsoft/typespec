@@ -4417,6 +4417,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 Assert.That(property.Type.ElementType.Name, Is.EqualTo("DataFactoryElement"));
                 Assert.That(property.Type.ElementType.Namespace, Is.EqualTo("External.Elements"));
                 Assert.That(property.Type.ElementType.Arguments.Single().Equals(typeof(string)), Is.True);
+                Assert.That(property.Type.ElementType.IsEnum, Is.False);
             });
 
             emitter.WriteBufferedMessages();
@@ -4478,6 +4479,47 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             emitterStream.Position = 0;
             using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
             Assert.That((await reader.ReadToEndAsync()).Contains(DiagnosticCodes.UnavailableBackcompatType), Is.EqualTo(customInternal));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task BackCompat_SharedCollectionStorageRequiresCompatibleElementType(bool compatible)
+        {
+            var testDirectory = Helpers.GetAssetFileOrDirectoryPath(false);
+            var external = CSharpCompilation.Create(
+                "External.Elements",
+                [CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(testDirectory, "External.cs")))],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            using var dll = new MemoryStream();
+            var emitted = external.Emit(dll);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+
+            var type = InputFactory.Array(InputPrimitiveType.String);
+            var usage = InputModelTypeUsage.Input | InputModelTypeUsage.Json;
+            var baseModel = InputFactory.Model("Base",
+                properties: [InputFactory.Property("items", type, isRequired: true, isReadOnly: true)], usage: usage);
+            var property = InputFactory.Property("items", type, isRequired: true);
+            property.Update(isRequiredInConstructor: false);
+            var derived = InputFactory.Model("Derived", properties: [property], baseModel: baseModel, usage: usage);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModel, derived],
+                additionalMetadataReferences: [MetadataReference.CreateFromImage(dll.ToArray())],
+                compilation: async () => await Helpers.GetCompilationFromSourceFilesAsync([]),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoriesAsync(
+                    [Path.Combine(testDirectory, compatible ? "Compatible" : "Incompatible")],
+                    Path.Combine(testDirectory, "Generated")));
+
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateModel(derived)!;
+            var baseProvider = provider.BaseModelProvider!;
+            var baseProperty = baseProvider.Properties.Single(p => p.Name == "Items");
+            var derivedProperty = provider.Properties.Single(p => p.Name == "Items");
+            Assert.That(baseProperty.Type.ElementType.Equals(typeof(string)), Is.True);
+            Assert.That(baseProperty.Type.FrameworkType, Is.EqualTo(compatible ? typeof(IList<>) : typeof(IReadOnlyList<>)));
+            Assert.That(baseProperty.BackingField, Is.Not.Null);
+            Assert.That(baseProperty.BackingField!.Type.Arguments.Single().Equals(typeof(string)), Is.True);
+            Assert.That(derivedProperty.Type.ElementType.Equals(typeof(string)), Is.True);
+            Assert.That(derivedProperty.BackingField, Is.SameAs(baseProperty.BackingField));
         }
 
         [TestCase(true)]
