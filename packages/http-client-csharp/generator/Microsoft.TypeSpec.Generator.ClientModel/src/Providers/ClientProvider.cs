@@ -276,7 +276,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var urlNormalizedName = operationName.NormalizeCSharpUrlSuffix();
-            var normalizedName = urlNormalizedName.NormalizeCSharpAcronyms();
+            var normalizedName = serviceMethod.Accessibility == "public"
+                ? urlNormalizedName.NormalizeCSharpAcronyms()
+                : urlNormalizedName;
             if (normalizedName == operationName)
             {
                 return operationName;
@@ -574,7 +576,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var parameters = new List<ParameterProvider>(_additionalClientFields.Value.Count);
             foreach (var field in _additionalClientFields.Value)
             {
-                parameters.Add(field.AsParameter);
+                var input = _allClientParameters.FirstOrDefault(p =>
+                    !p.IsApiVersion && field.Name == "_" + p.Name.ToVariableName());
+                var parameter = input is null ? field.AsParameter : CreateParameter(input);
+                if (parameter != null)
+                {
+                    parameters.Add(parameter);
+                }
             }
             return parameters;
         }
@@ -1088,7 +1096,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // other required parameters (non-auth, non-endpoint) in primary constructor order
             foreach (var param in ClientSettings.OtherRequiredParams)
             {
-                var propName = ClientSettings.GetSettingPropertyName(param.Name.ToIdentifierName());
+                var propName = ClientSettings.GetSettingPropertyName(GetClientParameterPropertyName(ClientSettings, param));
                 var propAccess = new MemberExpression(new NullConditionalExpression(settingsParam), propName);
                 // Value types (enums, primitives) need ?? default since null-conditional returns T?
                 ValueExpression arg = param.Type.IsValueType
@@ -1274,13 +1282,92 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private ParameterProvider? CreateParameter(InputParameter parameter)
         {
-            var param = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(parameter);
+            var param = CreateClientParameter(parameter);
             if (param != null)
             {
-                param.Field = Fields.FirstOrDefault(f => f.Name == "_" + parameter.Name);
+                param.Field = Fields.FirstOrDefault(f => f.Name == "_" + parameter.Name.ToVariableName());
             }
 
             return param;
+        }
+
+        internal ParameterProvider? CreateClientParameter(InputParameter input)
+        {
+            var parameter = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(input);
+            if (parameter != null)
+            {
+                NormalizeClientParameter(input, parameter);
+            }
+            return parameter;
+        }
+
+        private void NormalizeClientParameter(InputParameter input, ParameterProvider parameter)
+        {
+            if (!DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public))
+            {
+                return;
+            }
+
+            var projectedName = ProjectName(input, parameter);
+            if (projectedName == parameter.Name)
+            {
+                return;
+            }
+
+            foreach (var other in GetClientInitializationParameters())
+            {
+                if (ReferenceEquals(other, input))
+                {
+                    continue;
+                }
+                var otherParameter = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(other);
+                if (otherParameter != null &&
+                    (projectedName == otherParameter.Name || projectedName == ProjectName(other, otherParameter)))
+                {
+                    return;
+                }
+            }
+
+            parameter.Update(name: projectedName);
+
+            static string ProjectName(InputParameter input, ParameterProvider parameter)
+            {
+                var originalName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+                return input.IsExactName || parameter.Name != originalName
+                    ? parameter.Name
+                    : originalName.NormalizeCSharpAcronyms(useCamelCase: true);
+            }
+        }
+
+        internal string GetClientParameterPropertyName(TypeProvider enclosingType, ParameterProvider parameter)
+        {
+            var name = parameter.Name.ToIdentifierName();
+            if (parameter.InputParameter is not { IsExactName: false } input)
+            {
+                return name;
+            }
+
+            var originalParameterName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+            if (parameter.Name != originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true))
+            {
+                return name;
+            }
+
+            name = name.NormalizeCSharpAcronyms();
+            var originalName = originalParameterName.ToIdentifierName();
+            var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
+            if (customProperties.Any(p => p.Name == name || p.OriginalName == name))
+            {
+                return name;
+            }
+            if (customProperties.Any(p => p.Name == originalName || p.OriginalName == originalName) ||
+                enclosingType.LastContractView?.Properties.Any(p =>
+                    p.Name == originalName && MethodSignatureHelper.IsPublicApi(p.Modifiers) &&
+                    p.Type.WithNullable(false).AreNamesEqual(parameter.Type.WithNullable(false))) == true)
+            {
+                return originalName;
+            }
+            return name;
         }
 
         private MethodBodyStatement[] BuildPrimaryConstructorBody(IReadOnlyList<ParameterProvider> primaryConstructorParameters, AuthFields? authFields, ParameterProvider? authPolicyParam, ClientOptionsProvider? clientOptionsProvider, ParameterProvider? clientOptionsParameter, bool addExplicitValidation = false)
@@ -1534,11 +1621,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 // Populate constructor arguments, collecting subclient-specific params for the accessor method signature
                 foreach (var param in subClient._subClientInternalConstructorParams.Value)
                 {
-                    if (parentClientProperties.TryGetValue(param.Name, out var parentProperty))
+                    var sourceName = param.Field?.AsParameter.Name ?? param.Name;
+                    if (parentClientProperties.TryGetValue(sourceName, out var parentProperty))
                     {
                         subClientConstructorArgs.Add(parentProperty);
                     }
-                    else if (parentClientFields.TryGetValue(param.Name, out var parentField))
+                    else if (parentClientFields.TryGetValue(sourceName, out var parentField))
                     {
                         subClientConstructorArgs.Add(parentField);
                     }
@@ -1551,7 +1639,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             subClientConstructorArgs.Add(correspondingApiVersionField.Field);
                         }
                     }
-                    else if (subClientSpecificParamNames.Contains(param.Name))
+                    else if (subClientSpecificParamNames.Contains(param.InputParameter?.Name ?? param.Name))
                     {
                         // This parameter is subclient-specific — expose it as an accessor method parameter.
                         accessorMethodParams.Add(param);
@@ -1909,7 +1997,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (endpointParamType.Equals(typeof(string)) && _inputEndpointParam.ServerUrlTemplate != null)
             {
-                return new(_inputEndpointParam);
+                var parameter = new ParameterProvider(_inputEndpointParam);
+                NormalizeClientParameter(_inputEndpointParam, parameter);
+                return parameter;
             }
 
             // Must be a URI endpoint parameter
@@ -2053,17 +2143,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private IReadOnlyList<InputParameter> GetAllClientParameters()
         {
-            var clientParamNames = _effectiveClientParamNames.Value;
-
-            // Get all parameters from the client and its methods, deduplicating by SerializedName to handle renamed parameters.
-            // When @paramAlias is used (via @clientInitialization), an operation parameter may map
-            // to a client parameter via MethodParameterSegments or ParamAlias. Exclude such operation
-            // parameters since the client parameter supersedes them.
-            var parameters = _inputClient.Parameters.Concat(
-                _inputClient.Methods.SelectMany(m => m.Operation.Parameters)
-                    .Where(p => p.Scope == InputParameterScope.Client)
-                    .Where(p => !IsSupersededByClientParameter(p, clientParamNames)))
-                .DistinctBy(p => p.SerializedName ?? p.Name).ToArray();
+            var parameters = GetClientInitializationParameters().ToArray();
 
             foreach (var subClient in _subClients.Value)
             {
@@ -2073,6 +2153,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return parameters;
+        }
+
+        internal IReadOnlyList<InputParameter> GetClientInitializationParameters()
+        {
+            var clientParamNames = GetEffectiveParameterNames(_inputClient.Parameters);
+            // Initialization aliases supersede operation parameters; deduplicate by wire identity.
+            return _inputClient.Parameters.Concat(
+                _inputClient.Methods.SelectMany(m => m.Operation.Parameters)
+                    .Where(p => p.Scope == InputParameterScope.Client)
+                    .Where(p => !IsSupersededByClientParameter(p, clientParamNames)))
+                .DistinctBy(p => p.SerializedName ?? p.Name).ToArray();
         }
 
         /// <summary>

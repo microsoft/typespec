@@ -82,7 +82,9 @@ namespace Microsoft.TypeSpec.Generator
                 if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
                 {
                     ReserveName(EnumProvider.Create(inputEnum).Name);
-                    originalNames.Add(inputEnum.IsExactName ? inputEnum.Name : inputEnum.Name.ToIdentifierName().NormalizeCSharpAcronyms());
+                    originalNames.Add(inputEnum.IsExactName ? inputEnum.Name
+                        : inputEnum.Access == "internal" ? inputEnum.Name.ToIdentifierName()
+                        : inputEnum.Name.ToIdentifierName().NormalizeCSharpAcronyms());
                 }
             }
 

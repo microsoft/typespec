@@ -116,7 +116,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (!inputProperty.IsExactName)
             {
                 var isDateTime = inputProperty.Type.IsDateTimeInputType();
-                var canonicalName = identifierName.NormalizeCSharpAcronyms(isDateTime);
+                var canonicalName = inputProperty.EnclosingType?.Access != "internal" && MethodSignatureHelper.IsPublicApi(Modifiers)
+                    ? identifierName.NormalizeCSharpAcronyms(isDateTime)
+                    : isDateTime ? identifierName.NormalizeDateTimeSuffix() : identifierName;
                 var enclosingTypeName = enclosingType.Name;
                 var lastContractProperties = enclosingType.LastContractView?.Properties
                     .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))

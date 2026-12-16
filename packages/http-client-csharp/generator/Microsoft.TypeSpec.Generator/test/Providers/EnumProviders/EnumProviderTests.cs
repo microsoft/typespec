@@ -1416,6 +1416,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         private static readonly (string Input, string Expected)[] AcronymMemberNames =
         [
             ("Ip", "IP"), ("Db", "DB"), ("Os", "OS"),
+            ("Io", "IO"), ("HTTPClient", "HttpClient"), ("XML", "Xml"),
+            ("ResourceID", "ResourceId"), ("VMName", "VmName"),
+            ("HTTPXMLClient", "HTTPXMLClient"),
             ("Ipv4", "IPv4"), ("IpV4", "IPv4"), ("Ipv6", "IPv6"), ("IpV6", "IPv6"),
             ("IP", "IP"), ("DB", "DB"), ("OS", "OS"), ("IPv4", "IPv4"), ("IPv6", "IPv6"),
             ("IPV4", "IPV4"), ("IPV6", "IPV6"),
@@ -1425,6 +1428,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             ("PublicIpAddress", "PublicIPAddress"), ("Ip2DbzOslo", "Ip2DbzOslo"),
             ("IpUrl", "IPUri")
         ];
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InternalEnumPreservesAcronymCasing(bool isExtensible)
+        {
+            MockHelpers.LoadMockGenerator();
+            var input = InputFactory.Int32Enum("HTTPStatus", [("IoStream", 1)],
+                access: "internal", isExtensible: isExtensible);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("HTTPStatus", provider.Name);
+            Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+        }
 
         [Test]
         public void BuildEnumType_NormalizesMemberAcronyms(

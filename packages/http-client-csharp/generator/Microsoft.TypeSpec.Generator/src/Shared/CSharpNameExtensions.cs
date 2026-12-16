@@ -17,9 +17,30 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             ("Ipv6", "IPv6"),
             ("IpV4", "IPv4"),
             ("IpV6", "IPv6"),
+            ("Io", "IO"),
             ("Ip", "IP"),
             ("Db", "DB"),
-            ("Os", "OS")
+            ("Os", "OS"),
+            ("ID", "Id"),
+            ("VM", "Vm"),
+            ("HTTPS", "Https"),
+            ("HTTP", "Http"),
+            ("XML", "Xml"),
+            ("JSON", "Json"),
+            ("SQL", "Sql"),
+            ("URI", "Uri"),
+            ("URL", "Url"),
+            ("TLS", "Tls"),
+            ("SSL", "Ssl"),
+            ("CPU", "Cpu"),
+            ("GPU", "Gpu"),
+            ("DNS", "Dns"),
+            ("TCP", "Tcp"),
+            ("UDP", "Udp"),
+            ("SAS", "Sas"),
+            ("AKS", "Aks"),
+            ("ACL", "Acl"),
+            ("API", "Api")
         ];
 
         public static string NormalizeCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
@@ -29,6 +50,12 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             int segmentStart = 0;
             for (int index = 0; index < name.Length - 1; index++)
             {
+                // Do not split an unfamiliar run of capitals into guessed acronym words.
+                if (index > 0 && char.IsUpper(name[index - 1]) && !char.IsLower(name[index + 1]))
+                {
+                    continue;
+                }
+
                 foreach (var rule in _acronymRenamingRules)
                 {
                     var isLeadingParameterAcronym = useCamelCase && index == 0;
@@ -39,15 +66,22 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     }
 
                     int boundaryIndex = index + rule.Source.Length;
-                    if (boundaryIndex < name.Length && !char.IsUpper(name[boundaryIndex]))
+                    if (boundaryIndex < name.Length &&
+                        (!char.IsUpper(name[boundaryIndex]) ||
+                         (char.IsUpper(name[boundaryIndex - 1]) &&
+                          (boundaryIndex + 1 == name.Length || !char.IsLower(name[boundaryIndex + 1])))))
                     {
                         continue;
                     }
 
-                    normalizedName ??= new StringBuilder(name.Length);
-                    normalizedName.Append(name, segmentStart, index - segmentStart);
-                    normalizedName.Append(isLeadingParameterAcronym ? rule.Replacement.ToVariableName() : rule.Replacement);
-                    segmentStart = boundaryIndex;
+                    var replacement = isLeadingParameterAcronym ? rule.Replacement.ToVariableName() : rule.Replacement;
+                    if (!name.AsSpan(index, rule.Source.Length).SequenceEqual(replacement))
+                    {
+                        normalizedName ??= new StringBuilder(name.Length);
+                        normalizedName.Append(name, segmentStart, index - segmentStart);
+                        normalizedName.Append(replacement);
+                        segmentStart = boundaryIndex;
+                    }
                     index = boundaryIndex - 1;
                     break;
                 }

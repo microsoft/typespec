@@ -1692,6 +1692,37 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public void ClientScopedAcronymsUseEffectiveAccessorParameters(
+            [Values(false, true)] bool sharedParameter, [Values(false, true)] bool isExactName)
+        {
+            var parameter = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, isExactName: isExactName);
+            var parent = InputFactory.Client("ParentClient", parameters: sharedParameter ? [parameter] : []);
+            var child = InputFactory.Client("SubClient", parent: parent, parameters: [parameter],
+                initializedBy: InputClientInitializedBy.Individually | InputClientInitializedBy.Parent);
+            MockHelpers.LoadMockGenerator(clients: () => [parent]);
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(parent)!;
+            var childProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(child)!;
+            var accessor = provider.Methods.Single(method => method.Signature.Name == "GetSubClient");
+
+            Assert.AreEqual(sharedParameter ? 0 : 1, accessor.Signature.Parameters.Count);
+            if (!sharedParameter)
+            {
+                var accessorParameter = accessor.Signature.Parameters.Single();
+                Assert.AreEqual(isExactName ? "sourceIoStream" : "sourceIOStream", accessorParameter.Name);
+                Assert.AreSame(parameter, accessorParameter.InputParameter);
+                Assert.AreEqual("sourceIoStream", accessorParameter.WireInfo.SerializedName);
+            }
+            var implementation = childProvider.Constructors.Single(c =>
+                c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Internal) &&
+                c.Signature.Parameters[0].Name == "pipeline" &&
+                c.Signature.Parameters.Any(p => p.Field?.Name == "_sourceIoStream"));
+            var initializerParameter = implementation.Signature.Parameters.Single(p => p.Field?.Name == "_sourceIoStream");
+            Assert.AreEqual(isExactName ? "sourceIoStream" : "sourceIOStream", initializerParameter.Name);
+            Assert.AreEqual("sourceIoStream", parameter.Name);
+        }
+
+        [Test]
         public void TestBuildFields_ForParent_InitializedByBoth_WithSubClientParams_NoCachingField()
         {
             var parentClient = InputFactory.Client("ParentClient");
@@ -6202,6 +6233,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [TestCase("GetIpAddress", "GetIPAddress")]
+        [TestCase("GetIoStream", "GetIOStream")]
+        [TestCase("GetHTTPClient", "GetHttpClient")]
+        [TestCase("GetResourceID", "GetResourceId")]
+        [TestCase("GetVMName", "GetVmName")]
         [TestCase("GetDbStatus", "GetDBStatus")]
         [TestCase("GetOsProfile", "GetOSProfile")]
         [TestCase("GetIpv4Configuration", "GetIPv4Configuration")]
@@ -6247,6 +6282,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [TestCase("GetIpAddress", "GetIPAddress", "GetIpAddress", "GetIPAddress")]
+        [TestCase("GetHTTPClient", "GetHttpClient", "GetHTTPClient", "GetHttpClient")]
+        [TestCase("GetResourceID", "GetResourceId", "GetResourceID", "GetResourceId")]
         [TestCase("GetIPAddress", "GetIpAddress", "GetIPAddress", "GetIpAddress")]
         [TestCase("GetIp", "GetIPAsync", "GetIp", "GetIPAsync")]
         [TestCase("GetIPAsync", "GetIp", "GetIPAsync", "GetIp")]
@@ -6289,6 +6326,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [TestCase("GetIpAddress")]
+        [TestCase("GetHTTPClient")]
+        [TestCase("GetResourceID")]
         [TestCase("GetDbStatus")]
         [TestCase("GetOsProfile")]
         [TestCase("GetIpv4Configuration")]
@@ -6303,6 +6342,36 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             CollectionAssert.AreEquivalent(
                 new[] { operationName, operationName + "Async", operationName, operationName + "Async" },
                 client.GetMethodCollectionByOperation(operation).Select(m => m.Signature.Name));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InternalOperationPreservesAcronymCasing(bool customizeParameter)
+        {
+            if (customizeParameter)
+            {
+                MockHelpers.LoadMockGenerator(createParameterCore: input =>
+                {
+                    var result = new ParameterProvider(input);
+                    if (input.Name == "sourceIoStream")
+                    {
+                        result.Update(name: "customIoStream");
+                    }
+                    return result;
+                });
+            }
+            var parameter = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String, isRequired: true);
+            var operation = InputFactory.Operation("GetHTTPClient", parameters: [parameter]);
+            var serviceMethod = InputFactory.BasicServiceMethod(operation.Name, operation, access: "internal",
+                parameters: [InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String, isRequired: true)]);
+            var client = new ClientProvider(InputFactory.Client("TestClient", methods: [serviceMethod]));
+            var methods = client.GetMethodCollectionByOperation(operation);
+
+            Assert.AreEqual("GetHTTPClient", operation.Name);
+            foreach (var method in methods)
+            {
+                Assert.AreEqual(customizeParameter ? "customIoStream" : "sourceIoStream", method.Signature.Parameters[0].Name);
+            }
         }
 
         [TestCase("Basic")]

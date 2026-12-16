@@ -45,13 +45,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (inputEndpointParam != null)
             {
                 var endpointType = ScmCodeModelGenerator.Instance.TypeFactory.CreateCSharpType(inputEndpointParam.Type);
-                if (endpointType != null)
+                var endpointParameter = clientProvider.CreateClientParameter(inputEndpointParam);
+                if (endpointType != null && endpointParameter != null)
                 {
                     EndpointProperty = new PropertyProvider(
                         null,
                         MethodSignatureModifiers.Public,
                         endpointType.WithNullable(true),
-                        inputEndpointParam.Name.ToIdentifierName(),
+                        clientProvider.GetClientParameterPropertyName(this, endpointParameter),
                         new AutoPropertyBody(true),
                         this,
                         suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(inputEndpointParam.Type));
@@ -59,10 +60,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // Collect non-endpoint, non-apiVersion required parameters (auth params come separately via InputClient.Auth)
-            OtherRequiredParams = inputClient.Parameters
+            OtherRequiredParams = clientProvider.GetClientInitializationParameters()
                 .Where(p => p.IsRequired && !p.IsApiVersion &&
                             !(p is InputEndpointParameter ep && ep.IsEndpoint))
-                .Select(p => ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(p))
+                .Select(clientProvider.CreateClientParameter)
                 .Where(p => p != null)
                 .Select(p => p!)
                 .ToList();
@@ -105,7 +106,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     null,
                     MethodSignatureModifiers.Public,
                     param.Type.WithNullable(true),
-                    param.Name.ToIdentifierName(),
+                    _clientProvider.GetClientParameterPropertyName(this, param),
                     new AutoPropertyBody(true),
                     this,
                     suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter?.Type)));
@@ -175,7 +176,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var param in OtherRequiredParams)
             {
-                var propName = param.Name.ToIdentifierName();
+                var propName = _clientProvider.GetClientParameterPropertyName(this, param);
                 AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(propName), param.Name.ToVariableName(), param.Type,
                     fallbackConfigKey: propName, suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter?.Type));
             }
@@ -193,7 +194,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
                 foreach (var param in OtherRequiredParams)
                 {
-                    knownProps.Add(param.Name.ToIdentifierName());
+                    knownProps.Add(_clientProvider.GetClientParameterPropertyName(this, param));
                 }
                 knownProps.Add("Credential");
                 knownProps.Add("Options");

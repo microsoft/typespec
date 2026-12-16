@@ -846,7 +846,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return lastContractType is null ? normalizedName : name;
         }
 
-        private protected virtual string NormalizeTypeName(string name) => name.NormalizeCSharpAcronyms();
+        private protected virtual string NormalizeTypeName(string name) => _inputType switch
+        {
+            InputModelType { Access: "internal" } or InputEnumType { Access: "internal" } => name,
+            _ => name.NormalizeCSharpAcronyms()
+        };
 
         /// <summary>
         /// Resets only the cached methods so they are rebuilt on next access.
@@ -1291,7 +1295,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         /// <summary>
         /// Returns this type's constructors with backward compatibility applied against
-        /// <see cref="LastContractView"/>. The default implementation preserves a previously-published
+        /// <see cref="LastContractView"/>. Preserves published parameter names and a previously-published
         /// public constructor on an abstract base type: when the current generation would emit a
         /// <c>private protected</c> constructor whose parameters match a <c>public</c> constructor in
         /// the last contract, the modifier is promoted back to <c>public</c>. Override and call
@@ -1299,29 +1303,33 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// </summary>
         protected internal virtual IReadOnlyList<ConstructorProvider> BuildConstructorsForBackCompatibility(IEnumerable<ConstructorProvider> originalConstructors)
         {
-            // Only handle the case of changing modifiers on abstract base types.
+            var originalConstructorList = originalConstructors as IReadOnlyList<ConstructorProvider> ?? [.. originalConstructors];
+            if (LastContractView?.Constructors is not { Count: > 0 } previousConstructors)
+            {
+                return originalConstructorList;
+            }
+
+            IReadOnlyList<ConstructorProvider> candidateConstructors = CustomCodeView?.Constructors is { Count: > 0 } customConstructors
+                ? [.. originalConstructorList, .. customConstructors]
+                : originalConstructorList;
+            var restorablePreviousConstructors = previousConstructors
+                .Where(c => !BackCompatHelper.IsConstructorRemovalAcceptedInBaseline(this, c.Signature))
+                .ToArray();
+            BackCompatHelper.RestorePreviousConstructorParameterNames(
+                this, originalConstructorList, candidateConstructors, restorablePreviousConstructors);
+
             if (!DeclarationModifiers.HasFlag(TypeSignatureModifiers.Abstract))
             {
-                return [.. originalConstructors];
+                return originalConstructorList;
             }
 
-            if (LastContractView?.Constructors == null || LastContractView.Constructors.Count == 0)
-            {
-                return [.. originalConstructors];
-            }
-
-            List<ConstructorProvider> constructors = [.. originalConstructors];
+            List<ConstructorProvider> constructors = [.. originalConstructorList];
 
             // Check if the last contract had a public constructor with matching parameters
-            foreach (var previousConstructor in LastContractView.Constructors)
+            foreach (var previousConstructor in restorablePreviousConstructors)
             {
                 if (!previousConstructor.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) ||
                     !MethodSignatureHelper.IsPublicApi(previousConstructor.Signature))
-                {
-                    continue;
-                }
-
-                if (BackCompatHelper.IsConstructorRemovalAcceptedInBaseline(this, previousConstructor.Signature))
                 {
                     continue;
                 }

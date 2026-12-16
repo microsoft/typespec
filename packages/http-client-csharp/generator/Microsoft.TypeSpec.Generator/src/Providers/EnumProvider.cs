@@ -153,7 +153,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             for (int i = 0; i < previousNames.Length; i++)
             {
                 var name = previousNames[i];
-                if (inputValues[i].IsExactName || IsCustomizedValueName(name))
+                if (_inputType?.Access == "internal" || inputValues[i].IsExactName || IsCustomizedValueName(name))
                 {
                     normalizedNames[i] = name;
                     continue;

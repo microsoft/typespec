@@ -99,6 +99,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("sourceIpAddress", "sourceIPAddress")]
+        [TestCase("IOStream", "ioStream")]
+        [TestCase("HTTPClient", "httpClient")]
+        [TestCase("resourceID", "resourceId")]
+        [TestCase("VMName", "vmName")]
         [TestCase("targetDbName", "targetDBName")]
         [TestCase("guestOsType", "guestOSType")]
         [TestCase("ipV4Address", "ipv4Address")]
@@ -145,6 +149,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("sourceIpAddress")]
+        [TestCase("HTTPClient")]
+        [TestCase("resourceID")]
         [TestCase("targetDbName")]
         [TestCase("guestOsType")]
         [TestCase("iPv4Address")]

@@ -34,6 +34,77 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             Assert.AreEqual("IPStartsOn", "IpStartTime".NormalizeCSharpAcronyms(normalizeDateTimeSuffix: true));
         }
 
+        [TestCase("IoStream", "IOStream")]
+        [TestCase("ResourceID", "ResourceId")]
+        [TestCase("VMName", "VmName")]
+        [TestCase("HTTPClient", "HttpClient")]
+        [TestCase("HTTPSConnection", "HttpsConnection")]
+        [TestCase("XMLDocument", "XmlDocument")]
+        [TestCase("SQLDatabase", "SqlDatabase")]
+        [TestCase("URIValue", "UriValue")]
+        [TestCase("JSONValue", "JsonValue")]
+        [TestCase("TLSConnection", "TlsConnection")]
+        [TestCase("SSLConnection", "SslConnection")]
+        [TestCase("CPUCount", "CpuCount")]
+        [TestCase("GPUCount", "GpuCount")]
+        [TestCase("DNSName", "DnsName")]
+        [TestCase("TCPConnection", "TcpConnection")]
+        [TestCase("UDPEndpoint", "UdpEndpoint")]
+        [TestCase("SASToken", "SasToken")]
+        [TestCase("AKSCluster", "AksCluster")]
+        [TestCase("ACLRule", "AclRule")]
+        [TestCase("APIKey", "ApiKey")]
+        [TestCase("CallbackURL", "CallbackUrl")]
+        [TestCase("HttpIpAddress", "HttpIPAddress")]
+        [TestCase("XmlHTTPClient", "XmlHttpClient")]
+        [TestCase("IpDbOsIpAddressDb", "IPDBOSIPAddressDB")]
+        public void NormalizeCSharpAcronymsUsesKnownTokens(string name, string expected)
+        {
+            var actual = name.NormalizeCSharpAcronyms();
+
+            Assert.AreEqual(expected, actual);
+            Assert.AreEqual(actual, actual.NormalizeCSharpAcronyms());
+        }
+
+        [TestCase("IOStream", "ioStream")]
+        [TestCase("IPAddress", "ipAddress")]
+        [TestCase("HTTPClient", "httpClient")]
+        [TestCase("HttpClient", "httpClient")]
+        [TestCase("ID", "id")]
+        [TestCase("VMName", "vmName")]
+        [TestCase("sourceIpAddress", "sourceIPAddress")]
+        [TestCase("cosmosDbAccount", "cosmosDBAccount")]
+        [TestCase("resourceID", "resourceId")]
+        public void NormalizeCSharpAcronymsUsesParameterPosition(string name, string expected)
+        {
+            var actual = name.NormalizeCSharpAcronyms(useCamelCase: true);
+
+            Assert.AreEqual(expected, actual);
+            Assert.AreEqual(actual, actual.NormalizeCSharpAcronyms(useCamelCase: true));
+        }
+
+        [TestCase("Identity")]
+        [TestCase("Position")]
+        [TestCase("Ionic")]
+        [TestCase("Ipaddress")]
+        [TestCase("Vms")]
+        [TestCase("HTTPXMLClient")]
+        [TestCase("IOIP")]
+        [TestCase("XHTTPClient")]
+        [TestCase("UnknownXYZ")]
+        [TestCase("VNET")]
+        [TestCase("CallbackUrl")]
+        [TestCase("Tls12")]
+        [TestCase("TLS12")]
+        [TestCase("Ip2Address")]
+        [TestCase("ECDsaKey")]
+        [TestCase("ECDiffieHellmanKey")]
+        [TestCase("AesKey")]
+        public void NormalizeCSharpAcronymsPreservesUnrecognizedOrAmbiguousTokens(string name)
+        {
+            Assert.AreEqual(name, name.NormalizeCSharpAcronyms());
+        }
+
         private static IEnumerable<TestCaseData> DateTimeNameTestCases()
         {
             var dateTime = new InputDateTimeType(

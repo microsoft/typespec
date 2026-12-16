@@ -1325,6 +1325,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
+                if (serviceMethod.Accessibility != "public" && !inputParam.IsExactName)
+                {
+                    var originalName = inputParam.Type.IsDateTimeInputType()
+                        ? inputParam.Name.NormalizeDateTimeSuffix()
+                        : inputParam.Name;
+                    if (parameter.Name == originalName.NormalizeCSharpAcronyms(useCamelCase: true))
+                    {
+                        parameter.Update(name: originalName);
+                    }
+                }
+
                 if (methodType is ScmMethodKind.Convenience && parameter.Location == ParameterLocation.Body &&
                     DiscriminatedUnionSerialization.RequiresEnvelope(inputParam.Type) &&
                     !DiscriminatedUnionSerialization.UsesJsonRequest(operation))

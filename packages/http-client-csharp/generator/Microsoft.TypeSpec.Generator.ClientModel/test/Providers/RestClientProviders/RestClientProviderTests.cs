@@ -219,6 +219,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClientScopedAcronymsPreserveWireNamesAndFieldReferences(bool isExactName)
+        {
+            var input = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client,
+                serializedName: "stream_token", isExactName: isExactName);
+            var operation = InputFactory.Operation("Send", parameters: [input],
+                responses: [InputFactory.OperationResponse([204])]);
+            var serviceMethod = InputFactory.BasicServiceMethod("Send", operation);
+            var inputClient = InputFactory.Client("TestClient", parameters: [input], methods: [serviceMethod]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)!;
+            var request = client.RestClient.GetCreateRequestMethod(operation);
+            var syntax = CSharpSyntaxTree.ParseText(request.BodyStatements!.ToDisplayString()).GetRoot();
+            var query = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery");
+
+            Assert.AreEqual("stream_token", ((LiteralExpressionSyntax)query.ArgumentList.Arguments[0].Expression).Token.ValueText);
+            CollectionAssert.Contains(query.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_sourceIoStream");
+            Assert.IsFalse(request.Signature.Parameters.Any(p => ReferenceEquals(p.InputParameter, input)));
+            Assert.AreEqual(isExactName ? "sourceIoStream" : "sourceIOStream",
+                client.ClientSettings!.OtherRequiredParams.Single().Name);
+            Assert.AreEqual("sourceIoStream", input.Name);
+        }
+
         [Test]
         public void AcronymArgumentsFollowExistingProjectionOrder()
         {

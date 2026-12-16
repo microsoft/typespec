@@ -512,7 +512,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ? [.. VersionProperties.Values.OrderBy(p => p.Name)]
                 : new List<PropertyProvider>();
 
-            foreach (var p in _inputClient.Parameters)
+            foreach (var p in _clientProvider.GetClientInitializationParameters())
             {
                 if ((p is not InputEndpointParameter || p is InputEndpointParameter endpointParameter && !endpointParameter.IsEndpoint)
                     && !p.IsApiVersion && p.DefaultValue != null)
@@ -530,11 +530,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         description = $"{parameterDescription}";
                     }
 
+                    var parameter = _clientProvider.CreateClientParameter(p);
+                    if (parameter is null)
+                    {
+                        continue;
+                    }
                     properties.Add(new PropertyProvider(
                         description,
                         MethodSignatureModifiers.Public,
                         type,
-                        p.Name.ToIdentifierName(),
+                        _clientProvider.GetClientParameterPropertyName(this, parameter),
                         new AutoPropertyBody(true),
                         this,
                         suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(p.Type)));

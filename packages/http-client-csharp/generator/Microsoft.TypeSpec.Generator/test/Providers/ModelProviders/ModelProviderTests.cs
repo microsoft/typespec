@@ -114,6 +114,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
+        [TestCase("IoStream", false, "IOStream")]
+        [TestCase("HTTPClient", false, "HttpClient")]
+        [TestCase("ResourceID", false, "ResourceId")]
+        [TestCase("VMName", false, "VmName")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -125,6 +129,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [TestCase("IPV4AddressIPV6", false, "IPV4AddressIPV6")]
         [TestCase("OsloIpsumOsmosisDbz", false, "OsloIpsumOsmosisDbz")]
         [TestCase("IpAddress", true, "IpAddress")]
+        [TestCase("HTTPClient", true, "HTTPClient")]
         public void TestBuildName_NormalizesAcronymCasing(string inputName, bool isExactName, string expectedName)
         {
             var inputModel = InputFactory.Model(inputName, isExactName: isExactName);
@@ -132,6 +137,17 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var modelProvider = new ModelProvider(inputModel);
 
             Assert.AreEqual(expectedName, modelProvider.Name);
+        }
+
+        [Test]
+        public void InternalModelPreservesAcronymCasing()
+        {
+            var input = InputFactory.Model("HTTPModel", access: "internal",
+                properties: [InputFactory.Property("IoStream", InputPrimitiveType.String)]);
+            var model = new ModelProvider(input);
+
+            Assert.AreEqual("HTTPModel", model.Name);
+            Assert.AreEqual("IoStream", model.Properties.Single().Name);
         }
 
         [TestCase("WidgetResponse", false, "WidgetResult")]

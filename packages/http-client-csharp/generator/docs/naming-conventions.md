@@ -29,7 +29,7 @@ property-derived constructor or model-factory parameters use camelCase.
 | `pet-name`  | `PetName`             | `petName`            |
 | `Tls_1_0`   | `Tls10`               | `tls10`              |
 | `OSProfile` | `OSProfile`           | `osProfile`          |
-| `DNS`       | `DNS`                 | `dns`                |
+| `DNS`       | `Dns`                 | `dns`                |
 | `123Name`   | `_123Name`            | `_123Name`           |
 
 Underscores and characters that are not valid identifier parts act as word separators: they are
@@ -46,24 +46,66 @@ example a parameter named `class` becomes `@class`. The `@` is C# syntax, not pa
 The following replacements apply to new model, enum, and client type names, model properties, enum
 members, and public operation names:
 
+Internal input model/enum declarations and their members, internal discriminator properties, and
+internal operations/parameters do not receive acronym corrections. Framework and third-party types
+are referenced using their existing C# identities, not renamed. Private implementation helpers do
+not receive independent acronym corrections; names derived from a public declaration can follow that
+declaration so generated references remain consistent.
+
 | Input sequence   | Replacement | Example                                     |
 | ---------------- | ----------- | ------------------------------------------- |
 | `Ipv4` or `IpV4` | `IPv4`      | `Ipv4Address` becomes `IPv4Address`         |
 | `Ipv6` or `IpV6` | `IPv6`      | `IpV6Address` becomes `IPv6Address`         |
+| `Io`             | `IO`        | `IoStream` becomes `IOStream`               |
 | `Ip`             | `IP`        | `PublicIpAddress` becomes `PublicIPAddress` |
-| `Db`             | `DB`        | `DbAccount` becomes `DBAccount`             |
+| `Db`             | `DB`        | `CosmosDbAccount` becomes `CosmosDBAccount` |
 | `Os`             | `OS`        | `OsProfile` becomes `OSProfile`             |
+| `ID`             | `Id`        | `ResourceID` becomes `ResourceId`           |
+| `VM`             | `Vm`        | `VMName` becomes `VmName`                   |
 
-A replacement requires the input sequence to end the name or be followed by an uppercase character.
-Matching is case-sensitive, except for an acronym at the beginning of a method parameter name.
-For example, `IpAddress` changes, but `Ipaddress` does not. There is no general rule to uppercase
-other acronyms.
+The canonical dictionary also recognizes these longer acronyms: `Http`, `Https`, `Xml`, `Json`,
+`Sql`, `Uri`, `Url`, `Tls`, `Ssl`, `Cpu`, `Gpu`, `Dns`, `Tcp`, `Udp`, `Sas`, `Aks`, `Acl`, and `Api`.
+Their all-uppercase tokens become PascalCase: `HTTPClient` becomes `HttpClient`, `XMLDocument`
+becomes `XmlDocument`, and `SQLDatabase` becomes `SqlDatabase`. Already-correct `Http`, `Sql`,
+`Uri`, and the other PascalCase spellings are not violations and are not uppercased.
 
-Method parameters retain camelCase: `dbAccount` stays `dbAccount`, `publicIpAddress` becomes
-`publicIPAddress`, and a leading IPv4/IPv6 acronym is written as `ipv4`/`ipv6`, for example
-`IPv6Address` becomes `ipv6Address`. Client-initialization parameters do not run through the same
-method-parameter acronym normalization. Parameters derived from model properties use the generated
-property name converted to camelCase.
+Matching uses identifier-token boundaries, not arbitrary substrings. A recognized token must end
+the name or precede another uppercase-starting word. An uppercase run ends before the capital
+starting a lowercase word: `HTTPClient` contains `HTTP` and `Client`. The emitter does not split
+an unfamiliar uppercase run into guessed dictionary entries: `HTTPXMLClient`, `IOIP`, and
+`XHTTPClient` are left unchanged. Already-separated input such as `HttpIpAddress` becomes
+`HttpIPAddress`. `Identity`, `Position`, `Ionic`, and `Ipaddress` remain unchanged. Matching is
+case-sensitive except at the beginning of a method parameter.
+
+Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
+`dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
+`resourceId`. A leading IPv4/IPv6 acronym is written as `ipv4`/`ipv6`, for example `IPv6Address`
+becomes `ipv6Address`. Public client constructors and child-client accessors apply these rules too.
+Their options/settings properties use the corresponding PascalCase acronym spelling: `ioStream`
+is exposed as `IOStream`, and `sourceIoStream` becomes a `sourceIOStream` parameter and
+`SourceIOStream` property. Private backing fields and wire names keep their existing spelling.
+Parameters derived from model properties use the generated property name converted to camelCase.
+
+Client initialization preserves exact names and factory-provided parameter customizations. Matching
+handwritten or previously published constructors and options/settings properties retain their chosen
+names. A client-parameter correction is skipped when it would collapse distinct initialization
+parameters onto the same name; all constructor, accessor, and settings references use that decision.
+
+Unknown acronyms are not expanded or assigned a guessed meaning. Digits do not establish an acronym
+boundary: `Ip2Address` and `TLS12` are retained, and this rule never inserts version underscores.
+Casing alone does not turn `CallbackUrl` into `CallbackUri`. The separate, pre-existing
+[final `Url` rule](#url-suffix) still applies on its documented surfaces.
+
+Management-plane algorithm conventions (`Aes`, `ECDsa`, and `ECDiffieHellman`) belong to the
+management-plane generator. This built-in generator preserves these canonical spellings and does
+not guess algorithm expansions such as `ECDH` to `ECDiffieHellman`.
+
+Adopt these conversions incrementally for new or intentionally renamed APIs. Supply a previous
+published contract and review the generated API diff before regenerating a released SDK; use
+C#-scoped exact names for intentional exceptions. Historical scans that counted correct `Sql`,
+`Uri`, `Http`, or `Json` names as violations are not valid rollout estimates. A broad SDK rollout
+requires a fresh assessment of effective generated public/protected names, including customizations,
+collisions, and previous-contract preservation; no cross-SDK impact count is implied here.
 
 ## Date and time names
 
@@ -344,7 +386,12 @@ using Azure.ClientGenerator.Core;
 model Widget {
   @clientName(exact("CreationTime"), "csharp")
   creationTime: utcDateTime;
+
+  ioStream: string;
 }
+
+// In client.tsp, preserve an intentional C# spelling without changing the wire name.
+@@clientName(Widget.ioStream, exact("IoStream"), "csharp");
 ```
 
 The property is named `CreationTime` rather than `CreatedOn`. Directly named model/enum types,

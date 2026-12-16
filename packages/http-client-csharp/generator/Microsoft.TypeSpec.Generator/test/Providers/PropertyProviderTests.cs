@@ -161,6 +161,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
+        [TestCase("IoStream", false, "IOStream")]
+        [TestCase("HTTPClient", false, "HttpClient")]
+        [TestCase("ResourceID", false, "ResourceId")]
+        [TestCase("VMName", false, "VmName")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -170,6 +174,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("IPV4AddressIPV6", false, "IPV4AddressIPV6")]
         [TestCase("OsloIpsumOsmosisDbz", false, "OsloIpsumOsmosisDbz")]
         [TestCase("IpAddress", true, "IpAddress")]
+        [TestCase("HTTPClient", true, "HTTPClient")]
         public void TestPropertyNameNormalizesAcronymCasing(string inputName, bool isExactName, string expectedName)
         {
             var inputProperty = InputFactory.Property(
@@ -182,6 +187,41 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var property = new PropertyProvider(inputProperty, new TestTypeProvider());
 
             Assert.AreEqual(expectedName, property.Name);
+            Assert.AreEqual(inputName.ToVariableName(), property.WireInfo?.SerializedName);
+            Assert.AreEqual(inputName, inputProperty.Name);
+        }
+
+        [Test]
+        public void AcronymCasingWritesPublicProperties()
+        {
+            var inputProperties = new[]
+            {
+                InputFactory.Property("IoStream", InputPrimitiveType.String, isRequired: true, wireName: "io_stream"),
+                InputFactory.Property("HTTPClient", InputPrimitiveType.String, isRequired: true, wireName: "http_client"),
+                InputFactory.Property("ResourceID", InputPrimitiveType.String, isRequired: true, wireName: "resource_id"),
+                InputFactory.Property("VMName", InputPrimitiveType.String, isRequired: true, wireName: "vm_name"),
+                InputFactory.Property("SQLValue", InputPrimitiveType.String, isRequired: true, isExactName: true)
+            };
+            InputFactory.Model("Acronyms", properties: inputProperties);
+            var type = new TestTypeProvider(name: "Acronyms");
+            var properties = inputProperties.Select(input => new PropertyProvider(input, type)).ToArray();
+            type.Update(properties: properties);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(type).Write().Content);
+            CollectionAssert.AreEqual(
+                new[] { "io_stream", "http_client", "resource_id", "vm_name", "sqlValue" },
+                properties.Select(property => property.WireInfo!.SerializedName));
+        }
+
+        [Test]
+        public void InternalDiscriminatorPreservesAcronymCasing()
+        {
+            var input = InputFactory.Property("HTTPKind", InputPrimitiveType.String, isDiscriminator: true);
+            InputFactory.Model("TestModel", properties: [input]);
+            var property = new PropertyProvider(input, new TestTypeProvider());
+
+            Assert.AreEqual(MethodSignatureModifiers.Internal, property.Modifiers);
+            Assert.AreEqual("HTTPKind", property.Name);
         }
 
         [TestCaseSource(nameof(DateTimePropertyNameTestCases))]
