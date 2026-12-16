@@ -551,6 +551,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
   const stdTypes: Partial<StdTypes> = {};
   const indeterminateEntities = new WeakMap<Type, IndeterminateEntity>();
+  const failedEvaluationNodes = new WeakSet<Node>();
   const docFromCommentForSym = new Map<Sym, DocComment>();
   const referenceSymCache = new WeakMap<
     TypeReferenceNode | MemberExpressionNode | IdentifierNode,
@@ -1892,6 +1893,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     // don't raise deprecation when the usage site is also a deprecated
     // declaration.
     const declarationNode = getSymNode(sym);
+    if (declarationNode && failedEvaluationNodes.has(declarationNode)) {
+      failedEvaluationNodes.add(node);
+    }
     if (declarationNode && ctx.mapper === undefined && isType(baseType)) {
       if (!isTypeReferenceContextDeprecated(node.parent!)) {
         checkDeprecated(baseType, declarationNode, node);
@@ -6043,13 +6047,15 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     const fnCtx = createFunctionContext(program, node);
 
     if (!canCall) {
-      if (
-        !satisfied &&
-        !target.returnType.valueType &&
-        target.returnType.type &&
-        hasNonModelOrUnionReflectionType(target.returnType.type)
-      ) {
-        return errorType;
+      if (!satisfied) {
+        failedEvaluationNodes.add(node);
+        if (
+          !target.returnType.valueType &&
+          target.returnType.type &&
+          hasNonModelOrUnionReflectionType(target.returnType.type)
+        ) {
+          return errorType;
+        }
       }
       return getDefaultFunctionResult(target.returnType);
     }
@@ -6108,13 +6114,20 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
   }
 
-  function hasNonModelOrUnionReflectionType(type: Type): boolean {
+  function hasNonModelOrUnionReflectionType(type: Type, visited = new Set<Type>()): boolean {
+    if (visited.has(type)) {
+      return false;
+    }
+    visited.add(type);
     if (relation.isReflectionType(type)) {
       return type.name !== "Model";
     }
     if (type.kind === "Union") {
       for (const variant of type.variants.values()) {
-        if (relation.isReflectionType(variant.type) || hasNonModelOrUnionReflectionType(variant.type)) {
+        if (
+          relation.isReflectionType(variant.type) ||
+          hasNonModelOrUnionReflectionType(variant.type, visited)
+        ) {
           return true;
         }
       }
@@ -7267,7 +7280,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         arg !== null &&
         !(isType(arg) && isErrorType(arg)) &&
         checkArgumentAssignable(arg, perParamType, argNode) &&
-        !(isType(arg) && relation.isReflectionType(arg))
+        !failedEvaluationNodes.has(argNode)
       ) {
         const [valid, jsValue] = resolveArgumentJsValue(
           arg,
@@ -7771,6 +7784,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
     pendingResolutions.start(aliasSymId, ResolutionKind.Type);
     const type = checkNode(ctx, node.value);
+    if (failedEvaluationNodes.has(node.value)) {
+      failedEvaluationNodes.add(node);
+    }
     if (type === null) {
       links.declaredType = errorType;
       return errorType;
