@@ -20,7 +20,7 @@ namespace Microsoft.TypeSpec.Generator
         {
             var blocked = new HashSet<string>(index.ObjectMemberNames, StringComparer.Ordinal);
             var visitedProviders = new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
-            var visitedMetadataNames = new HashSet<string>(StringComparer.Ordinal);
+            var visitedMetadataNames = new HashSet<(string MetadataName, bool IncludePrivate)>();
 
             var owner = provider.SerializationProviderOwner ?? provider;
             CollectProviderWithHierarchy(owner, index, blocked, visitedProviders, visitedMetadataNames);
@@ -35,12 +35,101 @@ namespace Microsoft.TypeSpec.Generator
             return blocked;
         }
 
+        internal static HashSet<string>? CollectCrefBasePrivateNames(TypeProvider provider, CompilationTypeNameIndex index)
+        {
+            HashSet<string>? blocked = null;
+            HashSet<TypeProvider>? visitedProviders = null;
+            HashSet<string>? visitedMetadataNames = null;
+
+            var owner = provider.SerializationProviderOwner ?? provider;
+            CollectProviderCrefBasePrivateNames(owner, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+
+            for (var declaring = owner.DeclaringTypeProvider; declaring is not null; declaring = declaring.DeclaringTypeProvider)
+            {
+                CollectProviderCrefBasePrivateNames(declaring, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            return blocked;
+        }
+
+        private static void CollectProviderCrefBasePrivateNames(
+            TypeProvider? provider,
+            CompilationTypeNameIndex index,
+            ref HashSet<string>? blocked,
+            ref HashSet<TypeProvider>? visitedProviders,
+            ref HashSet<string>? visitedMetadataNames)
+        {
+            if (provider is null)
+            {
+                return;
+            }
+
+            visitedProviders ??= new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
+            if (!visitedProviders.Add(provider))
+            {
+                return;
+            }
+
+            CollectBasePrivateHierarchyMembers(provider.Type.BaseType, index, ref blocked, ref visitedMetadataNames);
+            if (provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Interface))
+            {
+                foreach (var implemented in provider.Implements)
+                {
+                    CollectBasePrivateHierarchyMembers(implemented, index, ref blocked, ref visitedMetadataNames);
+                }
+            }
+
+            foreach (var serialization in provider.SerializationProviders)
+            {
+                CollectProviderCrefBasePrivateNames(serialization, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            foreach (var nested in provider.NestedTypes)
+            {
+                CollectProviderCrefBasePrivateNames(nested, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            if (provider.CustomCodeView is { } customView)
+            {
+                CollectProviderCrefBasePrivateNames(customView, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+
+            if (provider.BaseTypeProvider is { } baseProvider)
+            {
+                CollectProviderCrefBasePrivateNames(baseProvider, index, ref blocked, ref visitedProviders, ref visitedMetadataNames);
+            }
+        }
+
+        private static void CollectBasePrivateHierarchyMembers(
+            CSharpType? baseType,
+            CompilationTypeNameIndex index,
+            ref HashSet<string>? blocked,
+            ref HashSet<string>? visitedMetadataNames)
+        {
+            for (var current = baseType; current is not null; current = current.BaseType)
+            {
+                var metadataName = CompilationTypeNameIndex.GetFullMetadataName(current);
+                visitedMetadataNames ??= new HashSet<string>(StringComparer.Ordinal);
+                if (!visitedMetadataNames.Add(metadataName))
+                {
+                    continue;
+                }
+
+                var privateMembers = index.GetCompilationBasePrivateMembers(metadataName);
+                if (privateMembers.Count > 0)
+                {
+                    blocked ??= new HashSet<string>(StringComparer.Ordinal);
+                    blocked.UnionWith(privateMembers);
+                }
+            }
+        }
+
         private static void CollectProviderWithHierarchy(
             TypeProvider? provider,
             CompilationTypeNameIndex index,
             HashSet<string> blocked,
             HashSet<TypeProvider> visitedProviders,
-            HashSet<string> visitedMetadataNames)
+            HashSet<(string MetadataName, bool IncludePrivate)> visitedMetadataNames)
         {
             if (provider is null || !visitedProviders.Add(provider))
             {
@@ -74,11 +163,11 @@ namespace Microsoft.TypeSpec.Generator
             {
                 foreach (var implemented in provider.Implements)
                 {
-                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames);
+                    CollectTypeHierarchyMembers(implemented, index, blocked, visitedProviders, visitedMetadataNames, includePrivateForSelf: false);
                 }
             }
 
-            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames);
+            CollectTypeHierarchyMembers(provider.Type, index, blocked, visitedProviders, visitedMetadataNames, includePrivateForSelf: true);
         }
 
         private static void CollectDeclaredMemberNames(TypeProvider provider, HashSet<string> blocked)
@@ -120,7 +209,10 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var method in provider.Methods)
             {
-                AddBlockedName(method.Signature.Name, blocked);
+                if (!method.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Operator))
+                {
+                    AddBlockedName(method.Signature.Name, blocked);
+                }
                 foreach (var param in method.Signature.Parameters)
                 {
                     AddBlockedName(param.Name, blocked);
@@ -318,12 +410,17 @@ namespace Microsoft.TypeSpec.Generator
             CompilationTypeNameIndex index,
             HashSet<string> blocked,
             HashSet<TypeProvider> visitedProviders,
-            HashSet<string> visitedMetadataNames)
+            HashSet<(string MetadataName, bool IncludePrivate)> visitedMetadataNames,
+            bool includePrivateForSelf)
         {
+            var isFirst = true;
             for (var current = type; current is not null; current = current.BaseType)
             {
+                var includePrivate = isFirst && includePrivateForSelf;
+                isFirst = false;
+
                 var metadataName = CompilationTypeNameIndex.GetFullMetadataName(current);
-                if (!visitedMetadataNames.Add(metadataName))
+                if (!visitedMetadataNames.Add((metadataName, includePrivate)))
                 {
                     continue;
                 }
@@ -333,7 +430,7 @@ namespace Microsoft.TypeSpec.Generator
                     CollectProviderWithHierarchy(generatedProvider, index, blocked, visitedProviders, visitedMetadataNames);
                 }
 
-                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName));
+                blocked.UnionWith(index.GetCompilationHierarchyMembers(metadataName, includePrivate));
             }
         }
     }
