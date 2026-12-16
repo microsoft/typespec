@@ -95,6 +95,7 @@ describe("audience", () => {
     expect(client.audience).toBe(other.audience);
     expect(model.schemas.choices).toHaveLength(1);
     expect(client.audience!.language.default.name).toBe("CustomAudience");
+    expect(client.audience!.language.java).toMatchObject({ packagePlacement: "module" });
     expect(client.audience!.choices.map((choice) => choice.language.default.name)).toEqual([
       "AzurePublicCloud",
       "CustomGovernment",

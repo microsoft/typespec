@@ -31,7 +31,6 @@ public class AudienceBuilderTests extends JavaSettingsTestBase {
     public void preservesAudienceNamesAndUsesServicePackage() {
         configureJavaSettings(Map.of("namespace", "com.example", "flavor", "azure"));
         ChoiceSchema schema = new ChoiceSchema();
-        schema.setAudience(true);
         schema.setLanguage(language("customAUDIENCE", "com.example"));
         StringSchema string = new StringSchema();
         string.setType(Schema.AllSchemaTypes.STRING);
@@ -40,6 +39,10 @@ public class AudienceBuilderTests extends JavaSettingsTestBase {
         member.setLanguage(language("customGOV", null));
         member.setValue("https://example.com");
         schema.setChoices(List.of(member));
+        EnumType defaultPlacement = (EnumType) MapperUtils.createEnumType(schema, true, true);
+        Assertions.assertEquals("com.example.models", defaultPlacement.getPackage());
+
+        schema.getLanguage().getJava().setPackagePlacement("module");
         EnumType audience = (EnumType) MapperUtils.createEnumType(schema, true, true);
         Assertions.assertEquals("com.example", audience.getPackage());
         Assertions.assertEquals("customAUDIENCE", audience.getName());

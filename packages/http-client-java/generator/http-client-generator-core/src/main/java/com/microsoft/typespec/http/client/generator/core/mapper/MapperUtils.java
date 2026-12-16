@@ -59,9 +59,7 @@ public final class MapperUtils {
         } else {
             String enumPackage = settings.getPackage();
             String[] packageSuffixes;
-            if (enumType.isAudience()) {
-                // Audience types live in the service package for SDK compatibility. The Java namespace
-                // alone only sets the base package; regular enums still get a models suffix.
+            if ("module".equals(enumType.getLanguage().getJava().getPackagePlacement())) {
                 packageSuffixes = new String[0];
             } else if (settings.isCustomType(enumTypeName)) {
                 packageSuffixes = new String[] { settings.getCustomTypesSubpackage() };

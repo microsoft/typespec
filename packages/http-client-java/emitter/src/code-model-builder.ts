@@ -845,8 +845,8 @@ export class CodeModelBuilder {
       // TCGC exposes the synthesized enum through client initialization, not sdkPackage.enums.
       const schema = this.processSchema(configurations.audience, configurations.audience.name);
       compilerAssert(schema.type === SchemaType.Choice, "Audience must be an extensible enum.");
-      schema.audience = true;
       schema.language.java!.namespace = this.baseJavaNamespace;
+      schema.language.java!.packagePlacement = "module";
       this.trackSchemaUsage(schema, { usage: [SchemaContext.Input, SchemaContext.Public] });
       codeModelClient.audience = schema;
       const defaultConfiguration = configurations.configurations.find(
