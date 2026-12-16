@@ -174,6 +174,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         internal IReadOnlyDictionary<EnumProvider, PropertyProvider>? VersionProperties => field ??= BuildVersionProperties();
 
+        /// <summary>
+        /// Whether the generated <see cref="IConfigurationSection"/> constructor that binds <see cref="VersionProperties"/>
+        /// is emitted. Custom code replaces it by declaring a constructor with the same signature, or removes it with
+        /// <c>CodeGenSuppress</c>; the version keys read from configuration are then unknown.
+        /// </summary>
+        internal bool BindsVersionPropertiesFromConfiguration =>
+            VersionProperties != null &&
+            Constructors.Any(c => c.Signature.Parameters.Count == 1 &&
+                c.Signature.Parameters[0].Type.Equals(ClientSettingsProvider.IConfigurationSectionType));
+
+        /// <summary>
+        /// Gets the service version strings of <paramref name="serviceVersionEnum"/>, or <c>null</c> if any of them is unknown.
+        /// A version declared only in custom code has no version string in the input, so the generator falls back to the
+        /// member's C# name (e.g. <c>V2022_05_13</c>), which is not a valid service version.
+        /// </summary>
+        internal IReadOnlyList<string>? GetKnownServiceVersionValues(EnumProvider serviceVersionEnum)
+        {
+            var inputValues = new HashSet<string>(StringComparer.Ordinal);
+            if (_serviceVersionsEnums.Value is { } serviceVersionsEnums)
+            {
+                foreach (var (inputEnum, enumProvider) in serviceVersionsEnums)
+                {
+                    if (enumProvider == serviceVersionEnum)
+                    {
+                        inputValues.UnionWith(inputEnum.Values.Select(v => v.Value.ToString()!));
+                    }
+                }
+            }
+
+            var values = new List<string>(serviceVersionEnum.EnumValues.Count);
+            foreach (var member in serviceVersionEnum.EnumValues)
+            {
+                var value = member.Value.ToString()!;
+                if (value == member.Name && !inputValues.Contains(value))
+                {
+                    return null;
+                }
+                values.Add(value);
+            }
+
+            return values;
+        }
+
         private Dictionary<EnumProvider, PropertyProvider>? BuildVersionProperties()
         {
             var serviceVersionsEnums = _serviceVersionsEnums.Value;
