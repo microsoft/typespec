@@ -219,6 +219,25 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void KeepsGlobalForNestedTypesWithConstructedDeclaringTypes()
+        {
+            var compilation = CreateCompilation("OuterInner.cs");
+            PreWriteNamespaceShortener.PrepareForGeneration(compilation, Array.Empty<TypeProvider>());
+
+            var outer = new CSharpType("GenericOuter", "Alpha", false, false, null, [new CSharpType(typeof(string))], true, false);
+            var middle = new CSharpType("Middle", "Alpha", false, false, outer, [new CSharpType(typeof(int))], true, false);
+            var inner = new CSharpType("Inner", "Alpha", false, false, middle, [], true, false);
+
+            using var writer = new CodeWriter();
+            using (writer.SetNamespace("Sample"))
+            {
+                writer.Append($"public {inner} Value;");
+            }
+
+            Assert.That(writer.ToString(false), Does.Contain("global::Alpha.GenericOuter<string>.Middle<int>.Inner"));
+        }
+
+        [Test]
         public void DisablesShorteningWhenGlobalUsingAliasExists()
         {
             var compilation = CreateCompilation("GlobalUsingAlias.cs", "UniqueWidget.cs");
