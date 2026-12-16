@@ -103,7 +103,7 @@ catalog:
   concurrently: ^10.0.7
   cross-env: ^10.1.0
   cross-spawn: ^8.0.0
-  cspell: ^10.6.0
+  cspell: ^10.7.0
   debounce: ^4.0.0
   decimal.js: ^10.6.0
   ecmarkup: ^23.0.2
