@@ -186,13 +186,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             VersionProperties != null &&
             Constructors.Any(c => c.Signature.Parameters.Any(p => p.Type.Equals(ClientSettingsProvider.IConfigurationSectionType)));
 
-        /// <inheritdoc/>
-        public override void Reset()
-        {
-            base.Reset();
-            _bindsVersionPropertiesFromConfiguration = null;
-        }
-
         /// <summary>
         /// Gets the service version strings of <paramref name="serviceVersionEnum"/>, or <c>null</c> if any of them is unknown.
         /// A version declared only in custom code has no version string in the input, so the generator falls back to the
