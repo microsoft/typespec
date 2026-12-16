@@ -179,10 +179,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// is emitted. Custom code replaces it by declaring a constructor with the same signature, or removes it with
         /// <c>CodeGenSuppress</c>; the version keys read from configuration are then unknown.
         /// </summary>
-        internal bool BindsVersionPropertiesFromConfiguration =>
+        internal bool BindsVersionPropertiesFromConfiguration => _bindsVersionPropertiesFromConfiguration ??= BuildBindsVersionPropertiesFromConfiguration();
+        private bool? _bindsVersionPropertiesFromConfiguration;
+
+        private bool BuildBindsVersionPropertiesFromConfiguration() =>
             VersionProperties != null &&
-            Constructors.Any(c => c.Signature.Parameters.Count == 1 &&
-                c.Signature.Parameters[0].Type.Equals(ClientSettingsProvider.IConfigurationSectionType));
+            Constructors.Any(c => c.Signature.Parameters.Any(p => p.Type.Equals(ClientSettingsProvider.IConfigurationSectionType)));
+
+        /// <inheritdoc/>
+        public override void Reset()
+        {
+            base.Reset();
+            _bindsVersionPropertiesFromConfiguration = null;
+        }
 
         /// <summary>
         /// Gets the service version strings of <paramref name="serviceVersionEnum"/>, or <c>null</c> if any of them is unknown.
@@ -198,7 +207,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     if (enumProvider == serviceVersionEnum)
                     {
-                        inputValues.UnionWith(inputEnum.Values.Select(v => v.Value.ToString()!));
+                        inputValues.UnionWith(inputEnum.Values.Select(v => v.Value).OfType<string>());
                     }
                 }
             }
@@ -206,8 +215,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var values = new List<string>(serviceVersionEnum.EnumValues.Count);
             foreach (var member in serviceVersionEnum.EnumValues)
             {
-                var value = member.Value.ToString()!;
-                if (value == member.Name && !inputValues.Contains(value))
+                if (member.Value is not string value ||
+                    (value == member.Name && !inputValues.Contains(value)))
                 {
                     return null;
                 }

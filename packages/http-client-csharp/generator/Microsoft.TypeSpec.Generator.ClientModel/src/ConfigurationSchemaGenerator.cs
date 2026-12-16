@@ -193,9 +193,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 // A custom configuration constructor may bind them differently or not at all, so in that
                 // case only its public properties below are described.
                 var extensionProperties = new JsonObject();
-                if (clientOptions.BindsVersionPropertiesFromConfiguration)
+                if (clientOptions.VersionProperties is { } versionProperties &&
+                    clientOptions.BindsVersionPropertiesFromConfiguration)
                 {
-                    foreach (var (serviceVersionEnum, versionProperty) in clientOptions.VersionProperties!.OrderBy(kvp => kvp.Value.Name))
+                    foreach (var (serviceVersionEnum, versionProperty) in versionProperties.OrderBy(kvp => kvp.Value.Name))
                     {
                         extensionProperties[versionProperty.Name] = BuildServiceVersionSchema(
                             clientOptions.GetKnownServiceVersionValues(serviceVersionEnum));

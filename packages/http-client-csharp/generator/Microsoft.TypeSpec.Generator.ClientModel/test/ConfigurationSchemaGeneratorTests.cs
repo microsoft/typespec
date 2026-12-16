@@ -456,8 +456,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         }
 
         private static bool IsConfigurationSectionConstructor(ConstructorProvider constructor)
-            => constructor.Signature.Parameters.Count == 1 &&
-                constructor.Signature.Parameters[0].Type.Name == ClientSettingsProvider.IConfigurationSectionType.Name;
+            => constructor.Signature.Parameters.Any(p => p.Type.Name == ClientSettingsProvider.IConfigurationSectionType.Name);
 
         [Test]
         public void Generate_IncludesApiVersionProperties_ForMultiServiceClient()
