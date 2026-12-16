@@ -914,14 +914,17 @@ export class CodeModelBuilder {
           //   { serverUrl: "{endpoint}", templateArguments: [{ clientDefaultValue: ".../public" }] }
           //   { serverUrl: "{endpoint}", templateArguments: [{ clientDefaultValue: ".../government" }] }
           // The legacy two-variant path skips both because it expects a non-{endpoint} template.
-          // We take the first {endpoint} variant, including its default URL. The variant does not
-          // identify its catalog entry; Azure Core emits the public default first. If another
-          // {endpoint} server precedes it, or the order changes, we can pick a different default.
-          const endpoint = codeModelClient.audience
-            ? initializationProperty.type.variantTypes.find(
-                (variant) => variant.kind === "endpoint" && variant.serverUrl === "{endpoint}",
-              )
-            : undefined;
+          // Use the first variant only if every variant is {endpoint}; otherwise keep the legacy
+          // handling for templates with parameters. Variants don't identify their catalog entry,
+          // so the default URL depends on ordering (Azure Core emits the public default first).
+          const variants = initializationProperty.type.variantTypes;
+          const endpoint =
+            codeModelClient.audience &&
+            variants.every(
+              (variant) => variant.kind === "endpoint" && variant.serverUrl === "{endpoint}",
+            )
+              ? variants[0]
+              : undefined;
           if (endpoint?.kind === "endpoint") {
             sdkPathParameters = endpoint.templateArguments;
           } else if (initializationProperty.type.variantTypes.length === 2) {

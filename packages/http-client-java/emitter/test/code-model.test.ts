@@ -135,6 +135,38 @@ describe("audience", () => {
     expect(model.clients[0].audience!.choices).toHaveLength(1);
   }, 15_000);
 
+  it.each(["azure", "azurev2"] as const)(
+    "keeps structured endpoint parameters and their defaults for %s audiences",
+    async (flavor) => {
+      const model = await compileAudience(
+        (source) =>
+          source.replace(
+            /const Configurations:[\s\S]*?\n};/,
+            `const Configurations: Record<AzureServiceConfiguration> = #{
+              public: #{
+                endpoint: "https://{account}.{region}.example.com",
+                parameters: typeref({ account: string = "sample", region: string = "west" }),
+                authentication: typeref(PublicAuth),
+              },
+            };`,
+          ),
+        flavor,
+      );
+      const [client] = model.clients;
+      expect(client.audience?.choices).toHaveLength(1);
+      expect(
+        client.globalParameters?.map((parameter) => [
+          parameter.language.default.name,
+          parameter.clientDefaultValue,
+        ]),
+      ).toEqual([
+        ["account", "sample"],
+        ["region", "west"],
+      ]);
+    },
+    15_000,
+  );
+
   it("omits the audience when a scope cannot be represented", async () => {
     const model = await compileAudience((source) =>
       source
