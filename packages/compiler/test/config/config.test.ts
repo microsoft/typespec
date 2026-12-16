@@ -251,6 +251,30 @@ describe("file discovery", () => {
       deepStrictEqual(linter?.extends, [`file:${resolveVirtualPath("base/rules.yaml")}`]);
     });
 
+    it("clears inherited disables with an empty map and keeps the other fields", async () => {
+      const linter = await loadLinterConfig(
+        {
+          "base.yaml": `
+            linter:
+              extends: ["test/all"]
+              enable: { "test/base-rule": true }
+              disable: { "test/other-rule": "Base exemption" }
+            `,
+          "tspconfig.yaml": `
+            extends: "./base.yaml"
+            linter:
+              disable: {}
+            `,
+        },
+        "tspconfig.yaml",
+      );
+      deepStrictEqual(linter, {
+        extends: ["test/all"],
+        enable: { "test/base-rule": true },
+        disable: {},
+      });
+    });
+
     it("locates an inherited missing ruleset reference in the parent config", async () => {
       const fs = createTestFileSystem();
       const parentConfig = `
@@ -300,6 +324,7 @@ describe("file discovery", () => {
       strictEqual(target.file?.path, resolveVirtualPath("base/tspconfig.yaml"));
       strictEqual(parentConfig.slice(target.pos, target.end), `"file:./missing.yaml"`);
     });
+
     it("does not reuse inherited linter source metadata for a linter override", async () => {
       const fs = createTestFileSystem();
       fs.addTypeSpecFile(
