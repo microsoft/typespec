@@ -699,7 +699,7 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private void AppendType(CSharpType type, bool isDeclaration, bool writeTypeNameOnly, int genericDepth = 0)
+        private void AppendType(CSharpType type, bool isDeclaration, bool writeTypeNameOnly, int genericDepth = 0, bool isDeclaringType = false)
         {
             if (_collectedDeclarations is not null)
             {
@@ -741,7 +741,8 @@ namespace Microsoft.TypeSpec.Generator
                 UseNamespace(type.Namespace);
 
                 var allowInXml = !_writingXmlDocumentation || _writingSimpleTypeCref;
-                if (allowInXml &&
+                if (!isDeclaringType &&
+                    allowInXml &&
                     _suppressShorteningDepth == 0 &&
                     PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this, _writingSimpleTypeCref) == true)
                 {
@@ -751,7 +752,7 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     if (type.DeclaringType is not null)
                     {
-                        AppendType(type.DeclaringType, false, false, genericDepth);
+                        AppendType(type.DeclaringType, false, false, genericDepth, isDeclaringType: true);
                         AppendRaw(".");
                     }
                     else
