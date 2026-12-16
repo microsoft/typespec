@@ -6043,6 +6043,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     const fnCtx = createFunctionContext(program, node);
 
     if (!canCall) {
+      if (
+        !satisfied &&
+        !target.returnType.valueType &&
+        target.returnType.type &&
+        hasNonModelOrUnionReflectionType(target.returnType.type)
+      ) {
+        return errorType;
+      }
       return getDefaultFunctionResult(target.returnType);
     }
 
@@ -6100,6 +6108,20 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
   }
 
+  function hasNonModelOrUnionReflectionType(type: Type): boolean {
+    if (relation.isReflectionType(type)) {
+      return type.name !== "Model";
+    }
+    if (type.kind === "Union") {
+      for (const variant of type.variants.values()) {
+        if (relation.isReflectionType(variant.type) || hasNonModelOrUnionReflectionType(variant.type)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /**
    * Produces the default function result when a function call cannot be completed.
    *
@@ -6119,9 +6141,6 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         constraint.type,
         "Expected function to have a return type when it did not have a value type constraint",
       );
-      if (relation.isReflectionType(constraint.type) && constraint.type.name !== "Model") {
-        return errorType;
-      }
       // If for some reason we cannot evaluate the call, we will return the type constraint itself as a fallback.
       // This is the strongest thing we can do in the context of an error or a template declaration, since the result
       // of the function call must be assignable to the constraint, and by the transitive property if the constraint
@@ -7247,7 +7266,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       if (
         arg !== null &&
         !(isType(arg) && isErrorType(arg)) &&
-        checkArgumentAssignable(arg, perParamType, argNode)
+        checkArgumentAssignable(arg, perParamType, argNode) &&
+        !(isType(arg) && relation.isReflectionType(arg))
       ) {
         const [valid, jsValue] = resolveArgumentJsValue(
           arg,

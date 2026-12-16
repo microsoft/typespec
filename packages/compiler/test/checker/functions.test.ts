@@ -2127,4 +2127,109 @@ describe("function calls within template declarations", () => {
     strictEqual(outerFnCalled, false);
     strictEqual(decoratorCalled, false);
   });
+
+  it("does not call decorator when extern fn returns Reflection.Model and argument has invalid reference (#10760)", async () => {
+    let decoratorCalled = false;
+    const localTester = BaseTester.files({
+      "test.js": mockFile.js({
+        $functions: {
+          "": {
+            myFn: (_context: any, target: any) => target,
+          },
+        },
+        $myDec: (_context: any, _target: any, override: any) => {
+          decoratorCalled = true;
+          return override.properties;
+        },
+      }),
+    })
+      .import("./test.js")
+      .using("TypeSpec.Reflection");
+
+    const diagnostics = await localTester.diagnose(`
+      extern fn myFn(target: Reflection.Model): Reflection.Model;
+      extern dec myDec(target: Reflection.Model, override: Reflection.Model);
+
+      model Test {}
+
+      @@myDec(Test, myFn(invalidref));
+    `);
+
+    expectFunctionDiagnostics(diagnostics, [
+      {
+        code: "invalid-ref",
+        message: "Unknown identifier invalidref",
+      },
+      {
+        code: "unassignable",
+        message: "Type 'ErrorType' is not assignable to type 'Model'",
+      },
+    ]);
+    strictEqual(decoratorCalled, false);
+  });
+
+  it("does not call decorator when extern fn returns a union containing a reflection type and argument has invalid reference (#10760)", async () => {
+    let decoratorCalled = false;
+    const localTester = BaseTester.files({
+      "test.js": mockFile.js({
+        $functions: {
+          "": {
+            myFn: (_context: any, target: any) => target,
+          },
+        },
+        $myDec: (_context: any, _target: any, override: any) => {
+          decoratorCalled = true;
+          return override.properties;
+        },
+      }),
+    })
+      .import("./test.js")
+      .using("TypeSpec.Reflection");
+
+    const diagnostics = await localTester.diagnose(`
+      extern fn myFn(target: Reflection.Model): Reflection.Model | Reflection.Operation;
+      extern dec myDec(target: Reflection.Model, override: Reflection.Model | Reflection.Operation);
+
+      model Test {}
+
+      @@myDec(Test, myFn(invalidref));
+    `);
+
+    expectFunctionDiagnostics(diagnostics, [
+      {
+        code: "invalid-ref",
+        message: "Unknown identifier invalidref",
+      },
+      {
+        code: "unassignable",
+        message: "Type 'ErrorType' is not assignable to type 'Model'",
+      },
+    ]);
+    strictEqual(decoratorCalled, false);
+  });
+
+  it("preserves declared return constraint for deferred nested template calls", async () => {
+    const localTester = BaseTester.files({
+      "test.js": mockFile.js({
+        $functions: {
+          "": {
+            f: (_context: any, target: any) => target,
+          },
+        },
+      }),
+    })
+      .import("./test.js")
+      .using("TypeSpec.Reflection");
+
+    const diagnostics = await localTester.diagnose(`
+      extern fn f(target: Reflection.Operation): Reflection.Operation;
+
+      alias A<T extends Reflection.Operation> = f(f(T));
+
+      op test(): void;
+      alias B = A<test>;
+    `);
+
+    expectFunctionDiagnostics(diagnostics, []);
+  });
 });
