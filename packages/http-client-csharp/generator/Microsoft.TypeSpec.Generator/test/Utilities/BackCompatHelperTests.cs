@@ -85,23 +85,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         [Test]
         public async Task GetUnavailableTypesResolvesGenericTypesFromReferencedAssemblies()
         {
+            string source = File.ReadAllText(Path.Combine(Helpers.GetAssetFileOrDirectoryPath(false), "External.cs"));
             var external = CSharpCompilation.Create(
                 "External",
-                [CSharpSyntaxTree.ParseText("""
-                    namespace External
-                    {
-                        public class Element<T> { }
-                        public class Pair<TKey, TValue> { }
-                        public class Container
-                        {
-                            public class Item<T> { }
-                        }
-                        public class Outer<T>
-                        {
-                            public class Inner { }
-                        }
-                    }
-                    """)],
+                [CSharpSyntaxTree.ParseText(source)],
                 [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
             using var dll = new MemoryStream();
