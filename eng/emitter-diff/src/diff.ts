@@ -172,7 +172,7 @@ export function writeMarkdown(
   }
 
   const note = truncated
-    ? `> Diff truncated to fit the job summary. See the **emitter-diff-html** artifact for the full report.\n\n`
+    ? `> Diff truncated to fit the job summary. See the **emitter-diff.html** artifact for the full report.\n\n`
     : "";
   writeFileSync(outFile, header + summary + note + body, "utf8");
   log.success(`Wrote Markdown summary to ${resolve(outFile)}`);
