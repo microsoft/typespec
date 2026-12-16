@@ -269,3 +269,42 @@ it("emits correct schema for MergePatchCreateOrUpdate", async () => {
     createOnly: { type: "string", nullable: true },
   });
 });
+
+it("emits OpenAPI 3.0 nullable schemas for merge-patch records of unions and models", async () => {
+  const req = await oapiForPatchRequest(
+    "@body body: Foo",
+    `
+      model Widget {
+        name: string;
+      }
+
+      model Baz {
+        values?: Record<string | int32>;
+        widgets?: Record<Widget>;
+      }
+
+      model Foo is MergePatchUpdate<Baz>`,
+    "application/merge-patch+json",
+  );
+
+  ok(req.isRef);
+  deepStrictEqual(req.schemas.Foo.properties.values, {
+    type: "object",
+    additionalProperties: {
+      anyOf: [
+        { anyOf: [{ type: "string" }, { type: "integer", format: "int32" }] },
+        { nullable: true },
+      ],
+    },
+    nullable: true,
+  });
+  deepStrictEqual(req.schemas.Foo.properties.widgets, {
+    type: "object",
+    additionalProperties: {
+      type: "object",
+      allOf: [{ $ref: "#/components/schemas/WidgetMergePatchUpdateOrCreate" }],
+      nullable: true,
+    },
+    nullable: true,
+  });
+});

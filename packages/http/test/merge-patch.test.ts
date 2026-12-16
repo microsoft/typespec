@@ -1251,4 +1251,92 @@ describe("visibility transforms", () => {
     deepStrictEqual(widgetModel.kind, "Model");
     expect(widgetModel.name).toBe("WidgetMergePatchCreateOrUpdate");
   });
+
+  it("preserves Record<never>, handles mixed property/record models, replace-only arrays/tuples, object-enveloped discriminated unions, and recursive unions", async () => {
+    const [typeGraph, diag] = await compileAndDiagnoseWithRunner(
+      runner,
+      `
+      model MixedTags {
+        label: string;
+        ...Record<string>;
+      }
+      @discriminated
+      union EnvelopedEvent {
+        empty: null,
+        text: string,
+      }
+      union Loop {
+        self: Loop,
+        text: string,
+      }
+      model Foo {
+        sealed?: Record<never>;
+        mixed?: MixedTags;
+        arrayRecords?: Record<string>[];
+        tupleRecords?: [Record<string>];
+        event?: EnvelopedEvent;
+        loop?: Loop;
+        loopRecord?: Record<Loop>;
+      }
+
+      @patch op update(@body body: MergePatchUpdate<Foo>): Foo;`,
+    );
+    expectDiagnosticEmpty(diag);
+    const envelope = typeGraph[0].parameters?.body?.type;
+    ok(envelope);
+    deepStrictEqual(envelope.kind, "Model");
+
+    // sealed: Record<never> -> indexer remains never
+    const sealed = getNonNullableType(checkProperty(envelope, "sealed", true, "Union").type);
+    ok(sealed);
+    deepStrictEqual(sealed.kind, "Model");
+    deepStrictEqual(sealed.indexer?.value.kind, "Intrinsic");
+    expect(sealed.indexer?.value.name).toBe("never");
+
+    // mixed: MixedTags -> string indexer becomes string | null
+    const mixed = getNonNullableType(checkProperty(envelope, "mixed", true, "Union").type);
+    ok(mixed);
+    deepStrictEqual(mixed.kind, "Model");
+    ok(mixed.indexer?.value);
+    expect(checkNullableUnion(runner.program, mixed.indexer.value)).toBe(true);
+
+    // arrayRecords: Record<string>[] -> replace-only keeps indexer as string
+    const arrayRecords = getNonNullableType(
+      checkProperty(envelope, "arrayRecords", true, "Union").type,
+    );
+    ok(arrayRecords);
+    deepStrictEqual(arrayRecords.kind, "Model");
+    const arrayElement = arrayRecords.indexer?.value;
+    ok(arrayElement);
+    deepStrictEqual(arrayElement.kind, "Model");
+    deepStrictEqual(arrayElement.indexer?.value.kind, "Scalar");
+    expect(arrayElement.indexer?.value.name).toBe("string");
+
+    // tupleRecords: [Record<string>] -> replace-only keeps indexer as string
+    const tupleRecords = getNonNullableType(
+      checkProperty(envelope, "tupleRecords", true, "Union").type,
+    );
+    ok(tupleRecords);
+    deepStrictEqual(tupleRecords.kind, "Tuple");
+    const tupleElement = tupleRecords.values[0];
+    ok(tupleElement);
+    deepStrictEqual(tupleElement.kind, "Model");
+    deepStrictEqual(tupleElement.indexer?.value.kind, "Scalar");
+    expect(tupleElement.indexer?.value.name).toBe("string");
+
+    // event: object-enveloped @discriminated union with null variant is still wrapped with | null
+    const eventUnion = checkProperty(envelope, "event", true, "Union").type;
+    expect(checkNullableUnion(runner.program, eventUnion)).toBe(true);
+
+    // loop / loopRecord: recursive union does not overflow and gets wrapped with | null
+    const loopUnion = checkProperty(envelope, "loop", true, "Union").type;
+    expect(checkNullableUnion(runner.program, loopUnion)).toBe(true);
+    const loopRecord = getNonNullableType(
+      checkProperty(envelope, "loopRecord", true, "Union").type,
+    );
+    ok(loopRecord);
+    deepStrictEqual(loopRecord.kind, "Model");
+    ok(loopRecord.indexer?.value);
+    expect(checkNullableUnion(runner.program, loopRecord.indexer.value)).toBe(true);
+  });
 });

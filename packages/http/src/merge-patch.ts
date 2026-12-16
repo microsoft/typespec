@@ -20,6 +20,8 @@ import {
   getDiscriminatedUnion,
   getDiscriminator,
   getLifecycleVisibilityEnum,
+  isNeverType,
+  isRecordModelType,
   isVisible,
   navigateType,
   resetVisibilityModifiersForClass,
@@ -366,19 +368,33 @@ function createMergePatchMutator(
                 model.indexer!.value,
               ).type,
             };
-          } else if ($(realm).record.is(model)) {
-            const value = isMergePatchSubject(model.indexer!.value)
-              ? mutateSubgraph(
-                  program,
-                  [_optionalInteriorMutator ?? self], // records are always CreateOrUpdate
-                  model.indexer!.value,
-                ).type
-              : model.indexer!.value;
-            clone.indexer = {
-              key: model.indexer!.key,
-              // A null record value represents deletion of that key in a merge patch.
-              value: nullable(realm, value),
-            };
+          } else if (isRecordModelType(program, model)) {
+            if (isReplaceMutator()) {
+              if (isMergePatchSubject(model.indexer!.value)) {
+                clone.indexer = {
+                  key: model.indexer!.key,
+                  value: cachedMutateSubgraph(
+                    program,
+                    _replaceInteriorMutator ?? self,
+                    model.indexer!.value,
+                  ).type,
+                };
+              }
+            } else {
+              const value = isMergePatchSubject(model.indexer!.value)
+                ? mutateSubgraph(
+                    program,
+                    [_optionalInteriorMutator ?? self], // records are always CreateOrUpdate
+                    model.indexer!.value,
+                  ).type
+                : model.indexer!.value;
+              clone.indexer = {
+                key: model.indexer!.key,
+                // A null record value represents deletion of that key in a merge patch,
+                // except for Record<never> which seals the object schema.
+                value: isNeverType(model.indexer!.value) ? value : nullable(realm, value),
+              };
+            }
           }
 
           for (const [key, prop] of model.properties) {
@@ -475,13 +491,23 @@ function createMergePatchMutator(
     return self;
   }
 
-  function isNullableType(realm: Realm, type: Type): boolean {
+  function isNullableType(realm: Realm, type: Type, visited = new Set<Union>()): boolean {
     if ($(realm).intrinsic.is(type) && type.name === "null") {
       return true;
     }
     if ($(realm).union.is(type)) {
+      if (visited.has(type)) {
+        return false;
+      }
+      visited.add(type);
+      // Object-enveloped discriminated unions serialize variants as `{ kind, value }`,
+      // so a `null` variant does not accept bare `null` at the outer property level.
+      const [discriminated] = getDiscriminatedUnion(ctx.program, type);
+      if (discriminated && discriminated.options.envelope === "object") {
+        return false;
+      }
       for (const variant of type.variants.values()) {
-        if (isNullableType(realm, variant.type)) {
+        if (isNullableType(realm, variant.type, visited)) {
           return true;
         }
       }
