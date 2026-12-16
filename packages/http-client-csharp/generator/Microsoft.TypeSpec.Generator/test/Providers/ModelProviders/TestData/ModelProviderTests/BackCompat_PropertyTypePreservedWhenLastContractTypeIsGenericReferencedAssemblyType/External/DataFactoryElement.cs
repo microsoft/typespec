@@ -1,7 +1,6 @@
 namespace External.Elements
 {
-    // Simulates a generic type shipped in a referenced assembly, such as
-    // Azure.Core.Expressions.DataFactory.DataFactoryElement<T>.
+    // Simulates a generic type shipped in a referenced assembly.
     public sealed class DataFactoryElement<T>
     {
     }
