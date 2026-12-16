@@ -195,11 +195,17 @@ class JinjaSerializer(ReaderAndWriter):
                         general_serializer.serialize_pkgutil_init_file(),
                     )
             else:
-                # add pkgutil init file if no clients in this namespace
-                self.write_file(
-                    generation_path / Path("__init__.py"),
-                    general_serializer.serialize_pkgutil_init_file(),
-                )
+                for async_mode, async_path in self.serialize_loop:
+                    poller_names = (
+                        self.code_model.get_metadata_poller_names(async_mode, public_only=True)
+                        if self.code_model.is_top_namespace(client_namespace)
+                        else []
+                    )
+                    if not async_mode or client_namespace_type.operation_groups or poller_names:
+                        self.write_file(
+                            generation_path / Path(f"{async_path}__init__.py"),
+                            general_serializer.serialize_pkgutil_init_file(poller_names, async_mode=async_mode),
+                        )
 
             # _utils/py.typed/_unions.py/types.py/_validation.py
             # is always put in top level namespace
@@ -248,14 +254,6 @@ class JinjaSerializer(ReaderAndWriter):
             if client_namespace_type.operation_groups:
                 self._serialize_and_write_operations_folder(
                     client_namespace_type.operation_groups, env=env, namespace=client_namespace
-                )
-
-            # if there are only operations under this namespace, we need to add general __init__.py into `aio` folder
-            # to make sure all generated files could be packed into .zip/.whl/.tgz package
-            if not client_namespace_type.clients and client_namespace_type.operation_groups and self.has_aio_folder:
-                self.write_file(
-                    generation_path / Path("aio/__init__.py"),
-                    general_serializer.serialize_pkgutil_init_file(),
                 )
 
     # path where README.md is

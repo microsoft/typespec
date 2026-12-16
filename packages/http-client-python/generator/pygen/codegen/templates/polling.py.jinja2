@@ -5,6 +5,7 @@
 
 import logging
 import re
+from json import loads as _loads
 from typing import Any, Callable, Mapping, Optional, TypeVar
 from urllib.parse import unquote, urlsplit
 
@@ -89,10 +90,10 @@ class _LroMetadata:
             try:
                 if source["location"] == "ResponseHeader":
                     url = response.headers.get(source["property"])
-                elif source["location"] == "Self":
-                    url = response.json() if response.content else None
                 else:
-                    url = _read_property(response.json(), [source["property"]]) if response.content else None
+                    # Azure Core's rehydrated response exposes text(), but not json().
+                    body = _loads(response.text()) if response.content else None
+                    url = body if source["location"] == "Self" else _read_property(body, [source["property"]])
                 if isinstance(url, str):
                     match = re.search(source["pattern"], urlsplit(url).path)
                     self._uri_id = unquote(match.group("operation_id")) if match else None

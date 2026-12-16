@@ -52,7 +52,7 @@ class LROOperationBase(OperationBase[LROResponseType]):
         self.lro_metadata: dict[str, Any] = self.yaml_data.get("lroMetadata") or {}
         self.operation_id_property: Optional[str] = self.lro_metadata.get("operationIdProperty")
         self.status_monitor_type = (
-            code_model.lookup_type(id(self.lro_metadata["responseModel"])) if self.lro_metadata else None
+            code_model.lookup_type(id(monitor)) if (monitor := self.lro_metadata.get("responseModel")) else None
         )
         self.status_metadata: list[tuple[str, list[str]]] = []
         self.operation_id_path: Optional[list[str]] = None

@@ -61,6 +61,7 @@ def polling(request):
 def response(body, headers=None, status_code=200):
     return SimpleNamespace(
         json=lambda: body,
+        text=lambda: json.dumps(body),
         content=b"json" if body is not None else b"",
         headers=headers or {},
         status_code=status_code,
@@ -216,6 +217,20 @@ def test_unmatched_uri_does_not_invent_an_operation_id(polling):
     state.initialize(response(None, {"Operation-Location": "https://example.test/unrelated"}))
     assert state.operation_id is None
     assert "operation_id" not in state.details
+
+
+@pytest.mark.parametrize("location", ["ResponseBody", "Self"])
+def test_rehydrated_polling_link_from_response_text(polling, location):
+    state = polling._LroMetadata(
+        {},
+        deserialize_monitor=lambda body: body,
+        operation_id_uri={"location": location, "property": "link", "pattern": r"/jobs/(?P<operation_id>[^/]+)$"},
+    )
+    link = "https://example.test/jobs/resumed%20job"
+    text = json.dumps(link if location == "Self" else {"link": link})
+    state.rehydrated = True
+    state.initialize(SimpleNamespace(content=text.encode(), text=lambda: text))
+    assert state.details == {"operation_id": "resumed job"}
 
 
 def test_initial_monitor_and_rehydration(polling):
@@ -571,6 +586,39 @@ def test_configured_poller_name_collision_warns(caplog):
     assert "LegacyLROPoller" in caplog.text and "already used" in caplog.text
 
 
+@pytest.mark.parametrize("no_async", [False, True])
+def test_root_exports_pollers_when_client_is_in_subnamespace(tmp_path, monkeypatch, no_async):
+    from importlib import import_module
+    from pygen.codegen.serializers import JinjaSerializer
+
+    namespace = "sync_only_root" if no_async else "async_enabled_root"
+    client = {
+        "name": "JobsClient",
+        "clientNamespace": f"{namespace}.jobs",
+        "parameters": [],
+        "url": "",
+        "operationGroups": [],
+    }
+    code_model = CodeModel(
+        {"namespace": namespace, "clients": [client]},
+        OptionsDict(
+            {"models-mode": "dpg", "no-async": no_async, "show-operations": True, "builders-visibility": "public"}
+        ),
+    )
+    operation = _metadata_operation("begin_job")
+    monkeypatch.setattr(type(code_model.clients[0]), "lro_operations", property(lambda self: [operation]))
+    monkeypatch.setattr(CodeModel, "has_operations", property(lambda self: True))
+    code_model._metadata_poller_names = code_model._assign_metadata_poller_names()
+    JinjaSerializer(code_model=code_model, output_folder=tmp_path).serialize()
+    monkeypatch.syspath_prepend(tmp_path)
+    polling = import_module(f"{namespace}._polling")
+    assert import_module(namespace).MetadataLROPoller is polling.MetadataLROPoller
+    if no_async:
+        assert not (tmp_path / namespace / "aio").exists()
+    else:
+        assert import_module(f"{namespace}.aio").AsyncMetadataLROPoller is polling.AsyncMetadataLROPoller
+
+
 def test_poller_export_preserves_models_module(tmp_path, monkeypatch, caplog):
     from importlib import import_module
 
@@ -693,7 +741,8 @@ def test_lro_paging_response_uses_the_metadata_poller(async_mode):
 
 
 @pytest.mark.parametrize("internal", [False, True])
-def test_msrest_monitor_deserializer_passes_internal_models_as_classes(internal):
+@pytest.mark.parametrize("mode", ["msrest", "dpg"])
+def test_monitor_deserializer_handles_internal_models(internal, mode):
     from pygen.codegen.models.model_type import MsrestModelType
 
     class _Monitor(MsrestModelType):
@@ -703,8 +752,11 @@ def test_msrest_monitor_deserializer_passes_internal_models_as_classes(internal)
         def serialization_type(self, **kwargs):
             return "_models._models.Monitor" if self.internal else "Monitor"
 
+        def type_annotation(self, **kwargs):
+            return "_models._models.Monitor" if self.internal else "_models.Monitor"
+
     code_model = SimpleNamespace(
-        options={"models-mode": "msrest"},
+        options={"models-mode": mode},
         generate_typeddict_only=False,
         get_serialize_namespace=lambda *args, **kwargs: "test",
     )
@@ -725,11 +777,10 @@ def test_msrest_monitor_deserializer_passes_internal_models_as_classes(internal)
         get_poller_with_response_type=lambda async_mode: "MetadataLROPoller[Any]",
     )
     generated = "\n".join(serializer.return_lro_poller(builder))
-    if internal:
-        assert (
-            "deserialize_monitor=lambda value: self._deserialize(_models._models.Monitor, value),"
-            "  # pylint: disable=protected-access"
-        ) in generated
-    else:
-        assert "deserialize_monitor=lambda value: self._deserialize('Monitor', value)," in generated
+    deserialize = "self._deserialize" if mode == "msrest" else "_deserialize"
+    annotation = "_models._models.Monitor" if internal else ("'Monitor'" if mode == "msrest" else "_models.Monitor")
+    comment = "  # pylint: disable=protected-access" if internal else ""
+    assert (
+        f"    deserialize_monitor=lambda value: {deserialize}({annotation}, value),{comment}" in generated.splitlines()
+    )
     assert "'progress': ['percentComplete']," in generated

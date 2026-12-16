@@ -505,7 +505,10 @@ function emitLroMetadata(
     }
   }
   return {
-    responseModel: getType(context, metadata.pollingInfo.responseModel),
+    responseModel:
+      metadata.statusMetadata?.length || bodyId
+        ? getType(context, metadata.pollingInfo.responseModel)
+        : undefined,
     statusMetadata: metadata.statusMetadata?.map((selection) => ({
       propertySegments: wirePath(selection.propertySegments),
     })),

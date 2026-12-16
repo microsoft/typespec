@@ -281,6 +281,7 @@ it("emits a path pattern for URI templates with other parameters and query expan
     property: "Operation-Location",
     pattern: "/v1\\.0/[^/]+/operations/(?P<operation_id>[^/]+)/status/?$",
   });
+  expect(start?.lroMetadata).not.toHaveProperty("responseModel");
 });
 
 it("allows suppressing the unsupported operation-ID URI template warning", async () => {

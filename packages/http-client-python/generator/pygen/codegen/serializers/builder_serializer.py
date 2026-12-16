@@ -1875,6 +1875,8 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
                         serialize_namespace=self.serialize_namespace, is_operation_file=True
                     )
                     deserialize = f"_deserialize({annotation}, value)"
+                    if isinstance(builder.status_monitor_type, ModelType) and builder.status_monitor_type.internal:
+                        deserialize_comment = "  # pylint: disable=protected-access"
             retval.extend(
                 [
                     "    },",
