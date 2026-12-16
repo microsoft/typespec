@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class AudienceBuilderTests extends JavaSettingsTestBase {
     @Test
@@ -44,9 +46,10 @@ public class AudienceBuilderTests extends JavaSettingsTestBase {
         Assertions.assertEquals("customGOV", audience.getValues().get(0).getName());
     }
 
-    @Test
-    public void emitsAudienceOverrideOnlyForAudienceEnabledClients() {
-        configureJavaSettings(Map.of("namespace", "com.example", "flavor", "azure"));
+    @ParameterizedTest
+    @ValueSource(strings = { "azure", "azurev2" })
+    public void emitsAudienceOverrideOnlyForAudienceEnabledClients(String flavor) {
+        configureJavaSettings(Map.of("namespace", "com.example", "flavor", flavor));
         SecurityInfo security = new SecurityInfo();
         security.setSecurityTypes(Set.of(Scheme.SecuritySchemeType.OAUTH2, Scheme.SecuritySchemeType.KEY));
         security.setHeaderName("api-key");
@@ -66,7 +69,9 @@ public class AudienceBuilderTests extends JavaSettingsTestBase {
         Assertions.assertTrue(source.contains("audience == null ? DEFAULT_SCOPES"), source);
         Assertions.assertTrue(source.contains("audience.getValue() + \"/.default\""), source);
         Assertions.assertTrue(source.contains("BearerTokenAuthenticationPolicy(tokenCredential, scopes)"), source);
-        Assertions.assertTrue(source.contains("AzureKeyCredentialPolicy(\"api-key\", azureKeyCredential)"), source);
+        if ("azure".equals(flavor)) {
+            Assertions.assertTrue(source.contains("AzureKeyCredentialPolicy(\"api-key\", azureKeyCredential)"), source);
+        }
 
         security.setAudience(null);
         String withoutAudience = builderSource(security);

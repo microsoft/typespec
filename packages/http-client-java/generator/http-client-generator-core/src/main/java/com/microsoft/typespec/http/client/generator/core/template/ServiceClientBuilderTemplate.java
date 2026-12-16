@@ -182,8 +182,9 @@ public class ServiceClientBuilderTemplate implements IJavaTemplate<ClientBuilder
                     classBlock.privateMemberVariable("String[] scopes = DEFAULT_SCOPES");
                     classBlock.javadocComment(comment -> {
                         comment.description("Sets the audience used to authenticate with Microsoft Entra ID. "
-                            + "If null, the default audience is used.");
-                        comment.param("audience", "the audience to use for authentication.");
+                            + "Passing null resets the token scopes to their defaults.");
+                        comment.param("audience",
+                            "the resource identifier, not a scope. The builder appends " + "{@code /.default}.");
                         comment.methodReturns("the " + serviceClientBuilderName);
                     });
                     addGeneratedAnnotation(classBlock);

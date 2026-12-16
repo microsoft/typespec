@@ -406,7 +406,7 @@ public class ServiceClientMapper implements IMapper<CodeModel, ServiceClient> {
             }
             securityInfo = securityInfoInJavaSettings;
         }
-        if (settings.isAzureV1()
+        if ((settings.isAzureV1() || settings.isAzureV2())
             && client.getAudience() != null
             && securityInfo.getSecurityTypes().contains(Scheme.SecuritySchemeType.OAUTH2)) {
             securityInfo.setAudience((EnumType) Mappers.getChoiceMapper().map(client.getAudience()));

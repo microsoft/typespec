@@ -841,7 +841,7 @@ export class CodeModelBuilder {
     }
 
     const configurations = client.clientInitialization.serviceConfigurations;
-    if (this.isAzureV1() && configurations?.audience) {
+    if (this.isBranded() && configurations?.audience) {
       // TCGC exposes the synthesized enum through client initialization, not sdkPackage.enums.
       const schema = this.processSchema(configurations.audience, configurations.audience.name);
       compilerAssert(schema.type === SchemaType.Choice, "Audience must be an extensible enum.");
@@ -917,12 +917,11 @@ export class CodeModelBuilder {
           // We take the first {endpoint} variant, including its default URL. The variant does not
           // identify its catalog entry; Azure Core emits the public default first. If another
           // {endpoint} server precedes it, or the order changes, we can pick a different default.
-          const endpoint =
-            this.isAzureV1() && configurations?.audience
-              ? initializationProperty.type.variantTypes.find(
-                  (variant) => variant.kind === "endpoint" && variant.serverUrl === "{endpoint}",
-                )
-              : undefined;
+          const endpoint = codeModelClient.audience
+            ? initializationProperty.type.variantTypes.find(
+                (variant) => variant.kind === "endpoint" && variant.serverUrl === "{endpoint}",
+              )
+            : undefined;
           if (endpoint?.kind === "endpoint") {
             sdkPathParameters = endpoint.templateArguments;
           } else if (initializationProperty.type.variantTypes.length === 2) {

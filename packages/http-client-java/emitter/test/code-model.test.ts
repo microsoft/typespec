@@ -55,7 +55,10 @@ import { cloneOperationParameter } from "../src/operation-utils.js";
 const sseFixturePath = resolvePath(fileURLToPath(new URL("./fixtures/sse.tsp", import.meta.url)));
 
 describe("audience", () => {
-  async function compileAudience(transform: (source: string) => string = (source) => source) {
+  async function compileAudience(
+    transform: (source: string) => string = (source) => source,
+    flavor: "azure" | "azurev2" = "azure",
+  ) {
     const entrypoint = fileURLToPath(new URL("./fixtures/audience.tsp", import.meta.url));
     const sourceFile = await NodeHost.readFile(entrypoint);
     const host: CompilerHost = {
@@ -73,7 +76,7 @@ describe("audience", () => {
     const model = await new CodeModelBuilder(program, {
       program,
       emitterOutputDir: "/code-model-test-output",
-      options: { flavor: "azure", "dev-options": {} },
+      options: { flavor, "dev-options": {} },
       perf: {
         startTimer: () => ({ end: () => 0 }),
         time: (_label, callback) => callback(),
@@ -104,6 +107,17 @@ describe("audience", () => {
     ]);
     expect(client.audienceDefaultScopes).toEqual(["https://public.example.com/.default"]);
     expect(other.audienceDefaultScopes).toEqual(client.audienceDefaultScopes);
+    expect(client.globalParameters?.map((parameter) => parameter.language.default.name)).toContain(
+      "endpoint",
+    );
+  }, 15_000);
+
+  it("generates an audience and keeps the endpoint overridable for Azure V2", async () => {
+    const model = await compileAudience(undefined, "azurev2");
+    const [client, other] = model.clients;
+    expect(client.audience?.language.default.name).toBe("CustomAudience");
+    expect(client.audience).toBe(other.audience);
+    expect(client.audienceDefaultScopes).toEqual(["https://public.example.com/.default"]);
     expect(client.globalParameters?.map((parameter) => parameter.language.default.name)).toContain(
       "endpoint",
     );

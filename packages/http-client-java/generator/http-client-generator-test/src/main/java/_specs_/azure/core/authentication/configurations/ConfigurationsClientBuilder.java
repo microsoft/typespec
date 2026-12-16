@@ -60,9 +60,10 @@ public final class ConfigurationsClientBuilder
     private String[] scopes = DEFAULT_SCOPES;
 
     /**
-     * Sets the audience used to authenticate with Microsoft Entra ID. If null, the default audience is used.
+     * Sets the audience used to authenticate with Microsoft Entra ID. Passing null resets the token scopes to their
+     * defaults.
      *
-     * @param audience the audience to use for authentication.
+     * @param audience the resource identifier, not a scope. The builder appends {@code /.default}.
      * @return the ConfigurationsClientBuilder.
      */
     @Generated
