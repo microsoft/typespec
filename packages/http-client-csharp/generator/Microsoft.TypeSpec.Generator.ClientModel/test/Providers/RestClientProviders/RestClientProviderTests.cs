@@ -99,15 +99,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void QueryAndHeaderWireNamesDoNotShadowClientUri(bool header)
+        [Test]
+        public void QueryAndHeaderWireNamesDoNotShadowClientUri([Values(false, true)] bool header,
+            [Values(false, true)] bool inputNameShadow)
         {
             var clientParameter = InputFactory.EndpointParameter("account", InputPrimitiveType.String,
                 isRequired: true, isEndpoint: false, serializedName: "tenant");
+            var methodName = inputNameShadow ? "tenant" : "filter";
+            var wireName = inputNameShadow ? "filter" : "tenant";
             InputParameter operationParameter = header
-                ? InputFactory.HeaderParameter("filter", InputPrimitiveType.String, isRequired: true, serializedName: "tenant")
-                : InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: true, serializedName: "tenant");
+                ? InputFactory.HeaderParameter(methodName, InputPrimitiveType.String, isRequired: true, serializedName: wireName)
+                : InputFactory.QueryParameter(methodName, InputPrimitiveType.String, isRequired: true, serializedName: wireName);
             var operation = InputFactory.Operation("Send", parameters: [operationParameter],
                 uri: "https://example.test/{tenant}", responses: [InputFactory.OperationResponse([204])]);
             var input = InputFactory.Client("TestClient", parameters: [clientParameter],
@@ -124,15 +126,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             var wire = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
                 invocation.Expression is MemberAccessExpressionSyntax member &&
                 member.Name.Identifier.ValueText == (header ? "Set" : "AppendQuery"));
-            Assert.AreEqual("tenant", ((LiteralExpressionSyntax)wire.ArgumentList.Arguments[0].Expression).Token.ValueText);
+            Assert.AreEqual(wireName, ((LiteralExpressionSyntax)wire.ArgumentList.Arguments[0].Expression).Token.ValueText);
             CollectionAssert.Contains(wire.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
-                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "filter");
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), methodName);
         }
 
-        [TestCase("tenant", "tenant", true)]
-        [TestCase("sourceIoStream", "sourceIoStream", false)]
-        [TestCase("tenant", "tenant_wire", true)]
-        public void ProjectedClientUriParametersUseInputIdentity(string name, string wireName, bool customizeName)
+        [TestCase("tenant", "tenant", true, false)]
+        [TestCase("sourceIoStream", "sourceIoStream", false, false)]
+        [TestCase("tenant", "tenant_wire", true, false)]
+        [TestCase("tenant", "tenant_wire", true, true)]
+        public void ProjectedClientUriParametersUseInputIdentity(string name, string wireName, bool customizeName, bool omitFactoryMetadata)
         {
             var parameter = InputFactory.EndpointParameter(name, InputPrimitiveType.String, isRequired: true,
                 isEndpoint: false, serializedName: wireName);
@@ -142,6 +145,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
                 methods: [InputFactory.BasicServiceMethod("Send", operation)]);
             MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: p =>
             {
+                if (omitFactoryMetadata && ReferenceEquals(p, parameter))
+                {
+                    return new ParameterProvider("customTenant", $"The tenant.", typeof(string));
+                }
                 var result = new ParameterProvider(p);
                 if (customizeName && ReferenceEquals(p, parameter))
                 {

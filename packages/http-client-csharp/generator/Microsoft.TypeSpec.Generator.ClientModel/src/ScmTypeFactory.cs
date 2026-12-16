@@ -34,10 +34,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             var input = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace;
             // A child can also be listed as a root; only repeated input objects are the same declaration.
             var candidates = input.Clients.Distinct().ToDictionary(client => client, ClientProvider.GetClientNameCandidate);
-            var nameCounts = candidates.Values.GroupBy(candidate => candidate.FinalName, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-            var occupiedNames = nameCounts.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var originalNames = candidates.Values.Select(candidate => candidate.OriginalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var projectedSymbols = candidates.ToDictionary(pair => pair.Key,
+                pair => GetGeneratedClientSymbols(pair.Key, pair.Value.FinalName, pair.Value.Namespace).ToArray());
+            var originalSymbols = candidates.ToDictionary(pair => pair.Key,
+                pair => GetGeneratedClientSymbols(pair.Key, pair.Value.OriginalName,
+                    string.IsNullOrEmpty(pair.Key.Namespace) ? PrimaryNamespace : GetCleanNameSpace(pair.Key.Namespace)).ToArray());
+            var occupiedNames = projectedSymbols.Values.SelectMany(symbols => symbols).Select(symbol => symbol.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var originalNames = originalSymbols.Values.SelectMany(symbols => symbols).Select(symbol => symbol.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var reservedTypes = input.Models.Cast<InputType>().Concat(input.Enums)
                 .Where(type => type.External is null)
                 .Select(type =>
@@ -56,27 +61,61 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             var result = new Dictionary<InputClient, string>();
             foreach (var (client, candidate) in candidates)
             {
-                if (!candidate.CanRename ||
-                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.Namespace))))
+                var conflicts = projectedSymbols[client].Where(symbol => !symbol.Shared &&
+                    !originalSymbols[client].Any(original => original.Name == symbol.Name && original.Namespace == symbol.Namespace))
+                    .Any(symbol => reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
+                        candidates.Keys.Where(other => !ReferenceEquals(other, client)).Any(other =>
+                            projectedSymbols[other].Concat(originalSymbols[other]).Any(otherSymbol =>
+                                string.Equals(symbol.Name, otherSymbol.Name, StringComparison.OrdinalIgnoreCase))));
+                if (!candidate.CanRename || !conflicts)
                 {
                     result.Add(client, candidate.Name);
                     continue;
                 }
 
                 var name = candidate.OriginalName;
-                for (int suffix = 1; occupiedNames.Contains(name) || reservedTypes.Contains((name, candidate.Namespace)) ||
-                    (name != candidate.OriginalName && originalNames.Contains(name)); suffix++)
+                var originalNamespace = string.IsNullOrEmpty(client.Namespace) ? PrimaryNamespace : GetCleanNameSpace(client.Namespace);
+                for (int suffix = 1; GetGeneratedClientSymbols(client, name, originalNamespace).Where(symbol => !symbol.Shared)
+                    .Any(symbol => occupiedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
+                        (name != candidate.OriginalName && originalNames.Contains(symbol.Name))); suffix++)
                 {
                     name = $"{candidate.OriginalName}{suffix}";
                 }
-                occupiedNames.Add(name);
+                occupiedNames.UnionWith(GetGeneratedClientSymbols(client, name, originalNamespace).Select(symbol => symbol.Name));
                 result.Add(client, name);
             }
             return result;
         }
 
+        private IEnumerable<(string Name, string Namespace, bool Shared)> GetGeneratedClientSymbols(
+            InputClient client, string name, string typeNamespace)
+        {
+            yield return (name, typeNamespace, false);
+            var customClient = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
+            if (client.InitializedBy.HasFlag(InputClientInitializedBy.Individually) &&
+                customClient?.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public) != false)
+            {
+                yield return ResolveSymbol(name + "Settings", false);
+            }
+            if (client.Parent is null)
+            {
+                yield return ResolveSymbol(ClientOptionsProvider.GetGeneratedName(client, name), ClientOptionsProvider.UseSingletonInstance(client));
+            }
+
+            (string Name, string Namespace, bool Shared) ResolveSymbol(string generatedName, bool shared)
+            {
+                var custom = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, generatedName);
+                return (custom?.Name ?? generatedName, custom?.Type.Namespace ?? typeNamespace, shared);
+            }
+        }
+
         protected override IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames()
-            => ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Clients.Select(ClientProvider.GetNameForCollisionCheck);
+            => ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Clients.Distinct().SelectMany(client =>
+            {
+                var candidate = ClientProvider.GetNameForCollisionCheck(client);
+                return GetGeneratedClientSymbols(client, candidate.Name, candidate.Namespace).Select(symbol =>
+                    (symbol.Name, symbol.Namespace, symbol.Name == candidate.Name ? candidate.OriginalName : symbol.Name));
+            });
 
         public virtual CSharpType MatchConditionsType => typeof(PipelineMessageClassifier);
 

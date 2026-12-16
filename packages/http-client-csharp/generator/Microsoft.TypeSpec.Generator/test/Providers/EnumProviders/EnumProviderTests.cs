@@ -1481,6 +1481,30 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreNotEqual(new TypeProviderWriter(firstProvider).Write().Name, new TypeProviderWriter(secondProvider).Write().Name);
         }
 
+        [TestCase("ECDiffieHellmanKey", "ECDHKey", null)]
+        [TestCase("ECDiffieHellmanKeyValue", "ECDHKey", null)]
+        [TestCase("Keys", "ECDHKey", "ECDiffieHellmanKeyValue")]
+        [TestCase("Keys", "ECDiffieHellmanKey", "ECDHKeyValue")]
+        public void AlgorithmEnumCorrectionsReserveAllGeneratedSymbols(string typeName, string firstName, string? secondName)
+        {
+            MockHelpers.LoadMockGenerator();
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum(typeName, InputPrimitiveType.String, values, isExtensible: true);
+            values.Add(InputFactory.EnumMember.String(firstName, "first", input));
+            if (secondName != null)
+            {
+                values.Add(InputFactory.EnumMember.String(secondName, "second", input));
+            }
+            var provider = EnumProvider.Create(input);
+            var expectedNames = secondName is null ? new[] { firstName } : new[] { firstName, secondName };
+            CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(value => value.Name));
+            var symbolNames = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name)).Append(provider.Name).ToArray();
+
+            Assert.AreEqual(symbolNames.Length, symbolNames.Distinct(StringComparer.Ordinal).Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)
@@ -1636,7 +1660,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
-        public void BuildEnumType_AcronymNormalizationAllowsMatchingTypeName(
+        public void BuildEnumType_AcronymNormalizationPreservesEnclosingTypeName(
             [Values(false, true)] bool isExtensible)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(int));
@@ -1644,19 +1668,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var provider = EnumProvider.Create(input);
 
             Assert.AreEqual("IP", provider.Name);
-            Assert.AreEqual("IP", provider.EnumValues.Single().Name);
+            Assert.AreEqual("Ip", provider.EnumValues.Single().Name);
         }
 
         [TestCase("Ip", "IPValue")]
         [TestCase("IpValue", "IP")]
-        public void BuildEnumType_AcronymNormalizationAllowsMatchingBackingField(string firstName, string secondName)
+        public void BuildEnumType_AcronymNormalizationPreservesBackingFieldNames(string firstName, string secondName)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(int));
             var input = InputFactory.Int32Enum("mockInputEnum", [(firstName, 1), (secondName, 2)], isExtensible: true);
             var provider = EnumProvider.Create(input);
 
             CollectionAssert.AreEqual(
-                firstName == "Ip" ? new[] { "IP", "IPValue" } : new[] { "IPValue", "IP" },
+                firstName == "Ip" ? new[] { "Ip", "IPValue" } : new[] { "IpValue", "IP" },
                 provider.Properties.Select(p => p.Name));
         }
 

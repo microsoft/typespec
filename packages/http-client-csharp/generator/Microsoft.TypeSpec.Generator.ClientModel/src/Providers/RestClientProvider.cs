@@ -949,19 +949,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 /* when the parameter is in operation.uri, it is client parameter
                  * It is not operation parameter and not in inputParamHash list.
                  */
-                var isClientParameter = !inputParamMap.ContainsKey(paramName) && (ClientProvider.ClientParameters.Any(p =>
-                    string.Equals(p.InputParameter?.Name ?? p.Name, paramName, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(p.InputParameter?.OriginalName, paramName, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(p.WireInfo.SerializedName, paramName, StringComparison.OrdinalIgnoreCase))
-                    || _inputClient.Parameters.Any(p => p is InputMethodParameter { ParamAlias: string alias } && string.Equals(alias, paramName, StringComparison.OrdinalIgnoreCase)));
+                var clientParameter = FindClientUriParameter(paramName);
                 CSharpType? type;
                 SerializationFormat? serializationFormat;
                 ValueExpression? valueExpression;
                 InputParameter? inputParam = null;
-                if (isClientParameter)
+                if (!inputParamMap.ContainsKey(paramName) && clientParameter != null)
                 {
-                    GetParamInfo(paramMap[paramName], out type, out serializationFormat, out valueExpression);
+                    GetParamInfo(clientParameter, out type, out serializationFormat, out valueExpression);
                 }
+
                 else
                 {
                     inputParam = inputParamMap[paramName];
@@ -1012,6 +1009,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 pathSpan = pathSpan.Slice(paramEndIndex + 1);
             }
+        }
+
+        private ParameterProvider? FindClientUriParameter(string name)
+        {
+            var parameters = ClientProvider.ClientParameters;
+            var exact = parameters.FirstOrDefault(parameter => parameter.WireInfo.SerializedName == name)
+                ?? parameters.FirstOrDefault(parameter => MatchesInputName(parameter, name, StringComparison.Ordinal));
+            if (exact != null)
+            {
+                return exact;
+            }
+            var matches = parameters.Where(parameter =>
+                string.Equals(parameter.WireInfo.SerializedName, name, StringComparison.OrdinalIgnoreCase) ||
+                MatchesInputName(parameter, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
+
+            static bool MatchesInputName(ParameterProvider parameter, string name, StringComparison comparison)
+                => string.Equals(parameter.InputParameter?.Name ?? parameter.Name, name, comparison) ||
+                    string.Equals(parameter.InputParameter?.OriginalName, name, comparison) ||
+                    parameter.InputParameter is InputMethodParameter { ParamAlias: string alias } &&
+                    string.Equals(alias, name, comparison);
         }
 
         private static void AppendLiteralSegment(ScopedApi uri, string literal, List<MethodBodyStatement> statements)

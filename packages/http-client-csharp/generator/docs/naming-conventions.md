@@ -85,7 +85,8 @@ retains their pre-correction spelling. For example, `sourceECDHKey` stays `Sourc
 decision for declarations and references, including explicit property customizations.
 Model and enum type names share one declaration index, retaining the pre-acronym identity so
 distinct declarations cannot share a generated file. Client names are allocated before their
-request/options/settings providers are built. When retaining the original spelling still conflicts
+request/options/settings providers are built, reserving the settings and options declarations that
+will actually be generated (including shared options). When retaining the original spelling still conflicts
 on a case-insensitive file system, numeric filename disambiguation applies.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
@@ -100,6 +101,9 @@ Parameters derived from model properties use the generated property name convert
 Method-parameter corrections are skipped when they would merge distinct parameters. Forwarding
 matches the retained input identity before comparing generated names; exact case-distinct names
 remain distinct. An operation's path-parameter identity also takes precedence over client wire aliases.
+Client URI placeholders are resolved within the client-parameter scope independently of operation
+query/header names. Settings ownership checks use the spelling before parameter projection, and
+enum corrections reserve the enclosing type and generated backing-field names as well as siblings.
 
 Client initialization preserves exact names and factory-provided parameter customizations. Matching
 handwritten or previously published constructors and options/settings properties retain their chosen

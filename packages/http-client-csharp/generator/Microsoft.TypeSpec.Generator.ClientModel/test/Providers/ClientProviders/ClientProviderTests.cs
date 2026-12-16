@@ -1751,6 +1751,64 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             }
         }
 
+        [TestCase("Settings")]
+        [TestCase("Options")]
+        public void AcronymClientNamesReserveGeneratedCompanions(string suffix)
+        {
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var option = InputFactory.MethodParameter("setting", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("default"), scope: InputParameterScope.Client);
+            var first = InputFactory.Client("ECDHClient", parameters: [endpoint, option]);
+            var second = InputFactory.Client("ECDiffieHellmanClient" + suffix, parameters: [endpoint]);
+            MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var firstProvider = factory.CreateClient(first)!;
+            var secondProvider = factory.CreateClient(second)!;
+            var providers = new TypeProvider[]
+            {
+                firstProvider, secondProvider, firstProvider.RestClient, secondProvider.RestClient,
+                firstProvider.ClientSettings!, secondProvider.ClientSettings!,
+                firstProvider.ClientOptions!, secondProvider.ClientOptions!
+            }.Distinct().ToArray();
+
+            Assert.AreEqual("ECDHClient", firstProvider.Name);
+            Assert.AreEqual(second.Name, secondProvider.Name);
+            Assert.AreEqual(providers.Length, providers.Select(provider => provider.RelativeFilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            foreach (var provider in providers)
+            {
+                Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+            }
+        }
+
+        [Test]
+        public void SharedOptionsDoNotPreventUnrelatedAcronymCorrection()
+        {
+            var first = InputFactory.Client("ECDHClient");
+            var second = InputFactory.Client("OtherClient");
+            MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var firstProvider = factory.CreateClient(first)!;
+            var secondProvider = factory.CreateClient(second)!;
+
+            Assert.AreEqual("ECDiffieHellmanClient", firstProvider.Name);
+            Assert.AreSame(firstProvider.ClientOptions, secondProvider.ClientOptions);
+        }
+
+        [Test]
+        public void ParentOnlyClientsDoNotReserveSettings()
+        {
+            var parent = InputFactory.Client("ParentClient");
+            var first = InputFactory.Client("ECDHClient", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            var second = InputFactory.Client("ECDiffieHellmanClientSettings");
+            MockHelpers.LoadMockGenerator(clients: () => [parent, second]);
+            var firstProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(first)!;
+
+            Assert.AreEqual("ECDiffieHellmanClient", firstProvider.Name);
+            Assert.IsNull(firstProvider.ClientSettings);
+            Assert.IsNull(firstProvider.ClientOptions);
+        }
+
         [Test]
         public void ForwardedClientParametersKeepFieldSignatureBehavior()
         {

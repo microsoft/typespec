@@ -88,7 +88,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// <returns>A ClientOptionsProvider instance.</returns>
         public static ClientOptionsProvider CreateClientOptionsProvider(InputClient inputClient, ClientProvider clientProvider)
         {
-            if (UseSingletonInstance(inputClient, clientProvider))
+            if (UseSingletonInstance(inputClient))
             {
                 if (_singletonInstance == null)
                 {
@@ -113,9 +113,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// should trigger a separate client-specific options type.
         /// </summary>
         /// <param name="inputClient">The input client to check.</param>
-        /// <param name="clientProvider">The client provider supplying effective initialization parameters.</param>
         /// <returns>True if the client can share the singleton options instance, false otherwise.</returns>
-        private static bool UseSingletonInstance(InputClient inputClient, ClientProvider clientProvider)
+        internal static bool UseSingletonInstance(InputClient inputClient)
         {
             var rootClients = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.RootClients;
             if (rootClients.Count <= 1)
@@ -146,7 +145,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
-            foreach (var parameter in clientProvider.GetClientInitializationParameters())
+            foreach (var parameter in ClientProvider.GetClientInitializationParameters(inputClient))
             {
                 // Check if parameter is NOT an ApiVersion or Endpoint parameter
                 if (!parameter.IsApiVersion)
@@ -293,15 +292,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             => modifiers & (TypeSignatureModifiers.Public | TypeSignatureModifiers.Internal | TypeSignatureModifiers.Protected | TypeSignatureModifiers.Private);
 
         protected override string BuildName()
+            => GetGeneratedName(_inputClient, _clientProvider.Name);
+
+        internal static string GetGeneratedName(InputClient inputClient, string clientName)
         {
-            if (UseSingletonInstance(_inputClient, _clientProvider))
+            if (UseSingletonInstance(inputClient))
             {
                 // Use namespace-based naming for singleton
                 return $"{ScmCodeModelGenerator.Instance.TypeFactory.ServiceName}ClientOptions";
             }
 
             // Use client-specific naming
-            return $"{_clientProvider.Name}Options";
+            return $"{clientName}Options";
         }
 
         protected override string BuildNamespace() => _clientProvider.Type.Namespace;

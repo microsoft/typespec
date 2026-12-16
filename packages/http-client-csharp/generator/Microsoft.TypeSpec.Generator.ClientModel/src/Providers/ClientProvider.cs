@@ -466,8 +466,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var name = ScmCodeModelGenerator.Instance.TypeFactory.ClientNames.TryGetValue(inputClient, out var resolvedName)
                 ? resolvedName
                 : candidate.Name;
-            var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(candidate.Namespace, name);
-            return (customType?.Name ?? name, customType?.Type.Namespace ?? candidate.Namespace, candidate.OriginalName);
+            var typeNamespace = string.IsNullOrEmpty(inputClient.Namespace)
+                ? ScmCodeModelGenerator.Instance.TypeFactory.PrimaryNamespace
+                : ScmCodeModelGenerator.Instance.TypeFactory.GetCleanNameSpace(inputClient.Namespace);
+            var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
+            return (customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, candidate.OriginalName);
         }
 
         internal static (string Name, string FinalName, string Namespace, string OriginalName, bool CanRename) GetClientNameCandidate(InputClient inputClient)
@@ -590,13 +593,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 var input = _allClientParameters.FirstOrDefault(p =>
                     !p.IsApiVersion && field.Name == "_" + p.Name.ToVariableName());
-                var parameter = input is null ? field.AsParameter : CreateClientParameter(input);
+                var fieldParameter = field.AsParameter;
+                var parameter = input is null ? fieldParameter : CreateClientParameter(input);
                 if (parameter != null)
                 {
-                    parameter.Field = field;
-                    parameter.DefaultValue = null;
-                    parameter.Validation = field.AsParameter.Validation;
-                    parameters.Add(parameter);
+                    parameters.Add(input is null ? fieldParameter : new ParameterProvider(
+                        parameter.Name, parameter.Description, fieldParameter.Type,
+                        field: field, wireInfo: fieldParameter.WireInfo, validation: fieldParameter.Validation,
+                        location: parameter.Location, inputParameter: input));
                 }
             }
             return parameters;
@@ -1369,11 +1373,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return name;
             }
 
-            var unnormalizedName = name;
             name = name.NormalizeCSharpAcronyms();
             var originalName = originalParameterName.ToIdentifierName();
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
-            if (name != unnormalizedName)
+            if (name != originalName)
             {
                 foreach (var sibling in GetClientInitializationParameters())
                 {
@@ -1398,13 +1401,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         : siblingName;
                     if (name == siblingName || name == siblingProjected)
                     {
-                        return unnormalizedName;
+                        return originalName;
                     }
                 }
                 if (customProperties.Any(p => p.Name == name && p.OriginalName != null &&
-                    p.OriginalName != unnormalizedName && p.OriginalName != name))
+                    p.OriginalName != originalName && p.OriginalName != name))
                 {
-                    return unnormalizedName;
+                    return originalName;
                 }
             }
             if (customProperties.Any(p => p.Name == name || p.OriginalName == name))
@@ -2207,11 +2210,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         internal IReadOnlyList<InputParameter> GetClientInitializationParameters()
+            => GetClientInitializationParameters(_inputClient);
+
+        internal static IReadOnlyList<InputParameter> GetClientInitializationParameters(InputClient client)
         {
-            var clientParamNames = GetEffectiveParameterNames(_inputClient.Parameters);
+            var clientParamNames = GetEffectiveParameterNames(client.Parameters);
             // Initialization aliases supersede operation parameters; deduplicate by wire identity.
-            return _inputClient.Parameters.Concat(
-                _inputClient.Methods.SelectMany(m => m.Operation.Parameters)
+            return client.Parameters.Concat(
+                client.Methods.SelectMany(m => m.Operation.Parameters)
                     .Where(p => p.Scope == InputParameterScope.Client)
                     .Where(p => !IsSupersededByClientParameter(p, clientParamNames)))
                 .DistinctBy(p => p.SerializedName ?? p.Name).ToArray();

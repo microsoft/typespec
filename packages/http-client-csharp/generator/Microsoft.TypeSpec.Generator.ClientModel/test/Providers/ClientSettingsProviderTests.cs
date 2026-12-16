@@ -25,6 +25,37 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 {
     public class ClientSettingsProviderTests
     {
+        [Test]
+        public async Task AlreadyProjectedSettingsPreserveOriginalOwnership()
+        {
+            var first = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var second = InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client("TestClient", parameters: [endpoint, first, second]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var settings = client.ClientSettings!;
+            var names = settings.CanonicalView.Properties.Select(property => property.Name).ToArray();
+
+            CollectionAssert.IsSubsetOf(new[] { "SourceIoStream", "SourceIOStream" }, names);
+            Assert.AreEqual(names.Length, names.Distinct().Count());
+            var syntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(settings).Write().Content).GetRoot();
+            var binding = syntax.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "BindCore");
+            var targets = binding.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                .Select(assignment => assignment.Left).OfType<MemberAccessExpressionSyntax>()
+                .Select(member => member.Name.Identifier.ValueText).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "SourceIoStream", "SourceIOStream" }, targets);
+            var clientSyntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(client).Write().Content).GetRoot();
+            var constructor = clientSyntax.DescendantNodes().OfType<ConstructorDeclarationSyntax>()
+                .Single(declaration => declaration.ParameterList.Parameters.Any(parameter => parameter.Identifier.ValueText == "settings"));
+            StringAssert.EndsWith("SourceIoStream", constructor.Initializer!.ArgumentList.Arguments[2].Expression.ToString());
+            StringAssert.EndsWith("SourceIOStream", constructor.Initializer.ArgumentList.Arguments[3].Expression.ToString());
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task ProjectedSettingsPropertiesPreserveDistinctNames(bool factoryRename)

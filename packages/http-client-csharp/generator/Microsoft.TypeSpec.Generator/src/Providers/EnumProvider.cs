@@ -188,9 +188,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
+                if (projectedNames[i] == Name || IsExtensible && projectedNames[i] + "Value" == Name)
+                {
+                    normalizedNames[i] = previousNames[i];
+                    continue;
+                }
                 for (int j = 0; j < projectedNames.Length; j++)
                 {
-                    if (i != j && (projectedNames[i] == previousNames[j] || projectedNames[i] == projectedNames[j]))
+                    if (i != j && (projectedNames[i] == previousNames[j] || projectedNames[i] == projectedNames[j] ||
+                        IsExtensible && (projectedNames[i] + "Value" == previousNames[j] ||
+                            projectedNames[i] + "Value" == projectedNames[j] ||
+                            projectedNames[i] == previousNames[j] + "Value" ||
+                            projectedNames[i] == projectedNames[j] + "Value")))
                     {
                         normalizedNames[i] = previousNames[i];
                         break;
