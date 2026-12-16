@@ -879,7 +879,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         public void ReentrantBuildSerializationProvidersFallsBackWithoutRebuildingLookup()
         {
             var earlier = new EmptySiblingPartialTestTypeProvider("Earlier", ns: "Sample");
-            var reentrant = new ReentrantSerializationTestTypeProvider("Reentrant", "Sample", earlier.Type);
+            var reentrant = new ReentrantSerializationTestTypeProvider("Reentrant", "Sample", earlier);
             var outputLibrary = new TestOutputLibrary(earlier, reentrant);
             MockHelpers.LoadMockGenerator(createOutputLibrary: () => outputLibrary);
             ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
@@ -967,21 +967,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
 
         private sealed class ReentrantSerializationTestTypeProvider : TestTypeProvider
         {
-            private readonly CSharpType _earlierType;
+            private readonly TypeProvider _earlierProvider;
 
             public int SerializationBuilds { get; private set; }
             public bool? EarlierWasResolvable { get; private set; }
 
-            public ReentrantSerializationTestTypeProvider(string name, string ns, CSharpType earlierType)
+            public ReentrantSerializationTestTypeProvider(string name, string ns, TypeProvider earlierProvider)
                 : base(name, TypeSignatureModifiers.Public, ns: ns)
             {
-                _earlierType = earlierType;
+                _earlierProvider = earlierProvider;
             }
 
             protected override TypeProvider[] BuildSerializationProviders()
             {
                 SerializationBuilds++;
-                EarlierWasResolvable = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(_earlierType);
+                EarlierWasResolvable = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(_earlierProvider.Type);
                 return [];
             }
         }
