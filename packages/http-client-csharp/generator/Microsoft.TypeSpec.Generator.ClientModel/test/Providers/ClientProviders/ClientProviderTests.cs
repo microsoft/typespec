@@ -1723,6 +1723,66 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public void ForwardedClientParametersKeepFieldSignatureBehavior()
+        {
+            var optional = InputFactory.MethodParameter("optionalIoStream", InputPrimitiveType.String,
+                scope: InputParameterScope.Client);
+            var required = InputFactory.MethodParameter("requiredIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var parent = InputFactory.Client("ParentClient");
+            var child = InputFactory.Client("SubClient", parent: parent, parameters: [optional, required],
+                initializedBy: InputClientInitializedBy.Individually | InputClientInitializedBy.Parent);
+            MockHelpers.LoadMockGenerator(clients: () => [parent]);
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(parent)!;
+            var childProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(child)!;
+            var accessor = provider.Methods.Single(method => method.Signature.Name == "GetSubClient");
+            CollectionAssert.AreEqual(new[] { "optionalIOStream", "requiredIOStream" },
+                accessor.Signature.Parameters.Select(parameter => parameter.Name));
+            Assert.IsTrue(accessor.Signature.Parameters.All(parameter => parameter.DefaultValue is null));
+            Assert.AreEqual(ParameterValidationType.AssertNotNull, accessor.Signature.Parameters[1].Validation);
+            var implementation = childProvider.Constructors.Single(constructor =>
+                constructor.Signature.Modifiers == MethodSignatureModifiers.Internal &&
+                constructor.Signature.Parameters[0].Name == "pipeline");
+            Assert.IsTrue(implementation.Signature.Parameters.All(parameter => parameter.DefaultValue is null));
+            var syntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(provider).Write().Content).GetRoot();
+            var methodSyntax = syntax.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "GetSubClient");
+            Assert.IsTrue(methodSyntax.ParameterList.Parameters.All(parameter => parameter.Default is null));
+        }
+
+        [Test]
+        public async Task PublishedClientConstructorOrderPreservesForwardedValues()
+        {
+            var first = InputFactory.MethodParameter("first", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var second = InputFactory.MethodParameter("second", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client("TestClient", parameters: [endpoint, second, first]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            client.EnsureBuilt();
+            client.ProcessTypeForBackCompatibility();
+            var constructors = client.Constructors.Where(constructor =>
+                constructor.Signature.Modifiers == MethodSignatureModifiers.Public &&
+                constructor.Signature.Parameters.Any(parameter => parameter.Name == "first")).ToArray();
+
+            Assert.AreEqual(2, constructors.Length);
+            foreach (var constructor in constructors)
+            {
+                CollectionAssert.AreEqual(new[] { "first", "second" },
+                    constructor.Signature.Parameters.Where(parameter => parameter.Type.Equals(typeof(string)))
+                        .Select(parameter => parameter.Name));
+            }
+            var secondary = constructors.Single(constructor => constructor.Signature.Parameters.Count == 3);
+            CollectionAssert.AreEqual(new[] { "endpoint", "first", "second" },
+                secondary.Signature.Initializer!.Arguments.Take(3).Select(argument => argument.ToDisplayString()));
+            Assert.AreEqual("new global::Sample.TestClientOptions()",
+                secondary.Signature.Initializer.Arguments[3].ToDisplayString());
+        }
+
+        [Test]
         public void TestBuildFields_ForParent_InitializedByBoth_WithSubClientParams_NoCachingField()
         {
             var parentClient = InputFactory.Client("ParentClient");

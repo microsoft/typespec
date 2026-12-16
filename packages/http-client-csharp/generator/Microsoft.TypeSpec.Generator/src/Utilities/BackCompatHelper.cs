@@ -323,6 +323,30 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     restoredParameters[i].Update(name: restoredName);
                 }
 
+                if (!currentParameters.SequenceEqual(restoredParameters, ReferenceEqualityComparer.Instance))
+                {
+                    // This(...) arguments were captured in the target constructor's original order.
+                    foreach (var caller in currentConstructors)
+                    {
+                        if (caller.Signature.Initializer is not { IsBase: false } initializer ||
+                            initializer.Arguments.Count != currentParameters.Count ||
+                            !initializer.Arguments.Select((argument, index) =>
+                                ReferenceEquals(argument, currentParameters[index].AsVariable()) ||
+                                ReferenceEquals(argument, currentParameters[index].InitializationValue)).All(matches => matches))
+                        {
+                            continue;
+                        }
+
+                        var argumentByParameter = new Dictionary<ParameterProvider, ValueExpression>(ReferenceEqualityComparer.Instance);
+                        for (int i = 0; i < currentParameters.Count; i++)
+                        {
+                            argumentByParameter.Add(currentParameters[i], initializer.Arguments[i]);
+                        }
+                        caller.Signature.Update(initializer: new ConstructorInitializer(false,
+                            restoredParameters.Select(parameter => argumentByParameter[parameter]).ToArray()));
+                        caller.Update(signature: caller.Signature);
+                    }
+                }
                 currentConstructor.Signature.Update(parameters: [.. restoredParameters]);
                 currentConstructor.Update(signature: currentConstructor.Signature);
             }

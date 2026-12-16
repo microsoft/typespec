@@ -578,9 +578,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 var input = _allClientParameters.FirstOrDefault(p =>
                     !p.IsApiVersion && field.Name == "_" + p.Name.ToVariableName());
-                var parameter = input is null ? field.AsParameter : CreateParameter(input);
+                var parameter = input is null ? field.AsParameter : CreateClientParameter(input);
                 if (parameter != null)
                 {
+                    parameter.Field = field;
+                    parameter.DefaultValue = null;
+                    parameter.Validation = field.AsParameter.Validation;
                     parameters.Add(parameter);
                 }
             }

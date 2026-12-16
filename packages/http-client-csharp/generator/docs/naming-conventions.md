@@ -1,5 +1,7 @@
 # Automatic naming conversions
 
+<!-- cspell:ignore IOIP XHTTP Ecdiffie -->
+
 The C# HTTP client emitter converts TypeSpec names into C# identifiers and applies additional .NET
 naming conventions. These conversions affect generated API names, not HTTP parameter names, JSON
 property names, or enum values on the wire.

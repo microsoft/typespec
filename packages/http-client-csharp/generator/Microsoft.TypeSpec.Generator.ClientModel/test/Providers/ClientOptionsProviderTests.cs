@@ -617,6 +617,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         }
 
         [Test]
+        public void HoistedDefaultsUseClientSpecificOptions()
+        {
+            var firstParameter = InputFactory.QueryParameter("firstIoStream", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("first"), scope: InputParameterScope.Client);
+            var secondParameter = InputFactory.QueryParameter("secondIoStream", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("second"), scope: InputParameterScope.Client);
+            var firstOperation = InputFactory.Operation("SendFirst", parameters: [firstParameter]);
+            var secondOperation = InputFactory.Operation("SendSecond", parameters: [secondParameter]);
+            var first = InputFactory.Client("FirstClient", methods: [InputFactory.BasicServiceMethod("SendFirst", firstOperation)]);
+            var second = InputFactory.Client("SecondClient", methods: [InputFactory.BasicServiceMethod("SendSecond", secondOperation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            var firstProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(first)!;
+            var secondProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(second)!;
+
+            Assert.AreNotSame(firstProvider.ClientOptions, secondProvider.ClientOptions);
+            Assert.AreEqual("FirstClientOptions", firstProvider.ClientOptions!.Name);
+            Assert.AreEqual("SecondClientOptions", secondProvider.ClientOptions!.Name);
+            CollectionAssert.Contains(firstProvider.ClientOptions.Properties.Select(property => property.Name), "FirstIOStream");
+            CollectionAssert.Contains(secondProvider.ClientOptions.Properties.Select(property => property.Name), "SecondIOStream");
+        }
+
+        [Test]
         public async Task SharedSingletonOptionsArePublicWhenAnyClientIsPublic()
         {
             List<string> apiVersions = ["1.0"];

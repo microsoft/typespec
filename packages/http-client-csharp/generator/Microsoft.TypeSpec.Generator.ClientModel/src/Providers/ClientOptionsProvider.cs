@@ -88,7 +88,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// <returns>A ClientOptionsProvider instance.</returns>
         public static ClientOptionsProvider CreateClientOptionsProvider(InputClient inputClient, ClientProvider clientProvider)
         {
-            if (UseSingletonInstance(inputClient))
+            if (UseSingletonInstance(inputClient, clientProvider))
             {
                 if (_singletonInstance == null)
                 {
@@ -113,8 +113,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// should trigger a separate client-specific options type.
         /// </summary>
         /// <param name="inputClient">The input client to check.</param>
+        /// <param name="clientProvider">The client provider supplying effective initialization parameters.</param>
         /// <returns>True if the client can share the singleton options instance, false otherwise.</returns>
-        private static bool UseSingletonInstance(InputClient inputClient)
+        private static bool UseSingletonInstance(InputClient inputClient, ClientProvider clientProvider)
         {
             var rootClients = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.RootClients;
             if (rootClients.Count <= 1)
@@ -145,7 +146,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
-            foreach (var parameter in inputClient.Parameters)
+            foreach (var parameter in clientProvider.GetClientInitializationParameters())
             {
                 // Check if parameter is NOT an ApiVersion or Endpoint parameter
                 if (!parameter.IsApiVersion)
@@ -293,7 +294,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildName()
         {
-            if (UseSingletonInstance(_inputClient))
+            if (UseSingletonInstance(_inputClient, _clientProvider))
             {
                 // Use namespace-based naming for singleton
                 return $"{ScmCodeModelGenerator.Instance.TypeFactory.ServiceName}ClientOptions";

@@ -40,6 +40,64 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             MockHelpers.LoadMockGenerator();
         }
 
+        [TestCase("tenant", "tenant", true)]
+        [TestCase("sourceIoStream", "sourceIoStream", false)]
+        [TestCase("tenant", "tenant_wire", true)]
+        public void ProjectedClientUriParametersUseInputIdentity(string name, string wireName, bool customizeName)
+        {
+            var parameter = InputFactory.EndpointParameter(name, InputPrimitiveType.String, isRequired: true,
+                isEndpoint: false, serializedName: wireName);
+            var operation = InputFactory.Operation("Send", uri: $"https://example.test/{{{wireName}}}",
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [parameter],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: p =>
+            {
+                var result = new ParameterProvider(p);
+                if (customizeName && ReferenceEquals(p, parameter))
+                {
+                    result.Update(name: "customTenant");
+                }
+                return result;
+            });
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var method = client.RestClient.GetCreateRequestMethod(operation);
+            var syntax = CSharpSyntaxTree.ParseText(method.BodyStatements!.ToDisplayString()).GetRoot();
+            var fieldReferences = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Where(invocation => invocation.Expression is MemberAccessExpressionSyntax member &&
+                    member.Name.Identifier.ValueText == "AppendPath")
+                .SelectMany(invocation => invocation.ArgumentList.Arguments)
+                .SelectMany(argument => argument.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>());
+
+            CollectionAssert.Contains(fieldReferences.Select(identifier => identifier.Identifier.ValueText),
+                "_" + name.ToVariableName());
+            Assert.AreEqual(name, parameter.Name);
+            Assert.AreEqual(wireName, parameter.SerializedName);
+        }
+
+        [Test]
+        public async Task ProjectedClientParameterKeepsCustomizedBackingField()
+        {
+            var parameter = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, serializedName: "stream_token");
+            var operation = InputFactory.Operation("Send", parameters: [parameter],
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [parameter],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            Assert.IsFalse(client.Fields.Any(field => field.Name == "_sourceIoStream"));
+            var method = client.RestClient.GetCreateRequestMethod(operation);
+            var syntax = CSharpSyntaxTree.ParseText(method.BodyStatements!.ToDisplayString()).GetRoot();
+            var query = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery");
+
+            CollectionAssert.Contains(query.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_sourceIoStream");
+            Assert.AreEqual("stream_token", ((LiteralExpressionSyntax)query.ArgumentList.Arguments[0].Expression).Token.ValueText);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void HeadResponseAsBoolUsesProvidedSuccessStatusCodes(bool responseAsBool)

@@ -39,6 +39,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         }
 
         [Test]
+        public async Task Generate_UsesProjectedRequiredParameterCustomization()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var parameter = InputFactory.MethodParameter("ioStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [parameter]);
+            var client = new ClientProvider(input);
+            var schema = JsonNode.Parse(ConfigurationSchemaGenerator.Generate(new TestOutputLibrary([client]))!)!;
+            var properties = schema["properties"]!["Clients"]!["properties"]!["TestClient"]!["properties"]!.AsObject();
+
+            Assert.IsTrue(properties.ContainsKey("CustomStream"));
+            Assert.IsFalse(properties.ContainsKey("IoStream"));
+            Assert.IsFalse(properties.ContainsKey("IOStream"));
+        }
+
+        [Test]
         public void Generate_ReturnsNull_WhenNoClientsWithSettings()
         {
             var output = new TestOutputLibrary([]);
