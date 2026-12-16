@@ -46,5 +46,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 
         public static MethodBodyStatement MoveToElement(this ScopedApi<XmlReader> reader)
             => reader.Invoke(nameof(XmlReader.MoveToElement)).Terminate();
+
+        public static ScopedApi<string> LookupNamespace(this ScopedApi<XmlReader> reader, ValueExpression prefix)
+            => reader.Invoke(nameof(XmlReader.LookupNamespace), prefix).As<string>();
     }
 }

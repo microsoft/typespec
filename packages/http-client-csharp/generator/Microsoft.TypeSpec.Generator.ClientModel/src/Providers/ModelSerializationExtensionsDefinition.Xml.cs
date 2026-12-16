@@ -9,6 +9,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Xml;
 using System.Xml.Linq;
+using System.Xml.Schema;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
@@ -281,23 +282,43 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             // Copies the model's element. Under a name hint, it writes the element with the prefix, namespace and namespace
             // declarations the model wrote it with, as the model's own serialization does. Otherwise, the caller has written
-            // the element, so only the model's attributes and namespace declarations are copied onto it; XmlReader reports
-            // declarations as attributes in the xmlns namespace. They're kept because the writer only declares the prefixes
-            // of the names it writes, not prefixes used in attribute values such as xsi:type="t:Special". The declaration of
-            // the model element's own prefix and a default namespace declaration are dropped: they only scoped the model's
-            // element, and a default declaration would change the namespace of the caller's element. ReadStartElement moves
-            // past an empty element, so there's no content to copy then.
+            // the element, so only the model's attributes are copied onto it, as generated models write nested content.
+            // XmlReader reports namespace declarations as attributes in the xmlns namespace. They aren't copied: the caller's
+            // element can already bind their prefixes to other namespaces, which the writer can't redefine on it and doesn't
+            // let us look up. The writer declares the namespaces of the names it writes, renaming a prefix the caller's
+            // element already binds differently. An xsi:type value is a qualified name, so it's written with
+            // WriteQualifiedName, which binds the type's namespace as well. ReadStartElement moves past an empty element, so
+            // there's no content to copy then.
             var readerTyped = readerVar.As<XmlReader>();
             var copyAttributes = new MethodBodyStatement[]
             {
-                Declare("elementPrefix", typeof(string), readerTyped.Prefix(), out var elementPrefix),
                 new WhileStatement(readerTyped.MoveToNextAttribute())
                 {
-                    new IfStatement(readerTyped.NamespaceURI().NotEqual(Static<XNamespace>().Property(nameof(XNamespace.Xmlns)).Property(nameof(XNamespace.NamespaceName)))
-                        .Or(readerTyped.Prefix().Equal(Literal("xmlns")).And(readerTyped.LocalName().NotEqual(elementPrefix))))
+                    new IfStatement(readerTyped.NamespaceURI().Equal(Static<XNamespace>().Property(nameof(XNamespace.Xmlns)).Property(nameof(XNamespace.NamespaceName))))
                     {
-                        writer.WriteAttributeString(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI(), readerTyped.Value())
-                    }
+                        Continue
+                    },
+                    new IfStatement(readerTyped.LocalName().Equal(Literal("type"))
+                        .And(readerTyped.NamespaceURI().Equal(Static<XmlSchema>().Property(nameof(XmlSchema.InstanceNamespace)))))
+                    {
+                        Declare("typeName", readerTyped.Value(), out ScopedApi<string> typeName),
+                        Declare("separator", typeName.Invoke(nameof(string.IndexOf), Literal(':')).As<int>(), out ScopedApi<int> separator),
+                        Declare(
+                            "typeNamespace",
+                            readerTyped.LookupNamespace(new TernaryConditionalExpression(
+                                separator.LessThan(Int(0)),
+                                Static<string>().Property(nameof(string.Empty)),
+                                typeName.Invoke(nameof(string.Substring), Int(0), separator))),
+                            out ScopedApi<string> typeNamespace),
+                        new IfStatement(typeNamespace.NotEqual(Null))
+                        {
+                            writer.WriteStartAttribute(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI()),
+                            writer.WriteQualifiedName(typeName.Invoke(nameof(string.Substring), separator.Add(Int(1))), typeNamespace),
+                            writer.WriteEndAttribute(),
+                            Continue
+                        }
+                    },
+                    writer.WriteAttributeString(readerTyped.Prefix(), readerTyped.LocalName(), readerTyped.NamespaceURI(), readerTyped.Value())
                 },
                 readerTyped.MoveToElement()
             };

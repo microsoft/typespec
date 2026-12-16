@@ -21,13 +21,26 @@ public static void WriteObjectValue<T>(this global::System.Xml.XmlWriter writer,
                     }
                     else
                     {
-                        string elementPrefix = reader.Prefix;
                         while (reader.MoveToNextAttribute())
                         {
-                            if (((reader.NamespaceURI != global::System.Xml.Linq.XNamespace.Xmlns.NamespaceName) || ((reader.Prefix == "xmlns") && (reader.LocalName != elementPrefix))))
+                            if ((reader.NamespaceURI == global::System.Xml.Linq.XNamespace.Xmlns.NamespaceName))
                             {
-                                writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
+                                continue;
                             }
+                            if (((reader.LocalName == "type") && (reader.NamespaceURI == global::System.Xml.Schema.XmlSchema.InstanceNamespace)))
+                            {
+                                string typeName = reader.Value;
+                                int separator = typeName.IndexOf(':');
+                                string typeNamespace = reader.LookupNamespace((separator < 0) ? string.Empty : typeName.Substring(0, separator));
+                                if ((typeNamespace != null))
+                                {
+                                    writer.WriteStartAttribute(reader.Prefix, reader.LocalName, reader.NamespaceURI);
+                                    writer.WriteQualifiedName(typeName.Substring((separator + 1)), typeNamespace);
+                                    writer.WriteEndAttribute();
+                                    continue;
+                                }
+                            }
+                            writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
                         }
                         reader.MoveToElement();
                     }
