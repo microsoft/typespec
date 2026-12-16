@@ -909,8 +909,14 @@ export class CodeModelBuilder {
       if (initializationProperty.kind === "endpoint") {
         let sdkPathParameters: SdkPathParameter[] = [];
         if (initializationProperty.type.kind === "union") {
-          // Use the caller-supplied URL instead of a catalog endpoint template;
-          // selecting an audience changes authentication, not the endpoint.
+          // Keep the full URL overridable: audience selection changes token scopes, not the endpoint.
+          // For a catalog with two literal URLs, TCGC emits a union like:
+          //   { serverUrl: "{endpoint}", templateArguments: [{ clientDefaultValue: ".../public" }] }
+          //   { serverUrl: "{endpoint}", templateArguments: [{ clientDefaultValue: ".../government" }] }
+          // The legacy two-variant path skips both because it expects a non-{endpoint} template.
+          // We take the first {endpoint} variant, including its default URL. The variant does not
+          // identify its catalog entry; Azure Core emits the public default first. If another
+          // {endpoint} server precedes it, or the order changes, we can pick a different default.
           const endpoint =
             this.isAzureV1() && configurations?.audience
               ? initializationProperty.type.variantTypes.find(
