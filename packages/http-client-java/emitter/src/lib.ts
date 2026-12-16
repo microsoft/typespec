@@ -46,11 +46,8 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default:
           "Java Development Kit (JDK) is not found in PATH. Please install JDK 17 or above. Microsoft Build of OpenJDK can be downloaded from https://learn.microsoft.com/java/openjdk/download",
-        jdkVersion: paramMessage`Java Development Kit (JDK) in PATH is version '${"javaVersion"}'. Please install JDK 17 or above. Microsoft Build of OpenJDK can be downloaded from https://learn.microsoft.com/java/openjdk/download`,
         java: "Java Runtime is not found in PATH. Please install JDK 17 or above. Microsoft Build of OpenJDK can be downloaded from https://learn.microsoft.com/java/openjdk/download",
         javaVersion: paramMessage`Java Runtime in PATH is version '${"javaVersion"}'. Please install JDK 17 or above. Microsoft Build of OpenJDK can be downloaded from https://learn.microsoft.com/java/openjdk/download`,
-        maven:
-          "Apache Maven is not found in PATH. Apache Maven can be downloaded from https://maven.apache.org/download.cgi",
       },
     },
     "multiple-server-not-supported": {
@@ -89,6 +86,21 @@ export const $lib = createTypeSpecLibrary({
       severity: "warning",
       messages: {
         default: paramMessage`${"warningMessage"}`,
+      },
+    },
+    "sse-unsupported": {
+      ...doc("sse-unsupported"),
+      severity: "warning",
+      messages: {
+        default:
+          "Java SSE generation does not support this event stream shape. The operation will continue to return BinaryData.",
+      },
+    },
+    "sse-nonstandard-status-code": {
+      ...doc("sse-nonstandard-status-code"),
+      severity: "warning",
+      messages: {
+        default: paramMessage`SSE operation '${"operationName"}' declares streaming response status codes ${"statusCodes"}. Java generation continues and the generated client accepts these declared responses. WHATWG EventSource expects status 200 for a stream; status 204 means no content.`,
       },
     },
     "no-service": {
@@ -157,6 +169,20 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default:
           "Spread JSON merge-patch payload is not supported. The reason is that a property in JSON merge-patch payload class can: set a value; not set so that value does not change; set to null to remove the value. A parameter on method cannot distinguish the latter 2 cases.",
+      },
+    },
+    "bytes-response-replacement-without-body": {
+      ...doc("bytes-response-replacement-without-body"),
+      severity: "warning",
+      messages: {
+        default: paramMessage`Cannot replace the response of operation '${"operationName"}' with bytes: the emitter cannot fabricate bytes when the HTTP response has no body. The response type override is ignored.`,
+      },
+    },
+    "xml-additional-properties-not-supported": {
+      ...doc("xml-additional-properties-not-supported"),
+      severity: "error",
+      messages: {
+        default: paramMessage`XML additional properties are not supported for model '${"modelName"}'. Use @@alternateType to select a Java model with explicitly named XML properties.`,
       },
     },
     "type-not-supported-on-text-plain": {

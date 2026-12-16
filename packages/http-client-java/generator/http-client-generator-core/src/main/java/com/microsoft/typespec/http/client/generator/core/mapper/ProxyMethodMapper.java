@@ -68,16 +68,18 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
         final String operationName = operation.getLanguage().getJava().getName();
         final ProxyMethod.Builder builder
             = new ProxyMethod.Builder().description(operation.getDescription()).name(operationName).isResumable(false);
-        builder.operationId(getOperationId(operation, settings));
+        String operationId = getOperationId(operation, settings);
+        builder.operationId(operationId);
 
         final List<Integer> expectedStatusCodes = getExpectedResponseStatusCodes(operation);
         builder.responseExpectedStatusCodes(expectedStatusCodes);
+        builder.responseBodylessStatusCodes(getBodylessResponseStatusCodes(operation));
         builder.responseHeaders(getResponseHeaders(operation, settings));
         buildExpectedResponseFields(operation, settings, builder);
         buildUnexpectedResponseExceptionFields(builder, operation, expectedStatusCodes, settings);
         builder.responseContentTypes(getResponseContentTypes(operation));
 
-        final ProxyMethod builderSource = builder.build();
+        ProxyMethod builderSource = null;
         final ProxyMethodParameterProcessor parameterProcessor = new ProxyMethodParameterProcessor(operation, settings);
         final UniqueProxyMethodNameGenerator methodNameGenerator
             = new UniqueProxyMethodNameGenerator(operationName, logger);
@@ -85,6 +87,9 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
             if (parsed.containsKey(request)) {
                 result.put(request, parsed.get(request));
                 continue;
+            }
+            if (builderSource == null) {
+                builderSource = builder.examples(getExamples(operation, operationId, settings)).build();
             }
             final List<ProxyMethod> proxyMethods = createProxyMethods(builderSource, operation, operationName, request,
                 parameterProcessor, methodNameGenerator, settings);
@@ -104,7 +109,7 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
      * @param settings the settings that may use to resolve the operation id.
      * @return the operation id.
      */
-    private String getOperationId(Operation operation, JavaSettings settings) {
+    public String getOperationId(Operation operation, JavaSettings settings) {
         if (!CoreUtils.isNullOrEmpty(operation.getOperationId())) {
             return operation.getOperationId();
         }
@@ -131,6 +136,26 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
             .flatMap(r -> r.getProtocol().getHttp().getStatusCodes().stream())
             .map(s -> s.replace("'", ""))
             .map(Integer::parseInt)
+            .sorted()
+            .collect(Collectors.toList());
+    }
+
+    private static List<Integer> getBodylessResponseStatusCodes(Operation operation) {
+        // A status can appear in both body-bearing and bodyless response variants. Status alone can skip
+        // deserialization only when every variant for that status is bodyless.
+        Set<Integer> bodyStatusCodes = operation.getResponses()
+            .stream()
+            .filter(response -> response.getSchema() != null || Boolean.TRUE.equals(response.getBinary()))
+            .flatMap(response -> response.getProtocol().getHttp().getStatusCodes().stream())
+            .map(status -> Integer.parseInt(status.replace("'", "")))
+            .collect(Collectors.toSet());
+        return operation.getResponses()
+            .stream()
+            .filter(response -> response.getSchema() == null && !Boolean.TRUE.equals(response.getBinary()))
+            .flatMap(response -> response.getProtocol().getHttp().getStatusCodes().stream())
+            .map(status -> Integer.parseInt(status.replace("'", "")))
+            .filter(status -> !bodyStatusCodes.contains(status))
+            .distinct()
             .sorted()
             .collect(Collectors.toList());
     }
@@ -346,7 +371,6 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
         builder.allParameters(r.allParameters);
         builder.specialHeaders(r.specialHeaderParameterNames);
         builder.name(methodNameGenerator.getUniqueName(r.parameters.stream(), contentType));
-        builder.examples(getExamples(operation, builderSource.getOperationId()));
         // The base async proxy method.
         //
         final ProxyMethod method = builder.build();
@@ -526,10 +550,13 @@ public class ProxyMethodMapper implements IMapper<Operation, Map<Request, List<P
      *
      * @param operation the operation containing the examples.
      * @param operationId the operation ID.
-     * @return a map of example names to `ProxyMethodExample` instances, or null if no examples are defined.
+     * @param settings the generator settings.
+     * @return mapped examples, or null if they are not needed.
      */
-    private static Map<String, ProxyMethodExample> getExamples(Operation operation, String operationId) {
-        if (operation.getExtensions() != null
+    protected static Map<String, ProxyMethodExample> getExamples(Operation operation, String operationId,
+        JavaSettings settings) {
+        if ((settings.isGenerateSamples() || settings.isGenerateTests())
+            && operation.getExtensions() != null
             && operation.getExtensions().getXmsExamples() != null
             && operation.getExtensions().getXmsExamples().getExamples() != null
             && !operation.getExtensions().getXmsExamples().getExamples().isEmpty()) {

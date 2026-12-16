@@ -79,6 +79,8 @@ public final class BuiltinOpsImpl {
             @BodyParam("application/json") BinaryData readRequest, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The read operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -115,10 +117,8 @@ public final class BuiltinOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readWithResponseAsync(BinaryData readRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.read(this.client.getEndpoint(), contentType, accept, readRequest,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.read(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, readRequest, requestOptions, context));
     }
 
     /**
@@ -157,9 +157,7 @@ public final class BuiltinOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readWithResponse(BinaryData readRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.readSync(this.client.getEndpoint(), contentType, accept, readRequest, requestOptions,
-            Context.NONE);
+        return service.readSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, readRequest,
+            requestOptions, Context.NONE);
     }
 }

@@ -1,5 +1,30 @@
 # Change Log - @typespec/http
 
+## 1.19.0
+
+### Bug Fixes
+
+- [#10071](https://github.com/microsoft/typespec/pull/10071) Fix route joining to preserve trailing `/` when it would not result in `//`
+- [#12586](https://github.com/microsoft/typespec/pull/12586) Avoid duplicate HTTP diagnostics when resolving file bodies and status codes.
+
+  HTTP metadata queries now return these diagnostics instead of reporting them directly. Callers relying on that side effect outside HTTP validation should report the returned diagnostics.
+
+
+## 1.18.0
+
+### Bug Fixes
+
+- [#12225](https://github.com/microsoft/typespec/pull/12225) Preserve source model and property documentation in generated extern signatures.
+- [#12087](https://github.com/microsoft/typespec/pull/12087) Improve HTTP payload resolution performance for models with many properties by avoiding repeated metadata scans.
+
+
+## 1.17.0
+
+### Bug Fixes
+
+- [#12118](https://github.com/microsoft/typespec/pull/12118) Fix `@statusCode` properties that take their range from `@minValue` and `@maxValue` on a scalar or its base scalar, which were reported as `status-code-invalid`.
+
+
 ## 1.16.0
 
 ### Features

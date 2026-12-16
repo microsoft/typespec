@@ -1,3 +1,4 @@
+import { resolveVirtualPath } from "@typespec/compiler/testing";
 import { beforeEach, expect, it } from "vitest";
 import { ApiTester, compileAndDiagnose, getStandardService } from "./test-host.js";
 
@@ -20,6 +21,41 @@ it("uses deterministic default ports for project files", async () => {
   expect(launchSettings).toBeDefined();
   expect(launchSettings).toContain("https://localhost:7000;http://localhost:5000");
   expect(launchSettings).toContain("http://localhost:5000");
+});
+
+it("emits a .gitignore for build output with the project files", async () => {
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-and-project-files",
+    "skip-format": true,
+  });
+
+  const gitignore = [...result.fs.fs.entries()].find(([path]) => path.endsWith("/.gitignore"))?.[1];
+
+  expect(gitignore).toBeDefined();
+  expect(gitignore).toContain("bin/");
+  expect(gitignore).toContain("obj/");
+});
+
+it("does not emit a .gitignore when it does not emit the project files", async () => {
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-only",
+    "skip-format": true,
+  });
+
+  expect([...result.fs.fs.keys()].some((path) => path.endsWith("/.gitignore"))).toBe(false);
+});
+
+it("does not replace an existing .gitignore even with the overwrite option", async () => {
+  const gitignorePath = resolveVirtualPath("@typespec", "http-server-csharp", ".gitignore");
+  tester.fs.fs.set(gitignorePath, "node_modules/\n");
+
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-and-project-files",
+    "skip-format": true,
+    overwrite: true,
+  });
+
+  expect(result.fs.fs.get(gitignorePath)).toBe("node_modules/\n");
 });
 
 it("uses C# type names for generated type files", async () => {
@@ -119,4 +155,63 @@ it("emits the HTTP service exception filter for server output", async () => {
 
   expect(hasPathEndingWith("/generated/lib/HttpServiceException.cs")).toBe(true);
   expect(hasPathEndingWith("/generated/lib/HttpServiceExceptionFilter.cs")).toBe(true);
+});
+
+it("uses the json encoded name as the serialized value of an enum member", async () => {
+  const [result] = await compileAndDiagnose(
+    tester,
+    getStandardService(`
+      enum Status {
+        @encodedName("application/json", "on")
+        active,
+        @encodedName("application/json", "off")
+        inactive: "inactive-value",
+        @encodedName("application/xml", "xml-pending")
+        pending,
+      }
+
+      model Item {
+        status: Status;
+      }
+
+      op read(): Item;
+    `),
+    { "skip-format": true },
+  );
+  const status = [...result.fs.fs.entries()].find(([path]) =>
+    path.endsWith("/generated/models/Status.cs"),
+  )?.[1];
+
+  expect(status).toContain(`[JsonStringEnumMemberName("on")]`);
+  expect(status).toContain(`[JsonStringEnumMemberName("off")]`);
+  expect(status).toContain(`[JsonStringEnumMemberName("pending")]`);
+  expect(status).not.toContain(`[JsonStringEnumMemberName("active")]`);
+});
+
+it("types a non-integer enum whose members are all encoded as the enum", async () => {
+  const [result] = await compileAndDiagnose(
+    tester,
+    getStandardService(`
+      enum Ratio {
+        @encodedName("application/json", "half")
+        Half: 0.5,
+        @encodedName("application/json", "quarter")
+        Quarter: 0.25,
+      }
+
+      model Item {
+        ratio: Ratio;
+      }
+
+      op read(): Item;
+    `),
+    { "skip-format": true },
+  );
+  const files = [...result.fs.fs.entries()];
+  const item = files.find(([path]) => path.endsWith("/generated/models/Item.cs"))?.[1];
+  const ratio = files.find(([path]) => path.endsWith("/generated/models/Ratio.cs"))?.[1];
+
+  expect(item).toContain("public Ratio Ratio { get; set; }");
+  expect(ratio).toContain(`[JsonStringEnumMemberName("half")]`);
+  expect(ratio).toContain(`[JsonStringEnumMemberName("quarter")]`);
 });

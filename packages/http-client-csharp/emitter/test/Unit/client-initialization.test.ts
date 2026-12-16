@@ -201,4 +201,37 @@ describe("ClientInitialization", () => {
       "paramAlias should be undefined when @paramAlias is not used",
     );
   });
+
+  it("project_endpoint parameter is being propagated", async () => {
+    const program = await typeSpecCompile(
+      `
+        @service
+        @server("{project_endpoint}", "Test", {
+          @Azure.ClientGenerator.Core.clientName("endpoint")
+          project_endpoint: url;
+        })
+        namespace Repro;
+
+        @get
+        @route("/ping")
+        op ping(): void;
+      `,
+      runner,
+      { IsNamespaceNeeded: false, IsTCGCNeeded: true },
+    );
+    const context = createEmitterContext(program);
+    const sdkContext = await createCSharpSdkContext(context);
+    const [root] = createModel(sdkContext);
+
+    const client = root.clients[0];
+    ok(client, "Client should exist");
+    ok(client.parameters, "Client should have parameters");
+    const endpoint = client.parameters.find((p) => p.kind === "endpoint");
+    ok(endpoint && endpoint.kind === "endpoint");
+
+    strictEqual(endpoint.name, "endpoint");
+    strictEqual(endpoint.serializedName, "project_endpoint");
+    strictEqual(endpoint.isEndpoint, true);
+    strictEqual(client.methods[0].operation.uri, "{project_endpoint}");
+  });
 });

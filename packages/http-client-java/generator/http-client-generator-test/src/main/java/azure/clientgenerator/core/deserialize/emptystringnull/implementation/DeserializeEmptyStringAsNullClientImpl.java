@@ -144,6 +144,8 @@ public final class DeserializeEmptyStringAsNullClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -166,8 +168,8 @@ public final class DeserializeEmptyStringAsNullClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.get(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.get(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -191,7 +193,6 @@ public final class DeserializeEmptyStringAsNullClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

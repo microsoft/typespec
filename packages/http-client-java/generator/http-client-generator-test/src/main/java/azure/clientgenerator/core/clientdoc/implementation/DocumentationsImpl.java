@@ -79,6 +79,8 @@ public final class DocumentationsImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Retrieves a plant from the garden by submitting its name.
      * <p><strong>Request Body Schema</strong></p>
@@ -115,10 +117,8 @@ public final class DocumentationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> harvestWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.harvest(this.client.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.harvest(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -156,8 +156,7 @@ public final class DocumentationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> harvestWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.harvestSync(this.client.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.harvestSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 }

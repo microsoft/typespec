@@ -94,6 +94,8 @@ public final class ProtocolDatasImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The withEnvelope operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -113,9 +115,8 @@ public final class ProtocolDatasImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> withEnvelopeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return FluxUtil
-            .withContext(context -> service.withEnvelope(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.withEnvelope(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -137,8 +138,7 @@ public final class ProtocolDatasImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> withEnvelopeWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.withEnvelopeSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.withEnvelopeSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 
     /**
@@ -160,9 +160,8 @@ public final class ProtocolDatasImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> withoutEnvelopeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
         return FluxUtil.withContext(
-            context -> service.withoutEnvelope(this.client.getEndpoint(), accept, requestOptions, context));
+            context -> service.withoutEnvelope(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, context));
     }
 
     /**
@@ -184,7 +183,6 @@ public final class ProtocolDatasImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> withoutEnvelopeWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/event-stream";
-        return service.withoutEnvelopeSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.withoutEnvelopeSync(this.client.getEndpoint(), TEXT_EVENT_STREAM, requestOptions, Context.NONE);
     }
 }

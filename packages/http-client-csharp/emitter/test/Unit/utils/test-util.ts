@@ -52,6 +52,8 @@ export interface TypeSpecCompileOptions {
   NoEmit?: boolean;
   IsVersionNeeded?: boolean;
   IsSseNeeded?: boolean;
+  IsHttpClientNeeded?: boolean;
+  Features?: string[];
 }
 
 export async function typeSpecCompile(
@@ -85,6 +87,7 @@ export async function typeSpecCompile(
   const fileContent = `
     import "@typespec/rest";
     import "@typespec/http";
+    ${options?.IsHttpClientNeeded ? 'import "@typespec/http-client";' : ""}
     import "@typespec/http/streams";
     ${needSse ? 'import "@typespec/events";\nimport "@typespec/sse";' : ""}
     import "@typespec/versioning";
@@ -107,6 +110,7 @@ export async function typeSpecCompile(
   const cliOptions = {
     warningAsError: false,
     noEmit: options?.NoEmit ?? true,
+    configFile: { features: options?.Features ?? [] },
   } as CompilerOptions;
   await host.compile("./", cliOptions);
   return host.program;

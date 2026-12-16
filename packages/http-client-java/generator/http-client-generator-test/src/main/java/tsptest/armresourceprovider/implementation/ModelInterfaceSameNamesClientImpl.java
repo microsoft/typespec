@@ -4,6 +4,8 @@
 
 package tsptest.armresourceprovider.implementation;
 
+import static tsptest.armresourceprovider.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.Delete;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
@@ -21,7 +23,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armresourceprovider.fluent.ModelInterfaceSameNamesClient;
 import tsptest.armresourceprovider.fluent.models.ModelInterfaceSameNameInner;
@@ -99,36 +100,18 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
             @HeaderParam("If-Match") String ifMatch, @HeaderParam("If-None-Match") String ifNoneMatch, Context context);
     }
 
-    /**
-     * Get a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ModelInterfaceDifferentName along with {@link Response} on successful completion of {@link Mono}.
-     */
+    private static final String APPLICATION_JSON = "application/json";
+
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<ModelInterfaceSameNameInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String modelInterfaceDifferentNameName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, APPLICATION_JSON,
+            context), () -> this.client.getContext());
     }
 
-    /**
-     * Get a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ModelInterfaceDifferentName on successful completion of {@link Mono}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<ModelInterfaceSameNameInner> getByResourceGroupAsync(String resourceGroupName,
         String modelInterfaceDifferentNameName) {
@@ -136,35 +119,16 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ModelInterfaceDifferentName along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ModelInterfaceSameNameInner> getByResourceGroupWithResponse(String resourceGroupName,
         String modelInterfaceDifferentNameName, Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, APPLICATION_JSON,
+            context);
     }
 
-    /**
-     * Get a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ModelInterfaceDifferentName.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ModelInterfaceSameNameInner getByResourceGroup(String resourceGroupName,
         String modelInterfaceDifferentNameName) {
@@ -172,38 +136,16 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
             .getValue();
     }
 
-    /**
-     * Delete a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @param ifMatch The request should only proceed if an entity matches this string.
-     * @param ifNoneMatch The request should only proceed if no entity matches this string.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response} on successful completion of {@link Mono}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> deleteWithResponseAsync(String resourceGroupName,
         String modelInterfaceDifferentNameName, String ifMatch, String ifNoneMatch) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, ifMatch,
-                ifNoneMatch, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, ifMatch, ifNoneMatch,
+            context), () -> this.client.getContext());
     }
 
-    /**
-     * Delete a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return A {@link Mono} that completes when a successful response is received.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Void> deleteAsync(String resourceGroupName, String modelInterfaceDifferentNameName) {
         final String ifMatch = null;
@@ -212,19 +154,7 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
             .flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @param ifMatch The request should only proceed if an entity matches this string.
-     * @param ifNoneMatch The request should only proceed if no entity matches this string.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteWithResponse(String resourceGroupName, String modelInterfaceDifferentNameName,
         String ifMatch, String ifNoneMatch, Context context) {
@@ -233,15 +163,7 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
             context);
     }
 
-    /**
-     * Delete a ModelInterfaceDifferentName.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param modelInterfaceDifferentNameName The name of the ModelInterfaceDifferentName.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void delete(String resourceGroupName, String modelInterfaceDifferentNameName) {
         final String ifMatch = null;

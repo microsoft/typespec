@@ -50,6 +50,7 @@ import {
   isNullType,
   isTemplateInstance,
   isType,
+  isTypeRefType,
   isValue,
 } from "./type-utils.js";
 import type {
@@ -168,6 +169,7 @@ import type {
   TypeInstantiationMap,
   TypeMapper,
   TypeOfExpressionNode,
+  TypeRefType,
   TypeReferenceNode,
   TypeSpecScriptNode,
   Union,
@@ -191,7 +193,13 @@ import {
   SyntaxKind,
 } from "./types.js";
 
+/** Properties supplied to create a type before the checker adds its identity and finishing state. */
 export type CreateTypeProps = Omit<Type, "isFinished" | "entityKind" | keyof TypePrototype>;
+
+interface DocComment {
+  value: string;
+  sourceTarget: Node;
+}
 
 enum CheckFlags {
   /** No flags set. */
@@ -334,6 +342,11 @@ class CheckContext<Mapper extends TypeMapper | undefined = TypeMapper | undefine
   }
 }
 
+/**
+ * Advanced access to semantic checking and type creation for a program.
+ * These APIs have weaker stability guarantees than ordinary library APIs; see the
+ * {@link https://typespec.io/docs/handbook/breaking-change-policy/ | breaking change policy}.
+ */
 export interface Checker {
   /** @internal */
   typePrototype: TypePrototype;
@@ -357,25 +370,41 @@ export interface Checker {
   getLiteralType(node: BooleanLiteralNode): BooleanLiteral;
   /** @internal */
   getLiteralType(node: LiteralNode): LiteralType;
+  /**
+   * Clone a type and its owned members, applying optional property overrides.
+   * Decorators run again for a finished type. Referenced types are not recursively cloned.
+   * The overrides must not change the type's kind.
+   */
   cloneType<T extends Type>(type: T, additionalProps?: { [P in keyof T]?: T[P] }): T;
   /** @internal */
   resolveRelatedSymbols(node: IdentifierNode): Sym[] | undefined;
   /** @internal */
   resolveCompletions(node: IdentifierNode): Map<string, TypeSpecCompletionItem>;
+  /**
+   * Initialize the supplied object as an unfinished type, mutating and returning that object.
+   * Call {@link Checker.finishType} once its properties and decorators are ready.
+   */
   createType<T extends (Type extends any ? CreateTypeProps : never)>(
     typeDef: T,
   ): T & TypePrototype & { isFinished: boolean; readonly entityKind: "Type" };
+  /** Create a type and immediately finish it, including running its decorators. */
   createAndFinishType<T extends (Type extends any ? CreateTypeProps : never)>(
     typeDef: T,
   ): T & TypePrototype;
+  /** Run a type's decorators and finishing validators, mark it finished, and return the same object. */
   finishType<T extends Type>(typeDef: T): T;
+  /** Get or create the program's cached string literal type for the supplied value. */
   createLiteralType(value: string, node?: StringLiteralNode): StringLiteral;
+  /** Get or create a numeric literal type, preserving precise {@link Numeric} values. */
   createLiteralType(value: number | Numeric, node?: NumericLiteralNode): NumericLiteral;
+  /** Get or create the program's cached boolean literal type for the supplied value. */
   createLiteralType(value: boolean, node?: BooleanLiteralNode): BooleanLiteral;
+  /** Get or create a literal type matching the JavaScript primitive's kind. */
   createLiteralType(
     value: string | number | boolean,
     node?: StringLiteralNode | NumericLiteralNode | BooleanLiteralNode,
   ): StringLiteral | NumericLiteral | BooleanLiteral;
+  /** Get or create a literal type matching the JavaScript primitive's kind. */
   createLiteralType(
     value: string | number | boolean,
     node?: StringLiteralNode | NumericLiteralNode | BooleanLiteralNode,
@@ -474,6 +503,12 @@ export interface Checker {
 
   /** @internal */
   stats: CheckerStats;
+
+  /**
+   * Get or instantiate the standard `TypeRef<target>` scalar.
+   * @internal
+   */
+  getTypeRefType(target: Type): TypeRefType;
 }
 
 export interface CheckerStats {
@@ -483,6 +518,7 @@ export interface CheckerStats {
   finishedTypes: number;
 }
 
+/** Shared prototype attached to types created by a checker; currently has no public members. */
 interface TypePrototype {}
 
 export interface TypeSpecCompletionItem {
@@ -515,7 +551,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
   const stdTypes: Partial<StdTypes> = {};
   const indeterminateEntities = new WeakMap<Type, IndeterminateEntity>();
-  const docFromCommentForSym = new Map<Sym, string>();
+  const docFromCommentForSym = new Map<Sym, DocComment>();
   const referenceSymCache = new WeakMap<
     TypeReferenceNode | MemberExpressionNode | IdentifierNode,
     Sym | undefined
@@ -589,6 +625,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     isTypeAssignableTo: undefined!,
     isValueOfType: undefined!,
     stats,
+    getTypeRefType,
   };
   const relation = createTypeRelationChecker(program, checker);
   checker.isTypeAssignableTo = relation.isTypeAssignableTo;
@@ -696,6 +733,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
   }
 
+  function getDeclarationContext(ctx: CheckContext, node: Node): CheckContext {
+    // Named concrete declarations are independent of an enclosing template; expressions are not.
+    if (node.symbol.flags & SymbolFlags.Declaration && !isTemplatedNode(node)) {
+      return ctx.maskFlags(CheckFlags.InTemplateDeclaration).exitTemplateObserverScope();
+    }
+    return ctx;
+  }
+
   /**
    * Check a member symbol.
    * @param sym Symbol binding a member node.
@@ -706,7 +751,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     const symbolLinks = getSymbolLinks(sym);
     const parentNode = getSymNode(sym.parent!);
     compilerAssert(parentNode, "Expected member container parent symbol to have a node");
-    const memberContainer = getTypeForNode(parentNode, ctx);
+    const innerCtx = getDeclarationContext(ctx, parentNode);
+    const memberContainer = getTypeForNode(parentNode, innerCtx);
     const type = symbolLinks.declaredType ?? symbolLinks.type;
 
     if (type) {
@@ -714,7 +760,11 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     } else {
       const memberNode = getSymNode(sym);
       compilerAssert(memberNode, "Expected member symbol to have a node");
-      return checkMember(ctx, memberNode as MemberNode, memberContainer as MemberContainerType)!;
+      return checkMember(
+        innerCtx,
+        memberNode as MemberNode,
+        memberContainer as MemberContainerType,
+      )!;
     }
   }
 
@@ -1447,7 +1497,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         return checkDeprecatedNode(node);
       case SyntaxKind.IntersectionExpression:
       case SyntaxKind.UnionExpression:
+      case SyntaxKind.ArrayExpression:
+      case SyntaxKind.TupleExpression:
+      case SyntaxKind.ModelExpression:
       case SyntaxKind.ModelProperty:
+      case SyntaxKind.ModelSpreadProperty:
+      case SyntaxKind.TypeReference:
+      case SyntaxKind.TemplateArgument:
+      case SyntaxKind.TemplateParameterDeclaration:
       case SyntaxKind.OperationSignatureDeclaration:
       case SyntaxKind.OperationSignatureReference:
         return isTypeReferenceContextDeprecated(node.parent!);
@@ -1724,19 +1781,15 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       sym.flags &
         (SymbolFlags.Model |
           SymbolFlags.Scalar |
+          SymbolFlags.Enum |
           SymbolFlags.Alias |
           SymbolFlags.Interface |
           SymbolFlags.Operation |
           SymbolFlags.Union)
     ) {
-      const decl = sym.declarations[0] as TemplateableNode;
+      const decl = sym.declarations[0] as TemplateableNode | EnumStatementNode;
       if (!isTemplatedNode(decl)) {
-        // Not a templated node, and we are moving through a typeref to a new declaration.
-        // Therefore, we are no longer in a template declaration if we were before, and we are
-        // visiting a new declaration, so we exit the active template observer scope, if any.
-        const innerCtx = ctx
-          .maskFlags(CheckFlags.InTemplateDeclaration)
-          .exitTemplateObserverScope();
+        const innerCtx = getDeclarationContext(ctx, decl);
         if (argumentNodes.length > 0) {
           reportCheckerDiagnostic(
             createDiagnostic({
@@ -1806,7 +1859,11 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
       if (sym.flags & SymbolFlags.LateBound) {
         compilerAssert(sym.type, `Expected late bound symbol to have type`);
-        return sym.type;
+        if (sym.type.kind !== "ScalarConstructor") {
+          return sym.type;
+        }
+        // Scalar constructors must also pass through the deprecation check below.
+        baseType = sym.type;
       } else if (sym.flags & SymbolFlags.TemplateParameter) {
         compilerAssert(symNode, "Expected template parameter symbol to have a node");
         const mapped = checkTemplateParameterDeclaration(
@@ -1882,7 +1939,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   }
 
   /**
-   * Check the declared type of a templatable node.
+   * Check the declared type of a referenced declaration.
    * @param node Declaration node
    * @param sym Node Symbol
    * @param mapper Type mapper for template resolution
@@ -1891,20 +1948,22 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   function checkDeclaredTypeOrIndeterminate(
     ctx: CheckContext,
     sym: Sym,
-    node: TemplateableNode,
+    node: TemplateableNode | EnumStatementNode,
   ): Type | IndeterminateEntity {
     const type =
       sym.flags & SymbolFlags.Model
         ? checkModelStatement(ctx, node as ModelStatementNode)
         : sym.flags & SymbolFlags.Scalar
           ? checkScalar(ctx, node as ScalarStatementNode)
-          : sym.flags & SymbolFlags.Alias
-            ? checkAlias(ctx, node as AliasStatementNode)
-            : sym.flags & SymbolFlags.Interface
-              ? checkInterface(ctx, node as InterfaceStatementNode)
-              : sym.flags & SymbolFlags.Operation
-                ? checkOperation(ctx, node as OperationStatementNode)
-                : checkUnion(ctx, node as UnionStatementNode);
+          : sym.flags & SymbolFlags.Enum
+            ? checkEnum(ctx, node as EnumStatementNode)
+            : sym.flags & SymbolFlags.Alias
+              ? checkAlias(ctx, node as AliasStatementNode)
+              : sym.flags & SymbolFlags.Interface
+                ? checkInterface(ctx, node as InterfaceStatementNode)
+                : sym.flags & SymbolFlags.Operation
+                  ? checkOperation(ctx, node as OperationStatementNode)
+                  : checkUnion(ctx, node as UnionStatementNode);
 
     return type;
   }
@@ -2322,7 +2381,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   ): FunctionParameter {
     const links = getSymbolLinks(node.symbol);
 
-    if (links.declaredType) {
+    if (links.declaredType && ctx.mapper === undefined) {
       return links.declaredType as FunctionParameter;
     }
     if (
@@ -2366,7 +2425,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       parameterType = createType({
         ...base,
         mixed: false,
-        type: node.type ? getTypeForNode(node.type) : unknownType,
+        type: node.type ? getTypeForNode(node.type, ctx) : unknownType,
         implementation: node.symbol.value!,
       });
     }
@@ -2727,7 +2786,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       const paramDocs = extractParamDocs(node);
       for (const [name, memberSym] of members) {
         const doc = paramDocs.get(name);
-        if (doc) {
+        if (doc?.value) {
           docFromCommentForSym.set(memberSym, doc);
           const declarationSymbol = memberSym.node?.symbol;
           if (declarationSymbol && declarationSymbol !== memberSym) {
@@ -4754,6 +4813,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       case "Model":
       case "Interface":
       case "Union":
+      case "Scalar":
         if (isTemplateInstance(type)) {
           // this is an alias for some instantiation, so late-bind the instantiation
           lateBindMemberContainer(type);
@@ -5174,7 +5234,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       const propDocs = extractPropDocs(node);
       for (const [name, memberSym] of members) {
         const doc = propDocs.get(name);
-        if (doc) {
+        if (doc?.value) {
           docFromCommentForSym.set(memberSym, doc);
         }
       }
@@ -6518,6 +6578,14 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         type.symbol = createSymbol(type.node, type.name, SymbolFlags.Model | SymbolFlags.LateBound);
         mutate(type.symbol).type = type;
         break;
+      case "Scalar":
+        type.symbol = createSymbol(
+          type.node,
+          type.name,
+          SymbolFlags.Scalar | SymbolFlags.LateBound,
+        );
+        mutate(type.symbol).type = type;
+        break;
       case "Interface":
         type.symbol = createSymbol(
           type.node,
@@ -6904,7 +6972,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     const shouldRunDecorators = !ctx.hasFlags(CheckFlags.InTemplateDeclaration);
     if (!parentTemplate || shouldRunDecorators) {
       const docComment = getDocCommentForSymbol(sym) ?? getOperationParameterDocComment(prop);
-      if (docComment) {
+      if (docComment?.value) {
         type.decorators.unshift(createDocFromCommentDecorator("self", docComment));
       }
     }
@@ -6926,7 +6994,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return false;
   }
 
-  function getOperationParameterDocComment(prop: ModelPropertyNode): string | undefined {
+  function getOperationParameterDocComment(prop: ModelPropertyNode): DocComment | undefined {
     if (prop.parent?.kind !== SyntaxKind.ModelExpression) {
       return undefined;
     }
@@ -6944,17 +7012,20 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return extractParamDocs(operation).get(prop.id.sv);
   }
 
-  function createDocFromCommentDecorator(key: "self" | "returns" | "errors", doc: string) {
+  function createDocFromCommentDecorator(
+    key: "self" | "returns" | "errors",
+    doc: DocComment,
+  ): DecoratorApplication {
     return {
       decorator: docFromCommentDecorator,
       args: [
         { value: createLiteralType(key), jsValue: key },
-        { value: createLiteralType(doc), jsValue: doc },
+        { value: createLiteralType(doc.value), jsValue: doc.value, node: doc.sourceTarget },
       ],
     };
   }
 
-  function getDocCommentForSymbol(sym: Sym | undefined): string | undefined {
+  function getDocCommentForSymbol(sym: Sym | undefined): DocComment | undefined {
     if (!sym) {
       return undefined;
     }
@@ -6969,7 +7040,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     );
   }
 
-  function getDocCommentForType(type: Type | undefined): string | undefined {
+  function getDocCommentForType(type: Type | undefined): DocComment | undefined {
     if (!type) {
       return undefined;
     }
@@ -7012,7 +7083,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       // And as interating with the template declaration is not a supported feature we can just drop it.
       return null;
     } else {
-      return { ...defaultValue, type };
+      // Keep the exact type, which tells serializers the union variant a default matches.
+      return copyValue(defaultValue, { type });
     }
   }
 
@@ -7348,6 +7420,18 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           target: node.targetType,
         }),
       );
+    } else if (
+      links.finalSymbol?.flags &&
+      links.finalSymbol.flags & SymbolFlags.TemplateParameter
+    ) {
+      // e.g. `Bar.a::type` where `a: T` comes from a template: the decorator would never apply.
+      program.reportDiagnostic(
+        createDiagnostic({
+          code: "augment-decorator-target",
+          messageId: "noTemplateParameter",
+          target: node.targetType,
+        }),
+      );
     } else if (links.finalSymbol?.flags && links.finalSymbol.flags & SymbolFlags.Alias) {
       const aliasNode = getSymNode(links.finalSymbol) as AliasStatementNode | undefined;
       compilerAssert(aliasNode, "Expected alias symbol to have a node");
@@ -7439,10 +7523,10 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
     if (targetType.kind === "Operation") {
       const returnTypesDocs = extractReturnsDocs(targetType);
-      if (returnTypesDocs.returns) {
+      if (returnTypesDocs.returns?.value) {
         decorators.unshift(createDocFromCommentDecorator("returns", returnTypesDocs.returns));
       }
-      if (returnTypesDocs.errors) {
+      if (returnTypesDocs.errors?.value) {
         decorators.unshift(createDocFromCommentDecorator("errors", returnTypesDocs.errors));
       }
     } else if (targetType.kind === "ModelProperty") {
@@ -7505,6 +7589,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     if (isInTypeSpecNamespace(type)) {
       stdTypes[type.name as any as keyof StdTypes] = type as any;
     }
+
+    lateBindMemberContainer(type);
+    lateBindMembers(type);
 
     return finishType(type, { skipDecorators: ctx.hasFlags(CheckFlags.InTemplateDeclaration) });
   }
@@ -7722,6 +7809,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       case "EnumValue":
       case "NullValue":
       case "ScalarValue":
+      case "TypeRefValue":
       case "Function":
         return value;
     }
@@ -8718,7 +8806,9 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       !isTypeSpecNamespace(type.namespace)
     )
       return false;
-    if (type.kind === "Scalar") return stdType === undefined || stdType === type.name;
+    if (type.kind === "Scalar") {
+      return !isTypeRefType(program, type) && (stdType === undefined || stdType === type.name);
+    }
     if (stdType === "Array" && type === stdTypes["Array"]) return true;
     if (stdType === "Record" && type === stdTypes["Record"]) return true;
     if (type.kind === "Model") return stdType === undefined || stdType === type.name;
@@ -8727,6 +8817,26 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
 
   function getValueExactType(value: Value): Type | undefined {
     return valueExactTypes.get(value);
+  }
+
+  function getTypeRefType(target: Type): TypeRefType {
+    const node = typespecNamespaceBinding?.exports?.get("TypeRef")?.declarations[0];
+    compilerAssert(
+      node?.kind === SyntaxKind.ScalarStatement,
+      "The standard TypeRef scalar must have a declaration.",
+    );
+    const parameter = getTypeForNode(node.templateParameters[0]);
+    compilerAssert(parameter.kind === "TemplateParameter", "TypeRef must have a type parameter.");
+    const type = getOrInstantiateTemplate(
+      CheckContext.DEFAULT,
+      node,
+      [parameter],
+      [target],
+      { node, mapper: undefined },
+      undefined,
+    );
+    compilerAssert(isTypeRefType(program, type), "TypeRef must instantiate to a reference scalar.");
+    return type;
   }
 }
 
@@ -8998,23 +9108,28 @@ function linkMapper<T extends Type & TemplatedTypeBase>(typeDef: T, mapper?: Typ
   }
 }
 
-function extractMainDoc(type: Type): string | undefined {
+function extractMainDoc(type: Type): DocComment | undefined {
   if (type.node?.docs === undefined) {
     return undefined;
   }
   let mainDoc: string = "";
+  let sourceTarget: Node | undefined;
   for (const doc of type.node.docs) {
-    mainDoc += getDocContent(doc.content);
+    const content = getDocContent(doc.content);
+    if (content.trim()) {
+      sourceTarget = sourceTarget ? type.node : doc;
+    }
+    mainDoc += content;
   }
   const trimmed = mainDoc.trim();
-  return trimmed === "" ? undefined : trimmed;
+  return trimmed === "" ? undefined : { value: trimmed, sourceTarget: sourceTarget ?? type.node };
 }
 
 function extractReturnsDocs(type: Type): {
-  returns: string | undefined;
-  errors: string | undefined;
+  returns: DocComment | undefined;
+  errors: DocComment | undefined;
 } {
-  const result: { returns: string | undefined; errors: string | undefined } = {
+  const result: { returns: DocComment | undefined; errors: DocComment | undefined } = {
     returns: undefined,
     errors: undefined,
   };
@@ -9024,25 +9139,25 @@ function extractReturnsDocs(type: Type): {
   for (const doc of type.node.docs) {
     for (const tag of doc.tags) {
       if (tag.kind === SyntaxKind.DocReturnsTag) {
-        result.returns = getDocContent(tag.content);
+        result.returns = { value: getDocContent(tag.content), sourceTarget: tag };
       }
       if (tag.kind === SyntaxKind.DocErrorsTag) {
-        result.errors = getDocContent(tag.content);
+        result.errors = { value: getDocContent(tag.content), sourceTarget: tag };
       }
     }
   }
   return result;
 }
 
-function extractParamDocs(node: OperationStatementNode): Map<string, string> {
+function extractParamDocs(node: OperationStatementNode): Map<string, DocComment> {
   if (node.docs === undefined) {
     return new Map();
   }
-  const paramDocs = new Map();
+  const paramDocs = new Map<string, DocComment>();
   for (const doc of node.docs) {
     for (const tag of doc.tags) {
       if (tag.kind === SyntaxKind.DocParamTag) {
-        paramDocs.set(tag.paramName.sv, getDocContent(tag.content));
+        paramDocs.set(tag.paramName.sv, { value: getDocContent(tag.content), sourceTarget: tag });
       }
     }
   }
@@ -9051,15 +9166,15 @@ function extractParamDocs(node: OperationStatementNode): Map<string, string> {
 
 function extractPropDocs(
   node: ModelStatementNode | ModelDeclarationExpressionNode,
-): Map<string, string> {
+): Map<string, DocComment> {
   if (node.docs === undefined) {
     return new Map();
   }
-  const propDocs = new Map();
+  const propDocs = new Map<string, DocComment>();
   for (const doc of node.docs) {
     for (const tag of doc.tags) {
       if (tag.kind === SyntaxKind.DocPropTag) {
-        propDocs.set(tag.propName.sv, getDocContent(tag.content));
+        propDocs.set(tag.propName.sv, { value: getDocContent(tag.content), sourceTarget: tag });
       }
     }
   }
@@ -9163,10 +9278,11 @@ function createPassThruContexts(
 }
 
 function createDecoratorContext(program: Program, decApp: DecoratorApplication): DecoratorContext {
-  const passthrough = createPassThruContexts(program, decApp.node!);
+  const target = decApp.node!;
+  const passthrough = createPassThruContexts(program, target);
   const decCtx: DecoratorContext = {
     program,
-    decoratorTarget: decApp.node!,
+    decoratorTarget: target,
     getArgumentTarget: (index: number) => {
       return decApp.args[index]?.node;
     },

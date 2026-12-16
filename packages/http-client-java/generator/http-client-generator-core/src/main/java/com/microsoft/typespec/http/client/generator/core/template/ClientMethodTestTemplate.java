@@ -11,7 +11,6 @@ import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFil
 import com.microsoft.typespec.http.client.generator.core.template.example.ClientMethodExampleWriter;
 import com.microsoft.typespec.http.client.generator.core.template.example.ModelExampleWriter;
 import com.microsoft.typespec.http.client.generator.core.template.example.ProtocolTestWriter;
-import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import java.util.Set;
 
 public class ClientMethodTestTemplate implements IJavaTemplate<TestContext<ClientMethodExample>, JavaFile> {
@@ -27,16 +26,16 @@ public class ClientMethodTestTemplate implements IJavaTemplate<TestContext<Clien
 
     @Override
     public void write(TestContext<ClientMethodExample> testContext, JavaFile context) {
+        write(testContext, context, new ClientMethodExampleWriter(testContext.getTestCase()));
+    }
 
+    public void write(TestContext<ClientMethodExample> testContext, JavaFile context,
+        ClientMethodExampleWriter caseWriter) {
         final String className = testContext.getTestCase().getFilename() + "Tests";
 
         ProtocolTestWriter writer = new ProtocolTestWriter(testContext);
         ClientMethodExample clientMethodExample = testContext.getTestCase();
         ClientMethod clientMethod = clientMethodExample.getClientMethod();
-        ClientMethodExampleWriter caseWriter = new ClientMethodExampleWriter(clientMethod,
-            CodeNamer.toCamelCase(clientMethodExample.getSyncClient().getClassName()),
-            clientMethodExample.getProxyMethodExample());
-
         Set<String> imports = writer.getImports();
         clientMethod.getReturnValue().getType().addImportsTo(imports, false);
         imports.addAll(caseWriter.getImports());

@@ -50,7 +50,7 @@ public final class BoolAsStringProperty implements JsonSerializable<BoolAsString
     @Override
     public JsonWriter toJson(JsonWriter jsonWriter) throws IOException {
         jsonWriter.writeStartObject();
-        jsonWriter.writeBooleanField("value", this.value);
+        jsonWriter.writeStringField("value", Boolean.toString(this.value));
         return jsonWriter.writeEndObject();
     }
 
@@ -72,7 +72,7 @@ public final class BoolAsStringProperty implements JsonSerializable<BoolAsString
                 reader.nextToken();
 
                 if ("value".equals(fieldName)) {
-                    value = reader.getBoolean();
+                    value = encode.booleannamespace.implementation.ClientUtils.readEncodedBoolean(reader);
                 } else {
                     reader.skipChildren();
                 }

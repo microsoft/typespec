@@ -21,8 +21,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
     public class ModelProvider : TypeProvider
     {
         private const string AdditionalBinaryDataPropsFieldDescription = "Keeps track of any properties unknown to the library.";
+        private const string RequestSuffix = "Request";
         private const string ResponseSuffix = "Response";
         private readonly InputModelType _inputModel;
+        internal InputModelType InputModel => _inputModel;
+
         // Note the description cannot be built from the constructor as it would lead to a circular dependency between the base
         // and derived models resulting in a stack overflow.
         protected override FormattableString BuildDescription()
@@ -71,7 +74,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private List<FieldProvider>? _additionalPropertyFields;
         private List<PropertyProvider>? _additionalPropertyProperties;
         private ModelProvider? _baseModelProvider;
+        private ModelProvider? _backCompatBaseModelProvider;
         private ConstructorProvider? _fullConstructor;
+        private ConstructorProvider? _nonValidatingInheritanceConstructor;
+        private bool? _needsNonValidatingInheritanceConstructor;
         internal PropertyProvider? DiscriminatorProperty { get; private set; }
 
         private readonly bool _isDiscriminatedBaseType;
@@ -87,9 +93,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         public bool IsUnknownDiscriminatorModel => _inputModel.IsUnknownDiscriminatorModel;
 
+        internal bool HasTypeIdentity(CSharpType type)
+            => string.IsNullOrEmpty(type.Namespace)
+                ? type.Name == (CachedType?.Name ?? CustomCodeView?.Name ?? BuildName()) :
+                CachedType is { } cached ? cached.AreNamesEqual(type) :
+                type.Name == (CustomCodeView?.Name ?? BuildName()) &&
+                type.Namespace == (CustomCodeView?.Type.Namespace ?? BuildNamespace());
+
         // Whether this model is reused from another shipped package (linked via an `external` block)
         // rather than emitted by this library. Such a type's constructor surface is owned elsewhere.
         internal bool IsExternal => _inputModel.External is not null;
+
+        /// <summary>
+        /// Gets explicitly customized members that own properties added to an externally mapped base model.
+        /// </summary>
+        public IEnumerable<PropertyProvider> ExternalPropertyReplacements => CanonicalView.Properties.Where(property =>
+            property.OriginalName is not null &&
+            property.InputProperty?.EnclosingType is InputModelType { External: not null } owner &&
+            owner != _inputModel);
 
         public string? DiscriminatorValue => _inputModel.DiscriminatorValue;
 
@@ -104,10 +125,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private IDictionary<string, CSharpType> LastContractPropertiesMap
             => _lastContractPropertiesMap ??= LastContractView?.Properties
-                .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers))
+                .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))
                 .ToDictionary(p => p.Name, p => p.Type) ?? [];
 
         private IDictionary<string, CSharpType>? _lastContractPropertiesMap;
+
+        // Names of properties already reported as unable to keep their last contract type. Properties can be
+        // built more than once (e.g. for the spec view), so this is used to report each property only once.
+        private HashSet<string>? _reportedUnavailableBackcompatPropertyTypes;
 
         private IReadOnlyList<ModelProvider> BuildDerivedModels()
         {
@@ -200,6 +225,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             base.ResetConstructors();
             _fullConstructor = null;
+            _nonValidatingInheritanceConstructor = null;
+            _needsNonValidatingInheritanceConstructor = null;
         }
 
         protected FieldProvider? RawDataField
@@ -252,13 +279,113 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected override CSharpType? BuildBaseType()
         {
+            var currentBase = BuildCurrentBaseType();
+            return BuildBaseTypeForBackCompatibility(currentBase);
+        }
+
+        /// <summary>
+        /// Returns the model base type after applying backward compatibility against <see cref="LastContractView"/>.
+        /// Restoration is limited to compatible generated roots and mapped bases recognized by the type factory.
+        /// </summary>
+        /// <param name="currentBase">The base type selected from custom code or the current input model.</param>
+        private CSharpType? BuildBaseTypeForBackCompatibility(CSharpType? currentBase)
+        {
+            // Property validation can resolve a type that points back to this model before its Type
+            // has been cached. Keep that nested resolution on the current hierarchy rather than
+            // re-entering restoration and recursively materializing the same property graph.
+            if (_isResolvingBackCompatBaseType)
+            {
+                return currentBase;
+            }
+
+            _isResolvingBackCompatBaseType = true;
+            try
+            {
+                return BuildBaseTypeForBackCompatibilityCore(currentBase);
+            }
+            finally
+            {
+                _isResolvingBackCompatBaseType = false;
+            }
+        }
+
+        internal bool CanRestoreLastContractModelBase(ModelProvider candidate)
+            => candidate is not SystemObjectModelProvider mappedBase ||
+                !RequiresParameterlessBaseConstructor || mappedBase.HasCallableParameterlessConstructor;
+
+        /// <summary>
+        /// Whether generated constructors require a base constructor callable without arguments.
+        /// Used to validate a mapped last-contract base before committing the restored hierarchy.
+        /// </summary>
+        protected virtual bool RequiresParameterlessBaseConstructor => false;
+
+        private CSharpType? BuildBaseTypeForBackCompatibilityCore(CSharpType? currentBase)
+        {
+            // A mapped external model's CLR hierarchy is owned by its wrapped system type.
+            if (this is SystemObjectModelProvider)
+            {
+                return currentBase;
+            }
+
+            var previousBase = LastContractView?.BaseType;
+            if (previousBase is null || previousBase.IsGenericType || IsInBaseTypeHierarchy(currentBase, previousBase))
+            {
+                return currentBase;
+            }
+
+            // Keep this policy deliberately conservative. Conflicting custom bases, structs, polymorphic
+            // models, and models with descendants require broader hierarchy reconciliation and are left unchanged.
+            // Unrelated custom members do not prevent restoring a compatible mapped base.
+            if (CustomCodeView?.BaseType is not null ||
+                DeclarationModifiers.HasFlag(TypeSignatureModifiers.Struct) ||
+                _inputModel.DiscriminatorProperty is not null ||
+                _inputModel.DiscriminatorValue is not null ||
+                _inputModel.DerivedModels.Count > 0 ||
+                _inputModel.DiscriminatedSubtypes.Count > 0)
+            {
+                return currentBase;
+            }
+
+            if (CodeModelGenerator.Instance.SourceInputModel.ApiCompatBaseline.ReferencesSuppressedType(previousBase))
+            {
+                CodeModelGenerator.Instance.Emitter.Info(
+                    $"Skipping back-compat base type restoration for model '{BuildNamespace()}.{BuildName()}'; base type '{previousBase.FullyQualifiedName}' is an accepted removal in the ApiCompat baseline.",
+                    BackCompatibilityChangeCategory.BaselineAcceptedRemovalSkipped);
+                return currentBase;
+            }
+
+            var resolver = new BackCompatModelBaseResolver(this);
+            if (!resolver.TryResolve(previousBase, out var previousBaseProvider))
+            {
+                if (!_hasReportedIncompatibleBackcompatBaseType)
+                {
+                    CodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                        DiagnosticCodes.IncompatibleBackcompatBaseType,
+                        $"Could not preserve base type '{previousBase.FullyQualifiedName}' on model '{BuildNamespace()}.{BuildName()}'; automatic restoration is limited to compatible generated or mapped root-model bases.");
+                    _hasReportedIncompatibleBackcompatBaseType = true;
+                }
+                return currentBase;
+            }
+
+            // Keep the restored provider local to this model. A downstream fallback may synthesize a
+            // mapped contract specifically for this hierarchy, so publishing it in the global type map
+            // could change constructor and serialization behavior for unrelated models with the same base.
+            _backCompatBaseModelProvider = previousBaseProvider;
+            CodeModelGenerator.Instance.Emitter.Info(
+                $"Changed base type of model '{BuildName()}' from '{currentBase?.FullyQualifiedName ?? "object"}' to '{previousBaseProvider.Type.FullyQualifiedName}' to match the last contract.",
+                BackCompatibilityChangeCategory.ModelBaseTypePreserved);
+            return previousBaseProvider.Type;
+        }
+
+        private bool _hasReportedIncompatibleBackcompatBaseType;
+        private bool _isResolvingBackCompatBaseType;
+
+        private CSharpType? BuildCurrentBaseType()
+        {
             if (CustomCodeView?.BaseType != null)
             {
                 var customBase = CustomCodeView.BaseType;
 
-                // If the custom base type doesn't have a resolved namespace, then try to resolve it from the input model map.
-                // This will happen if a model is customized to inherit from another generated model, but that generated model
-                // was not also defined in custom code so Roslyn does not recognize it.
                 if (string.IsNullOrEmpty(customBase.Namespace))
                 {
                     if (CodeModelGenerator.Instance.TypeFactory.TypeProvidersByName.TryGetValue(
@@ -268,8 +395,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         return resolvedModel.Type;
                     }
 
-                    // Force-create all input models so that visitors run (which may rename models
-                    // via TypeProvider.Update) and TypeProvidersByName is fully populated.
                     foreach (var model in CodeModelGenerator.Instance.InputLibrary.InputNamespace.Models)
                     {
                         CodeModelGenerator.Instance.TypeFactory.CreateModel(model);
@@ -293,12 +418,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return customBase;
             }
 
-            if (_inputModel.BaseModel == null)
-            {
-                return null;
-            }
+            return _inputModel.BaseModel is null
+                ? null
+                : CodeModelGenerator.Instance.TypeFactory.CreateModel(_inputModel.BaseModel)?.Type;
+        }
 
-            return CodeModelGenerator.Instance.TypeFactory.CreateModel(_inputModel.BaseModel)?.Type;
+        private static bool IsInBaseTypeHierarchy(CSharpType? currentBase, CSharpType previousBase)
+        {
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            for (var type = currentBase; type is not null && visited.Add(type.FullyQualifiedName); type = type.BaseType)
+            {
+                if (type.AreNamesEqual(previousBase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         protected override TypeProvider[] BuildSerializationProviders()
@@ -309,6 +444,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Models", $"{Name}.cs");
 
         protected override string BuildName()
+        {
+            return CodeModelGenerator.Instance.TypeFactory.ModelNames.TryGetValue(_inputModel, out var name)
+                ? name
+                : BuildNameWithoutCollisionCheck();
+        }
+
+        internal (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
+        {
+            var name = BuildNameWithoutCollisionCheck();
+            var originalName = _inputModel.IsExactName ? _inputModel.Name : _inputModel.Name.ToIdentifierName().NormalizeCSharpAcronyms();
+            var typeNamespace = BuildNamespace();
+            var customType = base.BuildCustomCodeView(name, typeNamespace);
+            var canRename = !_inputModel.IsExactName && name != originalName &&
+                name == RenameModelSuffix(originalName);
+            return (name, customType?.Name ?? name, originalName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
+                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
+        }
+
+        private string BuildNameWithoutCollisionCheck()
         {
             if (_inputModel.IsExactName)
             {
@@ -321,8 +475,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private protected override string NormalizeTypeName(string name)
         {
             var normalizedName = base.NormalizeTypeName(name);
-            if (_inputModel.Usage.HasFlag(InputModelTypeUsage.Error) ||
-                !normalizedName.EndsWith(ResponseSuffix, StringComparison.Ordinal))
+            var renamedName = RenameModelSuffix(normalizedName);
+            if (renamedName == normalizedName)
             {
                 return normalizedName;
             }
@@ -335,7 +489,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return normalizedName;
             }
 
-            return $"{normalizedName[..^ResponseSuffix.Length]}Result";
+            return renamedName;
+        }
+
+        private string RenameModelSuffix(string name)
+        {
+            if (name.EndsWith(RequestSuffix, StringComparison.Ordinal))
+            {
+                return $"{name[..^RequestSuffix.Length]}Content";
+            }
+
+            if (!_inputModel.Usage.HasFlag(InputModelTypeUsage.Error) &&
+                name.EndsWith(ResponseSuffix, StringComparison.Ordinal))
+            {
+                return $"{name[..^ResponseSuffix.Length]}Result";
+            }
+
+            return name;
         }
 
         private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
@@ -343,7 +513,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var typeNamespace = generatedTypeNamespace ?? BuildNamespace();
             var typeName = generatedTypeName ?? BuildName();
             var customCodeView = base.BuildCustomCodeView(typeName, typeNamespace);
-            return customCodeView ?? BuildResponseSuffixFallbackView(
+            return customCodeView ?? BuildModelSuffixFallbackView(
                 typeName,
                 typeNamespace,
                 (name, ns) => base.BuildCustomCodeView(name, ns));
@@ -354,13 +524,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var typeNamespace = generatedTypeNamespace ?? CustomCodeView?.Type.Namespace ?? BuildNamespace();
             var typeName = generatedTypeName ?? CustomCodeView?.Name ?? BuildName();
             var lastContractView = base.BuildLastContractView(typeName, typeNamespace);
-            return lastContractView ?? BuildResponseSuffixFallbackView(
+            return lastContractView ?? BuildModelSuffixFallbackView(
                 typeName,
                 typeNamespace,
                 (name, ns) => base.BuildLastContractView(name, ns));
         }
 
-        private TypeProvider? BuildResponseSuffixFallbackView(
+        private TypeProvider? BuildModelSuffixFallbackView(
             string typeName,
             string typeNamespace,
             Func<string, string, TypeProvider?> buildView)
@@ -372,9 +542,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             var originalName = _inputModel.Name.ToIdentifierName();
             var normalizedOriginalName = originalName.NormalizeCSharpAcronyms();
-            if (!normalizedOriginalName.EndsWith(ResponseSuffix, StringComparison.Ordinal) ||
+            var renamedName = RenameModelSuffix(normalizedOriginalName);
+            if (renamedName == normalizedOriginalName ||
                 originalName == typeName ||
-                typeName != $"{normalizedOriginalName[..^ResponseSuffix.Length]}Result")
+                typeName != renamedName)
             {
                 return null;
             }
@@ -449,14 +620,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 fields.AddRange(AdditionalPropertyFields);
             }
 
+            fields.AddRange(SharedCollectionFields.Values);
             foreach (var property in _inputModel.Properties)
             {
-                if (IsDiscriminator(property))
+                if (IsDiscriminator(property) || SharedCollectionFields.ContainsKey(property))
                 {
                     continue;
                 }
 
-                var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.ContainsKey(property.Name)).Value?[property.Name];
+                var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.ContainsKey(property.OriginalName)).Value?[property.OriginalName];
                 if (derivedProperty is not null)
                 {
                     if (!DomainEqual(property, derivedProperty))
@@ -472,6 +644,34 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. fields];
         }
 
+        private Dictionary<InputModelProperty, FieldProvider>? _sharedCollectionFields;
+        private Dictionary<InputModelProperty, FieldProvider> SharedCollectionFields => _sharedCollectionFields ??= BuildSharedCollectionFields();
+
+        private Dictionary<InputModelProperty, FieldProvider> BuildSharedCollectionFields()
+        {
+            Dictionary<InputModelProperty, FieldProvider> fields = [];
+            foreach (var property in _inputModel.Properties)
+            {
+                if (IsDiscriminator(property)
+                    || !InputDerivedProperties.Values.Any(properties => properties.TryGetValue(property.OriginalName, out var candidate)
+                        && DomainEqual(property, candidate) && property.IsReadOnly != candidate.IsReadOnly)
+                    || EnumerateBaseModels().Any(model => model.Properties.Any(candidate =>
+                        candidate.OriginalName == property.OriginalName && DomainEqual(candidate, property))))
+                {
+                    continue;
+                }
+                if (CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(property.Type) is { IsCollection: true } type)
+                {
+                    fields.Add(property, new FieldProvider(
+                        FieldModifiers.Private | FieldModifiers.Protected,
+                        type.PropertyInitializationType.WithNullable(type.IsNullable),
+                        $"_{property.Name.ToVariableName()}",
+                        this));
+                }
+            }
+            return fields;
+        }
+
         private static bool IsDiscriminator(InputProperty property)
         {
             return property is InputModelProperty modelProperty && modelProperty.IsDiscriminator;
@@ -483,6 +683,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (baseType is null)
             {
                 return null;
+            }
+
+            if (_backCompatBaseModelProvider is not null &&
+                _backCompatBaseModelProvider.Type.AreNamesEqual(baseType))
+            {
+                return _backCompatBaseModelProvider;
             }
 
             if (CodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(baseType, out var provider)
@@ -529,9 +735,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     if (valueType.IsUnion)
                     {
+                        bool needsNullableBucket = _inputModel.AdditionalProperties is InputNullableType;
                         foreach (var unionType in valueType.UnionItemTypes)
                         {
-                            AddFieldForAdditionalProperties(unionType, fields, true);
+                            var fieldType = needsNullableBucket ? unionType.WithNullable(true) : unionType;
+                            if (AddFieldForAdditionalProperties(fieldType, fields, true))
+                            {
+                                needsNullableBucket = false;
+                            }
                         }
                     }
                     else
@@ -544,7 +755,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return fields;
         }
 
-        private void AddFieldForAdditionalProperties(CSharpType valueType, List<FieldProvider> fields, bool isUnionType)
+        private bool AddFieldForAdditionalProperties(CSharpType valueType, List<FieldProvider> fields, bool isUnionType)
         {
             var originalType = new CSharpType(typeof(IDictionary<,>), typeof(string), valueType);
             var additionalPropsType = ReplaceUnverifiableType(originalType);
@@ -552,14 +763,48 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if ((isUnionType && additionalPropsType.ContainsBinaryData)
                 || additionalPropsType.Equals(_additionalBinaryDataPropsFieldType))
             {
-                return;
+                return false;
             }
 
-            fields.Add(new(
+            var field = new FieldProvider(
                 FieldModifiers.Private,
                 additionalPropsType,
                 BuildAdditionalTypePropertiesFieldName(additionalPropsType.ElementType),
-                this));
+                this);
+            field.Update(suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(_inputModel.AdditionalProperties));
+            fields.Add(field);
+            return true;
+        }
+
+        internal IEnumerable<string> GetAdditionalPropertyNamesForBackCompatibility()
+        {
+            if (_inputModel.AdditionalProperties is null)
+            {
+                yield break;
+            }
+
+            // Use the same field/type naming as emission, without populating Properties or RawDataField:
+            // those caches walk the base hierarchy while restoration is still choosing that hierarchy.
+            var fields = BuildAdditionalPropertyFields();
+            for (var i = 0; i < fields.Count; i++)
+            {
+                yield return i == 0 ? AdditionalPropertiesHelper.DefaultAdditionalPropertiesPropertyName : fields[i].Name.ToIdentifierName();
+            }
+
+            if (CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(_inputModel.AdditionalProperties) is not { } valueType)
+            {
+                yield break;
+            }
+            var dictionaryType = ReplaceUnverifiableType(new CSharpType(typeof(IDictionary<,>), typeof(string), valueType));
+            if (dictionaryType.ElementType.IsUnion && dictionaryType.ElementType.UnionItemTypes.Any(type => !type.IsFrameworkType) ||
+                !valueType.IsUnion && dictionaryType.Equals(_additionalBinaryDataPropsFieldType))
+            {
+                // Conservatively reserve the raw-data property if its type can be exposed. Whether the
+                // final hierarchy supplies a raw-data field is deliberately not evaluated here.
+                yield return fields.Count == 0
+                    ? AdditionalPropertiesHelper.DefaultAdditionalPropertiesPropertyName
+                    : AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName.ToIdentifierName();
+            }
         }
 
         private List<PropertyProvider> BuildAdditionalPropertyProperties()
@@ -582,7 +827,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     propertyType,
                     i == 0 ? AdditionalPropertiesHelper.DefaultAdditionalPropertiesPropertyName : field.Name.ToIdentifierName(),
                     assignment,
-                    this)
+                    this,
+                    suppressions: field.Suppressions)
                 {
                     BackingField = field,
                     IsAdditionalProperties = true
@@ -652,7 +898,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var derivedModelProperties = derivedModel.Properties;
                 if (derivedModelProperties.Count > 0)
                 {
-                    derivedProperties[derivedModel] = derivedModelProperties.ToDictionary(p => p.Name);
+                    derivedProperties[derivedModel] = derivedModelProperties.ToDictionary(p => p.OriginalName);
                 }
             }
             return derivedProperties;
@@ -675,20 +921,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             HashSet<string> skippedBasePropertyNames = [];
             foreach (var baseModelProvider in EnumerateBaseModelProviders())
             {
-                foreach (var baseProperty in baseModelProvider._inputModel.Properties)
+                var inputProperties = baseModelProvider is SystemObjectModelProvider mappedBase
+                    ? mappedBase.MappedInputProperties
+                    : baseModelProvider._inputModel.Properties;
+                foreach (var baseProperty in inputProperties)
                 {
-                    if (baseProperties.ContainsKey(baseProperty.Name) || skippedBasePropertyNames.Contains(baseProperty.Name))
+                    if (baseProperties.ContainsKey(baseProperty.OriginalName) ||
+                        skippedBasePropertyNames.Contains(baseProperty.OriginalName))
                     {
                         continue;
                     }
 
                     if (baseModelProvider.ShouldSkipDerivedModelProperties)
                     {
-                        skippedBasePropertyNames.Add(baseProperty.Name);
+                        skippedBasePropertyNames.Add(baseProperty.OriginalName);
                     }
                     else
                     {
-                        baseProperties.Add(baseProperty.Name, baseProperty);
+                        baseProperties.Add(baseProperty.OriginalName, baseProperty);
                     }
                 }
             }
@@ -699,15 +949,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .Where(p => p.IsDiscriminator && p.SerializedName is not null)
                 .Select(p => p.SerializedName)
                 .ToHashSet();
+            HashSet<string>? reservedPropertyNames = null;
             for (int i = 0; i < propertiesCount; i++)
             {
                 var property = _inputModel.Properties[i];
                 var isDiscriminator = IsDiscriminator(property);
 
                 // Skip discriminator properties that already exist in the base class
-                // Check both by C# property name and by serialized name to handle cases where
+                // Check both declaration and serialized names to handle cases where
                 // the derived model has a discriminator with a different C# name but the same wire name
-                if (isDiscriminator && (baseProperties.ContainsKey(property.Name) || skippedBasePropertyNames.Contains(property.Name) || (property.SerializedName is not null && baseDiscriminatorSerializedNames.Contains(property.SerializedName))))
+                if (isDiscriminator && (baseProperties.ContainsKey(property.OriginalName) || skippedBasePropertyNames.Contains(property.OriginalName) || (property.SerializedName is not null && baseDiscriminatorSerializedNames.Contains(property.SerializedName))))
                 {
                     continue;
                 }
@@ -722,6 +973,33 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (outputProperty is null)
                 {
                     continue;
+                }
+
+                if (EnumerateBaseModelProviders().Any(model =>
+                    (model is SystemObjectModelProvider mappedBase ? mappedBase.MappedInputProperties : model._inputModel.Properties)
+                        .Any(p => p.OriginalName != property.OriginalName
+                            && CodeModelGenerator.Instance.TypeFactory.CreateProperty(p, model)?.Name == outputProperty.Name))
+                    && EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p =>
+                        p.Name == outputProperty.Name && p.InputProperty is InputModelProperty inputProperty
+                        && inputProperty.OriginalName != property.OriginalName)))
+                {
+                    reservedPropertyNames ??= EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
+                        .Concat(_inputModel.Properties.Select(p => CodeModelGenerator.Instance.TypeFactory.CreateProperty(p, this))
+                            .OfType<PropertyProvider>())
+                        .Select(p => p.Name).Append(Name).ToHashSet(StringComparer.Ordinal);
+                    var name = $"{outputProperty.Name}Property";
+                    var uniqueName = name;
+                    for (int suffix = 1; !reservedPropertyNames.Add(uniqueName); suffix++)
+                    {
+                        uniqueName = $"{name}{suffix}";
+                    }
+                    outputProperty.Update(name: uniqueName);
+                    outputProperty.SynchronizePropertyShape();
+                }
+
+                if (SharedCollectionFields.TryGetValue(property, out var ownCollectionField))
+                {
+                    outputProperty.BackingField = ownCollectionField;
                 }
 
                 // Apply back-compat type replacement only for properties on the public API
@@ -740,6 +1018,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             $"Allowing property '{Name}.{outputProperty.Name}' type change to '{outputProperty.Type}'; previous type '{lastContractPropertyType}' is an accepted removal in the ApiCompat baseline.",
                             BackCompatibilityChangeCategory.BaselineAcceptedRemovalSkipped);
                     }
+                    // Likewise, if the previous property type (or a type nested in it) is no longer generated
+                    // and is not defined in custom code or a referenced assembly (e.g. the model was renamed),
+                    // preserving it would reference a type that does not exist. Keep the current type.
+                    else if (BackCompatHelper.GetUnavailableTypes([lastContractPropertyType]) is { Count: > 0 } unavailableTypes)
+                    {
+                        if ((_reportedUnavailableBackcompatPropertyTypes ??= new(StringComparer.Ordinal)).Add(outputProperty.Name))
+                        {
+                            CodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                                DiagnosticCodes.UnavailableBackcompatType,
+                                $"Could not preserve type '{lastContractPropertyType}' of property '{Name}.{outputProperty.Name}' from the last contract because it references unavailable type(s): {string.Join(", ", unavailableTypes)}. Using '{outputProperty.Type}' instead.");
+                        }
+                    }
                     else
                     {
                         outputProperty.Type = GetPropertyTypeForBackCompatibility(
@@ -754,7 +1044,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 if (!isDiscriminator)
                 {
-                    var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.ContainsKey(property.Name)).Value?[property.Name];
+                    var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.ContainsKey(property.OriginalName)).Value?[property.OriginalName];
                     if (derivedProperty is not null)
                     {
                         if (DomainEqual(property, derivedProperty))
@@ -762,28 +1052,86 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             outputProperty.Modifiers |= MethodSignatureModifiers.Virtual;
                         }
                     }
-                    if (skippedBasePropertyNames.Contains(property.Name))
+                    if (skippedBasePropertyNames.Contains(property.OriginalName))
                     {
                         continue;
                     }
 
-                    if (baseProperties.TryGetValue(property.Name, out var baseProperty))
+                    if (baseProperties.TryGetValue(property.OriginalName, out var baseProperty))
                     {
+                        var baseOutputProperty = outputProperty.Type.IsCollection
+                            ? EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
+                                .FirstOrDefault(candidate => candidate.InputProperty == baseProperty)
+                            : CodeModelGenerator.Instance.TypeFactory.CreateProperty(baseProperty, BaseModelProvider!);
                         if (DomainEqual(baseProperty, property))
                         {
-                            outputProperty.Modifiers |= MethodSignatureModifiers.Override;
+                            if (outputProperty.Type.IsCollection && baseOutputProperty?.BackingField is { } collectionField
+                                && collectionField.Type.Equals(outputProperty.Type.PropertyInitializationType, ignoreNullable: true))
+                            {
+                                outputProperty.BackingField = collectionField;
+                            }
+                            var hasDifferentBaseAccessors = EnumerateBaseModels().Any(model => model.Properties.Any(p =>
+                                p.OriginalName == property.OriginalName && DomainEqual(p, property) && p.IsReadOnly != property.IsReadOnly));
+                            var hasDifferentName = baseOutputProperty is not null && baseOutputProperty.Name != outputProperty.Name;
+                            if (outputProperty.BackingField is not null)
+                            {
+                                if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                                {
+                                    outputProperty.Modifiers |= MethodSignatureModifiers.New;
+                                }
+                            }
+                            else if (baseOutputProperty is not null && (hasDifferentName
+                                || hasDifferentBaseAccessors && outputProperty.Body.HasSetter && baseOutputProperty.Body.HasSetter))
+                            {
+                                if (!hasDifferentName)
+                                {
+                                    outputProperty.Modifiers |= baseProperty.IsReadOnly != property.IsReadOnly
+                                        ? MethodSignatureModifiers.New
+                                        : MethodSignatureModifiers.Override;
+                                }
+                                else if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                                {
+                                    outputProperty.Modifiers |= MethodSignatureModifiers.New;
+                                }
+                                var getter = Base.Property(baseOutputProperty.Name);
+                                var setter = outputProperty.Body.HasSetter && baseOutputProperty.Body.HasSetter
+                                    ? getter.Assign(Value)
+                                    : null;
+                                outputProperty.Body = outputProperty.Body is AutoPropertyBody { SetterModifiers: var setterModifiers }
+                                    && setterModifiers != MethodSignatureModifiers.None && setterModifiers != MethodSignatureModifiers.Public
+                                    ? new MethodPropertyBody(Return(getter), setter?.Terminate(), setterModifiers)
+                                    : new ExpressionPropertyBody(getter, setter);
+                            }
+                            else
+                            {
+                                outputProperty.Modifiers |= MethodSignatureModifiers.Override;
+                            }
                         }
                         else
                         {
-                            outputProperty.Modifiers |= MethodSignatureModifiers.New;
-                            var fieldName = $"_{baseProperty.Name.ToVariableName()}";
-                            outputProperty.Body = new ExpressionPropertyBody(
-                                This.Property(fieldName).NullCoalesce(Default),
-                                outputProperty.Body.HasSetter ? This.Property(fieldName).Assign(Value) : null);
-                            outputProperty.BackingField = BaseModelProvider?.Fields.FirstOrDefault(f => f.Name == fieldName);
+                            if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                            {
+                                outputProperty.Modifiers |= MethodSignatureModifiers.New;
+                            }
+                            if (baseOutputProperty?.Name == outputProperty.Name
+                                || outputProperty.Body is not AutoPropertyBody { InitializationExpression: not null })
+                            {
+                                var fieldName = $"_{baseProperty.Name.ToVariableName()}";
+                                outputProperty.Body = new ExpressionPropertyBody(
+                                    This.Property(fieldName).NullCoalesce(Default),
+                                    outputProperty.Body.HasSetter ? This.Property(fieldName).Assign(Value) : null);
+                                outputProperty.BackingField = BaseModelProvider?.Fields.FirstOrDefault(f => f.Name == fieldName);
+                            }
                         }
-                        outputProperty.BaseProperty = CodeModelGenerator.Instance.TypeFactory.CreateProperty(baseProperty, BaseModelProvider!);
+                        outputProperty.BaseProperty = baseOutputProperty;
                     }
+                }
+                if (outputProperty.BackingField is { } sharedField && outputProperty.Type.IsCollection
+                    && sharedField.Type.Equals(outputProperty.Type.PropertyInitializationType, ignoreNullable: true))
+                {
+                    outputProperty.Body = new ExpressionPropertyBody(
+                        sharedField,
+                        outputProperty.Body.HasSetter ? sharedField.Assign(GetConversion(outputProperty, source: Value)) : null);
                 }
                 properties.Add(outputProperty);
             }
@@ -848,6 +1196,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
             InputProperty inputProperty)
         {
             var compatibleType = lastContractType.ApplyInputSpecProperty(inputProperty);
+            if (compatibleType.IsEnum && currentType.IsEnum && compatibleType.AreNamesEqual(currentType))
+            {
+                // The contract's nullability still applies, but serialization must use the current enum representation.
+                compatibleType = currentType.WithNullable(compatibleType.IsNullable);
+            }
+            else if (compatibleType.IsList && currentType.IsList)
+            {
+                compatibleType = compatibleType.MakeGenericType([
+                    GetPropertyTypeForBackCompatibility(compatibleType.ElementType, currentType.ElementType, inputProperty)]);
+            }
+            else if (compatibleType.IsDictionary && currentType.IsDictionary)
+            {
+                compatibleType = compatibleType.MakeGenericType([
+                    compatibleType.Arguments[0],
+                    GetPropertyTypeForBackCompatibility(compatibleType.ElementType, currentType.ElementType, inputProperty)]);
+            }
+
             return !compatibleType.IsValueType && currentType.IsNullable
                 ? compatibleType.WithNullable(true)
                 : compatibleType;
@@ -866,8 +1231,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 : _inputModel.Usage.HasFlag(InputModelTypeUsage.Input)
                     ? MethodSignatureModifiers.Public
                     : MethodSignatureModifiers.Internal;
-            var includeDiscriminatorParameter = _isDiscriminatedBaseType
-                && BaseModelProvider?._inputModel.DiscriminatorProperty is not null;
+            var includeDiscriminatorParameter = (_isDiscriminatedBaseType
+                    && BaseModelProvider?._inputModel.DiscriminatorProperty is not null)
+                || (_inputModel.DiscriminatorValue is null && _inputModel.DiscriminatorProperty is null
+                    && EnumerateBaseModels().TakeWhile(model => model.DiscriminatorValue is null)
+                        .Any(model => model.DiscriminatorProperty is not null));
             var (constructorParameters, constructorInitializer) = BuildConstructorParameters(
                 true,
                 includeDiscriminatorParameter);
@@ -892,6 +1260,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 constructors.Add(FullConstructor);
             }
+            if (NeedsNonValidatingInheritanceConstructor)
+            {
+                constructors.Add(NonValidatingInheritanceConstructor);
+            }
 
             // For multi-level discriminators, add one additional private protected constructor
             if (IsMultiLevelDiscriminator)
@@ -908,10 +1280,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// drop. The primary scenario is a previously required property becoming optional: the corresponding
         /// parameter is removed from the initialization constructor, which is a source-breaking change for
         /// callers that construct the model positionally. When the previous public constructor can be safely
-        /// reconstructed - i.e. every one of its extra parameters still maps to a settable property whose
-        /// name and type are unchanged (or a property renamed via a codegen customization but keeping the
-        /// same type) - a back-compat overload is added that chains to the current public constructor and
-        /// assigns the extra properties.
+        /// reconstructed - i.e. every one of its extra parameters still maps to a constructor-assignable
+        /// property with a compatible type (including collection input types and renamed properties) -
+        /// a back-compat overload is added that chains to the current public constructor and assigns the
+        /// extra properties.
         /// </summary>
         protected internal override IReadOnlyList<ConstructorProvider> BuildConstructorsForBackCompatibility(IEnumerable<ConstructorProvider> originalConstructors)
         {
@@ -936,7 +1308,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             foreach (var previousConstructor in restorablePreviousConstructors)
             {
-                if (!MethodSignatureHelper.IsPublicApi(previousConstructor.Signature.Modifiers))
+                if (!MethodSignatureHelper.IsPublicApi(previousConstructor.Signature))
                 {
                     continue;
                 }
@@ -1008,7 +1380,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             const MethodSignatureModifiers privateProtected = MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected;
             foreach (var previousConstructor in previousConstructors)
             {
-                if (!MethodSignatureHelper.IsPublicApi(previousConstructor.Signature.Modifiers))
+                if (!MethodSignatureHelper.IsPublicApi(previousConstructor.Signature))
                 {
                     continue;
                 }
@@ -1125,7 +1497,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             foreach (var previousParameter in previousParameters)
             {
                 if (targetIndex < targetParameters.Count
-                    && targetParameters[targetIndex].Equals(previousParameter))
+                    && targetParameters[targetIndex].Equals(previousParameter)
+                    && ModelBaseMemberCompatibility.AreClrTypesEqual(targetParameters[targetIndex].Type, previousParameter.Type))
                 {
                     var keptParameter = PartialMethodCustomization.CloneParameterWithName(
                         targetParameters[targetIndex],
@@ -1138,19 +1511,37 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                // Each extra parameter (not consumed by the chain target) must map to a settable, wire-backed
+                // Each extra parameter (not consumed by the chain target) must map to an assignable, wire-backed
                 // property assigned in the restored constructor's body.
-                var property = restorablePropertyLookup.TryGetValue(previousParameter.Name, out var chained)
-                    && chained.Type.AreNamesEqual(previousParameter.Type)
-                    ? chained
-                    : null;
-
-                if (property is null || extraAssignments.Any(a => a.Property == property))
+                if (!restorablePropertyLookup.TryGetValue(previousParameter.Name, out var property)
+                    || extraAssignments.Any(a => a.Property == property))
                 {
                     return false;
                 }
 
-                var restoredParameter = PartialMethodCustomization.CloneParameterWithName(property.AsParameter, previousParameter.Name, removeDefault: true);
+                var parameterType = property.AsParameter.Type;
+                if (!ModelBaseMemberCompatibility.AreClrTypesEqual(
+                    parameterType.WithNullable(false), previousParameter.Type.WithNullable(false)))
+                {
+                    if (!CSharpType.RequiresToList(previousParameter.Type, property.Type)
+                        || !ModelBaseMemberCompatibility.AreClrTypesEqual(
+                            parameterType.InputType.WithNullable(false), previousParameter.Type.WithNullable(false)))
+                    {
+                        return false;
+                    }
+
+                    parameterType = parameterType.InputType;
+                }
+
+                var restoredParameter = new ParameterProvider(
+                    previousParameter.Name,
+                    property.AsParameter.Description,
+                    parameterType.WithNullable(previousParameter.Type.IsNullable),
+                    property: property,
+                    validation: previousParameter.DefaultValue is null
+                        && previousParameter.Type is { IsValueType: false, IsNullable: false }
+                        ? ParameterValidationType.AssertNotNull
+                        : ParameterValidationType.None);
                 restoredParameters.Add(restoredParameter);
                 extraAssignments.Add((property, restoredParameter));
             }
@@ -1163,9 +1554,46 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var bodyStatements = new List<MethodBodyStatement>(extraAssignments.Count);
             foreach (var (property, parameter) in extraAssignments)
             {
-                ValueExpression assignee = property.BackingField is null ? property : property.BackingField;
+                if (property.EnclosingType is SystemObjectModelProvider mappedModel &&
+                    !mappedModel.CanAssignProperty(property, parameter.Type))
+                {
+                    return false;
+                }
+
+                ValueExpression assignee = property;
+                var assignmentType = property.Type;
+                if (property.BackingField is { } backingField &&
+                    (property.EnclosingType == this || property.EnclosingType == CustomCodeView))
+                {
+                    assignee = backingField;
+                    assignmentType = backingField.Type;
+                }
+                if (parameter.Type is { IsValueType: true, IsNullable: true } && !assignmentType.IsNullable ||
+                    parameter.Type.IsArray && !ModelBaseMemberCompatibility.AreClrTypesEqual(parameter.Type, assignmentType) ||
+                    parameter.Type.Arguments.Count != assignmentType.Arguments.Count ||
+                    !parameter.Type.Arguments.Zip(assignmentType.Arguments).All(pair =>
+                        ModelBaseMemberCompatibility.AreClrTypesEqual(pair.First, pair.Second)))
+                {
+                    return false;
+                }
+
+                var usesCollectionStorage = property.BackingField is not null
+                    && property.Type.IsCollection
+                    && assignmentType.Equals(property.Type.PropertyInitializationType, ignoreNullable: true);
+                var requiresToList = CSharpType.RequiresToList(parameter.Type, assignmentType);
+                if (!usesCollectionStorage && !requiresToList
+                    && !ModelBaseMemberCompatibility.AreClrTypesEqual(
+                        parameter.Type.WithNullable(false), assignmentType.WithNullable(false)))
+                {
+                    return false;
+                }
+
                 ValueExpression value = parameter;
-                if (CSharpType.RequiresToList(parameter.Type, property.Type))
+                if (usesCollectionStorage)
+                {
+                    value = GetConversion(property, source: parameter, sourceParameter: parameter);
+                }
+                else if (requiresToList)
                 {
                     value = parameter.Type.IsNullable ? value.NullConditional().ToList() : value.ToList();
                 }
@@ -1242,7 +1670,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     break;
                 }
 
-                if (subset[matched].Equals(parameter))
+                if (subset[matched].Equals(parameter) &&
+                    ModelBaseMemberCompatibility.AreClrTypesEqual(subset[matched].Type, parameter.Type))
                 {
                     matched++;
                 }
@@ -1254,18 +1683,53 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private Dictionary<string, PropertyProvider> BuildRestorablePropertyLookup()
         {
             var lookup = new Dictionary<string, PropertyProvider>();
-            foreach (var property in CanonicalView.Properties)
+            var memberNames = new HashSet<string>();
+            foreach (var model in new[] { this }.Concat(EnumerateBaseModelProviders()))
             {
-                if (!MethodSignatureHelper.IsPublicApi(property.Modifiers) || !property.Body.HasSetter || property.WireInfo == null)
+                foreach (var property in model.CanonicalView.Properties)
                 {
-                    continue;
+                    if (!memberNames.Add(property.Name)
+                        || !MethodSignatureHelper.IsPublicApi(property.Modifiers) || property.WireInfo == null
+                        || property is { WireInfo.IsRequired: true, Type: { IsLiteral: true, IsNullable: false } })
+                    {
+                        continue;
+                    }
+
+                    // Only generated auto-properties are known to be assignable without a setter.
+                    // A custom getter may be computed even though its symbol-backed body looks automatic.
+                    var hasLocalStorage = property.BackingField is { } backingField
+                        && (backingField.EnclosingType == this || backingField.EnclosingType == CustomCodeView)
+                        && !backingField.Modifiers.HasFlag(FieldModifiers.Static)
+                        && !backingField.Modifiers.HasFlag(FieldModifiers.Const);
+                    if (!property.Body.HasSetter
+                        && !(model == this && (property.EnclosingType == this && property.Body is AutoPropertyBody || hasLocalStorage)))
+                    {
+                        continue;
+                    }
+
+                    var setterModifiers = property.Body switch
+                    {
+                        AutoPropertyBody body => body.SetterModifiers,
+                        MethodPropertyBody body => body.SetterModifiers,
+                        _ => MethodSignatureModifiers.None,
+                    };
+                    if (model != this && setterModifiers == MethodSignatureModifiers.Private)
+                    {
+                        continue;
+                    }
+
+                    lookup.TryAdd(property.AsParameter.Name, property);
+
+                    if (property.OriginalName != null)
+                    {
+                        lookup.TryAdd(property.OriginalName.ToVariableName(), property);
+                    }
                 }
 
-                lookup.TryAdd(property.AsParameter.Name, property);
-
-                if (property.OriginalName != null)
+                memberNames.UnionWith(model.CanonicalView.Fields.Select(field => field.Name));
+                if (model.CustomCodeView is NamedTypeSymbolProvider customCode)
                 {
-                    lookup.TryAdd(property.OriginalName.ToVariableName(), property);
+                    memberNames.UnionWith(customCode.DeclaredMemberNames);
                 }
             }
 
@@ -1334,7 +1798,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// Builds the internal constructor for the model which contains all public properties
         /// as parameters.
         /// </summary>
-        private ConstructorProvider BuildFullConstructor()
+        private protected virtual ConstructorProvider BuildFullConstructor()
         {
             var (ctorParameters, ctorInitializer) = BuildConstructorParameters(false);
             return new ConstructorProvider(
@@ -1351,19 +1815,72 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 this);
         }
 
+        private bool NeedsNonValidatingInheritanceConstructor
+        {
+            get
+            {
+                if (_needsNonValidatingInheritanceConstructor is { } needsConstructor)
+                {
+                    return needsConstructor;
+                }
+                if (!ShouldUseFullConstructorInDerivedTypes || IsExternal || HasBaseModelProviderCycle())
+                {
+                    _needsNonValidatingInheritanceConstructor = false;
+                    return false;
+                }
+                var parameters = BuildConstructorParameters(true).Parameters;
+                var hasRelaxedOverride = InputDerivedProperties.Values.Any(properties => properties.Values.Any(property =>
+                    property.IsRequiredInConstructor == false
+                    && parameters.Any(p => p.Property?.InputProperty is InputModelProperty inputProperty
+                        && inputProperty.OriginalName == property.OriginalName)));
+                return (_needsNonValidatingInheritanceConstructor = hasRelaxedOverride
+                    && (parameters.SequenceEqual(FullConstructor.Signature.Parameters)
+                        || BaseModelProvider?.NeedsNonValidatingInheritanceConstructor == true)).Value;
+            }
+        }
+
+        private ConstructorProvider NonValidatingInheritanceConstructor =>
+            _nonValidatingInheritanceConstructor ??= BuildNonValidatingInheritanceConstructor();
+
+        private ConstructorProvider BuildNonValidatingInheritanceConstructor()
+        {
+            var fullConstructor = FullConstructor;
+            var markerName = "skipValidation";
+            while (fullConstructor.Signature.Parameters.Any(p => p.Name == markerName))
+            {
+                markerName += "Core";
+            }
+            var marker = new ParameterProvider(markerName,
+                $"Distinguishes this non-validating constructor from the initialization constructor.", typeof(bool));
+            return new ConstructorProvider(
+                new ConstructorSignature(Type, fullConstructor.Signature.Description,
+                    MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected,
+                    [.. fullConstructor.Signature.Parameters, marker], initializer: fullConstructor.Signature.Initializer),
+                fullConstructor.BodyStatements ?? MethodBodyStatement.Empty,
+                this,
+                suppressions: fullConstructor.Suppressions);
+        }
+
         private IEnumerable<PropertyProvider> GetAllBasePropertiesForConstructorInitialization(bool includeAllHierarchyDiscriminator = false)
         {
             var properties = new Stack<List<PropertyProvider>>();
-            bool isDirectBase = true;
+            bool includeInheritedDiscriminator = true;
+            var inheritedNames = new HashSet<string>();
             foreach (var modelProvider in EnumerateBaseModelProviders())
             {
                 properties.Push([]);
                 foreach (var property in modelProvider.CanonicalView.Properties)
                 {
+                    if (!property.IsDiscriminator && property.InputProperty is InputModelProperty inputProperty
+                        && inputProperty.EnclosingType?.External is null
+                        && !inheritedNames.Add(inputProperty.OriginalName))
+                    {
+                        continue;
+                    }
                     if (property.IsDiscriminator)
                     {
                         // In the case of nested discriminators, include discriminator property based on the parameter
-                        if (isDirectBase || includeAllHierarchyDiscriminator)
+                        if (includeInheritedDiscriminator || includeAllHierarchyDiscriminator)
                         {
                             properties.Peek().Add(property);
                         }
@@ -1374,11 +1891,29 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
-                isDirectBase = false;
+                includeInheritedDiscriminator &= modelProvider._inputModel.DiscriminatorProperty is null
+                    && modelProvider.DiscriminatorValue is null;
             }
 
             // parameters need to be ordered from the base-most class to the derived class
-            return properties.SelectMany(l => l);
+            var result = new List<PropertyProvider>();
+            var externalSlots = new Dictionary<InputProperty, int>();
+            foreach (var property in properties.SelectMany(l => l))
+            {
+                if (property.InputProperty is { EnclosingType: InputModelType { External: not null } } inputProperty)
+                {
+                    if (externalSlots.TryGetValue(inputProperty, out var index))
+                    {
+                        // Keep the original slot order and name, but use the nearest replacement's metadata.
+                        property.AsParameter.Update(name: result[index].AsParameter.Name);
+                        result[index] = property;
+                        continue;
+                    }
+                    externalSlots.Add(inputProperty, result.Count);
+                }
+                result.Add(property);
+            }
+            return result;
         }
 
         private IEnumerable<FieldProvider> GetAllBaseFieldsForConstructorInitialization()
@@ -1429,8 +1964,27 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             // Build constructor parameters first so we can use them for initializer
+            var externalReplacements = ExternalPropertyReplacements.ToArray();
+            foreach (var replacement in externalReplacements)
+            {
+                var index = baseParameters.FindIndex(parameter =>
+                    parameter.Property?.InputProperty == replacement.InputProperty);
+                if (index >= 0)
+                {
+                    // Keep the inherited constructor slot without mutating the shared external provider.
+                    replacement.AsParameter.Update(name: baseParameters[index].Name);
+                    baseParameters[index] = isInitializationConstructor
+                        ? replacement.AsParameter.ToPublicInputParameter()
+                        : replacement.AsParameter;
+                }
+            }
+
             foreach (var property in CanonicalView.Properties)
             {
+                if (externalReplacements.Contains(property) && baseParameters.Any(parameter => parameter.Property == property))
+                {
+                    continue;
+                }
                 AddInitializationParameterForCtor(constructorParameters, Type.IsStruct, isInitializationConstructor, property);
             }
 
@@ -1449,27 +2003,45 @@ namespace Microsoft.TypeSpec.Generator.Providers
             ConstructorInitializer? constructorInitializer = null;
             if (BaseModelProvider != null)
             {
-                if (baseParameters.Count > 0)
+                var requiresFullBaseConstructor = isInitializationConstructor
+                    && BaseModelProvider.ShouldUseFullConstructorInDerivedTypes
+                    && (baseParameters.Any(p => p.Property is not null
+                        && overriddenProperties.Contains(p.Property)
+                        && !constructorParameters.Any(available => available.Property?.BaseProperty == p.Property))
+                        || CanonicalView.Properties.Any(p => p.BaseProperty is { WireInfo.IsReadOnly: true } baseProperty
+                            && p.Name != baseProperty.Name && p.WireInfo is { IsRequiredInConstructor: true }));
+                // Check if we should call multi-level discriminator constructor
+                if (requiresFullBaseConstructor)
                 {
-                    // Check if we should call multi-level discriminator constructor
-                    if (isInitializationConstructor && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator))
-                    {
-                        var baseDiscriminatorParam = baseParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true);
+                    // The public base constructor cannot initialize this overridden storage.
+                    var arguments = BaseModelProvider.FullConstructor.Signature.Parameters.Select(p =>
+                        GetExpressionForCtor(p, overriddenProperties, true, constructorParameters, useFullBaseConstructor: true));
+                    constructorInitializer = new ConstructorInitializer(true,
+                        BaseModelProvider.NeedsNonValidatingInheritanceConstructor
+                            ? [.. arguments, True]
+                            : [.. arguments]);
+                }
+                else if (isInitializationConstructor && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator))
+                {
+                    var baseDiscriminatorParam = baseParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true);
 
-                        ValueExpression discriminatorExpression = (baseDiscriminatorParam is not null && includeDiscriminatorParameter)
-                            ? constructorParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true) ?? baseDiscriminatorParam
-                            : DiscriminatorLiteral;
+                    ValueExpression discriminatorExpression = (baseDiscriminatorParam is not null && includeDiscriminatorParameter)
+                        ? constructorParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true) ?? baseDiscriminatorParam
+                        : DiscriminatorLiteral;
 
-                        var args = baseParameters.Where(p => p.Property?.IsDiscriminator != true)
-                            .Select(p => GetExpressionForCtor(p, overriddenProperties, isInitializationConstructor, constructorParameters));
+                    var args = baseParameters.Where(p => p.Property?.IsDiscriminator != true)
+                        .Select(p => GetExpressionForCtor(p, overriddenProperties, isInitializationConstructor, constructorParameters));
 
-                        constructorInitializer = new ConstructorInitializer(true, [discriminatorExpression, .. args]);
-                    }
-                    else
-                    {
-                        // Standard base constructor call
-                        constructorInitializer = new ConstructorInitializer(true, [.. baseParameters.Select(p => GetExpressionForCtor(p, overriddenProperties, isInitializationConstructor, constructorParameters))]);
-                    }
+                    constructorInitializer = new ConstructorInitializer(true, [discriminatorExpression, .. args]);
+                }
+                else if (baseParameters.Count > 0)
+                {
+                    // Standard base constructor call
+                    var arguments = baseParameters.Select(p => GetExpressionForCtor(p, overriddenProperties, isInitializationConstructor, constructorParameters));
+                    constructorInitializer = new ConstructorInitializer(true,
+                        !isInitializationConstructor && BaseModelProvider.NeedsNonValidatingInheritanceConstructor
+                            ? [.. arguments, True]
+                            : [.. arguments]);
                 }
                 else
                 {
@@ -1518,7 +2090,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             if (_inputModel.BaseModel is not null && _inputModel.DiscriminatorValue is not null)
             {
-                var discriminator = BaseModelProvider?.CanonicalView.Properties.Where(p => p.IsDiscriminator).FirstOrDefault();
+                var discriminator = GetInheritedDiscriminatorProperty();
                 if (discriminator != null)
                 {
                     var type = discriminator.Type;
@@ -1529,7 +2101,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                     if (type is { IsFrameworkType: false, IsEnum: true })
                     {
-                        if (_inputModel.BaseModel.DiscriminatorProperty?.Type is InputEnumType inputEnumType)
+                        if (discriminator.InputProperty?.Type is InputEnumType inputEnumType)
                         {
                             var discriminatorProvider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(enumType: inputEnumType);
 
@@ -1567,11 +2139,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return null;
         }
 
+        private PropertyProvider? GetInheritedDiscriminatorProperty()
+            => EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
+                .FirstOrDefault(property => property.IsDiscriminator);
+
         private ValueExpression GetExpressionForCtor(
             ParameterProvider parameter,
             HashSet<PropertyProvider> overriddenProperties,
             bool isPrimaryConstructor,
-            IReadOnlyList<ParameterProvider>? availableParameters = null)
+            IReadOnlyList<ParameterProvider>? availableParameters = null,
+            bool useFullBaseConstructor = false)
         {
             if (parameter.Property is not null && parameter.Property.IsDiscriminator && _inputModel.DiscriminatorValue != null)
             {
@@ -1589,7 +2166,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
             }
 
-            var paramToUse = parameter.Property is not null && overriddenProperties.Contains(parameter.Property) ? Properties.First(p => p.Name == parameter.Property.Name).AsParameter : parameter;
+            var paramToUse = parameter.Property is not null && overriddenProperties.Contains(parameter.Property)
+                ? Properties.First(p => p.BaseProperty == parameter.Property).AsParameter
+                : parameter;
+            if (useFullBaseConstructor && availableParameters?.Any(p => p.Name == paramToUse.Name) != true)
+            {
+                if (paramToUse.Property is { WireInfo.IsRequired: true, Type: { IsLiteral: true, IsNullable: false } } property)
+                {
+                    return Literal(property.Type.Literal);
+                }
+                return parameter.Property is not null && parameter.Type.IsCollection
+                    ? New.Instance(parameter.Type.PropertyInitializationType)
+                    : Default;
+            }
             if (availableParameters is not null && paramToUse.Property is not null)
             {
                 paramToUse = availableParameters.FirstOrDefault(p => p.Property == paramToUse.Property)
@@ -1597,7 +2186,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     ?? paramToUse;
             }
 
-            return paramToUse.Property is not null ? GetConversion(paramToUse.Property, sourceParameter: paramToUse) : paramToUse;
+            ValueExpression expression = paramToUse.Property is not null ? GetConversion(paramToUse.Property, sourceParameter: paramToUse) : paramToUse;
+            if (useFullBaseConstructor && CSharpType.RequiresToList(paramToUse.Type, parameter.Type))
+            {
+                expression = paramToUse.Type.IsNullable ? expression.NullConditional().ToList() : expression.ToList();
+            }
+            return expression;
         }
 
         private ValueExpression? GetUnknownDiscriminatorExpression(PropertyProvider property)
@@ -1648,7 +2242,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var parameter = property?.AsParameter ?? field!.AsParameter;
             if (isPrimaryConstructor)
             {
-                if (isStruct || (wireInfo.IsRequired && !type!.IsLiteral))
+                if (isStruct || (wireInfo.IsRequiredInConstructor && !type!.IsLiteral))
                 {
                     if (!wireInfo.IsReadOnly)
                     {
@@ -1684,10 +2278,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // primary constructor body.
             if (isPrimaryConstructor && DiscriminatorValueExpression != null)
             {
-                var baseDiscriminatorProperty = BaseModelProvider?.DiscriminatorProperty;
+                var baseDiscriminatorProperty = GetInheritedDiscriminatorProperty();
                 if (baseDiscriminatorProperty is { WireInfo.IsRequired: false })
                 {
-                    methodBodyStatements.Add(baseDiscriminatorProperty.Assign(DiscriminatorValueExpression).Terminate());
+                    methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                        baseDiscriminatorProperty.Assign(DiscriminatorValueExpression).Terminate(),
+                        ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
                 }
             }
 
@@ -1707,7 +2303,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         assignment = backingField.Assign(New.Instance(backingField.Type.PropertyInitializationType, property.AsParameter));
                     }
 
-                    methodBodyStatements.Add(assignment.Terminate());
+                    methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(assignment.Terminate(),
+                        ExperimentalApiHelpers.GetMemberSuppressions(property)));
                 }
             }
 
@@ -1738,8 +2335,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             // skip if this is an overload / new of a base property
-            // also skip if the base was required or the derived property is not required
-            if (property?.BaseProperty is not null && (!isPrimaryConstructor || wireInfo.IsRequired == false || property.BaseProperty.WireInfo?.IsRequired == true))
+            // also skip if the base constructor initializes it or the derived property is not required
+            if (property?.BaseProperty is not null
+                && (!isPrimaryConstructor || wireInfo.IsRequiredInConstructor == false
+                    || property.BaseProperty.WireInfo is { IsRequiredInConstructor: true, IsReadOnly: false }
+                    || property.Name != property.BaseProperty.Name && property.BaseProperty.WireInfo is { IsReadOnly: true }
+                        && property.Body is ExpressionPropertyBody))
             {
                 return;
             }
@@ -1751,7 +2352,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (!isPrimaryConstructor)
             {
                 // always add the property for the serialization constructor
-                methodBodyStatements.Add(assignee.Assign(GetConversion(property, field)).Terminate());
+                methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(assignee.Assign(GetConversion(property, field)).Terminate(),
+                    property is not null ? ExperimentalApiHelpers.GetMemberSuppressions(property) : ExperimentalApiHelpers.GetMemberSuppressions(field!)));
                 return;
             }
 
@@ -1765,7 +2367,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     initializationValue = parameter;
 
-                    if (CSharpType.RequiresToList(parameter.Type, type))
+                    if (CSharpType.RequiresToList(parameter.Type, type)
+                        && property?.BackingField?.Type.Equals(type.PropertyInitializationType, ignoreNullable: true) != true)
                     {
                         initializationValue = parameter.Type.IsNullable ?
                             initializationValue.NullConditional().ToList() :
@@ -1780,7 +2383,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             if (initializationValue != null)
             {
-                methodBodyStatements.Add(assignee.Assign(initializationValue).Terminate());
+                if (parameter is not null && property?.BackingField is { } backingField && type!.IsCollection
+                    && backingField.Type.Equals(type.PropertyInitializationType, ignoreNullable: true))
+                {
+                    initializationValue = GetConversion(property, source: initializationValue, sourceParameter: parameter);
+                }
+                methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(assignee.Assign(initializationValue).Terminate(),
+                    property is not null ? ExperimentalApiHelpers.GetMemberSuppressions(property) : ExperimentalApiHelpers.GetMemberSuppressions(field!)));
             }
         }
 
@@ -1792,6 +2401,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
             CSharpType from = property?.Type ?? field!.Type;
             sourceParameter ??= property?.AsParameter ?? field!.AsParameter;
             source ??= sourceParameter;
+
+            if (property?.BackingField is not null && from.IsCollection
+                && to.Equals(from.PropertyInitializationType, ignoreNullable: true))
+            {
+                var requiresMaterialization = CSharpType.RequiresToList(sourceParameter.Type, from);
+                var collection = (requiresMaterialization ? source.ToList() : source).CastTo(from);
+                ValueExpression converted = New.Instance(to.WithNullable(false), collection);
+                if (!requiresMaterialization)
+                {
+                    converted = new AsExpression(collection, to.WithNullable(false)).NullCoalesce(converted);
+                }
+                return new TernaryConditionalExpression(source.Equal(Null), Null, converted);
+            }
 
             if (from.IsEnum && to.Equals(from.UnderlyingEnumType))
             {
@@ -1876,7 +2498,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             // Check if the property exists in the last contract by name
             var lastContractProperty = LastContractView.Properties.FirstOrDefault(p =>
-                MethodSignatureHelper.IsPublicApi(p.Modifiers) &&
+                MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes) &&
                 p.Name == AdditionalPropertiesHelper.DefaultAdditionalPropertiesPropertyName);
 
             if (lastContractProperty == null)

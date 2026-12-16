@@ -90,6 +90,8 @@ public final class EtagHeadersOptionalBodiesImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * etag headers among other optional query/header/body parameters.
      * <p><strong>Query Parameters</strong></p>
@@ -153,15 +155,14 @@ public final class EtagHeadersOptionalBodiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putWithOptionalBodyWithResponseAsync(String format,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getBody() != null && requestLocal.getHeaders().get(HttpHeaderName.CONTENT_TYPE) == null) {
                 requestLocal.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/json");
             }
         });
-        return FluxUtil.withContext(context -> service.putWithOptionalBody(this.client.getEndpoint(), format, accept,
-            requestOptionsLocal, context));
+        return FluxUtil.withContext(context -> service.putWithOptionalBody(this.client.getEndpoint(), format,
+            APPLICATION_JSON, requestOptionsLocal, context));
     }
 
     /**
@@ -226,14 +227,13 @@ public final class EtagHeadersOptionalBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putWithOptionalBodyWithResponse(String format, RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
             if (requestLocal.getBody() != null && requestLocal.getHeaders().get(HttpHeaderName.CONTENT_TYPE) == null) {
                 requestLocal.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/json");
             }
         });
-        return service.putWithOptionalBodySync(this.client.getEndpoint(), format, accept, requestOptionsLocal,
+        return service.putWithOptionalBodySync(this.client.getEndpoint(), format, APPLICATION_JSON, requestOptionsLocal,
             Context.NONE);
     }
 }

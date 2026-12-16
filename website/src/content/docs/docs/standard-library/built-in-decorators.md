@@ -236,6 +236,7 @@ model FeatureFlags {
 ### `@encodedName` {#@encodedName}
 
 Provide an alternative name for this type when serialized to the given mime type.
+On an enum member, the name is the value the member is serialized as.
 ```typespec
 @encodedName(mimeType: valueof string, name: valueof string)
 ```
@@ -636,7 +637,7 @@ Specify the maximum value this numeric type should be.
 
 ```typespec
 @maxValue(200)
-scalar Age is int32;
+scalar Age extends int32;
 ```
 
 
@@ -661,7 +662,7 @@ value.
 
 ```typespec
 @maxValueExclusive(50)
-scalar distance is float64;
+scalar distance extends float64;
 ```
 
 
@@ -773,7 +774,7 @@ Specify the minimum value this numeric type should be.
 
 ```typespec
 @minValue(18)
-scalar Age is int32;
+scalar Age extends int32;
 ```
 
 
@@ -798,7 +799,7 @@ value.
 
 ```typespec
 @minValueExclusive(0)
-scalar distance is float64;
+scalar distance extends float64;
 ```
 
 
@@ -876,7 +877,12 @@ Provide example values for an operation's parameters and corresponding return ty
 #### Examples
 
 ```tsp
-@opExample(#{parameters: #{name: "Fluffy", age: 2}, returnType: #{name: "Fluffy", age: 2, id: "abc"})
+model Pet { name: string; age: int32; }
+
+@opExample(#{
+  parameters: #{pet: #{name: "Fluffy", age: 2}},
+  returnType: #{name: "Fluffy", age: 2}
+})
 op createPet(pet: Pet): Pet;
 ```
 
@@ -1163,7 +1169,7 @@ None
 
 ```typespec
 @secret
-scalar Password is string;
+scalar Password extends string;
 ```
 
 

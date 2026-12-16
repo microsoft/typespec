@@ -208,6 +208,10 @@ public final class PreviewVersionClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * Get widget by id (available in all versions).
      * <p><strong>Response Body Schema</strong></p>
@@ -232,9 +236,8 @@ public final class PreviewVersionClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWidgetWithResponseAsync(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getWidget(this.getEndpoint(), id,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -260,8 +263,7 @@ public final class PreviewVersionClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWidgetWithResponse(String id, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getWidgetSync(this.getEndpoint(), id, this.getServiceVersion().getVersion(), accept,
+        return service.getWidgetSync(this.getEndpoint(), id, this.getServiceVersion().getVersion(), APPLICATION_JSON,
             requestOptions, Context.NONE);
     }
 
@@ -300,10 +302,9 @@ public final class PreviewVersionClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateWidgetColorWithResponseAsync(String id, BinaryData colorUpdate,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.updateWidgetColor(this.getEndpoint(), id, contentType,
-            this.getServiceVersion().getVersion(), accept, colorUpdate, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.updateWidgetColor(this.getEndpoint(), id, APPLICATION_MERGE_PATCH_JSON,
+                this.getServiceVersion().getVersion(), APPLICATION_JSON, colorUpdate, requestOptions, context));
     }
 
     /**
@@ -341,10 +342,8 @@ public final class PreviewVersionClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateWidgetColorWithResponse(String id, BinaryData colorUpdate,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.updateWidgetColorSync(this.getEndpoint(), id, contentType, this.getServiceVersion().getVersion(),
-            accept, colorUpdate, requestOptions, Context.NONE);
+        return service.updateWidgetColorSync(this.getEndpoint(), id, APPLICATION_MERGE_PATCH_JSON,
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, colorUpdate, requestOptions, Context.NONE);
     }
 
     /**
@@ -382,9 +381,8 @@ public final class PreviewVersionClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> listWidgetsWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.listWidgets(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -422,8 +420,7 @@ public final class PreviewVersionClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> listWidgetsWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.listWidgetsSync(this.getEndpoint(), this.getServiceVersion().getVersion(), accept,
+        return service.listWidgetsSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
             requestOptions, Context.NONE);
     }
 }

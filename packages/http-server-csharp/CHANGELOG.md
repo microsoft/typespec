@@ -1,5 +1,35 @@
 # Change Log - @typespec/http-server-csharp
 
+## 0.58.0-alpha.35
+
+### Bug Fixes
+
+- [#12617](https://github.com/microsoft/typespec/pull/12617) Emit a `.gitignore` with `bin/` and `obj/` alongside the project files, so .NET build output isn't committed when the project is generated. An existing `.gitignore` is not replaced, even with the `overwrite` option.
+
+
+## 0.58.0-alpha.34
+
+### Bug Fixes
+
+- [#11980](https://github.com/microsoft/typespec/pull/11980) Enum members use their `application/json` `@encodedName` as their serialized value, including members with an explicit value. A non-integer enum whose members are all encoded is typed as the enum instead of `double`.
+- [#12143](https://github.com/microsoft/typespec/pull/12143) Write exactly one `JsonPropertyName` per property, with its JSON name. Fixes a duplicate attribute (CS0579) on a camelCase property with an `@encodedName`, and a property such as `Title` being written as `title`.
+
+
+## 0.58.0-alpha.33
+
+### Bug Fixes
+
+- [#11905](https://github.com/microsoft/typespec/pull/11905) Handle `void | @error` responses as bodyless success responses in generated C# controllers.
+- [#11902](https://github.com/microsoft/typespec/pull/11902) Use generated property types for error model constructor parameters, including records, arrays, tuples, and nullable unions.
+- [#11907](https://github.com/microsoft/typespec/pull/11907) Honor `output-type: models` by emitting only models and their required support files.
+- [#11895](https://github.com/microsoft/typespec/pull/11895) Emit nullable C# property and constructor parameter types for optional error model properties.
+- [#11903](https://github.com/microsoft/typespec/pull/11903) Align positional controller call arguments with the generated business-interface parameter order.
+- [#11908](https://github.com/microsoft/typespec/pull/11908) Use the namespace declared with `@service` as the generated C# service namespace, even when an imported or unrelated namespace is encountered first.
+- [#11901](https://github.com/microsoft/typespec/pull/11901) Preserve original `@multipartBody` metadata when HTTP canonicalization is unavailable.
+- [#11900](https://github.com/microsoft/typespec/pull/11900) Prevent optional nullable value parameters from emitting duplicate nullable suffixes in generated C# interfaces and mocks.
+- [#11895](https://github.com/microsoft/typespec/pull/11895) Treat operations returning only error union variants as bodyless responses.
+
+
 ## 0.58.0-alpha.32
 
 ### Bug Fixes

@@ -21,6 +21,7 @@ from pygen.codegen.serializers.types_serializer import (
     _qualify_shadowed_builtins,
 )
 from pygen.codegen.serializers.import_serializer import FileImportSerializer
+from pygen.codegen.serializers.model_serializer import DpgModelSerializer
 from pygen.codegen.serializers.unions_serializer import UnionsSerializer
 
 
@@ -756,6 +757,45 @@ def test_enum_value_dpg_imports_enums_module():
     assert any("_enums" in module for module in modules)
 
 
+def test_enum_value_docstring_type_references_enum_class():
+    """The ``:vartype`` of a constant enum value (e.g. a discriminator) must reference the enum class.
+
+    The enum member name (``RED``) is not a symbol of the models module, so ``~<ns>.models.RED``
+    is an unresolvable Sphinx cross-reference; ``~<ns>.models.Color`` is the exported enum type.
+    """
+    code_model = _make_code_model(models_mode="dpg")
+    enum_value = _make_enum_value(code_model)
+    namespace = enum_value.enum_type.client_namespace
+    assert enum_value.docstring_type() == f"str or ~{namespace}.models.Color"
+    assert enum_value.docstring_type() == enum_value.enum_type.docstring_type()
+
+
+def test_enum_value_docstring_type_with_generation_subdir():
+    """``generation-subdir`` is still honored when referencing the enum class."""
+    code_model = _make_code_model(models_mode="dpg")
+    code_model.options["generation-subdir"] = "_generated"
+    enum_value = _make_enum_value(code_model)
+    namespace = enum_value.enum_type.client_namespace
+    assert enum_value.docstring_type() == f"str or ~{namespace}._generated.models.Color"
+
+
+def test_discriminator_vartype_references_enum_class():
+    """A discriminator subclass's ``:vartype`` points at the discriminator enum, not the member name."""
+    code_model = _make_code_model(models_mode="dpg")
+    enum_value = _make_enum_value(
+        code_model, enum_name="ActivityRecordType", member_name="MODEL_WEB_SUMMARIZATION", value="modelWebSummarization"
+    )
+    prop = Property(
+        yaml_data={"wireName": "type", "clientName": "type", "optional": False, "isDiscriminator": True},
+        code_model=code_model,
+        type=enum_value,
+    )
+    namespace = enum_value.enum_type.client_namespace
+    vartype = DpgModelSerializer.variable_documentation_string(prop)[-1]
+    assert vartype == f":vartype type: str or ~{namespace}.models.ActivityRecordType"
+    assert "MODEL_WEB_SUMMARIZATION" not in vartype
+
+
 # ---------- builtin-shadowing qualification (Literal-value false positives) ----------
 
 
@@ -1017,7 +1057,47 @@ def test_typeddict_inheritance_without_requiredness_change_still_subclasses():
 
     env = _make_env()
     output = TypesSerializer(code_model=code_model, env=env, models=[parent, child]).serialize()
-    assert "class Derived(Base):" in output
+    assert "class Derived(Base, total=False):" in output
+
+
+def test_typeddict_subclass_keeps_own_optional_fields_optional():
+    """Optional fields declared on a TypedDict subclass must stay optional.
+
+    TypedDict totality is not inherited: without ``total=False`` on the subclass, every field it
+    declares becomes required, so partial request dicts fail type checking (issue #12625).
+    Required fields must stay required via ``Required[...]``.
+    """
+    code_model = _make_code_model(models_mode="dpg")
+    str_type = build_type({"type": "string"}, code_model)
+
+    parent = _make_model_with_usage(code_model, "Base", 2, DPGModelType)
+    parent.is_typed_dict_only = True
+    parent.properties = [_make_typed_property(code_model, "id", str_type, optional=True)]
+
+    child = DPGModelType(
+        yaml_data={"name": "Derived", "type": "model", "snakeCaseName": "derived", "usage": 2},
+        code_model=code_model,
+        properties=[
+            parent.properties[0],  # inherited unchanged
+            _make_typed_property(code_model, "location", str_type, optional=True),
+            _make_typed_property(code_model, "kind", str_type, optional=False),
+        ],
+        parents=[parent],
+    )
+    child.is_typed_dict_only = True
+    code_model.model_types = [parent, child]
+
+    env = _make_env()
+    output = TypesSerializer(code_model=code_model, env=env, models=[parent, child]).serialize()
+    assert "class Derived(Base, total=False):" in output
+    assert "location: str" in output
+    assert "kind: Required[str]" in output
+
+    namespace: dict = {}
+    exec(compile(output, "types.py", "exec"), namespace)  # pylint: disable=exec-used
+    derived = namespace["Derived"]
+    assert derived.__required_keys__ == frozenset({"kind"})
+    assert derived.__optional_keys__ == frozenset({"id", "location"})
 
 
 # ---------- Bug 1: internal enum reference/import in types.py (issue #11626) ----------

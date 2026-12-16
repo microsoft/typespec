@@ -81,6 +81,102 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         }
 
         /// <summary>
+        /// Returns the fully-qualified names, in ordinal order, of the types referenced by <paramref name="types"/>
+        /// (including generic arguments) that are no longer available: they are not generated and are not
+        /// defined in custom code or a referenced assembly. Back compatibility must not preserve a member
+        /// whose signature needs one of these types, because the generated code would not compile.
+        /// </summary>
+        public static IReadOnlyList<string> GetUnavailableTypes(IEnumerable<CSharpType> types)
+        {
+            var unavailableTypes = CollectUnavailableTypes(types);
+            if (unavailableTypes.Count > 0)
+            {
+                // Models and enums are created lazily, so make sure all of them have been created before
+                // reporting that a type is no longer generated.
+                var inputNamespace = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
+                foreach (var inputEnum in inputNamespace.Enums)
+                {
+                    if (!inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
+                    {
+                        CodeModelGenerator.Instance.TypeFactory.CreateEnum(inputEnum);
+                    }
+                }
+                foreach (var inputModel in inputNamespace.Models)
+                {
+                    CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+                }
+
+                unavailableTypes = CollectUnavailableTypes(unavailableTypes);
+            }
+
+            if (unavailableTypes.Count == 0)
+            {
+                return [];
+            }
+
+            return [.. unavailableTypes.Select(type => type.FullyQualifiedName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)];
+        }
+
+        private static List<CSharpType> CollectUnavailableTypes(IEnumerable<CSharpType> types)
+        {
+            var unavailableTypes = new List<CSharpType>();
+            foreach (var type in types)
+            {
+                CollectUnavailableTypes(type, unavailableTypes);
+            }
+
+            return unavailableTypes;
+        }
+
+        private static void CollectUnavailableTypes(CSharpType type, ICollection<CSharpType> unavailableTypes)
+        {
+            if (type.IsArray)
+            {
+                CollectUnavailableTypes(type.ElementType, unavailableTypes);
+                return;
+            }
+
+            foreach (var argument in type.Arguments)
+            {
+                CollectUnavailableTypes(argument, unavailableTypes);
+            }
+
+            if (type.IsFrameworkType)
+            {
+                return;
+            }
+
+            var typeFactory = CodeModelGenerator.Instance.TypeFactory;
+            if (typeFactory.CSharpTypeMap.Keys.Any(type.AreNamesEqual))
+            {
+                return;
+            }
+
+            // A model is added to CSharpTypeMap only after its Type is built, and building it can restore a
+            // last-contract base whose properties reference that same model. Match created models by identity
+            // without building their Type so an in-progress model is not reported as unavailable.
+            if (type.DeclaringType is null &&
+                typeFactory.CreatedModelProviders.ToArray().Any(model => model.HasTypeIdentity(type)))
+            {
+                return;
+            }
+
+            var declaringTypeName = type.DeclaringType?.Name;
+            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                type.Namespace,
+                type.Name,
+                declaringTypeName,
+                includeReferencedAssemblies: true) != null)
+            {
+                return;
+            }
+
+            unavailableTypes.Add(type);
+        }
+
+        /// <summary>
         /// Finds the current method that has the same parameter set as <paramref name="previousSignature"/>
         /// (matched by name and return type) but in a different order, or null when there is none.
         /// </summary>
@@ -91,7 +187,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             foreach (var kvp in currentMethodSignatures)
             {
                 var currentSignature = kvp.Key;
-                if (currentSignature.Name.Equals(previousSignature.Name)
+                if (!kvp.Value.IsPartialMethod && currentSignature.Name.Equals(previousSignature.Name)
                     && currentSignature.ReturnType?.AreNamesEqual(previousSignature.ReturnType) == true
                     && MethodSignatureHelper.ContainsSameParameters(previousSignature, currentSignature))
                 {
@@ -143,7 +239,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             }
 
             IEnumerable<MethodProvider> scopedMethods = lastContractMethods
-                .Where(m => MethodSignatureHelper.IsPublicApi(m.Signature.Modifiers));
+                .Where(m => MethodSignatureHelper.IsPublicApi(m.Signature));
             if (methodName != null)
             {
                 scopedMethods = scopedMethods.Where(m =>
@@ -169,8 +265,16 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 
             foreach (var method in currentMethods)
             {
+                // Custom partial declarations choose their names explicitly and take precedence over the last contract.
+                if (method.IsPartialMethod)
+                {
+                    continue;
+                }
+
                 var modifiers = method.Signature.Modifiers;
-                if (!modifiers.HasFlag(MethodSignatureModifiers.Public) && !modifiers.HasFlag(MethodSignatureModifiers.Protected))
+                var isPublicOrProtected = modifiers.HasFlag(MethodSignatureModifiers.Public)
+                    || modifiers.HasFlag(MethodSignatureModifiers.Protected);
+                if (!isPublicOrProtected)
                 {
                     continue;
                 }
@@ -197,7 +301,21 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     var inputParameter = parameter.InputParameter;
                     if (inputParameter is not null && !parameter.IsContentParameter)
                     {
-                        preservedName = FindPreviousParameterName(lastContractView, inputParameter.OriginalName, method.Signature.Name);
+                        if (matchingPrevious != null)
+                        {
+                            preservedName = matchingPrevious.Signature.Parameters.FirstOrDefault(p =>
+                                string.Equals(p.Name, inputParameter.OriginalName, StringComparison.OrdinalIgnoreCase))?.Name;
+                        }
+                        else
+                        {
+                            // Date/time inputs keep the legacy fallback even when their names also contain acronyms.
+                            var hasAcronymRename = inputParameter.Name != inputParameter.Name.NormalizeCSharpAcronyms(useCamelCase: true);
+                            if (!hasAcronymRename || inputParameter.Type.IsDateTimeInputType())
+                            {
+                                preservedName = FindPreviousParameterName(
+                                    lastContractView, inputParameter.OriginalName, method.Signature.Name);
+                            }
+                        }
                     }
 
                     // Fall back to a positional match for synthesized parameters
@@ -251,7 +369,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         {
             foreach (var previousMethod in previousMethods)
             {
-                if (!MethodSignatureHelper.IsPublicApi(previousMethod.Signature.Modifiers))
+                if (!MethodSignatureHelper.IsPublicApi(previousMethod.Signature))
                 {
                     continue;
                 }
@@ -274,31 +392,31 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             MethodSignature previousSignature)
         {
             var currentSignature = methodToReorder.Signature;
-            if (MethodSignatureHelper.HaveSameParametersInSameOrder(currentSignature, previousSignature))
+            if (methodToReorder.IsPartialMethod
+                || !MethodSignatureHelper.TryMatchParameterOrder(currentSignature.Parameters, previousSignature.Parameters, out var reorderedParameters))
             {
                 return false;
             }
 
-            var parametersByName = currentSignature.Parameters.ToDictionary(p => p.Name.ToVariableName());
-            var reorderedParameters = new List<ParameterProvider>(currentSignature.Parameters.Count);
-
-            foreach (var previousParam in previousSignature.Parameters)
+            bool orderChanged = false;
+            for (int i = 0; i < reorderedParameters.Length; i++)
             {
-                if (parametersByName.TryGetValue(previousParam.Name.ToVariableName(), out var matchingParam))
+                if (!ReferenceEquals(currentSignature.Parameters[i], reorderedParameters[i]))
                 {
-                    reorderedParameters.Add(matchingParam);
+                    orderChanged = true;
+                    break;
                 }
             }
-
-            if (reorderedParameters.Count != currentSignature.Parameters.Count)
+            if (!orderChanged)
             {
                 return false;
             }
 
-            foreach (var previousParam in previousSignature.Parameters)
+            for (int i = 0; i < reorderedParameters.Length; i++)
             {
-                if (parametersByName.TryGetValue(previousParam.Name.ToVariableName(), out var matchingParam)
-                    && matchingParam.DefaultValue is not null
+                var matchingParam = reorderedParameters[i];
+                var previousParam = previousSignature.Parameters[i];
+                if (matchingParam.DefaultValue is not null
                     && previousParam.DefaultValue is not null)
                 {
                     matchingParam.Update(defaultValue: previousParam.DefaultValue);
@@ -387,7 +505,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             {
                 var previousSignature = previousMethod.Signature;
                 if (previousSignature.Modifiers.HasFlag(MethodSignatureModifiers.Abstract) ||
-                    !MethodSignatureHelper.IsPublicApi(previousSignature.Modifiers) ||
+                    !MethodSignatureHelper.IsPublicApi(previousSignature) ||
                     !currentMethodsByName.TryGetValue(previousSignature.Name, out var candidates))
                 {
                     continue;
@@ -487,12 +605,34 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     continue;
                 }
 
+                ApplyCurrentExperimentalMetadata(
+                    enclosingType,
+                    overload,
+                    optionalityMatch ?? newOptionalMatch ?? nullabilityMatch!);
                 candidates.Add(overload);
                 methods.Add(overload);
                 CodeModelGenerator.Instance.Emitter.Debug(
                     $"Added back-compat overload for '{enclosingType.Name}.{previousSignature.Name}' {reason}",
                     category);
             }
+        }
+
+        private static void ApplyCurrentExperimentalMetadata(TypeProvider enclosingType, MethodProvider overload, MethodProvider currentMethod)
+        {
+            var customMethod = currentMethod.IsPartialMethod
+                ? enclosingType.CustomCodeView?.Methods.FirstOrDefault(
+                    method => MethodSignatureBase.SignatureComparer.Equals(method.Signature, currentMethod.Signature))
+                : null;
+            var attribute = customMethod?.Signature.Attributes.FirstOrDefault(ExperimentalApiHelpers.IsExperimentalAttribute)
+                ?? currentMethod.Signature.Attributes.FirstOrDefault(ExperimentalApiHelpers.IsExperimentalAttribute);
+
+            // Graduation and custom partial attributes follow the current API, not the last contract.
+            overload.Signature.Update(attributes:
+            [
+                .. overload.Signature.Attributes.Where(a => !ExperimentalApiHelpers.IsExperimentalAttribute(a)),
+                .. attribute is null ? Array.Empty<AttributeStatement>() : [attribute]
+            ]);
+            overload.Update(suppressions: ExperimentalApiHelpers.MergeSuppressions(overload.Suppressions, currentMethod.Suppressions));
         }
 
         // Returns true when both signatures have the same return type (matched by name); a null return type

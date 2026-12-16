@@ -54,11 +54,7 @@ public final class LocationResourceImpl
     }
 
     public LocationResource create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getLocationResources()
-            .createOrUpdateWithResponse(location, locationResourceName, this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.create(Context.NONE);
     }
 
     public LocationResource create(Context context) {
@@ -80,11 +76,7 @@ public final class LocationResourceImpl
     }
 
     public LocationResource apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getLocationResources()
-            .updateWithResponse(location, locationResourceName, this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public LocationResource apply(Context context) {
@@ -99,16 +91,16 @@ public final class LocationResourceImpl
         azure.resourcemanager.resources.ResourcesManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.location = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "locations");
-        this.locationResourceName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "locationResources");
+        this.location = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/providers/Azure.ResourceManager.Resources/locations/{location}/locationResources/{locationResourceName}",
+            "location");
+        this.locationResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/providers/Azure.ResourceManager.Resources/locations/{location}/locationResources/{locationResourceName}",
+            "locationResourceName");
     }
 
     public LocationResource refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getLocationResources()
-            .getWithResponse(location, locationResourceName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public LocationResource refresh(Context context) {

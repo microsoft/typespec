@@ -79,6 +79,10 @@ public final class RetrievesImpl {
             @BodyParam("application/json") BinaryData request, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The stream operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -109,10 +113,8 @@ public final class RetrievesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> streamWithResponseAsync(BinaryData request, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "text/event-stream";
-        return FluxUtil.withContext(context -> service.stream(this.client.getEndpoint(), contentType, accept, request,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.stream(this.client.getEndpoint(), APPLICATION_JSON,
+            TEXT_EVENT_STREAM, request, requestOptions, context));
     }
 
     /**
@@ -145,9 +147,7 @@ public final class RetrievesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> streamWithResponse(BinaryData request, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "text/event-stream";
-        return service.streamSync(this.client.getEndpoint(), contentType, accept, request, requestOptions,
-            Context.NONE);
+        return service.streamSync(this.client.getEndpoint(), APPLICATION_JSON, TEXT_EVENT_STREAM, request,
+            requestOptions, Context.NONE);
     }
 }

@@ -1,5 +1,20 @@
 # Change Log - typespec-vs
 
+## 1.19.0
+
+### Breaking Changes
+
+- [#12640](https://github.com/microsoft/typespec/pull/12640) The TypeSpec extension now requires Visual Studio 2026 or later. Visual Studio 2022 is no longer supported.
+
+
+## 1.18.0
+
+No changes, version bump only.
+
+## 1.17.0
+
+No changes, version bump only.
+
 ## 1.16.0
 
 ### Bug Fixes

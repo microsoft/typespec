@@ -136,6 +136,8 @@ public final class RequiredAndOptionalsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get models that will return all properties in the model.
      * <p><strong>Response Body Schema</strong></p>
@@ -159,9 +161,8 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getAllWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getAll(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getAll(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -186,8 +187,7 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getAllWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getAllSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getAllSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -213,9 +213,8 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getRequiredOnlyWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(
-            context -> service.getRequiredOnly(this.client.getEndpoint(), accept, requestOptions, context));
+            context -> service.getRequiredOnly(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -240,8 +239,7 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getRequiredOnlyWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getRequiredOnlySync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getRequiredOnlySync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -267,9 +265,8 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putAllWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putAll(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.putAll(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -295,8 +292,7 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putAllWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putAllSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.putAllSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -322,9 +318,8 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putRequiredOnlyWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.putRequiredOnly(this.client.getEndpoint(), contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.putRequiredOnly(this.client.getEndpoint(), APPLICATION_JSON,
+            body, requestOptions, context));
     }
 
     /**
@@ -350,7 +345,7 @@ public final class RequiredAndOptionalsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putRequiredOnlyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putRequiredOnlySync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.putRequiredOnlySync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 }

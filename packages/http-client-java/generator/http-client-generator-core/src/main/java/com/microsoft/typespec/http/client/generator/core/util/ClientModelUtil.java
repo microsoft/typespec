@@ -12,6 +12,7 @@ import com.microsoft.typespec.http.client.generator.core.extension.model.codemod
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.OperationGroup;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Parameter;
 import com.microsoft.typespec.http.client.generator.core.extension.plugin.JavaSettings;
+import com.microsoft.typespec.http.client.generator.core.extension.plugin.PollingSettings;
 import com.microsoft.typespec.http.client.generator.core.mapper.Mappers;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ApiMetadata;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.AsyncSyncClient;
@@ -67,6 +68,8 @@ public class ClientModelUtil {
 
     public static final String OPERATION_LOCATION_POLLING_STRATEGY = "OperationLocationPollingStrategy";
     public static final String SYNC_OPERATION_LOCATION_POLLING_STRATEGY = "SyncOperationLocationPollingStrategy";
+    public static final String OPERATION_ID_POLLING_STRATEGY = "OperationIdPollingStrategy";
+    public static final String SYNC_OPERATION_ID_POLLING_STRATEGY = "SyncOperationIdPollingStrategy";
     public static final String POLLING_UTILS = "PollingUtils";
     public static final String CLIENT_CORE_POLLING_UTILS = "ClientCorePollingUtils";
     public static final String CLIENT_CORE_OPERATION_LOCATION_POLLING_STRATEGY
@@ -98,6 +101,7 @@ public class ClientModelUtil {
                     .serviceClient(serviceClient)
                     .apiMetadata(new ApiMetadata.Builder()
                         .crossLanguageDefinitionId(SchemaUtil.getCrossLanguageDefinitionId(client))
+                        .experimental(SchemaUtil.getExperimental(client))
                         .build());
 
             final List<ConvenienceMethod> convenienceMethods = client.getOperationGroups()
@@ -834,6 +838,42 @@ public class ClientModelUtil {
     }
 
     /**
+     * Checks whether any long-running operation extracts the operation ID from the path of the polling URL.
+     *
+     * @param codeModel the code model.
+     * @return whether OperationIdPollingStrategy is required.
+     */
+    public static boolean requireOperationIdPollingStrategy(CodeModel codeModel) {
+        if (CoreUtils.isNullOrEmpty(codeModel.getClients())) {
+            return false;
+        }
+
+        return codeModel.getClients()
+            .stream()
+            .filter(client -> client.getOperationGroups() != null)
+            .flatMap(client -> client.getOperationGroups().stream())
+            .filter(og -> og.getOperations() != null)
+            .flatMap(og -> og.getOperations().stream())
+            .anyMatch(operation -> operation.getLroMetadata() != null
+                && operation.getLroMetadata().getOperationId() != null
+                && operation.getLroMetadata().getOperationId().hasPathSource());
+    }
+
+    /**
+     * Whether an operation uses its generated status model for long-running operation ID metadata.
+     *
+     * @param settings the generator settings.
+     * @param pollingSettings the operation's polling settings.
+     * @return whether the generated status model can expose operation ID metadata.
+     */
+    public static boolean supportsLroOperationId(JavaSettings settings, PollingSettings pollingSettings) {
+        return settings.isAzureV1()
+            && !settings.isFluent()
+            && pollingSettings != null
+            && pollingSettings.getPollResultType() == null;
+    }
+
+    /**
      * Checks if the model defines the property.
      *
      * @param model The client model.
@@ -876,15 +916,8 @@ public class ClientModelUtil {
     }
 
     public static boolean readOnlyNotInCtor(ClientModel model, ClientModelProperty property, JavaSettings settings) {
-        return
-        // must be read-only and not appear in constructor
-        ((property.isReadOnly() && !settings.isIncludeReadOnlyInConstructorArgs())
-            // immutable output model only has package-private setters, making its properties effectively read-only
-            || (isImmutableOutputModel(getDefiningModel(model, property), settings))
-                // if property.isReadOnly(), whether it's required or not will not affect it being in constructor or not
-                // , thus only check when !property.isReadOnly() and the model is immutable output(effectively
-                // read-only)
-                && !(property.isRequired() && settings.isRequiredFieldsAsConstructorArgs()));
+        return (property.isReadOnly() || isImmutableOutputModel(getDefiningModel(model, property), settings))
+            && !includePropertyInConstructor(property, settings);
     }
 
     /**

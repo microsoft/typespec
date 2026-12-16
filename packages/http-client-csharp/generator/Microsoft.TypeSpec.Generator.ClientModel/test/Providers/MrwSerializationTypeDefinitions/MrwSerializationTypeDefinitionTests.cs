@@ -5,8 +5,12 @@ using System;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -16,6 +20,7 @@ using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
+using Microsoft.TypeSpec.Generator.Utilities;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializationTypeDefinitions
@@ -62,6 +67,47 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var expectedJsonModelTInterface = new CSharpType(typeof(IJsonModel<>), model.Type);
 
             Assert.That(interfaces.Any(i => i.Equals(expectedJsonModelTInterface)));
+        }
+
+        [TestCase(false, false, false)]
+        [TestCase(true, false, false)]
+        [TestCase(true, true, true)]
+        [TestCase(true, true, false)]
+        public void DeserializationOnlyInitializesTrackedPresence(bool hasProperty, bool isNullable, bool isRequired)
+        {
+            var inputModel = InputFactory.Model("model", properties: hasProperty
+                ? [InputFactory.Property("text", isNullable ? new InputNullableType(InputPrimitiveType.String) : InputPrimitiveType.String, isRequired: isRequired)]
+                : []);
+            var (model, serialization) = CreateModelAndSerialization(inputModel);
+            var returnStatement = (ExpressionStatement)serialization.BuildDeserializationMethod().BodyStatements!.Last();
+            var newInstance = (NewInstanceExpression)((KeywordExpression)returnStatement.Expression).Expression!;
+
+            if (hasProperty && isNullable && !isRequired)
+            {
+                var presence = ClientModel.Providers.ScmModelProvider.GetNullablePropertyPresence(model.Properties.Single());
+                Assert.That(newInstance.InitExpression, Is.Not.Null);
+                Assert.That(newInstance.InitExpression!.Values.Keys, Is.EqualTo(new[] { presence!.AsValueExpression }));
+            }
+            else
+            {
+                Assert.That(newInstance.InitExpression, Is.Null);
+            }
+        }
+
+        [Test]
+        public void SerializationUsesOptionalIsDefinedWithPresence(
+            [Values(false, true)] bool isValueType,
+            [Values(false, true)] bool isReadOnly,
+            [Values(false, true)] bool isDynamic)
+        {
+            var inputModel = InputFactory.Model("model", isDynamicModel: isDynamic, properties:
+                [InputFactory.Property("value", new InputNullableType(isValueType ? InputPrimitiveType.Int32 : InputPrimitiveType.String),
+                    isReadOnly: isReadOnly)]);
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+            var code = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+
+            StringAssert.Contains("Optional.IsDefined(Value, _valueIsDefined)", code);
+            StringAssert.DoesNotContain("_valueIsDefined ||", code);
         }
 
         // This test validates the json model serialization write method is built correctly
@@ -658,8 +704,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var (_, serialization) = CreateModelAndSerialization(inputModel);
 
             var deserializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("Deserialize"));
-            var methodBody = deserializationMethod.BodyStatements!.ToDisplayString();
-            Assert.AreEqual(Helpers.GetExpectedFromFile(), methodBody);
+            using var writer = new CodeWriter();
+            writer.WriteMethod(deserializationMethod);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.ToString(false));
+        }
+
+        [Test]
+        public void ExternalModelPropertiesPreserveReaderOptions()
+        {
+            // The enclosing options must flow into the ModelReaderWriter.Read fallback for external models
+            // so that unknown properties are preserved when reading in the "J" format.
+            var externalModel = InputFactory.Model(
+                "ExternalModel",
+                external: new InputExternalTypeMetadata("System.IO.File", null, null));
+            var inputModel = InputFactory.Model("mockInputModel", properties:
+            [
+                InputFactory.Property("scalar", externalModel),
+                InputFactory.Property("list", InputFactory.Array(externalModel)),
+                InputFactory.Property("dictionary", InputFactory.Dictionary(externalModel))
+            ]);
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+
+            var deserializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("Deserialize"));
+            using var writer = new CodeWriter();
+            writer.WriteMethod(deserializationMethod);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.ToString(false));
         }
 
         [Test]
@@ -694,6 +763,126 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.IsTrue(
                 writeBody.Contains("WriteStringValue(") && writeBody.Contains("ToString()"),
                 "Referenced extensible enum should serialize via its underlying string value.");
+        }
+
+        [Test]
+        [NonParallelizable]
+        [TestCase("ToolConfig")]
+        [TestCase("MyEnumType")]
+        [TestCase("MyNonExtensibleEnumType")]
+        public async Task LastContractExternalModelUsesMrwFallback(string extType)
+        {
+            // The last contract references an external model from a NuGet package. The backward compatibility
+            // logic must keep treating it as an external type (ModelReaderWriter.Read fallback) instead of
+            // calling a non-existent generated Deserialize method on it.
+            const string pkgName = "Test.External.Models";
+            const string pkgVersion = "1.0.0";
+            string tempDir = Path.Combine(Path.GetTempPath(), "TestArtifacts", Guid.NewGuid().ToString());
+            string nugetCacheDir = Path.Combine(tempDir, "NuGetCache");
+            Directory.CreateDirectory(nugetCacheDir);
+            string dllPath = FakeNuGetPackage.Create(
+                nugetCacheDir: nugetCacheDir,
+                packageName: pkgName,
+                version: pkgVersion,
+                sourceCode: File.ReadAllText(Helpers.GetAssetFileOrDirectoryPath(true, "External")),
+                assemblyVersion: Version.Parse(pkgVersion));
+            InputType inputType;
+            if (string.Equals(extType, "MyNonExtensibleEnumType"))
+            {
+                inputType = InputFactory.Enum(
+                    extType,
+                    underlyingType: InputPrimitiveType.Int32,
+                    values: [
+                        new InputEnumTypeValue("One", 1, InputPrimitiveType.Int32, summary: default, doc: default),
+                        new InputEnumTypeValue("Two", 2, InputPrimitiveType.Int32, summary: default, doc: default),
+                        new InputEnumTypeValue("Three", 3, InputPrimitiveType.Int32, summary: default, doc: default)
+                    ],
+                    external: new InputExternalTypeMetadata($"{pkgName}.{extType}", pkgName, null));
+            }
+            else
+            {
+                inputType = InputFactory.Model(
+                    extType,
+                    external: new InputExternalTypeMetadata($"{pkgName}.{extType}", pkgName, null));
+            }
+            InputModelType inputModel = InputFactory.Model("A2AToolboxTool", properties:
+                [
+                    InputFactory.Property("toolConfig", inputType),
+                    InputFactory.Property("toolConfigs", InputFactory.Dictionary(inputType))
+                ]);
+            try
+            {
+                await MockHelpers.LoadMockGeneratorAsync(
+                    inputModels: () => [inputModel],
+                    lastContractCompilation: async () =>
+                    {
+                        // Both the external type resolver and the last contract compilation need the package.
+                        ScmCodeModelGenerator.Instance.AddMetadataReference(MetadataReference.CreateFromFile(dllPath));
+                        return await Helpers.GetCompilationFromDirectoryAsync(parameters:extType);
+                    });
+
+                ModelProvider? model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+                Assert.IsNotNull(model);
+                foreach (var property in model!.Properties)
+                {
+                    CSharpType externalType = property.Type.IsDictionary ? property.Type.ElementType : property.Type;
+                    Assert.IsTrue(externalType.IsFrameworkType, $"{property.Name} should reference the external framework type.");
+                }
+
+                MrwSerializationTypeDefinition serialization = model.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single();
+                MethodProvider deserializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("Deserialize"));
+                MethodProvider serializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("JsonModelWriteCore"));
+                using var writer = new CodeWriter();
+                StringBuilder sbRoundtrip = new();
+                writer.WriteMethod(deserializationMethod);
+                sbRoundtrip.Append(writer.ToString(false));
+                writer.WriteMethod(serializationMethod);
+                sbRoundtrip.Append(writer.ToString(false));
+                Assert.AreEqual(Helpers.GetExpectedFromFile(parameters: extType), sbRoundtrip.ToString());
+
+            }
+            finally
+            {
+                ExternalTypeReferenceResolver.Reset();
+                Directory.Delete(tempDir, true);
+            }
+        }
+
+        [Test]
+        public async Task LastContractRemovedModelPropertyTypeIsNotUsed()
+        {
+            // The last contract's ToolboxPolicies.ContentFilterConfiguration property uses the ContentFilterConfiguration
+            // model, which has since been renamed to ContentSafetyConfiguration and is no longer generated.
+            // Serialization must use the current model rather than the removed one.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel, wireName: "rai_config")
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel, renamedModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel);
+            Assert.IsNotNull(model);
+            var serialization = model!.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single();
+
+            var writeBody = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            var readBody = serialization.BuildDeserializationMethod()!.BodyStatements!.ToDisplayString();
+
+            Assert.Multiple(() =>
+            {
+                Assert.AreEqual(Helpers.GetExpectedFromFile("serialize"), writeBody);
+                Assert.AreEqual(Helpers.GetExpectedFromFile("deserialize"), readBody);
+            });
         }
 
         [Test]
@@ -886,13 +1075,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             InputPrimitiveTypeKind.Integer,
             InputPrimitiveTypeKind.SafeInt,
             InputPrimitiveTypeKind.Int8,
-            // InputPrimitiveTypeKind.Int16, TODO: add them back when we decide the exact corresponding type
+            InputPrimitiveTypeKind.Int16,
             InputPrimitiveTypeKind.Int32,
             InputPrimitiveTypeKind.Int64,
-            InputPrimitiveTypeKind.UInt8
-            // InputPrimitiveTypeKind.UInt16,
-            // InputPrimitiveTypeKind.UInt32,
-            // InputPrimitiveTypeKind.UInt64
+            InputPrimitiveTypeKind.UInt8,
+            InputPrimitiveTypeKind.UInt16,
+            InputPrimitiveTypeKind.UInt32,
+            InputPrimitiveTypeKind.UInt64
             )] InputPrimitiveTypeKind kind,
             [Values("string", null)] string encode)
         {
@@ -946,11 +1135,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         [TestCase(typeof(long), SerializationFormat.Int_String, ExpectedResult = "long.Parse(foo.GetString())")]
         [TestCase(typeof(int), SerializationFormat.Int_String, ExpectedResult = "int.Parse(foo.GetString())")]
         [TestCase(typeof(short), SerializationFormat.Int_String, ExpectedResult = "short.Parse(foo.GetString())")]
+        [TestCase(typeof(ushort), SerializationFormat.Int_String, ExpectedResult = "ushort.Parse(foo.GetString())")]
+        [TestCase(typeof(uint), SerializationFormat.Int_String, ExpectedResult = "uint.Parse(foo.GetString())")]
+        [TestCase(typeof(ulong), SerializationFormat.Int_String, ExpectedResult = "ulong.Parse(foo.GetString())")]
         [TestCase(typeof(byte), SerializationFormat.Int_String, ExpectedResult = "byte.Parse(foo.GetString())")]
         [TestCase(typeof(sbyte), SerializationFormat.Int_String, ExpectedResult = "sbyte.Parse(foo.GetString())")]
         [TestCase(typeof(long), SerializationFormat.Default, ExpectedResult = "foo.GetInt64()")]
         [TestCase(typeof(int), SerializationFormat.Default, ExpectedResult = "foo.GetInt32()")]
         [TestCase(typeof(short), SerializationFormat.Default, ExpectedResult = "foo.GetInt16()")]
+        [TestCase(typeof(ushort), SerializationFormat.Default, ExpectedResult = "foo.GetUInt16()")]
+        [TestCase(typeof(uint), SerializationFormat.Default, ExpectedResult = "foo.GetUInt32()")]
+        [TestCase(typeof(ulong), SerializationFormat.Default, ExpectedResult = "foo.GetUInt64()")]
         [TestCase(typeof(byte), SerializationFormat.Default, ExpectedResult = "foo.GetByte()")]
         [TestCase(typeof(sbyte), SerializationFormat.Default, ExpectedResult = "foo.GetSByte()")]
         public string TestIntDeserializeExpression(Type type, SerializationFormat format)

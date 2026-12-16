@@ -117,6 +117,8 @@ public final class ListsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * This tests:
      * - Simple bullet point. This bullet point is going to be very long to test how text wrapping is handled in bullet
@@ -197,8 +199,7 @@ public final class ListsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> bulletPointsModelWithResponseAsync(BinaryData bulletPointsModelRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.bulletPointsModel(this.client.getEndpoint(), contentType,
+        return FluxUtil.withContext(context -> service.bulletPointsModel(this.client.getEndpoint(), APPLICATION_JSON,
             bulletPointsModelRequest, requestOptions, context));
     }
 
@@ -227,8 +228,7 @@ public final class ListsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> bulletPointsModelWithResponse(BinaryData bulletPointsModelRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.bulletPointsModelSync(this.client.getEndpoint(), contentType, bulletPointsModelRequest,
+        return service.bulletPointsModelSync(this.client.getEndpoint(), APPLICATION_JSON, bulletPointsModelRequest,
             requestOptions, Context.NONE);
     }
 

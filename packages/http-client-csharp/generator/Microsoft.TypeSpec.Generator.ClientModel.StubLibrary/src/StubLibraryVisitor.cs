@@ -18,7 +18,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.StubLibrary
 
         protected override TypeProvider? VisitType(TypeProvider type)
         {
-            if (!type.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public) &&
+            if (type is ClientCollectionsProvider ||
+                !type.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public) &&
                 !type.Name.StartsWith("Unknown", StringComparison.Ordinal) &&
                 !type.Name.Equals("MultiPartFormDataBinaryContent", StringComparison.Ordinal))
             {
@@ -132,7 +133,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.StubLibrary
                 return null;
             }
 
-            var propertyBody = new ExpressionPropertyBody(_throwNull, property.Body.HasSetter ? _throwNull : null);
+            var setterModifiers = property.Body switch
+            {
+                AutoPropertyBody autoBody => autoBody.SetterModifiers,
+                MethodPropertyBody methodBody => methodBody.SetterModifiers,
+                _ => MethodSignatureModifiers.None
+            };
+            var includeSetter = property.Body.HasSetter &&
+                !(property.IsDiscriminator &&
+                  IsEffectivelyPublic(property.Modifiers) &&
+                  setterModifiers != MethodSignatureModifiers.None &&
+                  !IsEffectivelyPublic(setterModifiers));
+
+            var propertyBody = new ExpressionPropertyBody(_throwNull, includeSetter ? _throwNull : null);
 
             property.Update(
                 body: propertyBody,

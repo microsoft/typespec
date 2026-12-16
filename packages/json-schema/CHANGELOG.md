@@ -1,5 +1,71 @@
 # Change Log - @typespec/json-schema
 
+## 1.19.0
+
+### Features
+
+- [#12599](https://github.com/microsoft/typespec/pull/12599) Emit unconstrained union variants as a compact JSON Schema `type` array instead of separate `anyOf` branches, preserving constrained variants and explicit `@oneOf` behavior.
+
+  For example, `value: string | null` now emits:
+
+  ```json
+  { "type": ["string", "null"] }
+  ```
+- [#12619](https://github.com/microsoft/typespec/pull/12619) Support a `file-name` template for schema filenames, including `.schema.json` and `.schema.yaml`. Implicit schema ids and references follow the configured filenames.
+
+  Directory paths are not allowed in the template; use `emitter-output-dir` to configure the output directory.
+  Templates resolving to empty names or directory markers are rejected, and output filename collisions are reported as errors instead of overwriting schemas.
+
+  ```yaml
+  options:
+    "@typespec/json-schema":
+      file-type: json
+      file-name: "{name}.schema.{ext}"
+  ```
+
+### Bug Fixes
+
+- [#12060](https://github.com/microsoft/typespec/pull/12060) Emit numeric `default` and `examples` values as strings when the property or its scalar type uses `@encode(string)`, including values that come from a typed `const` and tuple items.
+
+
+## 1.18.0
+
+### Features
+
+- [#12461](https://github.com/microsoft/typespec/pull/12461) Add `typeref(Type)` for referencing types from metadata values. Enable the `typeref` compiler feature in the calling project or library's `tspconfig.yaml`. Its result has type `TypeRef<T>`, where `T` is the referenced type. Use `TypeRef` to accept any type reference, or `TypeRef<T>` to constrain its target. JavaScript implementations and generated signatures use `TypeRefValue` from `@typespec/compiler`, whose `target` is the referenced compiler type. Type references are compilation metadata and cannot be represented as JSON values.
+  
+  ```typespec
+  model Item { id: string; }
+  model Registration { name: string; type: TypeRef; }
+  const entry: Registration = #{ name: "item", type: typeref(Item) };
+  ```
+
+### Bug Fixes
+
+- [#11980](https://github.com/microsoft/typespec/pull/11980) Enum members use their `application/json` `@encodedName` as their value, including members with an explicit value. An encoded integer member is emitted as a string.
+- [#12330](https://github.com/microsoft/typespec/pull/12330) Report a diagnostic instead of crashing when `@prefixItems` receives an array type rather than a tuple.
+
+
+## 1.17.0
+
+### Features
+
+- [#11019](https://github.com/microsoft/typespec/pull/11019) Support `model`, `enum`, `union`, and `scalar` declarations used in expression position. Anonymous declaration expressions are inlined, while named ones are hoisted into their own schema.
+  
+  ```tsp
+  model Foo {
+    status: enum { active, inactive }; // inlined
+    unit: scalar extends string; // inlined
+    inner: model Inner { x: string }; // hoisted as `Inner.json`
+  }
+  ```
+
+### Bug Fixes
+
+- [#11893](https://github.com/microsoft/typespec/pull/11893) Emit `minItems` and `maxItems` for tuple types so generated schemas enforce the tuple's exact length.
+- [#11915](https://github.com/microsoft/typespec/pull/11915) Emit tuple value referencing a declared model as a `$ref`.
+
+
 ## 1.16.0
 
 ### Bug Fixes

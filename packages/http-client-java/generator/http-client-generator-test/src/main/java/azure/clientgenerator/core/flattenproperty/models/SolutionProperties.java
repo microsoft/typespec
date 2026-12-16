@@ -8,7 +8,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -92,12 +91,8 @@ public final class SolutionProperties implements JsonSerializable<SolutionProper
      */
     @Generated
     public static SolutionProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            SolutionProperties deserializedSolutionProperties = new SolutionProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.clientgenerator.core.flattenproperty.implementation.ClientUtils.readObject(jsonReader,
+            SolutionProperties::new, (deserializedSolutionProperties, fieldName, reader) -> {
                 if ("solutionId".equals(fieldName)) {
                     deserializedSolutionProperties.solutionId = reader.getString();
                 } else if ("title".equals(fieldName)) {
@@ -107,9 +102,6 @@ public final class SolutionProperties implements JsonSerializable<SolutionProper
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedSolutionProperties;
-        });
+            });
     }
 }

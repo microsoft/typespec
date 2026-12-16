@@ -1148,6 +1148,87 @@ worksFor(supportedVersions, ({ openApiFor }) => {
     });
   });
 
+  it("named array model referenced by collection and direct operations is emitted once", async () => {
+    const res = await openApiFor(`
+      model Range is int32[][] {}
+
+      model Item {
+        range: Range,
+      }
+
+      @route("/items")
+      interface Items {
+        @get @route("/") list(): Item[];
+        @get @route("/{id}") read(@path id: string): Item;
+      }
+    `);
+
+    deepStrictEqual(Object.keys(res.components.schemas), ["Item", "Range"]);
+    deepStrictEqual(res.components.schemas.Item.properties.range, {
+      $ref: "#/components/schemas/Range",
+    });
+  });
+
+  it("model instantiation shared with an unreachable derived model is emitted once", async () => {
+    const res = await openApiFor(`
+      model Widget {
+        id: string;
+      }
+
+      @friendlyName("{name}Page", T)
+      model Page<T> {
+        items: T[];
+      }
+
+      @route("/widgets")
+      @get
+      op listWidgets(): Page<Widget>;
+
+      @discriminator("kind")
+      model Event {
+        kind: string;
+      }
+
+      model WidgetsEvent extends Event {
+        kind: "widgets";
+        widgets: Page<Widget>;
+      }
+    `);
+
+    deepStrictEqual(Object.keys(res.components.schemas), [
+      "Event",
+      "Widget",
+      "WidgetPage",
+      "WidgetsEvent",
+    ]);
+    deepStrictEqual(res.components.schemas.WidgetsEvent.properties.widgets, {
+      $ref: "#/components/schemas/WidgetPage",
+    });
+  });
+
+  it("reuses the schema for an unreachable inherited discriminator variant", async () => {
+    const res = await openApiFor(`
+      @get op ping(): string;
+
+      @discriminator("kind")
+      model Event {
+        kind: string;
+      }
+
+      model Started extends Event {
+        kind: "started";
+        @visibility(Lifecycle.Create) input: string;
+      }
+    `);
+
+    deepStrictEqual(Object.keys(res.components.schemas), ["Event", "Started"]);
+    deepStrictEqual(res.components.schemas.Event.discriminator, {
+      propertyName: "kind",
+      mapping: { started: "#/components/schemas/Started" },
+    });
+    deepStrictEqual(res.components.schemas.Started.properties.input, { type: "string" });
+  });
+
   it("base models used in different visibility gets distinct names", async () => {
     const res = await openApiFor(`
       model Widget {

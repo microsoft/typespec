@@ -12,6 +12,7 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Conve
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.GenericType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IType;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaBlock;
+import com.microsoft.typespec.http.client.generator.core.util.SseUtil;
 import io.clientcore.core.utils.CoreUtils;
 import java.util.List;
 import java.util.Set;
@@ -46,8 +47,13 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
 
     @Override
     protected boolean isMethodIncluded(ConvenienceMethod method) {
-        return !isMethodAsync(method.getProtocolMethod()) && isMethodVisible(method.getProtocolMethod())
-        // for LRO, we actually choose the protocol method of "WithModel"
+        boolean hasSseMethod = method.getConvenienceMethods()
+            .stream()
+            .anyMatch(clientMethod -> clientMethod.getType() == ClientMethodType.SseSync);
+        return !isMethodAsync(method.getProtocolMethod())
+            && isMethodVisible(method.getProtocolMethod())
+            && (!hasSseMethod || method.getProtocolMethod().getType() == ClientMethodType.SimpleSyncRestResponse)
+            // for LRO, we actually choose the protocol method of "WithModel"
             && (method.getProtocolMethod().getType() != ClientMethodType.LongRunningBeginSync
                 || (method.getProtocolMethod().getImplementationDetails() != null
                     && method.getProtocolMethod().getImplementationDetails().isImplementationOnly()));
@@ -86,6 +92,21 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
         IType protocolResponseBodyType = getConvenienceResponseBodyType(protocolMethod);
         IType rawResponseBodyType = convenienceMethod.getProxyMethod().getRawResponseBodyType();
 
+        if (convenienceMethod.getType() == ClientMethodType.SseSync) {
+            methodBlock.methodReturn(String.format("%5$s.toIterableStream(%1$s(%2$s), %3$s::deserialize, %4$s)",
+                getMethodName(protocolMethod), invocationExpression,
+                convenienceMethod.getSseMetadata().getSerializerType().getName(),
+                SseUtil.getClientTerminalPredicate(convenienceMethod), SseUtil.getRuntimeType().getName()));
+            return;
+        }
+
+        if (convenienceMethod.getType() == ClientMethodType.SimpleSync
+            && responseBodyType.asNullable() == ClassType.VOID
+            && protocolResponseBodyType == ClassType.BINARY_DATA) {
+            methodBlock.line("%1$s(%2$s);", getMethodName(protocolMethod), invocationExpression);
+            return;
+        }
+
         if (convenienceMethod.getType() == ClientMethodType.SimpleSync && isResponseHeadersAsModel(convenienceMethod)) {
             // The convenience method returns the strongly-typed response-headers model, built from the response
             // headers of the protocol method (which returns Response<Void>).
@@ -96,13 +117,35 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
 
         String convertFromResponse
             = convenienceMethod.getType() == ClientMethodType.SimpleSyncRestResponse ? "" : ".getValue()";
+        // Only simple BinaryData responses need status-aware deserialization. Paging/LRO methods use other
+        // conversion paths, and synthetic paging proxy methods may not have response-status metadata.
+        String bodylessResponseCondition = protocolResponseBodyType == ClassType.BINARY_DATA
+            && (convenienceMethod.getType() == ClientMethodType.SimpleSync
+                || convenienceMethod.getType() == ClientMethodType.SimpleSyncRestResponse)
+                    ? getBodylessResponseCondition(protocolMethod)
+                    : "";
+
+        // Keep the response status until conversion: a declared bodyless success must return null, not parse XML/JSON.
+        if (convenienceMethod.getType() == ClientMethodType.SimpleSync
+            && protocolResponseBodyType == ClassType.BINARY_DATA
+            && responseBodyType != ClassType.BINARY_DATA
+            && !bodylessResponseCondition.isEmpty()) {
+            methodBlock.line(getProtocolMethodResponseStatement(protocolMethod, invocationExpression));
+            methodBlock.ifBlock(bodylessResponseCondition, ifBlock -> ifBlock.methodReturn("null"));
+            methodBlock.methodReturn(expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType,
+                "protocolMethodResponse.getValue()", protocolMethod.getProxyMethod().getResponseContentTypes(),
+                typeReferenceStaticClasses));
+            return;
+        }
 
         if (convenienceMethod.getType() == ClientMethodType.PagingSync) {
             String mapPageExpression = "";
             if (JavaSettings.getInstance().isAzureV1()) {
+                String bodyItemValue = ClientMethodTemplateBase.availablePagingVariableName("bodyItemValue",
+                    ClientMethodTemplateBase.pagingVariableNames(convenienceMethod));
                 mapPageExpression
-                    = ".mapPage(bodyItemValue -> "
-                        + expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType, "bodyItemValue",
+                    = ".mapPage(" + bodyItemValue + " -> "
+                        + expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType, bodyItemValue,
                             protocolMethod.getProxyMethod().getResponseContentTypes(), typeReferenceStaticClasses)
                         + ")";
             }
@@ -118,17 +161,23 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
                 "new SimpleResponse<>(protocolMethodResponse, new %1$s(" + "protocolMethodResponse.getHeaders()))",
                 responseBodyType));
         } else if (convenienceMethod.getType() == ClientMethodType.SimpleSyncRestResponse
-            && !(responseBodyType.asNullable() == ClassType.VOID || responseBodyType == ClassType.BINARY_DATA)) {
+            && responseBodyType != ClassType.BINARY_DATA
+            && !(responseBodyType.asNullable() == ClassType.VOID
+                && protocolResponseBodyType.asNullable() == ClassType.VOID)) {
 
             // protocolMethodResponse = ...
             methodBlock.line(getProtocolMethodResponseStatement(protocolMethod, invocationExpression));
 
             // e.g. protocolMethodResponse.getValue().toObject(...)
-            String expressConversion = "protocolMethodResponse.getValue()";
-            if (protocolResponseBodyType == ClassType.BINARY_DATA) {
+            String expressConversion
+                = responseBodyType.asNullable() == ClassType.VOID ? "null" : "protocolMethodResponse.getValue()";
+            if (protocolResponseBodyType == ClassType.BINARY_DATA && responseBodyType.asNullable() != ClassType.VOID) {
                 expressConversion
                     = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType, expressConversion,
                         protocolMethod.getProxyMethod().getResponseContentTypes(), typeReferenceStaticClasses);
+                if (!bodylessResponseCondition.isEmpty()) {
+                    expressConversion = bodylessResponseCondition + " ? null : " + expressConversion;
+                }
             }
 
             if (isResponseBase(convenienceMethod.getReturnValue().getType())) {
@@ -183,6 +232,8 @@ public class ConvenienceSyncMethodTemplate extends ConvenienceMethodTemplateBase
     private static String getMethodInvokeViaAsyncClient(ClientMethod convenienceMethod) {
         List<String> parameterNames = convenienceMethod.getMethodInputParameters()
             .stream()
+            .filter(p -> !convenienceMethod.isPageStreamingType()
+                || !convenienceMethod.getMethodPageDetails().shouldHideParameter(p))
             .map(ClientMethodParameter::getName)
             .collect(Collectors.toList());
 

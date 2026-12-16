@@ -7,7 +7,6 @@ package azure.resourcemanager.operationtemplates.models;
 import com.azure.core.annotation.Immutable;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -69,12 +68,8 @@ public final class ProductProperties implements JsonSerializable<ProductProperti
      * @throws IOException If an error occurs while reading the ProductProperties.
      */
     public static ProductProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            ProductProperties deserializedProductProperties = new ProductProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.readObject(jsonReader,
+            ProductProperties::new, (deserializedProductProperties, fieldName, reader) -> {
                 if ("productId".equals(fieldName)) {
                     deserializedProductProperties.productId = reader.getString();
                 } else if ("provisioningState".equals(fieldName)) {
@@ -82,9 +77,6 @@ public final class ProductProperties implements JsonSerializable<ProductProperti
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedProductProperties;
-        });
+            });
     }
 }

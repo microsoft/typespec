@@ -26,6 +26,11 @@ public class ClientMethodSampleTemplate implements IJavaTemplate<ClientMethodExa
 
     @Override
     public void write(ClientMethodExample clientMethodExample, JavaFile javaFile) {
+        write(clientMethodExample, javaFile, new ClientMethodExampleWriter(clientMethodExample));
+    }
+
+    public void write(ClientMethodExample clientMethodExample, JavaFile javaFile,
+        ClientMethodExampleWriter clientMethodExampleWriter) {
         String filename = clientMethodExample.getFilename();
         final ClientMethod method = clientMethodExample.getClientMethod();
         final AsyncSyncClient syncClient = clientMethodExample.getSyncClient();
@@ -34,9 +39,6 @@ public class ClientMethodSampleTemplate implements IJavaTemplate<ClientMethodExa
 
         ClientInitializationExampleWriter clientInitializationExampleWriter
             = new ClientInitializationExampleWriter(syncClient, method, proxyMethodExample, serviceClient);
-
-        ClientMethodExampleWriter clientMethodExampleWriter = new ClientMethodExampleWriter(method,
-            clientInitializationExampleWriter.getClientVarName(), proxyMethodExample);
 
         // declare imports
         Set<String> imports = new LinkedHashSet<>();

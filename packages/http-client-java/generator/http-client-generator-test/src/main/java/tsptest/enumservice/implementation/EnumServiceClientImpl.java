@@ -438,13 +438,19 @@ public final class EnumServiceClientImpl {
             @BodyParam("text/plain") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String RUNNING = "Running";
+
+    private static final String TEXT_PLAIN = "text/plain";
+
     /**
      * The getColor operation.
      * <p><strong>Response Body Schema</strong></p>
      * 
      * <pre>
      * {@code
-     * String(Red/Blue/Green)
+     * String(Red/Blue/Green/*&#47;)
      * }
      * </pre>
      * 
@@ -457,8 +463,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getColorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getColor(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getColor(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -467,7 +473,7 @@ public final class EnumServiceClientImpl {
      * 
      * <pre>
      * {@code
-     * String(Red/Blue/Green)
+     * String(Red/Blue/Green/*&#47;)
      * }
      * </pre>
      * 
@@ -480,8 +486,7 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getColorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getColorSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getColorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -490,7 +495,7 @@ public final class EnumServiceClientImpl {
      * 
      * <pre>
      * {@code
-     * String(Red/Blue/Green)
+     * String(Red/*&#47;/Blue/Green)
      * }
      * </pre>
      * 
@@ -503,9 +508,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getColorModelWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getColorModel(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getColorModel(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -514,7 +518,7 @@ public final class EnumServiceClientImpl {
      * 
      * <pre>
      * {@code
-     * String(Red/Blue/Green)
+     * String(Red/*&#47;/Blue/Green)
      * }
      * </pre>
      * 
@@ -527,8 +531,7 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getColorModelWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getColorModelSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getColorModelSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -542,11 +545,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -555,7 +558,7 @@ public final class EnumServiceClientImpl {
      * }
      * </pre>
      * 
-     * @param color The color parameter. Allowed values: "Red", "Blue", "Green".
+     * @param color The color parameter. Allowed values: "Red", "*&#47;", "Blue", "Green".
      * @param requestOptions The options to configure the HTTP request before HTTP client sends it.
      * @throws HttpResponseException thrown if the request is rejected by server.
      * @throws ClientAuthenticationException thrown if the request is rejected by server on status code 401.
@@ -565,9 +568,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> setColorModelWithResponseAsync(String color, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.setColorModel(this.getEndpoint(), color, accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.setColorModel(this.getEndpoint(), color, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -581,11 +583,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -594,7 +596,7 @@ public final class EnumServiceClientImpl {
      * }
      * </pre>
      * 
-     * @param color The color parameter. Allowed values: "Red", "Blue", "Green".
+     * @param color The color parameter. Allowed values: "Red", "*&#47;", "Blue", "Green".
      * @param requestOptions The options to configure the HTTP request before HTTP client sends it.
      * @throws HttpResponseException thrown if the request is rejected by server.
      * @throws ClientAuthenticationException thrown if the request is rejected by server on status code 401.
@@ -604,8 +606,7 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> setColorModelWithResponse(String color, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.setColorModelSync(this.getEndpoint(), color, accept, requestOptions, Context.NONE);
+        return service.setColorModelSync(this.getEndpoint(), color, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -619,11 +620,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -642,9 +643,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> setPriorityWithResponseAsync(String priority, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.setPriority(this.getEndpoint(), priority, accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.setPriority(this.getEndpoint(), priority, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -658,11 +658,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -681,8 +681,7 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> setPriorityWithResponse(String priority, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.setPrioritySync(this.getEndpoint(), priority, accept, requestOptions, Context.NONE);
+        return service.setPrioritySync(this.getEndpoint(), priority, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -696,11 +695,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -718,10 +717,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getRunningOperationWithResponseAsync(RequestOptions requestOptions) {
-        final String state = "Running";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.getRunningOperation(this.getEndpoint(), state, accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.getRunningOperation(this.getEndpoint(), RUNNING,
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -735,11 +732,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -757,9 +754,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getRunningOperationWithResponse(RequestOptions requestOptions) {
-        final String state = "Running";
-        final String accept = "application/json";
-        return service.getRunningOperationSync(this.getEndpoint(), state, accept, requestOptions, Context.NONE);
+        return service.getRunningOperationSync(this.getEndpoint(), RUNNING, APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -773,11 +769,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -796,9 +792,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getOperationWithResponseAsync(String state, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getOperation(this.getEndpoint(), state, accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getOperation(this.getEndpoint(), state, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -812,11 +807,11 @@ public final class EnumServiceClientImpl {
      *     best: boolean (Required)
      *     age: int (Required)
      *     priority: String(100/0) (Required)
-     *     color: String(Red/Blue/Green) (Required)
+     *     color: String(Red/*&#47;/Blue/Green) (Required)
      *     unit: String(1/0.001/1000) (Required)
      *     priorityValue: String(100/0) (Required)
-     *     colorValue: String(Red/Blue/Green) (Required)
-     *     colorModelValue: String(Red/Blue/Green) (Required)
+     *     colorValue: String(Red/Blue/Green/*&#47;) (Required)
+     *     colorModelValue: String(Red/*&#47;/Blue/Green) (Required)
      *     unitValue: String(1/0.001/1000) (Optional)
      *     olympicRecord: String(9.58/19.3) (Optional)
      *     olympicRecordValue: String(9.58/19.3) (Optional)
@@ -835,8 +830,7 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getOperationWithResponse(String state, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getOperationSync(this.getEndpoint(), state, accept, requestOptions, Context.NONE);
+        return service.getOperationSync(this.getEndpoint(), state, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -868,12 +862,11 @@ public final class EnumServiceClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> setStringEnumArrayWithResponseAsync(List<String> colorArray,
         RequestOptions requestOptions) {
-        final String accept = "text/plain";
         String colorArrayConverted = colorArray.stream()
             .map(paramItemValue -> Objects.toString(paramItemValue, ""))
             .collect(Collectors.joining(","));
         return FluxUtil.withContext(context -> service.setStringEnumArray(this.getEndpoint(), colorArrayConverted,
-            accept, requestOptions, context));
+            TEXT_PLAIN, requestOptions, context));
     }
 
     /**
@@ -904,11 +897,10 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> setStringEnumArrayWithResponse(List<String> colorArray, RequestOptions requestOptions) {
-        final String accept = "text/plain";
         String colorArrayConverted = colorArray.stream()
             .map(paramItemValue -> Objects.toString(paramItemValue, ""))
             .collect(Collectors.joining(","));
-        return service.setStringEnumArraySync(this.getEndpoint(), colorArrayConverted, accept, requestOptions,
+        return service.setStringEnumArraySync(this.getEndpoint(), colorArrayConverted, TEXT_PLAIN, requestOptions,
             Context.NONE);
     }
 
@@ -1375,10 +1367,8 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWrongBodyWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "text/plain";
-        final String accept = "text/plain";
         return FluxUtil.withContext(
-            context -> service.getWrongBody(this.getEndpoint(), contentType, accept, body, requestOptions, context));
+            context -> service.getWrongBody(this.getEndpoint(), TEXT_PLAIN, TEXT_PLAIN, body, requestOptions, context));
     }
 
     /**
@@ -1409,8 +1399,6 @@ public final class EnumServiceClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWrongBodyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "text/plain";
-        final String accept = "text/plain";
-        return service.getWrongBodySync(this.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.getWrongBodySync(this.getEndpoint(), TEXT_PLAIN, TEXT_PLAIN, body, requestOptions, Context.NONE);
     }
 }

@@ -59,6 +59,12 @@ export interface InputNamespace extends DecoratedType {
 
 interface DecoratedType {
   decorators?: DecoratorInfo[];
+  experimental?: InputExperimentalDetails;
+}
+
+export interface InputExperimentalDetails {
+  diagnosticId?: string;
+  dependsOn: string[];
 }
 
 interface InputTypeBase extends DecoratedType {
@@ -140,6 +146,10 @@ export interface InputUnionType extends InputTypeBase {
   name: string;
   variantTypes: InputType[];
   namespace: string;
+  baseModel?: InputModelType;
+  discriminatorPropertyName?: string;
+  envelopePropertyName?: string;
+  discriminatedSubtypes?: Record<string, InputModelType>;
   /** Whether the name should be used exactly as-is, without casing transformations. */
   isExactName?: boolean;
 }
@@ -182,6 +192,7 @@ export interface InputPropertyTypeBase extends DecoratedType {
   doc?: string;
   summary?: string;
   isApiVersion: boolean;
+  isContinuationToken?: boolean;
   defaultValue?: InputConstant;
   optional: boolean;
   crossLanguageDefinitionId: string;
@@ -193,6 +204,11 @@ export interface InputPropertyTypeBase extends DecoratedType {
 
 export interface InputModelProperty extends InputPropertyTypeBase {
   kind: "property";
+  deprecation?: string;
+  /** The declaration name before client-side renaming, when different from name. */
+  originalName?: string;
+  /** Overrides constructor requiredness without changing the wire contract. */
+  requiredInConstructor?: boolean;
   apiVersions: string[];
   discriminator: boolean;
   serializedName: string;

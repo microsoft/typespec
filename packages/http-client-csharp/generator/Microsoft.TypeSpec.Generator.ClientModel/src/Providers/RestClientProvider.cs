@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
+using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -52,11 +53,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         public ClientProvider ClientProvider { get; }
 
+        protected override SuppressionStatement[] BuildDisabledFileWarnings()
+            => ExperimentalApiHelpers.GetDependencySuppressions(_inputClient.Experimental);
+
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", $"{Name}.RestClient.cs");
 
         protected override string BuildName() => ClientProvider.Name;
 
         protected override string BuildNamespace() => ClientProvider.Type.Namespace;
+
+        protected override bool IsSiblingPartial => true;
 
         protected override IReadOnlyList<MethodProvider> BuildMethodsForBackCompatibility(IEnumerable<MethodProvider> originalMethods)
             => [.. originalMethods];
@@ -189,7 +195,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private ScmMethodProvider BuildCreateRequestMethod(InputServiceMethod serviceMethod, bool isNextLinkRequest = false)
         {
-            var options = ScmKnownParameters.RequestOptions;
+            var options = ScmKnownParameters.CreateRequestOptions();
             var parameters = GetMethodParameters(serviceMethod, ScmMethodKind.CreateRequest, ClientProvider);
 
             if (isNextLinkRequest)
@@ -245,13 +251,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // Build message and all request modifications
             var messageStatements = BuildMessage(serviceMethod, signature, isNextLinkRequest);
 
-            return new ScmMethodProvider(
+            var method = new ScmMethodProvider(
                 signature,
                 messageStatements,
                 this,
                 ScmMethodKind.CreateRequest,
                 xmlDocProvider: XmlDocProvider.Empty,
                 serviceMethod: serviceMethod);
+            ExperimentalApiHelpers.AddDependencySuppressions(method, serviceMethod.Operation);
+            return method;
         }
 
         private MethodBodyStatements BuildMessage(
@@ -261,7 +269,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             // Create required components
             var pipelineField = ClientProvider.PipelineProperty.ToApi<ClientPipelineApi>();
-            var options = ScmKnownParameters.RequestOptions;
+            var options = signature.Parameters[^1];
             var operation = serviceMethod.Operation;
             var classifier = GetClassifier(operation);
 
@@ -460,7 +468,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         ScmCodeModelGenerator.Instance.TypeFactory.StatusCodeClassifierApi.ResponseClassifierType,
                         classifierBackingField.Name.Substring(1).ToIdentifierName(),
                         new ExpressionPropertyBody(
-                            classifierBackingField.Assign(This.ToApi<StatusCodeClassifierApi>().Create(GetSuccessStatusCodes(inputOperation)), nullCoalesce: true)),
+                            classifierBackingField.Assign(This.ToApi<StatusCodeClassifierApi>().Create(statusCodes), nullCoalesce: true)),
                         this)
                     {
                         BackingField = classifierBackingField
@@ -1212,13 +1220,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
-                foreach (var statusCode in response.StatusCodes)
-                {
-                    if (statusCode >= 200 && statusCode < 400)
-                    {
-                        statusCodes.Add(statusCode);
-                    }
-                }
+                statusCodes.UnionWith(response.StatusCodes);
             }
 
             return [.. statusCodes.OrderBy(i => i)];
@@ -1239,7 +1241,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         internal static List<ParameterProvider> GetMethodParameters(
             InputServiceMethod serviceMethod,
             ScmMethodKind methodType,
-            ClientProvider client)
+            ClientProvider client,
+            bool includeContinuationToken = true)
         {
             SortedList<int, ParameterProvider> sortedParams = [];
             int path = 0;
@@ -1248,6 +1251,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             int bodyOptional = 300;
             int contentType = 350;
             int optional = 400;
+            bool hasRequiredLocationlessParameter = false;
 
             var operation = serviceMethod.Operation;
             // Convenience methods use the service method parameters. The protocol method does too when
@@ -1271,31 +1275,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (InputParameter inputParam in inputParameters)
             {
-                if (inputParam.IsReadOnly)
+                // Request builders and retained overloads must still accept the wire token.
+                if (!includeContinuationToken && ScmMethodProviderCollection.ShouldOmitContinuationTokenParameter(serviceMethod, inputParam))
                 {
                     continue;
                 }
 
-                if (TryGetAcceptHeaderWithMultipleContentTypes(inputParam, serviceMethod.Operation, out _))
-                {
-                    continue;
-                }
-
-                if (TryGetSpecialHeaderParam(inputParam, out _))
-                {
-                    continue;
-                }
-
-                if (inputParam.Scope != InputParameterScope.Method)
-                {
-                    if (inputParam is not InputBodyParameter &&
-                        !(inputParam is InputMethodParameter { Location: InputRequestLocation.Body }))
-                    {
-                        continue;
-                    }
-                }
-
-                if (inputParam is { IsRequired: true, Type: InputLiteralType or InputEnumTypeValue })
+                if (IsOmittedFromMethodSignatures(inputParam, serviceMethod.Operation))
                 {
                     continue;
                 }
@@ -1339,6 +1325,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
+                if (methodType is ScmMethodKind.Convenience && parameter.Location == ParameterLocation.Body &&
+                    DiscriminatedUnionSerialization.RequiresEnvelope(inputParam.Type) &&
+                    !DiscriminatedUnionSerialization.UsesJsonRequest(operation))
+                {
+                    parameter.Type = new CSharpType(typeof(BinaryData), isNullable: parameter.Type.IsNullable);
+                }
+
                 if (methodType is ScmMethodKind.Protocol or ScmMethodKind.CreateRequest)
                 {
                     if (inputParam is InputBodyParameter || inputParam is InputMethodParameter { Location: InputRequestLocation.Body })
@@ -1376,6 +1369,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     parameter.SpreadSource = spreadSource;
                 }
 
+                if (methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol
+                    && inputParam is InputMethodParameter
+                    && parameter.Location != ParameterLocation.Body
+                    && IsOptionalBagWithRequiredParameter(serviceMethod, inputParam))
+                {
+                    // The spec marks the bag optional, but a required wire parameter can only be supplied through it,
+                    // so it is generated as a required parameter.
+                    parameter.DefaultValue = null;
+                    parameter.Type = parameter.Type.WithNullable(false);
+                    parameter.Validation = parameter.Type.IsValueType
+                        ? ParameterValidationType.None
+                        : ParameterValidationType.AssertNotNull;
+                }
+
                 switch (parameter.Location)
                 {
                     case ParameterLocation.Path:
@@ -1402,6 +1409,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         sortedParams.Add(parameter.DefaultValue == null ? bodyRequired++ : bodyOptional++, parameter);
                         break;
                     default:
+                        // Location-less parameters (such as @@override options bags) sort with the optional ones even
+                        // when required, so they may need to move ahead of the optional parameters afterwards.
+                        hasRequiredLocationlessParameter |= parameter.DefaultValue == null;
                         sortedParams.Add(optional++, parameter);
                         break;
                 }
@@ -1412,7 +1422,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 bool bodyIsRequired = methodType == ScmMethodKind.Protocol
                     && operation.Parameters.OfType<InputBodyParameter>().Any(p => p.IsRequired);
-                sortedParams.Add(contentType++, bodyIsRequired ? ScmKnownParameters.ContentType : ScmKnownParameters.OptionalContentType);
+                sortedParams.Add(contentType++, ScmKnownParameters.CreateContentType(bodyIsRequired));
             }
 
             if (methodType == ScmMethodKind.CreateRequest)
@@ -1424,7 +1434,41 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
-            return [.. sortedParams.Values];
+            List<ParameterProvider> result = [.. sortedParams.Values];
+            if (hasRequiredLocationlessParameter && methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)
+            {
+                MoveRequiredLocationlessParametersBeforeOptional(result);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// C# requires optional parameters to follow required ones. Moves each required location-less method parameter
+        /// that follows an optional parameter to just before the first optional one, in a single pass. An already valid
+        /// order is left unchanged, synthesized parameters (such as the multipart content type) keep their position,
+        /// and the convenience and protocol lists stay aligned.
+        /// </summary>
+        private static void MoveRequiredLocationlessParametersBeforeOptional(List<ParameterProvider> parameters)
+        {
+            int firstOptional = -1;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                var parameter = parameters[i];
+                if (parameter.DefaultValue != null)
+                {
+                    if (firstOptional < 0)
+                    {
+                        firstOptional = i;
+                    }
+                }
+                else if (firstOptional >= 0
+                    && parameter is { Location: ParameterLocation.Unknown, InputParameter: InputMethodParameter })
+                {
+                    parameters.RemoveAt(i);
+                    parameters.Insert(firstOptional++, parameter);
+                }
+            }
         }
 
         /// <summary>
@@ -1450,7 +1494,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     return false;
                 }
 
-                if (!SegmentsPreserveRequiredness(parameter, segments))
+                if (!SegmentsPreserveRequiredness(serviceMethod.Operation, parameter, segments))
                 {
                     return false;
                 }
@@ -1464,11 +1508,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// <summary>
         /// A required wire parameter must map to a required property so the bag's constructor forces callers
         /// to supply it. TCGC does not validate this, and when it does not hold, grouping the protocol method
-        /// would silently drop the compile-time guarantee that the flattened signature provides.
+        /// would silently drop the compile-time guarantee that the flattened signature provides. An optional bag
+        /// carrying a required wire parameter is generated as required (see <see cref="IsOptionalBagWithRequiredParameter"/>).
         /// </summary>
-        private static bool SegmentsPreserveRequiredness(InputParameter parameter, IReadOnlyList<InputMethodParameter> segments)
+        private static bool SegmentsPreserveRequiredness(InputOperation operation, InputParameter parameter, IReadOnlyList<InputMethodParameter> segments)
         {
-            if (!parameter.IsRequired)
+            if (!parameter.IsRequired || IsOmittedFromMethodSignatures(parameter, operation))
             {
                 return true;
             }
@@ -1491,6 +1536,73 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Determines whether <paramref name="methodParameter"/> is an optional options bag that carries a required
+        /// wire parameter the caller must supply. Such a bag is generated as required, since omitting it would leave
+        /// no value for that parameter.
+        /// </summary>
+        internal static bool IsOptionalBagWithRequiredParameter(InputServiceMethod serviceMethod, InputParameter methodParameter)
+        {
+            if (methodParameter.IsRequired)
+            {
+                return false;
+            }
+
+            foreach (var parameter in serviceMethod.Operation.Parameters)
+            {
+                if (parameter.IsRequired
+                    && parameter.MethodParameterSegments is { Count: > 1 } segments
+                    && (ReferenceEquals(segments[0], methodParameter)
+                        || string.Equals(segments[0].Name, methodParameter.Name, StringComparison.OrdinalIgnoreCase))
+                    && !IsOmittedFromMethodSignatures(parameter, serviceMethod.Operation))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Warns about each options bag of <paramref name="serviceMethod"/> that the spec marks optional but that is
+        /// generated as required (see <see cref="IsOptionalBagWithRequiredParameter"/>).
+        /// </summary>
+        internal static void ReportOptionalBagsWithRequiredParameters(InputServiceMethod serviceMethod)
+        {
+            // The bag only appears on a signature when a convenience method is generated or the protocol method groups.
+            if (!serviceMethod.Operation.GenerateConvenienceMethod && !ShouldGroupProtocolParameters(serviceMethod))
+            {
+                return;
+            }
+
+            foreach (var parameter in serviceMethod.Parameters)
+            {
+                if (parameter.Location != InputRequestLocation.Body && IsOptionalBagWithRequiredParameter(serviceMethod, parameter))
+                {
+                    ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                        DiagnosticCodes.OptionalParameterWithRequiredParameters,
+                        $"Parameter '{parameter.Name}' of operation '{serviceMethod.Name}' is optional but contains required parameters, so it is generated as a required parameter. Mark '{parameter.Name}' as required to remove this warning.",
+                        serviceMethod.Operation.CrossLanguageDefinitionId);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Determines whether <paramref name="inputParam"/> is left out of every method signature because the generated
+        /// request supplies it (constants, client-scoped values, synthesized Accept headers, and special headers such as
+        /// Repeatability-Request-ID) or it is never sent (read-only).
+        /// </summary>
+        private static bool IsOmittedFromMethodSignatures(InputParameter inputParam, InputOperation operation)
+        {
+            return inputParam.IsReadOnly
+                || TryGetAcceptHeaderWithMultipleContentTypes(inputParam, operation, out _)
+                || TryGetSpecialHeaderParam(inputParam, out _)
+                || (inputParam.Scope != InputParameterScope.Method
+                    && inputParam is not InputBodyParameter
+                    && inputParam is not InputMethodParameter { Location: InputRequestLocation.Body })
+                || inputParam is { IsRequired: true, Type: InputLiteralType or InputEnumTypeValue };
         }
 
         private static InputModelProperty? FindPropertyInHierarchy(InputModelType model, string name)

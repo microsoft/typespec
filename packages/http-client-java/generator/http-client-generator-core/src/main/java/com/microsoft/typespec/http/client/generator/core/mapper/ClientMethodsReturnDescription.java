@@ -6,6 +6,7 @@ package com.microsoft.typespec.http.client.generator.core.mapper;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ObjectSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Operation;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Property;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Response;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Schema;
 import com.microsoft.typespec.http.client.generator.core.extension.plugin.JavaSettings;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClassType;
@@ -131,7 +132,21 @@ public final class ClientMethodsReturnDescription {
             return createForPageable(operation, isProtocolMethod, settings);
         }
 
-        final IType responseBodyType = getResponseBodyType(operation, isProtocolMethod, settings);
+        IType responseBodyType = getResponseBodyType(operation, isProtocolMethod, settings);
+        // Azure V1 convenience methods return null for a declared bodyless success (e.g. 200: int32 | 204: void).
+        // When successes include both a body (schema or binary) and no body, box primitives so null is representable.
+        // Protocol methods retain their raw response types; all-void operations need no boxing.
+        if (!isProtocolMethod
+            && settings.isAzureV1()
+            && responseBodyType != PrimitiveType.VOID
+            && operation.getResponses()
+                .stream()
+                .anyMatch(response -> response.getSchema() != null || Boolean.TRUE.equals(response.getBinary()))
+            && operation.getResponses()
+                .stream()
+                .anyMatch(response -> response.getSchema() == null && !Boolean.TRUE.equals(response.getBinary()))) {
+            responseBodyType = responseBodyType.asNullable();
+        }
 
         if (responseBodyType == ClassType.INPUT_STREAM) {
             return createForInputStream(operation, isProtocolMethod, isCustomHeaderIgnored, settings);
@@ -389,6 +404,17 @@ public final class ClientMethodsReturnDescription {
      * @return the response body type.
      */
     private static IType getResponseBodyType(Operation operation, boolean isProtocolMethod, JavaSettings settings) {
+        if (!isProtocolMethod
+            && operation.getConvenienceApi() != null
+            && operation.getConvenienceApi().getResponse() != null) {
+            Response response = operation.getConvenienceApi().getResponse();
+            if (Boolean.TRUE.equals(response.getBinary())) {
+                return ClassType.BINARY_DATA;
+            }
+            return response.getSchema() == null
+                ? PrimitiveType.VOID
+                : Mappers.getSchemaMapper().map(response.getSchema());
+        }
         if (!isProtocolMethod
             && operation.getConvenienceApi() != null
             && operation.getConvenienceApi().isResponseHeadersAsModel()) {

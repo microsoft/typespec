@@ -13,6 +13,8 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Gener
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PrimitiveType;
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaBlock;
+import com.microsoft.typespec.http.client.generator.core.util.MethodUtil;
+import com.microsoft.typespec.http.client.generator.core.util.SseUtil;
 import com.microsoft.typespec.http.client.generator.core.util.TemplateUtil;
 import io.clientcore.core.utils.CoreUtils;
 import java.util.List;
@@ -39,7 +41,12 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
             // async pageable
             imports.add(ClassType.PAGED_RESPONSE.getFullName());
             imports.add(ClassType.PAGED_RESPONSE_BASE.getFullName());
-            imports.add(ClassType.FLUX.getFullName());
+            if (convenienceMethods.stream()
+                .flatMap(method -> method.getConvenienceMethods().stream())
+                .anyMatch(method -> (method.getType() == ClientMethodType.PagingAsync
+                    || method.getType() == ClientMethodType.SseAsync) && isMethodIncluded(method))) {
+                imports.add(ClassType.FLUX.getFullName());
+            }
         }
     }
 
@@ -50,8 +57,13 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
 
     @Override
     protected boolean isMethodIncluded(ConvenienceMethod method) {
-        return isMethodAsync(method.getProtocolMethod()) && isMethodVisible(method.getProtocolMethod())
-        // for LRO, we actually choose the protocol method of "WithModel"
+        boolean hasSseMethod = method.getConvenienceMethods()
+            .stream()
+            .anyMatch(clientMethod -> clientMethod.getType() == ClientMethodType.SseAsync);
+        return isMethodAsync(method.getProtocolMethod())
+            && isMethodVisible(method.getProtocolMethod())
+            && (!hasSseMethod || method.getProtocolMethod().getType() == ClientMethodType.SimpleAsyncRestResponse)
+            // for LRO, we actually choose the protocol method of "WithModel"
             && (method.getProtocolMethod().getType() != ClientMethodType.LongRunningBeginAsync
                 || (method.getProtocolMethod().getImplementationDetails() != null
                     && method.getProtocolMethod().getImplementationDetails().isImplementationOnly()))
@@ -70,6 +82,26 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
         IType protocolResponseBodyType = getConvenienceResponseBodyType(protocolMethod);
         IType rawResponseBodyType = convenienceMethod.getProxyMethod().getRawResponseBodyType();
 
+        if (convenienceMethod.getType() == ClientMethodType.SseAsync) {
+            Set<String> usedNames = MethodUtil.getMethodVariableNames(convenienceMethod);
+            String responseName = MethodUtil.getAvailableVariableName("response", usedNames);
+            methodBlock.methodReturn(
+                String.format("%1$s(%2$s).flatMapMany(%5$s -> %6$s.toFlux(%5$s, %3$s::deserialize, %4$s))",
+                    getMethodName(protocolMethod), invocationExpression,
+                    convenienceMethod.getSseMetadata().getSerializerType().getName(),
+                    SseUtil.getClientTerminalPredicate(convenienceMethod), responseName,
+                    SseUtil.getRuntimeType().getName()));
+            return;
+        }
+
+        if (convenienceMethod.getType() == ClientMethodType.SimpleAsync
+            && responseBodyType.asNullable() == ClassType.VOID
+            && protocolResponseBodyType == ClassType.BINARY_DATA) {
+            methodBlock
+                .methodReturn(String.format("%1$s(%2$s).then()", getMethodName(protocolMethod), invocationExpression));
+            return;
+        }
+
         if (convenienceMethod.getType() == ClientMethodType.SimpleAsync
             && isResponseHeadersAsModel(convenienceMethod)) {
             // The convenience method returns the strongly-typed response-headers model, built from the response
@@ -85,17 +117,22 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
                 protocolMethod.getProxyMethod().getResponseContentTypes(), typeReferenceStaticClasses);
             if (expressionMapFromBinaryData == null) {
                 // no need to do the map
-                methodBlock
-                    .methodReturn(String.format("%1$s(%2$s)", getMethodName(protocolMethod), invocationExpression));
+                methodBlock.methodReturn(
+                    String.format("%1$s(%2$s)", getProtocolMethodInvocationName(protocolMethod), invocationExpression));
             } else {
-                methodBlock.line("PagedFlux<BinaryData> pagedFluxResponse = %1$s(%2$s);", getMethodName(protocolMethod),
-                    invocationExpression);
+                methodBlock.line("PagedFlux<BinaryData> pagedFluxResponse = %1$s(%2$s);",
+                    getProtocolMethodInvocationName(protocolMethod), invocationExpression);
 
                 methodBlock.methodReturn(String.format(
                     "PagedFlux.create(() -> (continuationTokenParam, pageSizeParam) -> {\n"
-                        + "    Flux<PagedResponse<BinaryData>> flux = (continuationTokenParam == null)\n"
-                        + "        ? pagedFluxResponse.byPage().take(1)\n"
-                        + "        : pagedFluxResponse.byPage(continuationTokenParam).take(1);\n"
+                        + "    Flux<PagedResponse<BinaryData>> flux;\n" + "    if (pageSizeParam == null) {\n"
+                        + "        flux = (continuationTokenParam == null)\n"
+                        + "            ? pagedFluxResponse.byPage().take(1)\n"
+                        + "            : pagedFluxResponse.byPage(continuationTokenParam).take(1);\n" + "    } else {\n"
+                        + "        flux = (continuationTokenParam == null)\n"
+                        + "            ? pagedFluxResponse.byPage(pageSizeParam).take(1)\n"
+                        + "            : pagedFluxResponse.byPage(continuationTokenParam, pageSizeParam).take(1);\n"
+                        + "    }\n"
                         + "    return flux.map(pagedResponse -> new PagedResponseBase<Void, %1$s>(pagedResponse.getRequest(),\n"
                         + "        pagedResponse.getStatusCode(),\n" + "        pagedResponse.getHeaders(),\n"
                         + "        pagedResponse.getValue().stream().map(%2$s).collect(Collectors.toList()),\n"
@@ -116,7 +153,9 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
 
             GenericType responseBaseType = getResponseBaseType(convenienceMethod.getReturnValue().getType());
             boolean responseBodyIsVoid = responseBodyType.asNullable() == ClassType.VOID;
-            if (responseBaseType == null && (responseBodyIsVoid || responseBodyType == ClassType.BINARY_DATA)) {
+            if (responseBaseType == null
+                && ((responseBodyIsVoid && protocolResponseBodyType.asNullable() == ClassType.VOID)
+                    || responseBodyType == ClassType.BINARY_DATA)) {
                 methodBlock.methodReturn(methodInvocation);
                 return;
             }
@@ -127,6 +166,10 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
                 && responseBodyType != ClassType.BINARY_DATA) {
                 convertedValue = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType, convertedValue,
                     protocolMethod.getProxyMethod().getResponseContentTypes(), typeReferenceStaticClasses);
+                String bodylessResponseCondition = getBodylessResponseCondition(protocolMethod);
+                if (!bodylessResponseCondition.isEmpty()) {
+                    convertedValue = bodylessResponseCondition + " ? null : " + convertedValue;
+                }
             }
             if (responseBaseType != null) {
                 IType headerType = responseBaseType.getTypeArguments()[0];
@@ -139,6 +182,22 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
                     methodInvocation, convertedValue));
             }
         } else {
+            String bodylessResponseCondition = getBodylessResponseCondition(protocolMethod);
+            // Check status before FluxUtil::toMono discards the response metadata. A bodyless success becomes
+            // Mono.empty() rather than attempting to deserialize an empty XML/JSON payload.
+            if (protocolResponseBodyType == ClassType.BINARY_DATA
+                && responseBodyType != ClassType.BINARY_DATA
+                && responseBodyType.asNullable() != ClassType.VOID
+                && !bodylessResponseCondition.isEmpty()) {
+                String convertedValue = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType,
+                    "protocolMethodResponse.getValue()", protocolMethod.getProxyMethod().getResponseContentTypes(),
+                    typeReferenceStaticClasses);
+                methodBlock.methodReturn(String.format(
+                    "%1$s(%2$s).flatMap(protocolMethodResponse -> {\n" + "    if (%3$s) {\n"
+                        + "        return Mono.empty();\n" + "    }\n" + "    return Mono.justOrEmpty(%4$s);\n" + "})",
+                    getMethodName(protocolMethod), invocationExpression, bodylessResponseCondition, convertedValue));
+                return;
+            }
             String returnTypeConversionExpression = "";
             if (protocolResponseBodyType == ClassType.BINARY_DATA) {
                 returnTypeConversionExpression = expressionConvertFromBinaryData(responseBodyType, rawResponseBodyType,
@@ -152,7 +211,9 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
 
     @Override
     protected void writeThrowException(ClientMethodType methodType, String exceptionExpression, JavaBlock methodBlock) {
-        if (methodType == ClientMethodType.PagingAsync) {
+        if (methodType == ClientMethodType.SseAsync) {
+            methodBlock.methodReturn(String.format("Flux.error(%s)", exceptionExpression));
+        } else if (methodType == ClientMethodType.PagingAsync) {
             methodBlock.methodReturn(
                 String.format("PagedFlux.create(() -> (ignoredContinuationToken, ignoredPageSize) -> Flux.error(%s))",
                     exceptionExpression));
@@ -168,7 +229,9 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
         String expressionMapFromBinaryData
             = expressionMapFromBinaryData(responseBodyType, rawType, mediaTypes, typeReferenceStaticClasses);
         if (expressionMapFromBinaryData != null) {
-            return String.format(".map(%s)", expressionMapFromBinaryData);
+            boolean nullableBoolean = SupportedMimeType.getResponseKnownMimeType(mediaTypes) == SupportedMimeType.JSON
+                && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType));
+            return String.format(nullableBoolean ? ".mapNotNull(%s)" : ".map(%s)", expressionMapFromBinaryData);
         } else {
             // no need to do the map
             return "";
@@ -177,10 +240,21 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
 
     private String expressionMapFromBinaryData(IType responseBodyType, IType rawType, Set<String> mediaTypes,
         Set<GenericType> typeReferenceStaticClasses) {
+        if (responseBodyType == ClassType.BINARY_DATA) {
+            return null;
+        }
         SupportedMimeType mimeType = SupportedMimeType.getResponseKnownMimeType(mediaTypes);
+        if ((mimeType == SupportedMimeType.JSON || mimeType == SupportedMimeType.TEXT)
+            && (isStringEncodedBoolean(rawType) || isStringEncodedBoolean(responseBodyType))) {
+            return "protocolMethodData -> " + expressionConvertFromBinaryData(responseBodyType, rawType,
+                "protocolMethodData", mediaTypes, typeReferenceStaticClasses);
+        }
         String serializerArgument = xmlSerializerArgument(mimeType, responseBodyType);
         switch (mimeType) {
             case TEXT:
+                if (responseBodyType == ArrayType.BYTE_ARRAY) {
+                    return "protocolMethodData -> protocolMethodData.toBytes()";
+                }
                 String baseHandling = "protocolMethodData.toString()";
                 if (!rawType.isNullable()) {
                     // Dealing with a primitive type that needs to be converted.
@@ -204,9 +278,6 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
                     typeReferenceStaticClasses.add((GenericType) responseBodyType);
                     return String.format("protocolMethodData -> protocolMethodData.toObject(%1$s%2$s)",
                         TemplateUtil.getTypeReferenceCreation(responseBodyType), serializerArgument);
-                } else if (responseBodyType == ClassType.BINARY_DATA) {
-                    // BinaryData, no need to do the map in expressionConvertFromBinaryData
-                    return null;
                 } else if (responseBodyType == ArrayType.BYTE_ARRAY) {
                     // byte[]
                     if (rawType == ClassType.BASE_64_URL) {

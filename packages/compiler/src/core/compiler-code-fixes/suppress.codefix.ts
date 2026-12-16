@@ -32,6 +32,11 @@ const mapGroupBy: typeof Map.groupBy =
     return result;
   });
 
+/**
+ * Create a fix that inserts a `#suppress` directive before the nearest supported suppression target.
+ * Requires a bound, non-synthetic target or an explicit location in a real source file.
+ * Check {@link getSourceLocation} before offering the fix and skip targets whose location is synthetic.
+ */
 export function createSuppressCodeFix(
   diagnosticTarget: DiagnosticTarget,
   warningCode: string,
@@ -57,6 +62,8 @@ export function createSuppressCodeFix(
 /**
  * Create code fixes to suppress the given diagnostics.
  * This function groups diagnostics by their suppression target to avoid duplicate suppressions.
+ * Only warnings with a target are considered. Targets must satisfy the source-location preconditions
+ * of {@link createSuppressCodeFix}.
  * @param diagnostics The diagnostics to suppress.
  * @param suppressionMessage The suppression message to use.
  * @returns An array of code fixes to apply the suppressions.
@@ -115,6 +122,10 @@ function findSuppressNode(node: Node): Node {
     case SyntaxKind.CallExpression:
     case SyntaxKind.MemberExpression:
     case SyntaxKind.IntersectionExpression:
+    case SyntaxKind.ModelDeclarationExpression:
+    case SyntaxKind.EnumDeclarationExpression:
+    case SyntaxKind.UnionDeclarationExpression:
+    case SyntaxKind.ScalarDeclarationExpression:
     case SyntaxKind.StringTemplateExpression:
     case SyntaxKind.StringTemplateHead:
     case SyntaxKind.StringTemplateSpan:
@@ -122,6 +133,14 @@ function findSuppressNode(node: Node): Node {
     case SyntaxKind.StringTemplateMiddle:
     case SyntaxKind.TemplateArgument:
     case SyntaxKind.OperationSignatureDeclaration:
+    case SyntaxKind.Doc:
+    case SyntaxKind.DocText:
+    case SyntaxKind.DocParamTag:
+    case SyntaxKind.DocPropTag:
+    case SyntaxKind.DocReturnsTag:
+    case SyntaxKind.DocErrorsTag:
+    case SyntaxKind.DocTemplateTag:
+    case SyntaxKind.DocUnknownTag:
       return findSuppressNode(node.parent!);
     default:
       return node;

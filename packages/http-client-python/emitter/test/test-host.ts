@@ -6,9 +6,10 @@ import jsyaml from "js-yaml";
 import { tmpdir } from "os";
 import { join } from "path";
 import { $onEmit } from "../src/emitter.js";
+import { $lib, type PythonEmitterOptions } from "../src/lib.js";
 
 const PythonTester = createTester(resolvePath(import.meta.dirname, "../.."), {
-  libraries: ["@azure-tools/typespec-client-generator-core"],
+  libraries: ["@azure-tools/typespec-client-generator-core", "@typespec/http"],
 });
 
 export const Tester = PythonTester;
@@ -16,18 +17,33 @@ export const Tester = PythonTester;
 // `@typespec/http-client-python` is intentionally excluded from the pnpm workspace, so it isn't
 // linked into its own `node_modules` and `.emit()` can't resolve it by name. Register a minimal
 // virtual package whose entrypoint re-exports the real `$onEmit`, so the emitter under test runs.
-export const EmitterTester = PythonTester.files({
-  "node_modules/@typespec/http-client-python/package.json": JSON.stringify({
-    name: "@typespec/http-client-python",
-    version: "0.0.0",
-    exports: { ".": "./index.js" },
+function withPythonEmitter(tester: typeof PythonTester) {
+  return tester
+    .files({
+      "node_modules/@typespec/http-client-python/package.json": JSON.stringify({
+        name: "@typespec/http-client-python",
+        version: "0.0.0",
+        tspMain: "./lib.tsp",
+        exports: { ".": "./index.js" },
+      }),
+      "node_modules/@typespec/http-client-python/lib.tsp": 'import "./index.js";',
+      "node_modules/@typespec/http-client-python/index.js": mockFile.js({
+        $onEmit,
+        $lib,
+      }),
+    })
+    .emit("@typespec/http-client-python", {
+      "generate-packaging-files": false,
+    });
+}
+
+export const EmitterTester = withPythonEmitter(PythonTester);
+export const UnionExtendsEmitterTester = withPythonEmitter(
+  createTester(resolvePath(import.meta.dirname, "../.."), {
+    libraries: ["@azure-tools/typespec-client-generator-core", "@typespec/http"],
+    features: ["union-extends"],
   }),
-  "node_modules/@typespec/http-client-python/index.js": mockFile.js({
-    $onEmit,
-  }),
-}).emit("@typespec/http-client-python", {
-  "generate-packaging-files": false,
-});
+);
 
 /** A type entry in the emitted code model. */
 export interface CodeModelType {
@@ -48,14 +64,21 @@ export interface CodeModel {
  */
 export async function emitCodeModel(
   code: string,
-): Promise<{ codeModel: CodeModel; diagnostics: readonly Diagnostic[] }> {
+  options: PythonEmitterOptions = {},
+  tester = EmitterTester,
+): Promise<{
+  codeModel: CodeModel;
+  commandArgs: Record<string, unknown>;
+  diagnostics: readonly Diagnostic[];
+}> {
   const outputDir = await mkdtemp(join(tmpdir(), "typespec-python-"));
   let yamlPath: string | undefined;
   try {
-    const [, diagnostics] = await EmitterTester.compileAndDiagnose(code, {
+    const [, diagnostics] = await tester.compileAndDiagnose(code, {
       compilerOptions: {
         options: {
           "@typespec/http-client-python": {
+            ...options,
             "emit-yaml-only": true,
             "emitter-output-dir": outputDir,
           },
@@ -71,9 +94,10 @@ export async function emitCodeModel(
     if (!pointerName) {
       throw new Error("Emitter did not produce a code model.");
     }
-    ({ yamlPath } = JSON.parse(await readFile(join(outputDir, pointerName), "utf-8")));
+    const pointer = JSON.parse(await readFile(join(outputDir, pointerName), "utf-8"));
+    ({ yamlPath } = pointer);
     const codeModel = jsyaml.load(await readFile(yamlPath!, "utf-8")) as CodeModel;
-    return { codeModel, diagnostics };
+    return { codeModel, commandArgs: pointer.commandArgs, diagnostics };
   } finally {
     await rm(outputDir, { recursive: true, force: true });
     if (yamlPath) {

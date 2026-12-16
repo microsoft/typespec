@@ -269,6 +269,8 @@ public final class MethodOverrideClientImpl {
             @BodyParam("application/json") BinaryData groupNoneRequest, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * A remote procedure call (RPC) operation.
      * <p><strong>Query Parameters</strong></p>
@@ -348,9 +350,8 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> groupAllWithResponseAsync(BinaryData groupAllRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.groupAll(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), contentType, groupAllRequest, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, groupAllRequest, requestOptions, context));
     }
 
     /**
@@ -384,8 +385,7 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> groupAllWithResponse(BinaryData groupAllRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.groupAllSync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType,
+        return service.groupAllSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
             groupAllRequest, requestOptions, Context.NONE);
     }
 
@@ -420,9 +420,8 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> groupPartWithResponseAsync(BinaryData groupPartRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.groupPart(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), contentType, groupPartRequest, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, groupPartRequest, requestOptions, context));
     }
 
     /**
@@ -456,8 +455,7 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> groupPartWithResponse(BinaryData groupPartRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.groupPartSync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType,
+        return service.groupPartSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
             groupPartRequest, requestOptions, Context.NONE);
     }
 
@@ -503,9 +501,8 @@ public final class MethodOverrideClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> groupPartETagWithResponseAsync(BinaryData groupPartETagRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.groupPartETag(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), contentType, groupPartETagRequest, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, groupPartETagRequest, requestOptions, context));
     }
 
     /**
@@ -549,8 +546,7 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> groupPartETagWithResponse(BinaryData groupPartETagRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.groupPartETagSync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType,
+        return service.groupPartETagSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
             groupPartETagRequest, requestOptions, Context.NONE);
     }
 
@@ -585,9 +581,8 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> groupExcludeBodyWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.groupExcludeBody(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), contentType, body, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -621,8 +616,7 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> groupExcludeBodyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.groupExcludeBodySync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType,
+        return service.groupExcludeBodySync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
             body, requestOptions, Context.NONE);
     }
 
@@ -667,9 +661,8 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> groupNoneWithResponseAsync(BinaryData groupNoneRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.groupNone(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), contentType, groupNoneRequest, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, groupNoneRequest, requestOptions, context));
     }
 
     /**
@@ -713,8 +706,7 @@ public final class MethodOverrideClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> groupNoneWithResponse(BinaryData groupNoneRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.groupNoneSync(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType,
+        return service.groupNoneSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
             groupNoneRequest, requestOptions, Context.NONE);
     }
 }

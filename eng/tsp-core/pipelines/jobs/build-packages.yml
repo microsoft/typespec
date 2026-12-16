@@ -13,8 +13,6 @@ jobs:
 
     steps:
       - template: /eng/tsp-core/pipelines/templates/install.yml
-        parameters:
-          useDotNet: true
 
       - script: pnpm run update-telemetry-key $(vscode.telemetryKey)
         workingDirectory: $(Build.SourcesDirectory)/packages/typespec-vscode

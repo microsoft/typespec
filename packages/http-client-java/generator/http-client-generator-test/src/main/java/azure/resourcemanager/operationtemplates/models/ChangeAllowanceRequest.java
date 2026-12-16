@@ -7,7 +7,6 @@ package azure.resourcemanager.operationtemplates.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -92,12 +91,8 @@ public final class ChangeAllowanceRequest implements JsonSerializable<ChangeAllo
      * @throws IOException If an error occurs while reading the ChangeAllowanceRequest.
      */
     public static ChangeAllowanceRequest fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            ChangeAllowanceRequest deserializedChangeAllowanceRequest = new ChangeAllowanceRequest();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.readObject(jsonReader,
+            ChangeAllowanceRequest::new, (deserializedChangeAllowanceRequest, fieldName, reader) -> {
                 if ("totalAllowed".equals(fieldName)) {
                     deserializedChangeAllowanceRequest.totalAllowed = reader.getNullable(JsonReader::getInt);
                 } else if ("reason".equals(fieldName)) {
@@ -105,9 +100,6 @@ public final class ChangeAllowanceRequest implements JsonSerializable<ChangeAllo
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedChangeAllowanceRequest;
-        });
+            });
     }
 }

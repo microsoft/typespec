@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.methodsubscriptionid.implementation;
 
+import static azure.resourcemanager.methodsubscriptionid.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.methodsubscriptionid.fluent.MixedSubscriptionPlacementResourceGroupResourceOperationsClient;
 import azure.resourcemanager.methodsubscriptionid.fluent.models.ResourceGroupResourceInner;
 import com.azure.core.annotation.BodyParam;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -122,6 +123,8 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
             @PathParam("resourceGroupResourceName") String resourceGroupResourceName, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a ResourceGroupResource.
      * 
@@ -135,11 +138,9 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ResourceGroupResourceInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String resourceGroupResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -159,35 +160,15 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Get a ResourceGroupResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param resourceGroupResourceName The name of the ResourceGroupResource.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ResourceGroupResource along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ResourceGroupResourceInner> getByResourceGroupWithResponse(String resourceGroupName,
         String resourceGroupResourceName, Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, APPLICATION_JSON, context);
     }
 
-    /**
-     * Get a ResourceGroupResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param resourceGroupResourceName The name of the ResourceGroupResource.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return a ResourceGroupResource.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ResourceGroupResourceInner getByResourceGroup(String resourceGroupName, String resourceGroupResourceName) {
         return getByResourceGroupWithResponse(resourceGroupName, resourceGroupResourceName, Context.NONE).getValue();
@@ -208,13 +189,9 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ResourceGroupResourceInner>> putWithResponseAsync(String resourceGroupName,
         String resourceGroupResourceName, ResourceGroupResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.put(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, contentType, accept,
-                resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.put(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, APPLICATION_JSON,
+            APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -236,39 +213,15 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a ResourceGroupResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param resourceGroupResourceName The name of the ResourceGroupResource.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ResourceGroupResourceInner> putWithResponse(String resourceGroupName,
         String resourceGroupResourceName, ResourceGroupResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.putSync(this.client.getEndpoint(), this.client.getApiVersion(), this.client.getSubscriptionId(),
-            resourceGroupName, resourceGroupResourceName, contentType, accept, resource, context);
+            resourceGroupName, resourceGroupResourceName, APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
-    /**
-     * Create a ResourceGroupResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param resourceGroupResourceName The name of the ResourceGroupResource.
-     * @param resource Resource create parameters.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ResourceGroupResourceInner put(String resourceGroupName, String resourceGroupResourceName,
         ResourceGroupResourceInner resource) {
@@ -287,10 +240,10 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteWithResponseAsync(String resourceGroupName, String resourceGroupResourceName) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -308,17 +261,7 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
         return deleteWithResponseAsync(resourceGroupName, resourceGroupResourceName).flatMap(ignored -> Mono.empty());
     }
 
-    /**
-     * Delete a ResourceGroupResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param resourceGroupResourceName The name of the ResourceGroupResource.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> deleteWithResponse(String resourceGroupName, String resourceGroupResourceName,
         Context context) {
@@ -326,15 +269,7 @@ public final class MixedSubscriptionPlacementResourceGroupResourceOperationsClie
             this.client.getSubscriptionId(), resourceGroupName, resourceGroupResourceName, context);
     }
 
-    /**
-     * Delete a ResourceGroupResource.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param resourceGroupResourceName The name of the ResourceGroupResource.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public void delete(String resourceGroupName, String resourceGroupResourceName) {
         deleteWithResponse(resourceGroupName, resourceGroupResourceName, Context.NONE);

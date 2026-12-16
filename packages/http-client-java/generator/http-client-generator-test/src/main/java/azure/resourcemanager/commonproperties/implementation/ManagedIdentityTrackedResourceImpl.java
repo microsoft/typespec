@@ -87,12 +87,7 @@ public final class ManagedIdentityTrackedResourceImpl implements ManagedIdentity
     }
 
     public ManagedIdentityTrackedResource create() {
-        this.innerObject = serviceManager.serviceClient()
-            .getManagedIdentities()
-            .createWithSystemAssignedWithResponse(resourceGroupName, managedIdentityTrackedResourceName,
-                this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.create(Context.NONE);
     }
 
     public ManagedIdentityTrackedResource create(Context context) {
@@ -116,12 +111,7 @@ public final class ManagedIdentityTrackedResourceImpl implements ManagedIdentity
     }
 
     public ManagedIdentityTrackedResource apply() {
-        this.innerObject = serviceManager.serviceClient()
-            .getManagedIdentities()
-            .updateWithUserAssignedAndSystemAssignedWithResponse(resourceGroupName, managedIdentityTrackedResourceName,
-                this.innerModel(), Context.NONE)
-            .getValue();
-        return this;
+        return this.apply(Context.NONE);
     }
 
     public ManagedIdentityTrackedResource apply(Context context) {
@@ -137,17 +127,16 @@ public final class ManagedIdentityTrackedResourceImpl implements ManagedIdentity
         azure.resourcemanager.commonproperties.CommonPropertiesManager serviceManager) {
         this.innerObject = innerObject;
         this.serviceManager = serviceManager;
-        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "resourceGroups");
-        this.managedIdentityTrackedResourceName
-            = ResourceManagerUtils.getValueFromIdByName(innerObject.id(), "managedIdentityTrackedResources");
+        this.resourceGroupName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.CommonProperties/managedIdentityTrackedResources/{managedIdentityTrackedResourceName}",
+            "resourceGroupName");
+        this.managedIdentityTrackedResourceName = ResourceManagerUtils.getValueFromIdByParameterName(innerObject.id(),
+            "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Azure.ResourceManager.CommonProperties/managedIdentityTrackedResources/{managedIdentityTrackedResourceName}",
+            "managedIdentityTrackedResourceName");
     }
 
     public ManagedIdentityTrackedResource refresh() {
-        this.innerObject = serviceManager.serviceClient()
-            .getManagedIdentities()
-            .getByResourceGroupWithResponse(resourceGroupName, managedIdentityTrackedResourceName, Context.NONE)
-            .getValue();
-        return this;
+        return this.refresh(Context.NONE);
     }
 
     public ManagedIdentityTrackedResource refresh(Context context) {

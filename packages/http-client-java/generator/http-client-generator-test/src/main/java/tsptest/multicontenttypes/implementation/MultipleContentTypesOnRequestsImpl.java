@@ -139,6 +139,8 @@ public final class MultipleContentTypesOnRequestsImpl {
             @BodyParam("application/json") BinaryData data, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * one data type maps to multiple content types.
      * <p><strong>Request Body Schema</strong></p>
@@ -273,10 +275,9 @@ public final class MultipleContentTypesOnRequestsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadJsonWithMultiBodyTypesForMultiContentTypesWithResponseAsync(BinaryData data,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil
             .withContext(context -> service.uploadJsonWithMultiBodyTypesForMultiContentTypes(this.client.getEndpoint(),
-                contentType, data, requestOptions, context));
+                APPLICATION_JSON, data, requestOptions, context));
     }
 
     /**
@@ -303,8 +304,7 @@ public final class MultipleContentTypesOnRequestsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadJsonWithMultiBodyTypesForMultiContentTypesWithResponse(BinaryData data,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.uploadJsonWithMultiBodyTypesForMultiContentTypesSync(this.client.getEndpoint(), contentType,
+        return service.uploadJsonWithMultiBodyTypesForMultiContentTypesSync(this.client.getEndpoint(), APPLICATION_JSON,
             data, requestOptions, Context.NONE);
     }
 

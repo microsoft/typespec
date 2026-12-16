@@ -33,6 +33,7 @@ import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaVis
 import com.microsoft.typespec.http.client.generator.core.template.ClientMethodTemplate;
 import com.microsoft.typespec.http.client.generator.core.util.CodeNamer;
 import com.microsoft.typespec.http.client.generator.core.util.CollectionFormat;
+import com.microsoft.typespec.http.client.generator.core.util.ExperimentalAnnotationUtil;
 import com.microsoft.typespec.http.client.generator.core.util.MethodNamer;
 import com.microsoft.typespec.http.client.generator.core.util.MethodUtil;
 import com.microsoft.typespec.http.client.generator.core.util.TemplateUtil;
@@ -173,6 +174,9 @@ public class ClientCoreClientMethodTemplate extends ClientMethodTemplate {
         List<ProxyMethodParameter> proxyMethodAndConstantParameters, JavaSettings settings, boolean addOptional,
         boolean addConstant, boolean ignoreParameterNeedConvert) {
         for (ProxyMethodParameter parameter : proxyMethodAndConstantParameters) {
+            if (clientMethod.getConstantStringName(parameter) != null) {
+                continue;
+            }
             IType parameterWireType = parameter.getWireType();
             if (parameter.isNullable()) {
                 parameterWireType = parameterWireType.asNullable();
@@ -623,6 +627,7 @@ public class ClientCoreClientMethodTemplate extends ClientMethodTemplate {
         ProxyMethod restAPIMethod = clientMethod.getProxyMethod();
 
         generateJavadoc(clientMethod, typeBlock, restAPIMethod, writingInterface);
+        ExperimentalAnnotationUtil.write(typeBlock, clientMethod.getApiMetadata());
 
         switch (methodType) {
             case PagingSync:
@@ -1327,7 +1332,7 @@ public class ClientCoreClientMethodTemplate extends ClientMethodTemplate {
 
     @Override
     protected void addQueryParameterReInjectionLogic(MethodPageDetails.NextLinkReInjection nextLinkReInjection,
-        JavaBlock javaBlock) {
+        ClientMethod clientMethod, JavaBlock javaBlock) {
     }
 
     /**

@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.operationtemplates.implementation;
 
+import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.LegaciesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ConfigurationInner;
 import azure.resourcemanager.operationtemplates.fluent.models.DiagnosticInfoInner;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -98,6 +99,8 @@ public final class LegaciesClientImpl implements LegaciesClient {
             @BodyParam("application/json") ConfigurationInner resource, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The routedGet operation.
      * 
@@ -112,11 +115,10 @@ public final class LegaciesClientImpl implements LegaciesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<DiagnosticInfoInner>> routedGetWithResponseAsync(String resourceGroupName, String name,
         String diagnosticName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.routedGet(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.routedGet(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -136,37 +138,15 @@ public final class LegaciesClientImpl implements LegaciesClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * The routedGet operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param name The name parameter.
-     * @param diagnosticName The diagnosticName parameter.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response body along with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<DiagnosticInfoInner> routedGetWithResponse(String resourceGroupName, String name,
         String diagnosticName, Context context) {
-        final String accept = "application/json";
         return service.routedGetSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, APPLICATION_JSON, context);
     }
 
-    /**
-     * The routedGet operation.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param name The name parameter.
-     * @param diagnosticName The diagnosticName parameter.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return the response.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public DiagnosticInfoInner routedGet(String resourceGroupName, String name, String diagnosticName) {
         return routedGetWithResponse(resourceGroupName, name, diagnosticName, Context.NONE).getValue();
@@ -187,12 +167,9 @@ public final class LegaciesClientImpl implements LegaciesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ConfigurationInner>> createOrReplaceOptionalBodyWithResponseAsync(String resourceGroupName,
         String configurationName, ConfigurationInner resource) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.createOrReplaceOptionalBody(this.client.getEndpoint(), this.client.getApiVersion(),
-                    this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrReplaceOptionalBody(this.client.getEndpoint(),
+            this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName, configurationName,
+            APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -214,37 +191,15 @@ public final class LegaciesClientImpl implements LegaciesClient {
             .flatMap(res -> Mono.justOrEmpty(res.getValue()));
     }
 
-    /**
-     * Create a Configuration.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the Configuration.
-     * @param resource Resource create parameters.
-     * @param context The context to associate with this operation.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type along
-     * with {@link Response}.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ConfigurationInner> createOrReplaceOptionalBodyWithResponse(String resourceGroupName,
         String configurationName, ConfigurationInner resource, Context context) {
-        final String accept = "application/json";
         return service.createOrReplaceOptionalBodySync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, resource, context);
+            this.client.getSubscriptionId(), resourceGroupName, configurationName, APPLICATION_JSON, resource, context);
     }
 
-    /**
-     * Create a Configuration.
-     * 
-     * @param resourceGroupName The name of the resource group. The name is case insensitive.
-     * @param configurationName The name of the Configuration.
-     * @throws IllegalArgumentException thrown if parameters fail the validation.
-     * @throws ManagementException thrown if the request is rejected by server.
-     * @throws RuntimeException all other wrapped checked exceptions if the request fails to be sent.
-     * @return concrete tracked resource types can be created by aliasing this type using a specific property type.
-     */
+    @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public ConfigurationInner createOrReplaceOptionalBody(String resourceGroupName, String configurationName) {
         final ConfigurationInner resource = null;

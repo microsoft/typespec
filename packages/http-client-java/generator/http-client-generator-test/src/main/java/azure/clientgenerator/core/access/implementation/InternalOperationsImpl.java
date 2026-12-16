@@ -119,6 +119,8 @@ public final class InternalOperationsImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The noDecoratorInInternal operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -143,9 +145,8 @@ public final class InternalOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> noDecoratorInInternalWithResponseAsync(String name,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.noDecoratorInInternal(this.client.getEndpoint(), name, accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.noDecoratorInInternal(this.client.getEndpoint(), name,
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -170,8 +171,8 @@ public final class InternalOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> noDecoratorInInternalWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.noDecoratorInInternalSync(this.client.getEndpoint(), name, accept, requestOptions, Context.NONE);
+        return service.noDecoratorInInternalSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -198,9 +199,8 @@ public final class InternalOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> internalDecoratorInInternalWithResponseAsync(String name,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.internalDecoratorInInternal(this.client.getEndpoint(), name,
-            accept, requestOptions, context));
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -225,9 +225,8 @@ public final class InternalOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> internalDecoratorInInternalWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.internalDecoratorInInternalSync(this.client.getEndpoint(), name, accept, requestOptions,
-            Context.NONE);
+        return service.internalDecoratorInInternalSync(this.client.getEndpoint(), name, APPLICATION_JSON,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -254,9 +253,8 @@ public final class InternalOperationsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> publicDecoratorInInternalWithResponseAsync(String name,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.publicDecoratorInInternal(this.client.getEndpoint(), name,
-            accept, requestOptions, context));
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -282,8 +280,7 @@ public final class InternalOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> publicDecoratorInInternalWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.publicDecoratorInInternalSync(this.client.getEndpoint(), name, accept, requestOptions,
+        return service.publicDecoratorInInternalSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions,
             Context.NONE);
     }
 }

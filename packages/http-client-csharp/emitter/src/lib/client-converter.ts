@@ -19,6 +19,7 @@ import type {
   InputParameter,
   InputType,
 } from "../type/input-type.js";
+import { getExperimentalDetails } from "./experimental.js";
 import { createDiagnostic } from "./lib.js";
 import {
   fromMethodParameter,
@@ -101,6 +102,7 @@ function fromSdkClient(
     parent: undefined,
     children: undefined,
     isMultiServiceClient: isMultiService,
+    experimental: diagnostics.pipe(getExperimentalDetails(sdkContext, client.__raw.type)),
   };
 
   sdkContext.__typeCache.updateSdkClientReferences(client, inputClient);
@@ -179,7 +181,8 @@ function fromSdkClient(
 
     const parameters: InputEndpointParameter[] = [];
     for (const parameter of type.templateArguments) {
-      const isEndpoint = parameter.name === endpointVariableName;
+      const templateParameterName = parameter.serializedName;
+      const isEndpoint = templateParameterName === endpointVariableName;
       const parameterType: InputType = isEndpoint
         ? {
             kind: parameter.type.kind === "string" ? "string" : "url",
@@ -191,7 +194,7 @@ function fromSdkClient(
       parameters.push({
         kind: "endpoint",
         name: parameter.name,
-        serializedName: parameter.serializedName,
+        serializedName: templateParameterName,
         summary: parameter.summary,
         doc: parameter.doc,
         type: parameterType,

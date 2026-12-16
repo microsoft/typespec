@@ -170,6 +170,8 @@ public final class MultipartClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * The upload operation.
      * <p><strong>Query Parameters</strong></p>
@@ -192,9 +194,8 @@ public final class MultipartClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadWithResponseInternalAsync(String name, BinaryData data,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
         return FluxUtil.withContext(
-            context -> service.upload(this.getEndpoint(), name, contentType, data, requestOptions, context));
+            context -> service.upload(this.getEndpoint(), name, MULTIPART_FORM_DATA, data, requestOptions, context));
     }
 
     /**
@@ -218,8 +219,7 @@ public final class MultipartClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadWithResponseInternal(String name, BinaryData data, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.uploadSync(this.getEndpoint(), name, contentType, data, requestOptions, Context.NONE);
+        return service.uploadSync(this.getEndpoint(), name, MULTIPART_FORM_DATA, data, requestOptions, Context.NONE);
     }
 
     /**
@@ -244,9 +244,8 @@ public final class MultipartClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadHttpPartWithResponseInternalAsync(String name, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(
-            context -> service.uploadHttpPart(this.getEndpoint(), name, contentType, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.uploadHttpPart(this.getEndpoint(), name, MULTIPART_FORM_DATA,
+            body, requestOptions, context));
     }
 
     /**
@@ -271,7 +270,7 @@ public final class MultipartClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadHttpPartWithResponseInternal(String name, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.uploadHttpPartSync(this.getEndpoint(), name, contentType, body, requestOptions, Context.NONE);
+        return service.uploadHttpPartSync(this.getEndpoint(), name, MULTIPART_FORM_DATA, body, requestOptions,
+            Context.NONE);
     }
 }

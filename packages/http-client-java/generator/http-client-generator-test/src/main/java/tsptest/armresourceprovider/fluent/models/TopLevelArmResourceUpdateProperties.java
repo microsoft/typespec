@@ -7,7 +7,6 @@ package tsptest.armresourceprovider.fluent.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -119,13 +118,9 @@ public final class TopLevelArmResourceUpdateProperties
      * @throws IOException If an error occurs while reading the TopLevelArmResourceUpdateProperties.
      */
     public static TopLevelArmResourceUpdateProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            TopLevelArmResourceUpdateProperties deserializedTopLevelArmResourceUpdateProperties
-                = new TopLevelArmResourceUpdateProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.armresourceprovider.implementation.ResourceManagerUtils.readObject(jsonReader,
+            TopLevelArmResourceUpdateProperties::new,
+            (deserializedTopLevelArmResourceUpdateProperties, fieldName, reader) -> {
                 if ("userName".equals(fieldName)) {
                     deserializedTopLevelArmResourceUpdateProperties.userName = reader.getString();
                 } else if ("userNames".equals(fieldName)) {
@@ -135,9 +130,6 @@ public final class TopLevelArmResourceUpdateProperties
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedTopLevelArmResourceUpdateProperties;
-        });
+            });
     }
 }

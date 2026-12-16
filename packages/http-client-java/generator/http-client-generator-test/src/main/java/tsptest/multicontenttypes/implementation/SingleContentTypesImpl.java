@@ -98,6 +98,8 @@ public final class SingleContentTypesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
     /**
      * response is binary.
      * <p><strong>Response Body Schema</strong></p>
@@ -118,9 +120,8 @@ public final class SingleContentTypesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>>
         downloadImageForSingleContentTypeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/png";
         return FluxUtil.withContext(context -> service.downloadImageForSingleContentType(this.client.getEndpoint(),
-            accept, requestOptions, context));
+            IMAGE_PNG, requestOptions, context));
     }
 
     /**
@@ -142,8 +143,7 @@ public final class SingleContentTypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> downloadImageForSingleContentTypeWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return service.downloadImageForSingleContentTypeSync(this.client.getEndpoint(), accept, requestOptions,
+        return service.downloadImageForSingleContentTypeSync(this.client.getEndpoint(), IMAGE_PNG, requestOptions,
             Context.NONE);
     }
 
@@ -168,9 +168,8 @@ public final class SingleContentTypesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> uploadImageForSingleContentTypeWithResponseAsync(BinaryData data,
         RequestOptions requestOptions) {
-        final String contentType = "image/png";
         return FluxUtil.withContext(context -> service.uploadImageForSingleContentType(this.client.getEndpoint(),
-            contentType, data, requestOptions, context));
+            IMAGE_PNG, data, requestOptions, context));
     }
 
     /**
@@ -193,8 +192,7 @@ public final class SingleContentTypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> uploadImageForSingleContentTypeWithResponse(BinaryData data, RequestOptions requestOptions) {
-        final String contentType = "image/png";
-        return service.uploadImageForSingleContentTypeSync(this.client.getEndpoint(), contentType, data, requestOptions,
+        return service.uploadImageForSingleContentTypeSync(this.client.getEndpoint(), IMAGE_PNG, data, requestOptions,
             Context.NONE);
     }
 }
