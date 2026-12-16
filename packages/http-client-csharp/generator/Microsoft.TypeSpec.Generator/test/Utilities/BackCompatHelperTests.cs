@@ -104,6 +104,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             var element = customization.GetTypeByMetadataName("External.Element`1")!.Construct(stringSymbol).GetCSharpType();
             var pair = customization.GetTypeByMetadataName("External.Pair`2")!.Construct(stringSymbol, intSymbol).GetCSharpType();
             var item = customization.GetTypeByMetadataName("External.Container+Item`1")!.Construct(intSymbol).GetCSharpType();
+            var constructedInner = customization.GetTypeByMetadataName("External.Outer`1")!
+                .Construct(stringSymbol)
+                .GetTypeMembers("Inner")
+                .Single()
+                .GetCSharpType();
             var stringType = new CSharpType(typeof(string));
             var outer = new CSharpType("Outer", "External", false, false, null, [stringType], true, false);
             var inner = new CSharpType("Inner", "External", false, false, outer, [], true, false);
@@ -121,6 +126,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
                 Assert.That(BackCompatHelper.GetUnavailableTypes([pair]), Is.Empty);
                 Assert.That(BackCompatHelper.GetUnavailableTypes([item]), Is.Empty);
                 Assert.That(BackCompatHelper.GetUnavailableTypes([inner]), Is.Empty);
+                Assert.That(constructedInner.Namespace, Is.EqualTo("External"));
+                Assert.That(BackCompatHelper.GetUnavailableTypes([constructedInner]), Is.Empty);
                 Assert.That(BackCompatHelper.GetUnavailableTypes([innerWithMissingOuterArgument]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
                 Assert.That(BackCompatHelper.GetUnavailableTypes([missing]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
                 Assert.That(BackCompatHelper.GetUnavailableTypes([wrongArity]), Is.EqualTo(new[] { wrongArity.FullyQualifiedName }));
