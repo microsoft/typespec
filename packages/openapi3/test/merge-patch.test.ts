@@ -293,7 +293,7 @@ it("emits OpenAPI 3.0 nullable schemas for merge-patch records of unions and mod
     additionalProperties: {
       anyOf: [
         { anyOf: [{ type: "string" }, { type: "integer", format: "int32" }] },
-        { nullable: true },
+        { type: "object", nullable: true, not: { type: "object" } },
       ],
     },
     nullable: true,
@@ -306,5 +306,32 @@ it("emits OpenAPI 3.0 nullable schemas for merge-patch records of unions and mod
       nullable: true,
     },
     nullable: true,
+  });
+});
+
+it("emits OpenAPI 3.1 additionalProperties allowing null for merge-patch records", async () => {
+  const req = await oapiForPatchRequest(
+    "@body body: Foo",
+    `
+      model Baz {
+        tags?: Record<string>;
+      }
+
+      model Foo is MergePatchUpdate<Baz>`,
+    "application/merge-patch+json",
+    { "openapi-versions": ["3.1.0"] },
+  );
+
+  ok(req.isRef);
+  deepStrictEqual(req.schemas.Foo.properties.tags, {
+    anyOf: [
+      {
+        type: "object",
+        additionalProperties: {
+          anyOf: [{ type: "string" }, { type: "null" }],
+        },
+      },
+      { type: "null" },
+    ],
   });
 });

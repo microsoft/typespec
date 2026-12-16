@@ -1339,4 +1339,86 @@ describe("visibility transforms", () => {
     ok(loopRecord.indexer?.value);
     expect(checkNullableUnion(runner.program, loopRecord.indexer.value)).toBe(true);
   });
+
+  it("handles extends Record<T>, model is Record<T>, recursive discriminated union records, and envelope-none null default", async () => {
+    const [typeGraph, diag] = await compileAndDiagnoseWithRunner(
+      runner,
+      `
+      model ExtendedTags extends Record<string> {}
+      model IsTags is Record<string>;
+
+      @discriminated
+      union Tree {
+        empty: null,
+        branch: Branch,
+      }
+      model Branch {
+        children?: Record<Tree>;
+      }
+
+      @discriminated(#{envelope: "none"})
+      union NoEnvelopeWithNullDefault {
+        a: { kind: "a" },
+        null,
+      }
+
+      model IsTagsPatch is MergePatchUpdate<IsTags>;
+
+      model Foo {
+        ext?: ExtendedTags;
+        isTags?: IsTags;
+        tree?: Tree;
+        noEnv?: NoEnvelopeWithNullDefault;
+      }
+
+      @patch op update(@body body: MergePatchUpdate<Foo>): Foo;
+      @route("/is") @patch op updateIs(@body body: IsTagsPatch): IsTags;`,
+    );
+    expectDiagnosticEmpty(diag);
+    const envelope = typeGraph[0].parameters?.body?.type;
+    ok(envelope);
+    deepStrictEqual(envelope.kind, "Model");
+
+    // ext: ExtendedTags extends Record<string> -> baseModel indexer is string | null
+    const ext = getNonNullableType(checkProperty(envelope, "ext", true, "Union").type);
+    ok(ext);
+    deepStrictEqual(ext.kind, "Model");
+    ok(ext.baseModel?.indexer?.value);
+    expect(checkNullableUnion(runner.program, ext.baseModel.indexer.value)).toBe(true);
+
+    // isTags: IsTags is Record<string> -> indexer is string | null
+    const isTags = getNonNullableType(checkProperty(envelope, "isTags", true, "Union").type);
+    ok(isTags);
+    deepStrictEqual(isTags.kind, "Model");
+    ok(isTags.indexer?.value);
+    expect(checkNullableUnion(runner.program, isTags.indexer.value)).toBe(true);
+
+    // directIs: model IsTagsPatch is MergePatchUpdate<IsTags> -> indexer is string | null
+    const directIs = typeGraph[1].parameters?.body?.type;
+    ok(directIs);
+    deepStrictEqual(directIs.kind, "Model");
+    ok(directIs.indexer?.value);
+    expect(checkNullableUnion(runner.program, directIs.indexer.value)).toBe(true);
+
+    // tree: recursive @discriminated union still keeps | null on Branch.children record entries
+    const treeUnion = checkProperty(envelope, "tree", true, "Union").type;
+    expect(checkNullableUnion(runner.program, treeUnion)).toBe(true);
+    const innerTree = getNonNullableType(treeUnion);
+    ok(innerTree);
+    deepStrictEqual(innerTree.kind, "Union");
+    const branchVariant = innerTree.variants.get("branch")?.type;
+    ok(branchVariant);
+    deepStrictEqual(branchVariant.kind, "Model");
+    const childrenRecord = getNonNullableType(
+      checkProperty(branchVariant, "children", true, "Union").type,
+    );
+    ok(childrenRecord);
+    deepStrictEqual(childrenRecord.kind, "Model");
+    ok(childrenRecord.indexer?.value);
+    expect(checkNullableUnion(runner.program, childrenRecord.indexer.value)).toBe(true);
+
+    // noEnv: @discriminated(#{envelope: "none"}) with null default still keeps outer | null
+    const noEnvUnion = checkProperty(envelope, "noEnv", true, "Union").type;
+    expect(checkNullableUnion(runner.program, noEnvUnion)).toBe(true);
+  });
 });
