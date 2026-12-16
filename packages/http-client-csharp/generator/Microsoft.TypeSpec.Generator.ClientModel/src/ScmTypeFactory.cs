@@ -13,6 +13,7 @@ using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
+using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
@@ -24,6 +25,55 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
     {
         private Dictionary<InputClient, ClientProvider?>? _clientCache;
         private Dictionary<InputClient, ClientProvider?> ClientCache => _clientCache ??= [];
+
+        private IReadOnlyDictionary<InputClient, string>? _clientNames;
+        internal IReadOnlyDictionary<InputClient, string> ClientNames => _clientNames ??= BuildClientNames();
+
+        private IReadOnlyDictionary<InputClient, string> BuildClientNames()
+        {
+            var input = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace;
+            // A child can also be listed as a root; only repeated input objects are the same declaration.
+            var candidates = input.Clients.Distinct().ToDictionary(client => client, ClientProvider.GetClientNameCandidate);
+            var nameCounts = candidates.Values.GroupBy(candidate => candidate.FinalName, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+            var occupiedNames = nameCounts.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var originalNames = candidates.Values.Select(candidate => candidate.OriginalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var reservedTypes = input.Models.Cast<InputType>().Concat(input.Enums)
+                .Where(type => type.External is null)
+                .Select(type =>
+                {
+                    var typeNamespace = type switch
+                    {
+                        InputModelType model => model.Namespace,
+                        InputEnumType inputEnum => inputEnum.Namespace,
+                        _ => throw new InvalidOperationException("Unexpected declaration type.")
+                    };
+                    return (
+                        Name: type.IsExactName ? type.Name : type.Name.ToIdentifierName(),
+                        Namespace: string.IsNullOrEmpty(typeNamespace) ? PrimaryNamespace : GetCleanNameSpace(typeNamespace));
+                })
+                .ToHashSet();
+            var result = new Dictionary<InputClient, string>();
+            foreach (var (client, candidate) in candidates)
+            {
+                if (!candidate.CanRename ||
+                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.Namespace))))
+                {
+                    result.Add(client, candidate.Name);
+                    continue;
+                }
+
+                var name = candidate.OriginalName;
+                for (int suffix = 1; occupiedNames.Contains(name) || reservedTypes.Contains((name, candidate.Namespace)) ||
+                    (name != candidate.OriginalName && originalNames.Contains(name)); suffix++)
+                {
+                    name = $"{candidate.OriginalName}{suffix}";
+                }
+                occupiedNames.Add(name);
+                result.Add(client, name);
+            }
+            return result;
+        }
 
         protected override IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames()
             => ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Clients.Select(ClientProvider.GetNameForCollisionCheck);

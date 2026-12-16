@@ -462,14 +462,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         internal static (string Name, string Namespace, string OriginalName) GetNameForCollisionCheck(InputClient inputClient)
         {
+            var candidate = GetClientNameCandidate(inputClient);
+            var name = ScmCodeModelGenerator.Instance.TypeFactory.ClientNames.TryGetValue(inputClient, out var resolvedName)
+                ? resolvedName
+                : candidate.Name;
+            var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(candidate.Namespace, name);
+            return (customType?.Name ?? name, customType?.Type.Namespace ?? candidate.Namespace, candidate.OriginalName);
+        }
+
+        internal static (string Name, string FinalName, string Namespace, string OriginalName, bool CanRename) GetClientNameCandidate(InputClient inputClient)
+        {
             // Constructing a client here can resolve parameter models and reenter the model-name index.
             var typeNamespace = string.IsNullOrEmpty(inputClient.Namespace)
                 ? ScmCodeModelGenerator.Instance.TypeFactory.PrimaryNamespace
                 : ScmCodeModelGenerator.Instance.TypeFactory.GetCleanNameSpace(inputClient.Namespace);
+            var originalName = inputClient.IsExactName ? inputClient.Name : inputClient.Name.ToIdentifierName();
             var name = inputClient.IsExactName ? inputClient.Name : NormalizeTypeNameForNewContract(
-                inputClient.Name.ToIdentifierName(), typeNamespace, null, static name => name.NormalizeCSharpAcronyms());
+                originalName, typeNamespace, null, static name => name.NormalizeCSharpAcronyms());
             var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
-            return (customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, name);
+            return (name, customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, originalName,
+                !inputClient.IsExactName && name != originalName && name == originalName.NormalizeCSharpAcronyms());
         }
 
         /// <summary>
@@ -660,9 +672,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", $"{Name}.cs");
 
-        protected override string BuildName() => _inputClient.IsExactName
-            ? _inputClient.Name
-            : NormalizeTypeNameForNewContract(_inputClient.Name.ToIdentifierName());
+        protected override string BuildName()
+            => ScmCodeModelGenerator.Instance.TypeFactory.ClientNames.TryGetValue(_inputClient, out var name)
+                ? name
+                : _inputClient.IsExactName ? _inputClient.Name : NormalizeTypeNameForNewContract(_inputClient.Name.ToIdentifierName());
 
         protected override string? BuildOriginalName() => _inputClient.IsExactName ? null : _inputClient.Name.ToIdentifierName();
 

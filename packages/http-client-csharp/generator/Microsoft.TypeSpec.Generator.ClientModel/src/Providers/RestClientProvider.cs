@@ -849,7 +849,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private IReadOnlyList<MethodBodyStatement> AppendPathParameters(ScopedApi uri, InputOperation operation, ParameterProviderMap paramMap)
         {
-            Dictionary<string, InputParameter> inputParamMap = operation.Parameters.ToDictionary(p => p.SerializedName);
+            Dictionary<string, InputParameter> inputParamMap = operation.Parameters
+                .Where(parameter => parameter is InputPathParameter or InputEndpointParameter)
+                .ToDictionary(parameter => parameter.SerializedName);
             List<MethodBodyStatement> statements = new(operation.Parameters.Count);
 
             // Only process operation.Uri segments that come AFTER the endpoint parameter

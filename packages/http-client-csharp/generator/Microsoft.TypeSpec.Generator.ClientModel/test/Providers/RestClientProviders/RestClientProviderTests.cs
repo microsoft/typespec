@@ -99,6 +99,36 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void QueryAndHeaderWireNamesDoNotShadowClientUri(bool header)
+        {
+            var clientParameter = InputFactory.EndpointParameter("account", InputPrimitiveType.String,
+                isRequired: true, isEndpoint: false, serializedName: "tenant");
+            InputParameter operationParameter = header
+                ? InputFactory.HeaderParameter("filter", InputPrimitiveType.String, isRequired: true, serializedName: "tenant")
+                : InputFactory.QueryParameter("filter", InputPrimitiveType.String, isRequired: true, serializedName: "tenant");
+            var operation = InputFactory.Operation("Send", parameters: [operationParameter],
+                uri: "https://example.test/{tenant}", responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [clientParameter],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var syntax = CSharpSyntaxTree.ParseText(client.RestClient.GetCreateRequestMethod(operation)
+                .BodyStatements!.ToDisplayString()).GetRoot();
+            var paths = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendPath");
+            CollectionAssert.Contains(paths.SelectMany(invocation => invocation.ArgumentList.Arguments)
+                .SelectMany(argument => argument.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+                .Select(identifier => identifier.Identifier.ValueText), "_account");
+            var wire = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member &&
+                member.Name.Identifier.ValueText == (header ? "Set" : "AppendQuery"));
+            Assert.AreEqual("tenant", ((LiteralExpressionSyntax)wire.ArgumentList.Arguments[0].Expression).Token.ValueText);
+            CollectionAssert.Contains(wire.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "filter");
+        }
+
         [TestCase("tenant", "tenant", true)]
         [TestCase("sourceIoStream", "sourceIoStream", false)]
         [TestCase("tenant", "tenant_wire", true)]

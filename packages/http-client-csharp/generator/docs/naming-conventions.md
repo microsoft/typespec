@@ -83,9 +83,10 @@ If an acronym correction would merge distinct sibling properties or enum members
 retains their pre-correction spelling. For example, `sourceECDHKey` stays `SourceECDHKey` when
 `SourceECDiffieHellmanKey` already exists. Initialization settings/options use the same collision
 decision for declarations and references, including explicit property customizations.
-Model type collisions also retain the pre-acronym declaration identity so distinct models cannot
-share a generated file. When retaining that spelling still conflicts on a case-insensitive file
-system, the existing numeric filename disambiguation applies.
+Model and enum type names share one declaration index, retaining the pre-acronym identity so
+distinct declarations cannot share a generated file. Client names are allocated before their
+request/options/settings providers are built. When retaining the original spelling still conflicts
+on a case-insensitive file system, numeric filename disambiguation applies.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes

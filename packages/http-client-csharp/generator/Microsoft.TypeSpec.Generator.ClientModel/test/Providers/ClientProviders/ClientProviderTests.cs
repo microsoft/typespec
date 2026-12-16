@@ -1723,6 +1723,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public void AcronymClientDeclarationsPreserveIdentity([Values(false, true)] bool reverseOrder,
+            [Values(false, true)] bool exactCanonicalName, [Values(false, true)] bool caseOnly)
+        {
+            var first = InputFactory.Client(caseOnly ? "HTTPClient" : "ECDHClient");
+            var second = InputFactory.Client(caseOnly ? "HttpClient" : "ECDiffieHellmanClient", isExactName: exactCanonicalName);
+            MockHelpers.LoadMockGenerator(clients: () => reverseOrder ? [second, first, second] : [first, second, first]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var firstProvider = factory.CreateClient(first)!;
+            var secondProvider = factory.CreateClient(second)!;
+            var providers = new TypeProvider[]
+            {
+                firstProvider, secondProvider, firstProvider.RestClient, secondProvider.RestClient,
+                firstProvider.ClientSettings!, secondProvider.ClientSettings!,
+                firstProvider.ClientOptions!, secondProvider.ClientOptions!
+            }.Distinct().ToArray();
+
+            Assert.AreEqual(caseOnly ? "HTTPClient1" : "ECDHClient", firstProvider.Name);
+            Assert.AreEqual(second.Name, secondProvider.Name);
+            Assert.AreNotSame(firstProvider, secondProvider);
+            Assert.AreNotEqual(firstProvider.Type, secondProvider.Type);
+            Assert.AreEqual(providers.Length, providers.Select(provider => provider.RelativeFilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            foreach (var provider in providers)
+            {
+                Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+            }
+        }
+
+        [Test]
         public void ForwardedClientParametersKeepFieldSignatureBehavior()
         {
             var optional = InputFactory.MethodParameter("optionalIoStream", InputPrimitiveType.String,

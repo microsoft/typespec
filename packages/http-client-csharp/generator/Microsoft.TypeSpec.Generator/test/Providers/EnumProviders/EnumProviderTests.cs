@@ -1451,6 +1451,36 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual(2, names.Distinct().Count());
         }
 
+        [Test]
+        public void AcronymEnumDeclarationsPreserveIdentity([Values(false, true)] bool reverseOrder,
+            [Values(false, true)] bool exactCanonicalName, [Values(false, true)] bool extensible)
+        {
+            var first = InputFactory.StringEnum("ECDHKey", [("First", "first")], isExtensible: extensible);
+            var second = InputFactory.StringEnum("ECDiffieHellmanKey", [("Second", "second")],
+                isExtensible: extensible, isExactName: exactCanonicalName);
+            var wrapper = InputFactory.Model("KeyPair", properties:
+            [
+                InputFactory.Property("first", first, wireName: "ecdh"),
+                InputFactory.Property("second", second, wireName: "canonical")
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [wrapper],
+                inputEnumTypes: reverseOrder ? [second, first, second] : [first, second, first]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            _ = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var firstProvider = factory.CreateEnum(first)!;
+            var secondProvider = factory.CreateEnum(second)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual("ECDHKey", firstProvider.Name);
+            Assert.AreEqual("ECDiffieHellmanKey", secondProvider.Name);
+            Assert.AreNotEqual(firstProvider.RelativeFilePath, secondProvider.RelativeFilePath);
+            Assert.AreSame(firstProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(secondProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+            Assert.AreSame(firstProvider, factory.TypeProvidersByName[firstProvider.Name]);
+            Assert.AreSame(secondProvider, factory.TypeProvidersByName[secondProvider.Name]);
+            Assert.AreNotEqual(new TypeProviderWriter(firstProvider).Write().Name, new TypeProviderWriter(secondProvider).Write().Name);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)

@@ -33,17 +33,19 @@ namespace Microsoft.TypeSpec.Generator
         internal IEnumerable<ModelProvider> CreatedModelProviders
             => InputTypeToModelProvider.Values.OfType<ModelProvider>();
 
-        private IReadOnlyDictionary<InputModelType, string>? _modelNames;
-        internal IReadOnlyDictionary<InputModelType, string> ModelNames => _modelNames ??= BuildModelNames();
+        private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums)? _declarationNames;
+        private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) DeclarationNames
+            => _declarationNames ??= BuildDeclarationNames();
+        internal IReadOnlyDictionary<InputModelType, string> ModelNames => DeclarationNames.Models;
+        internal IReadOnlyDictionary<InputEnumType, string> EnumNames => DeclarationNames.Enums;
 
         protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames() => [];
 
-        private IReadOnlyDictionary<InputModelType, string> BuildModelNames()
+        private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) BuildDeclarationNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
-            var candidates = new Dictionary<InputModelType, (string Name, string FinalName, string OriginalName, string FallbackName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
+            var candidates = new Dictionary<InputType, (string Name, string FinalName, string OriginalName, string FallbackName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
             var nameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var enumNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var reservedNames = GetReservedModelTypeNames().ToArray();
             var originalNames = reservedNames.Select(type => type.OriginalName).ToHashSet(StringComparer.Ordinal);
             var reservedTypes = reservedNames.Select(type => (type.Name, type.Namespace)).ToHashSet();
@@ -80,18 +82,19 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var inputEnum in input.Enums)
             {
-                if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
+                if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum) &&
+                    !candidates.ContainsKey(inputEnum))
                 {
-                    var enumName = EnumProvider.Create(inputEnum).Name;
-                    ReserveName(enumName);
-                    enumNames.Add(enumName);
-                    originalNames.Add(inputEnum.IsExactName ? inputEnum.Name : inputEnum.Name.ToIdentifierName());
+                    var candidate = EnumProvider.Create(inputEnum).GetNameForCollisionCheck();
+                    candidates.Add(inputEnum, candidate);
+                    ReserveName(candidate.FinalName);
+                    originalNames.Add(candidate.OriginalName);
                 }
             }
 
             var originalNameCounts = candidates.Values.GroupBy(candidate => candidate.OriginalName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-            var result = new Dictionary<InputModelType, string>();
+            var result = new Dictionary<InputType, string>();
             foreach (var (model, candidate) in candidates)
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
@@ -99,7 +102,7 @@ namespace Microsoft.TypeSpec.Generator
                     !originalNames.Contains(candidate.Name);
                 var ownsInputName = candidate.FinalName == candidate.Name &&
                     string.Equals(candidate.Name, candidate.OriginalName, StringComparison.OrdinalIgnoreCase) &&
-                    originalNameCounts[candidate.OriginalName] == 1 && !enumNames.Contains(candidate.Name) &&
+                    originalNameCounts[candidate.OriginalName] == 1 &&
                     !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace));
                 if (!candidate.CanRename || mappingBelongsToModel ||
                     ownsInputName ||
@@ -121,7 +124,11 @@ namespace Microsoft.TypeSpec.Generator
                 result.Add(model, name);
             }
 
-            return result;
+            return (
+                result.Where(pair => pair.Key is InputModelType)
+                    .ToDictionary(pair => (InputModelType)pair.Key, pair => pair.Value),
+                result.Where(pair => pair.Key is InputEnumType)
+                    .ToDictionary(pair => (InputEnumType)pair.Key, pair => pair.Value));
         }
 
         public IDictionary<CSharpType, TypeProvider?> CSharpTypeMap { get; } = new Dictionary<CSharpType, TypeProvider?>(CSharpType.IgnoreNullableComparer);
