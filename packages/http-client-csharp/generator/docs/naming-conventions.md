@@ -83,6 +83,9 @@ If an acronym correction would merge distinct sibling properties or enum members
 retains their pre-correction spelling. For example, `sourceECDHKey` stays `SourceECDHKey` when
 `SourceECDiffieHellmanKey` already exists. Initialization settings/options use the same collision
 decision for declarations and references, including explicit property customizations.
+Model type collisions also retain the pre-acronym declaration identity so distinct models cannot
+share a generated file. When retaining that spelling still conflicts on a case-insensitive file
+system, the existing numeric filename disambiguation applies.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
@@ -92,6 +95,10 @@ Their options/settings properties use the corresponding PascalCase acronym spell
 is exposed as `IOStream`, and `sourceIoStream` becomes a `sourceIOStream` parameter and
 `SourceIOStream` property. Private backing fields and wire names keep their existing spelling.
 Parameters derived from model properties use the generated property name converted to camelCase.
+
+Method-parameter corrections are skipped when they would merge distinct parameters. Forwarding
+matches the retained input identity before comparing generated names; exact case-distinct names
+remain distinct. An operation's path-parameter identity also takes precedence over client wire aliases.
 
 Client initialization preserves exact names and factory-provided parameter customizations. Matching
 handwritten or previously published constructors and options/settings properties retain their chosen

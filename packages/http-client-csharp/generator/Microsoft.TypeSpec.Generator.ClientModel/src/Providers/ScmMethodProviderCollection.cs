@@ -1501,7 +1501,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var convenienceParamsMap = convenienceMethodParameters.ToDictionary(
                 parameter => parameter.InputParameter?.Name ?? parameter.WireInfo.SerializedName,
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.Ordinal);
+
+            bool TryGetConvenienceParameter(string name, [NotNullWhen(true)] out ParameterProvider? parameter)
+            {
+                if (convenienceParamsMap.TryGetValue(name, out parameter))
+                {
+                    return true;
+                }
+                var matches = convenienceParamsMap.Where(pair => string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase))
+                    .Take(2).ToArray();
+                parameter = matches.Length == 1 ? matches[0].Value : null;
+                return parameter != null;
+            }
 
             bool requireNamedArgs = false;
             foreach (var protocolParam in signature.Parameters)
@@ -1515,7 +1527,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 if (ShouldOmitContinuationTokenParameter(ServiceMethod, protocolParam.InputParameter)
                     && !convenienceMethodParameters.Any(p => ShouldOmitContinuationTokenParameter(ServiceMethod, p.InputParameter))
                     && !(protocolParam.InputParameter?.MethodParameterSegments is { Count: > 1 } tokenSegments
-                        && convenienceParamsMap.ContainsKey(tokenSegments[0].Name)))
+                        && TryGetConvenienceParameter(tokenSegments[0].Name, out _)))
                 {
                     AddArgument(protocolParam, Default);
                     continue;
@@ -1527,7 +1539,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     // The MethodParameterSegments represents a path (e.g., ['Params', 'foo'] means params.foo)
                     var rootParameterName = segments[0].Name;
-                    if (!convenienceParamsMap.TryGetValue(rootParameterName, out var convenienceParam))
+                    if (!TryGetConvenienceParameter(rootParameterName, out var convenienceParam))
                     {
                         continue;
                     }
@@ -1581,7 +1593,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 else
                 {
                     var sourceName = protocolParam.InputParameter?.Name ?? protocolParam.WireInfo.SerializedName;
-                    if (!convenienceParamsMap.TryGetValue(sourceName, out var convenienceParam))
+                    if (!TryGetConvenienceParameter(sourceName, out var convenienceParam))
                     {
                         if (protocolParam.IsContentParameter)
                         {
@@ -2065,14 +2077,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             IReadOnlyList<ParameterProvider> protocolParameters,
             ParameterProvider createRequestParameter)
         {
+            if (createRequestParameter.InputParameter != null)
+            {
+                foreach (var parameter in protocolParameters)
+                {
+                    if (ReferenceEquals(parameter.InputParameter, createRequestParameter.InputParameter))
+                    {
+                        return parameter;
+                    }
+                }
+            }
             foreach (var parameter in protocolParameters)
             {
-                if (createRequestParameter.InputParameter != null
-                    && ReferenceEquals(parameter.InputParameter, createRequestParameter.InputParameter))
-                {
-                    return parameter;
-                }
-
                 if (string.Equals(parameter.Name, createRequestParameter.Name, StringComparison.OrdinalIgnoreCase)
                     && parameter.Type.Equals(createRequestParameter.Type))
                 {

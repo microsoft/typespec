@@ -1478,6 +1478,55 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         }
 
         [Test]
+        public void DistinctParameterInputsForwardIndependentValues([Values(false, true)] bool caseDistinctExactNames,
+            [Values(false, true)] bool reverseOrder)
+        {
+            var firstName = caseDistinctExactNames ? "value" : "sourceECDHKey";
+            var secondName = caseDistinctExactNames ? "Value" : "sourceECDiffieHellmanKey";
+            var first = InputFactory.QueryParameter(firstName, InputPrimitiveType.String, isRequired: true,
+                serializedName: "first_value", isExactName: caseDistinctExactNames);
+            var second = InputFactory.QueryParameter(secondName, InputPrimitiveType.String, isRequired: true,
+                serializedName: "second_value", isExactName: caseDistinctExactNames);
+            InputParameter[] wireParameters = reverseOrder ? [second, first] : [first, second];
+            var operation = InputFactory.Operation("Send", parameters: wireParameters,
+                responses: [InputFactory.OperationResponse([204])]);
+            var firstMethod = InputFactory.MethodParameter(firstName, InputPrimitiveType.String, isRequired: true,
+                location: InputRequestLocation.Query, isExactName: caseDistinctExactNames);
+            var secondMethod = InputFactory.MethodParameter(secondName, InputPrimitiveType.String, isRequired: true,
+                location: InputRequestLocation.Query, isExactName: caseDistinctExactNames);
+            var service = InputFactory.BasicServiceMethod("Send", operation,
+                parameters: reverseOrder ? [firstMethod, secondMethod] : [secondMethod, firstMethod]);
+            var input = InputFactory.Client("TestClient", methods: [service]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var methods = client.GetMethodCollectionByOperation(operation);
+            Assert.AreEqual(4, methods.Count);
+            foreach (var method in methods)
+            {
+                var parameters = method.Signature.Parameters.Take(2).Select(parameter => parameter.Name).ToArray();
+                Assert.AreEqual(2, parameters.Distinct(StringComparer.Ordinal).Count());
+                CollectionAssert.AreEquivalent(new[] { firstName, secondName }, parameters);
+                var syntax = CSharpSyntaxTree.ParseText(method.BodyStatements!.ToDisplayString()).GetRoot();
+                var target = method.Kind == ScmMethodKind.Protocol ? "CreateSendRequest" : method.Signature.Name;
+                var call = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                    invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == target);
+                CollectionAssert.AreEqual(wireParameters.Select(parameter => parameter.Name),
+                    call.ArgumentList.Arguments.Take(2).Select(argument => argument.Expression.ToString()));
+            }
+            var request = client.RestClient.GetCreateRequestMethod(operation);
+            var requestSyntax = CSharpSyntaxTree.ParseText(request.BodyStatements!.ToDisplayString()).GetRoot();
+            var queries = requestSyntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery").ToArray();
+            Assert.AreEqual(2, queries.Length);
+            for (int i = 0; i < queries.Length; i++)
+            {
+                Assert.AreEqual(wireParameters[i].SerializedName,
+                    ((LiteralExpressionSyntax)queries[i].ArgumentList.Arguments[0].Expression).Token.ValueText);
+                Assert.AreEqual(wireParameters[i].Name, queries[i].ArgumentList.Arguments[1].Expression.ToString());
+            }
+        }
+
+        [Test]
         public async Task AcronymOperationParameterNames(
             [Values("sourceIpAddress", "targetDbName", "guestOsType", "IPv4Address", "IPv6Address")] string inputName,
             [Values(InputRequestLocation.Query, InputRequestLocation.Path, InputRequestLocation.Header, InputRequestLocation.Body)] InputRequestLocation location,

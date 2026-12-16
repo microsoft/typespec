@@ -303,6 +303,63 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreSame(reserved, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
         }
 
+        [Test]
+        public void AcronymModelCollisionsPreserveDeclarationIdentity(
+            [Values(false, true)] bool reverseOrder, [Values(false, true)] bool exactCanonicalName,
+            [Values(false, true)] bool caseOnly)
+        {
+            var first = InputFactory.Model(caseOnly ? "HTTPKey" : "ECDHKey");
+            var second = InputFactory.Model(caseOnly ? "HttpKey" : "ECDiffieHellmanKey", isExactName: exactCanonicalName);
+            var wrapper = InputFactory.Model("KeyPair", properties:
+            [
+                InputFactory.Property("first", first, wireName: "ecdh"),
+                InputFactory.Property("second", second, wireName: "canonical")
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder ? [second, first, wrapper] : [first, second, wrapper]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.OfType<ModelProvider>().ToArray();
+            var firstProvider = factory.CreateModel(first)!;
+            var secondProvider = factory.CreateModel(second)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual(caseOnly ? "HTTPKey1" : "ECDHKey", firstProvider.Name);
+            Assert.AreEqual(second.Name, secondProvider.Name);
+            Assert.AreEqual(providers.Length, providers.Select(provider => provider.RelativeFilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.AreSame(firstProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(secondProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+            Assert.AreSame(firstProvider, factory.TypeProvidersByName[firstProvider.Name]);
+            Assert.AreSame(secondProvider, factory.TypeProvidersByName[secondProvider.Name]);
+            CollectionAssert.AreEqual(new[] { "ecdh", "canonical" },
+                wrapperProvider.Properties.Select(property => property.WireInfo!.SerializedName));
+            Assert.AreNotEqual(new TypeProviderWriter(firstProvider).Write().Name, new TypeProviderWriter(secondProvider).Write().Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AcronymModelCollisionDoesNotOverwriteEnum(bool exactEnumName)
+        {
+            var model = InputFactory.Model("ECDHKey");
+            var inputEnum = InputFactory.StringEnum("ECDiffieHellmanKey", [("Value", "value")], isExactName: exactEnumName);
+            var wrapper = InputFactory.Model("KeyPair", properties:
+            [
+                InputFactory.Property("model", model),
+                InputFactory.Property("kind", inputEnum)
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [model, wrapper], inputEnumTypes: [inputEnum]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            _ = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var modelProvider = factory.CreateModel(model)!;
+            var enumProvider = factory.CreateEnum(inputEnum)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual("ECDHKey", modelProvider.Name);
+            Assert.AreEqual("ECDiffieHellmanKey", enumProvider.Name);
+            Assert.AreNotEqual(modelProvider.RelativeFilePath, enumProvider.RelativeFilePath);
+            Assert.AreSame(modelProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(enumProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task TestBuildName_ModelSuffixCollisionPreservesCustomName(bool reverseOrder)

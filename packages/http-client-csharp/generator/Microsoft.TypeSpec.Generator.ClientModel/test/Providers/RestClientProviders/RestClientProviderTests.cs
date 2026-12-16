@@ -64,6 +64,41 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
                 .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_tenant");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OperationPathIdentityPrecedesClientWireAlias(bool separatePath)
+        {
+            var clientParameter = InputFactory.EndpointParameter("account", InputPrimitiveType.String,
+                isRequired: true, isEndpoint: false, serializedName: "tenant");
+            var pathParameter = InputFactory.PathParameter("resourceId", InputPrimitiveType.String,
+                isRequired: true, serializedName: "tenant");
+            var clientOperation = InputFactory.Operation("ByAccount", parameters: [clientParameter],
+                uri: "https://example.test/{tenant}", responses: [InputFactory.OperationResponse([204])]);
+            var methodOperation = InputFactory.Operation("ByResource", parameters: [pathParameter],
+                uri: separatePath ? "https://example.test" : "https://example.test/{tenant}",
+                path: separatePath ? "/{tenant}" : "",
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [clientParameter], methods:
+            [
+                InputFactory.BasicServiceMethod("ByAccount", clientOperation),
+                InputFactory.BasicServiceMethod("ByResource", methodOperation)
+            ]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            foreach (var (operation, expected) in new[] { (clientOperation, "_account"), (methodOperation, "resourceId") })
+            {
+                var syntax = CSharpSyntaxTree.ParseText(client.RestClient.GetCreateRequestMethod(operation)
+                    .BodyStatements!.ToDisplayString()).GetRoot();
+                var paths = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                    invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendPath");
+                var values = paths.SelectMany(invocation => invocation.ArgumentList.Arguments)
+                    .SelectMany(argument => argument.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+                    .Select(identifier => identifier.Identifier.ValueText).ToArray();
+                CollectionAssert.Contains(values, expected);
+                CollectionAssert.DoesNotContain(values, expected == "_account" ? "resourceId" : "_account");
+            }
+        }
+
         [TestCase("tenant", "tenant", true)]
         [TestCase("sourceIoStream", "sourceIoStream", false)]
         [TestCase("tenant", "tenant_wire", true)]

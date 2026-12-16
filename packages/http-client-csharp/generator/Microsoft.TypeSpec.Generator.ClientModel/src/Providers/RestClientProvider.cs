@@ -947,11 +947,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 /* when the parameter is in operation.uri, it is client parameter
                  * It is not operation parameter and not in inputParamHash list.
                  */
-                var isClientParameter = ClientProvider.ClientParameters.Any(p =>
+                var isClientParameter = !inputParamMap.ContainsKey(paramName) && (ClientProvider.ClientParameters.Any(p =>
                     string.Equals(p.InputParameter?.Name ?? p.Name, paramName, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(p.InputParameter?.OriginalName, paramName, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(p.WireInfo.SerializedName, paramName, StringComparison.OrdinalIgnoreCase))
-                    || _inputClient.Parameters.Any(p => p is InputMethodParameter { ParamAlias: string alias } && string.Equals(alias, paramName, StringComparison.OrdinalIgnoreCase));
+                    || _inputClient.Parameters.Any(p => p is InputMethodParameter { ParamAlias: string alias } && string.Equals(alias, paramName, StringComparison.OrdinalIgnoreCase)));
                 CSharpType? type;
                 SerializationFormat? serializationFormat;
                 ValueExpression? valueExpression;
@@ -1458,6 +1458,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             List<ParameterProvider> result = [.. sortedParams.Values];
+            var projectedNames = result.Select(parameter => parameter.Name).ToArray();
+            var originalNames = result.Select(parameter => parameter.InputParameter is { IsExactName: false } input
+                ? input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name
+                : parameter.Name).ToArray();
+            for (int i = 0; i < result.Count; i++)
+            {
+                if (projectedNames[i] == originalNames[i] ||
+                    projectedNames[i] != originalNames[i].NormalizeCSharpAcronyms(useCamelCase: true))
+                {
+                    continue;
+                }
+                for (int j = 0; j < result.Count; j++)
+                {
+                    if (i != j && (projectedNames[i] == projectedNames[j] || projectedNames[i] == originalNames[j]))
+                    {
+                        result[i].Update(name: originalNames[i]);
+                        break;
+                    }
+                }
+            }
             if (hasRequiredLocationlessParameter && methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)
             {
                 MoveRequiredLocationlessParametersBeforeOptional(result);
