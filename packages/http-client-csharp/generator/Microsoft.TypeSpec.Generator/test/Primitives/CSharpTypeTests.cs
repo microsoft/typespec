@@ -220,6 +220,32 @@ namespace Microsoft.TypeSpec.Generator.Tests.Primitives
             Assert.AreEqual($"{nested2.Namespace}.{declaringType2.Name}.{nested2.Name}", nested2Name);
         }
 
+        [Test]
+        public void DeepNestedTypeNamesDistinguishAllDeclaringTypes()
+        {
+            var outer = new CSharpType("Outer", "Sample", false, false, null, [], true, false);
+            var otherOuter = new CSharpType("Other", "Sample", false, false, null, [], true, false);
+            var middle = new CSharpType("Middle", "Sample", false, false, outer, [], true, false);
+            var otherMiddle = new CSharpType("Middle", "Sample", false, false, otherOuter, [], true, false);
+            var inner = new CSharpType("Inner", "Sample", false, false, middle, [], true, false);
+            var otherInner = new CSharpType("Inner", "Sample", false, false, otherMiddle, [], true, false);
+
+            Assert.AreEqual("Sample.Outer.Middle.Inner", inner.FullyQualifiedName);
+            Assert.IsFalse(inner.AreNamesEqual(otherInner));
+        }
+
+        [Test]
+        public void NestedTypeNamesDistinguishDeclaringTypeArguments()
+        {
+            var stringOuter = new CSharpType("Outer", "Sample", false, false, null, [typeof(string)], true, false);
+            var intOuter = new CSharpType("Outer", "Sample", false, false, null, [typeof(int)], true, false);
+            var stringInner = new CSharpType("Inner", "Sample", false, false, stringOuter, [], true, false);
+            var intInner = new CSharpType("Inner", "Sample", false, false, intOuter, [], true, false);
+
+            Assert.IsFalse(stringInner.AreNamesEqual(intInner));
+            Assert.IsTrue(stringInner.AreNamesEqual(stringInner));
+        }
+
         [TestCase(typeof(IList<>), new[] { typeof(int) })]
         [TestCase(typeof(IList<>), new[] { typeof(TestDerivedType) })]
         [TestCase(typeof(IList<>), new[] { typeof(TestBaseType) })]

@@ -749,12 +749,19 @@ namespace Microsoft.TypeSpec.Generator
                 }
                 else
                 {
-                    AppendRaw("global::");
-                    AppendRaw(type.Namespace);
-                    AppendRaw(".");
                     if (type.DeclaringType is not null)
                     {
-                        AppendRaw($"{type.DeclaringType.Name}.");
+                        AppendType(type.DeclaringType, false, false, genericDepth);
+                        AppendRaw(".");
+                    }
+                    else
+                    {
+                        AppendRaw("global::");
+                        if (!string.IsNullOrEmpty(type.Namespace))
+                        {
+                            AppendRaw(type.Namespace);
+                            AppendRaw(".");
+                        }
                     }
 
                     AppendRaw(type.Name);

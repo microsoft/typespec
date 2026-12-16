@@ -181,9 +181,11 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         /// Gets the fully qualified name of the type, including namespace and any declaring types.
         /// For nested types, this includes the declaring type name (e.g., "Namespace.DeclaringType.Name").
         /// </summary>
-        public string FullyQualifiedName => DeclaringType is null
-            ? $"{Namespace}.{Name}"
-            : $"{Namespace}.{DeclaringType.Name}.{Name}";
+        public string FullyQualifiedName => $"{Namespace}.{GetNameWithDeclaringTypes()}";
+
+        private string GetNameWithDeclaringTypes() => DeclaringType is null
+            ? Name
+            : $"{DeclaringType.GetNameWithDeclaringTypes()}.{Name}";
         public CSharpType? DeclaringType { get; private init; }
 
         /// <summary>
@@ -711,6 +713,24 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 }
             }
 
+            for (CSharpType? left = DeclaringType, right = other.DeclaringType;
+                left is not null && right is not null;
+                left = left.DeclaringType, right = right.DeclaringType)
+            {
+                if (left.Arguments.Count != right.Arguments.Count)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < left.Arguments.Count; i++)
+                {
+                    if (!left.Arguments[i].AreNamesEqual(right.Arguments[i], compareValueTypeNullability))
+                    {
+                        return false;
+                    }
+                }
+            }
+
             return true;
         }
 
@@ -745,7 +765,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                     return false;
                 }
             }
-            else if (DeclaringType is not null && other.DeclaringType is not null)
+            else if (DeclaringType is { DeclaringType: null } && other.DeclaringType is { DeclaringType: null })
             {
                 var leftDeclaring = DeclaringType.Name.AsSpan();
                 var rightDeclaring = other.DeclaringType.Name.AsSpan();
@@ -760,11 +780,15 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             return FullyQualifiedName == other.FullyQualifiedName;
         }
 
-        private int GetFullyQualifiedNameLength() =>
-            (Namespace?.Length ?? 0) +
-            1 +
-            (DeclaringType is null ? 0 : (DeclaringType.Name?.Length ?? 0) + 1) +
-            (Name?.Length ?? 0);
+        private int GetFullyQualifiedNameLength()
+        {
+            var length = (Namespace?.Length ?? 0) + 1;
+            for (var type = this; type is not null; type = type.DeclaringType)
+            {
+                length += (type.Name?.Length ?? 0) + (type.DeclaringType is null ? 0 : 1);
+            }
+            return length;
+        }
 
         /// <summary>
         /// This function is used to create a new CSharpType instance with a literal value.

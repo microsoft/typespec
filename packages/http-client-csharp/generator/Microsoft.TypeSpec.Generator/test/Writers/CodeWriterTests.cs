@@ -54,6 +54,16 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
         }
 
         [Test]
+        public void GlobalNestedTypeRendersWithoutEmptyNamespaceSeparator()
+        {
+            var outer = new CSharpType("Outer", "", false, false, null, [typeof(string)], true, false);
+            var inner = new CSharpType("Inner", "", false, false, outer, [], true, false);
+            using var writer = new CodeWriter();
+            writer.Append($"{inner}");
+            Assert.That(writer.ToString(false), Is.EqualTo("global::Outer<string>.Inner"));
+        }
+
+        [Test]
         public void ArrayCreationPreservesNullableValueElement()
         {
             using var writer = new CodeWriter();

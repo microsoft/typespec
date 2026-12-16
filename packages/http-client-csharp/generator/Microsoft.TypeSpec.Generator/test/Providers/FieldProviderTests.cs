@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.Input;
@@ -15,6 +16,7 @@ using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
+using Microsoft.TypeSpec.Generator.Utilities;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers
@@ -148,6 +150,30 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 new FieldProvider(FieldModifiers.Private, polyfilledType, "_polyfilled", provider)
             ]);
 
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public async Task NestedTypesPreserveDeclaringChains()
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var stringType = compilation.GetSpecialType(SpecialType.System_String);
+            var intType = compilation.GetSpecialType(SpecialType.System_Int32);
+            var deep = compilation.GetTypeByMetadataName("External.Outer+Middle+Inner")!.GetCSharpType();
+            var genericOuter = compilation.GetTypeByMetadataName("External.GenericOuter`1")!.Construct(stringType);
+            var genericInner = genericOuter.GetTypeMembers("Inner").Single().GetCSharpType();
+            var genericDeep = genericOuter.GetTypeMembers("Middle").Single().Construct(intType)
+                .GetTypeMembers("Inner").Single().GetCSharpType();
+            var provider = new TestTypeProvider("FieldContainer", ns: "Sample");
+            provider.Update(fields:
+            [
+                new FieldProvider(FieldModifiers.Private, deep, "_deep", provider),
+                new FieldProvider(FieldModifiers.Private, genericInner, "_genericInner", provider),
+                new FieldProvider(FieldModifiers.Private, genericDeep, "_genericDeep", provider)
+            ]);
+
+            Assert.AreEqual("External.Outer.Middle.Inner", deep.FullyQualifiedName);
+            Assert.AreEqual("External.GenericOuter.Middle.Inner", genericDeep.FullyQualifiedName);
             Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(provider).Write().Content);
         }
 
