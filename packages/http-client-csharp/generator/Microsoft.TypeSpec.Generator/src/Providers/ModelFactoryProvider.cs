@@ -563,19 +563,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return true;
             }
 
-            if (!CanBuildConstructorCallFromFactoryParameters(modelToInstantiate, signature))
-            {
-                for (int i = 0; i < publishedDefaultValues.Length; i++)
-                {
-                    previousMethod.Signature.Parameters[i].DefaultValue = publishedDefaultValues[i];
-                }
-
-                CodeModelGenerator.Instance.Emitter.Debug(
-                    $"Skipped model factory method '{Name}.{previousMethod.Signature.Name}' from last contract because its parameter types are incompatible with the current model constructor.",
-                    BackCompatibilityChangeCategory.ModelFactoryMethodSkipped);
-                return false;
-            }
-
             MethodBodyStatements body = ConstructMethodBody(previousMethod.Signature, modelToInstantiate);
 
             builtMethod = new MethodProvider(
@@ -585,86 +572,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 previousMethod.XmlDocs);
 
             return true;
-        }
-
-        private static bool CanBuildConstructorCallFromFactoryParameters(
-            ModelProvider modelProvider,
-            MethodSignature factoryMethodSignature)
-        {
-            var (binaryDataParameter, fullConstructor) = GetBinaryDataParamAndFullCtorForFactoryMethod(modelProvider);
-            foreach (var ctorParameter in fullConstructor.Signature.Parameters)
-            {
-                if (ReferenceEquals(ctorParameter, binaryDataParameter) && !modelProvider.SupportsBinaryDataAdditionalProperties)
-                {
-                    continue;
-                }
-
-                var factoryParameter = factoryMethodSignature.Parameters.FirstOrDefault(p => p.Name.Equals(ctorParameter.Name));
-                if (factoryParameter is null)
-                {
-                    continue;
-                }
-
-                if (IsNonReadOnlyMemoryList(factoryParameter) &&
-                    ctorParameter.Type.IsList &&
-                    factoryParameter.Type.Arguments.Count == 1 &&
-                    ctorParameter.Type.Arguments.Count == 1 &&
-                    AreParameterTypesCompatible(
-                        factoryParameter.Type.Arguments[0],
-                        ctorParameter.Type.Arguments[0]))
-                {
-                    continue;
-                }
-
-                if (IsEnumDiscriminator(ctorParameter) &&
-                    ctorParameter.Type.UnderlyingEnumType is { } underlyingEnumType &&
-                    factoryParameter.Type.Equals(underlyingEnumType))
-                {
-                    continue;
-                }
-
-                if (!AreParameterTypesCompatible(factoryParameter.Type, ctorParameter.Type))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool AreParameterTypesCompatible(CSharpType sourceType, CSharpType destinationType)
-        {
-            if (!sourceType.AreNamesEqual(destinationType) ||
-                (sourceType.IsValueType || destinationType.IsValueType) && sourceType.IsNullable != destinationType.IsNullable)
-            {
-                return false;
-            }
-
-            if (sourceType.IsArray)
-            {
-                return AreParameterTypesCompatible(sourceType.ElementType, destinationType.ElementType);
-            }
-
-            if (sourceType.Arguments.Count != destinationType.Arguments.Count)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < sourceType.Arguments.Count; i++)
-            {
-                if (!AreParameterTypesCompatible(sourceType.Arguments[i], destinationType.Arguments[i]))
-                {
-                    return false;
-                }
-            }
-
-            return (sourceType.DeclaringType, destinationType.DeclaringType) switch
-            {
-                (null, null) => true,
-                ({ } sourceDeclaringType, { } destinationDeclaringType) =>
-                    AreParameterTypesCompatible(sourceDeclaringType, destinationDeclaringType),
-                _ => false,
-            };
         }
 
         private MethodBodyStatements ConstructMethodBody(MethodSignature signature, ModelProvider modelToInstantiate)

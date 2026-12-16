@@ -1481,46 +1481,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         }
 
         [Test]
-        public async Task BackCompatibility_SkipsFactoryMethodWithIncompatibleParameterType()
-        {
-            string externalSource = File.ReadAllText(Path.Combine(
-                Helpers.GetAssetFileOrDirectoryPath(false), "External.cs"));
-            var external = CSharpCompilation.Create(
-                "External.Elements",
-                [CSharpSyntaxTree.ParseText(externalSource)],
-                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-            using var dll = new MemoryStream();
-            var emitted = external.Emit(dll);
-            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
-
-            var model = InputFactory.Model("CompatibilityModel", properties:
-            [
-                InputFactory.Property("Value", InputPrimitiveType.String),
-                InputFactory.Property("Extra", InputPrimitiveType.Int32),
-            ]);
-            _instance = (await MockHelpers.LoadMockGeneratorAsync(
-                inputNamespaceName: "Sample.Namespace",
-                inputModelTypes: [model],
-                additionalMetadataReferences: [MetadataReference.CreateFromImage(dll.ToArray())],
-                compilation: async () => await Helpers.GetCompilationFromSourceFilesAsync([]),
-                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync())).Object;
-
-            var modelFactory = _instance.OutputLibrary.ModelFactory.Value;
-            var previousMethod = modelFactory.LastContractView!.Methods.Single();
-            Assert.AreEqual("Element", previousMethod.Signature.Parameters.Single().Type.Name);
-            Assert.That(ModelFactoryProvider.GetUnavailableSignatureTypes(previousMethod.Signature), Is.Empty);
-            modelFactory.ProcessTypeForBackCompatibility();
-
-            var methods = modelFactory.Methods
-                .Where(method => method.Signature.Name == "CompatibilityModel")
-                .ToList();
-            Assert.AreEqual(1, methods.Count);
-            Assert.AreEqual(typeof(string), methods[0].Signature.Parameters[0].Type.FrameworkType);
-            Assert.AreEqual(typeof(int), methods[0].Signature.Parameters[1].Type.FrameworkType);
-        }
-
-        [Test]
         public void GetUnavailableSignatureTypesChecksReturnTypeWithoutParameters()
         {
             var missing = new CSharpType("Missing", "Sample.Models", false, false, null, [], true, false);
