@@ -40,6 +40,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             MockHelpers.LoadMockGenerator();
         }
 
+        [Test]
+        public void ClientWireAliasesDoNotShadowInputNames()
+        {
+            var first = InputFactory.QueryParameter("account", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, serializedName: "tenant");
+            var second = InputFactory.QueryParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, serializedName: "tenant_id");
+            var operation = InputFactory.Operation("Send", parameters: [first, second],
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [first, second],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var syntax = CSharpSyntaxTree.ParseText(client.RestClient.GetCreateRequestMethod(operation)
+                .BodyStatements!.ToDisplayString()).GetRoot();
+            var queries = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery").ToArray();
+            Assert.AreEqual(2, queries.Length);
+            CollectionAssert.Contains(queries[0].ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_account");
+            CollectionAssert.Contains(queries[1].ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_tenant");
+        }
+
         [TestCase("tenant", "tenant", true)]
         [TestCase("sourceIoStream", "sourceIoStream", false)]
         [TestCase("tenant", "tenant_wire", true)]

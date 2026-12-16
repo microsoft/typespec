@@ -1356,9 +1356,44 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return name;
             }
 
+            var unnormalizedName = name;
             name = name.NormalizeCSharpAcronyms();
             var originalName = originalParameterName.ToIdentifierName();
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
+            if (name != unnormalizedName)
+            {
+                foreach (var sibling in GetClientInitializationParameters())
+                {
+                    if (ReferenceEquals(sibling, input) || sibling.IsApiVersion ||
+                        (enclosingType is ClientSettingsProvider && !sibling.IsRequired &&
+                            sibling is not InputEndpointParameter { IsEndpoint: true }) ||
+                        (enclosingType is ClientOptionsProvider && sibling.DefaultValue is null))
+                    {
+                        continue;
+                    }
+
+                    var siblingParameter = CreateClientParameter(sibling);
+                    if (siblingParameter is null)
+                    {
+                        continue;
+                    }
+                    var siblingName = siblingParameter.Name.ToIdentifierName();
+                    var siblingOriginal = sibling.Type.IsDateTimeInputType() ? sibling.Name.NormalizeDateTimeSuffix() : sibling.Name;
+                    var siblingProjected = !sibling.IsExactName &&
+                        siblingParameter.Name == siblingOriginal.NormalizeCSharpAcronyms(useCamelCase: true)
+                        ? siblingName.NormalizeCSharpAcronyms()
+                        : siblingName;
+                    if (name == siblingName || name == siblingProjected)
+                    {
+                        return unnormalizedName;
+                    }
+                }
+                if (customProperties.Any(p => p.Name == name && p.OriginalName != null &&
+                    p.OriginalName != unnormalizedName && p.OriginalName != name))
+                {
+                    return unnormalizedName;
+                }
+            }
             if (customProperties.Any(p => p.Name == name || p.OriginalName == name))
             {
                 return name;

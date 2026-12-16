@@ -236,6 +236,29 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual("HTTPKind", property.Name);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ExpandedAlgorithmPropertiesPreserveDistinctNames(bool exactCanonicalName)
+        {
+            var inputs = new[]
+            {
+                InputFactory.Property("sourceECDHKey", InputPrimitiveType.String, wireName: "ecdh"),
+                InputFactory.Property("SourceECDiffieHellmanKey", InputPrimitiveType.String,
+                    wireName: "canonical", isExactName: exactCanonicalName)
+            };
+            InputFactory.Model("Keys", properties: inputs);
+            var type = new TestTypeProvider(name: "Keys");
+            var properties = inputs.Select(input => new PropertyProvider(input, type)).ToArray();
+            type.Update(properties: properties);
+
+            CollectionAssert.AreEqual(new[] { "SourceECDHKey", "SourceECDiffieHellmanKey" },
+                properties.Select(property => property.Name));
+            CollectionAssert.AreEqual(new[] { "ecdh", "canonical" }, properties.Select(property => property.WireInfo!.SerializedName));
+            var syntax = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(new TypeProviderWriter(type).Write().Content).GetRoot();
+            Assert.AreEqual(2, syntax.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>()
+                .Select(property => property.Identifier.ValueText).Distinct().Count());
+        }
+
         [TestCaseSource(nameof(DateTimePropertyNameTestCases))]
         public void TestPropertyNameNormalizesDateTimeSuffix(
             string inputName,

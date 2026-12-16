@@ -120,6 +120,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     ? identifierName.NormalizeCSharpAcronyms(isDateTime)
                     : isDateTime ? identifierName.NormalizeDateTimeSuffix() : identifierName;
                 var enclosingTypeName = enclosingType.Name;
+                if (canonicalName != identifierName &&
+                    IsClaimedBySiblingProperty(AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType))
+                {
+                    canonicalName = identifierName;
+                }
                 var lastContractProperties = enclosingType.LastContractView?.Properties
                     .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))
                     .ToList();

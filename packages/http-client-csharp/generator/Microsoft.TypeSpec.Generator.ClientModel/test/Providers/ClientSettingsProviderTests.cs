@@ -25,6 +25,47 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 {
     public class ClientSettingsProviderTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ProjectedSettingsPropertiesPreserveDistinctNames(bool factoryRename)
+        {
+            var first = InputFactory.MethodParameter("ipAddress", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var second = InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [first, second]);
+            if (factoryRename)
+            {
+                MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: p =>
+                {
+                    var parameter = new ParameterProvider(p);
+                    if (ReferenceEquals(p, second))
+                    {
+                        parameter.Update(name: "iPAddress");
+                    }
+                    return parameter;
+                });
+            }
+            else
+            {
+                await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                    compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            }
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var settings = client.ClientSettings!;
+            var names = settings.CanonicalView.Properties.Select(property => property.Name).ToArray();
+
+            CollectionAssert.IsSubsetOf(new[] { "IpAddress", "IPAddress" }, names);
+            Assert.AreEqual(names.Length, names.Distinct().Count());
+            var syntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(settings).Write().Content).GetRoot();
+            var binding = syntax.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "BindCore");
+            var targets = binding.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                .Select(assignment => assignment.Left).OfType<MemberAccessExpressionSyntax>()
+                .Select(member => member.Name.Identifier.ValueText).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "IpAddress", "IPAddress" }, targets);
+        }
+
         [TestCase("sourceIpAddress", "sourceIPAddress", "SourceIPAddress", false)]
         [TestCase("targetDbName", "targetDBName", "TargetDBName", false)]
         [TestCase("guestOsType", "guestOSType", "GuestOSType", false)]

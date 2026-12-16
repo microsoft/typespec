@@ -287,13 +287,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 paramMap.AddInputName(inputParameter.Name, parameter);
                 paramMap.AddInputName(inputParameter.OriginalName, parameter);
-                if (inputParameter.Scope == InputParameterScope.Client)
-                {
-                    paramMap.AddInputName(inputParameter.SerializedName, parameter);
-                }
                 if (inputParameter is InputMethodParameter { ParamAlias: string alias })
                 {
                     paramMap.AddInputName(alias, parameter);
+                }
+            }
+
+            // Wire aliases must not claim another parameter's primary input identity.
+            foreach (var parameter in parameters)
+            {
+                if (parameter.InputParameter is { Scope: InputParameterScope.Client } inputParameter)
+                {
+                    paramMap.AddInputName(inputParameter.SerializedName, parameter);
                 }
             }
 

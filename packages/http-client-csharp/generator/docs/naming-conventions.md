@@ -79,6 +79,11 @@ an unfamiliar uppercase run into guessed dictionary entries: `HTTPXMLClient`, `I
 `HttpIPAddress`. `Identity`, `Position`, `Ionic`, and `Ipaddress` remain unchanged. Matching is
 case-sensitive except at the beginning of a method parameter.
 
+If an acronym correction would merge distinct sibling properties or enum members, the emitter
+retains their pre-correction spelling. For example, `sourceECDHKey` stays `SourceECDHKey` when
+`SourceECDiffieHellmanKey` already exists. Initialization settings/options use the same collision
+decision for declarations and references, including explicit property customizations.
+
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
 `resourceId`. A leading IPv4/IPv6 acronym is written as `ipv4`/`ipv6`, for example `IPv6Address`

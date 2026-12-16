@@ -164,6 +164,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     ? name
                     : normalizedName;
             }
+            var projectedNames = normalizedNames.ToArray();
+            for (int i = 0; i < normalizedNames.Length; i++)
+            {
+                if (projectedNames[i] == previousNames[i])
+                {
+                    continue;
+                }
+                for (int j = 0; j < projectedNames.Length; j++)
+                {
+                    if (i != j && (projectedNames[i] == previousNames[j] || projectedNames[i] == projectedNames[j]))
+                    {
+                        normalizedNames[i] = previousNames[i];
+                        break;
+                    }
+                }
+            }
             return normalizedNames;
         }
 

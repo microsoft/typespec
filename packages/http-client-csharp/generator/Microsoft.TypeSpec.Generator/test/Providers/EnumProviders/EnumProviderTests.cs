@@ -1431,6 +1431,26 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             ("IpUrl", "IPUri")
         ];
 
+        [Test]
+        public void ExpandedAlgorithmEnumMembersPreserveDistinctNames([Values(false, true)] bool extensible,
+            [Values(false, true)] bool exactCanonicalName)
+        {
+            MockHelpers.LoadMockGenerator();
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("Keys", InputPrimitiveType.String, values, isExtensible: extensible);
+            values.Add(InputFactory.EnumMember.String("ECDHKey", "ecdh", input));
+            values.Add(InputFactory.EnumMember.String("ECDiffieHellmanKey", "canonical", input, isExactName: exactCanonicalName));
+            var provider = EnumProvider.Create(input);
+
+            CollectionAssert.AreEqual(new[] { "ECDHKey", "ECDiffieHellmanKey" }, provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(new[] { "ecdh", "canonical" }, provider.EnumValues.Select(value => value.Value));
+            var syntax = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(new TypeProviderWriter(provider).Write().Content).GetRoot();
+            var names = extensible
+                ? syntax.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>().Select(property => property.Identifier.ValueText)
+                : syntax.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.EnumMemberDeclarationSyntax>().Select(member => member.Identifier.ValueText);
+            Assert.AreEqual(2, names.Distinct().Count());
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)
@@ -1553,7 +1573,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
-        public void BuildEnumType_AcronymNormalizationAllowsDuplicateNames(
+        public void BuildEnumType_AcronymNormalizationPreservesDistinctNames(
             [Values(false, true)] bool isExtensible,
             [Values(false, true)] bool reverseOrder,
             [Values("IP", "IpV4")] string otherName)
@@ -1565,13 +1585,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 reverseOrder ? values.Reverse() : values, isExtensible: isExtensible);
             var provider = EnumProvider.Create(input);
 
-            var normalizedName = otherName == "IP" ? "IP" : "IPv4";
-            CollectionAssert.AreEqual(new[] { normalizedName, normalizedName }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(reverseOrder ? new[] { otherName, firstName } : new[] { firstName, otherName },
+                provider.EnumValues.Select(v => v.Name));
+            Assert.AreEqual(2, provider.EnumValues.Select(v => v.Name).Distinct().Count());
             CollectionAssert.AreEqual(reverseOrder ? new[] { 2, 1 } : new[] { 1, 2 }, provider.EnumValues.Select(v => v.Value));
         }
 
         [Test]
-        public void BuildEnumType_AcronymNormalizationAllowsDuplicateExactMember(
+        public void BuildEnumType_AcronymNormalizationPreservesDistinctExactMember(
             [Values(false, true)] bool isExtensible)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(int));
@@ -1581,7 +1602,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             values.Add(InputFactory.EnumMember.Int32("IPv4", 2, input, isExactName: true));
             var provider = EnumProvider.Create(input);
 
-            CollectionAssert.AreEqual(new[] { "IPv4", "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "Ipv4", "IPv4" }, provider.EnumValues.Select(v => v.Name));
         }
 
         [Test]
