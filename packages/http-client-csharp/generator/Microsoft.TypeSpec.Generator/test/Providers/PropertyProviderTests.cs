@@ -163,6 +163,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("IpAddress", false, "IPAddress")]
         [TestCase("IoStream", false, "IOStream")]
         [TestCase("HTTPClient", false, "HttpClient")]
+        [TestCase("AESKey", false, "AesKey")]
+        [TestCase("ECDSAKey", false, "ECDsaKey")]
+        [TestCase("ECDHKey", false, "ECDiffieHellmanKey")]
         [TestCase("ResourceID", false, "ResourceId")]
         [TestCase("VMName", false, "VmName")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
@@ -175,6 +178,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("OsloIpsumOsmosisDbz", false, "OsloIpsumOsmosisDbz")]
         [TestCase("IpAddress", true, "IpAddress")]
         [TestCase("HTTPClient", true, "HTTPClient")]
+        [TestCase("AESKey", true, "AESKey")]
+        [TestCase("ECDSAKey", true, "ECDSAKey")]
+        [TestCase("ECDHKey", true, "ECDHKey")]
         public void TestPropertyNameNormalizesAcronymCasing(string inputName, bool isExactName, string expectedName)
         {
             var inputProperty = InputFactory.Property(
@@ -200,7 +206,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 InputFactory.Property("HTTPClient", InputPrimitiveType.String, isRequired: true, wireName: "http_client"),
                 InputFactory.Property("ResourceID", InputPrimitiveType.String, isRequired: true, wireName: "resource_id"),
                 InputFactory.Property("VMName", InputPrimitiveType.String, isRequired: true, wireName: "vm_name"),
-                InputFactory.Property("SQLValue", InputPrimitiveType.String, isRequired: true, isExactName: true)
+                InputFactory.Property("SQLValue", InputPrimitiveType.String, isRequired: true, isExactName: true),
+                InputFactory.Property("AESKey", InputPrimitiveType.String, isRequired: true, wireName: "aes_key"),
+                InputFactory.Property("ECDSAKey", InputPrimitiveType.String, isRequired: true, wireName: "ecdsa_key"),
+                InputFactory.Property("ECDHKey", InputPrimitiveType.String, isRequired: true, wireName: "ecdh_key"),
+                InputFactory.Property("ExactECDHKey", InputPrimitiveType.String, isRequired: true,
+                    wireName: "exact_ecdh_key", isExactName: true)
             };
             InputFactory.Model("Acronyms", properties: inputProperties);
             var type = new TestTypeProvider(name: "Acronyms");
@@ -209,7 +220,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
             Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(type).Write().Content);
             CollectionAssert.AreEqual(
-                new[] { "io_stream", "http_client", "resource_id", "vm_name", "sqlValue" },
+                new[] { "io_stream", "http_client", "resource_id", "vm_name", "sqlValue",
+                    "aes_key", "ecdsa_key", "ecdh_key", "exact_ecdh_key" },
                 properties.Select(property => property.WireInfo!.SerializedName));
         }
 

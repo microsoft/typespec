@@ -15,5 +15,13 @@ namespace Test
         public string VmName { get; set; }
 
         public string SQLValue { get; set; }
+
+        public string AesKey { get; set; }
+
+        public string ECDsaKey { get; set; }
+
+        public string ECDiffieHellmanKey { get; set; }
+
+        public string ExactECDHKey { get; set; }
     }
 }

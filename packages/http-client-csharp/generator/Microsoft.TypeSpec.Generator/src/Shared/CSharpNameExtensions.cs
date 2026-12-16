@@ -40,7 +40,15 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             ("SAS", "Sas"),
             ("AKS", "Aks"),
             ("ACL", "Acl"),
-            ("API", "Api")
+            ("API", "Api"),
+            ("AES", "Aes"),
+            ("ECDSA", "ECDsa"),
+            ("Ecdsa", "ECDsa"),
+            ("EcDsa", "ECDsa"),
+            ("ECDH", "ECDiffieHellman"),
+            ("Ecdh", "ECDiffieHellman"),
+            ("EcdiffieHellman", "ECDiffieHellman"),
+            ("EcDiffieHellman", "ECDiffieHellman")
         ];
 
         public static string NormalizeCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)

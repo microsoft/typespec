@@ -96,9 +96,27 @@ boundary: `Ip2Address` and `TLS12` are retained, and this rule never inserts ver
 Casing alone does not turn `CallbackUrl` into `CallbackUri`. The separate, pre-existing
 [final `Url` rule](#url-suffix) still applies on its documented surfaces.
 
-Management-plane algorithm conventions (`Aes`, `ECDsa`, and `ECDiffieHellman`) belong to the
-management-plane generator. This built-in generator preserves these canonical spellings and does
-not guess algorithm expansions such as `ECDH` to `ECDiffieHellman`.
+The generator also implements the explicit .NET algorithm spellings described by management-plane
+naming guidance:
+
+| Known input token  | Canonical spelling | Member/type example                    | Leading parameter example              |
+| ------------------ | ------------------ | -------------------------------------- | -------------------------------------- |
+| `AES`              | `Aes`              | `AESKey` becomes `AesKey`              | `AESKey` becomes `aesKey`              |
+| `ECDSA` or `Ecdsa` | `ECDsa`            | `ECDSAKey` becomes `ECDsaKey`          | `ECDSAKey` becomes `ecDsaKey`          |
+| `ECDH` or `Ecdh`   | `ECDiffieHellman`  | `ECDHKey` becomes `ECDiffieHellmanKey` | `ECDHKey` becomes `ecDiffieHellmanKey` |
+
+`EcDsa`, `EcdiffieHellman`, and `EcDiffieHellman` are corrected to `ECDsa` or `ECDiffieHellman`;
+these forms can also arise when turning a camelCase initialization parameter into a property.
+Already-correct `Aes`, `ECDsa`, and
+`ECDiffieHellman` are preserved. Internal parameter tokens keep their canonical spelling:
+`sourceECDHKey` becomes `sourceECDiffieHellmanKey`.
+
+These are documented algorithm exceptions, not guessed expansions of unfamiliar acronyms. The
+shared input model has no management/data-plane discriminator, so the current generator applies
+this explicit dictionary at its existing public naming step rather than guessing the plane from
+a namespace or wire name. Exact overrides, customizations, existing contracts, and nonpublic
+exclusions still apply. Ambiguous runs such as `ECDSAECDHKey`, unfamiliar `ECDHXYZKey`, and
+digit-adjacent `ECDH256Key` are not rewritten. No separate generator change is required.
 
 Adopt these conversions incrementally for new or intentionally renamed APIs. Supply a previous
 published contract and review the generated API diff before regenerating a released SDK; use

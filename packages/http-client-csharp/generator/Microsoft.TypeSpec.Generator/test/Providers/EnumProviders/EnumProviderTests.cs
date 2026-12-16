@@ -1417,6 +1417,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [
             ("Ip", "IP"), ("Db", "DB"), ("Os", "OS"),
             ("Io", "IO"), ("HTTPClient", "HttpClient"), ("XML", "Xml"),
+            ("AESKey", "AesKey"), ("ECDSAKey", "ECDsaKey"), ("ECDHKey", "ECDiffieHellmanKey"),
+            ("AesKey", "AesKey"), ("ECDsaKey", "ECDsaKey"), ("ECDiffieHellmanKey", "ECDiffieHellmanKey"),
             ("ResourceID", "ResourceId"), ("VMName", "VmName"),
             ("HTTPXMLClient", "HTTPXMLClient"),
             ("Ipv4", "IPv4"), ("IpV4", "IPv4"), ("Ipv6", "IPv6"), ("IpV6", "IPv6"),

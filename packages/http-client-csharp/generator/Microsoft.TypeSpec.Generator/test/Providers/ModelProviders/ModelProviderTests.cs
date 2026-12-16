@@ -116,6 +116,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [TestCase("IpAddress", false, "IPAddress")]
         [TestCase("IoStream", false, "IOStream")]
         [TestCase("HTTPClient", false, "HttpClient")]
+        [TestCase("AESKey", false, "AesKey")]
+        [TestCase("ECDSAKey", false, "ECDsaKey")]
+        [TestCase("ECDHKey", false, "ECDiffieHellmanKey")]
         [TestCase("ResourceID", false, "ResourceId")]
         [TestCase("VMName", false, "VmName")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
@@ -130,6 +133,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [TestCase("OsloIpsumOsmosisDbz", false, "OsloIpsumOsmosisDbz")]
         [TestCase("IpAddress", true, "IpAddress")]
         [TestCase("HTTPClient", true, "HTTPClient")]
+        [TestCase("AESKey", true, "AESKey")]
+        [TestCase("ECDSAKey", true, "ECDSAKey")]
+        [TestCase("ECDHKey", true, "ECDHKey")]
         public void TestBuildName_NormalizesAcronymCasing(string inputName, bool isExactName, string expectedName)
         {
             var inputModel = InputFactory.Model(inputName, isExactName: isExactName);
@@ -139,15 +145,40 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual(expectedName, modelProvider.Name);
         }
 
-        [Test]
-        public void InternalModelPreservesAcronymCasing()
+        [TestCase("HTTPModel", "IoStream")]
+        [TestCase("ECDHModel", "AESKey")]
+        [TestCase("ECDSAModel", "ECDHKey")]
+        public void InternalModelPreservesAcronymCasing(string name, string propertyName)
         {
-            var input = InputFactory.Model("HTTPModel", access: "internal",
-                properties: [InputFactory.Property("IoStream", InputPrimitiveType.String)]);
+            var input = InputFactory.Model(name, access: "internal",
+                properties: [InputFactory.Property(propertyName, InputPrimitiveType.String)]);
             var model = new ModelProvider(input);
 
-            Assert.AreEqual("HTTPModel", model.Name);
-            Assert.AreEqual("IoStream", model.Properties.Single().Name);
+            Assert.AreEqual(name, model.Name);
+            Assert.AreEqual(propertyName, model.Properties.Single().Name);
+        }
+
+        [Test]
+        public async Task AlgorithmNamesPreservePublishedContract(
+            [Values("AESKey", "ECDSAKey", "ECDHKey")] string name)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.Model(name, @namespace: "Sample.Models", properties:
+            [
+                InputFactory.Property("SourceAESKey", InputPrimitiveType.String, wireName: "source_aes"),
+                InputFactory.Property("SourceECDSAKey", InputPrimitiveType.String, wireName: "source_ecdsa"),
+                InputFactory.Property("SourceECDHKey", InputPrimitiveType.String, wireName: "source_ecdh")
+            ]);
+            var model = new ModelProvider(input);
+            model.EnsureBuilt();
+            model.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual(name, model.Name);
+            Assert.IsNotNull(model.LastContractView);
+            CollectionAssert.AreEqual(input.Properties.Select(p => p.Name), model.Properties.Select(p => p.Name));
+            CollectionAssert.AreEqual(input.Properties.Select(p => p.SerializedName),
+                model.Properties.Select(p => p.WireInfo!.SerializedName));
         }
 
         [TestCase("WidgetResponse", false, "WidgetResult")]

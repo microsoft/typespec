@@ -6235,6 +6235,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         [TestCase("GetIpAddress", "GetIPAddress")]
         [TestCase("GetIoStream", "GetIOStream")]
         [TestCase("GetHTTPClient", "GetHttpClient")]
+        [TestCase("GetAESKey", "GetAesKey")]
+        [TestCase("GetECDSAKey", "GetECDsaKey")]
+        [TestCase("GetECDHKey", "GetECDiffieHellmanKey")]
         [TestCase("GetResourceID", "GetResourceId")]
         [TestCase("GetVMName", "GetVmName")]
         [TestCase("GetDbStatus", "GetDBStatus")]
@@ -6283,6 +6286,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
         [TestCase("GetIpAddress", "GetIPAddress", "GetIpAddress", "GetIPAddress")]
         [TestCase("GetHTTPClient", "GetHttpClient", "GetHTTPClient", "GetHttpClient")]
+        [TestCase("GetAESKey", "GetAesKey", "GetAESKey", "GetAesKey")]
+        [TestCase("GetECDSAKey", "GetECDsaKey", "GetECDSAKey", "GetECDsaKey")]
+        [TestCase("GetECDHKey", "GetECDiffieHellmanKey", "GetECDHKey", "GetECDiffieHellmanKey")]
         [TestCase("GetResourceID", "GetResourceId", "GetResourceID", "GetResourceId")]
         [TestCase("GetIPAddress", "GetIpAddress", "GetIPAddress", "GetIpAddress")]
         [TestCase("GetIp", "GetIPAsync", "GetIp", "GetIPAsync")]
@@ -6327,6 +6333,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 
         [TestCase("GetIpAddress")]
         [TestCase("GetHTTPClient")]
+        [TestCase("GetAESKey")]
+        [TestCase("GetECDSAKey")]
+        [TestCase("GetECDHKey")]
         [TestCase("GetResourceID")]
         [TestCase("GetDbStatus")]
         [TestCase("GetOsProfile")]
@@ -6672,6 +6681,34 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             CollectionAssert.AreEquivalent(
                 new[] { expectedName, expectedName + "Async", expectedName, expectedName + "Async" },
                 client.GetMethodCollectionByOperation(operation).Select(m => m.Signature.Name));
+        }
+
+        [Test]
+        public async Task AlgorithmOperationsPreservePublishedContract([Values("AES", "ECDSA", "ECDH")] string algorithm)
+        {
+            var parameterName = $"source{algorithm}Key";
+            var operationName = $"Get{algorithm}Key";
+            var operation = InputFactory.Operation(operationName, parameters:
+                [InputFactory.QueryParameter(parameterName, InputPrimitiveType.String, isRequired: true)]);
+            var method = InputFactory.BasicServiceMethod(operationName, operation, parameters:
+                [InputFactory.MethodParameter(parameterName, InputPrimitiveType.String,
+                    isRequired: true, location: InputRequestLocation.Query)]);
+            var inputClient = InputFactory.Client("TestClient", methods: [method]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [inputClient],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = new ClientProvider(inputClient);
+            client.EnsureBuilt();
+            client.ProcessTypeForBackCompatibility();
+            var methods = client.GetMethodCollectionByOperation(operation);
+
+            CollectionAssert.AreEquivalent(new[] { operationName, operationName + "Async", operationName, operationName + "Async" },
+                methods.Select(m => m.Signature.Name));
+            foreach (var generated in methods)
+            {
+                Assert.AreEqual(parameterName, generated.Signature.Parameters[0].Name);
+                Assert.AreEqual(parameterName, generated.Signature.Parameters[0].WireInfo.SerializedName);
+            }
+            Assert.AreEqual(operationName, operation.OriginalName);
         }
 
         [TestCase("GetIpAddress", "GetIpAddress", "GetIPAddress")]

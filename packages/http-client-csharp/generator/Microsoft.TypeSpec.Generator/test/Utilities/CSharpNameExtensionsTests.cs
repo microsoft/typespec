@@ -54,6 +54,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         [TestCase("AKSCluster", "AksCluster")]
         [TestCase("ACLRule", "AclRule")]
         [TestCase("APIKey", "ApiKey")]
+        [TestCase("AESKey", "AesKey")]
+        [TestCase("ECDSAKey", "ECDsaKey")]
+        [TestCase("ECDHKey", "ECDiffieHellmanKey")]
+        [TestCase("EcdsaKey", "ECDsaKey")]
+        [TestCase("EcdhKey", "ECDiffieHellmanKey")]
+        [TestCase("EcdiffieHellmanKey", "ECDiffieHellmanKey")]
+        [TestCase("EcDsaKey", "ECDsaKey")]
+        [TestCase("EcDiffieHellmanKey", "ECDiffieHellmanKey")]
+        [TestCase("SourceAESKey", "SourceAesKey")]
+        [TestCase("SourceECDSAKey", "SourceECDsaKey")]
+        [TestCase("SourceECDHKey", "SourceECDiffieHellmanKey")]
+        [TestCase("AESKeyECDHKey", "AesKeyECDiffieHellmanKey")]
         [TestCase("CallbackURL", "CallbackUrl")]
         [TestCase("HttpIpAddress", "HttpIPAddress")]
         [TestCase("XmlHTTPClient", "XmlHttpClient")]
@@ -75,6 +87,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         [TestCase("sourceIpAddress", "sourceIPAddress")]
         [TestCase("cosmosDbAccount", "cosmosDBAccount")]
         [TestCase("resourceID", "resourceId")]
+        [TestCase("AESKey", "aesKey")]
+        [TestCase("ECDSAKey", "ecDsaKey")]
+        [TestCase("ECDHKey", "ecDiffieHellmanKey")]
+        [TestCase("ECDsaKey", "ecDsaKey")]
+        [TestCase("ECDiffieHellmanKey", "ecDiffieHellmanKey")]
+        [TestCase("sourceAESKey", "sourceAesKey")]
+        [TestCase("sourceECDSAKey", "sourceECDsaKey")]
+        [TestCase("sourceECDHKey", "sourceECDiffieHellmanKey")]
         public void NormalizeCSharpAcronymsUsesParameterPosition(string name, string expected)
         {
             var actual = name.NormalizeCSharpAcronyms(useCamelCase: true);
@@ -100,6 +120,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         [TestCase("ECDsaKey")]
         [TestCase("ECDiffieHellmanKey")]
         [TestCase("AesKey")]
+        [TestCase("AESon")]
+        [TestCase("ECDHXYZKey")]
+        [TestCase("ECDSAECDHKey")]
+        [TestCase("XECDHKey")]
+        [TestCase("ECDH256Key")]
+        [TestCase("Ecdh2Key")]
+        [TestCase("UnknownECDXKey")]
         public void NormalizeCSharpAcronymsPreservesUnrecognizedOrAmbiguousTokens(string name)
         {
             Assert.AreEqual(name, name.NormalizeCSharpAcronyms());
