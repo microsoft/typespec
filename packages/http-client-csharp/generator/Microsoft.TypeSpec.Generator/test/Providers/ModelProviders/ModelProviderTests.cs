@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -4369,6 +4370,55 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var property = modelProvider!.Properties.Single(p => p.Name == "ContentFilterConfiguration");
             Assert.AreEqual("ContentFilterConfiguration", property.Type.Name);
             Assert.AreEqual("Sample.Models", property.Type.Namespace);
+        }
+
+        [Test]
+        public async Task BackCompat_PropertyTypePreservedWhenLastContractTypeIsGenericReferencedAssemblyType()
+        {
+            // The last contract has `IList<DataFactoryElement<string>> Operators`, where DataFactoryElement<T> is a
+            // generic type defined in a referenced assembly. The type is still available, so it must be preserved
+            // rather than reported as unavailable even though the current spec type is `IList<string>`.
+            var external = CSharpCompilation.Create(
+                "External.Elements",
+                [CSharpSyntaxTree.ParseText("namespace External.Elements { public sealed class DataFactoryElement<T> { } }")],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            using var dll = new MemoryStream();
+            var emitted = external.Emit(dll);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+
+            var inputModel = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("operators", InputFactory.Array(InputPrimitiveType.String))
+                ]);
+
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel],
+                additionalMetadataReferences: [MetadataReference.CreateFromImage(dll.ToArray())],
+                compilation: async () => await Helpers.GetCompilationFromSourceFilesAsync([]),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            using var emitterStream = new MemoryStream();
+            using var emitter = new Emitter(emitterStream);
+            mockGenerator.Setup(generator => generator.Emitter).Returns(emitter);
+
+            var modelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.SingleOrDefault(t => t.Name == "ToolboxPolicies") as ModelProvider;
+            Assert.IsNotNull(modelProvider);
+
+            var property = modelProvider!.Properties.Single(p => p.Name == "Operators");
+            Assert.Multiple(() =>
+            {
+                Assert.That(property.Type.IsList, Is.True);
+                Assert.That(property.Type.ElementType.Name, Is.EqualTo("DataFactoryElement"));
+                Assert.That(property.Type.ElementType.Namespace, Is.EqualTo("External.Elements"));
+                Assert.That(property.Type.ElementType.Arguments.Single().Equals(typeof(string)), Is.True);
+            });
+
+            emitter.WriteBufferedMessages();
+            emitterStream.Position = 0;
+            using var reader = new StreamReader(emitterStream, Encoding.UTF8, leaveOpen: true);
+            Assert.That(await reader.ReadToEndAsync(), Does.Not.Contain(DiagnosticCodes.UnavailableBackcompatType));
         }
 
         [TestCase(true)]

@@ -80,6 +80,63 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             Assert.That(BackCompatHelper.GetUnavailableTypes([]), Is.Empty);
         }
 
+        // Generic types defined in a referenced assembly (e.g. DataFactoryElement<T>) are resolved by their
+        // metadata name, which carries the generic arity suffix, so they must not be reported as unavailable.
+        [Test]
+        public async Task GetUnavailableTypesResolvesGenericTypesFromReferencedAssemblies()
+        {
+            var external = CSharpCompilation.Create(
+                "External",
+                [CSharpSyntaxTree.ParseText("""
+                    namespace External
+                    {
+                        public class Element<T> { }
+                        public class Pair<TKey, TValue> { }
+                        public class Container
+                        {
+                            public class Item<T> { }
+                        }
+                        public class Outer<T>
+                        {
+                            public class Inner { }
+                        }
+                    }
+                    """)],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            using var dll = new MemoryStream();
+            var emitted = external.Emit(dll);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var customization = CSharpCompilation.Create(
+                "Custom",
+                references: [.. external.References, MetadataReference.CreateFromImage(dll.ToArray())]);
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Task.FromResult<Compilation>(customization));
+
+            var stringSymbol = customization.GetSpecialType(SpecialType.System_String);
+            var intSymbol = customization.GetSpecialType(SpecialType.System_Int32);
+            var element = customization.GetTypeByMetadataName("External.Element`1")!.Construct(stringSymbol).GetCSharpType();
+            var pair = customization.GetTypeByMetadataName("External.Pair`2")!.Construct(stringSymbol, intSymbol).GetCSharpType();
+            var item = customization.GetTypeByMetadataName("External.Container+Item`1")!.Construct(intSymbol).GetCSharpType();
+            var stringType = new CSharpType(typeof(string));
+            var outer = new CSharpType("Outer", "External", false, false, null, [stringType], true, false);
+            var inner = new CSharpType("Inner", "External", false, false, outer, [], true, false);
+            var missing = new CSharpType("Missing", "External", false, false, null, [stringType], true, false);
+            var wrongArity = new CSharpType("Element", "External", false, false, null, [stringType, stringType], true, false);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(element.Name, Is.EqualTo("Element"));
+                Assert.That(element.IsFrameworkType, Is.False);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([element]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([new CSharpType(typeof(IList<>), element)]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([pair]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([item]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([inner]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([missing]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
+                Assert.That(BackCompatHelper.GetUnavailableTypes([wrongArity]), Is.EqualTo(new[] { wrongArity.FullyQualifiedName }));
+            });
+        }
+
         // Detection: a nullable value-type parameter that became non-nullable qualifies.
         [Test]
         public void HasRelaxedNullableValueTypeParametersOnlyMatchesNullableToNonNullableValueType()
