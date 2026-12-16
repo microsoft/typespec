@@ -118,6 +118,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         }
 
         [Test]
+        public async Task UnresolvedQualifiedTypeRetainsIdentity()
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var symbol = GetPropertySymbol(compilation, "Container", "Value").Type;
+            var nested = GetPropertySymbol(compilation, "Container", "Nested").Type;
+
+            Assert.That(symbol.TypeKind, Is.EqualTo(TypeKind.Error));
+            Assert.That(symbol.GetCSharpType().FullyQualifiedName.TrimStart('.'), Is.EqualTo("Azure.ResponseError"));
+            Assert.That(nested.GetCSharpType().Namespace, Is.Empty);
+            Assert.That(nested.GetCSharpType().FullyQualifiedName.TrimStart('.'), Is.EqualTo("Outer.Inner"));
+        }
+
+        [Test]
         public async Task TypeParameterDoesNotResolveContainingGenericType()
         {
             var compilation = await Helpers.GetCompilationFromDirectoryAsync();
