@@ -138,6 +138,14 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 return;
             }
 
+            for (var declaringType = type.DeclaringType; declaringType is not null; declaringType = declaringType.DeclaringType)
+            {
+                foreach (var argument in declaringType.Arguments)
+                {
+                    CollectUnavailableTypes(argument, unavailableTypes);
+                }
+            }
+
             foreach (var argument in type.Arguments)
             {
                 CollectUnavailableTypes(argument, unavailableTypes);

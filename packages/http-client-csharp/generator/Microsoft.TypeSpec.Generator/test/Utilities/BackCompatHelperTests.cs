@@ -109,6 +109,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             var inner = new CSharpType("Inner", "External", false, false, outer, [], true, false);
             var missing = new CSharpType("Missing", "External", false, false, null, [stringType], true, false);
             var wrongArity = new CSharpType("Element", "External", false, false, null, [stringType, stringType], true, false);
+            var outerWithMissingArgument = new CSharpType("Outer", "External", false, false, null, [missing], true, false);
+            var innerWithMissingOuterArgument = new CSharpType("Inner", "External", false, false, outerWithMissingArgument, [], true, false);
 
             Assert.Multiple(() =>
             {
@@ -119,6 +121,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
                 Assert.That(BackCompatHelper.GetUnavailableTypes([pair]), Is.Empty);
                 Assert.That(BackCompatHelper.GetUnavailableTypes([item]), Is.Empty);
                 Assert.That(BackCompatHelper.GetUnavailableTypes([inner]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([innerWithMissingOuterArgument]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
                 Assert.That(BackCompatHelper.GetUnavailableTypes([missing]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
                 Assert.That(BackCompatHelper.GetUnavailableTypes([wrongArity]), Is.EqualTo(new[] { wrongArity.FullyQualifiedName }));
             });
