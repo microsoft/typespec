@@ -18,10 +18,10 @@ namespace Sample
         private readonly string _myToken;
         private readonly global::System.ClientModel.Primitives.RequestOptions _options;
 
-        public GetCatsAsyncCollectionResult(global::Sample.CatClient client, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions, string myToken, global::System.ClientModel.Primitives.RequestOptions options)
+        public GetCatsAsyncCollectionResult(global::Sample.CatClient client, string myToken, global::System.ClientModel.Primitives.RequestOptions options, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _client = client;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
+            _modelReaderWriterOptions = (modelReaderWriterOptions ?? global::Sample.ModelSerializationExtensions.WireOptions);
             _myToken = myToken;
             _options = options;
         }

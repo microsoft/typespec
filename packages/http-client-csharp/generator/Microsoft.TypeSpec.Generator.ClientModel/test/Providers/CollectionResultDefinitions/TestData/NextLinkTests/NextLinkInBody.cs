@@ -16,10 +16,10 @@ namespace Sample
         private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
         private readonly global::System.ClientModel.Primitives.RequestOptions _options;
 
-        public GetCatsCollectionResult(global::Sample.CatClient client, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions, global::System.ClientModel.Primitives.RequestOptions options)
+        public GetCatsCollectionResult(global::Sample.CatClient client, global::System.ClientModel.Primitives.RequestOptions options, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _client = client;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
+            _modelReaderWriterOptions = (modelReaderWriterOptions ?? global::Sample.ModelSerializationExtensions.WireOptions);
             _options = options;
         }
 

@@ -1082,10 +1082,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var internalConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Internal);
             Assert.IsNotNull(internalConstructor);
-            // in the no auth case, the ctor no longer has the credentail parameter therefore here we expect the pipeline, model reader writer options, and endpoint parameters.
+            // in the no auth case, the ctor no longer has the credentail parameter therefore here we expect the pipeline, endpoint, and optional model reader writer options parameters.
             var ctorParams = internalConstructor?.Signature?.Parameters;
             Assert.AreEqual(3, ctorParams?.Count);
-            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[1].Name);
+            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[^1].Name);
+            Assert.IsNotNull(ctorParams?[^1].DefaultValue, "Optional, so callers that don't pass the options keep compiling.");
 
             var mockingConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Protected);
@@ -1109,7 +1110,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             // when there is only one approach of auth, we still have 3 parameters in the ctor because we should not have auth parameter in sub-client
             var ctorParams = internalConstructor?.Signature?.Parameters;
             Assert.AreEqual(3, ctorParams?.Count);
-            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[1].Name);
+            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[^1].Name);
+            Assert.IsNotNull(ctorParams?[^1].DefaultValue, "Optional, so callers that don't pass the options keep compiling.");
 
             var mockingConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Protected);
@@ -1132,7 +1134,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             // when we have both auths, we still have 3 parameters in the ctor, because we should not have auth parameters in sub-client
             var ctorParams = internalConstructor?.Signature?.Parameters;
             Assert.AreEqual(3, ctorParams?.Count);
-            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[1].Name);
+            Assert.AreEqual("modelReaderWriterOptions", ctorParams?[^1].Name);
+            Assert.IsNotNull(ctorParams?[^1].DefaultValue, "Optional, so callers that don't pass the options keep compiling.");
 
             var mockingConstructor = constructors.FirstOrDefault(
                 c => c.Signature?.Modifiers == MethodSignatureModifiers.Protected);

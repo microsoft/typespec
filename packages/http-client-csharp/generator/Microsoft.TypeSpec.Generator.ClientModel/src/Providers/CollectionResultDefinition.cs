@@ -297,11 +297,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 "client",
                 $"The {Client.Type.Name} client used to send requests.",
                 Client.Type);
+            // The options come last and are optional, so code that constructs the collection result without them still compiles
+            // and reads the pages with the shared wire options.
             var modelReaderWriterOptionsParameter = ModelReaderWriterOptionsField != null
                 ? new ParameterProvider(
                     "modelReaderWriterOptions",
                     $"The options used to read the pages, including the model proxies configured on the client options.",
-                    typeof(ModelReaderWriterOptions))
+                    typeof(ModelReaderWriterOptions),
+                    defaultValue: Null)
                 : null;
             return
             [
@@ -311,7 +314,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         $"Initializes a new instance of {Name}, which is used to iterate over the pages of a collection.",
                         MethodSignatureModifiers.Public,
                         modelReaderWriterOptionsParameter != null
-                            ? [clientParameter, modelReaderWriterOptionsParameter, .. CreateRequestParameters]
+                            ? [clientParameter, .. CreateRequestParameters, modelReaderWriterOptionsParameter]
                             : [clientParameter, .. CreateRequestParameters]),
                     BuildConstructorBody(clientParameter, modelReaderWriterOptionsParameter),
                     this)
@@ -349,7 +352,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             statements.Add(ClientField.Assign(clientParameter).Terminate());
             if (ModelReaderWriterOptionsField != null && modelReaderWriterOptionsParameter != null)
             {
-                statements.Add(ModelReaderWriterOptionsField.Assign(modelReaderWriterOptionsParameter).Terminate());
+                statements.Add(ModelReaderWriterOptionsField.Assign(modelReaderWriterOptionsParameter.NullCoalesce(ModelSerializationExtensionsSnippets.Wire)).Terminate());
             }
 
             for (int parameterNumber = 0; parameterNumber < CreateRequestParameters.Count; parameterNumber++)

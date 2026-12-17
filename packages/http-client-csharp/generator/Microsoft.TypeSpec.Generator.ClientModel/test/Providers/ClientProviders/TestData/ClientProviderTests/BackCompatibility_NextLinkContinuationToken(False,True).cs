@@ -16,44 +16,44 @@ namespace Sample
         {
             return new global::Sample.TestClient.GetItemsCollectionResult(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                options);
+                options,
+                _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.Primitives.AsyncCollectionResult GetItemsAsync(int? maxPageSize, string token, bool? filter, global::System.ClientModel.Primitives.RequestOptions options)
         {
             return new global::Sample.TestClient.GetItemsAsyncCollectionResult(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                options);
+                options,
+                _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.CollectionResult<global::Sample.Models.Item> GetItems(int? maxPageSize = default, string token = default, bool? filter = default, global::System.Threading.CancellationToken cancellationToken = default)
         {
             return new global::Sample.TestClient.GetItemsCollectionResultOfT(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                cancellationToken.ToRequestOptions());
+                cancellationToken.ToRequestOptions(),
+                _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.AsyncCollectionResult<global::Sample.Models.Item> GetItemsAsync(int? maxPageSize = default, string token = default, bool? filter = default, global::System.Threading.CancellationToken cancellationToken = default)
         {
             return new global::Sample.TestClient.GetItemsAsyncCollectionResultOfT(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                cancellationToken.ToRequestOptions());
+                cancellationToken.ToRequestOptions(),
+                _modelReaderWriterOptions);
         }
 
 #pragma warning disable AZC0002 // Back-compat overload preserves the previous method signature where CancellationToken was the trailing parameter. Making it optional would introduce an ambiguous call with the new method.

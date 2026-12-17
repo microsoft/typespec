@@ -28,13 +28,13 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of ExperimentalSamples. </summary>
         /// <param name="pipeline"> The HTTP pipeline for sending and receiving REST requests and responses. </param>
-        /// <param name="modelReaderWriterOptions"></param>
         /// <param name="endpoint"> Service endpoint. </param>
-        internal ExperimentalSamples(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint)
+        /// <param name="modelReaderWriterOptions"> The options used to read and write models, including the model proxies configured on the client options. </param>
+        internal ExperimentalSamples(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _endpoint = endpoint;
             Pipeline = pipeline;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
+            _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> The HTTP pipeline for sending and receiving REST requests and responses. </summary>
@@ -130,7 +130,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual CollectionResult<PreviewDetails> GetAll(CancellationToken cancellationToken = default)
         {
-            return new GetAllCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetAllCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
 
@@ -140,7 +140,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual AsyncCollectionResult<PreviewDetails> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            return new GetAllAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetAllAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
     }

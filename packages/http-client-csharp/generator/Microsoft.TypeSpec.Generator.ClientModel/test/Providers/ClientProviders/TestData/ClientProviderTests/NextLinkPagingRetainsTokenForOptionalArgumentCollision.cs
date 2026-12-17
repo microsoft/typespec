@@ -15,44 +15,44 @@ namespace Sample
         {
             return new global::Sample.TestClient.GetItemsCollectionResult(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                options);
+                options,
+                _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.Primitives.AsyncCollectionResult GetItemsAsync(int? maxPageSize, string token, string filter, global::System.ClientModel.Primitives.RequestOptions options)
         {
             return new global::Sample.TestClient.GetItemsAsyncCollectionResult(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                options);
+                options,
+                _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.CollectionResult<global::Sample.Models.Item> GetItems(int? maxPageSize = default, string token = default, string filter = default, global::System.Threading.CancellationToken cancellationToken = default)
         {
             return new global::Sample.TestClient.GetItemsCollectionResultOfT(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                cancellationToken.ToRequestOptions());
+                cancellationToken.ToRequestOptions(),
+                _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.AsyncCollectionResult<global::Sample.Models.Item> GetItemsAsync(int? maxPageSize = default, string token = default, string filter = default, global::System.Threading.CancellationToken cancellationToken = default)
         {
             return new global::Sample.TestClient.GetItemsAsyncCollectionResultOfT(
                 this,
-                _modelReaderWriterOptions,
                 maxPageSize,
                 token,
                 filter,
-                cancellationToken.ToRequestOptions());
+                cancellationToken.ToRequestOptions(),
+                _modelReaderWriterOptions);
         }
     }
 }

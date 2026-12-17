@@ -17,10 +17,10 @@ namespace Sample
         private readonly string _animalKind;
         private readonly global::System.ClientModel.Primitives.RequestOptions _options;
 
-        public GetCatsAsyncCollectionResultOfT(global::Sample.CatClient client, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions, string animalKind, global::System.ClientModel.Primitives.RequestOptions options)
+        public GetCatsAsyncCollectionResultOfT(global::Sample.CatClient client, string animalKind, global::System.ClientModel.Primitives.RequestOptions options, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _client = client;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
+            _modelReaderWriterOptions = (modelReaderWriterOptions ?? global::Sample.ModelSerializationExtensions.WireOptions);
             _animalKind = animalKind;
             _options = options;
         }

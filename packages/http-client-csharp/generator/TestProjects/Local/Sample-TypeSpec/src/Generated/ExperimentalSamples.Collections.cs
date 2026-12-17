@@ -134,13 +134,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetAllCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The ExperimentalSamples client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
 #pragma warning disable SAMPLE0009 // This generated code depends on experimental functionality.
-            public GetAllCollectionResultOfT(ExperimentalSamples client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            public GetAllCollectionResultOfT(ExperimentalSamples client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
@@ -197,13 +197,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetAllAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The ExperimentalSamples client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
 #pragma warning disable SAMPLE0009 // This generated code depends on experimental functionality.
-            public GetAllAsyncCollectionResultOfT(ExperimentalSamples client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            public GetAllAsyncCollectionResultOfT(ExperimentalSamples client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.

@@ -15,7 +15,7 @@ namespace Routes._PathParameters.LabelExpansion.Standard
     {
         protected PathParametersLabelExpansionStandard() => throw null;
 
-        internal PathParametersLabelExpansionStandard(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint) => throw null;
+        internal PathParametersLabelExpansionStandard(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

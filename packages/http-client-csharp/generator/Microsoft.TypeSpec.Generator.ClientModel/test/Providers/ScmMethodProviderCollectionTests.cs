@@ -1735,17 +1735,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                         invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == request.Signature.Name).ArgumentList.Arguments
                     : syntax.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Single(construction =>
                         construction.Type.ToString().Contains("CollectionResult", StringComparison.Ordinal)).ArgumentList!.Arguments;
+                IEnumerable<ArgumentSyntax> requestArguments = isStreaming ? arguments : arguments.Skip(1).Take(3);
                 CollectionAssert.AreEqual(
                     new[] { omitPathParameter ? "null" : "targetDBName", "sourceIPAddress", "cancellationToken.ToRequestOptions()" },
-                    arguments.Skip(isStreaming ? 0 : 2).Select(argument => argument.Expression.ToString()));
+                    requestArguments.Select(argument => argument.Expression.ToString()));
                 CollectionAssert.AreEqual(
                     omitPathParameter ? new[] { "targetDBName", "sourceIPAddress", "options" } : new string?[] { null, null, null },
-                    arguments.Skip(isStreaming ? 0 : 2).Select(argument => argument.NameColon?.Name.Identifier.ValueText));
+                    requestArguments.Select(argument => argument.NameColon?.Name.Identifier.ValueText));
                 if (!isStreaming)
                 {
                     CollectionAssert.AreEqual(
                         new[] { "this", "_modelReaderWriterOptions" },
-                        arguments.Take(2).Select(argument => argument.Expression.ToString()));
+                        new[] { arguments.First(), arguments.Last() }.Select(argument => argument.Expression.ToString()));
                 }
             }
         }

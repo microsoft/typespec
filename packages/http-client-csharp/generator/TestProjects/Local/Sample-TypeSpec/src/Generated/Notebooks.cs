@@ -40,15 +40,15 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of Notebooks. </summary>
         /// <param name="pipeline"> The HTTP pipeline for sending and receiving REST requests and responses. </param>
-        /// <param name="modelReaderWriterOptions"></param>
         /// <param name="endpoint"> Service endpoint. </param>
         /// <param name="notebook"></param>
-        internal Notebooks(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint, string notebook)
+        /// <param name="modelReaderWriterOptions"> The options used to read and write models, including the model proxies configured on the client options. </param>
+        internal Notebooks(ClientPipeline pipeline, Uri endpoint, string notebook, ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _endpoint = endpoint;
             Pipeline = pipeline;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
             _notebook = notebook;
+            _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of Notebooks. </summary>

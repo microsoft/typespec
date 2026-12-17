@@ -51,7 +51,7 @@ namespace Sample
 #pragma warning disable CUSTOM_CLIENT // This generated code depends on experimental functionality.
         public virtual global::Sample.ChildClient GetChildClient()
         {
-            return (global::System.Threading.Volatile.Read(ref _cachedChildClient) ?? (global::System.Threading.Interlocked.CompareExchange(ref _cachedChildClient, new global::Sample.ChildClient(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedChildClient));
+            return (global::System.Threading.Volatile.Read(ref _cachedChildClient) ?? (global::System.Threading.Interlocked.CompareExchange(ref _cachedChildClient, new global::Sample.ChildClient(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedChildClient));
         }
 #pragma warning restore CUSTOM_CLIENT // This generated code depends on experimental functionality.
     }

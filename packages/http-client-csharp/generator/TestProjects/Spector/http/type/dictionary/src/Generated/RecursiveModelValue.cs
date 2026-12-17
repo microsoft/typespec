@@ -15,7 +15,7 @@ namespace _Type.Dictionary
     {
         protected RecursiveModelValue() => throw null;
 
-        internal RecursiveModelValue(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint) => throw null;
+        internal RecursiveModelValue(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

@@ -14,7 +14,7 @@ namespace _Type.Union
     {
         protected EnumsOnly() => throw null;
 
-        internal EnumsOnly(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint) => throw null;
+        internal EnumsOnly(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

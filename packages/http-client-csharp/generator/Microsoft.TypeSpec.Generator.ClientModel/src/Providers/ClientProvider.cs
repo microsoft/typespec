@@ -534,16 +534,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 PipelineProperty.AsParameter
             };
 
-            // The parent passes the options it built from its client options so subclient operations use the same proxies.
-            if (ModelReaderWriterOptionsField != null)
-            {
-                subClientParameters.Add(ModelReaderWriterOptionsField.AsParameter);
-            }
-
             // Auth credentials are NOT included here — the parent passes its authenticated
             // pipeline, so the sub-client doesn't need separate credential parameters.
             subClientParameters.Add(_subClientEndpointParameter);
             subClientParameters.AddRange(ClientParameters);
+
+            // The parent passes the options it built from its client options so subclient operations use the same proxies.
+            // The parameter comes last and is optional, so code that constructs the subclient without it still compiles and
+            // uses the shared wire options.
+            if (ModelReaderWriterOptionsField != null)
+            {
+                subClientParameters.Add(new ParameterProvider(
+                    ModelReaderWriterOptionsField.AsParameter.Name,
+                    $"The options used to read and write models, including the model proxies configured on the client options.",
+                    ModelReaderWriterOptionsField.Type,
+                    defaultValue: Null,
+                    field: ModelReaderWriterOptionsField));
+            }
 
             return subClientParameters;
         }
@@ -949,7 +956,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     List<MethodBodyStatement> body = new(3) { EndpointField.Assign(_subClientEndpointParameter).Terminate() };
                     foreach (var p in _subClientInternalConstructorParams.Value)
                     {
-                        var assignment = p.Field?.Assign(p).Terminate() ?? p.Property?.Assign(p).Terminate();
+                        var assignment = p.Field is { } field && field == ModelReaderWriterOptionsField
+                            ? field.Assign(p.NullCoalesce(ModelSerializationExtensionsSnippets.Wire)).Terminate()
+                            : p.Field?.Assign(p).Terminate() ?? p.Property?.Assign(p).Terminate();
                         if (assignment != null)
                         {
                             body.Add(assignment);

@@ -1376,7 +1376,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithNextLink(RequestOptions options)
         {
-            return new GetWithNextLinkCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithNextLinkCollectionResult(this, options, _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1392,7 +1392,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithNextLinkAsync(RequestOptions options)
         {
-            return new GetWithNextLinkAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithNextLinkAsyncCollectionResult(this, options, _modelReaderWriterOptions);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1400,7 +1400,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithNextLink(CancellationToken cancellationToken = default)
         {
-            return new GetWithNextLinkCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithNextLinkCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1408,7 +1408,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithNextLinkAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithNextLinkAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithNextLinkAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1424,7 +1424,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithStringNextLink(RequestOptions options)
         {
-            return new GetWithStringNextLinkCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithStringNextLinkCollectionResult(this, options, _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1440,7 +1440,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithStringNextLinkAsync(RequestOptions options)
         {
-            return new GetWithStringNextLinkAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithStringNextLinkAsyncCollectionResult(this, options, _modelReaderWriterOptions);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1448,7 +1448,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithStringNextLink(CancellationToken cancellationToken = default)
         {
-            return new GetWithStringNextLinkCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithStringNextLinkCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary> List things with nextlink. </summary>
@@ -1456,7 +1456,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithStringNextLinkAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithStringNextLinkAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithStringNextLinkAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1473,7 +1473,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithContinuationToken(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenCollectionResult(this, token, options, _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1490,7 +1490,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithContinuationTokenAsync(string token, RequestOptions options)
         {
-            return new GetWithContinuationTokenAsyncCollectionResult(this, _modelReaderWriterOptions, token, options);
+            return new GetWithContinuationTokenAsyncCollectionResult(this, token, options, _modelReaderWriterOptions);
         }
 
         /// <summary> List things with continuation token. </summary>
@@ -1499,7 +1499,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithContinuationToken(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenCollectionResultOfT(this, token, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary> List things with continuation token. </summary>
@@ -1508,7 +1508,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithContinuationTokenAsync(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenAsyncCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenAsyncCollectionResultOfT(this, token, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1551,7 +1551,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithContinuationTokenHeaderResponse(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenHeaderResponseCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenHeaderResponseCollectionResultOfT(this, token, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary> List things with continuation token header response. </summary>
@@ -1560,7 +1560,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithContinuationTokenHeaderResponseAsync(string token = default, CancellationToken cancellationToken = default)
         {
-            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(this, _modelReaderWriterOptions, token, cancellationToken.ToRequestOptions());
+            return new GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(this, token, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1600,7 +1600,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithPaging(CancellationToken cancellationToken = default)
         {
-            return new GetWithPagingCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithPagingCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary> List things with paging. </summary>
@@ -1608,7 +1608,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithPagingAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithPagingAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithPagingAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1624,7 +1624,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual CollectionResult GetWithPublicPageModel(RequestOptions options)
         {
-            return new GetWithPublicPageModelCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithPublicPageModelCollectionResult(this, options, _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -1640,7 +1640,7 @@ namespace SampleTypeSpec
         /// <returns> The response returned from the service. </returns>
         public virtual AsyncCollectionResult GetWithPublicPageModelAsync(RequestOptions options)
         {
-            return new GetWithPublicPageModelAsyncCollectionResult(this, _modelReaderWriterOptions, options);
+            return new GetWithPublicPageModelAsyncCollectionResult(this, options, _modelReaderWriterOptions);
         }
 
         /// <summary> List things with nextlink using a public page model. </summary>
@@ -1648,7 +1648,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual CollectionResult<Thing> GetWithPublicPageModel(CancellationToken cancellationToken = default)
         {
-            return new GetWithPublicPageModelCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithPublicPageModelCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary> List things with nextlink using a public page model. </summary>
@@ -1656,7 +1656,7 @@ namespace SampleTypeSpec
         /// <exception cref="ClientResultException"> Service returned a non-success status code. </exception>
         public virtual AsyncCollectionResult<Thing> GetWithPublicPageModelAsync(CancellationToken cancellationToken = default)
         {
-            return new GetWithPublicPageModelAsyncCollectionResultOfT(this, _modelReaderWriterOptions, cancellationToken.ToRequestOptions());
+            return new GetWithPublicPageModelAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         /// <summary>
@@ -2345,32 +2345,32 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0009 // This generated code depends on experimental functionality.
         public virtual ExperimentalSamples GetExperimentalSamplesClient()
         {
-            return Volatile.Read(ref _cachedExperimentalSamples) ?? Interlocked.CompareExchange(ref _cachedExperimentalSamples, new ExperimentalSamples(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedExperimentalSamples;
+            return Volatile.Read(ref _cachedExperimentalSamples) ?? Interlocked.CompareExchange(ref _cachedExperimentalSamples, new ExperimentalSamples(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedExperimentalSamples;
         }
 #pragma warning restore SAMPLE0009 // This generated code depends on experimental functionality.
 
         /// <summary> Initializes a new instance of AnimalOperations. </summary>
         public virtual AnimalOperations GetAnimalOperationsClient()
         {
-            return Volatile.Read(ref _cachedAnimalOperations) ?? Interlocked.CompareExchange(ref _cachedAnimalOperations, new AnimalOperations(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedAnimalOperations;
+            return Volatile.Read(ref _cachedAnimalOperations) ?? Interlocked.CompareExchange(ref _cachedAnimalOperations, new AnimalOperations(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedAnimalOperations;
         }
 
         /// <summary> Initializes a new instance of PetOperations. </summary>
         public virtual PetOperations GetPetOperationsClient()
         {
-            return Volatile.Read(ref _cachedPetOperations) ?? Interlocked.CompareExchange(ref _cachedPetOperations, new PetOperations(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedPetOperations;
+            return Volatile.Read(ref _cachedPetOperations) ?? Interlocked.CompareExchange(ref _cachedPetOperations, new PetOperations(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedPetOperations;
         }
 
         /// <summary> Initializes a new instance of DogOperations. </summary>
         public virtual DogOperations GetDogOperationsClient()
         {
-            return Volatile.Read(ref _cachedDogOperations) ?? Interlocked.CompareExchange(ref _cachedDogOperations, new DogOperations(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedDogOperations;
+            return Volatile.Read(ref _cachedDogOperations) ?? Interlocked.CompareExchange(ref _cachedDogOperations, new DogOperations(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedDogOperations;
         }
 
         /// <summary> Initializes a new instance of PlantOperations. </summary>
         public virtual PlantOperations GetPlantOperationsClient()
         {
-            return Volatile.Read(ref _cachedPlantOperations) ?? Interlocked.CompareExchange(ref _cachedPlantOperations, new PlantOperations(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedPlantOperations;
+            return Volatile.Read(ref _cachedPlantOperations) ?? Interlocked.CompareExchange(ref _cachedPlantOperations, new PlantOperations(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedPlantOperations;
         }
 
         /// <summary> Initializes a new instance of Metrics. </summary>
@@ -2380,7 +2380,7 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(metricsNamespace, nameof(metricsNamespace));
 
-            return new Metrics(Pipeline, _modelReaderWriterOptions, _endpoint, metricsNamespace);
+            return new Metrics(Pipeline, _endpoint, metricsNamespace, _modelReaderWriterOptions);
         }
 
         /// <summary> Initializes a new instance of Notebooks. </summary>
@@ -2390,19 +2390,19 @@ namespace SampleTypeSpec
         {
             Argument.AssertNotNull(notebook, nameof(notebook));
 
-            return new Notebooks(Pipeline, _modelReaderWriterOptions, _endpoint, notebook);
+            return new Notebooks(Pipeline, _endpoint, notebook, _modelReaderWriterOptions);
         }
 
         /// <summary> Initializes a new instance of UnionExtends. </summary>
         public virtual UnionExtends GetUnionExtendsClient()
         {
-            return Volatile.Read(ref _cachedUnionExtends) ?? Interlocked.CompareExchange(ref _cachedUnionExtends, new UnionExtends(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedUnionExtends;
+            return Volatile.Read(ref _cachedUnionExtends) ?? Interlocked.CompareExchange(ref _cachedUnionExtends, new UnionExtends(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedUnionExtends;
         }
 
         /// <summary> Initializes a new instance of ConstructorRequirements. </summary>
         public virtual ConstructorRequirements GetConstructorRequirementsClient()
         {
-            return Volatile.Read(ref _cachedConstructorRequirements) ?? Interlocked.CompareExchange(ref _cachedConstructorRequirements, new ConstructorRequirements(Pipeline, _modelReaderWriterOptions, _endpoint), null) ?? _cachedConstructorRequirements;
+            return Volatile.Read(ref _cachedConstructorRequirements) ?? Interlocked.CompareExchange(ref _cachedConstructorRequirements, new ConstructorRequirements(Pipeline, _endpoint, _modelReaderWriterOptions), null) ?? _cachedConstructorRequirements;
         }
     }
 }

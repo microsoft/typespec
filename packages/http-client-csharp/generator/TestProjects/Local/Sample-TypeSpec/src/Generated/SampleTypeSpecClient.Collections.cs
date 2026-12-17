@@ -24,12 +24,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithNextLinkCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithNextLinkCollectionResult(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -85,12 +85,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithNextLinkAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithNextLinkAsyncCollectionResult(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -146,12 +146,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithNextLinkCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithNextLinkCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -215,12 +215,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithNextLinkAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -288,12 +288,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithStringNextLinkCollectionResult(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -350,12 +350,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithStringNextLinkAsyncCollectionResult(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -412,12 +412,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithStringNextLinkCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -482,12 +482,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithStringNextLinkAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithStringNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithStringNextLinkAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -557,13 +557,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithContinuationTokenCollectionResult(SampleTypeSpecClient client, string token, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _token = token;
                 _options = options;
             }
@@ -621,13 +621,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithContinuationTokenAsyncCollectionResult(SampleTypeSpecClient client, string token, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _token = token;
                 _options = options;
             }
@@ -685,13 +685,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithContinuationTokenCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _token = token;
                 _options = options;
             }
@@ -757,13 +757,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithContinuationTokenAsyncCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _token = token;
                 _options = options;
             }
@@ -959,13 +959,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenHeaderResponseCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenHeaderResponseCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithContinuationTokenHeaderResponseCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _token = token;
                 _options = options;
             }
@@ -1033,13 +1033,13 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="token"></param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, string token, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithContinuationTokenHeaderResponseAsyncCollectionResultOfT(SampleTypeSpecClient client, string token, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _token = token;
                 _options = options;
             }
@@ -1186,12 +1186,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithPagingCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPagingCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithPagingCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -1235,12 +1235,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithPagingAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPagingAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithPagingAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -1288,12 +1288,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithPublicPageModelCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPublicPageModelCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithPublicPageModelCollectionResult(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -1349,12 +1349,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithPublicPageModelAsyncCollectionResult, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPublicPageModelAsyncCollectionResult(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithPublicPageModelAsyncCollectionResult(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -1410,12 +1410,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithPublicPageModelCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPublicPageModelCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithPublicPageModelCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 
@@ -1479,12 +1479,12 @@ namespace SampleTypeSpec
 
             /// <summary> Initializes a new instance of GetWithPublicPageModelAsyncCollectionResultOfT, which is used to iterate over the pages of a collection. </summary>
             /// <param name="client"> The SampleTypeSpecClient client used to send requests. </param>
-            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
             /// <param name="options"> The request options, which can override default behaviors of the client pipeline on a per-call basis. </param>
-            public GetWithPublicPageModelAsyncCollectionResultOfT(SampleTypeSpecClient client, ModelReaderWriterOptions modelReaderWriterOptions, RequestOptions options)
+            /// <param name="modelReaderWriterOptions"> The options used to read the pages, including the model proxies configured on the client options. </param>
+            public GetWithPublicPageModelAsyncCollectionResultOfT(SampleTypeSpecClient client, RequestOptions options, ModelReaderWriterOptions modelReaderWriterOptions = null)
             {
                 _client = client;
-                _modelReaderWriterOptions = modelReaderWriterOptions;
+                _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
                 _options = options;
             }
 

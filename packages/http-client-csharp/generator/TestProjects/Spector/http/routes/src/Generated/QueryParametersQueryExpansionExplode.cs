@@ -16,7 +16,7 @@ namespace Routes._QueryParameters.QueryExpansion.Explode
     {
         protected QueryParametersQueryExpansionExplode() => throw null;
 
-        internal QueryParametersQueryExpansionExplode(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint) => throw null;
+        internal QueryParametersQueryExpansionExplode(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

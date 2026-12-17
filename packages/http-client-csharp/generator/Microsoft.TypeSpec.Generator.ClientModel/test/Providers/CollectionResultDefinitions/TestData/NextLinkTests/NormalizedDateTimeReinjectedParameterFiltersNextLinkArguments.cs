@@ -18,10 +18,10 @@ namespace Sample
         private readonly string _startsOn0;
         private readonly global::System.ClientModel.Primitives.RequestOptions _options;
 
-        public GetCatsCollectionResult(global::Sample.CatClient client, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions, global::System.DateTimeOffset startsOn, string startsOn0, global::System.ClientModel.Primitives.RequestOptions options)
+        public GetCatsCollectionResult(global::Sample.CatClient client, global::System.DateTimeOffset startsOn, string startsOn0, global::System.ClientModel.Primitives.RequestOptions options, global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _client = client;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
+            _modelReaderWriterOptions = (modelReaderWriterOptions ?? global::Sample.ModelSerializationExtensions.WireOptions);
             _startsOn = startsOn;
             _startsOn0 = startsOn0;
             _options = options;

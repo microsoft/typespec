@@ -40,15 +40,15 @@ namespace SampleTypeSpec
 
         /// <summary> Initializes a new instance of Metrics. </summary>
         /// <param name="pipeline"> The HTTP pipeline for sending and receiving REST requests and responses. </param>
-        /// <param name="modelReaderWriterOptions"></param>
         /// <param name="endpoint"> Service endpoint. </param>
         /// <param name="metricsNamespace"></param>
-        internal Metrics(ClientPipeline pipeline, ModelReaderWriterOptions modelReaderWriterOptions, Uri endpoint, string metricsNamespace)
+        /// <param name="modelReaderWriterOptions"> The options used to read and write models, including the model proxies configured on the client options. </param>
+        internal Metrics(ClientPipeline pipeline, Uri endpoint, string metricsNamespace, ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _endpoint = endpoint;
             Pipeline = pipeline;
-            _modelReaderWriterOptions = modelReaderWriterOptions;
             _metricsNamespace = metricsNamespace;
+            _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> Initializes a new instance of Metrics. </summary>

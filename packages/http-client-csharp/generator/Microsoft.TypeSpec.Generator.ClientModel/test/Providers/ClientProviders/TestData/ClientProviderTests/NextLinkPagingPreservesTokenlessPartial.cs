@@ -13,22 +13,22 @@ namespace Sample
     {
         public virtual global::System.ClientModel.Primitives.CollectionResult GetItems(int? maxPageSize, string token, global::System.ClientModel.Primitives.RequestOptions options)
         {
-            return new global::Sample.TestClient.GetItemsCollectionResult(this, _modelReaderWriterOptions, maxPageSize, token, options);
+            return new global::Sample.TestClient.GetItemsCollectionResult(this, maxPageSize, token, options, _modelReaderWriterOptions);
         }
 
         public virtual global::System.ClientModel.Primitives.AsyncCollectionResult GetItemsAsync(int? maxPageSize, string token, global::System.ClientModel.Primitives.RequestOptions options)
         {
-            return new global::Sample.TestClient.GetItemsAsyncCollectionResult(this, _modelReaderWriterOptions, maxPageSize, token, options);
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResult(this, maxPageSize, token, options, _modelReaderWriterOptions);
         }
 
         public partial global::System.ClientModel.CollectionResult<global::Sample.Models.Item> GetItems(int? maxPageSize, global::System.Threading.CancellationToken cancellationToken)
         {
-            return new global::Sample.TestClient.GetItemsCollectionResultOfT(this, _modelReaderWriterOptions, maxPageSize, default, cancellationToken.ToRequestOptions());
+            return new global::Sample.TestClient.GetItemsCollectionResultOfT(this, maxPageSize, default, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 
         public partial global::System.ClientModel.AsyncCollectionResult<global::Sample.Models.Item> GetItemsAsync(int? maxPageSize, global::System.Threading.CancellationToken cancellationToken)
         {
-            return new global::Sample.TestClient.GetItemsAsyncCollectionResultOfT(this, _modelReaderWriterOptions, maxPageSize, default, cancellationToken.ToRequestOptions());
+            return new global::Sample.TestClient.GetItemsAsyncCollectionResultOfT(this, maxPageSize, default, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
     }
 }

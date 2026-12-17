@@ -2154,7 +2154,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             IReadOnlyList<ParameterProvider> parameters,
             ParameterProvider? cancellationToken = null)
         {
-            // Collection results that read their pages take the client's options after the client argument.
+            // Collection results that read their pages take the client's options as their last argument.
             ValueExpression[] optionsArguments = collection is CollectionResultDefinition { ModelReaderWriterOptionsField: not null }
                 && Client.ModelReaderWriterOptionsField is { } clientOptions
                     ? [clientOptions]
@@ -2171,8 +2171,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         collection.Type,
                         [
                             This,
-                            .. optionsArguments,
-                            .. constructorArguments
+                            .. constructorArguments,
+                            .. optionsArguments
                         ]))
                     ];
             }
@@ -2181,8 +2181,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 collection.Type,
                 [
                     This,
-                    .. optionsArguments,
-                    .. BuildCreateRequestArguments(createRequestSignature, parameters)
+                    .. BuildCreateRequestArguments(createRequestSignature, parameters),
+                    .. optionsArguments
                 ]));
         }
 
