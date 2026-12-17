@@ -264,6 +264,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             }
         }
 
+        protected override IEnumerable<string> GetReservedModelMemberNames(InputModelType model, string typeName)
+            => MrwSerializationTypeDefinition.GetReservedMemberNames(model, typeName);
+
         public virtual CSharpType MatchConditionsType => typeof(PipelineMessageClassifier);
 
         public virtual IClientResponseApi ClientResponseApi => ClientResultProvider.Instance;

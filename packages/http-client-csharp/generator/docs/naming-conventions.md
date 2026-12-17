@@ -111,6 +111,9 @@ Literal input names retain mapping ownership before both canonical and historica
 an alias-only match can fall back without attaching the literal input's partial to another model.
 Synthesized unknown discriminator variants participate in the same reservation, even when they are
 not listed as top-level input models.
+Model type and property corrections also reserve non-explicit generated serialization methods for
+the model's formats, such as `JsonModelWriteCore`, `JsonModelCreateCore`, `XmlModelWriteCore`, and
+the model-specific deserializer. Formats not emitted for that model do not reserve those methods.
 Projecting an input property already declared by a base model again retains that input identity even
 when a downstream provider omits `PropertyProvider.InputProperty`; it is not a competing inherited
 member. This keeps date-time projections such as `createdDate` -> `CreatedOn` from becoming duplicate

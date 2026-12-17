@@ -490,8 +490,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var acronymName = base.NormalizeTypeName(name);
             var normalizedName = NormalizeModelSuffix(acronymName);
-            return acronymName != name && _inputModel.Properties.Any(property =>
-                (property.IsExactName ? property.Name : property.Name.ToIdentifierName()) == normalizedName)
+            return acronymName != name && (_inputModel.Properties.Any(property =>
+                (property.IsExactName ? property.Name : property.Name.ToIdentifierName()) == normalizedName) ||
+                CodeModelGenerator.Instance.TypeFactory.IsModelMemberNameReserved(_inputModel, normalizedName, normalizedName))
                 ? NormalizeModelSuffix(base.NormalizeLegacyTypeName(name))
                 : normalizedName;
         }

@@ -25,6 +25,53 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 {
     public class ScmModelProviderTests
     {
+        [TestCase("JSONModelWriteCore", false, InputModelTypeUsage.Json, "JSONModelWriteCore", "Payload")]
+        [TestCase("JSONModelWriteCore", true, InputModelTypeUsage.Json, "JSONModelWriteCore", "Payload")]
+        [TestCase("JSONModelCreateCore", false, InputModelTypeUsage.Json, "JSONModelCreateCore", "Payload")]
+        [TestCase("JSONModelCreateCore", true, InputModelTypeUsage.Json, "JSONModelCreateCore", "Payload")]
+        [TestCase("XMLModelWriteCore", false, InputModelTypeUsage.Xml, "XMLModelWriteCore", "Payload")]
+        [TestCase("XMLModelWriteCore", true, InputModelTypeUsage.Xml, "XMLModelWriteCore", "Payload")]
+        [TestCase("JSONModelWriteCore", false, InputModelTypeUsage.Xml, "JsonModelWriteCore", "Payload")]
+        [TestCase("XMLModelWriteCore", false, InputModelTypeUsage.Json, "XmlModelWriteCore", "Payload")]
+        [TestCase("DeserializeHTTPModel", false, InputModelTypeUsage.Json, "DeserializeHTTPModel", "HTTPModel")]
+        [TestCase("DeserializeHTTPModel", false, InputModelTypeUsage.Xml, "DeserializeHTTPModel", "HTTPModel")]
+        public async Task AcronymCorrectionsReserveSerializationMembers(
+            string name, bool typeName, InputModelTypeUsage format, string expectedName, string modelName)
+        {
+            var property = InputFactory.Property(typeName ? "value" : name, InputPrimitiveType.String, wireName: "wire-value");
+            var input = InputFactory.Model(typeName ? name : modelName, properties: [property],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | format);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var generator = ScmCodeModelGenerator.Instance;
+            var model = generator.TypeFactory.CreateModel(input)!;
+            var files = generator.OutputLibrary.TypeProviders
+                .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
+                .SelectMany(provider => new[] { provider }.Concat(provider.SerializationProviders)).Distinct()
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(files.Select(file => (file.Name, file.Content)));
+            var references = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
+            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
+                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references);
+            var sourceGenerators = System.Reflection.Assembly.Load("System.ClientModel.SourceGeneration").GetTypes()
+                .Where(type => type.IsDefined(typeof(GeneratorAttribute), inherit: false))
+                .Select(type => Activator.CreateInstance(type))
+                .Select(sourceGenerator => sourceGenerator is ISourceGenerator legacy
+                    ? legacy : ((IIncrementalGenerator)sourceGenerator!).AsSourceGenerator());
+            CSharpGeneratorDriver.Create(sourceGenerators).RunGeneratorsAndUpdateCompilation(compilation,
+                out var generatedCompilation, out var diagnostics);
+            Assert.IsEmpty(diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = generatedCompilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+
+            Assert.AreEqual(typeName ? expectedName : modelName == "HTTPModel" ? "HttpModel" : modelName, model.Name);
+            Assert.AreEqual(typeName ? "Value" : expectedName, model.Properties.Single(property => property.WireInfo?.SerializedName == "wire-value").Name);
+            Assert.AreSame(model, generator.TypeFactory.CSharpTypeMap[model.Type]);
+            Assert.AreEqual("wire-value", property.SerializedName);
+        }
+
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Output, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Input | InputModelTypeUsage.Output, "WidgetContent")]

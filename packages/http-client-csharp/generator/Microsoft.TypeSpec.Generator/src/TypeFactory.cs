@@ -43,6 +43,14 @@ namespace Microsoft.TypeSpec.Generator
 
         protected virtual IEnumerable<(string Name, string Namespace)> GetAdditionalTypeNames(InputType input, string name, string typeNamespace) => [];
 
+        /// <summary>
+        /// Gets generated non-explicit member names without constructing the model or its serialization providers.
+        /// </summary>
+        protected virtual IEnumerable<string> GetReservedModelMemberNames(InputModelType model, string typeName) => [];
+
+        internal bool IsModelMemberNameReserved(InputModelType model, string typeName, string memberName)
+            => GetReservedModelMemberNames(model, typeName).Contains(memberName, StringComparer.Ordinal);
+
         private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) BuildDeclarationNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
