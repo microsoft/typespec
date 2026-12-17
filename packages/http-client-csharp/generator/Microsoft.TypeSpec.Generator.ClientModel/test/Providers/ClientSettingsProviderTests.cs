@@ -155,6 +155,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 
         [TestCase(false)]
         [TestCase(true)]
+        public async Task OptionsCorrectionsPreserveCustomFieldOwnership(bool reverseOrder)
+        {
+            var source = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("source-default"), scope: InputParameterScope.Client);
+            var tenant = InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("tenant-default"), scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: reverseOrder ? [tenant, source] : [source, tenant]);
+            Compilation? customCompilation = null;
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: async () => customCompilation = await Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var options = client.ClientOptions!;
+
+            CollectionAssert.AreEqual(new[] { "SourceIoStream" }, options.Properties.Select(property => property.Name));
+            Assert.AreEqual("Tenant", options.CustomCodeView!.Fields.Single().OriginalName);
+            Assert.AreEqual("sourceIoStream", source.Name);
+            Assert.AreEqual("tenant", tenant.Name);
+            var files = new TypeProvider[] { options, new ArgumentDefinition() }
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            var sourceTrees = customCompilation!.SyntaxTrees.Where(tree =>
+                Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("TestClientOptions.cs", StringComparison.Ordinal));
+            var references = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
+                .Append(MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.Configuration.IConfigurationSection).Assembly.Location));
+            var compilation = customCompilation.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.Name)));
+            using var stream = new MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = Assembly.Load(stream.ToArray()).GetType("Sample.TestClientOptions")!;
+            var instance = Activator.CreateInstance(type)!;
+            var property = type.GetProperty("SourceIoStream")!;
+            var field = type.GetField("SourceIOStream")!;
+            property.SetValue(instance, "source-value");
+            field.SetValue(instance, "tenant-value");
+            Assert.AreEqual("source-value", property.GetValue(instance));
+            Assert.AreEqual("tenant-value", field.GetValue(instance));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public async Task ProjectedSettingsPropertiesPreserveDistinctNames(bool factoryRename)
         {
             var first = InputFactory.MethodParameter("ipAddress", InputPrimitiveType.String,

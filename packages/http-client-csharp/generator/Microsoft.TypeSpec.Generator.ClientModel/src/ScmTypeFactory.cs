@@ -81,7 +81,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                         projected.Name == symbol.Name && projected.Namespace == symbol.Namespace) &&
                     (ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(symbol.Namespace, symbol.Name) is not null ||
                      ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(symbol.Namespace, symbol.Name) is not null));
-                var conflicts = originalCompanionCustomized || HasEnclosingPropertyConflict(client, projectedSymbols[client]) ||
+                var conflicts = originalCompanionCustomized || HasEnclosingMemberConflict(client, projectedSymbols[client]) ||
                     projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
                     .Any(group => group.Count() > 1) || projectedSymbols[client]
                     .Where(symbol => !symbol.Shared && !unchangedSymbols.Contains((symbol.Name, symbol.Namespace)))
@@ -95,7 +95,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
                 var name = candidate.OriginalName;
                 var symbols = originalSymbols[client];
-                for (int suffix = 1; HasEnclosingPropertyConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
+                for (int suffix = 1; HasEnclosingMemberConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
                     symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
                     symbols.Any(symbol => !symbol.Shared &&
                     (allocatedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
@@ -132,11 +132,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
         private enum ClientSymbolKind { Client, Settings, Options }
 
-        private bool HasEnclosingPropertyConflict(InputClient client,
+        private bool HasEnclosingMemberConflict(InputClient client,
             IEnumerable<(string Name, string Namespace, bool Shared, ClientSymbolKind Kind)> symbols)
         {
-            foreach (var symbol in symbols.Where(symbol => symbol.Kind != ClientSymbolKind.Client))
+            var operationNames = ClientProvider.GetReservedOperationNames(client).ToHashSet(StringComparer.Ordinal);
+            foreach (var symbol in symbols)
             {
+                if (symbol.Kind == ClientSymbolKind.Client)
+                {
+                    if (operationNames.Contains(symbol.Name))
+                    {
+                        return true;
+                    }
+                    continue;
+                }
                 bool options = symbol.Kind == ClientSymbolKind.Options;
                 foreach (var parameter in GetClientInitializationParameters(client))
                 {

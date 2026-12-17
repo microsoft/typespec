@@ -90,6 +90,8 @@ If an acronym correction would merge distinct sibling properties or enum members
 retains their pre-correction spelling. For example, `sourceECDHKey` stays `SourceECDHKey` when
 `SourceECDiffieHellmanKey` already exists. Initialization settings/options use the same collision
 decision for declarations and references, including explicit property customizations.
+An explicitly mapped custom field also owns its name: a field named `SourceIOStream` targeting
+`Tenant` cannot consume a separate `sourceIoStream` option, which retains `SourceIoStream`.
 Model and enum type names share one declaration index, retaining the pre-acronym identity so
 distinct declarations cannot share a generated file. Client names are allocated before their
 request/options/settings providers are built, reserving the settings and options declarations that
@@ -114,6 +116,8 @@ Backing-symbol checks follow the effective enum provider, including fixed enums 
 structs. A client fallback ignores only its own provisional projections; other input owners and
 already allocated names still block it, preserving case-only companion customizations safely.
 Every numeric client fallback is checked against its own effective initialization properties.
+Client type corrections and numeric fallbacks also reserve synchronous and `Async` operation aliases,
+including unchanged and list-normalized operation names, without merging the input operations.
 When a customized enum struct must keep its type name, a conflicting private backing-field name is
 disambiguated independently, preserving the public member, wire value, and partial customization.
 Model/enum fallback candidates are checked against their own member identities too, including

@@ -6647,6 +6647,52 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [TestCase("HTTPClient", "HttpClient", "HTTPClient", "HttpClient")]
+        [TestCase("HTTPClientAsync", "HttpClient", "HTTPClientAsync", "HttpClient")]
+        [TestCase("GetHTTPClient", "ListHttpClient", "GetHTTPClient", "GetHttpClient")]
+        [TestCase("ECDHClient", "ECDiffieHellmanClient", "ECDHClient", "ECDiffieHellmanClient")]
+        [TestCase("HTTPClient", "Send", "HttpClient", "Send")]
+        public async Task ClientCorrectionsReserveOperationDeclarations(
+            string clientName, string operationName, string expectedClientName, string expectedOperationName)
+        {
+            var operation = InputFactory.Operation(operationName, path: "/first");
+            var control = InputFactory.Operation("SendControl", path: "/second");
+            var method = InputFactory.BasicServiceMethod(operationName, operation);
+            var otherMethod = InputFactory.BasicServiceMethod(control.Name, control);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client(clientName, parameters: [endpoint], methods: [method, otherMethod]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var generator = ScmCodeModelGenerator.Instance;
+            var client = generator.TypeFactory.CreateClient(input)!;
+            var files = generator.OutputLibrary.TypeProviders
+                .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(files.Select(file => (file.Name, file.Content)));
+            var references = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
+                .Append(MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.Configuration.IConfigurationSection).Assembly.Location));
+            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
+                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references);
+            using var stream = new MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+
+            Assert.AreEqual(expectedClientName, client.Name);
+            Assert.AreEqual(expectedOperationName, method.Name);
+            CollectionAssert.AreEquivalent(
+                new[] { expectedOperationName, expectedOperationName + "Async", expectedOperationName, expectedOperationName + "Async" },
+                client.GetMethodCollectionByOperation(operation).Select(value => value.Signature.Name));
+            CollectionAssert.AreEquivalent(new[] { "SendControl", "SendControlAsync", "SendControl", "SendControlAsync" },
+                client.GetMethodCollectionByOperation(control).Select(value => value.Signature.Name));
+            Assert.AreNotSame(operation, control);
+            Assert.AreEqual(operationName, operation.OriginalName);
+            Assert.AreEqual("/first", operation.Path);
+            Assert.AreEqual("/second", control.Path);
+            Assert.AreNotEqual(client.RestClient.GetCreateRequestMethod(operation).Signature.Name,
+                client.RestClient.GetCreateRequestMethod(control).Signature.Name);
+        }
+
         [TestCase("GetIpAddress")]
         [TestCase("GetHTTPClient")]
         [TestCase("GetAESKey")]

@@ -18,6 +18,7 @@ using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
+using Microsoft.TypeSpec.Generator.SourceInput;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Utilities;
 using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
@@ -396,6 +397,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return hasStreamingResponse
                 ? [$"{operationName}Async"]
                 : [operationName, $"{operationName}Async"];
+        }
+
+        internal static IEnumerable<string> GetReservedOperationNames(InputClient client)
+        {
+            // Type allocation must reserve operation aliases without constructing a client and reentering that allocation.
+            foreach (var method in client.Methods)
+            {
+                var originalName = method.IsExactName
+                    ? method.Operation.Name
+                    : (method.Operation.OriginalName ?? method.Operation.Name).ToIdentifierName();
+                var names = method.IsExactName ? new[] { originalName } : new[] { originalName, NormalizeName(originalName) };
+                foreach (var name in names.Distinct())
+                {
+                    var urlName = method.IsExactName ? name : name.NormalizeCSharpUrlSuffix();
+                    var projectedName = !method.IsExactName && method.Accessibility == "public"
+                        ? urlName.NormalizeCSharpAcronyms()
+                        : urlName;
+                    var legacyName = method.IsExactName ? name : urlName.NormalizeLegacyCSharpAcronyms();
+                    foreach (var candidate in new[] { name, urlName, projectedName, legacyName }.Distinct())
+                    {
+                        foreach (var methodName in GetProtocolMethodNames(method, candidate))
+                        {
+                            yield return methodName;
+                        }
+                    }
+                }
+            }
         }
 
         private static string NormalizeName(string operationName)
@@ -1429,7 +1457,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     return originalName;
                 }
                 if (customProperties.Any(p => p.Name == name && p.OriginalName != null &&
-                    p.OriginalName != originalName && p.OriginalName != name))
+                    p.OriginalName != originalName && p.OriginalName != name) ||
+                    enclosingType.CustomCodeView?.Fields.Any(field => field.Name == name && field.Attributes.Any(attribute =>
+                        attribute.Type.Name == CodeGenAttributes.CodeGenMemberAttributeName &&
+                        attribute.Arguments.FirstOrDefault() is LiteralExpression { Literal: string target } &&
+                        target != originalName && target != name)) == true)
                 {
                     return originalName;
                 }
