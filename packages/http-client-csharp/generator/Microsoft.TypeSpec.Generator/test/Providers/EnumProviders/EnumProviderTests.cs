@@ -1831,6 +1831,58 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             }
         }
 
+        [Test]
+        public async Task ExtensibleProjectionPreservesFixedContractMemberNames(
+            [Values(false, true)] bool referencedContract, [Values(false, true)] bool fixedContract)
+        {
+            MockHelpers.LoadMockGenerator();
+            var contract = await Helpers.GetCompilationFromDirectoryAsync(fixedContract ? "Fixed" : "Struct");
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+            var contractTrees = contract.SyntaxTrees.Where(tree =>
+                tree.FilePath.EndsWith("ConnectionGroup.cs", StringComparison.Ordinal)).ToArray();
+            contract = contract.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(contractTrees);
+            if (referencedContract)
+            {
+                using var image = new System.IO.MemoryStream();
+                var result = contract.Emit(image);
+                Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+                contract = (await Helpers.GetCompilationFromSourceFilesAsync([])).RemoveAllSyntaxTrees()
+                    .WithAssemblyName("ContractReferences").WithReferences(references)
+                    .AddReferences(MetadataReference.CreateFromImage(image.ToArray()));
+            }
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Task.FromResult(contract));
+            var input = InputFactory.StringEnum("ConnectionGroup",
+                [("NoSQL", "NoSQL"), ("JSON", "JSON"), ("AKSLongTermSupport", "AKSLongTermSupport"), ("NewJSON", "new-json")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual(fixedContract, provider.LastContractView!.IsEnum);
+            if (fixedContract)
+            {
+                CollectionAssert.AreEqual(new[] { "NoSQL", "JSON", "AKSLongTermSupport" }, provider.LastContractView.Fields.Select(field => field.Name));
+            }
+            else
+            {
+                Assert.IsTrue(provider.LastContractView.Fields.Any(field => field.Name == "NewJSON"));
+            }
+            CollectionAssert.AreEqual(new[] { "NoSQL", "JSON", "AKSLongTermSupport", "NewJson" }, provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(new[] { "NoSQL", "JSON", "AKSLongTermSupport", "new-json" }, provider.EnumValues.Select(value => value.Value));
+            var output = new TypeProviderWriter(provider).Write();
+            var argument = new TypeProviderWriter(new ArgumentDefinition()).Write();
+            var compilation = (await Helpers.GetCompilationFromSourceFilesAsync([(output.Name, output.Content), (argument.Name, argument.Content)]))
+                .RemoveAllSyntaxTrees().WithReferences(references)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output.Content),
+                    Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(argument.Content));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType(provider.Type.FullyQualifiedName)!;
+            Assert.AreEqual("NoSQL", type.GetProperty("NoSQL")!.GetValue(null)!.ToString());
+            Assert.AreEqual("JSON", type.GetProperty("JSON")!.GetValue(null)!.ToString());
+            Assert.AreEqual("AKSLongTermSupport", type.GetProperty("AKSLongTermSupport")!.GetValue(null)!.ToString());
+            Assert.AreEqual("new-json", type.GetProperty("NewJson")!.GetValue(null)!.ToString());
+        }
+
         [TestCase(false, "Fixed", false)]
         [TestCase(false, "Fixed", true)]
         [TestCase(true, "Extensible", false)]

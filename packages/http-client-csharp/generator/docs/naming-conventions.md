@@ -176,6 +176,10 @@ Compatibility lookup includes the spelling produced by the previous acronym rule
 input identity before restoring published names so equal-typed arguments keep their own values.
 Historical spellings remain customization aliases as well; exact input names take precedence over
 these aliases so an old `CodeGenMember` target cannot claim an unrelated literal input.
+Published enum member names are read from the actual previous C# representation. An extensible
+input projected through a fixed-enum plugin can still have a fixed-enum contract: its public literal
+fields, not nonexistent struct properties, own the old member names. Struct backing fields and
+unrelated constants are not treated as published enum values; new members still follow the new rules.
 
 Unknown acronyms are not expanded or assigned a guessed meaning. Digits do not establish an acronym
 boundary: `Ip2Address` and `TLS12` are retained, and this rule never inserts version underscores.

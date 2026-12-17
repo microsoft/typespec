@@ -58,7 +58,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected override IReadOnlyList<EnumTypeMember> BuildEnumValues()
         {
-            var lastContractNames = LastContractView?.Properties.Select(p => p.Name).ToArray() ?? [];
+            var lastContract = LastContractView;
+            // A plugin can project extensible input as a fixed enum; the contract's shape owns the published names.
+            var lastContractNames = lastContract?.IsEnum == true
+                ? lastContract.Fields.Where(field => field.Modifiers.HasFlag(FieldModifiers.Public | FieldModifiers.Static | FieldModifiers.Const))
+                    .Select(field => field.Name).ToArray()
+                : lastContract?.Properties.Select(property => property.Name).ToArray() ?? [];
             var generatedNames = GetGeneratedValueNames(_allowedValues, lastContractNames);
             var values = new EnumTypeMember[_allowedValues.Count];
             var reservedNames = generatedNames.Concat(lastContractNames)
