@@ -12,7 +12,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
@@ -20,6 +19,7 @@ import com.azure.core.util.CloseableIterableStream;
 import tsptest.sse.implementation.RetrievalStreamEventSerializer;
 import tsptest.sse.implementation.ServerSentEventStreamHelper;
 import tsptest.sse.implementation.StreamOperationsImpl;
+import tsptest.sse.implementation.TsptestSseCustomHeaderNames;
 import tsptest.sse.models.RetrievalStreamEvent;
 import tsptest.sse.stream.implementation.TestStreamEventSerializer;
 import tsptest.sse.stream.models.TestStreamEvent;
@@ -165,7 +165,7 @@ public final class SseClient {
     public CloseableIterableStream<TestStreamEvent> read(String authorization) {
         RequestOptions requestOptions = new RequestOptions();
         if (authorization != null) {
-            requestOptions.setHeader(HttpHeaderName.AUTHORIZATION, authorization);
+            requestOptions.setHeader(TsptestSseCustomHeaderNames.AUTHORIZATION, authorization);
         }
         return ServerSentEventStreamHelper.toIterableStream(readWithResponse(requestOptions),
             TestStreamEventSerializer::deserialize, TestStreamEvent::isTerminal);

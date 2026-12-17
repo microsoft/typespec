@@ -486,6 +486,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected static bool IsResolvableBuildableType(CSharpType type) =>
             ProviderReferenceMapAnalyzer.IsResolvableBuildableType(type);
 
+        protected static IDisposable BeginResolvableTypeLookupScope() =>
+            ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope();
+
         protected virtual CSharpType[] GetTypeArguments() => [];
 
         internal PropertyProvider[] FilterCustomizedProperties(

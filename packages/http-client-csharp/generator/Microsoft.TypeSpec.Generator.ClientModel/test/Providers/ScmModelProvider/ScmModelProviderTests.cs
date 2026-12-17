@@ -390,6 +390,37 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public void OptionalNullableExtensibleEnumDiscriminatorPreservesInternalSetter()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                isExtensible: true);
+            var nullableReason = new InputNullableType(reasonEnum);
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", nullableReason, isRequired: false, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                properties: [InputFactory.Property("reason", nullableReason, isRequired: false, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            MockHelpers.LoadMockGenerator(inputModels: () => [baseModelInput, derivedModel], inputEnums: () => [reasonEnum]);
+            var baseModel = (ScmModel)ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput)!;
+
+            var discriminator = baseModel.Properties.Single(p => p.Name == "Reason");
+            Assert.That(discriminator.Modifiers, Is.EqualTo(MethodSignatureModifiers.Public));
+            Assert.That(discriminator.Body, Is.InstanceOf<MethodPropertyBody>());
+            var body = (MethodPropertyBody)discriminator.Body;
+            Assert.That(body.HasSetter, Is.True);
+            Assert.That(body.SetterModifiers, Is.EqualTo(MethodSignatureModifiers.Internal));
+
+            var content = new TypeProviderWriter(baseModel).Write().Content;
+            StringAssert.Contains("internal set", content);
+        }
+
+        [Test]
         public void OptionalNullablePresenceFieldsDoNotCollideWithOtherBackingFields()
         {
             var model = new ScmModel(InputFactory.Model("model", properties:

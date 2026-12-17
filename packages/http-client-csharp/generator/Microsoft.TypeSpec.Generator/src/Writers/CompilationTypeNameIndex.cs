@@ -21,22 +21,26 @@ namespace Microsoft.TypeSpec.Generator
 
         private readonly Compilation _compilation;
         private readonly Dictionary<(string Name, int Arity), string> _uniqueTypeNamespace;
+        private readonly HashSet<(string Name, int Arity)> _inaccessibleTypes;
         private readonly HashSet<string> _namespaceSegments;
         private readonly Dictionary<string, TypeProvider> _generatedProvidersByMetadataName;
-        // Writers in a generation session access this lazy cache sequentially.
-        private readonly Dictionary<string, HashSet<string>> _hierarchyMembersCache = new(StringComparer.Ordinal);
+        // Writers in a generation session access these lazy caches sequentially.
+        private readonly Dictionary<(string MetadataName, bool IncludePrivate), HashSet<string>> _hierarchyMembersCache = new();
+        private readonly Dictionary<string, HashSet<string>> _basePrivateMembersCache = new(StringComparer.Ordinal);
 
         internal HashSet<string> ObjectMemberNames { get; }
 
         private CompilationTypeNameIndex(
             Compilation compilation,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
+            HashSet<(string Name, int Arity)> inaccessibleTypes,
             HashSet<string> namespaceSegments,
             Dictionary<string, TypeProvider> generatedProvidersByMetadataName,
             HashSet<string> objectMemberNames)
         {
             _compilation = compilation;
             _uniqueTypeNamespace = uniqueTypeNamespace;
+            _inaccessibleTypes = inaccessibleTypes;
             _namespaceSegments = namespaceSegments;
             _generatedProvidersByMetadataName = generatedProvidersByMetadataName;
             ObjectMemberNames = objectMemberNames;
@@ -52,10 +56,11 @@ namespace Microsoft.TypeSpec.Generator
             }
 
             var uniqueTypeNamespace = new Dictionary<(string Name, int Arity), string>();
+            var inaccessibleTypes = new HashSet<(string Name, int Arity)>();
             var namespaceSegments = new HashSet<string>(StringComparer.Ordinal);
             var generatedProvidersByMetadataName = new Dictionary<string, TypeProvider>(StringComparer.Ordinal);
 
-            CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, namespaceSegments);
+            CollectCompilationSymbols(compilation, compilation.GlobalNamespace, uniqueTypeNamespace, inaccessibleTypes, namespaceSegments);
             CollectGeneratedProviders(providers, uniqueTypeNamespace, namespaceSegments, generatedProvidersByMetadataName);
 
             var objectMemberNames = new HashSet<string>(StringComparer.Ordinal);
@@ -67,6 +72,7 @@ namespace Microsoft.TypeSpec.Generator
             return new CompilationTypeNameIndex(
                 compilation,
                 uniqueTypeNamespace,
+                inaccessibleTypes,
                 namespaceSegments,
                 generatedProvidersByMetadataName,
                 objectMemberNames);
@@ -77,6 +83,9 @@ namespace Microsoft.TypeSpec.Generator
         internal bool HasAttributeSuffixCollision(string name, int arity) =>
             _uniqueTypeNamespace.ContainsKey((name + "Attribute", arity));
 
+        internal bool HasInaccessibleType(string name, int arity) =>
+            _inaccessibleTypes.Contains((name, arity));
+
         internal bool IsUniqueInNamespace(string name, int arity, string @namespace) =>
             _uniqueTypeNamespace.TryGetValue((name, arity), out var uniqueNs) &&
             string.Equals(uniqueNs, TypeScopeBlockedNameCollector.NormalizeNamespace(@namespace), StringComparison.Ordinal);
@@ -84,9 +93,10 @@ namespace Microsoft.TypeSpec.Generator
         internal bool TryGetGeneratedProvider(string metadataName, out TypeProvider? provider) =>
             _generatedProvidersByMetadataName.TryGetValue(metadataName, out provider);
 
-        internal HashSet<string> GetCompilationHierarchyMembers(string metadataName)
+        internal HashSet<string> GetCompilationHierarchyMembers(string metadataName, bool includePrivate = true)
         {
-            if (_hierarchyMembersCache.TryGetValue(metadataName, out var members))
+            var cacheKey = (metadataName, includePrivate);
+            if (_hierarchyMembersCache.TryGetValue(cacheKey, out var members))
             {
                 return members;
             }
@@ -94,10 +104,27 @@ namespace Microsoft.TypeSpec.Generator
             members = new HashSet<string>(StringComparer.Ordinal);
             foreach (var symbol in _compilation.GetTypesByMetadataName(metadataName))
             {
-                CollectSymbolHierarchyMembers(symbol, members);
+                CollectSymbolHierarchyMembers(symbol, members, includePrivate);
             }
 
-            _hierarchyMembersCache.Add(metadataName, members);
+            _hierarchyMembersCache.Add(cacheKey, members);
+            return members;
+        }
+
+        internal HashSet<string> GetCompilationBasePrivateMembers(string metadataName)
+        {
+            if (_basePrivateMembersCache.TryGetValue(metadataName, out var members))
+            {
+                return members;
+            }
+
+            members = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var symbol in _compilation.GetTypesByMetadataName(metadataName))
+            {
+                CollectSymbolBasePrivateMembers(symbol, members);
+            }
+
+            _basePrivateMembersCache.Add(metadataName, members);
             return members;
         }
 
@@ -148,6 +175,7 @@ namespace Microsoft.TypeSpec.Generator
             Compilation compilation,
             INamespaceSymbol ns,
             Dictionary<(string Name, int Arity), string> uniqueTypeNamespace,
+            HashSet<(string Name, int Arity)> inaccessibleTypes,
             HashSet<string> namespaceSegments)
         {
             string? nsFullName = null;
@@ -163,11 +191,15 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     RecordType(type.Name, type.Arity, nsFullName ?? string.Empty, uniqueTypeNamespace);
                 }
+                else
+                {
+                    inaccessibleTypes.Add((type.Name, type.Arity));
+                }
             }
 
             foreach (var childNs in ns.GetNamespaceMembers())
             {
-                CollectCompilationSymbols(compilation, childNs, uniqueTypeNamespace, namespaceSegments);
+                CollectCompilationSymbols(compilation, childNs, uniqueTypeNamespace, inaccessibleTypes, namespaceSegments);
             }
         }
 
@@ -244,23 +276,24 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, HashSet<string> blocked)
+        private static void CollectSymbolHierarchyMembers(INamedTypeSymbol? symbol, HashSet<string> blocked, bool includePrivate = false)
         {
             for (var current = symbol; current is not null; current = current.BaseType)
             {
-                CollectSingleSymbolMembers(current, blocked);
+                bool skipPrivate = !includePrivate || !SymbolEqualityComparer.Default.Equals(current, symbol);
+                CollectSingleSymbolMembers(current, blocked, skipPrivate);
 
                 if (current.TypeKind == TypeKind.Interface)
                 {
                     foreach (var baseInterface in current.AllInterfaces)
                     {
-                        CollectSingleSymbolMembers(baseInterface, blocked);
+                        CollectSingleSymbolMembers(baseInterface, blocked, skipPrivate: true);
                     }
                 }
             }
         }
 
-        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, HashSet<string> blocked)
+        private static void CollectSingleSymbolMembers(INamedTypeSymbol symbol, HashSet<string> blocked, bool skipPrivate = false)
         {
             foreach (var typeParam in symbol.TypeParameters)
             {
@@ -270,6 +303,36 @@ namespace Microsoft.TypeSpec.Generator
             foreach (var member in symbol.GetMembers())
             {
                 if (!member.IsImplicitlyDeclared &&
+                    (!skipPrivate || member.DeclaredAccessibility != Accessibility.Private) &&
+                    member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event or SymbolKind.NamedType)
+                {
+                    blocked.Add(member.Name);
+                }
+            }
+        }
+
+        private static void CollectSymbolBasePrivateMembers(INamedTypeSymbol? symbol, HashSet<string> blocked)
+        {
+            for (var current = symbol; current is not null; current = current.BaseType)
+            {
+                CollectSingleSymbolPrivateMembers(current, blocked);
+
+                if (current.TypeKind == TypeKind.Interface)
+                {
+                    foreach (var baseInterface in current.AllInterfaces)
+                    {
+                        CollectSingleSymbolPrivateMembers(baseInterface, blocked);
+                    }
+                }
+            }
+        }
+
+        private static void CollectSingleSymbolPrivateMembers(INamedTypeSymbol symbol, HashSet<string> blocked)
+        {
+            foreach (var member in symbol.GetMembers())
+            {
+                if (!member.IsImplicitlyDeclared &&
+                    member.DeclaredAccessibility == Accessibility.Private &&
                     member.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method or SymbolKind.Event or SymbolKind.NamedType)
                 {
                     blocked.Add(member.Name);

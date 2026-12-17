@@ -248,7 +248,7 @@ namespace Microsoft.TypeSpec.Generator.SourceInput
         }
 
         /// <summary>
-        /// Determines whether the given type, or any of its generic argument types, refers to a type
+        /// Determines whether the given type, its array element, or any of its generic argument types, refers to a type
         /// whose removal has been accepted in the baseline (a <c>TypesMustExist</c> suppression). This
         /// is used by the back-compat code to recognize when a previously-published type can no longer
         /// be referenced (for example when preserving a property's previous type would point at a type
@@ -262,6 +262,11 @@ namespace Microsoft.TypeSpec.Generator.SourceInput
             }
 
             if (IsTypeSuppressed(type.FullyQualifiedName))
+            {
+                return true;
+            }
+
+            if (type.IsArray && ReferencesSuppressedType(type.ElementType))
             {
                 return true;
             }

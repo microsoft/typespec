@@ -20,6 +20,7 @@ namespace Microsoft.TypeSpec.Generator
         {
             var generatedProviders = GetGeneratedProviders(providers);
             var serializationProviderNamesByType = GetSerializationProviderNamesByType(generatedProviders);
+            var extensionReferences = new List<(HashSet<string> References, IReadOnlyList<ExtensionMethodReference> Methods)>();
             foreach (var provider in generatedProviders)
             {
                 if (IsModelFactoryProvider(provider) ||
@@ -41,13 +42,23 @@ namespace Microsoft.TypeSpec.Generator
                     bodyReferences.Types,
                     graph.Nodes,
                     serializationProviderNamesByType);
-                AddExtensionMethodProviderReferences(
-                    graph.References[providerName],
-                    bodyReferences.ExtensionMethods,
-                    generatedProviders,
-                    graph.Nodes);
+                if (bodyReferences.ExtensionMethods.Count > 0)
+                {
+                    extensionReferences.Add((graph.References[providerName], bodyReferences.ExtensionMethods));
+                }
                 AddProviderBodyDependencyTypes(graph.References[providerName], provider.BodyDependencyTypes, graph.Nodes);
                 AddGeneratedProviderNamespaceBodyDependencyTypes(graph.References[providerName], provider, graph.Nodes);
+            }
+
+            if (extensionReferences.Count > 0)
+            {
+                // Collect bodies first so lazy provider construction has completed.
+                // Rebuild the index each pass, since visitors can rewrite providers.
+                var index = new ExtensionMethodProviderIndex(generatedProviders);
+                foreach (var (references, methods) in extensionReferences)
+                {
+                    AddExtensionMethodProviderReferences(references, methods, index, graph.Nodes);
+                }
             }
         }
 
@@ -238,56 +249,17 @@ namespace Microsoft.TypeSpec.Generator
         private static void AddExtensionMethodProviderReferences(
             HashSet<string> references,
             IReadOnlyList<ExtensionMethodReference> extensionMethods,
-            IReadOnlyList<TypeProvider> generatedProviders,
+            ExtensionMethodProviderIndex index,
             HashSet<string> nodes)
         {
             foreach (var extensionMethod in extensionMethods)
             {
-                var provider = FindUniqueExtensionMethodProvider(extensionMethod, generatedProviders);
+                var provider = index.Find(extensionMethod.Name, extensionMethod.ReceiverType);
                 if (provider != null)
                 {
                     AddTypeReference(references, provider.Type, nodes);
                 }
             }
-        }
-
-        private static TypeProvider? FindUniqueExtensionMethodProvider(
-            ExtensionMethodReference extensionMethod,
-            IReadOnlyList<TypeProvider> generatedProviders)
-        {
-            TypeProvider? match = null;
-            foreach (var provider in generatedProviders)
-            {
-                if (!provider.Methods.Any(method => IsMatchingExtensionMethod(method.Signature, extensionMethod)))
-                {
-                    continue;
-                }
-
-                if (match != null)
-                {
-                    return null;
-                }
-
-                match = provider;
-            }
-
-            return match;
-        }
-
-        private static bool IsMatchingExtensionMethod(MethodSignature signature, ExtensionMethodReference extensionMethod)
-        {
-            if (!signature.Modifiers.HasFlag(MethodSignatureModifiers.Extension) ||
-                !string.Equals(signature.Name, extensionMethod.Name, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            return extensionMethod.ReceiverType == null ||
-                signature.Parameters.Count > 0 &&
-                string.Equals(
-                    GetProviderTypeName(signature.Parameters[0].Type),
-                    GetProviderTypeName(extensionMethod.ReceiverType),
-                    StringComparison.Ordinal);
         }
 
         private readonly record struct StructuredBodyReferences(

@@ -110,6 +110,7 @@ public class FluentGen extends Javagen {
 
             // Fluent Lite
             this.handleFluentLite(codeModel, client, javaPackage, null);
+            javaPackage.addCustomHeaderNames(getFluentJavaSettings().getMetadataSuffix().orElse(null));
 
             // Print to files
             logger.info("Write Java");

@@ -153,10 +153,10 @@ public final class AddedClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/versioning/added/api-version:" + version + "/v1");
             if (headerV2 != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("header-v2"), headerV2);
+                httpRequest.getHeaders().add(VersioningAddedCustomHeaderNames.HEADER_V2, headerV2);
             }
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -186,7 +186,7 @@ public final class AddedClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/versioning/added/api-version:" + version + "/v2");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
