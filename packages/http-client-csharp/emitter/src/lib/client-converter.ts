@@ -181,7 +181,8 @@ function fromSdkClient(
 
     const parameters: InputEndpointParameter[] = [];
     for (const parameter of type.templateArguments) {
-      const isEndpoint = parameter.name === endpointVariableName;
+      const templateParameterName = parameter.serializedName;
+      const isEndpoint = templateParameterName === endpointVariableName;
       const parameterType: InputType = isEndpoint
         ? {
             kind: parameter.type.kind === "string" ? "string" : "url",
@@ -193,7 +194,7 @@ function fromSdkClient(
       parameters.push({
         kind: "endpoint",
         name: parameter.name,
-        serializedName: parameter.serializedName,
+        serializedName: templateParameterName,
         summary: parameter.summary,
         doc: parameter.doc,
         type: parameterType,

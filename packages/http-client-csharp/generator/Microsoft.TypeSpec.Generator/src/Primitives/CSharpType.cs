@@ -721,8 +721,50 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 return Name == other.Name;
             }
 
+            if (GetFullyQualifiedNameLength() != other.GetFullyQualifiedNameLength())
+            {
+                return false;
+            }
+
+            var leftName = Name.AsSpan();
+            var rightName = other.Name.AsSpan();
+            if (DeclaringType is null && other.DeclaringType is null)
+            {
+                if (leftName.Length == rightName.Length)
+                {
+                    return leftName.SequenceEqual(rightName) &&
+                        Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
+                }
+
+                // Equal total length with different simple-name lengths can only match if the
+                // longer simple name has '.' at the shorter type's namespace separator boundary.
+                var diff = leftName.Length - rightName.Length;
+                var boundaryChar = diff > 0 ? leftName[diff - 1] : rightName[-diff - 1];
+                if (boundaryChar != '.')
+                {
+                    return false;
+                }
+            }
+            else if (DeclaringType is not null && other.DeclaringType is not null)
+            {
+                var leftDeclaring = DeclaringType.Name.AsSpan();
+                var rightDeclaring = other.DeclaringType.Name.AsSpan();
+                if (leftName.Length == rightName.Length && leftDeclaring.Length == rightDeclaring.Length)
+                {
+                    return leftName.SequenceEqual(rightName) &&
+                        leftDeclaring.SequenceEqual(rightDeclaring) &&
+                        Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
+                }
+            }
+
             return FullyQualifiedName == other.FullyQualifiedName;
         }
+
+        private int GetFullyQualifiedNameLength() =>
+            (Namespace?.Length ?? 0) +
+            1 +
+            (DeclaringType is null ? 0 : (DeclaringType.Name?.Length ?? 0) + 1) +
+            (Name?.Length ?? 0);
 
         /// <summary>
         /// This function is used to create a new CSharpType instance with a literal value.

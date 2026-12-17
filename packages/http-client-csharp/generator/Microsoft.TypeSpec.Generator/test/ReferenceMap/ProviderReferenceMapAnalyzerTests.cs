@@ -588,6 +588,165 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
+        public void ExtensibleEnumDiscriminatorRemainsPublicWhenOutputBaseModelIsRooted()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+            CodeModelGenerator.Instance.AddTypeToKeep(baseProvider);
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsFalse(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsUnrooted()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void FixedEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsRooted()
+        {
+            var kindEnum = InputFactory.StringEnum(
+                "SnakeKind",
+                [("Cobra", "cobra")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: false);
+            var discriminator = InputFactory.Property(
+                "kind",
+                kindEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "Cobra",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "cobra");
+            var baseInput = InputFactory.Model(
+                "Snake",
+                "Sample",
+                access: null!,
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [kindEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "Snake");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "SnakeKind");
+            CodeModelGenerator.Instance.AddTypeToKeep(baseProvider);
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
+        public void ExtensibleEnumDiscriminatorIsInternalizedWhenOutputBaseModelIsExplicitlyInternal()
+        {
+            var reasonEnum = InputFactory.StringEnum(
+                "WarningReason",
+                [("QuotaExceeded", "quotaExceeded")],
+                access: null!,
+                clientNamespace: "Sample",
+                isExtensible: true);
+            var discriminator = InputFactory.Property(
+                "reason",
+                reasonEnum,
+                isRequired: true,
+                isDiscriminator: true);
+            var derivedInput = InputFactory.Model(
+                "QuotaWarning",
+                "Sample",
+                access: "internal",
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                discriminatedKind: "quotaExceeded");
+            var baseInput = InputFactory.Model(
+                "DiscoveryWarning",
+                "Sample",
+                access: "internal",
+                usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [discriminator],
+                derivedModels: [derivedInput],
+                discriminatorProperty: discriminator);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput], inputEnumTypes: [reasonEnum]);
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var baseProvider = providers.OfType<ModelProvider>().Single(provider => provider.Name == "DiscoveryWarning");
+            var enumProvider = providers.OfType<EnumProvider>().Single(provider => provider.Name == "WarningReason");
+
+            ProviderReferenceMapAnalyzer.ApplyPreWriteAccessibility(providers);
+
+            Assert.IsTrue(baseProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsTrue(enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+        }
+
+        [Test]
         public void NestedKnownDiscriminatorVariantRemainsPublicWhenOuterBaseIsCustomRoot()
         {
             var innerDiscriminator = InputFactory.Property(
@@ -801,6 +960,210 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
+        public void QualifiedExactMissDoesNotForceLaterLazyChildrenAfterEarlierHit()
+        {
+            var first = new GeneratedModelTestTypeProvider("First", TypeSignatureModifiers.Public, ns: "Sample");
+            var lazySecond = new LazyChildrenProbeTypeProvider("Second", "Sample");
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => new TestOutputLibrary(first, lazySecond),
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
+            // Outside a generation session, matching an earlier provider must not eagerly build later providers' children.
+            Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(first.Type));
+            Assert.AreEqual(0, lazySecond.NestedTypesBuilds);
+        }
+
+        [Test]
+        public void SessionOutputProviderLookupPreservesFirstMatchNestedSerializationAndResetsOnDispose()
+        {
+            var keptModel = new ClientTestTypeProvider("Shared", ns: "Sample");
+            var nested = new NestedTestTypeProvider("Inner", TypeSignatureModifiers.Public, keptModel, ns: "Sample");
+            keptModel.NestedTypesInternal = [nested];
+            // Empty sibling partial has ShouldWriteProvider == false, so last-match would fail the assertion below.
+            var duplicateSecond = new EmptySiblingPartialTestTypeProvider("Shared", ns: "Sample");
+            var serialization = new GeneratedModelTestTypeProvider("SharedSerialization", TypeSignatureModifiers.Internal, ns: "Sample");
+            var owner = new ClientTestTypeProvider("Owner", ns: "Sample", serializationProviders: [serialization]);
+            var removed = new GeneratedModelTestTypeProvider("Removed", TypeSignatureModifiers.Public, ns: "Sample");
+
+            var extraProviders = Enumerable.Range(0, 100)
+                .Select(i => (TypeProvider)new GeneratedModelTestTypeProvider($"Extra{i}", TypeSignatureModifiers.Public, ns: "Sample"))
+                .ToArray();
+            var outputLibrary = new TestOutputLibrary([keptModel, duplicateSecond, owner, removed, .. extraProviders]);
+            MockHelpers.LoadMockGenerator(
+                createOutputLibrary: () => outputLibrary,
+                configuration: "{\"unreferenced-types-handling\":\"removeOrInternalize\"}");
+            CodeModelGenerator.Instance.AddTypeToKeep(keptModel.Type.FullyQualifiedName);
+            CodeModelGenerator.Instance.AddTypeToKeep(owner.Type.FullyQualifiedName);
+
+            long sessionAllocated;
+            var unknown = CreateNamedType("Unknown", "Sample");
+            using (ProviderReferenceMapAnalyzer.PrepareForGeneration(outputLibrary.TypeProviders))
+            {
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(keptModel.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(nested.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(serialization.Type));
+                Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(removed.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(CreateNamedType("Owner", string.Empty)));
+
+                // Warmed session lookup should be O(1), independent of provider count.
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                var resolvable = true;
+                for (var i = 0; i < 50; i++)
+                {
+                    resolvable &= ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+                }
+                sessionAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.IsTrue(resolvable);
+            }
+
+            // After session disposal, lookup falls back to live traversal (O(providers)) and reflects mutations.
+            _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            var beforeLiveScan = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 50; i++)
+            {
+                _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            }
+            var liveScanAllocated = GC.GetAllocatedBytesForCurrentThread() - beforeLiveScan;
+            Assert.Less(sessionAllocated * 5, liveScanAllocated);
+
+            var lateNested = new EmptySiblingPartialNestedTestTypeProvider("LateInner", keptModel, ns: "Sample");
+            keptModel.Update(nestedTypes: [nested, lateNested]);
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(lateNested.Type));
+        }
+
+        [Test]
+        public void ReentrantBuildSerializationProvidersFallsBackWithoutRebuildingLookup()
+        {
+            var earlier = new EmptySiblingPartialTestTypeProvider("Earlier", ns: "Sample");
+            var reentrant = new ReentrantSerializationTestTypeProvider("Reentrant", "Sample", earlier);
+            var outputLibrary = new TestOutputLibrary(earlier, reentrant);
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => outputLibrary);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
+            using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
+            {
+                Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(earlier.Type));
+                Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(reentrant.Type));
+            }
+
+            Assert.AreEqual(1, reentrant.SerializationBuilds);
+            Assert.AreEqual(false, reentrant.EarlierWasResolvable);
+        }
+
+        [Test]
+        public void OutputProviderLookupScopeAcceleratesPreAnalysisLookupsAndSupportsNesting()
+        {
+            var extraProviders = Enumerable.Range(0, 100)
+                .Select(i => (TypeProvider)new GeneratedModelTestTypeProvider($"Extra{i}", TypeSignatureModifiers.Public, ns: "Sample"))
+                .ToArray();
+
+            var unknown = CreateNamedType("Unknown", "Sample");
+            var parent = new ClientTestTypeProvider("Parent", ns: "Sample");
+            var unresolvableNested = new EmptySiblingPartialNestedTestTypeProvider("EmptyNested", parent, ns: "Sample");
+            parent.NestedTypesInternal = [unresolvableNested];
+            var unresolvableSerialization = new EmptySiblingPartialTestTypeProvider("EmptySerialization", ns: "Sample");
+            var owner = new ClientTestTypeProvider("ChildOwner", ns: "Sample", serializationProviders: [unresolvableSerialization]);
+            var scopedLibrary = new TestOutputLibrary([parent, owner, .. extraProviders]);
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => scopedLibrary);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+
+            long scopedAllocated;
+            using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
+            {
+                using (ProviderReferenceMapAnalyzer.BeginOutputProviderLookupScope())
+                {
+                    Assert.IsTrue(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown));
+                    Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unresolvableNested.Type));
+                    Assert.IsFalse(ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unresolvableSerialization.Type));
+                }
+
+                // Inner scope disposal must not discard the outer scope's lookup.
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 50; i++)
+                {
+                    _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+                }
+                scopedAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+
+            _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            var beforeLiveScan = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 50; i++)
+            {
+                _ = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(unknown);
+            }
+            var liveScanAllocated = GC.GetAllocatedBytesForCurrentThread() - beforeLiveScan;
+            Assert.Less(scopedAllocated * 5, liveScanAllocated);
+        }
+
+        private sealed class EmptySiblingPartialTestTypeProvider : TestTypeProvider
+        {
+            public EmptySiblingPartialTestTypeProvider(string name, string ns)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+            }
+
+            protected internal override bool IsSiblingPartial => true;
+        }
+
+        private sealed class EmptySiblingPartialNestedTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider _declaringTypeProvider;
+
+            public EmptySiblingPartialNestedTestTypeProvider(string name, TypeProvider declaringTypeProvider, string ns)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+                _declaringTypeProvider = declaringTypeProvider;
+            }
+
+            protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
+
+            protected internal override bool IsSiblingPartial => true;
+        }
+
+        private sealed class ReentrantSerializationTestTypeProvider : TestTypeProvider
+        {
+            private readonly TypeProvider _earlierProvider;
+
+            public int SerializationBuilds { get; private set; }
+            public bool? EarlierWasResolvable { get; private set; }
+
+            public ReentrantSerializationTestTypeProvider(string name, string ns, TypeProvider earlierProvider)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+                _earlierProvider = earlierProvider;
+            }
+
+            protected override TypeProvider[] BuildSerializationProviders()
+            {
+                SerializationBuilds++;
+                EarlierWasResolvable = ProviderReferenceMapAnalyzer.IsResolvableBuildableType(_earlierProvider.Type);
+                return [];
+            }
+        }
+
+        private sealed class LazyChildrenProbeTypeProvider : TestTypeProvider
+        {
+            public int NestedTypesBuilds { get; private set; }
+
+            public LazyChildrenProbeTypeProvider(string name, string ns)
+                : base(name, TypeSignatureModifiers.Public, ns: ns)
+            {
+            }
+
+            protected override TypeProvider[] BuildNestedTypes()
+            {
+                NestedTypesBuilds++;
+                return [];
+            }
+
+            protected override TypeProvider[] BuildSerializationProviders() => [];
+        }
+
+        [Test]
         public void HelperRootBodyDependencyRootsGeneratedGenericDependency()
         {
             var genericArgument = CreateNamedType("T", string.Empty);
@@ -961,6 +1324,42 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
 
             Assert.IsTrue(ProviderReferenceMapAnalyzer.ShouldWriteProvider(requestContextExtensions));
             Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(otherContextExtensions));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ExtensionMatchingPreservesMetadataIdentityAndOrdinalCase(bool nested)
+        {
+            CSharpType Receiver(string ns, CSharpType argument) => new(
+                "Context", ns, false, false,
+                nested ? CreateNamedType("Outer", ns, argument) : null,
+                [argument], true, false);
+            var client = new ClientTestTypeProvider("SampleClient", "Sample");
+            client.Update(methods:
+            [
+                new MethodProvider(
+                    new MethodSignature("Process", $"", MethodSignatureModifiers.Public, typeof(void), $"", []),
+                    new InvokeMethodExpression(new VariableExpression(Receiver("Azure", typeof(string)), "context"), "Parse", []),
+                    client)
+            ]);
+            // Distinct objects/closed arguments, but the same metadata name/arity.
+            var match = new ExtensionMethodTestTypeProvider("MatchExtensions", "Parse", "Sample", Receiver("Azure", typeof(int)));
+            var wrongNamespace = new ExtensionMethodTestTypeProvider("OtherExtensions", "Parse", "Sample", Receiver("azure", typeof(int)));
+            var wrongMethodCase = new ExtensionMethodTestTypeProvider("CaseExtensions", "parse", "Sample", Receiver("Azure", typeof(int)));
+            MockHelpers.LoadMockGenerator(createOutputLibrary: () => new TestOutputLibrary(client, match, wrongNamespace, wrongMethodCase));
+            CodeModelGenerator.Instance.AddTypeToKeep(client.Type.FullyQualifiedName);
+
+            ProviderReferenceMapAnalyzer.Analyze([client, match, wrongNamespace, wrongMethodCase]);
+
+            Assert.IsTrue(ProviderReferenceMapAnalyzer.ShouldWriteProvider(match));
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(wrongNamespace));
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(wrongMethodCase));
+
+            // Repeated analysis must not reuse a stale signature/provider index.
+            match.Update(methods: []);
+            ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
+            ProviderReferenceMapAnalyzer.Analyze([client, match, wrongNamespace, wrongMethodCase]);
+            Assert.IsFalse(ProviderReferenceMapAnalyzer.ShouldWriteProvider(match));
         }
 
         [Test]

@@ -2,7 +2,6 @@ package encode.bytes.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -85,7 +84,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/header/default");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), value);
+                httpRequest.getHeaders().add(EncodeBytesCustomHeaderNames.VALUE, value);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -105,7 +104,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/header/base64");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), value);
+                httpRequest.getHeaders().add(EncodeBytesCustomHeaderNames.VALUE, value);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -125,7 +124,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/header/base64url");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), String.valueOf(value));
+                httpRequest.getHeaders().add(EncodeBytesCustomHeaderNames.VALUE, String.valueOf(value));
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -145,7 +144,7 @@ public final class HeadersImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/encode/bytes/header/base64url-array");
             if (value != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("value"), value);
+                httpRequest.getHeaders().add(EncodeBytesCustomHeaderNames.VALUE, value);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);

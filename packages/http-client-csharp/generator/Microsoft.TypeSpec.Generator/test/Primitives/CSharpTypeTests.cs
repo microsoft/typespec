@@ -787,5 +787,115 @@ namespace Microsoft.TypeSpec.Generator.Tests.Primitives
             var second = type.ClrMetadataName;
             Assert.AreSame(first, second);
         }
+
+        [Test]
+        public void AreNamesEqual_PreservesDirectionalEmptyNamespace()
+        {
+            var emptyNs = new CSharpType("Widget", "", false, false, null, [], true, false);
+            var qualified = new CSharpType("Widget", "Sample", false, false, null, [], true, false);
+
+            Assert.IsTrue(emptyNs.AreNamesEqual(qualified));
+            Assert.IsFalse(qualified.AreNamesEqual(emptyNs));
+        }
+
+        [Test]
+        public void AreNamesEqual_PreservesDottedBoundaryAndDeclaringTypeCollisions()
+        {
+            var nsDotted = new CSharpType("C", "A.B", false, false, null, [], true, false);
+            var nameDotted = new CSharpType("B.C", "A", false, false, null, [], true, false);
+            var declaringOuter = new CSharpType("B", "A", false, false, null, [], true, false);
+            var nested = new CSharpType("C", "A", false, false, declaringOuter, [], true, false);
+            var different = new CSharpType("D", "A.B", false, false, null, [], true, false);
+
+            Assert.IsTrue(nsDotted.AreNamesEqual(nameDotted));
+            Assert.IsTrue(nameDotted.AreNamesEqual(nsDotted));
+            Assert.IsTrue(nsDotted.AreNamesEqual(nested));
+            Assert.IsTrue(nested.AreNamesEqual(nsDotted));
+            Assert.IsTrue(nameDotted.AreNamesEqual(nested));
+            Assert.IsFalse(nsDotted.AreNamesEqual(different));
+            Assert.IsFalse(nested.AreNamesEqual(different));
+        }
+
+        [Test]
+        public void AreNamesEqual_ReflectsMutatedNamespaceAndDeclaringTypeName()
+        {
+            var outer = new CSharpType("Outer", "Sample", false, false, null, [], true, false);
+            var left = new CSharpType("Inner", "Sample", false, false, outer, [], true, false);
+            var right = new CSharpType("Inner", "Sample", false, false, new CSharpType("Outer", "Sample", false, false, null, [], true, false), [], true, false);
+
+            Assert.IsTrue(left.AreNamesEqual(right));
+
+            left.Namespace = "Other";
+            Assert.IsFalse(left.AreNamesEqual(right));
+
+            right.Namespace = "Other";
+            Assert.IsTrue(left.AreNamesEqual(right));
+
+            outer.Update(name: "RenamedOuter");
+            Assert.IsFalse(left.AreNamesEqual(right));
+        }
+
+        [Test]
+        public void AreNamesEqual_MatchesFullyQualifiedNameOracleAcrossCombinations()
+        {
+            string[] parts = ["", "A", "B", "A.B", "B.C", "A.B.C", "Sample", "Sample.Models"];
+            var types = new List<CSharpType>();
+            foreach (var ns in parts)
+            {
+                foreach (var name in parts)
+                {
+                    types.Add(new CSharpType(name, ns, false, false, null, [], true, false));
+                    foreach (var declaring in new[] { "", "A", "B", "A.B" })
+                    {
+                        var outer = new CSharpType(declaring, ns, false, false, null, [], true, false);
+                        types.Add(new CSharpType(name, ns, false, false, outer, [], true, false));
+                    }
+                }
+            }
+
+            foreach (var left in types)
+            {
+                foreach (var right in types)
+                {
+                    var expected = string.IsNullOrEmpty(left.Namespace)
+                        ? left.Name == right.Name
+                        : left.FullyQualifiedName == right.FullyQualifiedName;
+                    Assert.AreEqual(expected, left.AreNamesEqual(right),
+                        $"left=({left.Namespace}|{left.DeclaringType?.Name}|{left.Name}) right=({right.Namespace}|{right.DeclaringType?.Name}|{right.Name})");
+                }
+            }
+        }
+
+        [Test]
+        public void AreNamesEqual_DoesNotAllocate()
+        {
+            var argLeft = new CSharpType("Item", "Sample.Models", false, false, null, [], true, false);
+            var argRight = new CSharpType("Item", "Sample.Models", false, false, null, [], true, false);
+            var outerLeft = new CSharpType("Outer", "Sample", false, false, null, [], true, false);
+            var outerRight = new CSharpType("Outer", "Sample", false, false, null, [], true, false);
+            var left = new CSharpType("Inner", "Sample", false, false, outerLeft, [argLeft], true, false);
+            var right = new CSharpType("Inner", "Sample", false, false, outerRight, [argRight], true, false);
+            var different = new CSharpType("Other", "Sample", false, false, outerRight, [argRight], true, false);
+            var sameLengthLeft = new CSharpType(typeof(System.IO.FileStream));
+            var sameLengthRight = new CSharpType(typeof(System.Net.IPAddress));
+
+            // Warm up JIT.
+            Assert.IsTrue(left.AreNamesEqual(right));
+            Assert.IsFalse(left.AreNamesEqual(different));
+            Assert.IsFalse(sameLengthLeft.AreNamesEqual(sameLengthRight));
+
+            var allOk = true;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++)
+            {
+                allOk &= left.AreNamesEqual(right);
+                allOk &= !left.AreNamesEqual(different);
+                allOk &= !sameLengthLeft.AreNamesEqual(sameLengthRight);
+            }
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.IsTrue(allOk);
+            Assert.AreEqual(0, allocated);
+        }
     }
 }

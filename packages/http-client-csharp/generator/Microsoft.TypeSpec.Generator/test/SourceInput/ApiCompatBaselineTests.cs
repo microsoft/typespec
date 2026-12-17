@@ -435,6 +435,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.SourceInput
         }
 
         [Test]
+        public void ReferencesSuppressedTypeMatchesArrayElements()
+        {
+            var baseline = Helpers.GetApiCompatBaselineFromFile(fileExtension: _fileExtension, method: "SuppressedString");
+            var suppressed = new CSharpType(typeof(string));
+            var other = new CSharpType(typeof(int));
+
+            Assert.Multiple(() =>
+            {
+                Assert.IsTrue(baseline.ReferencesSuppressedType(suppressed.MakeArrayType()));
+                Assert.IsTrue(baseline.ReferencesSuppressedType(new CSharpType(typeof(IList<>), suppressed).MakeArrayType()));
+                Assert.IsTrue(baseline.ReferencesSuppressedType(suppressed.MakeArrayType(2).MakeArrayType()));
+                Assert.IsTrue(baseline.ReferencesSuppressedType(new CSharpType(typeof(IList<>), suppressed.MakeArrayType())));
+                Assert.IsFalse(baseline.ReferencesSuppressedType(new CSharpType(typeof(IList<>), other).MakeArrayType()));
+            });
+        }
+
+        [Test]
         public void ReferencesSuppressedTypeReturnsFalseForNullOrEmptyBaseline()
         {
             Assert.IsFalse(ApiCompatBaseline.Empty.ReferencesSuppressedType(new CSharpType(typeof(string))));
