@@ -6848,6 +6848,29 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.AreEqual("GetHttpClient", method.Name);
         }
 
+        [TestCase("GetHttpClient", "HTTP", "GetHttpClient", "HTTP")]
+        [TestCase("GetHTTPClient", "HttpClient", "GetHTTPClient", "HttpClient")]
+        public async Task ClientCorrectionsReserveParentTypeAndChildAccessor(
+            string parentName, string childName, string expectedParentName, string expectedChildName)
+        {
+            var parent = InputFactory.Client(parentName);
+            var child = InputFactory.Client(childName, parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            MockHelpers.LoadMockGenerator(clients: () => [parent, child]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var parentProvider = factory.CreateClient(parent)!;
+            var childProvider = factory.CreateClient(child)!;
+
+            await CompileGeneratedClientsAsync();
+
+            Assert.AreEqual(expectedParentName, parentProvider.Name);
+            Assert.AreEqual(expectedChildName, childProvider.Name);
+            Assert.AreNotSame(parentProvider, childProvider);
+            var accessor = parentProvider.Methods.Single(method =>
+                method.Signature.ReturnType?.Equals(childProvider.Type) == true);
+            Assert.AreNotEqual(parentProvider.Name, accessor.Signature.Name);
+            Assert.AreEqual(childProvider.Type, accessor.Signature.ReturnType);
+        }
+
         private static async Task<Assembly> CompileGeneratedClientsAsync(IEnumerable<SyntaxTree>? customSources = null)
         {
             var files = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders

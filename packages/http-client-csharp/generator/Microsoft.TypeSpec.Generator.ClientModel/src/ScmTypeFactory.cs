@@ -96,7 +96,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                         projected.Name == symbol.Name && projected.Namespace == symbol.Namespace) &&
                     (ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(symbol.Namespace, symbol.Name) is not null ||
                      ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(symbol.Namespace, symbol.Name) is not null));
-                var conflicts = originalCompanionCustomized || HasAccessorConflict(client, candidate.FinalName) ||
+                var conflicts = originalCompanionCustomized || accessorOwners.ContainsKey((client, candidate.FinalName)) ||
+                    HasAccessorConflict(client, candidate.FinalName) ||
                     HasEnclosingMemberConflict(client, projectedSymbols[client]) ||
                     projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
                     .Any(group => group.Count() > 1) || projectedSymbols[client]
@@ -111,7 +112,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
                 var name = candidate.OriginalName;
                 var symbols = originalSymbols[client];
-                for (int suffix = 1; HasAccessorConflict(client, name) ||
+                for (int suffix = 1; accessorOwners.ContainsKey((client, name)) || HasAccessorConflict(client, name) ||
                     HasEnclosingMemberConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
                     symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
                     symbols.Any(symbol => !symbol.Shared &&
@@ -138,8 +139,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 }
                 var accessorName = ClientProvider.GetClientAccessorName(name);
                 var key = (client.Parent!, accessorName);
+                var parentName = ClientProvider.GetClientNameCandidate(client.Parent!);
                 return allocatedAccessors.Contains(key) ||
                     accessorOwners.TryGetValue(key, out var owners) && (owners.Count > 1 || !owners.Contains(client)) ||
+                    accessorName == parentName.FinalName || accessorName == parentName.OriginalName ||
+                    result.TryGetValue(client.Parent!, out var allocatedParentName) && accessorName == allocatedParentName ||
                     ClientProvider.GetReservedOperationNames(client.Parent!).Contains(accessorName, StringComparer.Ordinal);
             }
         }

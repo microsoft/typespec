@@ -386,6 +386,49 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task LiteralLegacyInputOwnsMappedSuffix([Values(false, true)] bool reverseOrder)
+        {
+            var request = InputFactory.Model("IoRequest", properties:
+                [InputFactory.Property("requestValue", InputPrimitiveType.String, isRequired: true)]);
+            var content = InputFactory.Model("IoContent", properties:
+                [InputFactory.Property("contentValue", InputPrimitiveType.String, isRequired: true)]);
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: reverseOrder ? [content, request] : [request, content],
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync());
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var first = factory.CreateModel(request)!;
+            var second = factory.CreateModel(content)!;
+            var output = new TypeProvider[] { first, second, new ArgumentDefinition() }
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            CollectionAssert.AllItemsAreUnique(output.Select(file => file.Name).ToArray());
+            var sourceTrees = customization!.SyntaxTrees.Where(tree =>
+                Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("MappedContent.cs", StringComparison.Ordinal));
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var compilation = customization.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(output.Select(file => Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(file.Content, path: file.Name)));
+            using var stream = new MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var assembly = System.Reflection.Assembly.Load(stream.ToArray());
+            var firstType = assembly.GetType("Sample.Models.IoRequest")!;
+            var secondType = assembly.GetType("Sample.Models.MappedContent")!;
+            var firstValue = Activator.CreateInstance(firstType, "request-value");
+            var secondValue = Activator.CreateInstance(secondType, "content-value");
+
+            Assert.AreEqual("IoRequest", first.Name);
+            Assert.IsNull(first.CustomCodeView);
+            Assert.AreEqual("MappedContent", second.Name);
+            Assert.IsNotNull(second.CustomCodeView);
+            Assert.AreNotEqual(first.Type, second.Type);
+            Assert.AreSame(first, factory.CSharpTypeMap[first.Type]);
+            Assert.AreSame(second, factory.CSharpTypeMap[second.Type]);
+            Assert.AreEqual("request-value", firstType.GetProperty("RequestValue")!.GetValue(firstValue));
+            Assert.AreEqual("content-value", secondType.GetProperty("ContentValue")!.GetValue(secondValue));
+        }
+
+        [Test]
         public async Task AlgorithmNamesPreservePublishedContract(
             [Values("AESKey", "ECDSAKey", "ECDHKey")] string name)
         {

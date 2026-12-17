@@ -96,7 +96,9 @@ namespace Microsoft.TypeSpec.Generator
 
             var originalNameCounts = candidates.Values.GroupBy(candidate => candidate.OriginalName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-            var directNameCounts = candidates.Values.GroupBy(candidate => (candidate.DirectName, candidate.Namespace))
+            var directNameCounts = candidates.Values.SelectMany(candidate =>
+                new[] { (candidate.DirectName, candidate.Namespace), (candidate.OriginalName, candidate.Namespace) }.Distinct())
+                .GroupBy(name => name)
                 .ToDictionary(group => group.Key, group => group.Count());
             var companions = candidates.ToDictionary(pair => pair.Key,
                 pair => GetAdditionalTypeNames(pair.Key, pair.Value.FinalName, pair.Value.FinalNamespace).ToArray());
@@ -113,8 +115,8 @@ namespace Microsoft.TypeSpec.Generator
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
                     !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
                     (!directNameCounts.ContainsKey((candidate.Name, candidate.Namespace)) ||
-                        candidate.DirectName == candidate.Name &&
-                        (candidate.OriginalName == candidate.DirectName ||
+                        (candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
+                        (candidate.OriginalName == candidate.Name ||
                             directNameCounts[(candidate.DirectName, candidate.Namespace)] == 1));
                 var ownsInputName = candidate.FinalName == candidate.Name &&
                     string.Equals(candidate.Name, candidate.OriginalName, StringComparison.OrdinalIgnoreCase) &&

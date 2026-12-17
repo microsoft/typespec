@@ -107,6 +107,8 @@ An enclosing type correction is also skipped or disambiguated when an unchanged 
 collide with the new class name. Inherited effective property names participate in sibling ownership,
 while genuine overrides retain their shared identity. Canonical direct inputs own explicit type
 mappings before suffix aliases; client allocation reserves customized model/enum identities too.
+Literal input names retain mapping ownership before both canonical and historical suffix aliases;
+an alias-only match can fall back without attaching the literal input's partial to another model.
 Synthesized unknown discriminator variants participate in the same reservation, even when they are
 not listed as top-level input models.
 Projecting an input property already declared by a base model again retains that input identity even
@@ -126,6 +128,8 @@ including unchanged and list-normalized operation names, without merging the inp
 Child accessors reserve their names within the parent, including sibling accessor aliases and parent
 operations. Distinct child types cannot be corrected onto the same parameterless accessor or change
 which parent operation a call selects.
+Parent type names and child accessors reserve each other in both directions, including original,
+corrected, and allocated fallback names.
 When a customized enum struct must keep its type name, a conflicting private backing-field name is
 disambiguated independently, preserving the public member, wire value, and partial customization.
 Model/enum fallback candidates are checked against their own member identities too, including

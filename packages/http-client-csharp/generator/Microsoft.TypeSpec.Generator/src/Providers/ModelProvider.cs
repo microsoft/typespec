@@ -459,11 +459,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var name = BuildNameWithoutCollisionCheck();
             var originalName = _inputModel.IsExactName ? _inputModel.Name : _inputModel.Name.ToIdentifierName();
             var acronymName = base.NormalizeTypeName(originalName);
-            var fallbackName = name == acronymName ? originalName : acronymName;
+            var legacyName = NormalizeLegacyTypeName(originalName);
+            var fallbackName = name == acronymName || name == legacyName && legacyName != NormalizeTypeName(originalName)
+                ? originalName : acronymName;
             var typeNamespace = BuildNamespace();
             var customType = base.BuildCustomCodeView(name, typeNamespace);
             var canRename = !_inputModel.IsExactName && name != originalName &&
-                (name == acronymName || name == RenameModelSuffix(acronymName) ||
+                (name == acronymName || name == RenameModelSuffix(acronymName) || name == legacyName ||
                     name == NormalizeTypeName(originalName) && customType is null &&
                     CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
                         typeNamespace, name, DeclaringTypeName) is null);
