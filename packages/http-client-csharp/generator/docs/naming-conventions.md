@@ -109,6 +109,7 @@ Model/enum fallback candidates are checked against their own member identities t
 exact enum names and the model property's enclosing-name `Property` suffix.
 Non-explicit handwritten method names also own their C# member identifiers, including enum
 backing-field names. Explicit interface methods do not block an unrelated generated property.
+This reservation also applies when allocating numeric private backing-field fallbacks.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
@@ -181,6 +182,8 @@ does not receive a date-time rename.
 Client options retain their existing property-name convention: a date-time `startTime` option remains
 `StartTime`, even though the corresponding constructor parameter is named `startsOn`. Acronym casing
 does not introduce date-time renames on that surface.
+If constructor acronym casing backs off because another parameter owns its name, options still
+project from the original options spelling and retain matching previous-contract properties.
 
 The recognized suffixes are `Timestamp`, `TimeStamp`, `DateTime`, `Time`, `Date`, `On`, and `At`.
 Suffix matching is case-sensitive, except for standalone `date` and `timestamp` spellings, which are

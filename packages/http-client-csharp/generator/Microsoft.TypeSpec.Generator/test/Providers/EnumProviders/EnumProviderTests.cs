@@ -1633,7 +1633,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
             var first = provider.EnumValues[0];
             var symbols = provider.Properties.Select(property => property.Name)
-                .Concat(provider.Fields.Select(field => field.Name)).Append(provider.Name).ToArray();
+                .Concat(provider.Fields.Select(field => field.Name))
+                .Concat(provider.CustomCodeView!.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                    .Select(method => method.Signature.Name)).Append(provider.Name).ToArray();
 
             Assert.AreEqual("ECDiffieHellmanKeyValue", provider.Name);
             Assert.IsNotNull(provider.CustomCodeView);

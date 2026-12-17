@@ -1387,12 +1387,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var constructorParameterName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
-            if (parameter.Name != constructorParameterName.NormalizeCSharpAcronyms(useCamelCase: true))
+            bool options = enclosingType is ClientOptionsProvider;
+            if (parameter.Name != constructorParameterName.NormalizeCSharpAcronyms(useCamelCase: true) &&
+                !(options && parameter.Name == constructorParameterName))
             {
                 return name;
             }
 
-            var originalParameterName = enclosingType is ClientOptionsProvider ? input.Name : constructorParameterName;
+            var originalParameterName = options ? input.Name : constructorParameterName;
             name = originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms();
             var originalName = originalParameterName.ToIdentifierName();
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
@@ -1403,7 +1405,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     return originalName;
                 }
-                var key = (Options: enclosingType is ClientOptionsProvider, Public: DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+                var key = (Options: options, Public: DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
                 if (!_clientPropertyNameOwners.TryGetValue(key, out var owners))
                 {
                     owners = BuildClientPropertyNameOwners(key.Options);
@@ -1451,7 +1453,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 var constructorName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
                 var originalName = options ? input.Name : constructorName;
                 bool projected = !input.IsExactName &&
-                    parameter.Name == constructorName.NormalizeCSharpAcronyms(useCamelCase: true);
+                    (parameter.Name == constructorName.NormalizeCSharpAcronyms(useCamelCase: true) ||
+                        options && parameter.Name == constructorName);
                 var name = projected ? originalName.ToIdentifierName() : parameter.Name.ToIdentifierName();
                 AddNameOwner(owners, name, input);
                 AddNameOwner(owners, projected

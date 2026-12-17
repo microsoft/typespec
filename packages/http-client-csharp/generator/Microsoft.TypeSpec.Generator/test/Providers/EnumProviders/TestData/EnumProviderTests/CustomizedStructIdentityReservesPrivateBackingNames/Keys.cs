@@ -3,5 +3,8 @@
 
 namespace Sample.Models
 {
-    public readonly partial struct ECDiffieHellmanKeyValue { }
+    public readonly partial struct ECDiffieHellmanKeyValue
+    {
+        public void ECDiffieHellmanKeyValue2() { }
+    }
 }

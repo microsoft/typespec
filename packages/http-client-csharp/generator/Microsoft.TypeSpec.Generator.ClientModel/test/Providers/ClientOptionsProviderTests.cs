@@ -39,6 +39,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         }
 
         [Test]
+        public async Task OptionsDateProjectionSurvivesParameterBackoff([Values(false, true)] bool previousContract)
+        {
+            var dateType = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var date = InputFactory.MethodParameter("sourceIoStartTime", dateType,
+                defaultValue: new InputConstant(null, dateType), scope: InputParameterScope.Client);
+            var required = InputFactory.MethodParameter("sourceIOStartsOn", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [date, required]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: previousContract ? () => Helpers.GetCompilationFromDirectoryAsync() : null);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var options = client.ClientOptions!;
+
+            Assert.AreEqual("sourceIoStartsOn", client.CreateClientParameter(date)!.Name);
+            Assert.AreEqual(previousContract ? "SourceIoStartTime" : "SourceIOStartTime", options.Properties.Single().Name);
+            Assert.IsFalse(options.Properties.Any(property => property.Name.EndsWith("StartsOn", StringComparison.Ordinal)));
+            Assert.IsNotEmpty(new TypeProviderWriter(options).Write().Content);
+        }
+
+        [Test]
         public async Task ExperimentalServiceVersionDependenciesArePreserved(
             [Values] bool customized,
             [Values] bool previousVersion,

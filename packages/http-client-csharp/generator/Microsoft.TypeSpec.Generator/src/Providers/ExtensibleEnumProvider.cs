@@ -65,6 +65,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .Concat(generatedNames.Select(name => name + "Value"))
                 .Concat(CustomCodeView?.Properties.Select(property => property.Name) ?? [])
                 .Concat(CustomCodeView?.Fields.Select(field => field.Name) ?? [])
+                .Concat(CustomCodeView?.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                    .Select(method => method.Signature.Name) ?? [])
                 .Append(Name).ToHashSet(StringComparer.Ordinal);
 
             for (int i = 0; i < _allowedValues.Count; i++)
