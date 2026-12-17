@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP
 
 using System;
 using System.Collections.Generic;
@@ -326,6 +326,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var actual = new TypeProviderWriter(modelProvider).Write().Content;
 
             Assert.AreEqual(Helpers.GetExpectedFromFile("Expected"), actual);
+        }
+
+        [Test]
+        public async Task LegacyPropertyCustomizationRetainsWireIdentity([Values(false, true)] bool literalOwner)
+        {
+            var first = InputFactory.Property("PublicIpHTTPValue", InputPrimitiveType.String, wireName: "first");
+            var literal = InputFactory.Property("PublicIPHTTPValue", InputPrimitiveType.String, wireName: "literal");
+            var input = InputFactory.Model("LegacyModel", @namespace: "Sample.Models",
+                properties: literalOwner ? [first, literal] : [first]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var properties = model.CanonicalView.Properties;
+            var custom = properties.Single(property => property.Name == "CustomValue");
+
+            Assert.AreSame(literalOwner ? literal : first, custom.InputProperty);
+            Assert.AreEqual(literalOwner ? "literal" : "first", custom.WireInfo!.SerializedName);
+            Assert.AreEqual(literalOwner ? 2 : 1, properties.Count);
+            if (literalOwner)
+            {
+                Assert.AreEqual("first", properties.Single(property => property.Name == "PublicIPHttpValue").WireInfo!.SerializedName);
+            }
         }
 
         [Test]

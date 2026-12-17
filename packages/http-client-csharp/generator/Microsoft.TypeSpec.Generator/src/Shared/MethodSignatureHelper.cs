@@ -50,6 +50,7 @@ namespace Microsoft.TypeSpec.Generator
 
             var inputNames = new Dictionary<string, ParameterProvider?>(StringComparer.Ordinal);
             var declaredNames = new Dictionary<string, ParameterProvider?>(StringComparer.Ordinal);
+            var legacyNames = new Dictionary<string, ParameterProvider?>(StringComparer.Ordinal);
             var normalizedNames = new Dictionary<string, ParameterProvider?>(StringComparer.OrdinalIgnoreCase);
             foreach (var parameter in currentParameters)
             {
@@ -59,9 +60,9 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     AddAlias(inputNames, input.OriginalName, parameter);
                     AddAlias(inputNames, input.Name, parameter);
-                    AddAlias(inputNames, input.OriginalName.NormalizeLegacyCSharpAcronyms(
+                    AddAlias(legacyNames, input.OriginalName.NormalizeLegacyCSharpAcronyms(
                         input.Type.IsDateTimeInputType(), useCamelCase: true).ToVariableName(), parameter);
-                    AddAlias(inputNames, input.Name.NormalizeLegacyCSharpAcronyms(
+                    AddAlias(legacyNames, input.Name.NormalizeLegacyCSharpAcronyms(
                         input.Type.IsDateTimeInputType(), useCamelCase: true).ToVariableName(), parameter);
                     AddAlias(normalizedNames, NormalizeParameterName(input.OriginalName), parameter);
                     AddAlias(normalizedNames, NormalizeParameterName(input.Name), parameter);
@@ -77,6 +78,10 @@ namespace Microsoft.TypeSpec.Generator
                 if (match is null)
                 {
                     declaredNames.TryGetValue(previous.Name, out match);
+                }
+                if (match is null)
+                {
+                    legacyNames.TryGetValue(previous.Name, out match);
                 }
                 if (match is null)
                 {

@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS IPECDH readded
+// cspell:ignore DBOSIP IPDBOS IPECDH IPHTTP readded
 
 using System;
 using System.Collections.Generic;
@@ -1555,6 +1555,27 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
             Assert.AreEqual("PublicIPECDHKey", provider.EnumValues.Single().Name);
             Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task LegacyEnumCustomizationsPreserveInputIdentity(bool extensible, string fixture)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var input = InputFactory.Int32Enum("Keys", [("PublicIpHTTPKey", 42)], isExtensible: extensible);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+
+            Assert.AreEqual(extensible ? "PublicIPHTTPKey" : "CustomKey", provider.EnumValues.Single().Name);
+            Assert.AreEqual(42, provider.EnumValues.Single().Value);
+            if (extensible)
+            {
+                Assert.IsEmpty(provider.Properties);
+                Assert.IsTrue(provider.Fields.Any(field => field.Name == "PublicIPHTTPKeyValue"));
+            }
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 

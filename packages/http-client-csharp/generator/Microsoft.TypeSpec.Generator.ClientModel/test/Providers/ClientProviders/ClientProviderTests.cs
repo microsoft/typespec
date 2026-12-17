@@ -1796,6 +1796,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public void ClientCorrectionsReserveSymbolsWithinTheirOwnFamily()
+        {
+            var first = InputFactory.Client("ECDHClientOptions");
+            var second = InputFactory.Client("OtherClient");
+            var generator = MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            Moq.Protected.ProtectedExtension.Protected(Moq.Mock.Get(generator.Object.TypeFactory))
+                .Setup<string>("BuildServiceName").Returns("ECDiffieHellman");
+            var factory = generator.Object.TypeFactory;
+            var client = factory.CreateClient(first)!;
+            var other = factory.CreateClient(second)!;
+
+            Assert.AreEqual("ECDHClientOptions", client.Name);
+            Assert.AreSame(client.ClientOptions, other.ClientOptions);
+            Assert.AreNotEqual(client.Name, client.ClientOptions!.Name);
+            Assert.AreNotEqual(new TypeProviderWriter(client).Write().Name, new TypeProviderWriter(client.ClientOptions).Write().Name);
+        }
+
+        [Test]
         public void ParentOnlyClientsDoNotReserveSettings()
         {
             var parent = InputFactory.Client("ParentClient");

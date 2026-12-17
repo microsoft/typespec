@@ -88,6 +88,9 @@ distinct declarations cannot share a generated file. Client names are allocated 
 request/options/settings providers are built, reserving the settings and options declarations that
 will actually be generated (including shared options). When retaining the original spelling still conflicts
 on a case-insensitive file system, numeric filename disambiguation applies.
+Fixed-enum serialization helpers also reserve their C# type identities in the corresponding
+namespace. A client cannot be corrected onto its own shared options declaration, and initialization
+properties cannot be corrected onto their enclosing settings/options class name.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
@@ -114,6 +117,8 @@ parameters onto the same name; all constructor, accessor, and settings reference
 Compatibility lookup includes the spelling produced by the previous acronym rules, for example
 `PublicIpHTTPAddress` previously emitted `PublicIPHTTPAddress`. Constructor permutations match original
 input identity before restoring published names so equal-typed arguments keep their own values.
+Historical spellings remain customization aliases as well; exact input names take precedence over
+these aliases so an old `CodeGenMember` target cannot claim an unrelated literal input.
 
 Unknown acronyms are not expanded or assigned a guessed meaning. Digits do not establish an acronym
 boundary: `Ip2Address` and `TLS12` are retained, and this rule never inserts version underscores.

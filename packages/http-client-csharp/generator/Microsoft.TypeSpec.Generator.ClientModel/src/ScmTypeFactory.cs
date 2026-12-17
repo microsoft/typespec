@@ -77,7 +77,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     continue;
                 }
                 var unchangedSymbols = originalSymbols[client].Select(symbol => (symbol.Name, symbol.Namespace)).ToHashSet();
-                var conflicts = projectedSymbols[client]
+                var conflicts = projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
+                    .Any(group => group.Count() > 1) || projectedSymbols[client]
                     .Where(symbol => !symbol.Shared && !unchangedSymbols.Contains((symbol.Name, symbol.Namespace)))
                     .Any(symbol => reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
                         symbolOwners[symbol.Name].Count > 1);
@@ -148,6 +149,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 return GetGeneratedClientSymbols(client, candidate.Name, candidate.Namespace).Select(symbol =>
                     (symbol.Name, symbol.Namespace, symbol.Name == candidate.Name ? candidate.OriginalName : symbol.Name));
             });
+
+        protected override IEnumerable<(string Name, string Namespace)> GetAdditionalTypeNames(InputType input, string name, string typeNamespace)
+        {
+            if (input is InputEnumType inputEnum)
+            {
+                var custom = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
+                bool fixedEnum = custom?.Type switch
+                {
+                    { IsValueType: true, IsStruct: true } => false,
+                    { IsValueType: true, IsStruct: false } => true,
+                    _ => !inputEnum.IsExtensible
+                };
+                if (fixedEnum)
+                {
+                    yield return (FixedEnumSerializationProvider.GetGeneratedName(name), typeNamespace);
+                }
+            }
+        }
 
         public virtual CSharpType MatchConditionsType => typeof(PipelineMessageClassifier);
 

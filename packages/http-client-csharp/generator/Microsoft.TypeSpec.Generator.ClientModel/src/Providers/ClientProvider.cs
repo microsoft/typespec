@@ -1411,6 +1411,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
             if (name != originalName)
             {
+                if (name == enclosingType.Name)
+                {
+                    return originalName;
+                }
                 var key = (Options: enclosingType is ClientOptionsProvider, Public: DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
                 if (!_clientPropertyNameOwners.TryGetValue(key, out var owners))
                 {

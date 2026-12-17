@@ -532,6 +532,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     normalizedNames.Add((
                         identifierName.NormalizeCSharpAcronyms(inputProperty.Type.IsDateTimeInputType()),
                         specProperty));
+                    normalizedNames.Add((
+                        identifierName.NormalizeLegacyCSharpAcronyms(inputProperty.Type.IsDateTimeInputType()),
+                        specProperty));
                 }
 
                 // Canonical names are aliases. Add them only after all exact names have been registered so an

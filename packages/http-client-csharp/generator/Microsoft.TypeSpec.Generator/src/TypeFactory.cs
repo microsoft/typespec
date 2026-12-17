@@ -41,6 +41,8 @@ namespace Microsoft.TypeSpec.Generator
 
         protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames() => [];
 
+        protected virtual IEnumerable<(string Name, string Namespace)> GetAdditionalTypeNames(InputType input, string name, string typeNamespace) => [];
+
         private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) BuildDeclarationNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
@@ -94,6 +96,14 @@ namespace Microsoft.TypeSpec.Generator
 
             var originalNameCounts = candidates.Values.GroupBy(candidate => candidate.OriginalName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+            var companions = candidates.ToDictionary(pair => pair.Key,
+                pair => GetAdditionalTypeNames(pair.Key, pair.Value.FinalName, pair.Value.FinalNamespace).ToArray());
+            var companionTypes = companions.Values.SelectMany(symbols => symbols).ToHashSet();
+            var declarationCounts = candidates.Values.Select(candidate => (Name: candidate.FinalName, Namespace: candidate.FinalNamespace))
+                .Concat(companions.Values.SelectMany(symbols => symbols))
+                .GroupBy(symbol => symbol).ToDictionary(group => group.Key, group => group.Count());
+            var originalCompanions = candidates.SelectMany(pair =>
+                GetAdditionalTypeNames(pair.Key, pair.Value.OriginalName, pair.Value.Namespace)).ToHashSet();
             var result = new Dictionary<InputType, string>();
             foreach (var (model, candidate) in candidates)
             {
@@ -103,10 +113,14 @@ namespace Microsoft.TypeSpec.Generator
                 var ownsInputName = candidate.FinalName == candidate.Name &&
                     string.Equals(candidate.Name, candidate.OriginalName, StringComparison.OrdinalIgnoreCase) &&
                     originalNameCounts[candidate.OriginalName] == 1 &&
-                    !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace));
+                    !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
+                    !companionTypes.Contains((candidate.FinalName, candidate.FinalNamespace));
+                var companionsAvailable = companions[model].All(symbol =>
+                    declarationCounts[symbol] == 1 && !reservedTypes.Contains(symbol));
                 if (!candidate.CanRename || mappingBelongsToModel ||
-                    ownsInputName ||
-                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
+                    companionsAvailable && (ownsInputName ||
+                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
+                        !companionTypes.Contains((candidate.FinalName, candidate.FinalNamespace)))))
                 {
                     result.Add(model, candidate.Name);
                     continue;
@@ -116,11 +130,22 @@ namespace Microsoft.TypeSpec.Generator
                 var name = candidate.FallbackName;
                 for (var suffix = 1; nameCounts.ContainsKey(name) ||
                     reservedTypes.Contains((name, candidate.Namespace)) ||
-                    (name != candidate.OriginalName && originalNames.Contains(name)); suffix++)
+                    companionTypes.Contains((name, candidate.Namespace)) ||
+                    (name != candidate.OriginalName &&
+                        (originalNames.Contains(name) || originalCompanions.Contains((name, candidate.Namespace)))) ||
+                    GetAdditionalTypeNames(model, name, candidate.Namespace).Any(symbol =>
+                        declarationCounts.ContainsKey(symbol) || reservedTypes.Contains(symbol) ||
+                        (name != candidate.OriginalName && originalCompanions.Contains(symbol))); suffix++)
                 {
                     name = $"{candidate.FallbackName}{suffix}";
                 }
                 ReserveName(name);
+                foreach (var symbol in GetAdditionalTypeNames(model, name, candidate.Namespace))
+                {
+                    companionTypes.Add(symbol);
+                    declarationCounts[symbol] = 1;
+                }
+                declarationCounts[(name, candidate.Namespace)] = 1;
                 result.Add(model, name);
             }
 

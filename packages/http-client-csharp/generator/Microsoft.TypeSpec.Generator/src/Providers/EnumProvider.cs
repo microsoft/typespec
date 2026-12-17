@@ -188,6 +188,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 var normalizedName = name.NormalizeCSharpAcronyms();
                 var legacyName = name.NormalizeLegacyCSharpAcronyms();
+                if (IsCustomizedValueName(legacyName))
+                {
+                    normalizedNames[i] = legacyName;
+                    continue;
+                }
                 normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
                     ? name
                     : lastContractNames.Contains(legacyName, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)

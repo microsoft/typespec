@@ -26,6 +26,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
     public class ClientSettingsProviderTests
     {
         [Test]
+        public void InitializationPropertyCorrectionsReserveEnclosingType([Values(false, true)] bool options)
+        {
+            var inputName = options ? "sourceECDHClientOptions" : "sourceECDHClientSettings";
+            var parameter = InputFactory.MethodParameter(inputName, InputPrimitiveType.String,
+                isRequired: !options, defaultValue: options ? InputFactory.Constant.String("default") : null,
+                scope: InputParameterScope.Client);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client("SourceECDiffieHellmanClient", parameters: [endpoint, parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+            var expectedName = options ? "SourceECDHClientOptions" : "SourceECDHClientSettings";
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == expectedName));
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            var output = new TypeProviderWriter(provider).Write().Content;
+            StringAssert.Contains(expectedName, output);
+            if (!options)
+            {
+                StringAssert.Contains(expectedName, new TypeProviderWriter(client).Write().Content);
+            }
+        }
+
+        [Test]
         public async Task AlreadyProjectedSettingsPreserveOriginalOwnership()
         {
             var first = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
