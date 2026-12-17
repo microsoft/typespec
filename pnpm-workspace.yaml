@@ -103,7 +103,7 @@ catalog:
   concurrently: ^10.0.7
   cross-env: ^10.1.0
   cross-spawn: ^8.0.0
-  cspell: ^10.6.0
+  cspell: ^10.7.0
   debounce: ^4.0.0
   decimal.js: ^10.6.0
   ecmarkup: ^23.0.2
@@ -167,7 +167,7 @@ catalog:
   typescript: npm:@typescript/typescript6@~6.0.2
   typescript-native: npm:typescript@~7.0.2
   uri-template: ^2.0.0
-  vite: ^8.4.1
+  vite: ^8.4.2
   vite-plugin-checker: ^1.1.0
   vitest: ^5.1.2
   vscode-languageclient: ^12.0.0
