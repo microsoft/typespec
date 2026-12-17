@@ -52,11 +52,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 pair => GetGeneratedClientSymbols(pair.Key, pair.Value.FinalName, pair.Value.Namespace).ToArray());
             var originalSymbols = candidates.ToDictionary(pair => pair.Key,
                 pair => GetGeneratedClientSymbols(pair.Key, pair.Value.OriginalName, originalNamespaces[pair.Key]).ToArray());
+            var legacyNames = candidates.ToDictionary(pair => pair.Key,
+                pair => pair.Key.IsExactName ? pair.Value.OriginalName : pair.Value.OriginalName.NormalizeLegacyCSharpAcronyms());
+            var legacySymbols = candidates.ToDictionary(pair => pair.Key,
+                pair => GetGeneratedClientSymbols(pair.Key, legacyNames[pair.Key], originalNamespaces[pair.Key]).ToArray());
             var symbolOwners = new Dictionary<string, HashSet<InputClient>>(StringComparer.OrdinalIgnoreCase);
             var accessorOwners = new Dictionary<(InputClient Parent, string Name), HashSet<InputClient>>();
             foreach (var client in candidates.Keys)
             {
-                foreach (var symbol in projectedSymbols[client].Concat(originalSymbols[client]))
+                foreach (var symbol in projectedSymbols[client].Concat(originalSymbols[client]).Concat(legacySymbols[client]))
                 {
                     if (!symbolOwners.TryGetValue(symbol.Name, out var owners))
                     {
@@ -66,7 +70,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 }
                 if (ClientProvider.CanBeInitializedByParent(client))
                 {
-                    foreach (var name in new[] { candidates[client].FinalName, candidates[client].OriginalName }
+                    foreach (var name in new[] { candidates[client].FinalName, candidates[client].OriginalName, legacyNames[client] }
                         .Select(ClientProvider.GetClientAccessorName).Distinct())
                     {
                         var key = (client.Parent!, name);
@@ -90,13 +94,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     continue;
                 }
                 var unchangedSymbols = originalSymbols[client].Select(symbol => (symbol.Name, symbol.Namespace)).ToHashSet();
-                var originalCompanionCustomized = originalSymbols[client].Any(symbol =>
-                    symbol.Kind != ClientSymbolKind.Client &&
-                    !projectedSymbols[client].Any(projected => projected.Kind == symbol.Kind &&
-                        projected.Name == symbol.Name && projected.Namespace == symbol.Namespace) &&
-                    (ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(symbol.Namespace, symbol.Name) is not null ||
-                     ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(symbol.Namespace, symbol.Name) is not null));
-                var conflicts = originalCompanionCustomized || accessorOwners.ContainsKey((client, candidate.FinalName)) ||
+                var originalCompanionCustomized = HasCompanionCustomization(client, originalSymbols[client]);
+                var legacyCompanionCustomized = legacyNames[client] != candidate.OriginalName &&
+                    HasCompanionCustomization(client, legacySymbols[client]);
+                var conflicts = originalCompanionCustomized || legacyCompanionCustomized ||
+                    accessorOwners.ContainsKey((client, candidate.FinalName)) ||
                     HasAccessorConflict(client, candidate.FinalName) ||
                     HasEnclosingMemberConflict(client, projectedSymbols[client]) ||
                     projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
@@ -110,8 +112,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     continue;
                 }
 
-                var name = candidate.OriginalName;
-                var symbols = originalSymbols[client];
+                var useLegacyFamily = !originalCompanionCustomized && legacyCompanionCustomized &&
+                    legacySymbols[client].All(symbol => symbol.Shared ||
+                        symbolOwners[symbol.Name].Count == 1 && symbolOwners[symbol.Name].Contains(client));
+                var fallbackName = useLegacyFamily ? legacyNames[client] : candidate.OriginalName;
+                var name = fallbackName;
+                var symbols = useLegacyFamily ? legacySymbols[client] : originalSymbols[client];
                 for (int suffix = 1; accessorOwners.ContainsKey((client, name)) || HasAccessorConflict(client, name) ||
                     HasEnclosingMemberConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
                     symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
@@ -119,7 +125,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     (allocatedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
                         symbolOwners.TryGetValue(symbol.Name, out var owners) && (owners.Count > 1 || !owners.Contains(client)))); suffix++)
                 {
-                    name = $"{candidate.OriginalName}{suffix}";
+                    name = $"{fallbackName}{suffix}";
                     symbols = GetGeneratedClientSymbols(client, name, originalNamespaces[client]).ToArray();
                 }
                 allocatedNames.UnionWith(symbols.Select(symbol => symbol.Name));
@@ -131,6 +137,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             }
             return result;
 
+            bool HasCompanionCustomization(InputClient client,
+                IEnumerable<(string Name, string Namespace, bool Shared, ClientSymbolKind Kind)> symbols)
+                => symbols.Any(symbol => symbol.Kind != ClientSymbolKind.Client &&
+                    !projectedSymbols[client].Any(projected => projected.Kind == symbol.Kind &&
+                        projected.Name == symbol.Name && projected.Namespace == symbol.Namespace) &&
+                    (ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(symbol.Namespace, symbol.Name) is not null ||
+                     ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(symbol.Namespace, symbol.Name) is not null));
+
             bool HasAccessorConflict(InputClient client, string name)
             {
                 if (!ClientProvider.CanBeInitializedByParent(client))
@@ -140,10 +154,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 var accessorName = ClientProvider.GetClientAccessorName(name);
                 var key = (client.Parent!, accessorName);
                 var parentName = ClientProvider.GetClientNameCandidate(client.Parent!);
+                var customParent = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                    parentName.Namespace, parentName.FinalName);
                 return allocatedAccessors.Contains(key) ||
                     accessorOwners.TryGetValue(key, out var owners) && (owners.Count > 1 || !owners.Contains(client)) ||
                     accessorName == parentName.FinalName || accessorName == parentName.OriginalName ||
                     result.TryGetValue(client.Parent!, out var allocatedParentName) && accessorName == allocatedParentName ||
+                    customParent?.Properties.Any(property => property.ExplicitInterface is null && property.Name == accessorName) == true ||
+                    customParent?.Fields.Any(field => field.Name == accessorName) == true ||
                     ClientProvider.GetReservedOperationNames(client.Parent!).Contains(accessorName, StringComparer.Ordinal);
             }
         }
@@ -242,7 +260,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 var candidate = ClientProvider.GetClientNameCandidate(client);
                 var originalNamespace = string.IsNullOrEmpty(client.Namespace) ? PrimaryNamespace : GetCleanNameSpace(client.Namespace);
                 return GetGeneratedClientSymbols(client, candidate.FinalName, candidate.Namespace)
-                    .Concat(GetGeneratedClientSymbols(client, candidate.OriginalName, originalNamespace)).Distinct().Select(symbol =>
+                    .Concat(GetGeneratedClientSymbols(client, candidate.OriginalName, originalNamespace))
+                    .Concat(GetGeneratedClientSymbols(client,
+                        client.IsExactName ? candidate.OriginalName : candidate.OriginalName.NormalizeLegacyCSharpAcronyms(),
+                        originalNamespace)).Distinct().Select(symbol =>
                     (symbol.Name, symbol.Namespace, symbol.Name == candidate.Name ? candidate.OriginalName : symbol.Name));
             });
 

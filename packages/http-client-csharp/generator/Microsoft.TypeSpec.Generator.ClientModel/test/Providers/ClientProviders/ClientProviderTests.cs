@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP IPECDH
+// cspell:ignore DBOS IPDBOSIP IPECDH IPHTTP
 
 using System;
 using System.ClientModel;
@@ -1878,6 +1878,49 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             {
                 Assert.IsTrue(provider.CanonicalView.Properties.Any(property => property.Name == "CustomValue"));
             }
+        }
+
+        [Test]
+        public async Task LegacyCompanionNamesPreserveOwnership([Values("Options", "Settings")] string companion,
+            [Values(false, true)] bool previousContract, [Values(false, true)] bool literalOwner)
+        {
+            const string originalName = "PublicIpHTTPClient";
+            const string legacyName = "PublicIPHTTPClient";
+            var input = InputFactory.Client(originalName, parameters:
+                [InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                    defaultValue: InputFactory.Constant.String("default"), scope: InputParameterScope.Client)]);
+            var literal = InputFactory.Client(legacyName, isExactName: true, parameters:
+                [InputFactory.MethodParameter("account", InputPrimitiveType.String,
+                    defaultValue: InputFactory.Constant.String("default"), scope: InputParameterScope.Client)]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync(companion);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => literalOwner ? [input, literal] : [input],
+                compilation: previousContract ? null : () => Task.FromResult(customization),
+                lastContractCompilation: previousContract ? () => Task.FromResult(customization) : null);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = factory.CreateClient(input)!;
+            TypeProvider provider = companion == "Options" ? client.ClientOptions! : client.ClientSettings!;
+            var owner = literalOwner ? factory.CreateClient(literal)! : client;
+            TypeProvider ownedCompanion = companion == "Options" ? owner.ClientOptions! : owner.ClientSettings!;
+
+            Assert.AreEqual(legacyName, owner.Name);
+            Assert.IsNotNull(previousContract ? ownedCompanion.LastContractView : ownedCompanion.CustomCodeView);
+            if (!previousContract)
+            {
+                Assert.IsTrue(ownedCompanion.CanonicalView.Properties.Any(property => property.Name == "CustomValue"));
+            }
+            if (literalOwner)
+            {
+                Assert.AreNotSame(client, owner);
+                Assert.AreNotEqual(client.Type, owner.Type);
+                Assert.IsNull(previousContract ? provider.LastContractView : provider.CustomCodeView);
+            }
+            else
+            {
+                Assert.AreEqual(legacyName + companion, provider.Name);
+            }
+            Assert.AreEqual(originalName, input.Name);
+            await CompileGeneratedClientsAsync(previousContract ? null : customization.SyntaxTrees.Where(tree =>
+                System.IO.Path.GetFileName(tree.FilePath).StartsWith("Legacy", StringComparison.Ordinal)));
         }
 
         [Test]
@@ -6869,6 +6912,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
                 method.Signature.ReturnType?.Equals(childProvider.Type) == true);
             Assert.AreNotEqual(parentProvider.Name, accessor.Signature.Name);
             Assert.AreEqual(childProvider.Type, accessor.Signature.ReturnType);
+        }
+
+        [TestCase("Property", "HTTP")]
+        [TestCase("Field", "HTTP")]
+        [TestCase("ExplicitInterface", "Http")]
+        public async Task ChildAccessorsReserveParentCustomMembers(string fixture, string expectedChildName)
+        {
+            var parent = InputFactory.Client("ParentClient");
+            var child = InputFactory.Client("HTTP", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync(fixture);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [parent, child],
+                compilation: () => Task.FromResult(customization));
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var provider = factory.CreateClient(child)!;
+
+            await CompileGeneratedClientsAsync(customization.SyntaxTrees.Where(tree =>
+                tree.FilePath.EndsWith("ParentClient.cs", StringComparison.Ordinal)));
+
+            Assert.AreEqual(expectedChildName, provider.Name);
+            Assert.IsTrue(factory.CreateClient(parent)!.Methods.Any(method => method.Signature.ReturnType?.Equals(provider.Type) == true));
         }
 
         private static async Task<Assembly> CompileGeneratedClientsAsync(IEnumerable<SyntaxTree>? customSources = null)

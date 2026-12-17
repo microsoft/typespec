@@ -122,6 +122,9 @@ Factory-provided initialization names are checked before accepting client correc
 model-typed inputs. An original options/settings customization keeps its associated client identity
 when a rename would disconnect that companion. Historical contract lookup runs before accepting
 an enclosing-name backoff, so collision protection does not discard an existing published type.
+Companion-only customizations and contracts also reserve the historical acronym family, such as
+`PublicIPHTTPClientOptions` and `PublicIPHTTPClientSettings`. A literal client input owns that family
+before an alias; otherwise the associated client retains the historical spelling to keep its companion.
 Backing-symbol checks follow the effective enum provider, including fixed enums customized into
 structs. A client fallback ignores only its own provisional projections; other input owners and
 already allocated names still block it, preserving case-only companion customizations safely.
@@ -131,6 +134,8 @@ including unchanged and list-normalized operation names, without merging the inp
 Child accessors reserve their names within the parent, including sibling accessor aliases and parent
 operations. Distinct child types cannot be corrected onto the same parameterless accessor or change
 which parent operation a call selects.
+Non-explicit handwritten parent properties and fields also own accessor names; explicit interface
+properties do not prevent an otherwise valid accessor correction.
 Parent type names and child accessors reserve each other in both directions, including original,
 corrected, and allocated fallback names.
 When a customized enum struct must keep its type name, a conflicting private backing-field name is
