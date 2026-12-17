@@ -1751,6 +1751,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             }
         }
 
+        [Test]
+        public async Task ClientCorrectionsReserveUnknownModelDeclarations([Values(false, true)] bool modelFirst)
+        {
+            var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isDiscriminator: true);
+            var model = InputFactory.Model("HttpClient", @namespace: "Sample", properties: [discriminator]);
+            var input = InputFactory.Client("UnknownHTTPClient");
+            MockHelpers.LoadMockGenerator(clients: () => [input], inputModels: () => [model]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            if (modelFirst)
+            {
+                factory.CreateModel(model);
+            }
+            var client = factory.CreateClient(input)!;
+            var unknownInput = model.DiscriminatedSubtypes.Values.Single(value => value.IsUnknownDiscriminatorModel);
+            var unknown = factory.CreateModel(unknownInput)!;
+            await CompileGeneratedClientsAsync();
+
+            Assert.AreEqual("UnknownHttpClient", unknown.Name);
+            Assert.AreEqual("UnknownHTTPClient", client.Name);
+            Assert.AreNotEqual(client.Type, unknown.Type);
+            Assert.AreSame(unknown, factory.CSharpTypeMap[unknown.Type]);
+            Assert.IsTrue(ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders.Contains(unknown));
+        }
+
         [TestCase("Settings")]
         [TestCase("Options")]
         public void AcronymClientNamesReserveGeneratedCompanions(string suffix)

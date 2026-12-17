@@ -147,7 +147,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
         private HashSet<(string Name, string Namespace)> GetReservedInputTypeNames(IEnumerable<InputType> declarations)
         {
             var result = new HashSet<(string Name, string Namespace)>();
-            foreach (var type in declarations.Where(type => type.External is null))
+            var inputTypes = declarations.ToArray();
+            var unknownModels = inputTypes.OfType<InputModelType>().SelectMany(model =>
+                model.DiscriminatedSubtypes.Values.Where(variant => variant.IsUnknownDiscriminatorModel));
+            foreach (var type in inputTypes.Concat(unknownModels).Distinct().Where(type => type.External is null))
             {
                 TypeProvider? provider = type switch
                 {

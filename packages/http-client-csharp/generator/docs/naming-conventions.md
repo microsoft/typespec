@@ -107,6 +107,8 @@ An enclosing type correction is also skipped or disambiguated when an unchanged 
 collide with the new class name. Inherited effective property names participate in sibling ownership,
 while genuine overrides retain their shared identity. Canonical direct inputs own explicit type
 mappings before suffix aliases; client allocation reserves customized model/enum identities too.
+Synthesized unknown discriminator variants participate in the same reservation, even when they are
+not listed as top-level input models.
 Projecting an input property already declared by a base model again retains that input identity even
 when a downstream provider omits `PropertyProvider.InputProperty`; it is not a competing inherited
 member. This keeps date-time projections such as `createdDate` -> `CreatedOn` from becoming duplicate
