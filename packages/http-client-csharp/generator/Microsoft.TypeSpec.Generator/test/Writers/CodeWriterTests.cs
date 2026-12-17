@@ -60,7 +60,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Writers
             var inner = new CSharpType("Inner", "", false, false, outer, [], true, false);
             using var writer = new CodeWriter();
             writer.Append($"{inner}");
-            Assert.That(writer.ToString(false), Is.EqualTo("global::Outer<string>.Inner"));
+            var output = writer.ToString();
+            Assert.That(output, Does.EndWith("global::Outer<string>.Inner"));
+            Assert.That(output, Does.Not.Contain("using ;"));
         }
 
         [Test]

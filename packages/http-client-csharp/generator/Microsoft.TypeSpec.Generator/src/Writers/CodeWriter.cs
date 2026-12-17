@@ -488,7 +488,7 @@ namespace Microsoft.TypeSpec.Generator
 
         public void UseNamespace(string @namespace)
         {
-            if (_collectedDeclarations is not null || _currentNamespace == @namespace)
+            if (_collectedDeclarations is not null || string.IsNullOrEmpty(@namespace) || _currentNamespace == @namespace)
             {
                 return;
             }
