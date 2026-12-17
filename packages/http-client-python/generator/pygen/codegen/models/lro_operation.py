@@ -96,6 +96,7 @@ class LROOperationBase(OperationBase[LROResponseType]):
     def metadata_uses_models(self) -> bool:
         return self.code_model.options["models-mode"] in ("dpg", "msrest") and not (
             self.code_model.generate_typeddict_only
+            or (isinstance(self.status_monitor_type, ModelType) and self.status_monitor_type.is_typed_dict_only)
         )
 
     def _metadata_path(self, properties: list[Property]) -> list[str]:
@@ -202,22 +203,16 @@ class LROOperationBase(OperationBase[LROResponseType]):
             )
             if (
                 (self.status_metadata or self.operation_id_path)
-                and self.code_model.options["models-mode"] == "msrest"
+                and self.metadata_uses_models
                 and self.status_monitor_type
             ):
                 file_import.merge(self.status_monitor_type.imports(**kwargs))
-            if (
-                (self.status_metadata or self.operation_id_path)
-                and self.code_model.options["models-mode"] == "dpg"
-                and not self.code_model.generate_typeddict_only
-            ):
-                if self.status_monitor_type:
-                    file_import.merge(self.status_monitor_type.imports(**kwargs))
-                file_import.add_submodule_import(
-                    self.code_model.get_relative_import_path(serialize_namespace, module_name="_utils.model_base"),
-                    "_deserialize",
-                    ImportType.LOCAL,
-                )
+                if self.code_model.options["models-mode"] == "dpg":
+                    file_import.add_submodule_import(
+                        self.code_model.get_relative_import_path(serialize_namespace, module_name="_utils.model_base"),
+                        "_deserialize",
+                        ImportType.LOCAL,
+                    )
         return file_import
 
 

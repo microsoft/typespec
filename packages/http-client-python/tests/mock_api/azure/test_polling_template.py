@@ -11,6 +11,7 @@ import json
 import pytest
 from azure.core.pipeline import PipelineContext, PipelineResponse
 from azure.core.pipeline.transport import HttpRequest
+from azure.core.polling import AsyncNoPolling, NoPolling
 from azure.core.polling.base_polling import BadStatus
 from azure.core.utils import case_insensitive_dict
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -373,6 +374,20 @@ async def test_metadata_poller_constructor_and_resume_accept_missing_metadata(po
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
+async def test_resume_no_polling_with_decoded_response(polling, async_mode):
+    strategy = AsyncNoPolling if async_mode else NoPolling
+    poller_class = polling.AsyncMetadataLROPoller if async_mode else polling.MetadataLROPoller
+    original = strategy()
+    original.initialize(None, {"result": "ready"}, lambda response: response["result"])
+    resumed = poller_class.from_continuation_token(
+        strategy(), original.get_continuation_token(), deserialization_callback=lambda response: response["result"]
+    )
+    assert (await resumed.result() if async_mode else resumed.result()) == "ready"
+    assert resumed.details == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("async_mode", [False, True], ids=["sync", "async"])
 async def test_public_resume_restores_metadata_from_polling_method(polling, async_mode):
     def run_sync(request, **kwargs):
         return pipeline_response({"status": "Succeeded", "progress": 7, "id": "body-id"})
@@ -427,10 +442,15 @@ def test_lro_response_is_available_for_deserialization(models_mode, generate_typ
 
 
 @pytest.mark.parametrize(
-    "models_mode, expected",
-    [("dpg", ["parent_", "class_"]), ("msrest", ["parent_", "class_"]), ("none", ["wire.parent", "wire.class"])],
+    "models_mode, typed_dict_only, expected",
+    [
+        ("dpg", False, ["parent_", "class_"]),
+        ("msrest", False, ["parent_", "class_"]),
+        ("none", False, ["wire.parent", "wire.class"]),
+        ("dpg", True, ["wire.parent", "wire.class"]),
+    ],
 )
-def test_monitor_metadata_paths_use_model_names_or_wire_names(models_mode, expected):
+def test_monitor_metadata_paths_use_model_names_or_wire_names(models_mode, typed_dict_only, expected):
     code_model = CodeModel(
         {
             "namespace": "sample",
@@ -453,6 +473,7 @@ def test_monitor_metadata_paths_use_model_names_or_wire_names(models_mode, expec
             "base": "dpg",
             "name": "Monitor",
             "snakeCaseName": "monitor",
+            "typedDictOnly": typed_dict_only,
             "properties": [
                 {
                     "wireName": "wire.parent",
@@ -741,8 +762,8 @@ def test_lro_paging_response_uses_the_metadata_poller(async_mode):
 
 
 @pytest.mark.parametrize("internal", [False, True])
-@pytest.mark.parametrize("mode", ["msrest", "dpg"])
-def test_monitor_deserializer_handles_internal_models(internal, mode):
+@pytest.mark.parametrize("mode, typed_dict_only", [("msrest", False), ("dpg", False), ("dpg", True)])
+def test_monitor_deserializer_handles_internal_models(internal, mode, typed_dict_only):
     from pygen.codegen.models.model_type import MsrestModelType
 
     class _Monitor(MsrestModelType):
@@ -767,7 +788,7 @@ def test_monitor_deserializer_handles_internal_models(internal, mode):
         status_wire_paths=[("progress", ["percentComplete"])],
         operation_id_path=None,
         operation_id_wire_path=None,
-        metadata_uses_models=True,
+        metadata_uses_models=not typed_dict_only,
         status_monitor_type=_Monitor(),
         lro_options={},
         parameters=SimpleNamespace(path=[]),
@@ -777,6 +798,9 @@ def test_monitor_deserializer_handles_internal_models(internal, mode):
         get_poller_with_response_type=lambda async_mode: "MetadataLROPoller[Any]",
     )
     generated = "\n".join(serializer.return_lro_poller(builder))
+    if typed_dict_only:
+        assert "    deserialize_monitor=lambda value: value," in generated.splitlines()
+        return
     deserialize = "self._deserialize" if mode == "msrest" else "_deserialize"
     annotation = "_models._models.Monitor" if internal else ("'Monitor'" if mode == "msrest" else "_models.Monitor")
     comment = "  # pylint: disable=protected-access" if internal else ""

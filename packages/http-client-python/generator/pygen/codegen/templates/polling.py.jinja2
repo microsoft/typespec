@@ -181,7 +181,9 @@ class _{{ prefix }}MetadataLROPoller({{ prefix }}LROPoller[T]):
         if isinstance(polling_method, _{{ prefix }}MetadataPolling):
             # The strategy records monitor responses; share state so details reflect them.
             polling_method._lro_metadata = self._lro_metadata
-        self._lro_metadata.initialize(initial_response.http_response)
+        http_response = getattr(initial_response, "http_response", None)
+        if http_response is not None:
+            self._lro_metadata.initialize(http_response)
         super().__init__(client, initial_response, deserialization_callback, polling_method)
 
     @property

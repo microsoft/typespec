@@ -1857,7 +1857,11 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
                 retval.append(f"        {name!r}: {path!r},")
             deserialize = "value"
             deserialize_comment = ""
-            if (builder.status_metadata or builder.operation_id_path) and builder.status_monitor_type:
+            if (
+                (builder.status_metadata or builder.operation_id_path)
+                and builder.status_monitor_type
+                and builder.metadata_uses_models
+            ):
                 if self.code_model.options["models-mode"] == "msrest":
                     serialization_type = builder.status_monitor_type.serialization_type(
                         serialize_namespace=self.serialize_namespace
@@ -1870,7 +1874,7 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
                     else:
                         serialization_type = repr(serialization_type)
                     deserialize = f"self._deserialize({serialization_type}, value)"
-                elif self.code_model.options["models-mode"] == "dpg" and not self.code_model.generate_typeddict_only:
+                elif self.code_model.options["models-mode"] == "dpg":
                     annotation = builder.status_monitor_type.type_annotation(
                         serialize_namespace=self.serialize_namespace, is_operation_file=True
                     )
