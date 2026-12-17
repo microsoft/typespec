@@ -145,7 +145,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
-            foreach (var parameter in ClientProvider.GetClientInitializationParameters(inputClient))
+            foreach (var parameter in ScmCodeModelGenerator.Instance.TypeFactory.GetClientInitializationParameters(inputClient))
             {
                 // Check if parameter is NOT an ApiVersion or Endpoint parameter
                 if (!parameter.IsApiVersion)

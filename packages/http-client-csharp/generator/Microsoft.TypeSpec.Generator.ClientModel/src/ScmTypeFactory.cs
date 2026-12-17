@@ -26,6 +26,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
         private Dictionary<InputClient, ClientProvider?>? _clientCache;
         private Dictionary<InputClient, ClientProvider?> ClientCache => _clientCache ??= [];
 
+        private readonly Dictionary<InputClient, IReadOnlyList<InputParameter>> _clientInitializationParameters = [];
+        internal IReadOnlyList<InputParameter> GetClientInitializationParameters(InputClient client)
+        {
+            if (!_clientInitializationParameters.TryGetValue(client, out var parameters))
+            {
+                parameters = ClientProvider.BuildClientInitializationParameters(client);
+                _clientInitializationParameters.Add(client, parameters);
+            }
+            return parameters;
+        }
+
         private IReadOnlyDictionary<InputClient, string>? _clientNames;
         internal IReadOnlyDictionary<InputClient, string> ClientNames => _clientNames ??= BuildClientNames();
 
@@ -34,16 +45,65 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             var input = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace;
             // A child can also be listed as a root; only repeated input objects are the same declaration.
             var candidates = input.Clients.Distinct().ToDictionary(client => client, ClientProvider.GetClientNameCandidate);
+            var originalNamespaces = candidates.Keys.ToDictionary(client => client,
+                client => string.IsNullOrEmpty(client.Namespace) ? PrimaryNamespace : GetCleanNameSpace(client.Namespace));
             var projectedSymbols = candidates.ToDictionary(pair => pair.Key,
                 pair => GetGeneratedClientSymbols(pair.Key, pair.Value.FinalName, pair.Value.Namespace).ToArray());
             var originalSymbols = candidates.ToDictionary(pair => pair.Key,
-                pair => GetGeneratedClientSymbols(pair.Key, pair.Value.OriginalName,
-                    string.IsNullOrEmpty(pair.Key.Namespace) ? PrimaryNamespace : GetCleanNameSpace(pair.Key.Namespace)).ToArray());
+                pair => GetGeneratedClientSymbols(pair.Key, pair.Value.OriginalName, originalNamespaces[pair.Key]).ToArray());
+            var symbolOwners = new Dictionary<string, HashSet<InputClient>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var client in candidates.Keys)
+            {
+                foreach (var symbol in projectedSymbols[client].Concat(originalSymbols[client]))
+                {
+                    if (!symbolOwners.TryGetValue(symbol.Name, out var owners))
+                    {
+                        symbolOwners.Add(symbol.Name, owners = new HashSet<InputClient>(ReferenceEqualityComparer.Instance));
+                    }
+                    owners.Add(client);
+                }
+            }
             var occupiedNames = projectedSymbols.Values.SelectMany(symbols => symbols).Select(symbol => symbol.Name)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var originalNames = originalSymbols.Values.SelectMany(symbols => symbols).Select(symbol => symbol.Name)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var reservedTypes = input.Models.Cast<InputType>().Concat(input.Enums)
+            var reservedTypes = GetReservedInputTypeNames(input.Models.Cast<InputType>().Concat(input.Enums));
+            var result = new Dictionary<InputClient, string>();
+            foreach (var (client, candidate) in candidates)
+            {
+                if (!candidate.CanRename)
+                {
+                    result.Add(client, candidate.Name);
+                    continue;
+                }
+                var unchangedSymbols = originalSymbols[client].Select(symbol => (symbol.Name, symbol.Namespace)).ToHashSet();
+                var conflicts = projectedSymbols[client]
+                    .Where(symbol => !symbol.Shared && !unchangedSymbols.Contains((symbol.Name, symbol.Namespace)))
+                    .Any(symbol => reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
+                        symbolOwners[symbol.Name].Count > 1);
+                if (!conflicts)
+                {
+                    result.Add(client, candidate.Name);
+                    continue;
+                }
+
+                var name = candidate.OriginalName;
+                var symbols = originalSymbols[client];
+                for (int suffix = 1; symbols.Any(symbol => !symbol.Shared &&
+                    (occupiedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
+                        (name != candidate.OriginalName && originalNames.Contains(symbol.Name)))); suffix++)
+                {
+                    name = $"{candidate.OriginalName}{suffix}";
+                    symbols = GetGeneratedClientSymbols(client, name, originalNamespaces[client]).ToArray();
+                }
+                occupiedNames.UnionWith(symbols.Select(symbol => symbol.Name));
+                result.Add(client, name);
+            }
+            return result;
+        }
+
+        private HashSet<(string Name, string Namespace)> GetReservedInputTypeNames(IEnumerable<InputType> declarations)
+            => declarations
                 .Where(type => type.External is null)
                 .Select(type =>
                 {
@@ -58,34 +118,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                         Namespace: string.IsNullOrEmpty(typeNamespace) ? PrimaryNamespace : GetCleanNameSpace(typeNamespace));
                 })
                 .ToHashSet();
-            var result = new Dictionary<InputClient, string>();
-            foreach (var (client, candidate) in candidates)
-            {
-                var conflicts = projectedSymbols[client].Where(symbol => !symbol.Shared &&
-                    !originalSymbols[client].Any(original => original.Name == symbol.Name && original.Namespace == symbol.Namespace))
-                    .Any(symbol => reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
-                        candidates.Keys.Where(other => !ReferenceEquals(other, client)).Any(other =>
-                            projectedSymbols[other].Concat(originalSymbols[other]).Any(otherSymbol =>
-                                string.Equals(symbol.Name, otherSymbol.Name, StringComparison.OrdinalIgnoreCase))));
-                if (!candidate.CanRename || !conflicts)
-                {
-                    result.Add(client, candidate.Name);
-                    continue;
-                }
-
-                var name = candidate.OriginalName;
-                var originalNamespace = string.IsNullOrEmpty(client.Namespace) ? PrimaryNamespace : GetCleanNameSpace(client.Namespace);
-                for (int suffix = 1; GetGeneratedClientSymbols(client, name, originalNamespace).Where(symbol => !symbol.Shared)
-                    .Any(symbol => occupiedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
-                        (name != candidate.OriginalName && originalNames.Contains(symbol.Name))); suffix++)
-                {
-                    name = $"{candidate.OriginalName}{suffix}";
-                }
-                occupiedNames.UnionWith(GetGeneratedClientSymbols(client, name, originalNamespace).Select(symbol => symbol.Name));
-                result.Add(client, name);
-            }
-            return result;
-        }
 
         private IEnumerable<(string Name, string Namespace, bool Shared)> GetGeneratedClientSymbols(
             InputClient client, string name, string typeNamespace)

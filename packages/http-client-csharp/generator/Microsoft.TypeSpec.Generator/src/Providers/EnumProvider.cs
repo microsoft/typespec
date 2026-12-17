@@ -78,14 +78,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }) ? name : normalizedName;
         }
 
-        internal (string Name, string FinalName, string OriginalName, string FallbackName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
+        internal TypeNameCandidate GetNameForCollisionCheck()
         {
             var name = BuildNameWithoutCollisionCheck();
             var originalName = _inputType!.IsExactName ? _inputType.Name : _inputType.Name.ToIdentifierName();
             var typeNamespace = BuildNamespace();
             var customType = base.BuildCustomCodeView(name, typeNamespace);
             var canRename = !_inputType.IsExactName && name != originalName && name == NormalizeTypeName(originalName);
-            return (name, customType?.Name ?? name, originalName, originalName, typeNamespace,
+            return new(name, customType?.Name ?? name, originalName, originalName, typeNamespace,
                 customType?.Type.Namespace ?? typeNamespace, canRename,
                 CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
         }

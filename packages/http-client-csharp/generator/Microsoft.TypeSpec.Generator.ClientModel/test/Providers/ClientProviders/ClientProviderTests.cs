@@ -1838,6 +1838,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public void InitializationNameProjectionBuildsLinearIndexes()
+        {
+            const int count = 16;
+            var parameters = Enumerable.Range(0, count).Select(index =>
+                InputFactory.MethodParameter($"sourceIoStream{index}", InputPrimitiveType.String,
+                    isRequired: true, scope: InputParameterScope.Client)).ToArray();
+            var input = InputFactory.Client("TestClient", parameters: parameters);
+            int calls = 0;
+            MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: parameter =>
+            {
+                if (parameters.Contains(parameter))
+                {
+                    calls++;
+                }
+                return new ParameterProvider(parameter);
+            });
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            calls = 0;
+            var properties = client.ClientSettings!.Properties;
+
+            CollectionAssert.AreEqual(Enumerable.Range(0, count).Select(index => $"SourceIOStream{index}"),
+                properties.Where(property => property.Name.StartsWith("Source", StringComparison.Ordinal)).Select(property => property.Name));
+            Assert.LessOrEqual(calls, count * 4, "Projection should not recreate every sibling parameter for each property.");
+            Assert.AreSame(client.GetClientInitializationParameters(), client.GetClientInitializationParameters());
+        }
+
+        [Test]
         public async Task PublishedClientConstructorOrderPreservesForwardedValues()
         {
             var first = InputFactory.MethodParameter("first", InputPrimitiveType.String,

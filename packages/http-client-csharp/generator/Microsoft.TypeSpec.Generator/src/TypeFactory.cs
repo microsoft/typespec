@@ -44,7 +44,7 @@ namespace Microsoft.TypeSpec.Generator
         private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) BuildDeclarationNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
-            var candidates = new Dictionary<InputType, (string Name, string FinalName, string OriginalName, string FallbackName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
+            var candidates = new Dictionary<InputType, TypeNameCandidate>();
             var nameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var reservedNames = GetReservedModelTypeNames().ToArray();
             var originalNames = reservedNames.Select(type => type.OriginalName).ToHashSet(StringComparer.Ordinal);
