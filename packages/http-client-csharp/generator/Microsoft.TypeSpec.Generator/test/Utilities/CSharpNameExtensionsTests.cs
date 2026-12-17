@@ -105,6 +105,29 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             Assert.AreEqual(actual, actual.NormalizeCSharpAcronyms(useCamelCase: true));
         }
 
+        [TestCase("AzureIoTConnectionString", "AzureIoTConnectionString", false)]
+        [TestCase("IoT", "IoT", false)]
+        [TestCase("ioTConnectionString", "ioTConnectionString", true)]
+        [TestCase("sourceIoTConnectionString", "sourceIoTConnectionString", true)]
+        [TestCase("IoXConnection", "IoXConnection", false)]
+        [TestCase("IoXYZConnection", "IoXYZConnection", false)]
+        [TestCase("IoStream", "IOStream", false)]
+        [TestCase("IOStream", "IOStream", false)]
+        [TestCase("IoStream", "ioStream", true)]
+        [TestCase("IOStream", "ioStream", true)]
+        [TestCase("IoHttpClient", "IOHttpClient", false)]
+        [TestCase("IoHTTPClient", "IOHttpClient", false)]
+        [TestCase("IoIP", "IOIP", false)]
+        [TestCase("IoIPv4Address", "IOIPv4Address", false)]
+        [TestCase("sourceIoIP", "sourceIOIP", true)]
+        [TestCase("IpV42IpV62Client", "IPV42IPV62Client", false)]
+        public void AcronymCorrectionsRequireSeparateFollowingTokens(string name, string expected, bool parameter)
+        {
+            var actual = name.NormalizeCSharpAcronyms(useCamelCase: parameter);
+            Assert.AreEqual(expected, actual);
+            Assert.AreEqual(expected, actual.NormalizeCSharpAcronyms(useCamelCase: parameter));
+        }
+
         [TestCase("Identity")]
         [TestCase("Position")]
         [TestCase("Ionic")]

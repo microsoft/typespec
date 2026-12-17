@@ -49,7 +49,9 @@ The following replacements apply to new model, enum, and client type names, mode
 members, and public operation names:
 
 Internal input model/enum declarations and their members, internal discriminator properties, and
-internal operations/parameters do not receive acronym corrections. Framework and third-party types
+internal operations/parameters do not receive the new acronym corrections. Effective type visibility
+includes handwritten `CodeGenType` partials, even when input access is omitted; the pre-existing
+IP/DB/OS and date/time conversions remain compatible with the baseline. Framework and third-party types
 are referenced using their existing C# identities, not renamed. Private implementation helpers do
 not receive independent acronym corrections; names derived from a public declaration can follow that
 declaration so generated references remain consistent.
@@ -78,6 +80,9 @@ an unfamiliar uppercase run into guessed dictionary entries: `HTTPXMLClient`, `I
 `XHTTPClient` are left unchanged. Already-separated input such as `HttpIpAddress` becomes
 `HttpIPAddress`. `Identity`, `Position`, `Ionic`, and `Ipaddress` remain unchanged. Matching is
 case-sensitive except at the beginning of a method parameter.
+A new lowercase-ending correction also needs a distinct following word or complete known token:
+`IoStream` and `IoIP` are separated, whereas `IoT`, `AzureIoTConnectionString`, and `IoXYZConnection`
+retain their mixed or ambiguous spelling rather than interpreting only their `Io` prefix.
 
 If an acronym correction would merge distinct sibling properties or enum members, the emitter
 retains their pre-correction spelling. For example, `sourceECDHKey` stays `SourceECDHKey` when
@@ -95,6 +100,10 @@ An enclosing type correction is also skipped or disambiguated when an unchanged 
 collide with the new class name. Inherited effective property names participate in sibling ownership,
 while genuine overrides retain their shared identity. Canonical direct inputs own explicit type
 mappings before suffix aliases; client allocation reserves customized model/enum identities too.
+Projecting an input property already declared by a base model again retains that input identity even
+when a downstream provider omits `PropertyProvider.InputProperty`; it is not a competing inherited
+member. This keeps date-time projections such as `createdDate` -> `CreatedOn` from becoming duplicate
+same-wire properties in derived models.
 Factory-provided initialization names are checked before accepting client corrections, including
 model-typed inputs. An original options/settings customization keeps its associated client identity
 when a rename would disconnect that companion. Historical contract lookup runs before accepting

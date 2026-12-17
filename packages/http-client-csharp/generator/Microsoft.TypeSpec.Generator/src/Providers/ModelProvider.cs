@@ -93,6 +93,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         public bool IsUnknownDiscriminatorModel => _inputModel.IsUnknownDiscriminatorModel;
 
+        internal bool DeclaresInputProperty(InputProperty property)
+            => property is InputModelProperty modelProperty &&
+                _inputModel.Properties.Any(candidate => candidate.OriginalName == modelProperty.OriginalName);
+
         internal bool HasTypeIdentity(CSharpType type)
             => string.IsNullOrEmpty(type.Namespace)
                 ? type.Name == (CachedType?.Name ?? CustomCodeView?.Name ?? BuildName()) :

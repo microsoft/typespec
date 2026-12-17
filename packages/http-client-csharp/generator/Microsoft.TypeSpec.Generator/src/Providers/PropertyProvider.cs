@@ -116,9 +116,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (!inputProperty.IsExactName)
             {
                 var isDateTime = inputProperty.Type.IsDateTimeInputType();
-                var canonicalName = inputProperty.EnclosingType?.Access != "internal" && MethodSignatureHelper.IsPublicApi(Modifiers)
+                var canonicalName = MethodSignatureHelper.IsPublicApi(enclosingType.DeclarationModifiers) && MethodSignatureHelper.IsPublicApi(Modifiers)
                     ? identifierName.NormalizeCSharpAcronyms(isDateTime)
-                    : isDateTime ? identifierName.NormalizeDateTimeSuffix() : identifierName;
+                    : identifierName.NormalizeLegacyCSharpAcronyms(isDateTime);
                 var enclosingTypeName = enclosingType.Name;
                 if (canonicalName != identifierName &&
                     IsClaimedBySiblingProperty(AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType))
@@ -277,6 +277,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             for (var baseModel = (enclosingType as ModelProvider)?.BaseModelProvider; baseModel is not null;
                 baseModel = baseModel.BaseModelProvider)
             {
+                // A projected or overridden base input is the same declaration even if its provider omits InputProperty.
+                if (baseModel.DeclaresInputProperty(inputProperty))
+                {
+                    continue;
+                }
                 foreach (var inherited in baseModel.CanonicalView.Properties)
                 {
                     if (inputProperty is InputModelProperty current && inherited.InputProperty is InputModelProperty original &&

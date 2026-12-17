@@ -91,7 +91,10 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     if (boundaryIndex < name.Length &&
                         (!char.IsUpper(name[boundaryIndex]) ||
                          (!useLegacyRules && char.IsUpper(name[boundaryIndex - 1]) &&
-                          (boundaryIndex + 1 == name.Length || !char.IsLower(name[boundaryIndex + 1])))))
+                          (boundaryIndex + 1 == name.Length || !char.IsLower(name[boundaryIndex + 1]))) ||
+                         (!useLegacyRules && char.IsLower(name[boundaryIndex - 1]) &&
+                          Array.IndexOf(_legacyAcronymRenamingRules, rule) < 0 &&
+                          !StartsSeparateToken(name, boundaryIndex))))
                     {
                         continue;
                     }
@@ -116,6 +119,30 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 
             normalizedName.Append(name, segmentStart, name.Length - segmentStart);
             return normalizedName.ToString();
+        }
+
+        private static bool StartsSeparateToken(string name, int start)
+        {
+            if (start + 1 < name.Length && char.IsLower(name[start + 1]))
+            {
+                return true;
+            }
+            // A trailing capital can belong to a mixed-case token, not a separate word (for example IoT).
+            foreach (var rule in _acronymRenamingRules)
+            {
+                if (MatchesToken(rule.Source) || MatchesToken(rule.Replacement))
+                {
+                    return true;
+                }
+            }
+            return false;
+
+            bool MatchesToken(string token)
+            {
+                int end = start + token.Length;
+                return name.AsSpan(start).StartsWith(token, StringComparison.Ordinal) &&
+                    (end == name.Length || end + 1 < name.Length && char.IsUpper(name[end]) && char.IsLower(name[end + 1]));
+            }
         }
 
         internal static string NormalizeModelNameSuffix(this string name, bool isError)

@@ -862,7 +862,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private protected virtual string NormalizeTypeName(string name) => _inputType switch
         {
-            InputModelType { Access: "internal" } or InputEnumType { Access: "internal" } => name,
+            InputModelType { Access: "internal" } or InputEnumType { Access: "internal" } => name.NormalizeLegacyCSharpAcronyms(),
             _ => name.NormalizeCSharpAcronyms()
         };
 

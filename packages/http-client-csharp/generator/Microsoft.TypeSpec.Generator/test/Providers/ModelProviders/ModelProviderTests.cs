@@ -159,6 +159,38 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task InternalPartialPreservesEffectivePropertyScope()
+        {
+            Microsoft.CodeAnalysis.Compilation? compilation = null;
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime",
+                "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var input = InputFactory.Model("HTTPModel", properties:
+            [
+                InputFactory.Property("IoStream", InputPrimitiveType.String, wireName: "stream"),
+                InputFactory.Property("StartTime", dateTime, wireName: "startTime"),
+                InputFactory.Property("IpAddress", InputPrimitiveType.String, wireName: "address")
+            ]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: async () => compilation = await Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.AreNotEqual("internal", input.Access);
+            Assert.IsTrue(provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            CollectionAssert.AreEqual(new[] { "IoStream", "StartsOn", "IPAddress" }, provider.Properties.Select(property => property.Name));
+            CollectionAssert.AreEqual(new[] { "stream", "startTime", "address" }, provider.Properties.Select(property => property.WireInfo!.SerializedName));
+            var sourceTrees = compilation!.SyntaxTrees.Where(tree =>
+                System.IO.Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("HTTPModel.cs", StringComparison.Ordinal)).ToArray();
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(path));
+            var complete = compilation.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output));
+            Assert.IsEmpty(complete.GetDiagnostics().Where(diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
+                .Select(diagnostic => diagnostic.ToString()));
+        }
+
+        [Test]
         public void ModelCorrectionReservesUnchangedPropertyIdentities()
         {
             var input = InputFactory.Model("HTTPClient", properties:
@@ -238,6 +270,101 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 CollectionAssert.IsSubsetOf(new[] { "sourceECDiffieHellmanKey", "sourceECDHKey" }, parameters.Select(parameter => parameter.Name));
             }
             Assert.IsNotEmpty(output);
+        }
+
+        [TestCase("inherited")]
+        [TestCase("override")]
+        [TestCase("distinct")]
+        public void InheritedDateProjectionPreservesInputIdentity(string declaration)
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime",
+                "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var createdDate = InputFactory.Property("createdDate", dateTime, wireName: "createdDate");
+            var baseInput = InputFactory.Model("IssueBase", properties: [createdDate]);
+            List<InputModelProperty> properties = [InputFactory.Property("title", InputPrimitiveType.String)];
+            if (declaration != "inherited")
+            {
+                properties.Add(InputFactory.Property(declaration == "override" ? "createdDate" : "createdAt",
+                    dateTime, wireName: declaration == "override" ? "createdDate" : "otherDate"));
+            }
+            var derivedInput = InputFactory.Model("Issue", baseModel: baseInput, properties: properties);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput],
+                createModelCore: input => new InheritedProjectionModelProvider(input));
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var baseProvider = factory.CreateModel(baseInput)!;
+            var derived = factory.CreateModel(derivedInput)!;
+            var inherited = baseProvider.Properties.Single();
+            var output = new TypeProviderWriter(derived).Write().Content;
+
+            Assert.AreEqual("CreatedOn", inherited.Name);
+            Assert.IsNull(inherited.InputProperty);
+            Assert.AreEqual("createdDate", inherited.WireInfo!.SerializedName);
+            CollectionAssert.AreEqual(
+                declaration == "distinct" ? new[] { "Title", "CreatedAt" } : ["Title"],
+                derived.Properties.Select(property => property.Name));
+            Assert.IsFalse(derived.Properties.Any(property => property.WireInfo?.SerializedName == "createdDate"));
+            StringAssert.DoesNotContain("CreatedDate", output);
+            Assert.AreEqual(baseProvider.Type, derived.BaseType);
+            StringAssert.Contains("IssueBase", output);
+            if (declaration == "distinct")
+            {
+                Assert.AreEqual("otherDate", derived.Properties.Single(property => property.Name == "CreatedAt").WireInfo!.SerializedName);
+            }
+            Assert.AreSame(createdDate, baseInput.Properties.Single());
+            Assert.AreEqual(declaration == "inherited" ? 1 : 2, derivedInput.Properties.Count);
+        }
+
+        [TestCase("expiryTime", "ExpiryOn", true)]
+        [TestCase("firewallPublicIpAddress", "FirewallPublicIPAddress", false)]
+        public void InheritedProjectionPreservesLegacyNames(string inputName, string expectedName, bool date)
+        {
+            InputType type = date
+                ? new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String)
+                : InputPrimitiveType.String;
+            var property = InputFactory.Property(inputName, type, wireName: inputName);
+            var baseInput = InputFactory.Model("BaseModel", properties: [property]);
+            var derivedInput = InputFactory.Model("DerivedModel", baseModel: baseInput,
+                properties: [InputFactory.Property("title", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput],
+                createModelCore: input => new InheritedProjectionModelProvider(input));
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var baseProvider = factory.CreateModel(baseInput)!;
+            var derived = factory.CreateModel(derivedInput)!;
+
+            Assert.AreEqual(expectedName, baseProvider.Properties.Single().Name);
+            Assert.AreEqual(inputName, baseProvider.Properties.Single().WireInfo!.SerializedName);
+            CollectionAssert.AreEqual(new[] { "Title" }, derived.Properties.Select(member => member.Name));
+            Assert.IsNotEmpty(new TypeProviderWriter(derived).Write().Content);
+        }
+
+        // Downstream providers can project inherited inputs again and keep their own metadata instead of InputProperty.
+        private sealed class InheritedProjectionModelProvider : ModelProvider
+        {
+            private readonly InputModelType _input;
+
+            public InheritedProjectionModelProvider(InputModelType input) : base(input) => _input = input;
+
+            protected internal override PropertyProvider[] BuildProperties()
+            {
+                var inherited = BaseModelProvider?.CanonicalView.Properties.ToDictionary(property => property.Name)
+                    ?? new Dictionary<string, PropertyProvider>();
+                var result = new List<PropertyProvider>();
+                for (var model = _input; model is not null; model = model.BaseModel)
+                {
+                    foreach (var property in model.Properties)
+                    {
+                        var projection = new PropertyProvider(property, this);
+                        if (inherited.TryGetValue(projection.Name, out var existing) &&
+                            existing.WireInfo?.SerializedName == projection.WireInfo?.SerializedName)
+                        {
+                            continue;
+                        }
+                        result.Add(new PropertyProvider(projection.Description, projection.Modifiers, projection.Type,
+                            projection.Name, projection.Body, this, wireInfo: projection.WireInfo));
+                    }
+                }
+                return result.DistinctBy(property => property.Name).ToArray();
+            }
         }
 
         [Test]

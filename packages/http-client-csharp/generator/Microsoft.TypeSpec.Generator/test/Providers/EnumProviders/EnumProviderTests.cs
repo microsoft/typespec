@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS IPECDH IPHTTP readded
+// cspell:ignore DBOSIP IPDBOS IPECDH IPHTTP IOIP readded
 
 using System;
 using System.Collections.Generic;
@@ -1693,6 +1693,55 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
             Assert.AreEqual("HTTPStatus", provider.Name);
             Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+        }
+
+        [Test]
+        public async Task InternalPartialPreservesEffectiveEnumMemberScope([Values(false, true)] bool extensible)
+        {
+            Compilation? compilation = null;
+            var input = InputFactory.StringEnum("DataType", [("JSON", "JSON"), ("Ip", "ip")], isExtensible: extensible,
+                clientNamespace: "Azure.Security.Attestation");
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: async () => compilation = await Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.AreNotEqual("internal", input.Access);
+            Assert.IsTrue(provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            CollectionAssert.AreEqual(new[] { "JSON", "IP" }, provider.EnumValues.Select(value => value.Name));
+            Assert.AreEqual("JSON", provider.EnumValues.Single(value => value.Name == "JSON").Value);
+            var sourceTrees = compilation!.SyntaxTrees.Where(tree =>
+                System.IO.Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("DataType.cs", StringComparison.Ordinal)).ToArray();
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var complete = compilation.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output));
+            Assert.IsEmpty(complete.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                .Select(diagnostic => diagnostic.ToString()));
+        }
+
+        [TestCase("PiiCategory")]
+        [TestCase("PiiCategoriesExclude")]
+        public void MixedDomainTokenNamesRemainIntactInEnumOutput(string typeName)
+        {
+            var input = InputFactory.StringEnum(typeName,
+            [
+                ("AzureIoTConnectionString", "AzureIoTConnectionString"),
+                ("URL", "URL"),
+                ("IoStream", "ioStream"),
+                ("IoIP", "adjacent")
+            ], isExtensible: true);
+            MockHelpers.LoadMockGenerator(inputEnumTypes: [input]);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            CollectionAssert.AreEqual(new[] { "AzureIoTConnectionString", "Url", "IOStream", "IOIP" },
+                provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(input.Values.Select(value => value.Value), provider.EnumValues.Select(value => value.Value));
+            StringAssert.Contains("AzureIoTConnectionStringValue = \"AzureIoTConnectionString\"", output);
+            StringAssert.DoesNotContain("AzureIOTConnectionString", output);
+            StringAssert.Contains("UrlValue = \"URL\"", output);
         }
 
         [Test]

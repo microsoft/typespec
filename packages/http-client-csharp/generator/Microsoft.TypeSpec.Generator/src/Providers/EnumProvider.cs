@@ -187,13 +187,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
             for (int i = 0; i < previousNames.Length; i++)
             {
                 var name = previousNames[i];
-                if (_inputType?.Access == "internal" || inputValues[i].IsExactName || IsCustomizedValueName(name))
+                if (inputValues[i].IsExactName || IsCustomizedValueName(name))
                 {
                     normalizedNames[i] = name;
                     continue;
                 }
 
-                var normalizedName = name.NormalizeCSharpAcronyms();
+                var normalizedName = MethodSignatureHelper.IsPublicApi(DeclarationModifiers)
+                    ? name.NormalizeCSharpAcronyms()
+                    : name.NormalizeLegacyCSharpAcronyms();
                 var legacyName = name.NormalizeLegacyCSharpAcronyms();
                 if (IsCustomizedValueName(legacyName))
                 {
