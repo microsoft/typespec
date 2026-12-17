@@ -233,6 +233,7 @@
       "apiVersions": [],
       "namespace": "Payload.ContentNegotiation.DifferentBody",
       "crossLanguageDefinitionId": "Payload.ContentNegotiation.DifferentBody.PngImageAsJson",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {

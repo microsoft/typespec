@@ -11,6 +11,7 @@
       "apiVersions": [],
       "namespace": "Authentication.Http.Custom",
       "crossLanguageDefinitionId": "Authentication.Http.Custom.InvalidAuth",
+      "effectiveAccess": "public",
       "usage": "Json,Exception",
       "decorators": [],
       "serializationOptions": {

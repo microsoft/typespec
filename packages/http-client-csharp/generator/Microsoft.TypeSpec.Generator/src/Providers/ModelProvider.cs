@@ -23,6 +23,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private const string AdditionalBinaryDataPropsFieldDescription = "Keeps track of any properties unknown to the library.";
         private const string RequestSuffix = "Request";
         private const string ResponseSuffix = "Response";
+        private const string DefinitionSuffix = "Definition";
+        private static readonly string[] ReservedDefinitionReplacementSuffixes =
+            [DefinitionSuffix, "Operation", "Options", "Resource", "Data", "Collection", RequestSuffix, ResponseSuffix];
         private readonly InputModelType _inputModel;
         internal InputModelType InputModel => _inputModel;
 
@@ -489,6 +492,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return normalizedName;
             }
 
+            // A plain noun already in custom code is a different type, not a suffix alias.
+            if (normalizedName.EndsWith(DefinitionSuffix, StringComparison.Ordinal) &&
+                (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, renamedName, DeclaringTypeName, includeReferencedAssemblies: true) is not null ||
+                 sourceInputModel.FindForTypeInLastContract(typeNamespace, renamedName, DeclaringTypeName) is not null))
+            {
+                return normalizedName;
+            }
+
             return renamedName;
         }
 
@@ -505,7 +516,72 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return $"{name[..^ResponseSuffix.Length]}Result";
             }
 
+            if (IsDefinitionNamingCandidate && name.EndsWith(DefinitionSuffix, StringComparison.Ordinal))
+            {
+                var noun = name[..^DefinitionSuffix.Length];
+                if (noun.Length > 0 && !ReservedDefinitionReplacementSuffixes.Any(suffix => noun.EndsWith(suffix, StringComparison.Ordinal)))
+                {
+                    return noun;
+                }
+            }
+
             return name;
+        }
+
+        private bool IsDefinitionNamingCandidate =>
+            !_inputModel.IsExactName && _inputModel.External is null && !_inputModel.IsUnknownDiscriminatorModel &&
+            (_inputModel.Access ?? _inputModel.EffectiveAccess) != "internal" &&
+            (_inputModel.Usage & (InputModelTypeUsage.Input | InputModelTypeUsage.Output)) != 0;
+
+        internal void ValidateDefinitionSuffix(IEnumerable<TypeProvider>? generatedTypes = null)
+        {
+            if (!IsDefinitionNamingCandidate)
+            {
+                return;
+            }
+
+            var definitionName = Name;
+            if (!definitionName.EndsWith(DefinitionSuffix, StringComparison.Ordinal))
+            {
+                // Numbering a retained stem for a filename collision does not make removal safe.
+                var originalName = _inputModel.Name.ToIdentifierName().NormalizeCSharpAcronyms();
+                if (!originalName.EndsWith(DefinitionSuffix, StringComparison.Ordinal) ||
+                    definitionName.Length <= originalName.Length ||
+                    !definitionName.StartsWith(originalName, StringComparison.Ordinal) ||
+                    !definitionName.Skip(originalName.Length).All(char.IsAsciiDigit))
+                {
+                    return;
+                }
+                definitionName = originalName;
+            }
+
+            if ((DeclarationModifiers & (TypeSignatureModifiers.Public | TypeSignatureModifiers.Protected)) == 0 ||
+                CustomCodeView is not null || LastContractView is not null)
+            {
+                return;
+            }
+
+            var noun = definitionName[..^DefinitionSuffix.Length];
+            var source = CodeModelGenerator.Instance.SourceInputModel;
+            const string resourceBase = "Azure.ResourceManager.ArmResource";
+            if (noun.Length > 0 &&
+                (source.HasTypeDerivedFrom(Type.Namespace, noun, resourceBase) ||
+                 generatedTypes?.Any(candidate =>
+                     candidate.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Class) &&
+                     candidate.Type.Name == noun && candidate.Type.Namespace == Type.Namespace &&
+                     candidate.Type.DeclaringType is null && candidate.Type.Arguments.Count == 0 &&
+                     source.HasTypeDerivedFrom(candidate.Type, resourceBase)) == true))
+            {
+                return;
+            }
+
+            CodeModelGenerator.Instance.Emitter.ReportDiagnostic(
+                DiagnosticCodes.UnnecessaryDefinitionSuffix,
+                $"Cannot safely remove 'Definition' from model '{Type.FullyQualifiedName}': the plain name is unavailable, empty, or has another reserved suffix. " +
+                "Choose a descriptive domain noun with a C#-scoped @clientName in client.tsp, or use its exact option to deliberately retain an existing name after compatibility review. " +
+                "Only an actual same-namespace resource type permits the collision exception. " +
+                "See https://github.com/Azure/typespec-azure/issues/6373.",
+                _inputModel.CrossLanguageDefinitionId);
         }
 
         private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = null, string? generatedTypeNamespace = null)

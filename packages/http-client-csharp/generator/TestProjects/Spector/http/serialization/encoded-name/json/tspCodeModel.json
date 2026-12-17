@@ -46,6 +46,7 @@
       "apiVersions": [],
       "namespace": "Serialization.EncodedName.Json.Property",
       "crossLanguageDefinitionId": "Serialization.EncodedName.Json.Property.JsonEncodedNameModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

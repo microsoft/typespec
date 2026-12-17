@@ -549,6 +549,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.CommaDelimitedArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -602,6 +603,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.SpaceDelimitedArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -644,6 +646,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.PipeDelimitedArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -686,6 +689,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.NewlineDelimitedArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -728,6 +732,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.CommaDelimitedEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -777,6 +782,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.SpaceDelimitedEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -819,6 +825,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.PipeDelimitedEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -861,6 +868,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.NewlineDelimitedEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -903,6 +911,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.CommaDelimitedExtensibleEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -952,6 +961,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.SpaceDelimitedExtensibleEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -994,6 +1004,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.PipeDelimitedExtensibleEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1036,6 +1047,7 @@
       "apiVersions": [],
       "namespace": "Encode.Array",
       "crossLanguageDefinitionId": "Encode.Array.NewlineDelimitedExtensibleEnumArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

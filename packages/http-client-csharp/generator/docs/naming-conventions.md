@@ -156,6 +156,73 @@ name. Resolved client names are also reserved within their namespaces to
 prevent a model's suffix conversion from merging unrelated client and model declarations. A client
 with the same name in another namespace does not block the conversion.
 
+## Model names ending in Definition
+
+For new public models, the emitter removes the case-sensitive final `Definition` suffix when the
+remaining identifier is nonempty and available. For example, `WidgetDefinition` becomes `Widget`.
+The generated type, filename, references, serialization partials, and model-factory method use the
+resolved name; HTTP/JSON names and other language emitters are unchanged. Internal models,
+unknown-discriminator implementations, unused declarations, and externally mapped types are excluded.
+The rule uses the effective C# SDK name and cleaned namespace, not the original TypeSpec spelling.
+TCGC-inferred access is carried separately from explicit access overrides, so a model used only by
+an internal operation does not get renamed or accidentally kept as a public root.
+
+The shared model-name resolver reserves model/enum filenames (case-insensitively, including across
+namespaces), client identities, nongeneric top-level helper types, and the model factory. It retains
+`Definition` rather than merging unrelated types or overwriting files. A plain-name collision with an ordinary type,
+client, helper, or a filename in another namespace is **not** a resource exception.
+
+The narrow exception requires an actual type with the plain name in the same effective C# namespace
+that derives, directly or indirectly, from `Azure.ResourceManager.ArmResource`. The generator checks
+resolved Roslyn symbols in the customization compilation, including referenced assemblies, and the
+inheritance metadata of resource providers actually selected for emission. A resource
+in another namespace, a similar name, a REST resource path, or an AZC0034 reserved-name entry alone
+does not establish this exception.
+
+The current TCGC `SdkModelType` and MTG `InputModelType` contain SDK names, namespaces, usage/access,
+exact-name and external-type information, but no generated C# resource-wrapper role or identity.
+TCGC's package-level resource-provider paths also do not identify C# wrapper types. The built-in
+generator does not synthesize `ArmResource` wrappers from those paths. Custom generators that add
+such types must reserve their effective identities through `GetReservedModelTypeNames` (or
+`OutputLibrary.BuildHelperTypes` for independent helper providers); the resource exception additionally
+needs their output inheritance metadata and a resolvable `ArmResource` reference, or a compiled resource
+symbol. Unobservable plugin-generated resource identity is not inferred.
+
+If removal is blocked, the emitter reports `unnecessary-definition-suffix` on the generated
+public/protected surface, unless the resource exception applies. It also retains the name and reports
+the diagnostic if removal would leave an empty name or another restricted suffix: `Definition`,
+`Operation`, `Options`, `Resource`, `Data`, `Collection`, `Request`, or `Response`. It does not invent a
+replacement noun or infer whether a domain term is meaningful; ambiguous domain terminology needs
+human API review. See [the rule and related work](https://github.com/Azure/typespec-azure/issues/6373)
+for the distinction from the `Operation` and AZC0034 rules. No duplicate TCGC linter is added.
+
+If the resolver must number a retained name (for example, `WidgetDefinition1`) to avoid another
+filename collision, it still reports the blocked removal. An explicitly supplied name already ending
+in `Definition1` is not treated as a `Definition` suffix.
+
+Use a C#-scoped customization in `client.tsp` to select a descriptive domain noun, or explicitly opt out:
+
+```typespec
+import "./main.tsp";
+import "@azure-tools/typespec-client-generator-core";
+using Azure.ClientGenerator.Core;
+
+@@clientName(WidgetDefinition, "WidgetSpecification", "csharp");
+// Alternatively, deliberately preserve an existing spelling after compatibility review:
+// @@clientName(WidgetDefinition, exact("WidgetDefinition"), "csharp");
+```
+
+Matching handwritten C# customizations and previous published contracts retain their existing type
+identities and are not warned on as new naming violations. Use `[CodeGenType("WidgetDefinition")]`
+to explicitly associate a renamed partial with the original model; a partial named only `Widget`
+reserves a distinct existing type rather than implicitly taking ownership of `WidgetDefinition`.
+Supply the previous contract when adopting a new emitter for a shipped SDK; without it the emitter
+cannot distinguish an existing GA API from a
+new declaration. Review public API diffs before regeneration, and baseline intentional legacy names
+with `exact` rather than mechanically renaming GA types. A TypeSpec `#suppress
+"unnecessary-definition-suffix" "reason"` can suppress the warning, but does not disable a safe
+automatic conversion.
+
 ## Operation names
 
 After identifier cleanup, operations receive these conversions:
@@ -370,7 +437,7 @@ for `[CodeGenType]`, `[CodeGenMember]`, and partial-method customization.
 When a prior published contract is available, the generator preserves compatible existing names
 rather than treating the tables above as a migration:
 
-- Matching type names can retain their previous acronym, `Request`, or `Response` spelling.
+- Matching type names can retain their previous acronym, `Request`, `Response`, or `Definition` spelling.
 - Matching public properties can retain their pre-normalization name. Date/time properties can
   also match a previous `<Stem>On` spelling when the type and semantic stem agree and no sibling or
   explicit customization owns the name.

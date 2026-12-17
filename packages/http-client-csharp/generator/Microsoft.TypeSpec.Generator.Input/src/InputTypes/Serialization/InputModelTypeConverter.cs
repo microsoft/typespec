@@ -60,6 +60,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             string? @namespace = null;
             string? crossLanguageDefinitionId = null;
             string? accessibility = null;
+            string? effectiveAccessibility = null;
             string? deprecation = null;
             string? summary = null;
             string? doc = null;
@@ -86,6 +87,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                     || reader.TryReadString("namespace", ref @namespace)
                     || reader.TryReadString("crossLanguageDefinitionId", ref crossLanguageDefinitionId)
                     || reader.TryReadString("access", ref accessibility)
+                    || reader.TryReadString("effectiveAccess", ref effectiveAccessibility)
                     || reader.TryReadString("deprecation", ref deprecation)
                     || reader.TryReadString("summary", ref doc)
                     || reader.TryReadString("doc", ref doc)
@@ -115,6 +117,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             model.Namespace = @namespace ?? string.Empty;
             model.CrossLanguageDefinitionId = crossLanguageDefinitionId ?? string.Empty;
             model.Access = accessibility;
+            model.EffectiveAccess = effectiveAccessibility;
             model.Deprecation = deprecation;
             model.Summary = summary;
             model.Doc = doc;
