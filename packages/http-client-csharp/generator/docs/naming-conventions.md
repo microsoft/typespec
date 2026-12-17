@@ -57,6 +57,9 @@ not receive independent acronym corrections; names derived from a public declara
 declaration so generated references remain consistent.
 Visibility is evaluated when names are projected. A downstream visitor that later changes a public
 declaration to internal does not cause a second naming pass.
+Effective internal client partials retain legacy operation and method-parameter spellings, and
+effective internal options keep their original property spelling, factory overrides, and date/time
+convention rather than receiving public acronym corrections.
 
 | Input sequence   | Replacement | Example                                     |
 | ---------------- | ----------- | ------------------------------------------- |
@@ -118,6 +121,9 @@ already allocated names still block it, preserving case-only companion customiza
 Every numeric client fallback is checked against its own effective initialization properties.
 Client type corrections and numeric fallbacks also reserve synchronous and `Async` operation aliases,
 including unchanged and list-normalized operation names, without merging the input operations.
+Child accessors reserve their names within the parent, including sibling accessor aliases and parent
+operations. Distinct child types cannot be corrected onto the same parameterless accessor or change
+which parent operation a call selects.
 When a customized enum struct must keep its type name, a conflicting private backing-field name is
 disambiguated independently, preserving the public member, wire value, and partial customization.
 Model/enum fallback candidates are checked against their own member identities too, including

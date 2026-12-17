@@ -53,6 +53,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             var originalSymbols = candidates.ToDictionary(pair => pair.Key,
                 pair => GetGeneratedClientSymbols(pair.Key, pair.Value.OriginalName, originalNamespaces[pair.Key]).ToArray());
             var symbolOwners = new Dictionary<string, HashSet<InputClient>>(StringComparer.OrdinalIgnoreCase);
+            var accessorOwners = new Dictionary<(InputClient Parent, string Name), HashSet<InputClient>>();
             foreach (var client in candidates.Keys)
             {
                 foreach (var symbol in projectedSymbols[client].Concat(originalSymbols[client]))
@@ -63,8 +64,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     }
                     owners.Add(client);
                 }
+                if (ClientProvider.CanBeInitializedByParent(client))
+                {
+                    foreach (var name in new[] { candidates[client].FinalName, candidates[client].OriginalName }
+                        .Select(ClientProvider.GetClientAccessorName).Distinct())
+                    {
+                        var key = (client.Parent!, name);
+                        if (!accessorOwners.TryGetValue(key, out var owners))
+                        {
+                            accessorOwners.Add(key, owners = new HashSet<InputClient>(ReferenceEqualityComparer.Instance));
+                        }
+                        owners.Add(client);
+                    }
+                }
             }
             var allocatedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var allocatedAccessors = new HashSet<(InputClient Parent, string Name)>();
             var reservedTypes = GetReservedInputTypeNames(input.Models.Cast<InputType>().Concat(input.Enums));
             var result = new Dictionary<InputClient, string>();
             foreach (var (client, candidate) in candidates)
@@ -81,7 +96,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                         projected.Name == symbol.Name && projected.Namespace == symbol.Namespace) &&
                     (ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(symbol.Namespace, symbol.Name) is not null ||
                      ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(symbol.Namespace, symbol.Name) is not null));
-                var conflicts = originalCompanionCustomized || HasEnclosingMemberConflict(client, projectedSymbols[client]) ||
+                var conflicts = originalCompanionCustomized || HasAccessorConflict(client, candidate.FinalName) ||
+                    HasEnclosingMemberConflict(client, projectedSymbols[client]) ||
                     projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
                     .Any(group => group.Count() > 1) || projectedSymbols[client]
                     .Where(symbol => !symbol.Shared && !unchangedSymbols.Contains((symbol.Name, symbol.Namespace)))
@@ -95,7 +111,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
                 var name = candidate.OriginalName;
                 var symbols = originalSymbols[client];
-                for (int suffix = 1; HasEnclosingMemberConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
+                for (int suffix = 1; HasAccessorConflict(client, name) ||
+                    HasEnclosingMemberConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
                     symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
                     symbols.Any(symbol => !symbol.Shared &&
                     (allocatedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
@@ -105,9 +122,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     symbols = GetGeneratedClientSymbols(client, name, originalNamespaces[client]).ToArray();
                 }
                 allocatedNames.UnionWith(symbols.Select(symbol => symbol.Name));
+                if (ClientProvider.CanBeInitializedByParent(client))
+                {
+                    allocatedAccessors.Add((client.Parent!, ClientProvider.GetClientAccessorName(name)));
+                }
                 result.Add(client, name);
             }
             return result;
+
+            bool HasAccessorConflict(InputClient client, string name)
+            {
+                if (!ClientProvider.CanBeInitializedByParent(client))
+                {
+                    return false;
+                }
+                var accessorName = ClientProvider.GetClientAccessorName(name);
+                var key = (client.Parent!, accessorName);
+                return allocatedAccessors.Contains(key) ||
+                    accessorOwners.TryGetValue(key, out var owners) && (owners.Count > 1 || !owners.Contains(client)) ||
+                    ClientProvider.GetReservedOperationNames(client.Parent!).Contains(accessorName, StringComparer.Ordinal);
+            }
         }
 
         private HashSet<(string Name, string Namespace)> GetReservedInputTypeNames(IEnumerable<InputType> declarations)

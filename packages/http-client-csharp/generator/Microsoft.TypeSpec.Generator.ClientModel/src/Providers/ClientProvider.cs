@@ -202,8 +202,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             // Only create the caching field if the subclient can be initialized by parent
             // (InitializedBy is Default meaning default behavior = Parent, or explicitly includes Parent)
-            _canBeInitializedByParent = _inputClient.Parent != null &&
-                (_inputClient.InitializedBy.HasFlag(InputClientInitializedBy.Parent) || _inputClient.InitializedBy == InputClientInitializedBy.Default);
+            _canBeInitializedByParent = CanBeInitializedByParent(_inputClient);
 
             if (_canBeInitializedByParent)
             {
@@ -279,9 +278,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var urlNormalizedName = operationName.NormalizeCSharpUrlSuffix();
-            var normalizedName = serviceMethod.Accessibility == "public"
+            var normalizedName = serviceMethod.Accessibility == "public" &&
+                MethodSignatureHelper.IsPublicApi(BackCompatProvider.DeclarationModifiers)
                 ? urlNormalizedName.NormalizeCSharpAcronyms()
-                : urlNormalizedName;
+                : urlNormalizedName.NormalizeLegacyCSharpAcronyms();
             if (normalizedName == operationName)
             {
                 return operationName;
@@ -798,7 +798,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
         }
 
-        private static string GetClientAccessorName(string name) => name.EndsWith(ClientSuffix, StringComparison.OrdinalIgnoreCase)
+        internal static bool CanBeInitializedByParent(InputClient client) => client.Parent != null &&
+            (client.InitializedBy.HasFlag(InputClientInitializedBy.Parent) || client.InitializedBy == InputClientInitializedBy.Default);
+
+        internal static string GetClientAccessorName(string name) => name.EndsWith(ClientSuffix, StringComparison.OrdinalIgnoreCase)
             ? $"Get{name}"
             : $"Get{name}{ClientSuffix}";
 
@@ -1436,8 +1439,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var originalParameterName = options ? input.Name : constructorParameterName;
-            name = originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms();
             var originalName = originalParameterName.ToIdentifierName();
+            name = MethodSignatureHelper.IsPublicApi(enclosingType.DeclarationModifiers)
+                ? originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms()
+                : originalName;
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
             if (name != originalName)
             {

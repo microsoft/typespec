@@ -1357,14 +1357,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
-                if (serviceMethod.Accessibility != "public" && !inputParam.IsExactName)
+                if (!inputParam.IsExactName && (serviceMethod.Accessibility != "public" ||
+                    !MethodSignatureHelper.IsPublicApi(client.BackCompatProvider.DeclarationModifiers)))
                 {
                     var originalName = inputParam.Type.IsDateTimeInputType()
                         ? inputParam.Name.NormalizeDateTimeSuffix()
                         : inputParam.Name;
                     if (parameter.Name == originalName.NormalizeCSharpAcronyms(useCamelCase: true))
                     {
-                        parameter.Update(name: originalName);
+                        parameter.Update(name: originalName.NormalizeLegacyCSharpAcronyms(useCamelCase: true));
                     }
                 }
 

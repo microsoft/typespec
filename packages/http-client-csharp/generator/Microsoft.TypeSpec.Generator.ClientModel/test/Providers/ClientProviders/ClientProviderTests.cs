@@ -6664,19 +6664,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             MockHelpers.LoadMockGenerator(clients: () => [input]);
             var generator = ScmCodeModelGenerator.Instance;
             var client = generator.TypeFactory.CreateClient(input)!;
-            var files = generator.OutputLibrary.TypeProviders
-                .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
-                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
-            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(files.Select(file => (file.Name, file.Content)));
-            var references = AppDomain.CurrentDomain.GetAssemblies()
-                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
-                .Append(MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.Configuration.IConfigurationSection).Assembly.Location));
-            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
-                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references);
-            using var stream = new MemoryStream();
-            var emitted = compilation.Emit(stream);
-            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            await CompileGeneratedClientsAsync();
 
             Assert.AreEqual(expectedClientName, client.Name);
             Assert.AreEqual(expectedOperationName, method.Name);
@@ -6691,6 +6679,167 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.AreEqual("/second", control.Path);
             Assert.AreNotEqual(client.RestClient.GetCreateRequestMethod(operation).Signature.Name,
                 client.RestClient.GetCreateRequestMethod(control).Signature.Name);
+        }
+
+        [TestCase("public")]
+        [TestCase("internal")]
+        public async Task InternalClientPreservesEffectiveNamingScope(string accessibility)
+        {
+            var source = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String, isRequired: true);
+            var address = InputFactory.QueryParameter("sourceIpAddress", InputPrimitiveType.String, isRequired: true);
+            var operation = InputFactory.Operation("GetHTTPClient", parameters: [source, address]);
+            var legacyOperation = InputFactory.Operation("GetIpAddress");
+            InputParameter[] parameters =
+            {
+                InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true),
+                InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                    defaultValue: InputFactory.Constant.String("default"), scope: InputParameterScope.Client),
+                InputFactory.MethodParameter("sourceIpAddress", InputPrimitiveType.String,
+                    defaultValue: InputFactory.Constant.String("default"), scope: InputParameterScope.Client),
+                InputFactory.MethodParameter("factoryValue", InputPrimitiveType.String,
+                    defaultValue: InputFactory.Constant.String("default"), scope: InputParameterScope.Client)
+            };
+            var input = InputFactory.Client("TestClient", parameters: parameters,
+                methods:
+                [
+                    InputFactory.BasicServiceMethod(operation.Name, operation, parameters:
+                    [
+                        InputFactory.MethodParameter(source.Name, source.Type, isRequired: true, location: InputRequestLocation.Query),
+                        InputFactory.MethodParameter(address.Name, address.Type, isRequired: true, location: InputRequestLocation.Query)
+                    ], access: accessibility),
+                    InputFactory.BasicServiceMethod(legacyOperation.Name, legacyOperation, access: accessibility)
+                ]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            var mock = MockHelpers.LoadMockGenerator(clients: () => [input],
+                createParameterCore: value =>
+                {
+                    var parameter = new ParameterProvider(value);
+                    if (value.Name == "factoryValue")
+                    {
+                        parameter.Update(name: "customIoStream");
+                    }
+                    return parameter;
+                });
+            mock.SetupProperty(generator => generator.SourceInputModel,
+                new Microsoft.TypeSpec.Generator.SourceInput.SourceInputModel(customization, null));
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var assembly = await CompileGeneratedClientsAsync(customization.SyntaxTrees.Where(tree =>
+                tree.FilePath.EndsWith("InternalTypes.cs", StringComparison.Ordinal)));
+
+            Assert.IsTrue(client.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.IsNull(client.ClientSettings);
+            Assert.AreEqual("GetHTTPClient", operation.Name);
+            Assert.AreEqual("GetIPAddress", legacyOperation.Name);
+            foreach (var method in client.GetMethodCollectionByOperation(operation))
+            {
+                CollectionAssert.AreEqual(new[] { "sourceIoStream", "sourceIPAddress" },
+                    method.Signature.Parameters.Where(parameter => parameter.InputParameter is not null).Select(parameter => parameter.Name));
+            }
+            CollectionAssert.AreEquivalent(new[] { "SourceIoStream", "SourceIpAddress", "CustomIoStream" },
+                client.ClientOptions!.Properties.Select(property => property.Name));
+            Assert.AreEqual(true, assembly.GetType("Sample.TestClient")!
+                .GetMethod("VerifyOptions", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null));
+        }
+
+        [Test]
+        public async Task InternalOptionsPreserveDateTimeAcronymSpelling([Values(false, true)] bool factoryRename)
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime",
+                "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var parameter = InputFactory.MethodParameter("sourceIoStartTime", dateTime,
+                defaultValue: new InputConstant(null, dateTime), scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [parameter]);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync(method: nameof(InternalClientPreservesEffectiveNamingScope));
+            var mock = MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: value =>
+            {
+                var result = new ParameterProvider(value);
+                if (factoryRename && ReferenceEquals(value, parameter))
+                {
+                    result.Update(name: "customIoStartTime");
+                }
+                return result;
+            });
+            mock.SetupProperty(generator => generator.SourceInputModel,
+                new Microsoft.TypeSpec.Generator.SourceInput.SourceInputModel(customization, null));
+            var options = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!.ClientOptions!;
+            var expectedName = factoryRename ? "CustomIoStartTime" : "SourceIoStartTime";
+
+            Assert.IsTrue(options.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.AreEqual(expectedName, options.Properties.Single().Name);
+            var output = CSharpSyntaxTree.ParseText(new TypeProviderWriter(options).Write().Content).GetRoot();
+            Assert.IsTrue(output.DescendantNodes().OfType<PropertyDeclarationSyntax>()
+                .Any(property => property.Identifier.ValueText == expectedName));
+            Assert.AreEqual("sourceIoStartTime", parameter.Name);
+        }
+
+        [Test]
+        public async Task ClientCorrectionsPreserveDistinctSiblingAccessors([Values(false, true)] bool reverseOrder)
+        {
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var parent = InputFactory.Client("ParentClient", parameters: [endpoint]);
+            var first = InputFactory.Client("HTTP", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            var second = InputFactory.Client("HttpClient", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            MockHelpers.LoadMockGenerator(clients: () => reverseOrder ? [parent, second, first] : [parent, first, second]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var parentProvider = factory.CreateClient(parent)!;
+            var firstProvider = factory.CreateClient(first)!;
+            var secondProvider = factory.CreateClient(second)!;
+            var assembly = await CompileGeneratedClientsAsync([CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile())]);
+
+            Assert.AreEqual("HTTP", firstProvider.Name);
+            Assert.AreEqual("HttpClient", secondProvider.Name);
+            Assert.AreNotSame(firstProvider, secondProvider);
+            var accessors = parentProvider.Methods.Where(method =>
+                method.Signature.Name is "GetHTTPClient" or "GetHttpClient").ToArray();
+            Assert.AreEqual(2, accessors.Length);
+            Assert.AreNotEqual(accessors[0].Signature.ReturnType, accessors[1].Signature.ReturnType);
+            var type = assembly.GetType("Sample.ParentClient")!;
+            var instance = type.GetConstructors().Single(constructor => constructor.GetParameters() is
+                [{ ParameterType: var firstType }, _] && firstType == typeof(Uri))
+                .Invoke([new Uri("https://example.test"), null]);
+            var firstValue = type.GetMethod("GetHTTPClient")!.Invoke(instance, null);
+            var secondValue = type.GetMethod("GetHttpClient")!.Invoke(instance, null);
+            Assert.AreNotSame(firstValue, secondValue);
+            Assert.AreEqual("HTTP", firstValue!.GetType().Name);
+            Assert.AreEqual("HttpClient", secondValue!.GetType().Name);
+            Assert.AreSame(firstValue, type.GetMethod("GetHTTPClient")!.Invoke(instance, null));
+            Assert.AreSame(secondValue, type.GetMethod("GetHttpClient")!.Invoke(instance, null));
+        }
+
+        [Test]
+        public async Task ClientCorrectionsReserveParentOperations()
+        {
+            var operation = InputFactory.Operation("GetHttpClient");
+            var method = InputFactory.BasicServiceMethod(operation.Name, operation);
+            var parent = InputFactory.Client("ParentClient", methods: [method]);
+            var child = InputFactory.Client("HTTP", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            MockHelpers.LoadMockGenerator(clients: () => [parent, child]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var provider = factory.CreateClient(parent)!;
+
+            await CompileGeneratedClientsAsync();
+
+            Assert.AreEqual("HTTP", factory.CreateClient(child)!.Name);
+            Assert.IsTrue(provider.Methods.Any(value => value.Signature.Name == "GetHTTPClient"));
+            Assert.AreEqual("GetHttpClient", method.Name);
+        }
+
+        private static async Task<Assembly> CompileGeneratedClientsAsync(IEnumerable<SyntaxTree>? customSources = null)
+        {
+            var files = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders
+                .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(files.Select(file => (file.Name, file.Content)));
+            var references = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
+                .Append(MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.Configuration.IConfigurationSection).Assembly.Location));
+            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
+                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references).AddSyntaxTrees(customSources ?? []);
+            using var stream = new MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            return Assembly.Load(stream.ToArray());
         }
 
         [TestCase("GetIpAddress")]
