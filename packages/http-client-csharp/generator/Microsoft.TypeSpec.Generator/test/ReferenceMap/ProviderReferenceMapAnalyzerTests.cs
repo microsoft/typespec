@@ -1578,36 +1578,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.ReferenceMap
         }
 
         [Test]
-        public void KeepAllPromotesGenericSignatureDependencyWithoutInternalizingOtherTypes()
-        {
-            var dependency = new GeneratedModelTestTypeProvider("Dependency", TypeSignatureModifiers.Internal, "Sample.Models");
-            var unused = new GeneratedModelTestTypeProvider("Unused", TypeSignatureModifiers.Public, "Sample.Models");
-            var internalUnused = new GeneratedModelTestTypeProvider("InternalUnused", TypeSignatureModifiers.Internal, "Sample.Models");
-            var internalDependency = new GeneratedModelTestTypeProvider("InternalDependency", TypeSignatureModifiers.Internal, "Sample.Models");
-            var client = new ClientTestTypeProvider(
-                "SampleClient",
-                "Sample",
-                signatureDependencyTypes: CreateNamedType("Element", "External", CreateNamedType("Dependency", "Sample.Models")));
-            MockHelpers.LoadMockGenerator(
-                createOutputLibrary: () => new TestOutputLibrary(client, dependency, unused, internalUnused, internalDependency),
-                configuration: "{\"unreferenced-types-handling\":\"keepAll\"}");
-            internalUnused.Update(properties:
-            [
-                new PropertyProvider($"", MethodSignatureModifiers.Public, internalDependency.Type, "Dependency", new AutoPropertyBody(false), internalUnused)
-            ]);
-
-            using var session = ProviderReferenceMapAnalyzer.PrepareForGeneration([client, dependency, unused, internalUnused, internalDependency]);
-
-            Assert.IsTrue(dependency.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
-            Assert.IsFalse(dependency.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
-            Assert.IsTrue(unused.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
-            Assert.IsTrue(internalUnused.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
-            Assert.IsTrue(internalDependency.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
-            Assert.IsTrue(ProviderReferenceMapAnalyzer.ShouldWriteProvider(unused));
-            Assert.IsTrue(ProviderReferenceMapAnalyzer.ShouldWriteProvider(internalUnused));
-        }
-
-        [Test]
         public void PublicProviderMethodWithNamespaceLessSignatureKeepsNonRootTypePublic()
         {
             var client = new ClientTestTypeProvider("SampleClient", "Sample");

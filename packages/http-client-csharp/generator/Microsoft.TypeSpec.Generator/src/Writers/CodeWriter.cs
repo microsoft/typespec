@@ -488,7 +488,7 @@ namespace Microsoft.TypeSpec.Generator
 
         public void UseNamespace(string @namespace)
         {
-            if (_collectedDeclarations is not null || string.IsNullOrEmpty(@namespace) || _currentNamespace == @namespace)
+            if (_collectedDeclarations is not null || _currentNamespace == @namespace)
             {
                 return;
             }
@@ -699,7 +699,7 @@ namespace Microsoft.TypeSpec.Generator
             }
         }
 
-        private void AppendType(CSharpType type, bool isDeclaration, bool writeTypeNameOnly, int genericDepth = 0, bool isDeclaringType = false)
+        private void AppendType(CSharpType type, bool isDeclaration, bool writeTypeNameOnly, int genericDepth = 0)
         {
             if (_collectedDeclarations is not null)
             {
@@ -741,8 +741,7 @@ namespace Microsoft.TypeSpec.Generator
                 UseNamespace(type.Namespace);
 
                 var allowInXml = !_writingXmlDocumentation || _writingSimpleTypeCref;
-                if (!isDeclaringType &&
-                    allowInXml &&
+                if (allowInXml &&
                     _suppressShorteningDepth == 0 &&
                     PreWriteNamespaceShortener.Current?.CanShorten(type, _currentNamespace, _blockedTypeNames, this, _writingSimpleTypeCref) == true)
                 {
@@ -750,19 +749,12 @@ namespace Microsoft.TypeSpec.Generator
                 }
                 else
                 {
+                    AppendRaw("global::");
+                    AppendRaw(type.Namespace);
+                    AppendRaw(".");
                     if (type.DeclaringType is not null)
                     {
-                        AppendType(type.DeclaringType, false, false, genericDepth, isDeclaringType: true);
-                        AppendRaw(".");
-                    }
-                    else
-                    {
-                        AppendRaw("global::");
-                        if (!string.IsNullOrEmpty(type.Namespace))
-                        {
-                            AppendRaw(type.Namespace);
-                            AppendRaw(".");
-                        }
+                        AppendRaw($"{type.DeclaringType.Name}.");
                     }
 
                     AppendRaw(type.Name);

@@ -284,9 +284,7 @@ namespace Microsoft.TypeSpec.Generator
             if (typeSymbol.ContainingType != null && typeSymbol.TypeKind != TypeKind.TypeParameter)
             {
                 containingType = GetCSharpType(typeSymbol.ContainingType, visited);
-                ns = typeSymbol.ContainingNamespace.IsGlobalNamespace
-                    ? string.Empty
-                    : typeSymbol.ContainingNamespace.ToDisplayString();
+                ns = string.Join('.', pieces.Take(pieces.Length - 2));
             }
 
             CSharpType? baseType = null;

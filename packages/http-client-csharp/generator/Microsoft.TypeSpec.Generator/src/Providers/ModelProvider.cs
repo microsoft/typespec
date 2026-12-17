@@ -1032,32 +1032,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     else
                     {
-                        var compatibleType = GetPropertyTypeForBackCompatibility(
+                        outputProperty.Type = GetPropertyTypeForBackCompatibility(
                             lastContractPropertyType,
                             outputProperty.Type,
                             property);
-                        var existingStorage = outputProperty.BackingField;
-                        if (existingStorage is null && outputProperty.Type.IsCollection
-                            && baseProperties.TryGetValue(property.OriginalName, out var inputBaseProperty)
-                            && DomainEqual(inputBaseProperty, property))
-                        {
-                            existingStorage = EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
-                                .FirstOrDefault(candidate => candidate.InputProperty == inputBaseProperty)?.BackingField;
-                        }
-
-                        if (existingStorage is null || compatibleType.IsCollection
-                            && existingStorage.Type.Equals(compatibleType.PropertyInitializationType, ignoreNullable: true))
-                        {
-                            outputProperty.Type = compatibleType;
-                            CodeModelGenerator.Instance.Emitter.Info(
-                                $"Changed property '{Name}.{outputProperty.Name}' type to '{lastContractPropertyType}' to match last contract.",
-                                BackCompatibilityChangeCategory.PropertyTypePreserved);
-                        }
-                        else
-                        {
-                            CodeModelGenerator.Instance.Emitter.Debug(
-                                $"Skipped preserving type '{lastContractPropertyType}' of property '{Name}.{outputProperty.Name}' because it is incompatible with shared collection storage.");
-                        }
+                        CodeModelGenerator.Instance.Emitter.Info(
+                            $"Changed property '{Name}.{outputProperty.Name}' type to '{lastContractPropertyType}' to match last contract.",
+                            BackCompatibilityChangeCategory.PropertyTypePreserved);
                     }
                 }
 
