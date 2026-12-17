@@ -109,6 +109,8 @@ while genuine overrides retain their shared identity. Canonical direct inputs ow
 mappings before suffix aliases; client allocation reserves customized model/enum identities too.
 Literal input names retain mapping ownership before both canonical and historical suffix aliases;
 an alias-only match can fall back without attaching the literal input's partial to another model.
+An explicit direct-input model mapping also takes precedence over a provisional client projection;
+the client backs off rather than capturing the model's handwritten partial.
 Synthesized unknown discriminator variants participate in the same reservation, even when they are
 not listed as top-level input models.
 Model type and property corrections also reserve non-explicit generated serialization methods for

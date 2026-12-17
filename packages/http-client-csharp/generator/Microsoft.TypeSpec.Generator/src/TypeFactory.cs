@@ -121,7 +121,8 @@ namespace Microsoft.TypeSpec.Generator
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
-                    !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
+                    (!reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) ||
+                        candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
                     (!directNameCounts.ContainsKey((candidate.Name, candidate.Namespace)) ||
                         (candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
                         (candidate.OriginalName == candidate.Name ||

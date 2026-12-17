@@ -78,7 +78,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.IsTrue(identifiers.Any(value => value.StartsWith("TryResolveHttpItemsArray", StringComparison.Ordinal)));
         }
 
-        private static async Task CompileSerializationOutputAsync()
+        [Test]
+        public async Task DirectModelMappingPrecedesProjectedClient([Values(false, true)] bool clientFirst)
+        {
+            var input = InputFactory.Model("IpAddress", @namespace: "Sample",
+                properties: [InputFactory.Property("value", InputPrimitiveType.String, isRequired: true)]);
+            var inputClient = InputFactory.Client("HTTPClient");
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input], clients: () => [inputClient],
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync());
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = clientFirst ? factory.CreateClient(inputClient)! : null;
+            var model = factory.CreateModel(input)!;
+            client ??= factory.CreateClient(inputClient)!;
+
+            Assert.AreEqual("HttpClient", model.Name);
+            Assert.IsNotNull(model.CustomCodeView);
+            Assert.IsNull(client.CustomCodeView);
+            Assert.AreNotEqual(model.Type, client.Type);
+            Assert.AreSame(model, factory.CSharpTypeMap[model.Type]);
+            Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
+            await CompileSerializationOutputAsync(customization!.SyntaxTrees.Where(tree =>
+                tree.FilePath.EndsWith("HttpClient.cs", StringComparison.Ordinal)));
+        }
+
+        private static async Task CompileSerializationOutputAsync(IEnumerable<SyntaxTree>? customization = null)
         {
             var files = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders
                 .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
@@ -89,7 +113,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
                 .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
                 .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
             compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
-                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references);
+                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references).AddSyntaxTrees(customization ?? []);
             var sourceGenerators = System.Reflection.Assembly.Load("System.ClientModel.SourceGeneration").GetTypes()
                 .Where(type => type.IsDefined(typeof(GeneratorAttribute), inherit: false))
                 .Select(type => Activator.CreateInstance(type))
