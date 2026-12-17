@@ -459,7 +459,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var typeNamespace = BuildNamespace();
             var customType = base.BuildCustomCodeView(name, typeNamespace);
             var canRename = !_inputModel.IsExactName && name != originalName &&
-                (name == acronymName || name == RenameModelSuffix(acronymName));
+                (name == acronymName || name == RenameModelSuffix(acronymName) ||
+                    name == NormalizeTypeName(originalName) && customType is null &&
+                    CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        typeNamespace, name, DeclaringTypeName) is null);
             return new(name, customType?.Name ?? name, originalName, fallbackName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
                 canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
             {

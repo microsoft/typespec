@@ -107,6 +107,8 @@ When a customized enum struct must keep its type name, a conflicting private bac
 disambiguated independently, preserving the public member, wire value, and partial customization.
 Model/enum fallback candidates are checked against their own member identities too, including
 exact enum names and the model property's enclosing-name `Property` suffix.
+Non-explicit handwritten method names also own their C# member identifiers, including enum
+backing-field names. Explicit interface methods do not block an unrelated generated property.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes

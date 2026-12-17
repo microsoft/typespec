@@ -200,6 +200,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public void AutomaticEnclosingBackoffRemainsCollisionRenamable([Values(false, true)] bool reverseOrder)
+        {
+            var request = InputFactory.Model("IoRequest", properties: [InputFactory.Property("IOContent", InputPrimitiveType.String)]);
+            var content = InputFactory.Model("IoContent");
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder ? [content, request] : [request, content]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var first = factory.CreateModel(request)!;
+            var second = factory.CreateModel(content)!;
+
+            Assert.AreEqual("IORequest", first.Name);
+            Assert.IsFalse(string.Equals(first.RelativeFilePath, second.RelativeFilePath, StringComparison.OrdinalIgnoreCase));
+            Assert.AreNotEqual(first.Type, second.Type);
+            Assert.AreSame(first, factory.CSharpTypeMap[first.Type]);
+            Assert.AreSame(second, factory.CSharpTypeMap[second.Type]);
+        }
+
+        [Test]
         public void InheritedPropertyCorrectionsPreserveInputIdentity([Values(false, true)] bool genuineOverride)
         {
             var baseProperty = InputFactory.Property("sourceECDiffieHellmanKey", InputPrimitiveType.String,

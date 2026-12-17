@@ -118,9 +118,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return [];
             }
 
-            return HasBackingFields
+            var members = HasBackingFields
                 ? CustomCodeView.Properties.Select(p => p.Name)
                 : CustomCodeView.Fields.Select(f => f.Name);
+            return members.Concat(CustomCodeView.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                .Select(method => method.Signature.Name));
         }
 
         private protected string GetBackCompatibleName(
@@ -167,7 +169,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // exists in custom code, keep the generated name so the custom member is preserved
             // rather than duplicated or removed.
             if (!backCompatName.Equals(generatedName, StringComparison.Ordinal)
-                && CustomMemberNames.Contains(backCompatName))
+                && (CustomMemberNames.Contains(backCompatName) ||
+                    HasBackingFields && CustomMemberNames.Contains(backCompatName + "Value")))
             {
                 return generatedName;
             }
@@ -234,7 +237,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private bool IsClaimedByCustomMember(string projectedName, string originalName, IReadOnlyList<string> memberNames)
         {
-            return CustomCodeView?.Properties.Any(property => IsClaimed(property.Name, property.OriginalName)) == true ||
+            return CustomCodeView?.Methods.Any(method => method.Signature.ExplicitInterface is null &&
+                (method.Signature.Name == projectedName || HasBackingFields && method.Signature.Name == projectedName + "Value")) == true ||
+                CustomCodeView?.Properties.Any(property => IsClaimed(property.Name, property.OriginalName)) == true ||
                 CustomCodeView?.Fields.Any(field => IsClaimed(field.Name, field.OriginalName)) == true;
 
             bool IsClaimed(string name, string? target)

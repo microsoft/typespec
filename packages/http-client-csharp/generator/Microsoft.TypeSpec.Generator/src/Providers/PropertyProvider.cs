@@ -268,6 +268,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var enclosingTypeName = enclosingType.Name;
 
+            if (enclosingType.CustomCodeView?.Methods.Any(method =>
+                method.Signature.ExplicitInterface is null && method.Signature.Name == contractName) == true)
+            {
+                return true;
+            }
+
             for (var baseModel = (enclosingType as ModelProvider)?.BaseModelProvider; baseModel is not null;
                 baseModel = baseModel.BaseModelProvider)
             {

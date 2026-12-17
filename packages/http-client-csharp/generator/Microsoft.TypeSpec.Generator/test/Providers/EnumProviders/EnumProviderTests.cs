@@ -1664,6 +1664,22 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [Test]
+        public async Task EnumCorrectionsReserveCustomMethods([Values("Member", "Backing")] string fixture,
+            [Values(false, true)] bool extensible, [Values(false, true)] bool previousContract)
+        {
+            var input = InputFactory.StringEnum("Keys", [("IoStream", "wire")], isExtensible: extensible);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture),
+                lastContractCompilation: previousContract ? () => Helpers.GetCompilationFromDirectoryAsync("Published") : null);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+
+            Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsTrue(provider.Fields.Any(field => field.Name == "IoStreamValue"));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)

@@ -1398,7 +1398,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
             if (name != originalName)
             {
-                if (name == enclosingType.Name)
+                if (name == enclosingType.Name || enclosingType.CustomCodeView?.Methods.Any(method =>
+                    method.Signature.ExplicitInterface is null && method.Signature.Name == name) == true)
                 {
                     return originalName;
                 }

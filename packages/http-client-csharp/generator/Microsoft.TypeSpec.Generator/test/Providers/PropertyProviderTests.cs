@@ -350,6 +350,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             }
         }
 
+        [TestCase(false, "Method")]
+        [TestCase(true, "Explicit")]
+        public async Task PropertyCorrectionsReserveCustomMethods(bool explicitInterface, string fixture)
+        {
+            var input = InputFactory.Model("MethodModel", properties: [InputFactory.Property("IoStream", InputPrimitiveType.String, wireName: "wire")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var property = provider.Properties.Single();
+
+            Assert.AreEqual(explicitInterface ? "IOStream" : "IoStream", property.Name);
+            Assert.AreEqual("wire", property.WireInfo!.SerializedName);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [Test]
         public async Task TestPropertyNamePreservesPreviouslyGeneratedDateTimeSuffixFromLastContract()
         {

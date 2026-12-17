@@ -25,6 +25,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 {
     public class ClientSettingsProviderTests
     {
+        [TestCase(false, "Settings")]
+        [TestCase(true, "Options")]
+        public async Task InitializationPropertiesReserveCustomMethods(bool options, string fixture)
+        {
+            var parameter = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String, isRequired: !options,
+                defaultValue: options ? InputFactory.Constant.String("default") : null, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [parameter]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "SourceIoStream"));
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == "SourceIOStream"));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [Test]
         public void FallbackClientNamesReserveInitializationProperties([Values(false, true)] bool options)
         {
