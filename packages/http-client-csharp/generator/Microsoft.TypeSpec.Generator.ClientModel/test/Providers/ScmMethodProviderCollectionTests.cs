@@ -5009,6 +5009,38 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.AreEqual(Helpers.GetExpectedFromFile(parameters), methodBody);
         }
 
+        // An optional body of a model that supports both JSON and XML converts to null content when it's null, as the
+        // implicit operator does, with or without model proxies.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ConvenienceMethod_DualFormatOptionalBodyConvertsNullSafe(bool supportsModelProxies)
+        {
+            var model = InputFactory.Model("TestModel", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json | InputModelTypeUsage.Xml);
+            var operation = InputFactory.Operation(
+                "Update",
+                parameters: [InputFactory.BodyParameter("body", model, isRequired: false)],
+                requestMediaTypes: ["application/xml"]);
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "Update",
+                operation,
+                parameters: [InputFactory.MethodParameter("body", model, isRequired: false, location: InputRequestLocation.Body)]);
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+
+            MockHelpers.LoadMockGenerator(
+                clients: () => [inputClient],
+                inputModels: () => [model],
+                clientPipelineApi: supportsModelProxies ? null : ClientPipelineWithoutModelProxies.Instance);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client).Single(m =>
+                m.Kind == ScmMethodKind.Convenience && m.Signature.Name == "Update");
+            using var writer = new CodeWriter();
+            writer.WriteMethod(convenienceMethod);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(supportsModelProxies.ToString()), writer.ToString(false));
+        }
+
         // Collection bodies written by BinaryContentHelper pass the client's options so its proxies apply to model items.
         // BinaryData items are written by their own overloads, which don't take options.
         [TestCase("ModelList")]

@@ -14,6 +14,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
     public static class ModelReaderWriterOptionsSnippets
     {
         public static ValueExpression Format(this ScopedApi<ModelReaderWriterOptions> mrwOptions) => mrwOptions.Property(nameof(ModelReaderWriterOptions.Format));
+        public static ScopedApi<string> WireFormat => Literal("W");
+        public static ScopedApi<string> JsonFormat => Literal("J");
+        public static ScopedApi<string> XmlFormat => Literal("X");
+        public static ScopedApi<ModelReaderWriterOptions> JsonFormatProperty => Static(typeof(ModelReaderWriterOptions)).Property(nameof(ModelReaderWriterOptions.Json)).As<ModelReaderWriterOptions>();
+        public static ScopedApi<ModelReaderWriterOptions> XmlFormatProperty => Static(typeof(ModelReaderWriterOptions)).Property(nameof(ModelReaderWriterOptions.Xml)).As<ModelReaderWriterOptions>();
+        public static ScopedApi<ModelReaderWriterOptions> InitializeWireOptions => New.Instance(typeof(ModelReaderWriterOptions), Wire).As<ModelReaderWriterOptions>();
 #pragma warning disable SCME0007 // Model proxies are evaluation-only.
         public static ValueExpression ResolveProxy(this ScopedApi<ModelReaderWriterOptions> mrwOptions, ValueExpression model)
             => mrwOptions.Invoke(nameof(ModelReaderWriterOptions.ResolveProxy), model);
@@ -30,11 +36,5 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
                 format,
                 new DeclarationExpression(typeof(ModelReaderWriterOptions), name, out options, isOut: true)).As<bool>();
 #pragma warning restore SCME0007
-        public static ScopedApi<string> WireFormat => Literal("W");
-        public static ScopedApi<string> JsonFormat => Literal("J");
-        public static ScopedApi<string> XmlFormat => Literal("X");
-        public static ScopedApi<ModelReaderWriterOptions> JsonFormatProperty => Static(typeof(ModelReaderWriterOptions)).Property(nameof(ModelReaderWriterOptions.Json)).As<ModelReaderWriterOptions>();
-        public static ScopedApi<ModelReaderWriterOptions> XmlFormatProperty => Static(typeof(ModelReaderWriterOptions)).Property(nameof(ModelReaderWriterOptions.Xml)).As<ModelReaderWriterOptions>();
-        public static ScopedApi<ModelReaderWriterOptions> InitializeWireOptions => New.Instance(typeof(ModelReaderWriterOptions), Wire).As<ModelReaderWriterOptions>();
     }
 }

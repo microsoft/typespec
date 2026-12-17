@@ -778,11 +778,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             // Create using declaration for BinaryContent
                             var methodName = $"To{requestContentType.Name}";
                             // A dual-format model reports "J" for the wire format, so XML bodies request XML explicitly
-                            // while keeping the proxies configured on the client options.
+                            // while keeping the proxies configured on the client options. An optional body converts to
+                            // null content when it's null, as the implicit operator does.
                             ValueExpression formatArgument = _supportsModelProxies
                                 ? (isXml ? _clientModelReaderWriterOptions.ToXmlOptions() : _clientModelReaderWriterOptions)
                                 : format;
-                            statements.Add(UsingDeclare("content", requestContentType, parameter.Invoke(methodName, formatArgument), out var content));
+                            var bodyExpression = inputParam is { IsRequired: false }
+                                ? parameter.NullConditional()
+                                : parameter;
+                            statements.Add(UsingDeclare("content", requestContentType, bodyExpression.Invoke(methodName, formatArgument), out var content));
                             declarations["content"] = content;
                         }
                         else if (bodyInputModel?.Usage.HasFlag(InputModelTypeUsage.MultipartFormData) == true)
