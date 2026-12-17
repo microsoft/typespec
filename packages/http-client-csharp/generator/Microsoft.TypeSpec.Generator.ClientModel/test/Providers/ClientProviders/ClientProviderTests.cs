@@ -6627,6 +6627,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             CollectionAssert.IsEmpty(firstMethodNames.Intersect(secondMethodNames));
         }
 
+        [TestCase("GetHttpClient", "GetHTTPClient")]
+        [TestCase("GetHttpClientAsync", "GetHTTPClient")]
+        [TestCase("TestClient", "GetIoStream")]
+        [TestCase("TestClient", "GetHTTPClient")]
+        public async Task OperationCorrectionsReserveDeclarationMembers(string clientName, string operationName)
+        {
+            var operation = InputFactory.Operation(operationName);
+            var method = InputFactory.BasicServiceMethod(operationName, operation);
+            var input = InputFactory.Client(clientName, methods: [method]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var generated = provider.GetMethodCollectionByOperation(operation);
+
+            CollectionAssert.AreEquivalent(new[] { operationName, operationName + "Async", operationName, operationName + "Async" },
+                generated.Select(value => value.Signature.Name));
+            Assert.IsFalse(generated.Any(value => value.Signature.Name == provider.Name));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase("GetIpAddress")]
         [TestCase("GetHTTPClient")]
         [TestCase("GetAESKey")]

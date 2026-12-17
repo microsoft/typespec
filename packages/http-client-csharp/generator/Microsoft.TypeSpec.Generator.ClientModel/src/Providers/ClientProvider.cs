@@ -303,6 +303,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return legacyName;
             }
 
+            if (normalizedName != urlNormalizedName)
+            {
+                var owner = BackCompatProvider;
+                var asyncName = normalizedName + "Async";
+                if (owner.Name == normalizedName || owner.Name == asyncName ||
+                    owner.CustomCodeView?.Properties.Any(property => property.ExplicitInterface is null &&
+                        (property.Name == normalizedName || property.Name == asyncName)) == true ||
+                    owner.CustomCodeView?.Fields.Any(field => field.Name == normalizedName || field.Name == asyncName) == true)
+                {
+                    return urlNormalizedName;
+                }
+            }
+
             return normalizedName;
         }
 

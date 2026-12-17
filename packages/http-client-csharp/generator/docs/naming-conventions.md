@@ -55,6 +55,8 @@ IP/DB/OS and date/time conversions remain compatible with the baseline. Framewor
 are referenced using their existing C# identities, not renamed. Private implementation helpers do
 not receive independent acronym corrections; names derived from a public declaration can follow that
 declaration so generated references remain consistent.
+Visibility is evaluated when names are projected. A downstream visitor that later changes a public
+declaration to internal does not cause a second naming pass.
 
 | Input sequence   | Replacement | Example                                     |
 | ---------------- | ----------- | ------------------------------------------- |
@@ -116,6 +118,9 @@ When a customized enum struct must keep its type name, a conflicting private bac
 disambiguated independently, preserving the public member, wire value, and partial customization.
 Model/enum fallback candidates are checked against their own member identities too, including
 exact enum names and the model property's enclosing-name `Property` suffix.
+Operation corrections reserve both synchronous and `Async` names against the enclosing type and
+handwritten properties/fields while preserving intentional custom method replacements. Enum private
+backing fields also reserve unannotated handwritten properties, not just explicitly renamed members.
 Non-explicit handwritten method names also own their C# member identifiers, including enum
 backing-field names. Explicit interface methods do not block an unrelated generated property.
 This reservation also applies when allocating numeric private backing-field fallbacks.

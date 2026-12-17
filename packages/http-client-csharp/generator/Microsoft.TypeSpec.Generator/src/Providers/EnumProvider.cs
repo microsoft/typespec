@@ -241,7 +241,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             return CustomCodeView?.Methods.Any(method => method.Signature.ExplicitInterface is null &&
                 (method.Signature.Name == projectedName || HasBackingFields && method.Signature.Name == projectedName + "Value")) == true ||
-                CustomCodeView?.Properties.Any(property => IsClaimed(property.Name, property.OriginalName)) == true ||
+                CustomCodeView?.Properties.Any(property => IsClaimed(property.Name, property.OriginalName) ||
+                    HasBackingFields && property.ExplicitInterface is null && property.Name == projectedName + "Value") == true ||
                 CustomCodeView?.Fields.Any(field => IsClaimed(field.Name, field.OriginalName)) == true;
 
             bool IsClaimed(string name, string? target)

@@ -1682,6 +1682,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [Test]
+        public async Task EnumCorrectionsReserveCustomBackingProperties([Values(false, true)] bool extensible)
+        {
+            var input = InputFactory.StringEnum("Keys", [("IoStream", "wire")], isExtensible: extensible);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var symbols = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name))
+                .Concat(provider.CustomCodeView!.Properties.Select(property => property.Name)).ToArray();
+
+            Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)
@@ -1952,7 +1969,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
             provider.ProcessTypeForBackCompatibility();
 
-            var normalizedName = memberName == "Ip" ? "Ip" : memberName == "Os" ? "OS" : "IPv4";
+            var normalizedName = memberName == "Ip" ? "Ip" : memberName == "Os" ? "OS" : "Ipv4";
             Assert.AreEqual(normalizedName, provider.EnumValues[0].Name);
             Assert.AreEqual(1, provider.EnumValues[0].Value);
             Assert.AreEqual(2, provider.EnumValues[1].Value);
@@ -1961,6 +1978,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 Assert.IsTrue(isExtensible
                     ? provider.Properties.Any(property => property.Name == "Ip")
                     : provider.Fields.Any(field => field.Name == "Ip"));
+            }
+            if (isExtensible)
+            {
+                var symbols = provider.Properties.Select(property => property.Name)
+                    .Concat(provider.Fields.Select(field => field.Name))
+                    .Concat(provider.CustomCodeView!.Properties.Select(property => property.Name)).ToArray();
+                Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
             }
         }
 
@@ -1980,7 +2004,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             provider.Update(name: "Renamed", reset: true);
 
             Assert.IsNotNull(provider.CustomCodeView);
-            CollectionAssert.AreEqual(new[] { "Ip", "OS", "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "Ip", "OS", isExtensible ? "Ipv4" : "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            if (isExtensible)
+            {
+                Assert.IsTrue(provider.Fields.Any(field => field.Name == "Ipv4Value"));
+                Assert.IsFalse(provider.Fields.Any(field => field.Name == "IPv4Value"));
+            }
         }
 
         [TestCase(false, "Fixed")]
