@@ -78,6 +78,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private ConstructorProvider? _fullConstructor;
         private ConstructorProvider? _nonValidatingInheritanceConstructor;
         private bool? _needsNonValidatingInheritanceConstructor;
+        private ConstructorProvider? _shadowedOptionalDiscriminatorConstructor;
+        private int? _shadowedOptionalDiscriminatorMarkerCount;
         internal PropertyProvider? DiscriminatorProperty { get; private set; }
 
         private readonly bool _isDiscriminatedBaseType;
@@ -227,6 +229,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _fullConstructor = null;
             _nonValidatingInheritanceConstructor = null;
             _needsNonValidatingInheritanceConstructor = null;
+            _shadowedOptionalDiscriminatorConstructor = null;
+            _shadowedOptionalDiscriminatorMarkerCount = null;
         }
 
         protected FieldProvider? RawDataField
@@ -1265,11 +1269,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 constructors.Add(NonValidatingInheritanceConstructor);
             }
 
-            // For multi-level discriminators, add one additional private protected constructor
-            if (IsMultiLevelDiscriminator)
+            // For shadowed optional base discriminators, add a disambiguated private protected forwarding constructor.
+            // Check before IsMultiLevelDiscriminator because BuildProtectedInheritanceConstructor only includes required discriminators.
+            if (NeedsShadowedOptionalDiscriminatorConstructor)
+            {
+                constructors.Add(ShadowedOptionalDiscriminatorConstructor);
+            }
+            else if (IsMultiLevelDiscriminator)
             {
                 var protectedConstructor = BuildProtectedInheritanceConstructor();
-                constructors.Add(protectedConstructor);
+                if (!constructors.Any(c =>
+                    c.Signature.Parameters.Count == protectedConstructor.Signature.Parameters.Count &&
+                    c.Signature.Parameters.Zip(protectedConstructor.Signature.Parameters)
+                        .All(pair => ModelBaseMemberCompatibility.AreClrTypesEqual(pair.First.Type, pair.Second.Type))))
+                {
+                    constructors.Add(protectedConstructor);
+                }
             }
 
             return [.. constructors];
@@ -1794,6 +1809,146 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 this);
         }
 
+        private ConstructorProvider ShadowedOptionalDiscriminatorConstructor =>
+            _shadowedOptionalDiscriminatorConstructor ??= BuildShadowedOptionalDiscriminatorConstructor();
+
+        private int ShadowedOptionalDiscriminatorMarkerCount
+        {
+            get
+            {
+                if (_shadowedOptionalDiscriminatorMarkerCount is not { } count)
+                {
+                    _ = ShadowedOptionalDiscriminatorConstructor;
+                    count = _shadowedOptionalDiscriminatorMarkerCount!.Value;
+                }
+
+                return count;
+            }
+        }
+
+        private ConstructorProvider BuildShadowedOptionalDiscriminatorConstructor()
+        {
+            var (_, discriminatorProperty) = GetShadowedOptionalDiscriminatorForForwarding()
+                ?? throw new InvalidOperationException($"Model '{Name}' does not have a shadowed optional discriminator to forward.");
+            var basePublicInputParam = discriminatorProperty.AsParameter.ToPublicInputParameter();
+            var (initialParameters, _) = BuildConstructorParameters(true);
+
+            var discriminatorParamName = basePublicInputParam.Name;
+            while (initialParameters.Any(p => p.Name == discriminatorParamName))
+            {
+                discriminatorParamName += "Discriminator";
+            }
+
+            var discriminatorParam = discriminatorParamName == basePublicInputParam.Name
+                ? basePublicInputParam
+                : new ParameterProvider(
+                    discriminatorParamName,
+                    basePublicInputParam.Description,
+                    basePublicInputParam.Type,
+                    basePublicInputParam.DefaultValue,
+                    basePublicInputParam.IsRef,
+                    basePublicInputParam.IsOut,
+                    basePublicInputParam.IsIn,
+                    basePublicInputParam.IsParams,
+                    basePublicInputParam.Attributes,
+                    basePublicInputParam.Property,
+                    basePublicInputParam.Field,
+                    basePublicInputParam.InitializationValue,
+                    basePublicInputParam.Location,
+                    basePublicInputParam.WireInfo,
+                    basePublicInputParam.Validation);
+
+            var (baseParameters, baseInitializer) = BuildConstructorParameters(
+                true,
+                includeDiscriminatorParameter: false,
+                shadowedDiscriminatorOverride: (discriminatorProperty, discriminatorParam),
+                out var calledFullBaseConstructor);
+
+            var markerCount = ComputeShadowedOptionalDiscriminatorMarkerCount(baseParameters, discriminatorParam);
+            _shadowedOptionalDiscriminatorMarkerCount = markerCount;
+
+            List<ParameterProvider> parameters = [.. baseParameters, discriminatorParam];
+            for (int i = 0; i < markerCount; i++)
+            {
+                var markerName = "isShadowedDiscriminator";
+                while (parameters.Any(p => p.Name == markerName))
+                {
+                    markerName += "Core";
+                }
+
+                parameters.Add(new ParameterProvider(
+                    markerName,
+                    FormattableStringHelpers.Empty,
+                    typeof(bool)));
+            }
+
+            var baseForwardsSameDiscriminator = ReferenceEquals(
+                BaseModelProvider?.GetShadowedOptionalDiscriminatorForForwarding()?.Property,
+                discriminatorProperty);
+
+            List<MethodBodyStatement> bodyStatements =
+            [
+                GetPropertyInitializers(true, parameters: baseParameters, skipOptionalDiscriminatorAssignment: true)
+            ];
+            if (!calledFullBaseConstructor && !baseForwardsSameDiscriminator)
+            {
+                bodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                    Base.Property(discriminatorProperty.Name).Assign(discriminatorParam).Terminate(),
+                    ExperimentalApiHelpers.GetMemberSuppressions(discriminatorProperty)));
+            }
+
+            return new ConstructorProvider(
+                signature: new ConstructorSignature(
+                    Type,
+                    $"Initializes a new instance of {Type:C}",
+                    MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected,
+                    parameters,
+                    initializer: baseInitializer ?? new ConstructorInitializer(true, Array.Empty<ValueExpression>())),
+                bodyStatements: bodyStatements,
+                this);
+        }
+
+        private int ComputeShadowedOptionalDiscriminatorMarkerCount(
+            IReadOnlyList<ParameterProvider> baseParameters,
+            ParameterProvider discriminatorParam)
+        {
+            List<IReadOnlyList<ParameterProvider>> existingSignatures =
+            [
+                baseParameters,
+                FullConstructor.Signature.Parameters,
+            ];
+            if (NeedsNonValidatingInheritanceConstructor)
+            {
+                existingSignatures.Add(NonValidatingInheritanceConstructor.Signature.Parameters);
+            }
+            if (CustomCodeView?.Constructors is { Count: > 0 } customConstructors)
+            {
+                foreach (var customCtor in customConstructors)
+                {
+                    existingSignatures.Add(customCtor.Signature.Parameters);
+                }
+            }
+            if (LastContractView?.Constructors is { Count: > 0 } previousConstructors)
+            {
+                foreach (var previousCtor in previousConstructors)
+                {
+                    existingSignatures.Add(previousCtor.Signature.Parameters);
+                }
+            }
+
+            List<CSharpType> candidateTypes = [.. baseParameters.Select(p => p.Type), discriminatorParam.Type];
+            int markerCount = 0;
+            while (existingSignatures.Any(existing =>
+                existing.Count == candidateTypes.Count &&
+                existing.Zip(candidateTypes).All(pair => ModelBaseMemberCompatibility.AreClrTypesEqual(pair.First.Type, pair.Second))))
+            {
+                candidateTypes.Add(typeof(bool));
+                markerCount++;
+            }
+
+            return markerCount;
+        }
+
         /// <summary>
         /// Builds the internal constructor for the model which contains all public properties
         /// as parameters.
@@ -1933,7 +2088,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private (IReadOnlyList<ParameterProvider> Parameters, ConstructorInitializer? Initializer) BuildConstructorParameters(
             bool isInitializationConstructor, bool includeDiscriminatorParameter = false)
+            => BuildConstructorParameters(
+                isInitializationConstructor,
+                includeDiscriminatorParameter,
+                shadowedDiscriminatorOverride: null,
+                out _);
+
+        private (IReadOnlyList<ParameterProvider> Parameters, ConstructorInitializer? Initializer) BuildConstructorParameters(
+            bool isInitializationConstructor,
+            bool includeDiscriminatorParameter,
+            (PropertyProvider Property, ValueExpression Expression)? shadowedDiscriminatorOverride,
+            out bool calledFullBaseConstructor)
         {
+            calledFullBaseConstructor = false;
             var baseParameters = new List<ParameterProvider>();
             var constructorParameters = new List<ParameterProvider>();
             IEnumerable<PropertyProvider> baseProperties = [];
@@ -2013,15 +2180,26 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // Check if we should call multi-level discriminator constructor
                 if (requiresFullBaseConstructor)
                 {
+                    calledFullBaseConstructor = true;
                     // The public base constructor cannot initialize this overridden storage.
                     var arguments = BaseModelProvider.FullConstructor.Signature.Parameters.Select(p =>
-                        GetExpressionForCtor(p, overriddenProperties, true, constructorParameters, useFullBaseConstructor: true));
+                        GetExpressionForCtor(p, overriddenProperties, true, constructorParameters, useFullBaseConstructor: true, shadowedDiscriminatorOverride: shadowedDiscriminatorOverride));
                     constructorInitializer = new ConstructorInitializer(true,
                         BaseModelProvider.NeedsNonValidatingInheritanceConstructor
                             ? [.. arguments, True]
                             : [.. arguments]);
                 }
-                else if (isInitializationConstructor && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator))
+                else if (isInitializationConstructor
+                    && ShouldForwardShadowedOptionalDiscriminatorToBase(shadowedDiscriminatorOverride?.Expression)
+                    && (shadowedDiscriminatorOverride?.Expression ?? DiscriminatorValueExpression) is { } shadowedDiscriminatorArg)
+                {
+                    var arguments = baseParameters.Select(p => GetExpressionForCtor(p, overriddenProperties, isInitializationConstructor, constructorParameters));
+                    var markerArguments = Enumerable.Repeat<ValueExpression>(True, BaseModelProvider.ShadowedOptionalDiscriminatorMarkerCount);
+                    constructorInitializer = new ConstructorInitializer(true, [.. arguments, shadowedDiscriminatorArg, .. markerArguments]);
+                }
+                else if (isInitializationConstructor
+                    && (IsMultiLevelDiscriminator || BaseModelProvider.IsMultiLevelDiscriminator)
+                    && HasAssignableInheritedDiscriminator())
                 {
                     var baseDiscriminatorParam = baseParameters.FirstOrDefault(p => p.Property?.IsDiscriminator == true);
 
@@ -2143,18 +2321,130 @@ namespace Microsoft.TypeSpec.Generator.Providers
             => EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
                 .FirstOrDefault(property => property.IsDiscriminator);
 
+        private bool NeedsShadowedOptionalDiscriminatorConstructor
+            => GetShadowedOptionalDiscriminatorForForwarding() is not null;
+
+        private (ModelProvider Owner, PropertyProvider Property)? GetShadowedOptionalDiscriminatorForForwarding()
+        {
+            if (_inputModel.DerivedModels.Count == 0
+                || BaseModelProvider is null
+                || HasBaseModelProviderCycle())
+            {
+                return null;
+            }
+
+            // If this model defines its own assignable discriminator property, derived models
+            // discriminate on that property rather than forwarding an inherited base discriminator.
+            if (CanonicalView.Properties.Any(p => p.IsDiscriminator && !IsNonAssignableCustomProperty(p)))
+            {
+                return null;
+            }
+
+            var (owner, property) = FindAssignableInheritedDiscriminator();
+            if (owner is null
+                || property is not { WireInfo.IsRequired: false }
+                || !property.Body.HasSetter
+                || HasAccessibleSetterThroughBaseCast(property))
+            {
+                return null;
+            }
+
+            var isShadowed = CanonicalView.Properties.Any(p => p.Name == property.Name && IsNonAssignableCustomProperty(p))
+                || EnumerateBaseModelProviders()
+                    .TakeWhile(m => m != owner)
+                    .Any(m => m.CanonicalView.Properties.Any(p => p.Name == property.Name && IsNonAssignableCustomProperty(p)));
+
+            return isShadowed ? (owner, property) : null;
+        }
+
+        private bool ShouldForwardShadowedOptionalDiscriminatorToBase(ValueExpression? shadowedDiscriminatorOverride = null)
+        {
+            if (BaseModelProvider is null
+                || (shadowedDiscriminatorOverride is null && DiscriminatorValueExpression is null)
+                || HasBaseModelProviderCycle())
+            {
+                return false;
+            }
+
+            var baseForwarded = BaseModelProvider.GetShadowedOptionalDiscriminatorForForwarding();
+            if (baseForwarded is null)
+            {
+                return false;
+            }
+
+            var (_, inheritedDiscriminator) = FindAssignableInheritedDiscriminator();
+            return ReferenceEquals(inheritedDiscriminator, baseForwarded.Value.Property);
+        }
+
+        private static bool HasAccessibleSetterThroughBaseCast(PropertyProvider property)
+        {
+            if (!property.Body.HasSetter || property.IsInitOnly)
+            {
+                return false;
+            }
+
+            var setterModifiers = property.Body switch
+            {
+                AutoPropertyBody body => body.SetterModifiers,
+                MethodPropertyBody body => body.SetterModifiers,
+                _ => MethodSignatureModifiers.None,
+            };
+            if (setterModifiers == MethodSignatureModifiers.None)
+            {
+                setterModifiers = property.Modifiers;
+            }
+
+            return setterModifiers.HasFlag(MethodSignatureModifiers.Public)
+                || setterModifiers.HasFlag(MethodSignatureModifiers.Internal);
+        }
+
+        private bool HasAssignableInheritedDiscriminator()
+            => FindAssignableInheritedDiscriminator().Property is not null;
+
+        private (ModelProvider? Owner, PropertyProvider? Property) FindAssignableInheritedDiscriminator()
+        {
+            string? nearestWireName = null;
+            foreach (var model in EnumerateBaseModelProviders())
+            {
+                foreach (var property in model.CanonicalView.Properties)
+                {
+                    if (!property.IsDiscriminator)
+                    {
+                        continue;
+                    }
+
+                    var wireName = property.WireInfo?.SerializedName ?? property.Name;
+                    nearestWireName ??= wireName;
+                    if (!string.Equals(wireName, nearestWireName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (!IsNonAssignableCustomProperty(property))
+                    {
+                        return (model, property);
+                    }
+                }
+            }
+            return (null, null);
+        }
+
         private ValueExpression GetExpressionForCtor(
             ParameterProvider parameter,
             HashSet<PropertyProvider> overriddenProperties,
             bool isPrimaryConstructor,
             IReadOnlyList<ParameterProvider>? availableParameters = null,
-            bool useFullBaseConstructor = false)
+            bool useFullBaseConstructor = false,
+            (PropertyProvider Property, ValueExpression Expression)? shadowedDiscriminatorOverride = null)
         {
-            if (parameter.Property is not null && parameter.Property.IsDiscriminator && _inputModel.DiscriminatorValue != null)
+            var isOverriddenShadowedDiscriminator = shadowedDiscriminatorOverride is { } overrideEntry
+                && ReferenceEquals(parameter.Property, overrideEntry.Property);
+            if (parameter.Property is not null && parameter.Property.IsDiscriminator && (isOverriddenShadowedDiscriminator || _inputModel.DiscriminatorValue != null))
             {
                 if (isPrimaryConstructor)
                 {
-                    return DiscriminatorValueExpression ?? throw new InvalidOperationException($"invalid discriminator {_inputModel.DiscriminatorValue} for property {parameter.Property.Name}");
+                    return (isOverriddenShadowedDiscriminator ? shadowedDiscriminatorOverride!.Value.Expression : DiscriminatorValueExpression)
+                        ?? throw new InvalidOperationException($"invalid discriminator {_inputModel.DiscriminatorValue} for property {parameter.Property.Name}");
                 }
                 else if (IsUnknownDiscriminatorModel)
                 {
@@ -2223,6 +2513,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
+        private static bool IsNonAssignableCustomProperty(PropertyProvider property)
+            => property.EnclosingType is NamedTypeSymbolProvider
+                && !property.Body.HasSetter
+                && property.Body is not AutoPropertyBody
+                && property.BackingField is null;
+
         private static void AddInitializationParameterForCtor(
             List<ParameterProvider> parameters,
             bool isStruct,
@@ -2235,6 +2531,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             // We only add those properties with wire info indicating they are coming from specs.
             if (wireInfo == null)
+            {
+                return;
+            }
+
+            if (property is not null && IsNonAssignableCustomProperty(property))
             {
                 return;
             }
@@ -2259,7 +2560,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private MethodBodyStatement GetPropertyInitializers(
             bool isPrimaryConstructor,
-            IReadOnlyList<ParameterProvider>? parameters = null)
+            IReadOnlyList<ParameterProvider>? parameters = null,
+            bool skipOptionalDiscriminatorAssignment = false)
         {
             List<MethodBodyStatement> methodBodyStatements = new(CanonicalView.Properties.Count + CanonicalView.Fields.Count + 1);
             Dictionary<string, ParameterProvider> parameterMap = parameters?.ToDictionary(p => p.Name) ?? [];
@@ -2276,14 +2578,39 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             // If discriminator is defined as optional in the base model, but we have an expression for it, assign it in the
             // primary constructor body.
-            if (isPrimaryConstructor && DiscriminatorValueExpression != null)
+            if (isPrimaryConstructor && !skipOptionalDiscriminatorAssignment && DiscriminatorValueExpression != null
+                && !ShouldForwardShadowedOptionalDiscriminatorToBase())
             {
-                var baseDiscriminatorProperty = GetInheritedDiscriminatorProperty();
-                if (baseDiscriminatorProperty is { WireInfo.IsRequired: false })
+                var (baseDiscriminatorOwner, baseDiscriminatorProperty) = FindAssignableInheritedDiscriminator();
+                if (baseDiscriminatorOwner is not null && baseDiscriminatorProperty is { WireInfo.IsRequired: false })
                 {
-                    methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
-                        baseDiscriminatorProperty.Assign(DiscriminatorValueExpression).Terminate(),
-                        ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                    var isShadowedBySelf = CanonicalView.Properties.Any(p =>
+                        p.Name == baseDiscriminatorProperty.Name && IsNonAssignableCustomProperty(p));
+                    var isShadowedByIntermediate = EnumerateBaseModelProviders()
+                        .TakeWhile(m => m != baseDiscriminatorOwner)
+                        .Any(m => m.CanonicalView.Properties.Any(p =>
+                            p.Name == baseDiscriminatorProperty.Name && IsNonAssignableCustomProperty(p)));
+
+                    if (isShadowedByIntermediate)
+                    {
+                        if (HasAccessibleSetterThroughBaseCast(baseDiscriminatorProperty))
+                        {
+                            ValueExpression target = This.CastTo(baseDiscriminatorOwner.Type).Property(baseDiscriminatorProperty.Name);
+                            methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                                target.Assign(DiscriminatorValueExpression).Terminate(),
+                                ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                        }
+                    }
+                    else
+                    {
+                        ValueExpression target = isShadowedBySelf
+                            ? Base.Property(baseDiscriminatorProperty.Name)
+                            : baseDiscriminatorProperty;
+
+                        methodBodyStatements.Add(ExperimentalApiHelpers.Suppress(
+                            target.Assign(DiscriminatorValueExpression).Terminate(),
+                            ExperimentalApiHelpers.GetMemberSuppressions(baseDiscriminatorProperty)));
+                    }
                 }
             }
 
@@ -2330,6 +2657,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             // skip those non-spec properties
             if (wireInfo == null)
+            {
+                return;
+            }
+
+            if (property is not null && IsNonAssignableCustomProperty(property))
             {
                 return;
             }
