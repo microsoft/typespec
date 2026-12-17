@@ -26,6 +26,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
     public class ClientSettingsProviderTests
     {
         [Test]
+        public void ClientCorrectionReservesUnchangedInitializationProperties([Values(false, true)] bool options)
+        {
+            var parameter = InputFactory.MethodParameter(options ? "httpClientOptions" : "httpClientSettings",
+                InputPrimitiveType.String, isRequired: !options,
+                defaultValue: options ? InputFactory.Constant.String("default") : null, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("HTTPClient", parameters: [parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            Assert.IsTrue(client.Name.StartsWith("HTTPClient", StringComparison.Ordinal));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
         public void InitializationPropertyCorrectionsReserveEnclosingType([Values(false, true)] bool options)
         {
             var inputName = options ? "sourceECDHClientOptions" : "sourceECDHClientSettings";

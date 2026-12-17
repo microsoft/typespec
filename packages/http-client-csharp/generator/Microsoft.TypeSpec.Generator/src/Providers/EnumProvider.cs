@@ -87,7 +87,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var canRename = !_inputType.IsExactName && name != originalName && name == NormalizeTypeName(originalName);
             return new(name, customType?.Name ?? name, originalName, originalName, typeNamespace,
                 customType?.Type.Namespace ?? typeNamespace, canRename,
-                CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
+                CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
+            {
+                DirectName = _inputType.IsExactName ? originalName : NormalizeTypeName(originalName)
+            };
         }
         protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(_inputType!.Summary, _inputType.Doc) ?? FormattableStringHelpers.Empty;
 
@@ -248,8 +251,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             bool TargetsOtherMember(string target) => memberNames.Any(member => member != originalName &&
-                (target == member || target == member.NormalizeCSharpAcronyms() ||
-                    IsExtensible && (target == member + "Value" || target == member.NormalizeCSharpAcronyms() + "Value")));
+                (target == member || target == member.NormalizeCSharpAcronyms() || target == member.NormalizeLegacyCSharpAcronyms() ||
+                    IsExtensible && (target == member + "Value" || target == member.NormalizeCSharpAcronyms() + "Value" ||
+                        target == member.NormalizeLegacyCSharpAcronyms() + "Value")));
         }
 
         private protected virtual bool IsCustomizedValueName(string name) =>

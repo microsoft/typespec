@@ -118,6 +118,17 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             return normalizedName.ToString();
         }
 
+        internal static string NormalizeModelNameSuffix(this string name, bool isError)
+        {
+            const string requestSuffix = "Request";
+            const string responseSuffix = "Response";
+            if (name.EndsWith(requestSuffix, StringComparison.Ordinal))
+            {
+                return $"{name[..^requestSuffix.Length]}Content";
+            }
+            return !isError && name.EndsWith(responseSuffix, StringComparison.Ordinal) ? $"{name[..^responseSuffix.Length]}Result" : name;
+        }
+
         public static string NormalizeDateTimeSuffix(this string name)
         {
             var suffixLength = DateTimeNameRules.GetSuffixLength(name);

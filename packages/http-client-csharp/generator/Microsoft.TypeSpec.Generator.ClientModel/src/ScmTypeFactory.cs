@@ -18,6 +18,7 @@ using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Statements;
+using Microsoft.TypeSpec.Generator.Utilities;
 
 namespace Microsoft.TypeSpec.Generator.ClientModel
 {
@@ -77,7 +78,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     continue;
                 }
                 var unchangedSymbols = originalSymbols[client].Select(symbol => (symbol.Name, symbol.Namespace)).ToHashSet();
-                var conflicts = projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
+                var conflicts = HasEnclosingPropertyConflict(client, projectedSymbols[client]) ||
+                    projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
                     .Any(group => group.Count() > 1) || projectedSymbols[client]
                     .Where(symbol => !symbol.Shared && !unchangedSymbols.Contains((symbol.Name, symbol.Namespace)))
                     .Any(symbol => reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
@@ -104,41 +106,92 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
         }
 
         private HashSet<(string Name, string Namespace)> GetReservedInputTypeNames(IEnumerable<InputType> declarations)
-            => declarations
-                .Where(type => type.External is null)
-                .Select(type =>
+        {
+            var result = new HashSet<(string Name, string Namespace)>();
+            foreach (var type in declarations.Where(type => type.External is null))
+            {
+                var typeNamespace = type switch
                 {
-                    var typeNamespace = type switch
+                    InputModelType model => model.Namespace,
+                    InputEnumType inputEnum => inputEnum.Namespace,
+                    _ => throw new InvalidOperationException("Unexpected declaration type.")
+                };
+                typeNamespace = string.IsNullOrEmpty(typeNamespace) ? PrimaryNamespace : GetCleanNameSpace(typeNamespace);
+                var name = type.IsExactName ? type.Name : type.Name.ToIdentifierName();
+                var names = new HashSet<string>(StringComparer.Ordinal) { name };
+                if (!type.IsExactName)
+                {
+                    bool internalType = type is InputModelType { Access: "internal" } or InputEnumType { Access: "internal" };
+                    names.Add(internalType ? name : name.NormalizeCSharpAcronyms());
+                    names.Add(internalType ? name : name.NormalizeLegacyCSharpAcronyms());
+                    if (type is InputModelType model)
                     {
-                        InputModelType model => model.Namespace,
-                        InputEnumType inputEnum => inputEnum.Namespace,
-                        _ => throw new InvalidOperationException("Unexpected declaration type.")
-                    };
-                    return (
-                        Name: type.IsExactName ? type.Name : type.Name.ToIdentifierName(),
-                        Namespace: string.IsNullOrEmpty(typeNamespace) ? PrimaryNamespace : GetCleanNameSpace(typeNamespace));
-                })
-                .ToHashSet();
+                        foreach (var alias in names.ToArray())
+                        {
+                            names.Add(alias.NormalizeModelNameSuffix(model.Usage.HasFlag(InputModelTypeUsage.Error)));
+                        }
+                    }
+                }
+                foreach (var alias in names)
+                {
+                    result.Add((alias, typeNamespace));
+                    var custom = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, alias);
+                    if (custom is not null)
+                    {
+                        result.Add((custom.Name, custom.Type.Namespace));
+                    }
+                }
+            }
+            return result;
+        }
 
-        private IEnumerable<(string Name, string Namespace, bool Shared)> GetGeneratedClientSymbols(
+        private enum ClientSymbolKind { Client, Settings, Options }
+
+        private bool HasEnclosingPropertyConflict(InputClient client,
+            IEnumerable<(string Name, string Namespace, bool Shared, ClientSymbolKind Kind)> symbols)
+        {
+            foreach (var symbol in symbols.Where(symbol => symbol.Kind != ClientSymbolKind.Client))
+            {
+                bool options = symbol.Kind == ClientSymbolKind.Options;
+                foreach (var parameter in GetClientInitializationParameters(client))
+                {
+                    if (parameter.IsApiVersion || (options ? parameter.DefaultValue is null :
+                        !parameter.IsRequired && parameter is not InputEndpointParameter { IsEndpoint: true }))
+                    {
+                        continue;
+                    }
+                    var name = !options && !parameter.IsExactName && parameter.Type.IsDateTimeInputType()
+                        ? parameter.Name.NormalizeDateTimeSuffix()
+                        : parameter.Name;
+                    if (name.ToIdentifierName() == symbol.Name)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private IEnumerable<(string Name, string Namespace, bool Shared, ClientSymbolKind Kind)> GetGeneratedClientSymbols(
             InputClient client, string name, string typeNamespace)
         {
-            yield return (name, typeNamespace, false);
+            yield return (name, typeNamespace, false, ClientSymbolKind.Client);
             var customClient = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
             if (client.InitializedBy.HasFlag(InputClientInitializedBy.Individually) &&
                 customClient?.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public) != false)
             {
-                yield return ResolveSymbol(name + "Settings", false);
+                yield return ResolveSymbol(name + "Settings", false, ClientSymbolKind.Settings);
             }
             if (client.Parent is null)
             {
-                yield return ResolveSymbol(ClientOptionsProvider.GetGeneratedName(client, name), ClientOptionsProvider.UseSingletonInstance(client));
+                yield return ResolveSymbol(ClientOptionsProvider.GetGeneratedName(client, name),
+                    ClientOptionsProvider.UseSingletonInstance(client), ClientSymbolKind.Options);
             }
 
-            (string Name, string Namespace, bool Shared) ResolveSymbol(string generatedName, bool shared)
+            (string Name, string Namespace, bool Shared, ClientSymbolKind Kind) ResolveSymbol(string generatedName, bool shared, ClientSymbolKind kind)
             {
                 var custom = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, generatedName);
-                return (custom?.Name ?? generatedName, custom?.Type.Namespace ?? typeNamespace, shared);
+                return (custom?.Name ?? generatedName, custom?.Type.Namespace ?? typeNamespace, shared, kind);
             }
         }
 

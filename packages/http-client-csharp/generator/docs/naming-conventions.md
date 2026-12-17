@@ -91,6 +91,10 @@ on a case-insensitive file system, numeric filename disambiguation applies.
 Fixed-enum serialization helpers also reserve their C# type identities in the corresponding
 namespace. A client cannot be corrected onto its own shared options declaration, and initialization
 properties cannot be corrected onto their enclosing settings/options class name.
+An enclosing type correction is also skipped or disambiguated when an unchanged property would
+collide with the new class name. Inherited effective property names participate in sibling ownership,
+while genuine overrides retain their shared identity. Canonical direct inputs own explicit type
+mappings before suffix aliases; client allocation reserves customized model/enum identities too.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes

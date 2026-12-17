@@ -268,6 +268,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var enclosingTypeName = enclosingType.Name;
 
+            for (var baseModel = (enclosingType as ModelProvider)?.BaseModelProvider; baseModel is not null;
+                baseModel = baseModel.BaseModelProvider)
+            {
+                foreach (var inherited in baseModel.CanonicalView.Properties)
+                {
+                    if (inputProperty is InputModelProperty current && inherited.InputProperty is InputModelProperty original &&
+                        current.OriginalName == original.OriginalName)
+                    {
+                        continue;
+                    }
+                    if (inherited.Name == contractName)
+                    {
+                        return true;
+                    }
+                }
+            }
+
             foreach (var sibling in inputProperty.EnclosingType?.Properties ?? [])
             {
                 if (ReferenceEquals(sibling, inputProperty))

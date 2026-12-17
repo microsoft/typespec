@@ -96,6 +96,8 @@ namespace Microsoft.TypeSpec.Generator
 
             var originalNameCounts = candidates.Values.GroupBy(candidate => candidate.OriginalName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+            var directNameCounts = candidates.Values.GroupBy(candidate => (candidate.DirectName, candidate.Namespace))
+                .ToDictionary(group => group.Key, group => group.Count());
             var companions = candidates.ToDictionary(pair => pair.Key,
                 pair => GetAdditionalTypeNames(pair.Key, pair.Value.FinalName, pair.Value.FinalNamespace).ToArray());
             var companionTypes = companions.Values.SelectMany(symbols => symbols).ToHashSet();
@@ -109,7 +111,10 @@ namespace Microsoft.TypeSpec.Generator
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
-                    !originalNames.Contains(candidate.Name);
+                    (!directNameCounts.ContainsKey((candidate.Name, candidate.Namespace)) ||
+                        candidate.DirectName == candidate.Name &&
+                        (candidate.OriginalName == candidate.DirectName ||
+                            directNameCounts[(candidate.DirectName, candidate.Namespace)] == 1));
                 var ownsInputName = candidate.FinalName == candidate.Name &&
                     string.Equals(candidate.Name, candidate.OriginalName, StringComparison.OrdinalIgnoreCase) &&
                     originalNameCounts[candidate.OriginalName] == 1 &&

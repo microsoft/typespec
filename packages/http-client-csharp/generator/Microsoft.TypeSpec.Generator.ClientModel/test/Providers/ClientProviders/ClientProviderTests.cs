@@ -1813,6 +1813,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.AreNotEqual(new TypeProviderWriter(client).Write().Name, new TypeProviderWriter(client.ClientOptions).Write().Name);
         }
 
+        [TestCase(false, "Model")]
+        [TestCase(true, "Enum")]
+        public async Task ClientCorrectionsReserveCustomizedInputTypes(bool enumType, string fixture)
+        {
+            var model = InputFactory.Model("Widget", @namespace: "Sample");
+            var inputEnum = InputFactory.StringEnum("Widget", [("Value", "value")], clientNamespace: "Sample");
+            var input = InputFactory.Client("HTTPClient");
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                inputModels: () => enumType ? [] : [model], inputEnums: () => enumType ? [inputEnum] : [],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = factory.CreateClient(input)!;
+            TypeProvider other = enumType ? factory.CreateEnum(inputEnum)! : factory.CreateModel(model)!;
+
+            Assert.AreNotEqual(other.Type, client.Type);
+            Assert.IsNull(client.CustomCodeView);
+            Assert.IsNotNull(other.CustomCodeView);
+        }
+
         [Test]
         public void ParentOnlyClientsDoNotReserveSettings()
         {

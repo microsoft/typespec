@@ -1579,6 +1579,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [Test]
+        public async Task LegacyEnumTargetsRetainOtherMemberOwnership()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.StringEnum("Keys",
+                [("SourceECDHKey", "first"), ("PublicIpHTTPKey", "second")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "SourceECDHKey"));
+            Assert.AreEqual("first", provider.EnumValues[0].Value);
+            Assert.IsTrue(provider.Fields.Any(field => field.Name == "SourceECDHKeyValue"));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)

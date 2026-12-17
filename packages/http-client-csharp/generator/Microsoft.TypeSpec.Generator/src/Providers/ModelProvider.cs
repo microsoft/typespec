@@ -461,7 +461,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var canRename = !_inputModel.IsExactName && name != originalName &&
                 (name == acronymName || name == RenameModelSuffix(acronymName));
             return new(name, customType?.Name ?? name, originalName, fallbackName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
-                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
+                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
+            {
+                DirectName = _inputModel.IsExactName ? originalName : acronymName
+            };
         }
 
         private string BuildNameWithoutCollisionCheck()
@@ -475,7 +478,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private protected override string NormalizeTypeName(string name)
-            => NormalizeModelSuffix(base.NormalizeTypeName(name));
+        {
+            var acronymName = base.NormalizeTypeName(name);
+            var normalizedName = NormalizeModelSuffix(acronymName);
+            return acronymName != name && _inputModel.Properties.Any(property =>
+                (property.IsExactName ? property.Name : property.Name.ToIdentifierName()) == normalizedName)
+                ? NormalizeModelSuffix(base.NormalizeLegacyTypeName(name))
+                : normalizedName;
+        }
 
         private protected override string NormalizeLegacyTypeName(string name)
             => NormalizeModelSuffix(base.NormalizeLegacyTypeName(name));
@@ -500,20 +510,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private string RenameModelSuffix(string name)
-        {
-            if (name.EndsWith(RequestSuffix, StringComparison.Ordinal))
-            {
-                return $"{name[..^RequestSuffix.Length]}Content";
-            }
-
-            if (!_inputModel.Usage.HasFlag(InputModelTypeUsage.Error) &&
-                name.EndsWith(ResponseSuffix, StringComparison.Ordinal))
-            {
-                return $"{name[..^ResponseSuffix.Length]}Result";
-            }
-
-            return name;
-        }
+            => name.NormalizeModelNameSuffix(_inputModel.Usage.HasFlag(InputModelTypeUsage.Error));
 
         private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
         {

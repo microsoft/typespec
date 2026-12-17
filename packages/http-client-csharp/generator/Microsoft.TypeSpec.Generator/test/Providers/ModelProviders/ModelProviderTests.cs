@@ -159,6 +159,65 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public void ModelCorrectionReservesUnchangedPropertyIdentities()
+        {
+            var input = InputFactory.Model("HTTPClient", properties:
+            [
+                InputFactory.Property("HttpClient", InputPrimitiveType.String),
+                InputFactory.Property("HttpClientProperty", InputPrimitiveType.String)
+            ]);
+            var model = new ModelProvider(input);
+
+            Assert.AreEqual("HTTPClient", model.Name);
+            CollectionAssert.AreEqual(new[] { "HttpClient", "HttpClientProperty" }, model.Properties.Select(property => property.Name));
+            var output = new TypeProviderWriter(model).Write().Content;
+            StringAssert.Contains("string HttpClient ", output);
+            StringAssert.Contains("string HttpClientProperty ", output);
+        }
+
+        [Test]
+        public void InheritedPropertyCorrectionsPreserveInputIdentity([Values(false, true)] bool genuineOverride)
+        {
+            var baseProperty = InputFactory.Property("sourceECDiffieHellmanKey", InputPrimitiveType.String,
+                isRequired: true, wireName: "base");
+            var baseInput = InputFactory.Model("BaseModel", properties: [baseProperty], usage: InputModelTypeUsage.Input);
+            var derivedProperty = InputFactory.Property(genuineOverride ? baseProperty.Name : "sourceECDHKey",
+                InputPrimitiveType.String, isRequired: true, wireName: genuineOverride ? "base" : "derived");
+            var derivedInput = InputFactory.Model("DerivedModel", baseModel: baseInput,
+                properties: [derivedProperty], usage: InputModelTypeUsage.Input);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput]);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(derivedInput)!;
+            var output = new TypeProviderWriter(model).Write().Content;
+            var parameters = model.FullConstructor.Signature.Parameters;
+
+            Assert.AreEqual(parameters.Count, parameters.Select(parameter => parameter.Name).Distinct().Count());
+            if (!genuineOverride)
+            {
+                Assert.AreEqual("SourceECDHKey", model.Properties.Single(property => property.InputProperty == derivedProperty).Name);
+                CollectionAssert.IsSubsetOf(new[] { "sourceECDiffieHellmanKey", "sourceECDHKey" }, parameters.Select(parameter => parameter.Name));
+            }
+            Assert.IsNotEmpty(output);
+        }
+
+        [Test]
+        public async Task CanonicalDirectInputOwnsMappedSuffix([Values(false, true)] bool reverseOrder)
+        {
+            var request = InputFactory.Model("IoRequest");
+            var content = InputFactory.Model("IoContent");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: reverseOrder ? [content, request] : [request, content],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var first = factory.CreateModel(request)!;
+            var second = factory.CreateModel(content)!;
+
+            Assert.AreNotEqual(first.Type, second.Type);
+            Assert.IsNull(first.CustomCodeView);
+            Assert.IsNotNull(second.CustomCodeView);
+            Assert.AreSame(first, factory.CSharpTypeMap[first.Type]);
+            Assert.AreSame(second, factory.CSharpTypeMap[second.Type]);
+        }
+
+        [Test]
         public async Task AlgorithmNamesPreservePublishedContract(
             [Values("AESKey", "ECDSAKey", "ECDHKey")] string name)
         {

@@ -11,5 +11,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         string Namespace,
         string FinalNamespace,
         bool CanRename,
-        bool HasTypeMapping);
+        bool HasTypeMapping)
+    {
+        public string DirectName { get; init; } = OriginalName;
+    }
 }
