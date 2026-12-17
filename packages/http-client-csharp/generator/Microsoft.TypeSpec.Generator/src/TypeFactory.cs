@@ -134,7 +134,7 @@ namespace Microsoft.TypeSpec.Generator
 
                 // Models and enums share an output directory, including across namespaces.
                 var name = candidate.FallbackName;
-                for (var suffix = 1; nameCounts.ContainsKey(name) ||
+                for (var suffix = 1; HasFallbackMemberConflict(model, name, candidate.Namespace) || nameCounts.ContainsKey(name) ||
                     reservedTypes.Contains((name, candidate.Namespace)) ||
                     companionTypes.Contains((name, candidate.Namespace)) ||
                     (name != candidate.OriginalName &&
@@ -160,6 +160,32 @@ namespace Microsoft.TypeSpec.Generator
                     .ToDictionary(pair => (InputModelType)pair.Key, pair => pair.Value),
                 result.Where(pair => pair.Key is InputEnumType)
                     .ToDictionary(pair => (InputEnumType)pair.Key, pair => pair.Value));
+        }
+
+        private static bool HasFallbackMemberConflict(InputType input, string name, string typeNamespace)
+        {
+            var custom = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
+            if (input is InputModelType model)
+            {
+                var propertyNames = model.Properties.Select(property => property.IsExactName ? property.Name : property.Name.ToIdentifierName())
+                    .Concat(custom?.Properties.Select(property => property.Name) ?? []).ToHashSet(StringComparer.Ordinal);
+                return propertyNames.Contains(name) && propertyNames.Contains(name + "Property");
+            }
+            if (input is InputEnumType inputEnum)
+            {
+                bool backingFields = custom?.Type switch
+                {
+                    { IsValueType: true, IsStruct: true } => true,
+                    { IsValueType: true, IsStruct: false } => false,
+                    _ => inputEnum.IsExtensible
+                };
+                return inputEnum.Values.Any(value =>
+                {
+                    var memberName = value.IsExactName ? value.Name : value.Name.ToIdentifierName();
+                    return memberName == name || backingFields && memberName + "Value" == name;
+                });
+            }
+            return false;
         }
 
         public IDictionary<CSharpType, TypeProvider?> CSharpTypeMap { get; } = new Dictionary<CSharpType, TypeProvider?>(CSharpType.IgnoreNullableComparer);

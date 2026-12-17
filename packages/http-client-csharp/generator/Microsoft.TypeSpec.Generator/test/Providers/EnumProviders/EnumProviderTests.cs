@@ -1645,6 +1645,25 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [Test]
+        public void EnumFallbackReservesExactMemberNames([Values(false, true)] bool reverseOrder)
+        {
+            var values = new List<InputEnumTypeValue>();
+            var first = InputFactory.Enum("HTTPKey", InputPrimitiveType.String, values, isExtensible: true);
+            values.Add(InputFactory.EnumMember.String("HTTPKey1", "first", first, isExactName: true));
+            var second = InputFactory.StringEnum("HttpKey", [("Value", "second")], isExtensible: true);
+            MockHelpers.LoadMockGenerator(inputEnumTypes: reverseOrder ? [second, first] : [first, second]);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(first)!;
+            var symbols = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name)).Append(provider.Name).ToArray();
+
+            Assert.AreEqual("HTTPKey2", provider.Name);
+            Assert.AreEqual("HTTPKey1", provider.EnumValues.Single().Name);
+            Assert.AreEqual("first", provider.EnumValues.Single().Value);
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)

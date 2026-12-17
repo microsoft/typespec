@@ -176,6 +176,30 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public void ModelFallbackReservesOwnPropertyNames([Values(false, true)] bool reverseOrder,
+            [Values(false, true)] bool suffixSibling)
+        {
+            List<InputModelProperty> properties =
+            [
+                InputFactory.Property("IORequest", InputPrimitiveType.String)
+            ];
+            if (suffixSibling)
+            {
+                properties.Add(InputFactory.Property("IORequestProperty", InputPrimitiveType.String));
+            }
+            var request = InputFactory.Model("IoRequest", properties: properties);
+            var content = InputFactory.Model("IoContent");
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder ? [content, request] : [request, content]);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(request)!;
+
+            Assert.AreEqual(suffixSibling ? "IORequest1" : "IORequest", model.Name);
+            CollectionAssert.AreEqual(suffixSibling ? new[] { "IORequest", "IORequestProperty" } : ["IORequestProperty"],
+                model.Properties.Select(property => property.Name));
+            Assert.AreEqual(properties.Count, model.Properties.Select(property => property.Name).Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(model).Write().Content);
+        }
+
+        [Test]
         public void InheritedPropertyCorrectionsPreserveInputIdentity([Values(false, true)] bool genuineOverride)
         {
             var baseProperty = InputFactory.Property("sourceECDiffieHellmanKey", InputPrimitiveType.String,

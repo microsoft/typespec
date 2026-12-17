@@ -105,6 +105,8 @@ already allocated names still block it, preserving case-only companion customiza
 Every numeric client fallback is checked against its own effective initialization properties.
 When a customized enum struct must keep its type name, a conflicting private backing-field name is
 disambiguated independently, preserving the public member, wire value, and partial customization.
+Model/enum fallback candidates are checked against their own member identities too, including
+exact enum names and the model property's enclosing-name `Property` suffix.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
