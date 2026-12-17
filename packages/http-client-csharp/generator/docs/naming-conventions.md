@@ -95,6 +95,10 @@ An enclosing type correction is also skipped or disambiguated when an unchanged 
 collide with the new class name. Inherited effective property names participate in sibling ownership,
 while genuine overrides retain their shared identity. Canonical direct inputs own explicit type
 mappings before suffix aliases; client allocation reserves customized model/enum identities too.
+Factory-provided initialization names are checked before accepting client corrections, including
+model-typed inputs. An original options/settings customization keeps its associated client identity
+when a rename would disconnect that companion. Historical contract lookup runs before accepting
+an enclosing-name backoff, so collision protection does not discard an existing published type.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes

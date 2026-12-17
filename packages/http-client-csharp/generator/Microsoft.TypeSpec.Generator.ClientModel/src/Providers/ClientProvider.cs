@@ -468,19 +468,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return ns;
         }
 
-        internal static (string Name, string Namespace, string OriginalName) GetNameForCollisionCheck(InputClient inputClient)
-        {
-            var candidate = GetClientNameCandidate(inputClient);
-            var name = ScmCodeModelGenerator.Instance.TypeFactory.ClientNames.TryGetValue(inputClient, out var resolvedName)
-                ? resolvedName
-                : candidate.Name;
-            var typeNamespace = string.IsNullOrEmpty(inputClient.Namespace)
-                ? ScmCodeModelGenerator.Instance.TypeFactory.PrimaryNamespace
-                : ScmCodeModelGenerator.Instance.TypeFactory.GetCleanNameSpace(inputClient.Namespace);
-            var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
-            return (customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, candidate.OriginalName);
-        }
-
         internal static (string Name, string FinalName, string Namespace, string OriginalName, bool CanRename) GetClientNameCandidate(InputClient inputClient)
         {
             // Constructing a client here can resolve parameter models and reenter the model-name index.

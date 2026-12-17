@@ -26,6 +26,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
     public class ClientSettingsProviderTests
     {
         [Test]
+        public void FactoryInitializationNamesReserveEnclosingTypes([Values(false, true)] bool options,
+            [Values(false, true)] bool modelType)
+        {
+            var model = InputFactory.Model("Payload");
+            InputType type = modelType ? model : InputPrimitiveType.String;
+            var parameter = InputFactory.MethodParameter("tenant", type, isRequired: !options,
+                defaultValue: options ? new InputConstant(null, type) : null, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("HTTPClient", parameters: [parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input], inputModels: () => modelType ? [model] : [],
+                createParameterCore: value => ReferenceEquals(value, parameter)
+                    ? new ParameterProvider(options ? "httpClientOptions" : "httpClientSettings", $"Custom value.",
+                        ScmCodeModelGenerator.Instance.TypeFactory.CreateCSharpType(value.Type)!, inputParameter: value)
+                    : new ParameterProvider(value));
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            Assert.IsTrue(client.Name.StartsWith("HTTPClient", StringComparison.Ordinal));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
         public void ClientCorrectionReservesUnchangedInitializationProperties([Values(false, true)] bool options)
         {
             var parameter = InputFactory.MethodParameter(options ? "httpClientOptions" : "httpClientSettings",

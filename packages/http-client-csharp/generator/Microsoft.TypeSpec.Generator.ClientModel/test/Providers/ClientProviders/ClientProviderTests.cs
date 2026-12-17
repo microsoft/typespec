@@ -1832,6 +1832,36 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.IsNotNull(other.CustomCodeView);
         }
 
+        [TestCase("Options")]
+        [TestCase("Settings")]
+        public async Task OriginalCompanionCustomizationsRetainClientIdentity(string companion)
+        {
+            var input = InputFactory.Client("ECDHClient");
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(companion));
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = companion == "Options" ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.AreEqual("ECDHClient", client.Name);
+            Assert.IsNull(client.CustomCodeView);
+            Assert.IsNotNull(provider.CustomCodeView);
+            Assert.IsTrue(provider.CanonicalView.Properties.Any(property => property.Name == "CustomValue"));
+        }
+
+        [Test]
+        public void ClientCorrectionsReserveAllocatedEnumHelpers()
+        {
+            var inputEnum = InputFactory.StringEnum("ECDiffieHellmanKey", [("Value", "value")], clientNamespace: "Sample");
+            var input = InputFactory.Client("ECDHKeyExtensions");
+            MockHelpers.LoadMockGenerator(clients: () => [input], inputEnums: () => [inputEnum]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = factory.CreateClient(input)!;
+            var helper = factory.CreateEnum(inputEnum)!.SerializationProviders.Single();
+
+            Assert.AreEqual("ECDHKeyExtensions", client.Name);
+            Assert.AreNotEqual(helper.Type, client.Type);
+        }
+
         [Test]
         public void ParentOnlyClientsDoNotReserveSettings()
         {

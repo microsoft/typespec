@@ -78,7 +78,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     continue;
                 }
                 var unchangedSymbols = originalSymbols[client].Select(symbol => (symbol.Name, symbol.Namespace)).ToHashSet();
-                var conflicts = HasEnclosingPropertyConflict(client, projectedSymbols[client]) ||
+                var originalCompanionCustomized = originalSymbols[client].Any(symbol =>
+                    symbol.Kind != ClientSymbolKind.Client &&
+                    !projectedSymbols[client].Any(projected => projected.Kind == symbol.Kind &&
+                        projected.Name == symbol.Name && projected.Namespace == symbol.Namespace) &&
+                    (ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(symbol.Namespace, symbol.Name) is not null ||
+                     ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(symbol.Namespace, symbol.Name) is not null));
+                var conflicts = originalCompanionCustomized || HasEnclosingPropertyConflict(client, projectedSymbols[client]) ||
                     projectedSymbols[client].GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase)
                     .Any(group => group.Count() > 1) || projectedSymbols[client]
                     .Where(symbol => !symbol.Shared && !unchangedSymbols.Contains((symbol.Name, symbol.Namespace)))
@@ -110,36 +116,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             var result = new HashSet<(string Name, string Namespace)>();
             foreach (var type in declarations.Where(type => type.External is null))
             {
-                var typeNamespace = type switch
+                TypeProvider? provider = type switch
                 {
-                    InputModelType model => model.Namespace,
-                    InputEnumType inputEnum => inputEnum.Namespace,
+                    InputModelType model => CreateModel(model),
+                    InputEnumType inputEnum => CreateEnum(inputEnum),
                     _ => throw new InvalidOperationException("Unexpected declaration type.")
                 };
-                typeNamespace = string.IsNullOrEmpty(typeNamespace) ? PrimaryNamespace : GetCleanNameSpace(typeNamespace);
-                var name = type.IsExactName ? type.Name : type.Name.ToIdentifierName();
-                var names = new HashSet<string>(StringComparer.Ordinal) { name };
-                if (!type.IsExactName)
+                if (provider is not null)
                 {
-                    bool internalType = type is InputModelType { Access: "internal" } or InputEnumType { Access: "internal" };
-                    names.Add(internalType ? name : name.NormalizeCSharpAcronyms());
-                    names.Add(internalType ? name : name.NormalizeLegacyCSharpAcronyms());
-                    if (type is InputModelType model)
-                    {
-                        foreach (var alias in names.ToArray())
-                        {
-                            names.Add(alias.NormalizeModelNameSuffix(model.Usage.HasFlag(InputModelTypeUsage.Error)));
-                        }
-                    }
-                }
-                foreach (var alias in names)
-                {
-                    result.Add((alias, typeNamespace));
-                    var custom = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, alias);
-                    if (custom is not null)
-                    {
-                        result.Add((custom.Name, custom.Type.Namespace));
-                    }
+                    result.Add((provider.Name, provider.Type.Namespace));
+                    result.UnionWith(GetAdditionalTypeNames(type, provider.Name, provider.Type.Namespace));
                 }
             }
             return result;
@@ -164,6 +150,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                         ? parameter.Name.NormalizeDateTimeSuffix()
                         : parameter.Name;
                     if (name.ToIdentifierName() == symbol.Name)
+                    {
+                        return true;
+                    }
+                    var parameterName = CreateParameter(parameter)?.Name.ToIdentifierName();
+                    if (parameterName == symbol.Name)
                     {
                         return true;
                     }
@@ -198,8 +189,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
         protected override IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames()
             => ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Clients.Distinct().SelectMany(client =>
             {
-                var candidate = ClientProvider.GetNameForCollisionCheck(client);
-                return GetGeneratedClientSymbols(client, candidate.Name, candidate.Namespace).Select(symbol =>
+                // Reserve metadata-only client families so model names can be allocated before parameter types.
+                var candidate = ClientProvider.GetClientNameCandidate(client);
+                var originalNamespace = string.IsNullOrEmpty(client.Namespace) ? PrimaryNamespace : GetCleanNameSpace(client.Namespace);
+                return GetGeneratedClientSymbols(client, candidate.FinalName, candidate.Namespace)
+                    .Concat(GetGeneratedClientSymbols(client, candidate.OriginalName, originalNamespace)).Distinct().Select(symbol =>
                     (symbol.Name, symbol.Namespace, symbol.Name == candidate.Name ? candidate.OriginalName : symbol.Name));
             });
 

@@ -837,11 +837,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var normalizedName = normalizeTypeName(name);
-            if (normalizedName == name)
-            {
-                return name;
-            }
-
             if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 typeNamespace, normalizedName, declaringTypeName) is not null)
             {

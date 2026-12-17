@@ -1594,6 +1594,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsTrue(provider.Fields.Any(field => field.Name == "SourceECDHKeyValue"));
         }
 
+        [Test]
+        public async Task EnclosingEnumBackoffPreservesHistoricalContract([Values(false, true)] bool extensible)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.StringEnum("PublicIpHTTPKey", [("PublicIPHttpKey", "wire")], isExtensible: extensible);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("PublicIPHTTPKey", provider.Name);
+            Assert.IsNotNull(provider.LastContractView);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)
