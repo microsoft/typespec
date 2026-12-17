@@ -1,6 +1,6 @@
 # Automatic naming conversions
 
-<!-- cspell:ignore IOIP XHTTP Ecdiffie -->
+<!-- cspell:ignore IOIP XHTTP Ecdiffie IPHTTP -->
 
 The C# HTTP client emitter converts TypeSpec names into C# identifiers and applies additional .NET
 naming conventions. These conversions affect generated API names, not HTTP parameter names, JSON
@@ -104,11 +104,16 @@ remain distinct. An operation's path-parameter identity also takes precedence ov
 Client URI placeholders are resolved within the client-parameter scope independently of operation
 query/header names. Settings ownership checks use the spelling before parameter projection, and
 enum corrections reserve the enclosing type and generated backing-field names as well as siblings.
+Type corrections also retain the original enum spelling when an unchanged member would collide with
+the new enclosing name. Explicit custom-member targets retain ownership of their generated symbols.
 
 Client initialization preserves exact names and factory-provided parameter customizations. Matching
 handwritten or previously published constructors and options/settings properties retain their chosen
 names. A client-parameter correction is skipped when it would collapse distinct initialization
 parameters onto the same name; all constructor, accessor, and settings references use that decision.
+Compatibility lookup includes the spelling produced by the previous acronym rules, for example
+`PublicIpHTTPAddress` previously emitted `PublicIPHTTPAddress`. Constructor permutations match original
+input identity before restoring published names so equal-typed arguments keep their own values.
 
 Unknown acronyms are not expanded or assigned a guessed meaning. Digits do not establish an acronym
 boundary: `Ip2Address` and `TLS12` are retained, and this rule never inserts version underscores.
@@ -150,6 +155,9 @@ Model properties and parameters with an SDK date-time type, or `plainDate`, norm
 suffixes to `On`. Nullable wrappers receive the same treatment. The conversion is based on the input
 SDK type, not just the spelling of the name or a custom C# type mapping. A string named `startTime`
 does not receive a date-time rename.
+Client options retain their existing property-name convention: a date-time `startTime` option remains
+`StartTime`, even though the corresponding constructor parameter is named `startsOn`. Acronym casing
+does not introduce date-time renames on that surface.
 
 The recognized suffixes are `Timestamp`, `TimeStamp`, `DateTime`, `Time`, `Date`, `On`, and `At`.
 Suffix matching is case-sensitive, except for standalone `date` and `timestamp` spellings, which are

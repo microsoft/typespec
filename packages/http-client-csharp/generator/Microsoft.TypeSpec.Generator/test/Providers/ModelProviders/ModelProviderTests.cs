@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP IPECDH
 
 using System;
 using System.Collections.Generic;
@@ -179,6 +179,31 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             CollectionAssert.AreEqual(input.Properties.Select(p => p.Name), model.Properties.Select(p => p.Name));
             CollectionAssert.AreEqual(input.Properties.Select(p => p.SerializedName),
                 model.Properties.Select(p => p.WireInfo!.SerializedName));
+        }
+
+        [TestCase("PublicIpHTTPAddress", "PublicIPHTTPAddress")]
+        [TestCase("PublicIpECDHKey", "PublicIPECDHKey")]
+        [TestCase("PublicIpHTTPRequest", "PublicIPHTTPContent")]
+        public async Task LegacyAcronymSpellingPreservesPublishedTypesAndMembers(string inputName, string publishedName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.Model(inputName, @namespace: "Sample.Models", properties:
+            [
+                InputFactory.Property("PublicIpHTTPValue", InputPrimitiveType.String, wireName: "http"),
+                InputFactory.Property("PublicIpECDHValue", InputPrimitiveType.String, wireName: "key")
+            ]);
+            var model = new ModelProvider(input);
+            model.EnsureBuilt();
+            model.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual(publishedName, model.Name);
+            Assert.IsNotNull(model.LastContractView);
+            CollectionAssert.AreEqual(new[] { "PublicIPHTTPValue", "PublicIPECDHValue" },
+                model.Properties.Select(property => property.Name));
+            CollectionAssert.AreEqual(new[] { "http", "key" },
+                model.Properties.Select(property => property.WireInfo!.SerializedName));
+            StringAssert.Contains(publishedName, new TypeProviderWriter(model).Write().Content);
         }
 
         [TestCase("WidgetResponse", false, "WidgetResult")]

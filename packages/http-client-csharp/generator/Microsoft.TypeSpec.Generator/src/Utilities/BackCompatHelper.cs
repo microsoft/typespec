@@ -287,9 +287,9 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 var currentParameters = currentConstructor.Signature.Parameters;
 
                 // Keep parameter objects aligned with their values when restoring a permutation.
-                var currentByName = currentParameters.ToDictionary(p => p.Name);
-                IReadOnlyList<ParameterProvider> restoredParameters = previousParameters.All(p => currentByName.ContainsKey(p.Name))
-                    ? [.. previousParameters.Select(p => currentByName[p.Name])]
+                IReadOnlyList<ParameterProvider> restoredParameters = MethodSignatureHelper.TryMatchParameterOrder(
+                    currentParameters, previousParameters, out var matchedParameters, matchAttributes: false)
+                    ? matchedParameters
                     : currentParameters;
                 if (!restoredParameters.Select((p, i) => p.Type.AreNamesEqual(previousParameters[i].Type)).All(match => match))
                 {

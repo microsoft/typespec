@@ -23,6 +23,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         private const string ApiVersionsCategory = "WithApiVersions";
 
         [Test]
+        public async Task OptionsDateNamesDoNotInheritConstructorRenames([Values(false, true)] bool previousVersion)
+        {
+            var dateType = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var parameter = InputFactory.MethodParameter("startTime", dateType,
+                defaultValue: new InputConstant(null, dateType), scope: InputParameterScope.Client);
+            var client = InputFactory.Client("TestClient", parameters: [parameter]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [client],
+                lastContractCompilation: previousVersion ? () => Helpers.GetCompilationFromDirectoryAsync() : null);
+            var options = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(client)!.ClientOptions!;
+
+            Assert.AreEqual("StartTime", options.Properties.Single().Name);
+            StringAssert.Contains("StartTime", new TypeProviderWriter(options).Write().Content);
+            Assert.IsFalse(options.Properties.Any(property => property.Name == "StartsOn"));
+        }
+
+        [Test]
         public async Task ExperimentalServiceVersionDependenciesArePreserved(
             [Values] bool customized,
             [Values] bool previousVersion,

@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS readded
+// cspell:ignore DBOSIP IPDBOS IPECDH readded
 
 using System;
 using System.Collections.Generic;
@@ -1505,6 +1505,59 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [TestCase(false, "ECDiffieHellmanKey")]
+        [TestCase(true, "ECDiffieHellmanKey")]
+        [TestCase(true, "ECDiffieHellmanKeyValue")]
+        public void EnumTypeCorrectionsReserveUnchangedMembers(bool extensible, string memberName)
+        {
+            var input = InputFactory.StringEnum("ECDHKey" + (memberName.EndsWith("Value", StringComparison.Ordinal) ? "Value" : ""),
+                [(memberName.EndsWith("Value", StringComparison.Ordinal) ? memberName[..^5] : memberName, "wire")],
+                isExtensible: extensible);
+            MockHelpers.LoadMockGenerator(inputEnumTypes: [input]);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var symbolNames = provider.EnumValues.Select(value => value.Name)
+                .Concat(extensible ? provider.Fields.Select(field => field.Name) : []).Append(provider.Name).ToArray();
+
+            Assert.AreEqual(input.Name, provider.Name);
+            Assert.AreEqual(symbolNames.Length, symbolNames.Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase("Property")]
+        [TestCase("Field")]
+        public async Task EnumCorrectionsPreserveCustomMemberOwnership(string customKind)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(customKind));
+            var input = InputFactory.StringEnum("Keys", [("ECDHKey", "first"), ("Other", "second")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+
+            Assert.AreEqual(customKind == "Property" ? "Other" : "OtherValue",
+                customKind == "Property" ? provider.CustomCodeView!.Properties.Single().OriginalName : provider.CustomCodeView!.Fields.Single().OriginalName);
+            Assert.AreEqual("ECDHKey", provider.EnumValues[0].Name);
+            Assert.AreEqual("first", provider.EnumValues[0].Value);
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "ECDHKey"));
+            Assert.IsTrue(provider.Fields.Any(field => field.Name == "ECDHKeyValue"));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task LegacyEnumMemberSpellingPreservesPublishedNames(bool extensible, string fixture)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var input = InputFactory.StringEnum("LegacyValues", [("PublicIpECDHKey", "wire")], isExtensible: extensible);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("PublicIPECDHKey", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)
@@ -1726,10 +1779,16 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
             provider.ProcessTypeForBackCompatibility();
 
-            var normalizedName = memberName == "Ip" ? "IP" : memberName == "Os" ? "OS" : "IPv4";
+            var normalizedName = memberName == "Ip" ? "Ip" : memberName == "Os" ? "OS" : "IPv4";
             Assert.AreEqual(normalizedName, provider.EnumValues[0].Name);
             Assert.AreEqual(1, provider.EnumValues[0].Value);
             Assert.AreEqual(2, provider.EnumValues[1].Value);
+            if (memberName == "Ip")
+            {
+                Assert.IsTrue(isExtensible
+                    ? provider.Properties.Any(property => property.Name == "Ip")
+                    : provider.Fields.Any(field => field.Name == "Ip"));
+            }
         }
 
         [TestCase(false, "Fixed")]

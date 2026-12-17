@@ -68,6 +68,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return NormalizeTypeNameForNewContract(_inputType.Name.ToIdentifierName());
         }
 
+        private protected override string NormalizeTypeName(string name)
+        {
+            var normalizedName = base.NormalizeTypeName(name);
+            return normalizedName != name && _inputType!.Values.Any(value =>
+            {
+                var memberName = GetGeneratedValueName(value, []);
+                return memberName == normalizedName || IsExtensible && memberName + "Value" == normalizedName;
+            }) ? name : normalizedName;
+        }
+
         internal (string Name, string FinalName, string OriginalName, string FallbackName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
         {
             var name = BuildNameWithoutCollisionCheck();
@@ -177,8 +187,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 var normalizedName = name.NormalizeCSharpAcronyms();
+                var legacyName = name.NormalizeLegacyCSharpAcronyms();
                 normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
                     ? name
+                    : lastContractNames.Contains(legacyName, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
+                    ? legacyName
                     : normalizedName;
             }
             var projectedNames = normalizedNames.ToArray();
@@ -188,7 +201,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
-                if (projectedNames[i] == Name || IsExtensible && projectedNames[i] + "Value" == Name)
+                if (projectedNames[i] == Name || IsExtensible && projectedNames[i] + "Value" == Name ||
+                    IsClaimedByCustomMember(projectedNames[i], previousNames[i], previousNames))
                 {
                     normalizedNames[i] = previousNames[i];
                     continue;
@@ -207,6 +221,30 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
             }
             return normalizedNames;
+        }
+
+        private bool IsClaimedByCustomMember(string projectedName, string originalName, IReadOnlyList<string> memberNames)
+        {
+            return CustomCodeView?.Properties.Any(property => IsClaimed(property.Name, property.OriginalName)) == true ||
+                CustomCodeView?.Fields.Any(field => IsClaimed(field.Name, field.OriginalName)) == true;
+
+            bool IsClaimed(string name, string? target)
+            {
+                if (target is null)
+                {
+                    return false;
+                }
+                if (name == projectedName)
+                {
+                    return target != originalName && target != projectedName && TargetsOtherMember(target);
+                }
+                return IsExtensible && name == projectedName + "Value" &&
+                    target != originalName + "Value" && target != projectedName + "Value" && TargetsOtherMember(target);
+            }
+
+            bool TargetsOtherMember(string target) => memberNames.Any(member => member != originalName &&
+                (target == member || target == member.NormalizeCSharpAcronyms() ||
+                    IsExtensible && (target == member + "Value" || target == member.NormalizeCSharpAcronyms() + "Value")));
         }
 
         private protected virtual bool IsCustomizedValueName(string name) =>

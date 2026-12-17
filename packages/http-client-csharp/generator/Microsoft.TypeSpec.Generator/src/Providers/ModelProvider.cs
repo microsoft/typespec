@@ -475,8 +475,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private protected override string NormalizeTypeName(string name)
+            => NormalizeModelSuffix(base.NormalizeTypeName(name));
+
+        private protected override string NormalizeLegacyTypeName(string name)
+            => NormalizeModelSuffix(base.NormalizeLegacyTypeName(name));
+
+        private string NormalizeModelSuffix(string normalizedName)
         {
-            var normalizedName = base.NormalizeTypeName(name);
             var renamedName = RenameModelSuffix(normalizedName);
             if (renamedName == normalizedName)
             {

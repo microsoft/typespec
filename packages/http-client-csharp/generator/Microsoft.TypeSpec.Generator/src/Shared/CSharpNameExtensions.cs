@@ -13,16 +13,21 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 {
     internal static class CSharpNameExtensions
     {
-        private static readonly (string Source, string Replacement)[] _acronymRenamingRules =
+        private static readonly (string Source, string Replacement)[] _legacyAcronymRenamingRules =
         [
             ("Ipv4", "IPv4"),
             ("Ipv6", "IPv6"),
             ("IpV4", "IPv4"),
             ("IpV6", "IPv6"),
-            ("Io", "IO"),
             ("Ip", "IP"),
             ("Db", "DB"),
-            ("Os", "OS"),
+            ("Os", "OS")
+        ];
+
+        private static readonly (string Source, string Replacement)[] _acronymRenamingRules =
+        [
+            .. _legacyAcronymRenamingRules,
+            ("Io", "IO"),
             ("ID", "Id"),
             ("VM", "Vm"),
             ("HTTPS", "Https"),
@@ -54,6 +59,13 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         ];
 
         public static string NormalizeCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
+            => NormalizeAcronyms(name, normalizeDateTimeSuffix, useCamelCase, useLegacyRules: false);
+
+        // Historical spellings are lookup aliases, never the default projection for a new API.
+        internal static string NormalizeLegacyCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
+            => NormalizeAcronyms(name, normalizeDateTimeSuffix, useCamelCase, useLegacyRules: true);
+
+        private static string NormalizeAcronyms(string name, bool normalizeDateTimeSuffix, bool useCamelCase, bool useLegacyRules)
         {
             name = normalizeDateTimeSuffix ? name.NormalizeDateTimeSuffix() : name;
             StringBuilder? normalizedName = null;
@@ -61,12 +73,12 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             for (int index = 0; index < name.Length - 1; index++)
             {
                 // Do not split an unfamiliar run of capitals into guessed acronym words.
-                if (index > 0 && char.IsUpper(name[index - 1]) && !char.IsLower(name[index + 1]))
+                if (!useLegacyRules && index > 0 && char.IsUpper(name[index - 1]) && !char.IsLower(name[index + 1]))
                 {
                     continue;
                 }
 
-                foreach (var rule in _acronymRenamingRules)
+                foreach (var rule in useLegacyRules ? _legacyAcronymRenamingRules : _acronymRenamingRules)
                 {
                     var isLeadingParameterAcronym = useCamelCase && index == 0;
                     if (!name.AsSpan(index).StartsWith(rule.Source,
@@ -78,7 +90,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     int boundaryIndex = index + rule.Source.Length;
                     if (boundaryIndex < name.Length &&
                         (!char.IsUpper(name[boundaryIndex]) ||
-                         (char.IsUpper(name[boundaryIndex - 1]) &&
+                         (!useLegacyRules && char.IsUpper(name[boundaryIndex - 1]) &&
                           (boundaryIndex + 1 == name.Length || !char.IsLower(name[boundaryIndex + 1])))))
                     {
                         continue;

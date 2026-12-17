@@ -295,6 +295,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return urlNormalizedName;
             }
 
+            var legacyName = urlNormalizedName.NormalizeLegacyCSharpAcronyms();
+            if (legacyName != operationName && HasExistingName(legacyName))
+            {
+                return legacyName;
+            }
+
             return normalizedName;
         }
 
@@ -1367,13 +1373,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return name;
             }
 
-            var originalParameterName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
-            if (parameter.Name != originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true))
+            var constructorParameterName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+            if (parameter.Name != constructorParameterName.NormalizeCSharpAcronyms(useCamelCase: true))
             {
                 return name;
             }
 
-            name = name.NormalizeCSharpAcronyms();
+            var originalParameterName = enclosingType is ClientOptionsProvider ? input.Name : constructorParameterName;
+            name = originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms();
             var originalName = originalParameterName.ToIdentifierName();
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
             if (name != originalName)
@@ -1393,11 +1400,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     {
                         continue;
                     }
-                    var siblingName = siblingParameter.Name.ToIdentifierName();
-                    var siblingOriginal = sibling.Type.IsDateTimeInputType() ? sibling.Name.NormalizeDateTimeSuffix() : sibling.Name;
-                    var siblingProjected = !sibling.IsExactName &&
-                        siblingParameter.Name == siblingOriginal.NormalizeCSharpAcronyms(useCamelCase: true)
-                        ? siblingName.NormalizeCSharpAcronyms()
+                    var siblingConstructorName = sibling.Type.IsDateTimeInputType() ? sibling.Name.NormalizeDateTimeSuffix() : sibling.Name;
+                    var siblingOriginal = enclosingType is ClientOptionsProvider ? sibling.Name : siblingConstructorName;
+                    var isProjectedSibling = !sibling.IsExactName &&
+                        siblingParameter.Name == siblingConstructorName.NormalizeCSharpAcronyms(useCamelCase: true);
+                    var siblingName = isProjectedSibling ? siblingOriginal.ToIdentifierName() : siblingParameter.Name.ToIdentifierName();
+                    var siblingProjected = isProjectedSibling
+                        ? siblingOriginal.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms()
                         : siblingName;
                     if (name == siblingName || name == siblingProjected)
                     {

@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPECDH
 
 using System;
 using System.ClientModel;
@@ -1867,6 +1867,53 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
                 secondary.Signature.Initializer!.Arguments.Take(3).Select(argument => argument.ToDisplayString()));
             Assert.AreEqual("new global::Sample.TestClientOptions()",
                 secondary.Signature.Initializer.Arguments[3].ToDisplayString());
+        }
+
+        [TestCase("TestClient", "sourceIoStream", "sourceIoStream", false)]
+        [TestCase("TestClient", "sourceIoStream", "sourceIoStream", true)]
+        [TestCase("AlgorithmClient", "sourceIpECDHKey", "sourceIPECDHKey", false)]
+        [TestCase("AlgorithmClient", "sourceIpECDHKey", "sourceIPECDHKey", true)]
+        public async Task PublishedConstructorProjectionPreservesInputBinding(
+            string clientName, string inputName, string publishedName, bool addedParameterAttribute)
+        {
+            var account = InputFactory.MethodParameter("account", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var source = InputFactory.MethodParameter(inputName, InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client(clientName, parameters: [endpoint, source, account]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            client.EnsureBuilt();
+            if (addedParameterAttribute)
+            {
+                foreach (var parameter in client.Constructors.SelectMany(constructor => constructor.Signature.Parameters)
+                    .Where(parameter => ReferenceEquals(parameter.InputParameter, source)))
+                {
+                    parameter.Update(attributes:
+                        [new AttributeStatement(new CSharpType(typeof(System.Diagnostics.CodeAnalysis.AllowNullAttribute)))]);
+                }
+            }
+            client.ProcessTypeForBackCompatibility();
+            var constructors = client.Constructors.Where(constructor =>
+                constructor.Signature.Modifiers == MethodSignatureModifiers.Public &&
+                constructor.Signature.Parameters.Any(parameter => parameter.Name == "account")).ToArray();
+
+            Assert.AreEqual(2, constructors.Length);
+            foreach (var constructor in constructors)
+            {
+                CollectionAssert.AreEqual(new[] { "account", publishedName },
+                    constructor.Signature.Parameters.Where(parameter => parameter.Type.Equals(typeof(string)))
+                        .Select(parameter => parameter.Name));
+            }
+            var primary = constructors.Single(constructor => constructor.Signature.Parameters.Count == 4);
+            CollectionAssert.AreEqual(new[] { "endpoint", publishedName, "account" },
+                primary.Signature.Initializer!.Arguments.Skip(1).Take(3).Select(argument => argument.ToDisplayString()));
+            var secondary = constructors.Single(constructor => constructor.Signature.Parameters.Count == 3);
+            CollectionAssert.AreEqual(new[] { "endpoint", "account", publishedName },
+                secondary.Signature.Initializer!.Arguments.Take(3).Select(argument => argument.ToDisplayString()));
+            Assert.IsNotEmpty(new TypeProviderWriter(client).Write().Content);
         }
 
         [Test]
@@ -6856,6 +6903,34 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
                 Assert.AreEqual(parameterName, generated.Signature.Parameters[0].WireInfo.SerializedName);
             }
             Assert.AreEqual(operationName, operation.OriginalName);
+        }
+
+        [Test]
+        public async Task LegacyClientOperationsPreservePublishedSpelling([Values("HTTP", "ECDH")] string acronym)
+        {
+            var inputName = $"PublicIp{acronym}Client";
+            var operationName = $"GetPublicIp{acronym}Key";
+            var parameterName = $"sourceIp{acronym}Key";
+            var operation = InputFactory.Operation(operationName, parameters:
+                [InputFactory.QueryParameter(parameterName, InputPrimitiveType.String, isRequired: true, serializedName: "wire")]);
+            var method = InputFactory.BasicServiceMethod(operationName, operation, parameters:
+                [InputFactory.MethodParameter(parameterName, InputPrimitiveType.String,
+                    isRequired: true, location: InputRequestLocation.Query, serializedName: "wire")]);
+            var input = InputFactory.Client(inputName, methods: [method]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var methods = client.GetMethodCollectionByOperation(operation);
+
+            Assert.AreEqual($"PublicIP{acronym}Client", client.Name);
+            CollectionAssert.AreEquivalent(
+                new[] { $"GetPublicIP{acronym}Key", $"GetPublicIP{acronym}KeyAsync", $"GetPublicIP{acronym}Key", $"GetPublicIP{acronym}KeyAsync" },
+                methods.Select(provider => provider.Signature.Name));
+            foreach (var provider in methods)
+            {
+                Assert.AreEqual($"sourceIP{acronym}Key", provider.Signature.Parameters[0].Name);
+                Assert.AreEqual("wire", provider.Signature.Parameters[0].WireInfo.SerializedName);
+            }
         }
 
         [TestCase("GetIpAddress", "GetIpAddress", "GetIPAddress")]

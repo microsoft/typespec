@@ -813,10 +813,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected virtual string? BuildOriginalName() => _inputType is { IsExactName: false } ? _inputType.Name.ToIdentifierName() : null;
 
         protected string NormalizeTypeNameForNewContract(string name)
-            => NormalizeTypeNameForNewContract(name, BuildNamespace(), _declaringTypeName.Value, NormalizeTypeName);
+            => NormalizeTypeNameForNewContract(name, BuildNamespace(), _declaringTypeName.Value, NormalizeTypeName, NormalizeLegacyTypeName);
 
         protected static string NormalizeTypeNameForNewContract(
             string name, string typeNamespace, string? declaringTypeName, Func<string, string> normalizeTypeName)
+            => NormalizeTypeNameForNewContract(name, typeNamespace, declaringTypeName, normalizeTypeName,
+                static name => name.NormalizeLegacyCSharpAcronyms());
+
+        private static string NormalizeTypeNameForNewContract(
+            string name, string typeNamespace, string? declaringTypeName, Func<string, string> normalizeTypeName,
+            Func<string, string> normalizeLegacyTypeName)
         {
             var currentType = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 typeNamespace,
@@ -839,12 +845,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return normalizedName;
             }
 
-            var lastContractType = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
-                typeNamespace,
-                name,
-                declaringTypeName);
-            return lastContractType is null ? normalizedName : name;
+            var legacyName = normalizeLegacyTypeName(name);
+            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                typeNamespace, legacyName, declaringTypeName) is not null)
+            {
+                return legacyName;
+            }
+            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                typeNamespace, name, declaringTypeName) is not null)
+            {
+                return name;
+            }
+            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                typeNamespace, legacyName, declaringTypeName) is not null ? legacyName : normalizedName;
         }
+
+        private protected virtual string NormalizeLegacyTypeName(string name) => name.NormalizeLegacyCSharpAcronyms();
 
         private protected virtual string NormalizeTypeName(string name) => _inputType switch
         {

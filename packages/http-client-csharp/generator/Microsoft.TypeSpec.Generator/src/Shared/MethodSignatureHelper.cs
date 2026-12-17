@@ -39,7 +39,8 @@ namespace Microsoft.TypeSpec.Generator
         internal static bool TryMatchParameterOrder(
             IReadOnlyList<ParameterProvider> currentParameters,
             IReadOnlyList<ParameterProvider> previousParameters,
-            out ParameterProvider[] matchedParameters)
+            out ParameterProvider[] matchedParameters,
+            bool matchAttributes = true)
         {
             matchedParameters = [];
             if (currentParameters.Count != previousParameters.Count)
@@ -58,6 +59,10 @@ namespace Microsoft.TypeSpec.Generator
                 {
                     AddAlias(inputNames, input.OriginalName, parameter);
                     AddAlias(inputNames, input.Name, parameter);
+                    AddAlias(inputNames, input.OriginalName.NormalizeLegacyCSharpAcronyms(
+                        input.Type.IsDateTimeInputType(), useCamelCase: true).ToVariableName(), parameter);
+                    AddAlias(inputNames, input.Name.NormalizeLegacyCSharpAcronyms(
+                        input.Type.IsDateTimeInputType(), useCamelCase: true).ToVariableName(), parameter);
                     AddAlias(normalizedNames, NormalizeParameterName(input.OriginalName), parameter);
                     AddAlias(normalizedNames, NormalizeParameterName(input.Name), parameter);
                 }
@@ -78,7 +83,7 @@ namespace Microsoft.TypeSpec.Generator
                     normalizedNames.TryGetValue(NormalizeParameterName(previous.Name), out match);
                 }
                 if (match is null || !previous.Type.AreNamesEqual(match.Type)
-                    || !match.Attributes.SequenceEqual(previous.Attributes) || !used.Add(match))
+                    || matchAttributes && !match.Attributes.SequenceEqual(previous.Attributes) || !used.Add(match))
                 {
                     return false;
                 }
