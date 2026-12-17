@@ -69,7 +69,7 @@ export interface BuildTaskGroupsOptions {
 
 // ---- Public constants ----
 
-export const SKIP_SPECS: string[] = ["type/file", "azure/core/authentication/configurations"];
+export const SKIP_SPECS: string[] = ["type/file"];
 
 export const SpecialFlags: Record<string, Record<string, any>> = {
   azure: {
@@ -83,6 +83,9 @@ export const SpecialFlags: Record<string, Record<string, any>> = {
 type EmitterOptions = Record<string, string | boolean>;
 
 export const AZURE_EMITTER_OPTIONS: Record<string, EmitterOptions | EmitterOptions[]> = {
+  "azure/core/authentication/configurations": {
+    namespace: "specs.azure.core.authentication.configurations",
+  },
   "azure/client-generator-core/access": {
     namespace: "specs.azure.clientgenerator.core.access",
   },
@@ -552,7 +555,10 @@ export async function compileSpec(
     const compilerOptions = {
       configFile: {
         projectRoot: ctx.pluginDir,
-        features: ["union-extends"],
+        features:
+          task.options.namespace === "specs.azure.core.authentication.configurations"
+            ? ["union-extends", "typeref"]
+            : ["union-extends"],
         diagnostics: [],
         outputDir: ctx.pluginDir,
       },

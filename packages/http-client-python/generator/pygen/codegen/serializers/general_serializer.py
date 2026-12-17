@@ -205,6 +205,11 @@ class GeneralSerializer(BaseSerializer):
             clients=clients,
             async_mode=self.async_mode,
             serialize_namespace=self.serialize_namespace,
+            service_audiences=(
+                self.code_model.service_audiences
+                if not self.async_mode and self.serialize_namespace == self.code_model.namespace
+                else []
+            ),
         )
 
     def serialize_service_client_file(self, clients: list[Client]) -> str:

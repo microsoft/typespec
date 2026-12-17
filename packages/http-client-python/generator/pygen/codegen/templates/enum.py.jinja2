@@ -13,3 +13,8 @@ class {{ enum.name }}({{enum.pylint_disable()}}
     """{{ op_tools.wrap_inline_docstring_content(value.description(is_operation_file=False), "\n    ") }}"""
     {% endif %}
     {% endfor %}
+    {% if enum.is_service_audience %}
+
+    def __str__(self) -> str:
+        return self.value
+    {% endif %}

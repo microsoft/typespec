@@ -15,13 +15,16 @@ class {{ client.name }}Configuration:  {{ client.config.pylint_disable() }}
         {{ op_tools.serialize(serializer.check_required_parameters()) | indent(8) -}}
 {% endif %}
 
+{% if client.service_configurations %}
+        {{ op_tools.serialize(serializer.select_service_configuration()) | indent(8) }}
+{% endif %}
 {% for parameter in client.config.parameters.method %}
         self.{{ parameter.client_name }} = {{ parameter.client_name }}
 {% endfor %}
 {% if serializer.set_constants() %}
         {{ op_tools.serialize(serializer.set_constants()) | indent(8) -}}
 {% endif %}
-{% if client.credential_scopes is not none %}
+{% if not client.service_configurations and client.credential_scopes is not none %}
         self.credential_scopes = kwargs.pop('credential_scopes', {{ client.credential_scopes }})
 {% endif %}
         kwargs.setdefault('sdk_moniker', '{{ client.config.sdk_moniker }}/{}'.format(VERSION))
@@ -52,16 +55,17 @@ class {{ client.name }}Configuration:  {{ client.config.pylint_disable() }}
         {% endif %}
         self.retry_policy = kwargs.get('retry_policy') or policies.{{ keywords.async_class }}RetryPolicy(**kwargs)
         self.authentication_policy = kwargs.get('authentication_policy')
+        {% set missing_authentication_policy = "self.authentication_policy is None" if client.service_configurations else "not self.authentication_policy" %}
         {% if client.credential and client.credential.type.policy is defined %}
             {# only adding this if credential_scopes is not passed during code generation #}
             {% if client.credential.type.policy.credential_scopes is defined and client.credential.type.policy.credential_scopes | length == 0 %}
-        if not self.credential_scopes and not self.authentication_policy:
+        if not self.credential_scopes and {{ missing_authentication_policy }}:
             raise ValueError("You must provide either credential_scopes or authentication_policy as kwargs")
             {% endif %}
-        if self.credential and not self.authentication_policy:
+        if self.credential and {{ missing_authentication_policy }}:
             self.authentication_policy = {{ client.credential.type.policy.call(async_mode) }}
         {% endif %}
         {% if client.credential and client.credential.type.types is defined %}
-        if self.credential and not self.authentication_policy:
+        if self.credential and {{ missing_authentication_policy }}:
             self.authentication_policy = self._infer_policy(**kwargs)
         {% endif %}

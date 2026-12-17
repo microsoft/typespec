@@ -171,3 +171,13 @@ Whether to clear the output folder before generating the code. Defaults to `fals
 **Type:** `boolean`
 
 Emit YAML code model only, without running Python generator. For batch processing.
+
+## Azure service configurations
+
+For data-plane services declaring two or more `@azureServiceConfigurations`, the generated sync and async clients select a matching endpoint and OAuth scope together:
+
+```python
+client = ExampleClient(credential, service_configuration="government")
+```
+
+Omitting `service_configuration` selects the service's default. An explicit `endpoint` overrides the selected URL. For token credentials, an explicit `authentication_policy` takes precedence over `credential_scopes`, then `audience`, then the selected configuration's scopes. `audience` accepts a URL string and, when TCGC supplies one, members of the generated audience enum. Single-configuration services keep their existing client API.

@@ -117,6 +117,10 @@ class Client(_ClientConfigBase[ClientGlobalParameterList]):
     def endpoint_parameter(self) -> Optional[Parameter]:
         return next((p for p in self.parameters.parameters if p.location == ParameterLocation.ENDPOINT_PATH), None)
 
+    @property
+    def service_configurations(self) -> Optional[dict[str, Any]]:
+        return self.yaml_data.get("serviceConfigurations")
+
     def _build_request_builders(
         self,
     ) -> list[Union[RequestBuilder, OverloadedRequestBuilder]]:

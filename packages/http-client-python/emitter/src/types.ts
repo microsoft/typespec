@@ -350,11 +350,22 @@ function getConstantFromEnumValueType(
   });
 }
 
-function emitEnum(context: PythonSdkContext, type: SdkEnumType): Record<string, any> {
+export function emitServiceAudience(
+  context: PythonSdkContext,
+  type: SdkEnumType,
+): Record<string, any> {
+  return emitEnum(context, type, true);
+}
+
+function emitEnum(
+  context: PythonSdkContext,
+  type: SdkEnumType,
+  isServiceAudience = false,
+): Record<string, any> {
   if (context.__typesMap.has(type)) {
     return context.__typesMap.get(type)!;
   }
-  if (type.isGeneratedName) {
+  if (type.isGeneratedName && !isServiceAudience) {
     const types = [];
     for (const value of type.values) {
       types.push(getConstantFromEnumValueType(context, value));
@@ -386,6 +397,7 @@ function emitEnum(context: PythonSdkContext, type: SdkEnumType): Record<string, 
     xmlMetadata: {},
     crossLanguageDefinitionId: type.crossLanguageDefinitionId,
     clientNamespace: getClientNamespace(context, type.namespace),
+    ...(isServiceAudience && { isServiceAudience, isExactName: type.isExactName }),
   };
   for (const value of type.values) {
     newValue.values.push(emitEnumMember(context, value, newValue));
@@ -407,7 +419,7 @@ function emitEnumMember(
     return context.__typesMap.get(type)!;
   }
   // python don't generate enum created by TCGC, so we shall not generate type for enum member of the enum, either.
-  if (type.enumType.isGeneratedName) {
+  if (type.enumType.isGeneratedName && !enumType.isServiceAudience) {
     return getConstantFromEnumValueType(context, type);
   }
 

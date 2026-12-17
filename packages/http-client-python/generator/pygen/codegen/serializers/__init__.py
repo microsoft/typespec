@@ -146,6 +146,11 @@ class JinjaSerializer(ReaderAndWriter):
         )
 
         general_serializer = GeneralSerializer(code_model=self.code_model, env=env, async_mode=False)
+        if self.code_model.service_audiences:
+            self.write_file(
+                self.code_model.get_generation_dir(self.code_model.namespace) / "_enums.py",
+                EnumSerializer(self.code_model, env, enums=self.code_model.service_audiences).serialize(),
+            )
         for client_namespace, client_namespace_type in self.code_model.client_namespace_types.items():
             generation_path = self.code_model.get_generation_dir(client_namespace)
             if client_namespace == "":
@@ -194,6 +199,8 @@ class JinjaSerializer(ReaderAndWriter):
                         root_dir / Path("__init__.py"),
                         general_serializer.serialize_pkgutil_init_file(),
                     )
+            elif client_namespace == self.code_model.namespace and self.code_model.service_audiences:
+                self.write_file(generation_path / "__init__.py", general_serializer.serialize_init_file([]))
             else:
                 # add pkgutil init file if no clients in this namespace
                 self.write_file(

@@ -9,6 +9,9 @@
 from .{{ client.filename }} import {{ client.name }}  # type: ignore
     {% endfor %}
 {% endif %}
+{% for audience in service_audiences %}
+from ._enums import {{ audience.name }}
+{% endfor %}
 {% if not async_mode and code_model.options.get("package-version") %}
 from {{ code_model.get_relative_import_path(serialize_namespace, module_name="_version") }} import VERSION
 
@@ -19,6 +22,9 @@ __version__ = VERSION
 __all__ = [
     {% for client in clients %}
     {{ keywords.escape_str(client.name) }},
+    {% endfor %}
+    {% for audience in service_audiences %}
+    {{ keywords.escape_str(audience.name) }},
     {% endfor %}
 ]
 {{ keywords.extend_all }}

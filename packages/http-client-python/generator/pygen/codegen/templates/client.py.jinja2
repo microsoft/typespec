@@ -6,7 +6,7 @@
     {% if serializer.should_init_super %}
         super().__init__()
     {% endif %}
-        {% if client.has_parameterized_host %}
+        {% if client.has_parameterized_host and not client.service_configurations %}
         {{ serializer.host_variable_name }} = {{ keywords.escape_str(client.url) }}
         {% endif %}
         {{ op_tools.serialize(serializer.initialize_config()) | indent(8) }}

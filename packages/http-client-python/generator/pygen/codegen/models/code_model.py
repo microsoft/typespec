@@ -201,6 +201,8 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
                         self._client_namespace_types[t.client_namespace] = ClientNamespaceType()
                     self._client_namespace_types[t.client_namespace].models.append(t)
             for enum in self.enums:
+                if enum.is_service_audience:
+                    continue
                 if enum.client_namespace not in self._client_namespace_types:
                     self._client_namespace_types[enum.client_namespace] = ClientNamespaceType()
                 self._client_namespace_types[enum.client_namespace].enums.append(enum)
@@ -397,6 +399,10 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
     def enums(self) -> list[EnumType]:
         """All of the enums"""
         return [t for t in self.types_map.values() if isinstance(t, EnumType)]
+
+    @property
+    def service_audiences(self) -> list[EnumType]:
+        return sorted(enum for enum in self.enums if enum.is_service_audience)
 
     @property
     def core_library(self) -> Literal["azure.core", "corehttp"]:

@@ -1,10 +1,12 @@
 import type {
   SdkBasicServiceMethod,
+  SdkClientInitializationType,
   SdkClientType,
   SdkCredentialParameter,
   SdkCredentialType,
   SdkEndpointParameter,
   SdkEndpointType,
+  SdkEnumType,
   SdkLroPagingServiceMethod,
   SdkLroServiceMethod,
   SdkMethodParameter,
@@ -27,7 +29,13 @@ import {
   emitPagingHttpMethod,
 } from "./http.js";
 import type { PythonSdkContext } from "./lib.js";
-import { KnownTypes, emitEndpointType, getType } from "./types.js";
+import {
+  KnownTypes,
+  emitEndpointType,
+  emitServiceAudience,
+  getSimpleTypeResult,
+  getType,
+} from "./types.js";
 import { emitParamBase, getClientNamespace, getImplementation, getRootNamespace } from "./utils.js";
 
 function emitBasicMethod<TServiceOperation extends SdkServiceOperation>(
@@ -126,6 +134,7 @@ function emitMethodParameter(
   context: PythonSdkContext,
   parameter: SdkEndpointParameter | SdkCredentialParameter | SdkMethodParameter,
   serviceApiVersions: string[] = [],
+  collapseOAuthCredentials = false,
 ): Record<string, any>[] {
   if (parameter.kind === "endpoint") {
     if (parameter.type.kind === "union") {
@@ -142,12 +151,19 @@ function emitMethodParameter(
     const filteredCredentialType = [];
     const originalCredentialType =
       parameter.type.kind === "union" ? parameter.type.variantTypes : [parameter.type];
+    let hasOAuth = false;
     for (const credentialType of originalCredentialType) {
       if (
         credentialType.scheme.type === "oauth2" ||
         credentialType.scheme.type === "http" ||
         (credentialType.scheme.type === "apiKey" && credentialType.scheme.in === "header")
       ) {
+        if (credentialType.scheme.type === "oauth2") {
+          // Azure's bearer policy uses the selected scopes, irrespective of how many
+          // OAuth schemes contribute to the native client credential type.
+          if (collapseOAuthCredentials && hasOAuth) continue;
+          hasOAuth = true;
+        }
         filteredCredentialType.push(credentialType);
       } else if (credentialType.scheme.type === "noAuth") {
         optional = true;
@@ -156,9 +172,21 @@ function emitMethodParameter(
     if (filteredCredentialType.length === 0) {
       return [];
     } else if (filteredCredentialType.length === 1) {
-      parameter.type = filteredCredentialType[0];
-    } else {
+      if (collapseOAuthCredentials) {
+        parameter = { ...parameter, type: filteredCredentialType[0] };
+      } else {
+        parameter.type = filteredCredentialType[0];
+      }
+    } else if (!collapseOAuthCredentials) {
       (parameter.type as SdkUnionType<SdkCredentialType>).variantTypes = filteredCredentialType;
+    } else {
+      parameter = {
+        ...parameter,
+        type: {
+          ...(parameter.type as SdkUnionType<SdkCredentialType>),
+          variantTypes: filteredCredentialType,
+        },
+      };
     }
   }
   const base = {
@@ -295,10 +323,23 @@ function emitClient<TServiceOperation extends SdkServiceOperation>(
   }
   collectParameters(client);
 
-  const parameters =
-    initParameters
-      .map((x) => emitMethodParameter(context, x, client.apiVersions))
-      .reduce((a, b) => [...a, ...b]) ?? [];
+  const catalog = client.clientInitialization?.serviceConfigurations;
+  const options = context.emitContext.options;
+  const azureFlavor = "flavor" in options && options.flavor === "azure";
+  const useServiceConfigurations = !context.arm && catalog && catalog.configurations.length >= 2;
+  const parameters = initParameters.flatMap((parameter) =>
+    useServiceConfigurations && parameter.kind === "endpoint"
+      ? []
+      : emitMethodParameter(
+          context,
+          parameter,
+          client.apiVersions,
+          Boolean(useServiceConfigurations && azureFlavor),
+        ),
+  );
+  const serviceConfigurations = useServiceConfigurations
+    ? emitServiceConfigurations(context, catalog, parameters, client.apiVersions)
+    : undefined;
 
   const endpointParameter = initParameters.find((x) => x.kind === "endpoint") as
     SdkEndpointParameter | undefined;
@@ -318,6 +359,159 @@ function emitClient<TServiceOperation extends SdkServiceOperation>(
     apiVersions: client.apiVersions,
     arm: context.arm,
     clientNamespace: getClientNamespace(context, client.namespace),
+    ...(serviceConfigurations && { serviceConfigurations }),
+  };
+}
+
+// Older supported TCGC versions provide the catalog but not its optional audience enum.
+type ServiceConfigurationCatalog = NonNullable<
+  SdkClientInitializationType["serviceConfigurations"]
+> & {
+  audience?: SdkEnumType;
+};
+
+function emitServiceConfigurations(
+  context: PythonSdkContext,
+  catalog: ServiceConfigurationCatalog,
+  parameters: Record<string, any>[],
+  apiVersions: string[],
+) {
+  const mergedParameters = new Map<string, Record<string, any>>();
+  function addParameter(
+    name: string,
+    type: Record<string, any>,
+    description: string,
+    required = false,
+    isExactName = false,
+  ) {
+    const existing = mergedParameters.get(name);
+    if (existing) {
+      if (existing.type !== type) {
+        const types = existing.type.type === "combined" ? existing.type.types : [existing.type];
+        existing.type = getSimpleTypeResult(context, {
+          type: "combined",
+          types: [...new Set([...types, type])],
+        });
+      }
+      if (required) {
+        existing.optional = false;
+        existing.location = "other";
+      }
+      return existing;
+    }
+    const parameter = {
+      clientName: name,
+      type,
+      description,
+      isExactName,
+      implementation: "Client",
+      location: required ? "other" : "keyword",
+      optional: !required,
+      serviceConfigurationParameter: true,
+    };
+    mergedParameters.set(name, parameter);
+    return parameter;
+  }
+
+  const callerSuppliedEndpoint = catalog.configurations.every(
+    ({ endpoint }) =>
+      endpoint.serverUrl === "{endpoint}" &&
+      endpoint.templateArguments.length === 1 &&
+      !endpoint.templateArguments[0].optional &&
+      endpoint.templateArguments[0].clientDefaultValue == null,
+  );
+  const endpointOverride = addParameter(
+    "endpoint",
+    KnownTypes.string,
+    "The service endpoint URL.",
+    callerSuppliedEndpoint,
+  );
+  const reservedNames = new Set([
+    "endpoint",
+    "service_configuration",
+    "audience",
+    "authentication_policy",
+    "credential_scopes",
+    "kwargs",
+    "self",
+    "_endpoint",
+    "_configuration_scopes",
+    ...parameters.map((parameter) => parameter.clientName),
+  ]);
+  const argumentNames = new Map<string, string>();
+  function getEndpointArgumentName(name: string) {
+    let chosen = argumentNames.get(name);
+    if (!chosen) {
+      chosen = name;
+      while (reservedNames.has(chosen)) chosen += "_";
+      reservedNames.add(chosen);
+      argumentNames.set(name, chosen);
+    }
+    return chosen;
+  }
+  const configurations = catalog.configurations.map(({ name, endpoint, authentication }) => {
+    const endpointParameters = endpoint.templateArguments.map((argument) => {
+      const base = emitParamBase(context, argument, undefined, apiVersions);
+      const required = !argument.optional && argument.clientDefaultValue == null;
+      const wireName = argument.__raw?.name ?? argument.serializedName;
+      const parameter =
+        endpoint.serverUrl === "{endpoint}" && wireName === "endpoint"
+          ? endpointOverride
+          : addParameter(
+              getEndpointArgumentName(base.clientName),
+              base.type,
+              base.description,
+              required && name === catalog.defaultConfiguration,
+              base.isExactName,
+            );
+      return { wireName, parameter, required, defaultValue: argument.clientDefaultValue };
+    });
+    const oauth = authentication.options
+      .flatMap((option) => option.schemes)
+      .filter((scheme) => scheme.type === "oauth2");
+    const scopes = oauth.length
+      ? [
+          ...new Set(
+            oauth.flatMap((scheme) =>
+              scheme.flows.flatMap((flow) => flow.scopes.map((scope) => scope.value)),
+            ),
+          ),
+        ]
+      : undefined;
+    return {
+      name,
+      endpoint: endpoint.serverUrl,
+      parameters: endpointParameters,
+      ...(scopes && { scopes }),
+    };
+  });
+  addParameter(
+    "service_configuration",
+    getSimpleTypeResult(context, {
+      type: "combined",
+      types: configurations.map(({ name }) => ({
+        type: "constant",
+        value: name,
+        valueType: KnownTypes.string,
+      })),
+    }),
+    `The service configuration to select. Defaults to ${catalog.defaultConfiguration}.`,
+  );
+  const audience =
+    parameters.some((parameter) => parameter.location === "credential") &&
+    configurations.some((configuration) => configuration.scopes !== undefined)
+      ? addParameter(
+          "audience",
+          catalog.audience ? emitServiceAudience(context, catalog.audience) : KnownTypes.string,
+          "The OAuth audience URL. Overrides the scope of the selected service configuration.",
+        )
+      : undefined;
+  parameters.unshift(...mergedParameters.values());
+  return {
+    defaultConfiguration: catalog.defaultConfiguration,
+    configurations,
+    ...(callerSuppliedEndpoint && { callerSuppliedEndpoint }),
+    ...(audience && catalog.audience && { audience: audience.type }),
   };
 }
 
