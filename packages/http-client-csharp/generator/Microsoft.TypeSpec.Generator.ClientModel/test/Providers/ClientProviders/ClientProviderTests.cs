@@ -1832,20 +1832,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.IsNotNull(other.CustomCodeView);
         }
 
-        [TestCase("Options")]
-        [TestCase("Settings")]
-        public async Task OriginalCompanionCustomizationsRetainClientIdentity(string companion)
+        [TestCase("Options", "ECDHClient", false)]
+        [TestCase("Settings", "ECDHClient", false)]
+        [TestCase("HTTPOptions", "HTTPClient", false)]
+        [TestCase("HTTPSettings", "HTTPClient", false)]
+        [TestCase("HTTPOptions", "HTTPClient", true)]
+        [TestCase("HTTPSettings", "HTTPClient", true)]
+        public async Task OriginalCompanionCustomizationsRetainClientIdentity(string companion, string clientName, bool previousContract)
         {
-            var input = InputFactory.Client("ECDHClient");
+            var input = InputFactory.Client(clientName);
             await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(companion));
+                compilation: previousContract ? null : () => Helpers.GetCompilationFromDirectoryAsync(companion),
+                lastContractCompilation: previousContract ? () => Helpers.GetCompilationFromDirectoryAsync(companion) : null);
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
-            TypeProvider provider = companion == "Options" ? client.ClientOptions! : client.ClientSettings!;
+            TypeProvider provider = companion.EndsWith("Options", StringComparison.Ordinal) ? client.ClientOptions! : client.ClientSettings!;
 
-            Assert.AreEqual("ECDHClient", client.Name);
+            Assert.AreEqual(clientName, client.Name);
             Assert.IsNull(client.CustomCodeView);
-            Assert.IsNotNull(provider.CustomCodeView);
-            Assert.IsTrue(provider.CanonicalView.Properties.Any(property => property.Name == "CustomValue"));
+            Assert.IsNotNull(previousContract ? provider.LastContractView : provider.CustomCodeView);
+            if (!previousContract)
+            {
+                Assert.IsTrue(provider.CanonicalView.Properties.Any(property => property.Name == "CustomValue"));
+            }
         }
 
         [Test]

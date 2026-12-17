@@ -64,10 +64,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                     owners.Add(client);
                 }
             }
-            var occupiedNames = projectedSymbols.Values.SelectMany(symbols => symbols).Select(symbol => symbol.Name)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var originalNames = originalSymbols.Values.SelectMany(symbols => symbols).Select(symbol => symbol.Name)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var allocatedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var reservedTypes = GetReservedInputTypeNames(input.Models.Cast<InputType>().Concat(input.Enums));
             var result = new Dictionary<InputClient, string>();
             foreach (var (client, candidate) in candidates)
@@ -98,14 +95,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
                 var name = candidate.OriginalName;
                 var symbols = originalSymbols[client];
-                for (int suffix = 1; symbols.Any(symbol => !symbol.Shared &&
-                    (occupiedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
-                        (name != candidate.OriginalName && originalNames.Contains(symbol.Name)))); suffix++)
+                for (int suffix = 1; symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
+                    symbols.Any(symbol => !symbol.Shared &&
+                    (allocatedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
+                        symbolOwners.TryGetValue(symbol.Name, out var owners) && (owners.Count > 1 || !owners.Contains(client)))); suffix++)
                 {
                     name = $"{candidate.OriginalName}{suffix}";
                     symbols = GetGeneratedClientSymbols(client, name, originalNamespaces[client]).ToArray();
                 }
-                occupiedNames.UnionWith(symbols.Select(symbol => symbol.Name));
+                allocatedNames.UnionWith(symbols.Select(symbol => symbol.Name));
                 result.Add(client, name);
             }
             return result;

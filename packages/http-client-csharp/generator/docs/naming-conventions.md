@@ -99,6 +99,9 @@ Factory-provided initialization names are checked before accepting client correc
 model-typed inputs. An original options/settings customization keeps its associated client identity
 when a rename would disconnect that companion. Historical contract lookup runs before accepting
 an enclosing-name backoff, so collision protection does not discard an existing published type.
+Backing-symbol checks follow the effective enum provider, including fixed enums customized into
+structs. A client fallback ignores only its own provisional projections; other input owners and
+already allocated names still block it, preserving case-only companion customizations safely.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes

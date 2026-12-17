@@ -1607,6 +1607,22 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual("wire", provider.EnumValues.Single().Value);
         }
 
+        [Test]
+        public async Task FixedToStructCustomizationsReserveBackingSymbols()
+        {
+            var input = InputFactory.StringEnum("Keys", [("ECDHKey", "first"), ("ECDiffieHellmanKeyValue", "second")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+
+            Assert.IsInstanceOf<ExtensibleEnumProvider>(provider);
+            Assert.IsFalse(provider.IsExtensible);
+            CollectionAssert.AreEqual(new[] { "ECDHKey", "ECDiffieHellmanKeyValue" }, provider.EnumValues.Select(value => value.Name));
+            var symbols = provider.Properties.Select(property => property.Name).Concat(provider.Fields.Select(field => field.Name)).ToArray();
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)

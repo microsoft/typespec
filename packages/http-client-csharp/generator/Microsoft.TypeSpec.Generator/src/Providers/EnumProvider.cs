@@ -43,6 +43,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         public string? InputNamespace { get; }
 
         public bool IsExtensible { get; }
+        private bool HasBackingFields => this is ExtensibleEnumProvider;
         private bool? _isIntValue;
         internal bool IsIntValueType => _isIntValue ??= EnumUnderlyingType.Equals(typeof(int)) || EnumUnderlyingType.Equals(typeof(long));
         private bool? _isFloatValue;
@@ -74,7 +75,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return normalizedName != name && _inputType!.Values.Any(value =>
             {
                 var memberName = GetGeneratedValueName(value, []);
-                return memberName == normalizedName || IsExtensible && memberName + "Value" == normalizedName;
+                return memberName == normalizedName || HasBackingFields && memberName + "Value" == normalizedName;
             }) ? name : normalizedName;
         }
 
@@ -117,7 +118,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return [];
             }
 
-            return IsExtensible
+            return HasBackingFields
                 ? CustomCodeView.Properties.Select(p => p.Name)
                 : CustomCodeView.Fields.Select(f => f.Name);
         }
@@ -209,7 +210,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
-                if (projectedNames[i] == Name || IsExtensible && projectedNames[i] + "Value" == Name ||
+                if (projectedNames[i] == Name || HasBackingFields && projectedNames[i] + "Value" == Name ||
                     IsClaimedByCustomMember(projectedNames[i], previousNames[i], previousNames))
                 {
                     normalizedNames[i] = previousNames[i];
@@ -218,7 +219,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 for (int j = 0; j < projectedNames.Length; j++)
                 {
                     if (i != j && (projectedNames[i] == previousNames[j] || projectedNames[i] == projectedNames[j] ||
-                        IsExtensible && (projectedNames[i] + "Value" == previousNames[j] ||
+                        HasBackingFields && (projectedNames[i] + "Value" == previousNames[j] ||
                             projectedNames[i] + "Value" == projectedNames[j] ||
                             projectedNames[i] == previousNames[j] + "Value" ||
                             projectedNames[i] == projectedNames[j] + "Value")))
@@ -246,13 +247,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     return target != originalName && target != projectedName && TargetsOtherMember(target);
                 }
-                return IsExtensible && name == projectedName + "Value" &&
+                return HasBackingFields && name == projectedName + "Value" &&
                     target != originalName + "Value" && target != projectedName + "Value" && TargetsOtherMember(target);
             }
 
             bool TargetsOtherMember(string target) => memberNames.Any(member => member != originalName &&
                 (target == member || target == member.NormalizeCSharpAcronyms() || target == member.NormalizeLegacyCSharpAcronyms() ||
-                    IsExtensible && (target == member + "Value" || target == member.NormalizeCSharpAcronyms() + "Value" ||
+                    HasBackingFields && (target == member + "Value" || target == member.NormalizeCSharpAcronyms() + "Value" ||
                         target == member.NormalizeLegacyCSharpAcronyms() + "Value")));
         }
 
