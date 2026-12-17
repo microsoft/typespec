@@ -44,7 +44,43 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             MockHelpers.LoadMockGenerator(inputModels: () => [input]);
             var generator = ScmCodeModelGenerator.Instance;
             var model = generator.TypeFactory.CreateModel(input)!;
-            var files = generator.OutputLibrary.TypeProviders
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual(typeName ? expectedName : modelName == "HTTPModel" ? "HttpModel" : modelName, model.Name);
+            Assert.AreEqual(typeName ? "Value" : expectedName, model.Properties.Single(property => property.WireInfo?.SerializedName == "wire-value").Name);
+            Assert.AreSame(model, generator.TypeFactory.CSharpTypeMap[model.Type]);
+            Assert.AreEqual("wire-value", property.SerializedName);
+        }
+
+        [TestCase("ActiveHTTPItems", "ActiveHttpItems")]
+        [TestCase("TryResolveHTTPItemsArray", "TryResolveHttpItemsArray")]
+        [TestCase("OtherHTTPValue", "OtherHttpValue")]
+        public async Task DynamicCollectionHelpersReserveCorrectedProperties(string name, string expectedName)
+        {
+            var item = InputFactory.Model("Item", isDynamicModel: true,
+                properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var model = InputFactory.Model("Payload", isDynamicModel: true, properties:
+            [
+                InputFactory.Property("HttpItems", InputFactory.Array(item)),
+                InputFactory.Property(name, InputPrimitiveType.String, wireName: "wire-value")
+            ]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [item, model]);
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(model)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == expectedName && property.WireInfo?.SerializedName == "wire-value"));
+            var serialization = provider.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single();
+            var identifiers = serialization.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                .Select(method => method.Signature.Name).ToArray();
+            Assert.IsFalse(identifiers.Contains(expectedName));
+            Assert.IsTrue(identifiers.Any(value => value.StartsWith("ActiveHttpItems", StringComparison.Ordinal)));
+            Assert.IsTrue(identifiers.Any(value => value.StartsWith("TryResolveHttpItemsArray", StringComparison.Ordinal)));
+        }
+
+        private static async Task CompileSerializationOutputAsync()
+        {
+            var files = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders
                 .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
                 .SelectMany(provider => new[] { provider }.Concat(provider.SerializationProviders)).Distinct()
                 .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
@@ -65,11 +101,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             using var stream = new System.IO.MemoryStream();
             var emitted = generatedCompilation.Emit(stream);
             Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
-
-            Assert.AreEqual(typeName ? expectedName : modelName == "HTTPModel" ? "HttpModel" : modelName, model.Name);
-            Assert.AreEqual(typeName ? "Value" : expectedName, model.Properties.Single(property => property.WireInfo?.SerializedName == "wire-value").Name);
-            Assert.AreSame(model, generator.TypeFactory.CSharpTypeMap[model.Type]);
-            Assert.AreEqual("wire-value", property.SerializedName);
         }
 
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]

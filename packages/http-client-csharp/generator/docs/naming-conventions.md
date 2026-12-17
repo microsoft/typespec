@@ -114,6 +114,9 @@ not listed as top-level input models.
 Model type and property corrections also reserve non-explicit generated serialization methods for
 the model's formats, such as `JsonModelWriteCore`, `JsonModelCreateCore`, `XmlModelWriteCore`, and
 the model-specific deserializer. Formats not emitted for that model do not reserve those methods.
+Dynamic collection helper methods are private implementation details. When `Active{property}` or
+`TryResolve{property}Array` conflicts with an effective model member, the helper and all its calls
+receive a distinct name without backing off the public property or changing its wire identity.
 Projecting an input property already declared by a base model again retains that input identity even
 when a downstream provider omits `PropertyProvider.InputProperty`; it is not a competing inherited
 member. This keeps date-time projections such as `createdDate` -> `CreatedOn` from becoming duplicate
@@ -174,6 +177,9 @@ parameters onto the same name; all constructor, accessor, and settings reference
 Compatibility lookup includes the spelling produced by the previous acronym rules, for example
 `PublicIpHTTPAddress` previously emitted `PublicIPHTTPAddress`. Constructor permutations match original
 input identity before restoring published names so equal-typed arguments keep their own values.
+Constructor name restoration validates the complete proposed name set before mutating parameters.
+If an exact override forces a current name to remain and the combined proposal is ambiguous, the
+constructor keeps its current names and reports why the published-name restoration was skipped.
 Historical spellings remain customization aliases as well; exact input names take precedence over
 these aliases so an old `CodeGenMember` target cannot claim an unrelated literal input.
 Published enum member names are read from the actual previous C# representation. An extensible

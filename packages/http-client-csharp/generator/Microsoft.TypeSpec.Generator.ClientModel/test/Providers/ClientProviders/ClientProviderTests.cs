@@ -6934,6 +6934,38 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.IsTrue(factory.CreateClient(parent)!.Methods.Any(method => method.Signature.ReturnType?.Equals(provider.Type) == true));
         }
 
+        [Test]
+        public async Task ConstructorRestorationKeepsExactRetainedNamesUnique()
+        {
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var account = InputFactory.MethodParameter("account", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
+            var newTenant = InputFactory.MethodParameter("newTenant", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
+            var tenant = InputFactory.MethodParameter("tenant", InputPrimitiveType.String, isRequired: true,
+                scope: InputParameterScope.Client, isExactName: true);
+            var input = InputFactory.Client("TestClient", parameters: [endpoint, account, newTenant, tenant]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            provider.EnsureBuilt();
+            provider.ProcessTypeForBackCompatibility();
+
+            foreach (var current in provider.Constructors)
+            {
+                CollectionAssert.AllItemsAreUnique(current.Signature.Parameters.Select(parameter => parameter.Name).ToArray());
+            }
+            var assembly = await CompileGeneratedClientsAsync([CSharpSyntaxTree.ParseText(
+                Helpers.GetExpectedFromFile(method: nameof(ClientCorrectionsPreserveDistinctSiblingAccessors)))]);
+            var type = assembly.GetType("Sample.TestClient")!;
+            var constructor = type.GetConstructors().Single(value => value.GetParameters().Length == 5);
+            CollectionAssert.AreEqual(new[] { "endpoint", "account", "newTenant", "tenant", "options" },
+                constructor.GetParameters().Select(parameter => parameter.Name));
+            var instance = constructor.Invoke([new Uri("https://example.test"), "account-value", "new-tenant-value", "tenant-value", null]);
+            Assert.AreEqual("account-value", type.GetField("_account", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance));
+            Assert.AreEqual("new-tenant-value", type.GetField("_newTenant", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance));
+            Assert.AreEqual("tenant-value", type.GetField("_tenant", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance));
+            Assert.AreEqual("tenant", tenant.Name);
+        }
+
         private static async Task<Assembly> CompileGeneratedClientsAsync(IEnumerable<SyntaxTree>? customSources = null)
         {
             var files = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders

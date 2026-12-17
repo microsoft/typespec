@@ -300,6 +300,16 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     .Where(p => p.IsExactName)
                     .Select(p => p.Name)
                     .ToHashSet(StringComparer.Ordinal);
+                var proposedNames = restoredParameters.Select((parameter, index) =>
+                    parameter.IsExactName || retainedExactNames.Contains(previousParameters[index].Name)
+                        ? parameter.Name : previousParameters[index].Name).ToArray();
+                if (proposedNames.Distinct(StringComparer.Ordinal).Count() != proposedNames.Length)
+                {
+                    CodeModelGenerator.Instance.Emitter.Info(
+                        $"Could not preserve parameter names on constructor '{enclosingType.Name}' from the last contract; the proposed names collide with a retained current or exact parameter name.",
+                        BackCompatibilityChangeCategory.ParameterNamePreserved);
+                    continue;
+                }
                 for (int i = 0; i < restoredParameters.Count; i++)
                 {
                     var restoredName = previousParameters[i].Name;
