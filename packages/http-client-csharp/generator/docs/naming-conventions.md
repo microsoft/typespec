@@ -102,6 +102,9 @@ an enclosing-name backoff, so collision protection does not discard an existing 
 Backing-symbol checks follow the effective enum provider, including fixed enums customized into
 structs. A client fallback ignores only its own provisional projections; other input owners and
 already allocated names still block it, preserving case-only companion customizations safely.
+Every numeric client fallback is checked against its own effective initialization properties.
+When a customized enum struct must keep its type name, a conflicting private backing-field name is
+disambiguated independently, preserving the public member, wire value, and partial customization.
 
 Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
 `dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes

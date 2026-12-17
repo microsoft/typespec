@@ -95,7 +95,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
                 var name = candidate.OriginalName;
                 var symbols = originalSymbols[client];
-                for (int suffix = 1; symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
+                for (int suffix = 1; HasEnclosingPropertyConflict(client, symbols.Where(symbol => !symbol.Shared)) ||
+                    symbols.GroupBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1) ||
                     symbols.Any(symbol => !symbol.Shared &&
                     (allocatedNames.Contains(symbol.Name) || reservedTypes.Contains((symbol.Name, symbol.Namespace)) ||
                         symbolOwners.TryGetValue(symbol.Name, out var owners) && (owners.Count > 1 || !owners.Contains(client)))); suffix++)

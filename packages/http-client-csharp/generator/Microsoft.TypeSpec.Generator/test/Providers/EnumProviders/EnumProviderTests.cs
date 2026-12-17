@@ -1623,6 +1623,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
+        [Test]
+        public async Task CustomizedStructIdentityReservesPrivateBackingNames()
+        {
+            var input = InputFactory.StringEnum("ECDHKeyValue",
+                [("ECDiffieHellmanKey", "first"), ("ECDiffieHellmanKeyValue1", "second")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var first = provider.EnumValues[0];
+            var symbols = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name)).Append(provider.Name).ToArray();
+
+            Assert.AreEqual("ECDiffieHellmanKeyValue", provider.Name);
+            Assert.IsNotNull(provider.CustomCodeView);
+            Assert.AreEqual("ECDiffieHellmanKey", first.Name);
+            Assert.AreEqual("first", first.Value);
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            StringAssert.Contains(first.Field.Name,
+                ((AutoPropertyBody)provider.Properties[0].Body).InitializationExpression!.ToDisplayString());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InternalEnumPreservesAcronymCasing(bool isExtensible)

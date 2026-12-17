@@ -26,6 +26,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
     public class ClientSettingsProviderTests
     {
         [Test]
+        public void FallbackClientNamesReserveInitializationProperties([Values(false, true)] bool options)
+        {
+            var parameter = InputFactory.MethodParameter(options ? "HTTPClient1Options" : "HTTPClient1Settings",
+                InputPrimitiveType.String, isRequired: !options, isExactName: true,
+                defaultValue: options ? InputFactory.Constant.String("default") : null, scope: InputParameterScope.Client);
+            var first = InputFactory.Client("HTTPClient", parameters: [parameter]);
+            var second = InputFactory.Client("HttpClient");
+            MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(first)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.AreEqual("HTTPClient2", client.Name);
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == parameter.Name));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
         public void FactoryInitializationNamesReserveEnclosingTypes([Values(false, true)] bool options,
             [Values(false, true)] bool modelType)
         {
