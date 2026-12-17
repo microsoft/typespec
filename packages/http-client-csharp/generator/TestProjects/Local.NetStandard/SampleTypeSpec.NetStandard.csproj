@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsGeneratedTestProject>true</IsGeneratedTestProject>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ClientModel" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Models\Friend.cs" Link="Generated\Models\Friend.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Models\Friend.Serialization.cs" Link="Generated\Models\Friend.Serialization.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Internal\ChangeTrackingDictionary.cs" Link="Generated\Internal\ChangeTrackingDictionary.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Internal\ChangeTrackingList.cs" Link="Generated\Internal\ChangeTrackingList.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Internal\ModelSerializationExtensions.cs" Link="Generated\Internal\ModelSerializationExtensions.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Internal\Optional.cs" Link="Generated\Internal\Optional.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Internal\SerializationFormat.cs" Link="Generated\Internal\SerializationFormat.cs" />
+    <Compile Include="..\Local\Sample-TypeSpec\src\Generated\Internal\TypeFormatters.cs" Link="Generated\Internal\TypeFormatters.cs" />
+  </ItemGroup>
+
+</Project>
