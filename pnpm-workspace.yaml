@@ -154,7 +154,6 @@ catalog:
   strip-json-comments: ^5.1.0
   swagger-ui-dist: ^5.36.0
   swagger-ui-express: ^5.0.1
-  tar: ^8.0.3
   temporal-polyfill: ^1.0.9
   tree-sitter-c-sharp: ^0.24.0
   tree-sitter-java: ^0.23.5
