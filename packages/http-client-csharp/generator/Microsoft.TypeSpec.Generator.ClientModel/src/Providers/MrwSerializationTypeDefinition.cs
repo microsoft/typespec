@@ -43,6 +43,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string DeserializationMethodNamePrefix = "Deserialize";
         private const string WriteAction = "writing";
         private const string ReadAction = "reading";
+        internal static IEnumerable<string> GetReservedMemberNames(InputModelType model, string typeName)
+        {
+            bool supportsJson = model.Usage.HasFlag(InputModelTypeUsage.Json);
+            bool supportsXml = model.Usage.HasFlag(InputModelTypeUsage.Xml);
+            if (!supportsJson && !supportsXml)
+            {
+                yield break;
+            }
+
+            yield return PersistableModelWriteCoreMethodName;
+            yield return PersistableModelCreateCoreMethodName;
+            yield return $"{DeserializationMethodNamePrefix}{typeName}";
+            if (supportsJson)
+            {
+                yield return JsonModelWriteCoreMethodName;
+                yield return JsonModelCreateCoreMethodName;
+            }
+            if (supportsXml)
+            {
+                yield return XmlWriteMethodName;
+                yield return XmlModelWriteCoreMethodName;
+            }
+        }
+
         private static readonly IReadOnlySet<string> s_createCoreMethodNames = new HashSet<string>
         {
             JsonModelCreateCoreMethodName,

@@ -39,7 +39,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return Path.Combine("src", "Generated", "Models", $"{_enumProvider.Name}.Serialization.cs");
         }
 
-        protected override string BuildName() => $"{_enumProvider.Name}Extensions";
+        protected override string BuildName() => GetGeneratedName(_enumProvider.Name);
+
+        internal static string GetGeneratedName(string enumName) => $"{enumName}Extensions";
 
         /// <summary>
         /// Returns if this enum type needs an extension method for serialization

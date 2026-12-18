@@ -33,15 +33,28 @@ namespace Microsoft.TypeSpec.Generator
         internal IEnumerable<ModelProvider> CreatedModelProviders
             => InputTypeToModelProvider.Values.OfType<ModelProvider>();
 
-        private IReadOnlyDictionary<InputModelType, string>? _modelNames;
-        internal IReadOnlyDictionary<InputModelType, string> ModelNames => _modelNames ??= BuildModelNames();
+        private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums)? _declarationNames;
+        private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) DeclarationNames
+            => _declarationNames ??= BuildDeclarationNames();
+        internal IReadOnlyDictionary<InputModelType, string> ModelNames => DeclarationNames.Models;
+        internal IReadOnlyDictionary<InputEnumType, string> EnumNames => DeclarationNames.Enums;
 
         protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames() => [];
 
-        private IReadOnlyDictionary<InputModelType, string> BuildModelNames()
+        protected virtual IEnumerable<(string Name, string Namespace)> GetAdditionalTypeNames(InputType input, string name, string typeNamespace) => [];
+
+        /// <summary>
+        /// Gets generated non-explicit member names without constructing the model or its serialization providers.
+        /// </summary>
+        protected virtual IEnumerable<string> GetReservedModelMemberNames(InputModelType model, string typeName) => [];
+
+        internal bool IsModelMemberNameReserved(InputModelType model, string typeName, string memberName)
+            => GetReservedModelMemberNames(model, typeName).Contains(memberName, StringComparer.Ordinal);
+
+        private (IReadOnlyDictionary<InputModelType, string> Models, IReadOnlyDictionary<InputEnumType, string> Enums) BuildDeclarationNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
-            var candidates = new Dictionary<InputModelType, (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
+            var candidates = new Dictionary<InputType, TypeNameCandidate>();
             var nameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var reservedNames = GetReservedModelTypeNames().ToArray();
             var originalNames = reservedNames.Select(type => type.OriginalName).ToHashSet(StringComparer.Ordinal);
@@ -79,39 +92,116 @@ namespace Microsoft.TypeSpec.Generator
 
             foreach (var inputEnum in input.Enums)
             {
-                if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
+                if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum) &&
+                    !candidates.ContainsKey(inputEnum))
                 {
-                    ReserveName(EnumProvider.Create(inputEnum).Name);
-                    originalNames.Add(inputEnum.IsExactName ? inputEnum.Name : inputEnum.Name.ToIdentifierName().NormalizeCSharpAcronyms());
+                    var candidate = EnumProvider.Create(inputEnum).GetNameForCollisionCheck();
+                    candidates.Add(inputEnum, candidate);
+                    ReserveName(candidate.FinalName);
+                    originalNames.Add(candidate.OriginalName);
                 }
             }
 
-            var result = new Dictionary<InputModelType, string>();
+            var originalNameCounts = candidates.Values.GroupBy(candidate => candidate.OriginalName, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+            var directNameCounts = candidates.Values.SelectMany(candidate =>
+                new[] { (candidate.DirectName, candidate.Namespace), (candidate.OriginalName, candidate.Namespace) }.Distinct())
+                .GroupBy(name => name)
+                .ToDictionary(group => group.Key, group => group.Count());
+            var companions = candidates.ToDictionary(pair => pair.Key,
+                pair => GetAdditionalTypeNames(pair.Key, pair.Value.FinalName, pair.Value.FinalNamespace).ToArray());
+            var companionTypes = companions.Values.SelectMany(symbols => symbols).ToHashSet();
+            var declarationCounts = candidates.Values.Select(candidate => (Name: candidate.FinalName, Namespace: candidate.FinalNamespace))
+                .Concat(companions.Values.SelectMany(symbols => symbols))
+                .GroupBy(symbol => symbol).ToDictionary(group => group.Key, group => group.Count());
+            var originalCompanions = candidates.SelectMany(pair =>
+                GetAdditionalTypeNames(pair.Key, pair.Value.OriginalName, pair.Value.Namespace)).ToHashSet();
+            var result = new Dictionary<InputType, string>();
             foreach (var (model, candidate) in candidates)
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
+                var ownsDeclaredIdentity = !directNameCounts.ContainsKey((candidate.Name, candidate.Namespace)) ||
+                    (candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
+                    (candidate.OriginalName == candidate.Name ||
+                        directNameCounts[(candidate.DirectName, candidate.Namespace)] == 1);
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
-                    !originalNames.Contains(candidate.Name);
-                if (!candidate.CanRename || mappingBelongsToModel ||
-                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
+                    (!reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) ||
+                        candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
+                    ownsDeclaredIdentity;
+                var contractBelongsToModel = candidate.HasLastContract && ownsDeclaredIdentity;
+                var ownsInputName = candidate.FinalName == candidate.Name &&
+                    string.Equals(candidate.Name, candidate.OriginalName, StringComparison.OrdinalIgnoreCase) &&
+                    originalNameCounts[candidate.OriginalName] == 1 &&
+                    !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
+                    !companionTypes.Contains((candidate.FinalName, candidate.FinalNamespace));
+                var companionsAvailable = companions[model].All(symbol =>
+                    declarationCounts[symbol] == 1 && !reservedTypes.Contains(symbol));
+                if (!candidate.CanRename || mappingBelongsToModel || contractBelongsToModel ||
+                    companionsAvailable && (ownsInputName ||
+                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
+                        !companionTypes.Contains((candidate.FinalName, candidate.FinalNamespace)))))
                 {
                     result.Add(model, candidate.Name);
                     continue;
                 }
 
                 // Models and enums share an output directory, including across namespaces.
-                var name = candidate.OriginalName;
-                for (var suffix = 1; nameCounts.ContainsKey(name) ||
+                var name = candidate.FallbackName;
+                for (var suffix = 1; HasFallbackMemberConflict(model, name, candidate.Namespace) || nameCounts.ContainsKey(name) ||
                     reservedTypes.Contains((name, candidate.Namespace)) ||
-                    (name != candidate.OriginalName && originalNames.Contains(name)); suffix++)
+                    companionTypes.Contains((name, candidate.Namespace)) ||
+                    (name != candidate.OriginalName &&
+                        (originalNames.Contains(name) || originalCompanions.Contains((name, candidate.Namespace)))) ||
+                    GetAdditionalTypeNames(model, name, candidate.Namespace).Any(symbol =>
+                        declarationCounts.ContainsKey(symbol) || reservedTypes.Contains(symbol) ||
+                        (name != candidate.OriginalName && originalCompanions.Contains(symbol))); suffix++)
                 {
-                    name = $"{candidate.OriginalName}{suffix}";
+                    name = $"{candidate.FallbackName}{suffix}";
                 }
                 ReserveName(name);
+                foreach (var symbol in GetAdditionalTypeNames(model, name, candidate.Namespace))
+                {
+                    companionTypes.Add(symbol);
+                    declarationCounts[symbol] = 1;
+                }
+                declarationCounts[(name, candidate.Namespace)] = 1;
                 result.Add(model, name);
             }
 
-            return result;
+            return (
+                result.Where(pair => pair.Key is InputModelType)
+                    .ToDictionary(pair => (InputModelType)pair.Key, pair => pair.Value),
+                result.Where(pair => pair.Key is InputEnumType)
+                    .ToDictionary(pair => (InputEnumType)pair.Key, pair => pair.Value));
+        }
+
+        private static bool HasFallbackMemberConflict(InputType input, string name, string typeNamespace)
+        {
+            var custom = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
+            if (input is InputModelType model)
+            {
+                var propertyNames = model.Properties.Select(property => property.IsExactName ? property.Name : property.Name.ToIdentifierName())
+                    .Concat(custom?.Properties.Select(property => property.Name) ?? []).ToHashSet(StringComparer.Ordinal);
+                var factory = CodeModelGenerator.Instance.TypeFactory;
+                return propertyNames.Contains(name) && propertyNames.Contains(name + "Property") ||
+                    factory.IsModelMemberNameReserved(model, name, name) ||
+                    propertyNames.Any(propertyName => factory.IsModelMemberNameReserved(model, name, propertyName));
+            }
+            if (input is InputEnumType inputEnum)
+            {
+                bool backingFields = custom?.Type switch
+                {
+                    { IsValueType: true, IsStruct: true } => true,
+                    { IsValueType: true, IsStruct: false } => false,
+                    _ => inputEnum.IsExtensible
+                };
+                return inputEnum.Values.Any(value =>
+                {
+                    var memberName = value.IsExactName ? value.Name : value.Name.ToIdentifierName();
+                    return memberName == name || backingFields && memberName + "Value" == name;
+                });
+            }
+            return false;
         }
 
         public IDictionary<CSharpType, TypeProvider?> CSharpTypeMap { get; } = new Dictionary<CSharpType, TypeProvider?>(CSharpType.IgnoreNullableComparer);

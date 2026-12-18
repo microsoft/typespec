@@ -40,6 +40,160 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             MockHelpers.LoadMockGenerator();
         }
 
+        [Test]
+        public void ClientWireAliasesDoNotShadowInputNames()
+        {
+            var first = InputFactory.QueryParameter("account", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, serializedName: "tenant");
+            var second = InputFactory.QueryParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, serializedName: "tenant_id");
+            var operation = InputFactory.Operation("Send", parameters: [first, second],
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [first, second],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var syntax = CSharpSyntaxTree.ParseText(client.RestClient.GetCreateRequestMethod(operation)
+                .BodyStatements!.ToDisplayString()).GetRoot();
+            var queries = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery").ToArray();
+            Assert.AreEqual(2, queries.Length);
+            CollectionAssert.Contains(queries[0].ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_account");
+            CollectionAssert.Contains(queries[1].ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_tenant");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OperationPathIdentityPrecedesClientWireAlias(bool separatePath)
+        {
+            var clientParameter = InputFactory.EndpointParameter("account", InputPrimitiveType.String,
+                isRequired: true, isEndpoint: false, serializedName: "tenant");
+            var pathParameter = InputFactory.PathParameter("resourceId", InputPrimitiveType.String,
+                isRequired: true, serializedName: "tenant");
+            var clientOperation = InputFactory.Operation("ByAccount", parameters: [clientParameter],
+                uri: "https://example.test/{tenant}", responses: [InputFactory.OperationResponse([204])]);
+            var methodOperation = InputFactory.Operation("ByResource", parameters: [pathParameter],
+                uri: separatePath ? "https://example.test" : "https://example.test/{tenant}",
+                path: separatePath ? "/{tenant}" : "",
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [clientParameter], methods:
+            [
+                InputFactory.BasicServiceMethod("ByAccount", clientOperation),
+                InputFactory.BasicServiceMethod("ByResource", methodOperation)
+            ]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            foreach (var (operation, expected) in new[] { (clientOperation, "_account"), (methodOperation, "resourceId") })
+            {
+                var syntax = CSharpSyntaxTree.ParseText(client.RestClient.GetCreateRequestMethod(operation)
+                    .BodyStatements!.ToDisplayString()).GetRoot();
+                var paths = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                    invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendPath");
+                var values = paths.SelectMany(invocation => invocation.ArgumentList.Arguments)
+                    .SelectMany(argument => argument.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+                    .Select(identifier => identifier.Identifier.ValueText).ToArray();
+                CollectionAssert.Contains(values, expected);
+                CollectionAssert.DoesNotContain(values, expected == "_account" ? "resourceId" : "_account");
+            }
+        }
+
+        [Test]
+        public void QueryAndHeaderWireNamesDoNotShadowClientUri([Values(false, true)] bool header,
+            [Values(false, true)] bool inputNameShadow)
+        {
+            var clientParameter = InputFactory.EndpointParameter("account", InputPrimitiveType.String,
+                isRequired: true, isEndpoint: false, serializedName: "tenant");
+            var methodName = inputNameShadow ? "tenant" : "filter";
+            var wireName = inputNameShadow ? "filter" : "tenant";
+            InputParameter operationParameter = header
+                ? InputFactory.HeaderParameter(methodName, InputPrimitiveType.String, isRequired: true, serializedName: wireName)
+                : InputFactory.QueryParameter(methodName, InputPrimitiveType.String, isRequired: true, serializedName: wireName);
+            var operation = InputFactory.Operation("Send", parameters: [operationParameter],
+                uri: "https://example.test/{tenant}", responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [clientParameter],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var syntax = CSharpSyntaxTree.ParseText(client.RestClient.GetCreateRequestMethod(operation)
+                .BodyStatements!.ToDisplayString()).GetRoot();
+            var paths = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendPath");
+            CollectionAssert.Contains(paths.SelectMany(invocation => invocation.ArgumentList.Arguments)
+                .SelectMany(argument => argument.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+                .Select(identifier => identifier.Identifier.ValueText), "_account");
+            var wire = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member &&
+                member.Name.Identifier.ValueText == (header ? "Set" : "AppendQuery"));
+            Assert.AreEqual(wireName, ((LiteralExpressionSyntax)wire.ArgumentList.Arguments[0].Expression).Token.ValueText);
+            CollectionAssert.Contains(wire.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), methodName);
+        }
+
+        [TestCase("tenant", "tenant", true, false)]
+        [TestCase("sourceIoStream", "sourceIoStream", false, false)]
+        [TestCase("tenant", "tenant_wire", true, false)]
+        [TestCase("tenant", "tenant_wire", true, true)]
+        public void ProjectedClientUriParametersUseInputIdentity(string name, string wireName, bool customizeName, bool omitFactoryMetadata)
+        {
+            var parameter = InputFactory.EndpointParameter(name, InputPrimitiveType.String, isRequired: true,
+                isEndpoint: false, serializedName: wireName);
+            var operation = InputFactory.Operation("Send", uri: $"https://example.test/{{{wireName}}}",
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [parameter],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: p =>
+            {
+                if (omitFactoryMetadata && ReferenceEquals(p, parameter))
+                {
+                    return new ParameterProvider("customTenant", $"The tenant.", typeof(string));
+                }
+                var result = new ParameterProvider(p);
+                if (customizeName && ReferenceEquals(p, parameter))
+                {
+                    result.Update(name: "customTenant");
+                }
+                return result;
+            });
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var method = client.RestClient.GetCreateRequestMethod(operation);
+            var syntax = CSharpSyntaxTree.ParseText(method.BodyStatements!.ToDisplayString()).GetRoot();
+            var fieldReferences = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Where(invocation => invocation.Expression is MemberAccessExpressionSyntax member &&
+                    member.Name.Identifier.ValueText == "AppendPath")
+                .SelectMany(invocation => invocation.ArgumentList.Arguments)
+                .SelectMany(argument => argument.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>());
+
+            CollectionAssert.Contains(fieldReferences.Select(identifier => identifier.Identifier.ValueText),
+                "_" + name.ToVariableName());
+            Assert.AreEqual(name, parameter.Name);
+            Assert.AreEqual(wireName, parameter.SerializedName);
+        }
+
+        [Test]
+        public async Task ProjectedClientParameterKeepsCustomizedBackingField()
+        {
+            var parameter = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, serializedName: "stream_token");
+            var operation = InputFactory.Operation("Send", parameters: [parameter],
+                responses: [InputFactory.OperationResponse([204])]);
+            var input = InputFactory.Client("TestClient", parameters: [parameter],
+                methods: [InputFactory.BasicServiceMethod("Send", operation)]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            Assert.IsFalse(client.Fields.Any(field => field.Name == "_sourceIoStream"));
+            var method = client.RestClient.GetCreateRequestMethod(operation);
+            var syntax = CSharpSyntaxTree.ParseText(method.BodyStatements!.ToDisplayString()).GetRoot();
+            var query = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery");
+
+            CollectionAssert.Contains(query.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_sourceIoStream");
+            Assert.AreEqual("stream_token", ((LiteralExpressionSyntax)query.ArgumentList.Arguments[0].Expression).Token.ValueText);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void HeadResponseAsBoolUsesProvidedSuccessStatusCodes(bool responseAsBool)
@@ -217,6 +371,33 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
                         method.BodyStatements!.ToDisplayString());
                 }
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClientScopedAcronymsPreserveWireNamesAndFieldReferences(bool isExactName)
+        {
+            var input = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client,
+                serializedName: "stream_token", isExactName: isExactName);
+            var operation = InputFactory.Operation("Send", parameters: [input],
+                responses: [InputFactory.OperationResponse([204])]);
+            var serviceMethod = InputFactory.BasicServiceMethod("Send", operation);
+            var inputClient = InputFactory.Client("TestClient", parameters: [input], methods: [serviceMethod]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)!;
+            var request = client.RestClient.GetCreateRequestMethod(operation);
+            var syntax = CSharpSyntaxTree.ParseText(request.BodyStatements!.ToDisplayString()).GetRoot();
+            var query = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery");
+
+            Assert.AreEqual("stream_token", ((LiteralExpressionSyntax)query.ArgumentList.Arguments[0].Expression).Token.ValueText);
+            CollectionAssert.Contains(query.ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), "_sourceIoStream");
+            Assert.IsFalse(request.Signature.Parameters.Any(p => ReferenceEquals(p.InputParameter, input)));
+            Assert.AreEqual(isExactName ? "sourceIoStream" : "sourceIOStream",
+                client.ClientSettings!.OtherRequiredParams.Single().Name);
+            Assert.AreEqual("sourceIoStream", input.Name);
         }
 
         [Test]

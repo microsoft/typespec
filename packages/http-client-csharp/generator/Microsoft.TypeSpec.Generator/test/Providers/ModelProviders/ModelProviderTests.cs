@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP IPECDH
 
 using System;
 using System.Collections.Generic;
@@ -115,6 +115,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
+        [TestCase("IoStream", false, "IOStream")]
+        [TestCase("HTTPClient", false, "HttpClient")]
+        [TestCase("AESKey", false, "AesKey")]
+        [TestCase("ECDSAKey", false, "ECDsaKey")]
+        [TestCase("ECDHKey", false, "ECDiffieHellmanKey")]
+        [TestCase("ResourceID", false, "ResourceId")]
+        [TestCase("VMName", false, "VmName")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -126,6 +133,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [TestCase("IPV4AddressIPV6", false, "IPV4AddressIPV6")]
         [TestCase("OsloIpsumOsmosisDbz", false, "OsloIpsumOsmosisDbz")]
         [TestCase("IpAddress", true, "IpAddress")]
+        [TestCase("HTTPClient", true, "HTTPClient")]
+        [TestCase("AESKey", true, "AESKey")]
+        [TestCase("ECDSAKey", true, "ECDSAKey")]
+        [TestCase("ECDHKey", true, "ECDHKey")]
         public void TestBuildName_NormalizesAcronymCasing(string inputName, bool isExactName, string expectedName)
         {
             var inputModel = InputFactory.Model(inputName, isExactName: isExactName);
@@ -133,6 +144,337 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var modelProvider = new ModelProvider(inputModel);
 
             Assert.AreEqual(expectedName, modelProvider.Name);
+        }
+
+        [TestCase("HTTPModel", "IoStream")]
+        [TestCase("ECDHModel", "AESKey")]
+        [TestCase("ECDSAModel", "ECDHKey")]
+        public void InternalModelPreservesAcronymCasing(string name, string propertyName)
+        {
+            var input = InputFactory.Model(name, access: "internal",
+                properties: [InputFactory.Property(propertyName, InputPrimitiveType.String)]);
+            var model = new ModelProvider(input);
+
+            Assert.AreEqual(name, model.Name);
+            Assert.AreEqual(propertyName, model.Properties.Single().Name);
+        }
+
+        [Test]
+        public async Task InternalPartialPreservesEffectivePropertyScope()
+        {
+            Microsoft.CodeAnalysis.Compilation? compilation = null;
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime",
+                "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var input = InputFactory.Model("HTTPModel", properties:
+            [
+                InputFactory.Property("IoStream", InputPrimitiveType.String, wireName: "stream"),
+                InputFactory.Property("StartTime", dateTime, wireName: "startTime"),
+                InputFactory.Property("IpAddress", InputPrimitiveType.String, wireName: "address")
+            ]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: async () => compilation = await Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.AreNotEqual("internal", input.Access);
+            Assert.IsTrue(provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            CollectionAssert.AreEqual(new[] { "IoStream", "StartsOn", "IPAddress" }, provider.Properties.Select(property => property.Name));
+            CollectionAssert.AreEqual(new[] { "stream", "startTime", "address" }, provider.Properties.Select(property => property.WireInfo!.SerializedName));
+            var sourceTrees = compilation!.SyntaxTrees.Where(tree =>
+                System.IO.Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("HTTPModel.cs", StringComparison.Ordinal)).ToArray();
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(path));
+            var complete = compilation.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output));
+            Assert.IsEmpty(complete.GetDiagnostics().Where(diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
+                .Select(diagnostic => diagnostic.ToString()));
+        }
+
+        [Test]
+        public void ModelCorrectionReservesUnchangedPropertyIdentities()
+        {
+            var input = InputFactory.Model("HTTPClient", properties:
+            [
+                InputFactory.Property("HttpClient", InputPrimitiveType.String),
+                InputFactory.Property("HttpClientProperty", InputPrimitiveType.String)
+            ]);
+            var model = new ModelProvider(input);
+
+            Assert.AreEqual("HTTPClient", model.Name);
+            CollectionAssert.AreEqual(new[] { "HttpClient", "HttpClientProperty" }, model.Properties.Select(property => property.Name));
+            var output = new TypeProviderWriter(model).Write().Content;
+            StringAssert.Contains("string HttpClient ", output);
+            StringAssert.Contains("string HttpClientProperty ", output);
+        }
+
+        [Test]
+        public void ModelFallbackReservesOwnPropertyNames([Values(false, true)] bool reverseOrder,
+            [Values(false, true)] bool suffixSibling)
+        {
+            List<InputModelProperty> properties =
+            [
+                InputFactory.Property("IORequest", InputPrimitiveType.String)
+            ];
+            if (suffixSibling)
+            {
+                properties.Add(InputFactory.Property("IORequestProperty", InputPrimitiveType.String));
+            }
+            var request = InputFactory.Model("IoRequest", properties: properties);
+            var content = InputFactory.Model("IoContent");
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder ? [content, request] : [request, content]);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(request)!;
+
+            Assert.AreEqual(suffixSibling ? "IORequest1" : "IORequest", model.Name);
+            CollectionAssert.AreEqual(suffixSibling ? new[] { "IORequest", "IORequestProperty" } : ["IORequestProperty"],
+                model.Properties.Select(property => property.Name));
+            Assert.AreEqual(properties.Count, model.Properties.Select(property => property.Name).Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(model).Write().Content);
+        }
+
+        [Test]
+        public void AutomaticEnclosingBackoffRemainsCollisionRenamable([Values(false, true)] bool reverseOrder)
+        {
+            var request = InputFactory.Model("IoRequest", properties: [InputFactory.Property("IOContent", InputPrimitiveType.String)]);
+            var content = InputFactory.Model("IoContent");
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder ? [content, request] : [request, content]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var first = factory.CreateModel(request)!;
+            var second = factory.CreateModel(content)!;
+
+            Assert.AreEqual("IORequest", first.Name);
+            Assert.IsFalse(string.Equals(first.RelativeFilePath, second.RelativeFilePath, StringComparison.OrdinalIgnoreCase));
+            Assert.AreNotEqual(first.Type, second.Type);
+            Assert.AreSame(first, factory.CSharpTypeMap[first.Type]);
+            Assert.AreSame(second, factory.CSharpTypeMap[second.Type]);
+        }
+
+        [Test]
+        public void InheritedPropertyCorrectionsPreserveInputIdentity([Values(false, true)] bool genuineOverride)
+        {
+            var baseProperty = InputFactory.Property("sourceECDiffieHellmanKey", InputPrimitiveType.String,
+                isRequired: true, wireName: "base");
+            var baseInput = InputFactory.Model("BaseModel", properties: [baseProperty], usage: InputModelTypeUsage.Input);
+            var derivedProperty = InputFactory.Property(genuineOverride ? baseProperty.Name : "sourceECDHKey",
+                InputPrimitiveType.String, isRequired: true, wireName: genuineOverride ? "base" : "derived");
+            var derivedInput = InputFactory.Model("DerivedModel", baseModel: baseInput,
+                properties: [derivedProperty], usage: InputModelTypeUsage.Input);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput]);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(derivedInput)!;
+            var output = new TypeProviderWriter(model).Write().Content;
+            var parameters = model.FullConstructor.Signature.Parameters;
+
+            Assert.AreEqual(parameters.Count, parameters.Select(parameter => parameter.Name).Distinct().Count());
+            if (!genuineOverride)
+            {
+                Assert.AreEqual("SourceECDHKey", model.Properties.Single(property => property.InputProperty == derivedProperty).Name);
+                CollectionAssert.IsSubsetOf(new[] { "sourceECDiffieHellmanKey", "sourceECDHKey" }, parameters.Select(parameter => parameter.Name));
+            }
+            Assert.IsNotEmpty(output);
+        }
+
+        [TestCase("inherited")]
+        [TestCase("override")]
+        [TestCase("distinct")]
+        public void InheritedDateProjectionPreservesInputIdentity(string declaration)
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime",
+                "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var createdDate = InputFactory.Property("createdDate", dateTime, wireName: "createdDate");
+            var baseInput = InputFactory.Model("IssueBase", properties: [createdDate]);
+            List<InputModelProperty> properties = [InputFactory.Property("title", InputPrimitiveType.String)];
+            if (declaration != "inherited")
+            {
+                properties.Add(InputFactory.Property(declaration == "override" ? "createdDate" : "createdAt",
+                    dateTime, wireName: declaration == "override" ? "createdDate" : "otherDate"));
+            }
+            var derivedInput = InputFactory.Model("Issue", baseModel: baseInput, properties: properties);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput],
+                createModelCore: input => new InheritedProjectionModelProvider(input));
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var baseProvider = factory.CreateModel(baseInput)!;
+            var derived = factory.CreateModel(derivedInput)!;
+            var inherited = baseProvider.Properties.Single();
+            var output = new TypeProviderWriter(derived).Write().Content;
+
+            Assert.AreEqual("CreatedOn", inherited.Name);
+            Assert.IsNull(inherited.InputProperty);
+            Assert.AreEqual("createdDate", inherited.WireInfo!.SerializedName);
+            CollectionAssert.AreEqual(
+                declaration == "distinct" ? new[] { "Title", "CreatedAt" } : ["Title"],
+                derived.Properties.Select(property => property.Name));
+            Assert.IsFalse(derived.Properties.Any(property => property.WireInfo?.SerializedName == "createdDate"));
+            StringAssert.DoesNotContain("CreatedDate", output);
+            Assert.AreEqual(baseProvider.Type, derived.BaseType);
+            StringAssert.Contains("IssueBase", output);
+            if (declaration == "distinct")
+            {
+                Assert.AreEqual("otherDate", derived.Properties.Single(property => property.Name == "CreatedAt").WireInfo!.SerializedName);
+            }
+            Assert.AreSame(createdDate, baseInput.Properties.Single());
+            Assert.AreEqual(declaration == "inherited" ? 1 : 2, derivedInput.Properties.Count);
+        }
+
+        [TestCase("expiryTime", "ExpiryOn", true)]
+        [TestCase("firewallPublicIpAddress", "FirewallPublicIPAddress", false)]
+        public void InheritedProjectionPreservesLegacyNames(string inputName, string expectedName, bool date)
+        {
+            InputType type = date
+                ? new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String)
+                : InputPrimitiveType.String;
+            var property = InputFactory.Property(inputName, type, wireName: inputName);
+            var baseInput = InputFactory.Model("BaseModel", properties: [property]);
+            var derivedInput = InputFactory.Model("DerivedModel", baseModel: baseInput,
+                properties: [InputFactory.Property("title", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [baseInput, derivedInput],
+                createModelCore: input => new InheritedProjectionModelProvider(input));
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var baseProvider = factory.CreateModel(baseInput)!;
+            var derived = factory.CreateModel(derivedInput)!;
+
+            Assert.AreEqual(expectedName, baseProvider.Properties.Single().Name);
+            Assert.AreEqual(inputName, baseProvider.Properties.Single().WireInfo!.SerializedName);
+            CollectionAssert.AreEqual(new[] { "Title" }, derived.Properties.Select(member => member.Name));
+            Assert.IsNotEmpty(new TypeProviderWriter(derived).Write().Content);
+        }
+
+        // Downstream providers can project inherited inputs again and keep their own metadata instead of InputProperty.
+        private sealed class InheritedProjectionModelProvider : ModelProvider
+        {
+            private readonly InputModelType _input;
+
+            public InheritedProjectionModelProvider(InputModelType input) : base(input) => _input = input;
+
+            protected internal override PropertyProvider[] BuildProperties()
+            {
+                var inherited = BaseModelProvider?.CanonicalView.Properties.ToDictionary(property => property.Name)
+                    ?? new Dictionary<string, PropertyProvider>();
+                var result = new List<PropertyProvider>();
+                for (var model = _input; model is not null; model = model.BaseModel)
+                {
+                    foreach (var property in model.Properties)
+                    {
+                        var projection = new PropertyProvider(property, this);
+                        if (inherited.TryGetValue(projection.Name, out var existing) &&
+                            existing.WireInfo?.SerializedName == projection.WireInfo?.SerializedName)
+                        {
+                            continue;
+                        }
+                        result.Add(new PropertyProvider(projection.Description, projection.Modifiers, projection.Type,
+                            projection.Name, projection.Body, this, wireInfo: projection.WireInfo));
+                    }
+                }
+                return result.DistinctBy(property => property.Name).ToArray();
+            }
+        }
+
+        [Test]
+        public async Task CanonicalDirectInputOwnsMappedSuffix([Values(false, true)] bool reverseOrder)
+        {
+            var request = InputFactory.Model("IoRequest");
+            var content = InputFactory.Model("IoContent");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: reverseOrder ? [content, request] : [request, content],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var first = factory.CreateModel(request)!;
+            var second = factory.CreateModel(content)!;
+
+            Assert.AreNotEqual(first.Type, second.Type);
+            Assert.IsNull(first.CustomCodeView);
+            Assert.IsNotNull(second.CustomCodeView);
+            Assert.AreSame(first, factory.CSharpTypeMap[first.Type]);
+            Assert.AreSame(second, factory.CSharpTypeMap[second.Type]);
+        }
+
+        [Test]
+        public async Task LiteralLegacyInputOwnsMappedSuffix([Values(false, true)] bool reverseOrder)
+        {
+            var request = InputFactory.Model("IoRequest", properties:
+                [InputFactory.Property("requestValue", InputPrimitiveType.String, isRequired: true)]);
+            var content = InputFactory.Model("IoContent", properties:
+                [InputFactory.Property("contentValue", InputPrimitiveType.String, isRequired: true)]);
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: reverseOrder ? [content, request] : [request, content],
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync());
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var first = factory.CreateModel(request)!;
+            var second = factory.CreateModel(content)!;
+            var output = new TypeProvider[] { first, second, new ArgumentDefinition() }
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            CollectionAssert.AllItemsAreUnique(output.Select(file => file.Name).ToArray());
+            var sourceTrees = customization!.SyntaxTrees.Where(tree =>
+                Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("MappedContent.cs", StringComparison.Ordinal));
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var compilation = customization.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(output.Select(file => Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(file.Content, path: file.Name)));
+            using var stream = new MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var assembly = System.Reflection.Assembly.Load(stream.ToArray());
+            var firstType = assembly.GetType("Sample.Models.IoRequest")!;
+            var secondType = assembly.GetType("Sample.Models.MappedContent")!;
+            var firstValue = Activator.CreateInstance(firstType, "request-value");
+            var secondValue = Activator.CreateInstance(secondType, "content-value");
+
+            Assert.AreEqual("IoRequest", first.Name);
+            Assert.IsNull(first.CustomCodeView);
+            Assert.AreEqual("MappedContent", second.Name);
+            Assert.IsNotNull(second.CustomCodeView);
+            Assert.AreNotEqual(first.Type, second.Type);
+            Assert.AreSame(first, factory.CSharpTypeMap[first.Type]);
+            Assert.AreSame(second, factory.CSharpTypeMap[second.Type]);
+            Assert.AreEqual("request-value", firstType.GetProperty("RequestValue")!.GetValue(firstValue));
+            Assert.AreEqual("content-value", secondType.GetProperty("ContentValue")!.GetValue(secondValue));
+        }
+
+        [Test]
+        public async Task AlgorithmNamesPreservePublishedContract(
+            [Values("AESKey", "ECDSAKey", "ECDHKey")] string name)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.Model(name, @namespace: "Sample.Models", properties:
+            [
+                InputFactory.Property("SourceAESKey", InputPrimitiveType.String, wireName: "source_aes"),
+                InputFactory.Property("SourceECDSAKey", InputPrimitiveType.String, wireName: "source_ecdsa"),
+                InputFactory.Property("SourceECDHKey", InputPrimitiveType.String, wireName: "source_ecdh")
+            ]);
+            var model = new ModelProvider(input);
+            model.EnsureBuilt();
+            model.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual(name, model.Name);
+            Assert.IsNotNull(model.LastContractView);
+            CollectionAssert.AreEqual(input.Properties.Select(p => p.Name), model.Properties.Select(p => p.Name));
+            CollectionAssert.AreEqual(input.Properties.Select(p => p.SerializedName),
+                model.Properties.Select(p => p.WireInfo!.SerializedName));
+        }
+
+        [TestCase("PublicIpHTTPAddress", "PublicIPHTTPAddress")]
+        [TestCase("PublicIpECDHKey", "PublicIPECDHKey")]
+        [TestCase("PublicIpHTTPRequest", "PublicIPHTTPContent")]
+        public async Task LegacyAcronymSpellingPreservesPublishedTypesAndMembers(string inputName, string publishedName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.Model(inputName, @namespace: "Sample.Models", properties:
+            [
+                InputFactory.Property("PublicIpHTTPValue", InputPrimitiveType.String, wireName: "http"),
+                InputFactory.Property("PublicIpECDHValue", InputPrimitiveType.String, wireName: "key")
+            ]);
+            var model = new ModelProvider(input);
+            model.EnsureBuilt();
+            model.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual(publishedName, model.Name);
+            Assert.IsNotNull(model.LastContractView);
+            CollectionAssert.AreEqual(new[] { "PublicIPHTTPValue", "PublicIPECDHValue" },
+                model.Properties.Select(property => property.Name));
+            CollectionAssert.AreEqual(new[] { "http", "key" },
+                model.Properties.Select(property => property.WireInfo!.SerializedName));
+            StringAssert.Contains(publishedName, new TypeProviderWriter(model).Write().Content);
         }
 
         [TestCase("WidgetResponse", false, "WidgetResult")]
@@ -255,6 +597,63 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreSame(reserved, factory.TypeProvidersByName[reserved.Name]);
             Assert.AreSame(model, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
             Assert.AreSame(reserved, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+        }
+
+        [Test]
+        public void AcronymModelCollisionsPreserveDeclarationIdentity(
+            [Values(false, true)] bool reverseOrder, [Values(false, true)] bool exactCanonicalName,
+            [Values(false, true)] bool caseOnly)
+        {
+            var first = InputFactory.Model(caseOnly ? "HTTPKey" : "ECDHKey");
+            var second = InputFactory.Model(caseOnly ? "HttpKey" : "ECDiffieHellmanKey", isExactName: exactCanonicalName);
+            var wrapper = InputFactory.Model("KeyPair", properties:
+            [
+                InputFactory.Property("first", first, wireName: "ecdh"),
+                InputFactory.Property("second", second, wireName: "canonical")
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder ? [second, first, wrapper] : [first, second, wrapper]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var providers = CodeModelGenerator.Instance.OutputLibrary.TypeProviders.OfType<ModelProvider>().ToArray();
+            var firstProvider = factory.CreateModel(first)!;
+            var secondProvider = factory.CreateModel(second)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual(caseOnly ? "HTTPKey1" : "ECDHKey", firstProvider.Name);
+            Assert.AreEqual(second.Name, secondProvider.Name);
+            Assert.AreEqual(providers.Length, providers.Select(provider => provider.RelativeFilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.AreSame(firstProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(secondProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+            Assert.AreSame(firstProvider, factory.TypeProvidersByName[firstProvider.Name]);
+            Assert.AreSame(secondProvider, factory.TypeProvidersByName[secondProvider.Name]);
+            CollectionAssert.AreEqual(new[] { "ecdh", "canonical" },
+                wrapperProvider.Properties.Select(property => property.WireInfo!.SerializedName));
+            Assert.AreNotEqual(new TypeProviderWriter(firstProvider).Write().Name, new TypeProviderWriter(secondProvider).Write().Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AcronymModelCollisionDoesNotOverwriteEnum(bool exactEnumName)
+        {
+            var model = InputFactory.Model("ECDHKey");
+            var inputEnum = InputFactory.StringEnum("ECDiffieHellmanKey", [("Value", "value")], isExactName: exactEnumName);
+            var wrapper = InputFactory.Model("KeyPair", properties:
+            [
+                InputFactory.Property("model", model),
+                InputFactory.Property("kind", inputEnum)
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [model, wrapper], inputEnumTypes: [inputEnum]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            _ = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var modelProvider = factory.CreateModel(model)!;
+            var enumProvider = factory.CreateEnum(inputEnum)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual("ECDHKey", modelProvider.Name);
+            Assert.AreEqual("ECDiffieHellmanKey", enumProvider.Name);
+            Assert.AreNotEqual(modelProvider.RelativeFilePath, enumProvider.RelativeFilePath);
+            Assert.AreSame(modelProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(enumProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
         }
 
         [TestCase(false)]

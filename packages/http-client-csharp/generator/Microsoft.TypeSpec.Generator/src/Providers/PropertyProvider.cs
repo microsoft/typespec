@@ -116,8 +116,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (!inputProperty.IsExactName)
             {
                 var isDateTime = inputProperty.Type.IsDateTimeInputType();
-                var canonicalName = identifierName.NormalizeCSharpAcronyms(isDateTime);
+                var canonicalName = MethodSignatureHelper.IsPublicApi(enclosingType.DeclarationModifiers) && MethodSignatureHelper.IsPublicApi(Modifiers)
+                    ? identifierName.NormalizeCSharpAcronyms(isDateTime)
+                    : identifierName.NormalizeLegacyCSharpAcronyms(isDateTime);
                 var enclosingTypeName = enclosingType.Name;
+                if (canonicalName != identifierName &&
+                    IsClaimedBySiblingProperty(AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType))
+                {
+                    canonicalName = identifierName.NormalizeLegacyCSharpAcronyms(isDateTime);
+                    if (IsClaimedBySiblingProperty(AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType))
+                    {
+                        canonicalName = identifierName;
+                    }
+                    for (int suffix = 1; IsClaimedBySiblingProperty(
+                        AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType); suffix++)
+                    {
+                        canonicalName = $"{identifierName}{suffix}";
+                    }
+                }
                 var lastContractProperties = enclosingType.LastContractView?.Properties
                     .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))
                     .ToList();
@@ -128,6 +144,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // against the collision-adjusted form of each name we are looking for.
                 var previousProperty =
                     lastContractProperties?.FirstOrDefault(p => p.Name == AvoidPropertyNameCollision(identifierName, enclosingTypeName))
+                    ?? lastContractProperties?.FirstOrDefault(p =>
+                        p.Name == AvoidPropertyNameCollision(identifierName.NormalizeLegacyCSharpAcronyms(isDateTime), enclosingTypeName) &&
+                        !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType))
                     ?? lastContractProperties?.FirstOrDefault(p =>
                         p.Name == AvoidPropertyNameCollision(canonicalName, enclosingTypeName) &&
                         !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType));
@@ -258,6 +277,40 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var enclosingTypeName = enclosingType.Name;
 
+            if (inputProperty.EnclosingType is { } inputModel &&
+                CodeModelGenerator.Instance.TypeFactory.IsModelMemberNameReserved(inputModel, enclosingTypeName, contractName))
+            {
+                return true;
+            }
+
+            if (enclosingType.CustomCodeView?.Methods.Any(method =>
+                method.Signature.ExplicitInterface is null && method.Signature.Name == contractName) == true)
+            {
+                return true;
+            }
+
+            for (var baseModel = (enclosingType as ModelProvider)?.BaseModelProvider; baseModel is not null;
+                baseModel = baseModel.BaseModelProvider)
+            {
+                // A projected or overridden base input is the same declaration even if its provider omits InputProperty.
+                if (baseModel.DeclaresInputProperty(inputProperty))
+                {
+                    continue;
+                }
+                foreach (var inherited in baseModel.CanonicalView.Properties)
+                {
+                    if (inputProperty is InputModelProperty current && inherited.InputProperty is InputModelProperty original &&
+                        current.OriginalName == original.OriginalName)
+                    {
+                        continue;
+                    }
+                    if (inherited.Name == contractName)
+                    {
+                        return true;
+                    }
+                }
+            }
+
             foreach (var sibling in inputProperty.EnclosingType?.Properties ?? [])
             {
                 if (ReferenceEquals(sibling, inputProperty))
@@ -280,6 +333,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var siblingIdentifier = sibling.Name.ToIdentifierName();
                 var siblingGenerated = siblingIdentifier.NormalizeCSharpAcronyms(sibling.Type.IsDateTimeInputType());
                 if (AvoidPropertyNameCollision(siblingIdentifier, enclosingTypeName) == contractName ||
+                    AvoidPropertyNameCollision(siblingIdentifier.NormalizeLegacyCSharpAcronyms(sibling.Type.IsDateTimeInputType()), enclosingTypeName) == contractName ||
                     AvoidPropertyNameCollision(siblingGenerated, enclosingTypeName) == contractName)
                 {
                     return true;

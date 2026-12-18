@@ -1,0 +1,16 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
+using Microsoft.TypeSpec.Generator.Customizations;
+
+namespace Azure.Security.Attestation
+{
+    [CodeGenType("DataType")]
+    internal partial struct DataType { }
+
+    internal static class Usage
+    {
+        internal static DataType JsonData => DataType.JSON;
+        internal static DataType IpData => DataType.IP;
+    }
+}

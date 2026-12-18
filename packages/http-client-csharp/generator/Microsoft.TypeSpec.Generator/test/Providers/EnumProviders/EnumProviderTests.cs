@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS readded
+// cspell:ignore DBOSIP IPDBOS IPECDH IPHTTP IOIP readded Ecdiffie
 
 using System;
 using System.Collections.Generic;
@@ -1416,6 +1416,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         private static readonly (string Input, string Expected)[] AcronymMemberNames =
         [
             ("Ip", "IP"), ("Db", "DB"), ("Os", "OS"),
+            ("Io", "IO"), ("HTTPClient", "HttpClient"), ("XML", "Xml"),
+            ("AESKey", "AesKey"), ("ECDSAKey", "ECDsaKey"), ("ECDHKey", "ECDiffieHellmanKey"),
+            ("AesKey", "AesKey"), ("ECDsaKey", "ECDsaKey"), ("ECDiffieHellmanKey", "ECDiffieHellmanKey"),
+            ("ResourceID", "ResourceId"), ("VMName", "VmName"),
+            ("HTTPXMLClient", "HTTPXMLClient"),
             ("Ipv4", "IPv4"), ("IpV4", "IPv4"), ("Ipv6", "IPv6"), ("IpV6", "IPv6"),
             ("IP", "IP"), ("DB", "DB"), ("OS", "OS"), ("IPv4", "IPv4"), ("IPv6", "IPv6"),
             ("IPV4", "IPV4"), ("IPV6", "IPV6"),
@@ -1425,6 +1430,411 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             ("PublicIpAddress", "PublicIPAddress"), ("Ip2DbzOslo", "Ip2DbzOslo"),
             ("IpUrl", "IPUri")
         ];
+
+        [Test]
+        public void ExpandedAlgorithmEnumMembersPreserveDistinctNames([Values(false, true)] bool extensible,
+            [Values(false, true)] bool exactCanonicalName)
+        {
+            MockHelpers.LoadMockGenerator();
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("Keys", InputPrimitiveType.String, values, isExtensible: extensible);
+            values.Add(InputFactory.EnumMember.String("ECDHKey", "ecdh", input));
+            values.Add(InputFactory.EnumMember.String("ECDiffieHellmanKey", "canonical", input, isExactName: exactCanonicalName));
+            var provider = EnumProvider.Create(input);
+
+            CollectionAssert.AreEqual(new[] { "ECDHKey", "ECDiffieHellmanKey" }, provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(new[] { "ecdh", "canonical" }, provider.EnumValues.Select(value => value.Value));
+            var syntax = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(new TypeProviderWriter(provider).Write().Content).GetRoot();
+            var names = extensible
+                ? syntax.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>().Select(property => property.Identifier.ValueText)
+                : syntax.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.EnumMemberDeclarationSyntax>().Select(member => member.Identifier.ValueText);
+            Assert.AreEqual(2, names.Distinct().Count());
+        }
+
+        [Test]
+        public void AcronymEnumDeclarationsPreserveIdentity([Values(false, true)] bool reverseOrder,
+            [Values(false, true)] bool exactCanonicalName, [Values(false, true)] bool extensible)
+        {
+            var first = InputFactory.StringEnum("ECDHKey", [("First", "first")], isExtensible: extensible);
+            var second = InputFactory.StringEnum("ECDiffieHellmanKey", [("Second", "second")],
+                isExtensible: extensible, isExactName: exactCanonicalName);
+            var wrapper = InputFactory.Model("KeyPair", properties:
+            [
+                InputFactory.Property("first", first, wireName: "ecdh"),
+                InputFactory.Property("second", second, wireName: "canonical")
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [wrapper],
+                inputEnumTypes: reverseOrder ? [second, first, second] : [first, second, first]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            _ = CodeModelGenerator.Instance.OutputLibrary.TypeProviders;
+            var firstProvider = factory.CreateEnum(first)!;
+            var secondProvider = factory.CreateEnum(second)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual("ECDHKey", firstProvider.Name);
+            Assert.AreEqual("ECDiffieHellmanKey", secondProvider.Name);
+            Assert.AreNotEqual(firstProvider.RelativeFilePath, secondProvider.RelativeFilePath);
+            Assert.AreSame(firstProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(secondProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+            Assert.AreSame(firstProvider, factory.TypeProvidersByName[firstProvider.Name]);
+            Assert.AreSame(secondProvider, factory.TypeProvidersByName[secondProvider.Name]);
+            Assert.AreNotEqual(new TypeProviderWriter(firstProvider).Write().Name, new TypeProviderWriter(secondProvider).Write().Name);
+        }
+
+        [TestCase("ECDiffieHellmanKey", "ECDHKey", null)]
+        [TestCase("ECDiffieHellmanKeyValue", "ECDHKey", null)]
+        [TestCase("Keys", "ECDHKey", "ECDiffieHellmanKeyValue")]
+        [TestCase("Keys", "ECDiffieHellmanKey", "ECDHKeyValue")]
+        public void AlgorithmEnumCorrectionsReserveAllGeneratedSymbols(string typeName, string firstName, string? secondName)
+        {
+            MockHelpers.LoadMockGenerator();
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum(typeName, InputPrimitiveType.String, values, isExtensible: true);
+            values.Add(InputFactory.EnumMember.String(firstName, "first", input));
+            if (secondName != null)
+            {
+                values.Add(InputFactory.EnumMember.String(secondName, "second", input));
+            }
+            var provider = EnumProvider.Create(input);
+            var expectedNames = secondName is null ? new[] { firstName } : new[] { firstName, secondName };
+            CollectionAssert.AreEqual(expectedNames, provider.EnumValues.Select(value => value.Name));
+            var symbolNames = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name)).Append(provider.Name).ToArray();
+
+            Assert.AreEqual(symbolNames.Length, symbolNames.Distinct(StringComparer.Ordinal).Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase(false, "ECDiffieHellmanKey")]
+        [TestCase(true, "ECDiffieHellmanKey")]
+        [TestCase(true, "ECDiffieHellmanKeyValue")]
+        public void EnumTypeCorrectionsReserveUnchangedMembers(bool extensible, string memberName)
+        {
+            var input = InputFactory.StringEnum("ECDHKey" + (memberName.EndsWith("Value", StringComparison.Ordinal) ? "Value" : ""),
+                [(memberName.EndsWith("Value", StringComparison.Ordinal) ? memberName[..^5] : memberName, "wire")],
+                isExtensible: extensible);
+            MockHelpers.LoadMockGenerator(inputEnumTypes: [input]);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var symbolNames = provider.EnumValues.Select(value => value.Name)
+                .Concat(extensible ? provider.Fields.Select(field => field.Name) : []).Append(provider.Name).ToArray();
+
+            Assert.AreEqual(input.Name, provider.Name);
+            Assert.AreEqual(symbolNames.Length, symbolNames.Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase("Property")]
+        [TestCase("Field")]
+        public async Task EnumCorrectionsPreserveCustomMemberOwnership(string customKind)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(customKind));
+            var input = InputFactory.StringEnum("Keys", [("ECDHKey", "first"), ("Other", "second")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+
+            Assert.AreEqual(customKind == "Property" ? "Other" : "OtherValue",
+                customKind == "Property" ? provider.CustomCodeView!.Properties.Single().OriginalName : provider.CustomCodeView!.Fields.Single().OriginalName);
+            Assert.AreEqual("ECDHKey", provider.EnumValues[0].Name);
+            Assert.AreEqual("first", provider.EnumValues[0].Value);
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "ECDHKey"));
+            Assert.IsTrue(provider.Fields.Any(field => field.Name == "ECDHKeyValue"));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task LegacyEnumMemberSpellingPreservesPublishedNames(bool extensible, string fixture)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var input = InputFactory.StringEnum("LegacyValues", [("PublicIpECDHKey", "wire")], isExtensible: extensible);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("PublicIPECDHKey", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task LegacyEnumCustomizationsPreserveInputIdentity(bool extensible, string fixture)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var input = InputFactory.Int32Enum("Keys", [("PublicIpHTTPKey", 42)], isExtensible: extensible);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+
+            Assert.AreEqual(extensible ? "PublicIPHTTPKey" : "CustomKey", provider.EnumValues.Single().Name);
+            Assert.AreEqual(42, provider.EnumValues.Single().Value);
+            if (extensible)
+            {
+                Assert.IsEmpty(provider.Properties);
+                Assert.IsTrue(provider.Fields.Any(field => field.Name == "PublicIPHTTPKeyValue"));
+            }
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public async Task LegacyEnumTargetsRetainOtherMemberOwnership()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.StringEnum("Keys",
+                [("SourceECDHKey", "first"), ("PublicIpHTTPKey", "second")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+            provider.EnsureBuilt();
+            provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "SourceECDHKey"));
+            Assert.AreEqual("first", provider.EnumValues[0].Value);
+            Assert.IsTrue(provider.Fields.Any(field => field.Name == "SourceECDHKeyValue"));
+        }
+
+        [Test]
+        public async Task EnclosingEnumBackoffPreservesHistoricalContract([Values(false, true)] bool extensible)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.StringEnum("PublicIpHTTPKey", [("PublicIPHttpKey", "wire")], isExtensible: extensible);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("PublicIPHTTPKey", provider.Name);
+            Assert.IsNotNull(provider.LastContractView);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+        }
+
+        [Test]
+        public async Task FixedToStructCustomizationsReserveBackingSymbols()
+        {
+            var input = InputFactory.StringEnum("Keys", [("ECDHKey", "first"), ("ECDiffieHellmanKeyValue", "second")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+
+            Assert.IsInstanceOf<ExtensibleEnumProvider>(provider);
+            Assert.IsFalse(provider.IsExtensible);
+            CollectionAssert.AreEqual(new[] { "ECDHKey", "ECDiffieHellmanKeyValue" }, provider.EnumValues.Select(value => value.Name));
+            var symbols = provider.Properties.Select(property => property.Name).Concat(provider.Fields.Select(field => field.Name)).ToArray();
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public async Task CustomizedStructIdentityReservesPrivateBackingNames()
+        {
+            var input = InputFactory.StringEnum("ECDHKeyValue",
+                [("ECDiffieHellmanKey", "first"), ("ECDiffieHellmanKeyValue1", "second")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var first = provider.EnumValues[0];
+            var symbols = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name))
+                .Concat(provider.CustomCodeView!.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                    .Select(method => method.Signature.Name)).Append(provider.Name).ToArray();
+
+            Assert.AreEqual("ECDiffieHellmanKeyValue", provider.Name);
+            Assert.IsNotNull(provider.CustomCodeView);
+            Assert.AreEqual("ECDiffieHellmanKey", first.Name);
+            Assert.AreEqual("first", first.Value);
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            StringAssert.Contains(first.Field.Name,
+                ((AutoPropertyBody)provider.Properties[0].Body).InitializationExpression!.ToDisplayString());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public async Task EnumFallbackReservesCustomAndSiblingNames(
+            [Values(false, true)] bool extensible, [Values(false, true)] bool legacyTaken)
+        {
+            var input = InputFactory.StringEnum("Keys",
+                [("PublicIpHTTPKey", "first"), ("PublicIPHttpKey", "second")], isExtensible: extensible);
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync(legacyTaken ? "LegacyTaken" : null));
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var output = new TypeProviderWriter(provider).Write();
+            var argument = new TypeProviderWriter(new ArgumentDefinition()).Write();
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var compilation = customization!.RemoveAllSyntaxTrees().WithReferences(references)
+                .AddSyntaxTrees(customization.SyntaxTrees.Where(tree => tree.FilePath.EndsWith("Keys.cs", StringComparison.Ordinal)))
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output.Content),
+                    Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(argument.Content));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType(provider.Type.FullyQualifiedName)!;
+
+            var expectedName = legacyTaken ? "PublicIpHTTPKey1" : "PublicIPHTTPKey";
+            CollectionAssert.AreEqual(new[] { expectedName, "PublicIPHttpKey" }, provider.EnumValues.Select(value => value.Name));
+            Assert.AreEqual("first", type.GetProperty(expectedName)!.GetValue(null)!.ToString());
+            Assert.AreEqual("second", type.GetProperty("PublicIPHttpKey")!.GetValue(null)!.ToString());
+        }
+
+        [Test]
+        public async Task EnumProjectionRespectsContractNameComparison(
+            [Values(false, true)] bool extensible, [Values(false, true)] bool reverseOrder)
+        {
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("Keys", InputPrimitiveType.String, values, isExtensible: extensible);
+            values.Add(InputFactory.EnumMember.String("Existing", "existing", input));
+            values.Add(InputFactory.EnumMember.String("ECDHKey", "ecdh", input));
+            values.Add(InputFactory.EnumMember.String("EcdiffieHellmanKey", "canonical", input, isExactName: true));
+            if (reverseOrder)
+            {
+                values.Reverse();
+            }
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            Assert.IsNotNull(provider.LastContractView);
+            provider.EnsureBuilt();
+            provider.ProcessTypeForBackCompatibility();
+            var output = new TypeProviderWriter(provider).Write();
+            var argument = new TypeProviderWriter(new ArgumentDefinition()).Write();
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync([(output.Name, output.Content), (argument.Name, argument.Content)]);
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            compilation = compilation.RemoveAllSyntaxTrees().WithReferences(references)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output.Content),
+                    Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(argument.Content));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType(provider.Type.FullyQualifiedName)!;
+
+            var expectedName = extensible ? "ECDiffieHellmanKey" : "ECDHKey";
+            Assert.AreEqual(expectedName, provider.EnumValues.Single(value => Equals(value.Value, "ecdh")).Name);
+            Assert.AreEqual("EcdiffieHellmanKey", provider.EnumValues.Single(value => Equals(value.Value, "canonical")).Name);
+            if (extensible)
+            {
+                Assert.AreEqual("ecdh", type.GetProperty(expectedName)!.GetValue(null)!.ToString());
+                Assert.AreEqual("canonical", type.GetProperty("EcdiffieHellmanKey")!.GetValue(null)!.ToString());
+            }
+            else
+            {
+                Assert.AreNotEqual(Enum.Parse(type, expectedName), Enum.Parse(type, "EcdiffieHellmanKey"));
+            }
+        }
+
+        [Test]
+        public void EnumFallbackReservesExactMemberNames([Values(false, true)] bool reverseOrder)
+        {
+            var values = new List<InputEnumTypeValue>();
+            var first = InputFactory.Enum("HTTPKey", InputPrimitiveType.String, values, isExtensible: true);
+            values.Add(InputFactory.EnumMember.String("HTTPKey1", "first", first, isExactName: true));
+            var second = InputFactory.StringEnum("HttpKey", [("Value", "second")], isExtensible: true);
+            MockHelpers.LoadMockGenerator(inputEnumTypes: reverseOrder ? [second, first] : [first, second]);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(first)!;
+            var symbols = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name)).Append(provider.Name).ToArray();
+
+            Assert.AreEqual("HTTPKey2", provider.Name);
+            Assert.AreEqual("HTTPKey1", provider.EnumValues.Single().Name);
+            Assert.AreEqual("first", provider.EnumValues.Single().Value);
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public async Task EnumCorrectionsReserveCustomMethods([Values("Member", "Backing")] string fixture,
+            [Values(false, true)] bool extensible, [Values(false, true)] bool previousContract)
+        {
+            var input = InputFactory.StringEnum("Keys", [("IoStream", "wire")], isExtensible: extensible);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture),
+                lastContractCompilation: previousContract ? () => Helpers.GetCompilationFromDirectoryAsync("Published") : null);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+
+            Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.IsTrue(provider.Fields.Any(field => field.Name == "IoStreamValue"));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public async Task EnumCorrectionsReserveCustomBackingProperties([Values(false, true)] bool extensible)
+        {
+            var input = InputFactory.StringEnum("Keys", [("IoStream", "wire")], isExtensible: extensible);
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var symbols = provider.Properties.Select(property => property.Name)
+                .Concat(provider.Fields.Select(field => field.Name))
+                .Concat(provider.CustomCodeView!.Properties.Select(property => property.Name)).ToArray();
+
+            Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InternalEnumPreservesAcronymCasing(bool isExtensible)
+        {
+            MockHelpers.LoadMockGenerator();
+            var input = InputFactory.Int32Enum("HTTPStatus", [("IoStream", 1)],
+                access: "internal", isExtensible: isExtensible);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual("HTTPStatus", provider.Name);
+            Assert.AreEqual("IoStream", provider.EnumValues.Single().Name);
+        }
+
+        [Test]
+        public async Task InternalPartialPreservesEffectiveEnumMemberScope([Values(false, true)] bool extensible)
+        {
+            Compilation? compilation = null;
+            var input = InputFactory.StringEnum("DataType", [("JSON", "JSON"), ("Ip", "ip")], isExtensible: extensible,
+                clientNamespace: "Azure.Security.Attestation");
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: async () => compilation = await Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            Assert.AreNotEqual("internal", input.Access);
+            Assert.IsTrue(provider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            CollectionAssert.AreEqual(new[] { "JSON", "IP" }, provider.EnumValues.Select(value => value.Name));
+            Assert.AreEqual("JSON", provider.EnumValues.Single(value => value.Name == "JSON").Value);
+            var sourceTrees = compilation!.SyntaxTrees.Where(tree =>
+                System.IO.Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("DataType.cs", StringComparison.Ordinal)).ToArray();
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var complete = compilation.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output));
+            Assert.IsEmpty(complete.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                .Select(diagnostic => diagnostic.ToString()));
+        }
+
+        [TestCase("PiiCategory")]
+        [TestCase("PiiCategoriesExclude")]
+        public void MixedDomainTokenNamesRemainIntactInEnumOutput(string typeName)
+        {
+            var input = InputFactory.StringEnum(typeName,
+            [
+                ("AzureIoTConnectionString", "AzureIoTConnectionString"),
+                ("URL", "URL"),
+                ("IoStream", "ioStream"),
+                ("IoIP", "adjacent")
+            ], isExtensible: true);
+            MockHelpers.LoadMockGenerator(inputEnumTypes: [input]);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var output = new TypeProviderWriter(provider).Write().Content;
+
+            CollectionAssert.AreEqual(new[] { "AzureIoTConnectionString", "Url", "IOStream", "IOIP" },
+                provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(input.Values.Select(value => value.Value), provider.EnumValues.Select(value => value.Value));
+            StringAssert.Contains("AzureIoTConnectionStringValue = \"AzureIoTConnectionString\"", output);
+            StringAssert.DoesNotContain("AzureIOTConnectionString", output);
+            StringAssert.Contains("UrlValue = \"URL\"", output);
+        }
 
         [Test]
         public void BuildEnumType_NormalizesMemberAcronyms(
@@ -1496,6 +1906,58 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             }
         }
 
+        [Test]
+        public async Task ExtensibleProjectionPreservesFixedContractMemberNames(
+            [Values(false, true)] bool referencedContract, [Values(false, true)] bool fixedContract)
+        {
+            MockHelpers.LoadMockGenerator();
+            var contract = await Helpers.GetCompilationFromDirectoryAsync(fixedContract ? "Fixed" : "Struct");
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+            var contractTrees = contract.SyntaxTrees.Where(tree =>
+                tree.FilePath.EndsWith("ConnectionGroup.cs", StringComparison.Ordinal)).ToArray();
+            contract = contract.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(contractTrees);
+            if (referencedContract)
+            {
+                using var image = new System.IO.MemoryStream();
+                var result = contract.Emit(image);
+                Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+                contract = (await Helpers.GetCompilationFromSourceFilesAsync([])).RemoveAllSyntaxTrees()
+                    .WithAssemblyName("ContractReferences").WithReferences(references)
+                    .AddReferences(MetadataReference.CreateFromImage(image.ToArray()));
+            }
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Task.FromResult(contract));
+            var input = InputFactory.StringEnum("ConnectionGroup",
+                [("NoSQL", "NoSQL"), ("JSON", "JSON"), ("AKSLongTermSupport", "AKSLongTermSupport"), ("NewJSON", "new-json")], isExtensible: true);
+            var provider = EnumProvider.Create(input);
+
+            Assert.AreEqual(fixedContract, provider.LastContractView!.IsEnum);
+            if (fixedContract)
+            {
+                CollectionAssert.AreEqual(new[] { "NoSQL", "JSON", "AKSLongTermSupport" }, provider.LastContractView.Fields.Select(field => field.Name));
+            }
+            else
+            {
+                Assert.IsTrue(provider.LastContractView.Fields.Any(field => field.Name == "NewJSON"));
+            }
+            CollectionAssert.AreEqual(new[] { "NoSQL", "JSON", "AKSLongTermSupport", "NewJson" }, provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(new[] { "NoSQL", "JSON", "AKSLongTermSupport", "new-json" }, provider.EnumValues.Select(value => value.Value));
+            var output = new TypeProviderWriter(provider).Write();
+            var argument = new TypeProviderWriter(new ArgumentDefinition()).Write();
+            var compilation = (await Helpers.GetCompilationFromSourceFilesAsync([(output.Name, output.Content), (argument.Name, argument.Content)]))
+                .RemoveAllSyntaxTrees().WithReferences(references)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output.Content),
+                    Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(argument.Content));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType(provider.Type.FullyQualifiedName)!;
+            Assert.AreEqual("NoSQL", type.GetProperty("NoSQL")!.GetValue(null)!.ToString());
+            Assert.AreEqual("JSON", type.GetProperty("JSON")!.GetValue(null)!.ToString());
+            Assert.AreEqual("AKSLongTermSupport", type.GetProperty("AKSLongTermSupport")!.GetValue(null)!.ToString());
+            Assert.AreEqual("new-json", type.GetProperty("NewJson")!.GetValue(null)!.ToString());
+        }
+
         [TestCase(false, "Fixed", false)]
         [TestCase(false, "Fixed", true)]
         [TestCase(true, "Extensible", false)]
@@ -1535,7 +1997,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
-        public void BuildEnumType_AcronymNormalizationAllowsDuplicateNames(
+        public void BuildEnumType_AcronymNormalizationPreservesDistinctNames(
             [Values(false, true)] bool isExtensible,
             [Values(false, true)] bool reverseOrder,
             [Values("IP", "IpV4")] string otherName)
@@ -1547,13 +2009,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 reverseOrder ? values.Reverse() : values, isExtensible: isExtensible);
             var provider = EnumProvider.Create(input);
 
-            var normalizedName = otherName == "IP" ? "IP" : "IPv4";
-            CollectionAssert.AreEqual(new[] { normalizedName, normalizedName }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(reverseOrder ? new[] { otherName, firstName } : new[] { firstName, otherName },
+                provider.EnumValues.Select(v => v.Name));
+            Assert.AreEqual(2, provider.EnumValues.Select(v => v.Name).Distinct().Count());
             CollectionAssert.AreEqual(reverseOrder ? new[] { 2, 1 } : new[] { 1, 2 }, provider.EnumValues.Select(v => v.Value));
         }
 
         [Test]
-        public void BuildEnumType_AcronymNormalizationAllowsDuplicateExactMember(
+        public void BuildEnumType_AcronymNormalizationPreservesDistinctExactMember(
             [Values(false, true)] bool isExtensible)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(int));
@@ -1563,11 +2026,11 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             values.Add(InputFactory.EnumMember.Int32("IPv4", 2, input, isExactName: true));
             var provider = EnumProvider.Create(input);
 
-            CollectionAssert.AreEqual(new[] { "IPv4", "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "Ipv4", "IPv4" }, provider.EnumValues.Select(v => v.Name));
         }
 
         [Test]
-        public void BuildEnumType_AcronymNormalizationAllowsMatchingTypeName(
+        public void BuildEnumType_AcronymNormalizationPreservesEnclosingTypeName(
             [Values(false, true)] bool isExtensible)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(int));
@@ -1575,19 +2038,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var provider = EnumProvider.Create(input);
 
             Assert.AreEqual("IP", provider.Name);
-            Assert.AreEqual("IP", provider.EnumValues.Single().Name);
+            Assert.AreEqual("Ip", provider.EnumValues.Single().Name);
         }
 
         [TestCase("Ip", "IPValue")]
         [TestCase("IpValue", "IP")]
-        public void BuildEnumType_AcronymNormalizationAllowsMatchingBackingField(string firstName, string secondName)
+        public void BuildEnumType_AcronymNormalizationPreservesBackingFieldNames(string firstName, string secondName)
         {
             MockHelpers.LoadMockGenerator(createCSharpTypeCore: _ => typeof(int));
             var input = InputFactory.Int32Enum("mockInputEnum", [(firstName, 1), (secondName, 2)], isExtensible: true);
             var provider = EnumProvider.Create(input);
 
             CollectionAssert.AreEqual(
-                firstName == "Ip" ? new[] { "IP", "IPValue" } : new[] { "IPValue", "IP" },
+                firstName == "Ip" ? new[] { "Ip", "IPValue" } : new[] { "IpValue", "IP" },
                 provider.Properties.Select(p => p.Name));
         }
 
@@ -1633,10 +2096,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             provider.Update(provider.Methods, provider.Constructors, provider.Properties, provider.Fields);
             provider.ProcessTypeForBackCompatibility();
 
-            var normalizedName = memberName == "Ip" ? "IP" : memberName == "Os" ? "OS" : "IPv4";
+            var normalizedName = memberName == "Ip" ? "Ip" : memberName == "Os" ? "OS" : "Ipv4";
             Assert.AreEqual(normalizedName, provider.EnumValues[0].Name);
             Assert.AreEqual(1, provider.EnumValues[0].Value);
             Assert.AreEqual(2, provider.EnumValues[1].Value);
+            if (memberName == "Ip")
+            {
+                Assert.IsTrue(isExtensible
+                    ? provider.Properties.Any(property => property.Name == "Ip")
+                    : provider.Fields.Any(field => field.Name == "Ip"));
+            }
+            if (isExtensible)
+            {
+                var symbols = provider.Properties.Select(property => property.Name)
+                    .Concat(provider.Fields.Select(field => field.Name))
+                    .Concat(provider.CustomCodeView!.Properties.Select(property => property.Name)).ToArray();
+                Assert.AreEqual(symbols.Length, symbols.Distinct().Count());
+            }
         }
 
         [TestCase(false, "Fixed")]
@@ -1655,7 +2131,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             provider.Update(name: "Renamed", reset: true);
 
             Assert.IsNotNull(provider.CustomCodeView);
-            CollectionAssert.AreEqual(new[] { "Ip", "OS", "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "Ip", "OS", isExtensible ? "Ipv4" : "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            if (isExtensible)
+            {
+                Assert.IsTrue(provider.Fields.Any(field => field.Name == "Ipv4Value"));
+                Assert.IsFalse(provider.Fields.Any(field => field.Name == "IPv4Value"));
+            }
         }
 
         [TestCase(false, "Fixed")]

@@ -47,6 +47,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 var name = property.Name.ToIdentifierName();
                 _specPropertiesMap.TryAdd(name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
+                _specPropertiesMap.TryAdd(name.NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
             }
             _serializedNameMap = BuildSerializationNameMap();
             _renamedProperties = (_generatedTypeProvider.CustomCodeView?.Properties ?? [])
@@ -79,7 +80,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // respects IsExactName, including the enclosing-type collision suffix.
                     if (replacements.Contains(property.Name) || replacements.Contains(name) ||
                         replacements.Contains(generatedProperty.Name) ||
-                        (!property.IsExactName && replacements.Contains(name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType()))))
+                        (!property.IsExactName &&
+                            (replacements.Contains(name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType())) ||
+                             replacements.Contains(name.NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType())))))
                     {
                         result.Add((property, generatedProperty.Name));
                     }

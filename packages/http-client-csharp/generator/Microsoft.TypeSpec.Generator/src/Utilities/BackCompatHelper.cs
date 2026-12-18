@@ -264,6 +264,121 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 ?.Name;
         }
 
+        internal static void RestorePreviousConstructorParameterNames(
+            TypeProvider enclosingType,
+            IReadOnlyList<ConstructorProvider> currentConstructors,
+            IReadOnlyList<ConstructorProvider> candidateConstructors,
+            IReadOnlyList<ConstructorProvider> previousConstructors)
+        {
+            const MethodSignatureModifiers privateProtected = MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected;
+            foreach (var previousConstructor in previousConstructors)
+            {
+                if (!MethodSignatureHelper.IsPublicApi(previousConstructor.Signature))
+                {
+                    continue;
+                }
+
+                var previousParameters = previousConstructor.Signature.Parameters;
+
+                // An existing generated or custom signature already satisfies the published contract.
+                if (candidateConstructors.Any(c => ParametersMatch(c.Signature.Parameters, previousParameters)))
+                {
+                    continue;
+                }
+
+                var currentConstructor = currentConstructors.FirstOrDefault(c =>
+                    (MethodSignatureHelper.IsPublicApi(c.Signature.Modifiers)
+                        || (c.Signature.Modifiers & privateProtected) == privateProtected)
+                    && MethodSignatureBase.SignatureComparer.Equals(c.Signature, previousConstructor.Signature));
+                if (currentConstructor is null)
+                {
+                    continue;
+                }
+
+                var currentParameters = currentConstructor.Signature.Parameters;
+
+                // Keep parameter objects aligned with their values when restoring a permutation.
+                var hasFullMatch = MethodSignatureHelper.TryMatchParameterOrder(
+                    currentParameters, previousParameters, out var matchedParameters, out var conflictingPartialMatch, matchAttributes: false);
+                if (!hasFullMatch && conflictingPartialMatch)
+                {
+                    CodeModelGenerator.Instance.Emitter.Info(
+                        $"Could not preserve parameter names on constructor '{enclosingType.Name}' from the last contract; surviving input identities contradict positional restoration.",
+                        BackCompatibilityChangeCategory.ParameterNamePreserved);
+                    continue;
+                }
+                IReadOnlyList<ParameterProvider> restoredParameters = hasFullMatch ? matchedParameters : currentParameters;
+                if (!restoredParameters.Select((p, i) => p.Type.AreNamesEqual(previousParameters[i].Type)).All(match => match))
+                {
+                    continue;
+                }
+
+                var retainedExactNames = restoredParameters
+                    .Where(p => p.IsExactName)
+                    .Select(p => p.Name)
+                    .ToHashSet(StringComparer.Ordinal);
+                var proposedNames = restoredParameters.Select((parameter, index) =>
+                    parameter.IsExactName || retainedExactNames.Contains(previousParameters[index].Name)
+                        ? parameter.Name : previousParameters[index].Name).ToArray();
+                if (proposedNames.Distinct(StringComparer.Ordinal).Count() != proposedNames.Length)
+                {
+                    CodeModelGenerator.Instance.Emitter.Info(
+                        $"Could not preserve parameter names on constructor '{enclosingType.Name}' from the last contract; the proposed names collide with a retained current or exact parameter name.",
+                        BackCompatibilityChangeCategory.ParameterNamePreserved);
+                    continue;
+                }
+                for (int i = 0; i < restoredParameters.Count; i++)
+                {
+                    var restoredName = previousParameters[i].Name;
+                    if (string.Equals(restoredParameters[i].Name, restoredName, StringComparison.Ordinal)
+                        || restoredParameters[i].IsExactName)
+                    {
+                        continue;
+                    }
+
+                    if (retainedExactNames.Contains(restoredName))
+                    {
+                        CodeModelGenerator.Instance.Emitter.Info(
+                            $"Could not preserve parameter name '{restoredName}' at position {i} on constructor '{enclosingType.Name}' from the last contract; it collides with the exact name of another parameter.",
+                            BackCompatibilityChangeCategory.ParameterNamePreserved);
+                        continue;
+                    }
+
+                    CodeModelGenerator.Instance.Emitter.Debug(
+                        $"Preserved parameter name '{restoredName}' at position {i} on constructor '{enclosingType.Name}' from last contract (instead of '{restoredParameters[i].Name}').",
+                        BackCompatibilityChangeCategory.ParameterNamePreserved);
+                    restoredParameters[i].Update(name: restoredName);
+                }
+
+                if (!currentParameters.SequenceEqual(restoredParameters, ReferenceEqualityComparer.Instance))
+                {
+                    // This(...) arguments were captured in the target constructor's original order.
+                    foreach (var caller in currentConstructors)
+                    {
+                        if (caller.Signature.Initializer is not { IsBase: false } initializer ||
+                            initializer.Arguments.Count != currentParameters.Count ||
+                            !initializer.Arguments.Select((argument, index) =>
+                                ReferenceEquals(argument, currentParameters[index].AsVariable()) ||
+                                ReferenceEquals(argument, currentParameters[index].InitializationValue)).All(matches => matches))
+                        {
+                            continue;
+                        }
+
+                        var argumentByParameter = new Dictionary<ParameterProvider, ValueExpression>(ReferenceEqualityComparer.Instance);
+                        for (int i = 0; i < currentParameters.Count; i++)
+                        {
+                            argumentByParameter.Add(currentParameters[i], initializer.Arguments[i]);
+                        }
+                        caller.Signature.Update(initializer: new ConstructorInitializer(false,
+                            restoredParameters.Select(parameter => argumentByParameter[parameter]).ToArray()));
+                        caller.Update(signature: caller.Signature);
+                    }
+                }
+                currentConstructor.Signature.Update(parameters: [.. restoredParameters]);
+                currentConstructor.Update(signature: currentConstructor.Signature);
+            }
+        }
+
         public static void RestorePreviousParameterNames(
             TypeProvider enclosingType,
             IReadOnlyList<MethodProvider> currentMethods)

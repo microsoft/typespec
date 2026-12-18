@@ -93,6 +93,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         public bool IsUnknownDiscriminatorModel => _inputModel.IsUnknownDiscriminatorModel;
 
+        internal bool DeclaresInputProperty(InputProperty property)
+            => property is InputModelProperty modelProperty &&
+                _inputModel.Properties.Any(candidate => candidate.OriginalName == modelProperty.OriginalName);
+
         internal bool HasTypeIdentity(CSharpType type)
             => string.IsNullOrEmpty(type.Namespace)
                 ? type.Name == (CachedType?.Name ?? CustomCodeView?.Name ?? BuildName()) :
@@ -450,16 +454,29 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 : BuildNameWithoutCollisionCheck();
         }
 
-        internal (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
+        internal TypeNameCandidate GetNameForCollisionCheck()
         {
             var name = BuildNameWithoutCollisionCheck();
-            var originalName = _inputModel.IsExactName ? _inputModel.Name : _inputModel.Name.ToIdentifierName().NormalizeCSharpAcronyms();
+            var originalName = _inputModel.IsExactName ? _inputModel.Name : _inputModel.Name.ToIdentifierName();
+            var acronymName = base.NormalizeTypeName(originalName);
+            var legacyName = NormalizeLegacyTypeName(originalName);
+            var fallbackName = name == acronymName || name == legacyName && legacyName != NormalizeTypeName(originalName)
+                ? originalName : acronymName;
             var typeNamespace = BuildNamespace();
             var customType = base.BuildCustomCodeView(name, typeNamespace);
             var canRename = !_inputModel.IsExactName && name != originalName &&
-                name == RenameModelSuffix(originalName);
-            return (name, customType?.Name ?? name, originalName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
-                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
+                (name == acronymName || name == RenameModelSuffix(acronymName) || name == legacyName ||
+                    name == NormalizeTypeName(originalName) && customType is null &&
+                    CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        typeNamespace, name, DeclaringTypeName) is null);
+            return new(name, customType?.Name ?? name, originalName, fallbackName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
+                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
+            {
+                DirectName = _inputModel.IsExactName ? originalName : acronymName,
+                HasLastContract = name == legacyName &&
+                    CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        customType?.Type.Namespace ?? typeNamespace, customType?.Name ?? name, DeclaringTypeName) is not null
+            };
         }
 
         private string BuildNameWithoutCollisionCheck()
@@ -474,7 +491,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private protected override string NormalizeTypeName(string name)
         {
-            var normalizedName = base.NormalizeTypeName(name);
+            var acronymName = base.NormalizeTypeName(name);
+            var normalizedName = NormalizeModelSuffix(acronymName);
+            return acronymName != name && (_inputModel.Properties.Any(property =>
+                (property.IsExactName ? property.Name : property.Name.ToIdentifierName()) == normalizedName ||
+                CodeModelGenerator.Instance.TypeFactory.IsModelMemberNameReserved(_inputModel, normalizedName,
+                    property.IsExactName ? property.Name : property.Name.ToIdentifierName())) ||
+                CodeModelGenerator.Instance.TypeFactory.IsModelMemberNameReserved(_inputModel, normalizedName, normalizedName))
+                ? NormalizeModelSuffix(base.NormalizeLegacyTypeName(name))
+                : normalizedName;
+        }
+
+        private protected override string NormalizeLegacyTypeName(string name)
+            => NormalizeModelSuffix(base.NormalizeLegacyTypeName(name));
+
+        private string NormalizeModelSuffix(string normalizedName)
+        {
             var renamedName = RenameModelSuffix(normalizedName);
             if (renamedName == normalizedName)
             {
@@ -493,20 +525,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private string RenameModelSuffix(string name)
-        {
-            if (name.EndsWith(RequestSuffix, StringComparison.Ordinal))
-            {
-                return $"{name[..^RequestSuffix.Length]}Content";
-            }
-
-            if (!_inputModel.Usage.HasFlag(InputModelTypeUsage.Error) &&
-                name.EndsWith(ResponseSuffix, StringComparison.Ordinal))
-            {
-                return $"{name[..^ResponseSuffix.Length]}Result";
-            }
-
-            return name;
-        }
+            => name.NormalizeModelNameSuffix(_inputModel.Usage.HasFlag(InputModelTypeUsage.Error));
 
         private protected override TypeProvider? BuildCustomCodeView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
         {
@@ -541,7 +560,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var originalName = _inputModel.Name.ToIdentifierName();
-            var normalizedOriginalName = originalName.NormalizeCSharpAcronyms();
+            var normalizedOriginalName = base.NormalizeTypeName(originalName);
             var renamedName = RenameModelSuffix(normalizedOriginalName);
             if (renamedName == normalizedOriginalName ||
                 originalName == typeName ||
@@ -1301,8 +1320,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .Where(c => !BackCompatHelper.IsConstructorRemovalAcceptedInBaseline(this, c.Signature))
                 .ToList();
 
-            RestorePreviousConstructorParameterNames(originalConstructorList, candidateConstructors, restorablePreviousConstructors);
-
             var constructors = new List<ConstructorProvider>(base.BuildConstructorsForBackCompatibility(originalConstructorList));
             var restorablePropertyLookup = BuildRestorablePropertyLookup();
 
@@ -1370,85 +1387,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             return constructors;
-        }
-
-        private void RestorePreviousConstructorParameterNames(
-            IReadOnlyList<ConstructorProvider> currentConstructors,
-            IReadOnlyList<ConstructorProvider> candidateConstructors,
-            IReadOnlyList<ConstructorProvider> previousConstructors)
-        {
-            const MethodSignatureModifiers privateProtected = MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected;
-            foreach (var previousConstructor in previousConstructors)
-            {
-                if (!MethodSignatureHelper.IsPublicApi(previousConstructor.Signature))
-                {
-                    continue;
-                }
-
-                var previousParameters = previousConstructor.Signature.Parameters;
-
-                // A generated or custom constructor that already matches the previous signature (types and
-                // names) satisfies the contract; renaming another constructor into it would collide.
-                if (candidateConstructors.Any(c => BackCompatHelper.ParametersMatch(c.Signature.Parameters, previousParameters)))
-                {
-                    continue;
-                }
-
-                var currentConstructor = currentConstructors.FirstOrDefault(c =>
-                    (MethodSignatureHelper.IsPublicApi(c.Signature.Modifiers)
-                        || (c.Signature.Modifiers & privateProtected) == privateProtected)
-                    && MethodSignatureBase.SignatureComparer.Equals(c.Signature, previousConstructor.Signature));
-                if (currentConstructor is null)
-                {
-                    continue;
-                }
-
-                var currentParameters = currentConstructor.Signature.Parameters;
-
-                // A swap or rotation keeps every previous name, so realign the existing parameter objects
-                // to the previous order - renaming positionally would mis-bind a caller's named argument to
-                // the wrong property. Otherwise restore names positionally where the types line up.
-                var currentByName = currentParameters.ToDictionary(p => p.Name);
-                IReadOnlyList<ParameterProvider> restoredParameters = previousParameters.All(p => currentByName.ContainsKey(p.Name))
-                    ? [.. previousParameters.Select(p => currentByName[p.Name])]
-                    : currentParameters;
-                if (!restoredParameters.Select((p, i) => p.Type.AreNamesEqual(previousParameters[i].Type)).All(match => match))
-                {
-                    continue;
-                }
-
-                // A permutation replaces every name, so a clash there is transient. Exact names are
-                // retained, so restoring another parameter onto one would produce a real duplicate.
-                var retainedExactNames = restoredParameters
-                    .Where(p => p.IsExactName)
-                    .Select(p => p.Name)
-                    .ToHashSet(StringComparer.Ordinal);
-                for (int i = 0; i < restoredParameters.Count; i++)
-                {
-                    var restoredName = previousParameters[i].Name;
-                    if (string.Equals(restoredParameters[i].Name, restoredName, StringComparison.Ordinal)
-                        || restoredParameters[i].IsExactName)
-                    {
-                        continue;
-                    }
-
-                    if (retainedExactNames.Contains(restoredName))
-                    {
-                        CodeModelGenerator.Instance.Emitter.Info(
-                            $"Could not preserve parameter name '{restoredName}' at position {i} on constructor '{Name}' from the last contract; it collides with the exact name of another parameter.",
-                            BackCompatibilityChangeCategory.ParameterNamePreserved);
-                        continue;
-                    }
-
-                    CodeModelGenerator.Instance.Emitter.Debug(
-                        $"Preserved parameter name '{restoredName}' at position {i} on constructor '{Name}' from last contract (instead of '{restoredParameters[i].Name}').",
-                        BackCompatibilityChangeCategory.ParameterNamePreserved);
-                    restoredParameters[i].Update(name: restoredName);
-                }
-
-                currentConstructor.Signature.Update(parameters: [.. restoredParameters]);
-                currentConstructor.Update(signature: currentConstructor.Signature);
-            }
         }
 
         private bool TryBuildRestoredConstructor(

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
+using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
@@ -19,6 +20,42 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.EnumProvider
         public void Setup()
         {
             MockHelpers.LoadMockGenerator();
+        }
+
+        [Test]
+        public void AcronymCorrectionsReserveEnumSerializationHelpers([Values(false, true)] bool modelCollision,
+            [Values(false, true)] bool reverseOrder, [Values(false, true)] bool sameNamespace)
+        {
+            var first = InputFactory.StringEnum("ECDHKey", [("First", "first")]);
+            var otherNamespace = sameNamespace ? "Sample.Models" : "Other.Models";
+            var second = InputFactory.StringEnum("ECDiffieHellmanKeyExtensions", [("Second", "second")], clientNamespace: otherNamespace);
+            var model = InputFactory.Model("ECDiffieHellmanKeyExtensions", @namespace: otherNamespace);
+            MockHelpers.LoadMockGenerator(
+                inputEnums: () => modelCollision ? [first] : reverseOrder ? [second, first] : [first, second],
+                inputModels: () => modelCollision ? [model] : []);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var provider = factory.CreateEnum(first)!;
+            var helper = provider.SerializationProviders.Single();
+            TypeProvider collision = modelCollision ? factory.CreateModel(model)! : factory.CreateEnum(second)!;
+
+            Assert.AreEqual(sameNamespace ? "ECDHKey" : "ECDiffieHellmanKey", provider.Name);
+            Assert.AreNotEqual(helper.Type, collision.Type);
+            Assert.IsNotEmpty(new TypeProviderWriter(helper).Write().Content);
+            Assert.IsNotEmpty(new TypeProviderWriter(collision).Write().Content);
+        }
+
+        [Test]
+        public void ModelCorrectionCannotClaimExistingEnumHelper()
+        {
+            var inputEnum = InputFactory.StringEnum("ECDiffieHellmanKey", [("First", "first")]);
+            var inputModel = InputFactory.Model("ECDHKeyExtensions");
+            MockHelpers.LoadMockGenerator(inputEnums: () => [inputEnum], inputModels: () => [inputModel]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var model = factory.CreateModel(inputModel)!;
+            var helper = factory.CreateEnum(inputEnum)!.SerializationProviders.Single();
+
+            Assert.AreEqual("ECDHKeyExtensions", model.Name);
+            Assert.AreNotEqual(helper.Type, model.Type);
         }
 
         private static object[] ValidateTypes(bool isExtensible)

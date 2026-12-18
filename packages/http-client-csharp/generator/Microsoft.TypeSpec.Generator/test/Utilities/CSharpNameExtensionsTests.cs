@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+// cspell:ignore Ecdiffie IPDBOSIP IOIP XHTTP XECDH ECDX
+
 using System.Collections.Generic;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Utilities;
@@ -32,6 +34,127 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         public void NormalizeCSharpAcronymsNormalizesDateTimeSuffixInSinglePass()
         {
             Assert.AreEqual("IPStartsOn", "IpStartTime".NormalizeCSharpAcronyms(normalizeDateTimeSuffix: true));
+        }
+
+        [TestCase("IoStream", "IOStream")]
+        [TestCase("ResourceID", "ResourceId")]
+        [TestCase("VMName", "VmName")]
+        [TestCase("HTTPClient", "HttpClient")]
+        [TestCase("HTTPSConnection", "HttpsConnection")]
+        [TestCase("XMLDocument", "XmlDocument")]
+        [TestCase("SQLDatabase", "SqlDatabase")]
+        [TestCase("URIValue", "UriValue")]
+        [TestCase("JSONValue", "JsonValue")]
+        [TestCase("TLSConnection", "TlsConnection")]
+        [TestCase("SSLConnection", "SslConnection")]
+        [TestCase("CPUCount", "CpuCount")]
+        [TestCase("GPUCount", "GpuCount")]
+        [TestCase("DNSName", "DnsName")]
+        [TestCase("TCPConnection", "TcpConnection")]
+        [TestCase("UDPEndpoint", "UdpEndpoint")]
+        [TestCase("SASToken", "SasToken")]
+        [TestCase("AKSCluster", "AksCluster")]
+        [TestCase("ACLRule", "AclRule")]
+        [TestCase("APIKey", "ApiKey")]
+        [TestCase("AESKey", "AesKey")]
+        [TestCase("ECDSAKey", "ECDsaKey")]
+        [TestCase("ECDHKey", "ECDiffieHellmanKey")]
+        [TestCase("EcdsaKey", "ECDsaKey")]
+        [TestCase("EcdhKey", "ECDiffieHellmanKey")]
+        [TestCase("EcdiffieHellmanKey", "ECDiffieHellmanKey")]
+        [TestCase("EcDsaKey", "ECDsaKey")]
+        [TestCase("EcDiffieHellmanKey", "ECDiffieHellmanKey")]
+        [TestCase("SourceAESKey", "SourceAesKey")]
+        [TestCase("SourceECDSAKey", "SourceECDsaKey")]
+        [TestCase("SourceECDHKey", "SourceECDiffieHellmanKey")]
+        [TestCase("AESKeyECDHKey", "AesKeyECDiffieHellmanKey")]
+        [TestCase("CallbackURL", "CallbackUrl")]
+        [TestCase("HttpIpAddress", "HttpIPAddress")]
+        [TestCase("XmlHTTPClient", "XmlHttpClient")]
+        [TestCase("IpDbOsIpAddressDb", "IPDBOSIPAddressDB")]
+        public void NormalizeCSharpAcronymsUsesKnownTokens(string name, string expected)
+        {
+            var actual = name.NormalizeCSharpAcronyms();
+
+            Assert.AreEqual(expected, actual);
+            Assert.AreEqual(actual, actual.NormalizeCSharpAcronyms());
+        }
+
+        [TestCase("IOStream", "ioStream")]
+        [TestCase("IPAddress", "ipAddress")]
+        [TestCase("HTTPClient", "httpClient")]
+        [TestCase("HttpClient", "httpClient")]
+        [TestCase("ID", "id")]
+        [TestCase("VMName", "vmName")]
+        [TestCase("sourceIpAddress", "sourceIPAddress")]
+        [TestCase("cosmosDbAccount", "cosmosDBAccount")]
+        [TestCase("resourceID", "resourceId")]
+        [TestCase("AESKey", "aesKey")]
+        [TestCase("ECDSAKey", "ecDsaKey")]
+        [TestCase("ECDHKey", "ecDiffieHellmanKey")]
+        [TestCase("ECDsaKey", "ecDsaKey")]
+        [TestCase("ECDiffieHellmanKey", "ecDiffieHellmanKey")]
+        [TestCase("sourceAESKey", "sourceAesKey")]
+        [TestCase("sourceECDSAKey", "sourceECDsaKey")]
+        [TestCase("sourceECDHKey", "sourceECDiffieHellmanKey")]
+        public void NormalizeCSharpAcronymsUsesParameterPosition(string name, string expected)
+        {
+            var actual = name.NormalizeCSharpAcronyms(useCamelCase: true);
+
+            Assert.AreEqual(expected, actual);
+            Assert.AreEqual(actual, actual.NormalizeCSharpAcronyms(useCamelCase: true));
+        }
+
+        [TestCase("AzureIoTConnectionString", "AzureIoTConnectionString", false)]
+        [TestCase("IoT", "IoT", false)]
+        [TestCase("ioTConnectionString", "ioTConnectionString", true)]
+        [TestCase("sourceIoTConnectionString", "sourceIoTConnectionString", true)]
+        [TestCase("IoXConnection", "IoXConnection", false)]
+        [TestCase("IoXYZConnection", "IoXYZConnection", false)]
+        [TestCase("IoStream", "IOStream", false)]
+        [TestCase("IOStream", "IOStream", false)]
+        [TestCase("IoStream", "ioStream", true)]
+        [TestCase("IOStream", "ioStream", true)]
+        [TestCase("IoHttpClient", "IOHttpClient", false)]
+        [TestCase("IoHTTPClient", "IOHttpClient", false)]
+        [TestCase("IoIP", "IOIP", false)]
+        [TestCase("IoIPv4Address", "IOIPv4Address", false)]
+        [TestCase("sourceIoIP", "sourceIOIP", true)]
+        [TestCase("IpV42IpV62Client", "IPV42IPV62Client", false)]
+        public void AcronymCorrectionsRequireSeparateFollowingTokens(string name, string expected, bool parameter)
+        {
+            var actual = name.NormalizeCSharpAcronyms(useCamelCase: parameter);
+            Assert.AreEqual(expected, actual);
+            Assert.AreEqual(expected, actual.NormalizeCSharpAcronyms(useCamelCase: parameter));
+        }
+
+        [TestCase("Identity")]
+        [TestCase("Position")]
+        [TestCase("Ionic")]
+        [TestCase("Ipaddress")]
+        [TestCase("Vms")]
+        [TestCase("HTTPXMLClient")]
+        [TestCase("IOIP")]
+        [TestCase("XHTTPClient")]
+        [TestCase("UnknownXYZ")]
+        [TestCase("VNET")]
+        [TestCase("CallbackUrl")]
+        [TestCase("Tls12")]
+        [TestCase("TLS12")]
+        [TestCase("Ip2Address")]
+        [TestCase("ECDsaKey")]
+        [TestCase("ECDiffieHellmanKey")]
+        [TestCase("AesKey")]
+        [TestCase("AESon")]
+        [TestCase("ECDHXYZKey")]
+        [TestCase("ECDSAECDHKey")]
+        [TestCase("XECDHKey")]
+        [TestCase("ECDH256Key")]
+        [TestCase("Ecdh2Key")]
+        [TestCase("UnknownECDXKey")]
+        public void NormalizeCSharpAcronymsPreservesUnrecognizedOrAmbiguousTokens(string name)
+        {
+            Assert.AreEqual(name, name.NormalizeCSharpAcronyms());
         }
 
         private static IEnumerable<TestCaseData> DateTimeNameTestCases()
