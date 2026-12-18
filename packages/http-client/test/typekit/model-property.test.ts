@@ -64,6 +64,59 @@ describe("getCredentialAuth", () => {
     expect(auth[0].type).toEqual("apiKey");
     expect(auth[1].type).toEqual("oauth2");
   });
+
+  it("should return every http scheme when several share the same type", async () => {
+    const { DemoService, program } = await runner.compile(t.code`
+      @service(#{
+        title: "Widget Service",
+      })
+      @useAuth(BearerAuth | BasicAuth)
+      @test namespace ${t.namespace("DemoService")};
+      `);
+    const tk = $(program);
+
+    const client = tk.client.getClient(DemoService);
+    const constructor = tk.client.getConstructor(client);
+    const parameters = tk.operation.getClientSignature(client, constructor);
+
+    const credential = parameters.find((p) => tk.modelProperty.isCredential(p));
+    ok(credential);
+
+    const auth = tk.modelProperty.getCredentialAuth(credential)!;
+    expect(auth.map((s) => (s.type === "http" ? s.scheme : s.type))).toEqual(["Bearer", "Basic"]);
+  });
+
+  it("should not reuse the credential of another program", async () => {
+    const compileOAuth2 = async (authorizationUrl: string) => {
+      const instance = await Tester.createInstance();
+      const { DemoService, program } = await instance.compile(t.code`
+        @service(#{
+          title: "Widget Service",
+        })
+        @useAuth(OAuth2Auth<[{
+          type: OAuth2FlowType.implicit;
+          authorizationUrl: "${authorizationUrl}";
+          scopes: ["https://security.microsoft.com/.default"];
+        }]>)
+        @test namespace ${t.namespace("DemoService")};
+        `);
+      const tk = $(program);
+      const client = tk.client.getClient(DemoService);
+      const parameters = tk.operation.getClientSignature(client, tk.client.getConstructor(client));
+      const credential = parameters.find((p) => tk.modelProperty.isCredential(p));
+      ok(credential);
+      const [scheme] = tk.modelProperty.getCredentialAuth(credential)!;
+      ok(scheme.type === "oauth2" && scheme.flows[0].type === "implicit");
+      return scheme.flows[0].authorizationUrl;
+    };
+
+    expect(await compileOAuth2("https://first.example.com/authorize")).toEqual(
+      "https://first.example.com/authorize",
+    );
+    expect(await compileOAuth2("https://second.example.com/authorize")).toEqual(
+      "https://second.example.com/authorize",
+    );
+  });
 });
 
 describe("isOnClient", () => {
