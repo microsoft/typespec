@@ -109,6 +109,7 @@ export const spinnerFrames = isUnicodeSupported()
   ? ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
   : ["-", "\\", "|", "/"];
 
+// Adapted from https://github.com/sindresorhus/is-unicode-supported (MIT License, Copyright (c) Sindre Sorhus).
 function isUnicodeSupported(): boolean {
   const { env } = process;
   if (process.platform !== "win32") {
