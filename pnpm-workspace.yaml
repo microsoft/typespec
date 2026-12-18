@@ -9,6 +9,9 @@ packages:
 engineStrict: true
 pmOnFail: download
 updateNotifier: false
+autoDedupe: true
+lockfile:
+  includeResolutionSettings: true
 
 allowBuilds:
   "@playwright/browser-chromium": false

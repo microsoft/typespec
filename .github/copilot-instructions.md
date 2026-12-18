@@ -109,7 +109,7 @@ Before implementing or reviewing changes in a package, look for its `DESIGN.md` 
 
 ## Common Development Tasks
 
-- Add change description: `pnpm change add`
+- Add change description: `pnpm run change add`
 - Generate external signatures: `pnpm gen-compiler-extern-signature`
 - Regenerate samples: `pnpm regen-samples`
 - Regenerate docs: `pnpm regen-docs`

@@ -19,7 +19,7 @@ Steps:
 6. Run `pwsh eng\versioning\Sync-Versions.ps1` from the package root to also update Java/JAR dependency versions. Commit the Java and POM changes.
 7. If there is an update to the `http-specs` or `azure-http-specs` libraries, run `Generate.ps1` in `generator/http-client-generator-test` and commit the generated changes in that folder.
 8. If there is an update to the `http-specs` library, run `Generate.ps1` in `generator/http-client-generator-clientcore-test` and commit the generated changes in that folder.
-9. Call `pnpm change add @typespec/http-client-java --kind=dependencies --message="<change-summary>"`. Commit the new md file in ".chronus" folder of repository root.
+9. Call `pnpm run change add @typespec/http-client-java --kind=dependencies --message="<change-summary>"`. Commit the new md file in ".chronus" folder of repository root.
 
 # Prepare for minor/patch release
 
@@ -53,12 +53,12 @@ Typical task: `add e2e test case for <package>, scenario is <url-to-tsp-file>`.
 9. Start Spector server by `npm run spector-start`.
 10. Run the tests (`mvn test`). Make sure all tests pass.
 11. Stop Spector server by `npm run spector-stop`.
-12. Call `pnpm change add @typespec/http-client-java --kind=internal --message="<change-summary>"`. Commit the new md file in ".chronus" folder of repository root.
+12. Call `pnpm run change add @typespec/http-client-java --kind=internal --message="<change-summary>"`. Commit the new md file in ".chronus" folder of repository root.
 
 # Add feature or fix bug
 
 - Run `npm run format` and commit the formatted code before finalizing. Do not include any other changes in the commit.
-- Add a changelog entry: `pnpm change add @typespec/http-client-java --kind=<feature|fix> --message="<change-summary>"` (use `feature` for new features, `fix` for bug fixes). Commit the new md file in the ".chronus" folder of the repository root.
+- Add a changelog entry: `pnpm run change add @typespec/http-client-java --kind=<feature|fix> --message="<change-summary>"` (use `feature` for new features, `fix` for bug fixes). Commit the new md file in the ".chronus" folder of the repository root.
 
 # Modify the code generator (emitter + generator e2e loop)
 
