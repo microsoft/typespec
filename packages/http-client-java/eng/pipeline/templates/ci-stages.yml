@@ -39,6 +39,10 @@ stages:
       TestMatrix:
         RegenCheck:
           TestArguments: -GenerationChecks
+        Checkstyle:
+          TestArguments: -Analyzer Checkstyle
+        SpotBugs:
+          TestArguments: -Analyzer SpotBugs
       Condition: ${{ parameters.Condition }}
       DependsOn: ${{ parameters.DependsOn }}
       LanguageShortName: "java"

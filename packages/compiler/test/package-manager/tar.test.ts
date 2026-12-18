@@ -1,6 +1,6 @@
 // cspell:ignore ustar
 import { execFileSync } from "child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -36,19 +36,49 @@ it("extracts an archive created by the system tar with long paths and executable
   }
 });
 
-it("skips entries that would escape the destination", async () => {
+it.each(["package/../../evil.txt", "/tmp/evil.txt", "package\\..\\..\\evil.txt", "C:evil.txt"])(
+  "rejects entries that would escape the destination: %s",
+  async (path) => {
+    const tarball = gzipSync(Buffer.concat([tarEntry(path, "evil"), Buffer.alloc(1024)]));
+
+    await expect(extractTarball(tarball, join(root, "out"), { strip: 1 })).rejects.toThrow(
+      `Tar entry "${path}" points outside the extraction directory.`,
+    );
+    expect(await readdir(root)).toEqual(["out"]);
+  },
+);
+
+it("ignores symlinks and hardlinks so later entries cannot be written through them", async () => {
   const tarball = gzipSync(
     Buffer.concat([
-      tarEntry("package/../../evil.txt", "evil"),
+      tarEntry("package/link", "", { type: "2", linkname: root }),
+      tarEntry("package/hardlink", "", { type: "1", linkname: "package/../../secret" }),
+      tarEntry("package/link/evil.txt", "evil"),
+      Buffer.alloc(1024),
+    ]),
+  );
+  const dest = join(root, "out");
+
+  await extractTarball(tarball, dest, { strip: 1 });
+
+  expect(await readdir(root)).toEqual(["out"]);
+  expect(await readdir(dest)).toEqual(["link"]);
+  expect((await lstat(join(dest, "link"))).isDirectory()).toBe(true);
+});
+
+it("ignores PAX global headers", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("global", "30 path=package/from-global.txt\n", { type: "g" }),
       tarEntry("package/ok.txt", "ok"),
       Buffer.alloc(1024),
     ]),
   );
   const dest = join(root, "out");
+
   await extractTarball(tarball, dest, { strip: 1 });
 
   expect(await readdir(dest)).toEqual(["ok.txt"]);
-  expect(await readdir(root)).toEqual(["out"]);
 });
 
 it("rejects corrupted headers", async () => {
@@ -136,10 +166,11 @@ it("rejects multiple PAX headers for the same entry", async () => {
 function tarEntry(
   name: string,
   content: string,
-  options: { type?: string; size?: string } = {},
+  options: { type?: string; size?: string; linkname?: string } = {},
 ): Buffer {
   const header = Buffer.alloc(512);
   header.write(name, 0);
+  header.write(options.linkname ?? "", 157);
   header.write("0000644\0", 100);
   header.write(options.size ?? content.length.toString(8).padStart(11, "0") + "\0", 124);
   header.write(options.type ?? "0", 156);

@@ -29,6 +29,7 @@ To protect from inadvertently changing any edits you may have made to these file
 these files will be overwritten by the emitter unless you specify the `--overwrite` option.
 
 - **ServiceProject.csproj**: The project file
+- **.gitignore**: Ignores the `bin/` and `obj/` build output. It is only written if there is no .gitignore file already, even with the `--overwrite` option.
 - **Program.cs**: Entry point that sets up the app
 - **appSettings.Development.json**: Configuration settings for the development environment
 - **appSettings.json**: Configuration settings for the production environment

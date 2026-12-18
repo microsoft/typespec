@@ -100,15 +100,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _serializationFormat = CodeModelGenerator.Instance.TypeFactory.GetSerializationFormat(inputProperty);
             _isRequiredNonNullableConstant = inputProperty.IsRequired && propertyType is { IsLiteral: true, IsNullable: false };
             var propHasSetter = PropertyHasSetter(propertyType, inputProperty);
-            MethodSignatureModifiers setterModifier = !propHasSetter ? MethodSignatureModifiers.None
-                : inputProperty.IsReadOnly && !IsDiscriminatorProperty(inputProperty)
-                    ? MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected
-                    : MethodSignatureModifiers.Public;
-
             Type = inputProperty.IsReadOnly ? propertyType.OutputType : propertyType;
             IsDiscriminator = IsDiscriminatorProperty(inputProperty);
             var hasOutputUsage = inputProperty.EnclosingType?.Usage.HasFlag(InputModelTypeUsage.Output) ?? false;
-            Modifiers = IsDiscriminator || (!hasOutputUsage && _isRequiredNonNullableConstant) ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public;
+            var isPublicExtensibleEnumDiscriminator = IsPublicExtensibleEnumDiscriminator(inputProperty, propertyType, hasOutputUsage);
+            MethodSignatureModifiers setterModifier = !propHasSetter ? MethodSignatureModifiers.None
+                : isPublicExtensibleEnumDiscriminator
+                    ? MethodSignatureModifiers.Internal
+                    : inputProperty.IsReadOnly && !IsDiscriminator
+                        ? MethodSignatureModifiers.Private | MethodSignatureModifiers.Protected
+                        : MethodSignatureModifiers.Public;
+
+            Modifiers = (IsDiscriminator && !isPublicExtensibleEnumDiscriminator) || (!hasOutputUsage && _isRequiredNonNullableConstant) ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public;
             var identifierName = inputProperty.IsExactName ? inputProperty.Name : inputProperty.Name.ToIdentifierName();
             if (!inputProperty.IsExactName)
             {
@@ -192,10 +195,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private void BuildDocs()
         {
+            var isReadOnlyDoc = !Body.HasSetter || (IsDiscriminator && Modifiers.HasFlag(MethodSignatureModifiers.Public) && !HasPublicSetter());
             if (InputProperty != null)
             {
                 Description = DocHelpers.GetFormattableDescription(InputProperty.Summary, InputProperty.Doc) ??
-                              PropertyDescriptionBuilder.CreateDefaultPropertyDescription(Name, !Body.HasSetter);
+                              PropertyDescriptionBuilder.CreateDefaultPropertyDescription(Name, isReadOnlyDoc);
                 XmlDocs = new XmlDocProvider(PropertyDescriptionBuilder.BuildPropertyDescription(
                     Type,
                     _serializationFormat,
@@ -207,13 +211,30 @@ namespace Microsoft.TypeSpec.Generator.Providers
             else
             {
                 Description = _customDescription ?? (IsPropertyPrivate(Modifiers, EnclosingType.DeclarationModifiers) ? null
-                    : PropertyDescriptionBuilder.CreateDefaultPropertyDescription(Name, !Body.HasSetter));
+                    : PropertyDescriptionBuilder.CreateDefaultPropertyDescription(Name, isReadOnlyDoc));
 
                 if (Description != null)
                 {
                     XmlDocs = new XmlDocProvider(new XmlDocSummaryStatement([Description]));
                 }
             }
+        }
+
+        private bool HasPublicSetter()
+        {
+            if (!Body.HasSetter)
+            {
+                return false;
+            }
+
+            var setterModifiers = Body switch
+            {
+                AutoPropertyBody autoBody => autoBody.SetterModifiers,
+                MethodPropertyBody methodBody => methodBody.SetterModifiers,
+                _ => MethodSignatureModifiers.None
+            };
+
+            return setterModifiers == MethodSignatureModifiers.None || setterModifiers.HasFlag(MethodSignatureModifiers.Public);
         }
 
         private static string AvoidPropertyNameCollision(string propertyName, string enclosingTypeName) =>
@@ -326,6 +347,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static bool IsDiscriminatorProperty(InputProperty inputProperty)
         {
             return inputProperty is InputModelProperty mp && mp.IsDiscriminator;
+        }
+
+        private static bool IsPublicExtensibleEnumDiscriminator(InputProperty inputProperty, CSharpType propertyType, bool hasOutputUsage)
+        {
+            if (!hasOutputUsage || !IsDiscriminatorProperty(inputProperty))
+            {
+                return false;
+            }
+
+            var unwrappedType = inputProperty.Type is InputNullableType nullableType ? nullableType.Type : inputProperty.Type;
+            return unwrappedType is InputEnumType && propertyType is { IsEnum: true, IsStruct: true, IsPublic: true };
         }
 
         /// <summary>

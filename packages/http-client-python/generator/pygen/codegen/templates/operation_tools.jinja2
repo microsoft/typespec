@@ -52,7 +52,7 @@
 {% endfor %}
     {% for description in serializer.description_and_summary(builder) %}
         {% if description %}
-{% set description = wrap_string(description, wrapstring='\n') %}
+{% set description = wrap_docstring_content(description, wrapstring='\n') %}
 {{ '"""' + description if loop.first else description }}
         {% else %}
 

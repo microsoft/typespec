@@ -1,9 +1,10 @@
 // cspell:ignore ustar
 // Minimal tar reader/extractor used to unpack npm package tarballs.
 // Supports ustar, pax extended headers and GNU long names. Only regular files and directories are
-// extracted; links and other special entries are ignored.
+// extracted; links and other special entries are ignored. Entries with paths that would escape the
+// destination are rejected.
 import { mkdir, writeFile } from "fs/promises";
-import { join, relative, resolve } from "path";
+import { isAbsolute, join, relative, resolve } from "path";
 import { promisify } from "util";
 import { gunzip } from "zlib";
 
@@ -75,17 +76,24 @@ export async function extractTarball(
   }
 }
 
-/** Resolve the entry path inside root, or undefined if it should be skipped (stripped away or unsafe). */
+/** Resolve the entry path inside root, or undefined if the entry is entirely stripped away. */
 function resolveEntryPath(root: string, entryPath: string, strip: number): string | undefined {
-  if (entryPath.startsWith("/") || /^[a-zA-Z]:/.test(entryPath)) return undefined;
   const segments = entryPath.split(/[/\\]/).filter((x) => x !== "" && x !== ".");
-  if (segments.includes("..")) return undefined;
+  if (/^[/\\]/.test(entryPath) || /^[a-zA-Z]:/.test(entryPath) || segments.includes("..")) {
+    throw unsafeEntryError(entryPath);
+  }
   const stripped = segments.slice(strip);
   if (stripped.length === 0) return undefined;
   const target = join(root, ...stripped);
   const rel = relative(root, target);
-  if (rel === "" || rel.startsWith("..")) return undefined;
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) {
+    throw unsafeEntryError(entryPath);
+  }
   return target;
+}
+
+function unsafeEntryError(entryPath: string): Error {
+  return new Error(`Tar entry "${entryPath}" points outside the extraction directory.`);
 }
 
 /**

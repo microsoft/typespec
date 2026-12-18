@@ -4,7 +4,7 @@
 # license information.
 # --------------------------------------------------------------------------
 import json
-from typing import Any
+from typing import Any, Optional
 import re
 import tomli as tomllib
 from packaging.version import parse as parse_version
@@ -194,9 +194,9 @@ class GeneralSerializer(BaseSerializer):
         params |= kwargs
         return template.render(file_import=FileImport(self.code_model), **params)
 
-    def serialize_pkgutil_init_file(self) -> str:
+    def serialize_pkgutil_init_file(self, poller_names: Optional[list[str]] = None, *, async_mode: bool = False) -> str:
         template = self.env.get_template("pkgutil_init.py.jinja2")
-        return template.render()
+        return template.render(poller_names=poller_names, async_mode=async_mode)
 
     def serialize_init_file(self, clients: list[Client]) -> str:
         template = self.env.get_template("init.py.jinja2")

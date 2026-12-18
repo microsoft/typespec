@@ -4,6 +4,7 @@
 
 package azure.clientgenerator.core.clientdefaultvalue;
 
+import azure.clientgenerator.core.clientdefaultvalue.implementation.AzureClientgeneratorCoreClientdefaultvalueCustomHeaderNames;
 import azure.clientgenerator.core.clientdefaultvalue.implementation.ClientDefaultValueClientImpl;
 import azure.clientgenerator.core.clientdefaultvalue.models.ModelWithDefaultValues;
 import com.azure.core.annotation.Generated;
@@ -262,7 +263,8 @@ public final class ClientDefaultValueAsyncClient {
             requestOptions.setHeader(HttpHeaderName.ACCEPT, accept);
         }
         if (customHeader != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("x-custom-header"), customHeader);
+            requestOptions.setHeader(AzureClientgeneratorCoreClientdefaultvalueCustomHeaderNames.X_CUSTOM_HEADER,
+                customHeader);
         }
         return getHeaderParameterWithResponse(requestOptions).flatMap(FluxUtil::toMono);
     }

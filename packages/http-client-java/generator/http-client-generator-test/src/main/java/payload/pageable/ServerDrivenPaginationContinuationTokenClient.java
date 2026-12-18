@@ -12,10 +12,10 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.util.BinaryData;
+import payload.pageable.implementation.PayloadPageableCustomHeaderNames;
 import payload.pageable.implementation.ServerDrivenPaginationContinuationTokensImpl;
 import payload.pageable.models.Pet;
 
@@ -302,7 +302,7 @@ public final class ServerDrivenPaginationContinuationTokenClient {
         // Generated convenience method for requestQueryResponseBody
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(PayloadPageableCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -349,7 +349,7 @@ public final class ServerDrivenPaginationContinuationTokenClient {
         // Generated convenience method for requestHeaderResponseBody
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(PayloadPageableCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -396,7 +396,7 @@ public final class ServerDrivenPaginationContinuationTokenClient {
         // Generated convenience method for requestQueryResponseHeader
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(PayloadPageableCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -443,7 +443,7 @@ public final class ServerDrivenPaginationContinuationTokenClient {
         // Generated convenience method for requestHeaderResponseHeader
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(PayloadPageableCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -490,7 +490,7 @@ public final class ServerDrivenPaginationContinuationTokenClient {
         // Generated convenience method for requestQueryNestedResponseBody
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(PayloadPageableCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);
@@ -537,7 +537,7 @@ public final class ServerDrivenPaginationContinuationTokenClient {
         // Generated convenience method for requestHeaderNestedResponseBody
         RequestOptions requestOptions = new RequestOptions();
         if (foo != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("foo"), foo);
+            requestOptions.setHeader(PayloadPageableCustomHeaderNames.FOO, foo);
         }
         if (bar != null) {
             requestOptions.addQueryParam("bar", bar, false);

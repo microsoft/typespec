@@ -124,7 +124,7 @@ public final class AliasImpl {
                 .setUri(
                     endpoint + "/parameters/spread/alias/inner-model-parameter/" + UriEscapers.PATH_ESCAPER.escape(id));
             if (xMsTestHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("x-ms-test-header"), xMsTestHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.X_MS_TEST_HEADER, xMsTestHeader);
             }
             if (spreadParameterWithInnerModelRequest != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -153,7 +153,7 @@ public final class AliasImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.PUT)
                 .setUri(endpoint + "/parameters/spread/alias/request-parameter/" + UriEscapers.PATH_ESCAPER.escape(id));
             if (xMsTestHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("x-ms-test-header"), xMsTestHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.X_MS_TEST_HEADER, xMsTestHeader);
             }
             if (spreadAsRequestParameterRequest != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -183,7 +183,7 @@ public final class AliasImpl {
                 .setUri(
                     endpoint + "/parameters/spread/alias/multiple-parameters/" + UriEscapers.PATH_ESCAPER.escape(id));
             if (xMsTestHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("x-ms-test-header"), xMsTestHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.X_MS_TEST_HEADER, xMsTestHeader);
             }
             if (spreadWithMultipleParametersRequest != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -213,7 +213,7 @@ public final class AliasImpl {
                 .setUri(
                     endpoint + "/parameters/spread/alias/inner-alias-parameter/" + UriEscapers.PATH_ESCAPER.escape(id));
             if (xMsTestHeader != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("x-ms-test-header"), xMsTestHeader);
+                httpRequest.getHeaders().add(ParametersSpreadCustomHeaderNames.X_MS_TEST_HEADER, xMsTestHeader);
             }
             if (spreadParameterWithInnerAliasRequest != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);

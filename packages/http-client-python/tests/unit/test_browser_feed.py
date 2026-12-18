@@ -103,7 +103,7 @@ class BrowserFeedTests(unittest.TestCase):
             patch.object(builder, "build_browser_wheels") as browser,
         ):
             builder.main(playground=True)
-        install.assert_called_once_with(["build", "wheel", "setuptools==83.0.0", "pip==26.2.2"], context)
+        install.assert_called_once_with(["build", "wheel", "setuptools==84.2.1", "pip==26.2.2"], context)
         browser.assert_called_once_with(context)
 
     def test_regular_build_does_not_download_browser_dependencies(self):

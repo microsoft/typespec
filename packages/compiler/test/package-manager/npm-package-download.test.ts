@@ -1,5 +1,6 @@
 import { execFileSync } from "child_process";
 import { createHash } from "crypto";
+import { existsSync } from "fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import * as http from "http";
 import type { AddressInfo } from "net";
@@ -49,13 +50,14 @@ it("extracts a package and hashes the entire downloaded tarball", async () => {
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
 
-    const result = await downloadAndExtractPackage(manifest, dest, "sha256");
+    const expectedHash = {
+      algorithm: "sha256",
+      value: createHash("sha256").update(bytes).digest("hex"),
+    };
+    const result = await downloadAndExtractPackage(manifest, dest, expectedHash);
 
     expect(await readFile(join(dest, "package.json"), "utf8")).toBe('{"name":"example"}');
-    expect(result).toEqual({
-      dest,
-      hash: { algorithm: "sha256", value: createHash("sha256").update(bytes).digest("hex") },
-    });
+    expect(result).toEqual({ dest, hash: expectedHash });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -94,8 +96,27 @@ it("reports tarball response stream failures", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
 
   await expect(downloadAndExtractPackage(manifest, "/tmp")).rejects.toThrow(
-    `Failed to extract package from ${tarballUrl}: connection interrupted`,
+    `Failed to download package from ${tarballUrl}: connection interrupted`,
   );
+});
+
+it("rejects tarballs that do not match the expected hash before extracting them", async () => {
+  const root = await mkdtemp(join(tmpdir(), "tsp-pm-download-"));
+  try {
+    const archive = join(root, "package.tgz");
+    await mkdir(join(root, "package"));
+    await writeFile(join(root, "package", "package.json"), "{}");
+    execFileSync("tar", ["-czf", archive, "-C", root, "package"]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await readFile(archive))));
+    const dest = join(root, "extracted");
+
+    await expect(
+      downloadAndExtractPackage(manifest, dest, { algorithm: "sha512", value: "abc" }),
+    ).rejects.toThrow(`Mismatch hash for ${tarballUrl}. (sha512)`);
+    expect(existsSync(dest)).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("rejects oversized compressed tarballs and cancels the response", async () => {
