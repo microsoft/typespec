@@ -1645,6 +1645,56 @@ model Foo {}
 `,
     });
   });
+
+  describe("comment between a member name and its value", () => {
+    it.each([
+      [
+        "model property",
+        `model Foo {\n  bar: // note\n    string;\n}`,
+        `model Foo {\n  bar: string; // note\n}`,
+      ],
+      [
+        "optional model property",
+        `model Foo {\n  bar?: // note\n    string;\n}`,
+        `model Foo {\n  bar?: string; // note\n}`,
+      ],
+      [
+        "operation parameter",
+        `op foo(bar: // note\n  string): void;`,
+        `op foo(\n  bar: string, // note\n): void;`,
+      ],
+      ["enum member", `enum Foo {\n  bar: // note\n    1,\n}`, `enum Foo {\n  bar: 1, // note\n}`],
+      [
+        "union variant",
+        `union Foo {\n  bar: // note\n    string,\n}`,
+        `union Foo {\n  bar: string, // note\n}`,
+      ],
+      [
+        "object literal property",
+        `const foo = #{ bar: // note\n 1 };`,
+        `const foo = #{\n  bar: 1, // note\n};`,
+      ],
+      [
+        "block comment before the colon",
+        `model Foo {\n  bar /* note */: string;\n}`,
+        `model Foo {\n  bar: /* note */ string;\n}`,
+      ],
+      [
+        "block comment after the colon",
+        `model Foo {\n  bar: /* note */ string;\n}`,
+        `model Foo {\n  bar: /* note */ string;\n}`,
+      ],
+      [
+        "comment on its own line",
+        `model Foo {\n  bar:\n    // note\n    string;\n}`,
+        `model Foo {\n  // note\n  bar: string;\n}`,
+      ],
+    ])("%s", async (_, code, expected) => {
+      await assertFormat({ code, expected });
+      // Formatting the output again must not change it.
+      await assertFormat({ code: expected, expected });
+    });
+  });
 });
 
 describe("alias union", () => {

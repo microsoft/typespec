@@ -15,15 +15,18 @@ interface CommentNode extends TextRange {
  */
 export const commentHandler: Printer<Node>["handleComments"] = {
   ownLine: (comment, text, options, ast, isLastComment) =>
-    [addEmptyDeclarationComment, addCommentBetweenAnnotationsAndNode, handleOnlyComments].some(
-      (x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
-    ),
+    [
+      addEmptyDeclarationComment,
+      addCommentBetweenAnnotationsAndNode,
+      addOwnLineCommentAfterMemberName,
+      handleOnlyComments,
+    ].some((x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment })),
   remaining: (comment, text, options, ast, isLastComment) =>
-    [handleOnlyComments].some((x) =>
+    [addInlineCommentAfterMemberName, handleOnlyComments].some((x) =>
       x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
     ),
   endOfLine: (comment, text, options, ast, isLastComment) =>
-    [handleOnlyComments].some((x) =>
+    [addCommentAfterMemberName, handleOnlyComments].some((x) =>
       x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
     ),
 };
@@ -126,6 +129,81 @@ function addCommentBetweenAnnotationsAndNode({ comment }: CommentContext) {
       enclosingNode.kind === SyntaxKind.UnionDeclarationExpression)
   ) {
     util.addTrailingComment(precedingNode, comment);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Returns the member whose name the comment follows, when the comment is between a member name
+ * and its value. The member name is printed as plain text, so a comment attached to it would
+ * never be printed.
+ */
+function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: CommentNode) {
+  switch (enclosingNode?.kind) {
+    case SyntaxKind.ModelProperty:
+    case SyntaxKind.EnumMember:
+    case SyntaxKind.UnionVariant:
+    case SyntaxKind.ObjectLiteralProperty:
+      if (
+        precedingNode !== undefined &&
+        precedingNode === enclosingNode.id &&
+        enclosingNode.value
+      ) {
+        return enclosingNode;
+      }
+  }
+  return undefined;
+}
+
+/**
+ * Attach a comment between a member name and its value to the value, so it is printed at the end
+ * of the member's line.
+ *
+ * @example
+ *
+ * model Foo {
+ *   bar: // My comment
+ *     string;
+ * }
+ */
+function addCommentAfterMemberName({ comment }: CommentContext) {
+  const member = getMemberWithCommentAfterName(comment);
+  if (member?.value) {
+    util.addTrailingComment(member.value, comment);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Print a block comment between a member name and its value, such as one before the colon,
+ * just before the value.
+ */
+function addInlineCommentAfterMemberName({ comment }: CommentContext) {
+  const member = getMemberWithCommentAfterName(comment);
+  if (member?.value) {
+    util.addLeadingComment(member.value, comment);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Print a comment on its own line between a member name and its value before the member.
+ *
+ * @example
+ *
+ * model Foo {
+ *   bar:
+ *     // My comment
+ *     string;
+ * }
+ */
+function addOwnLineCommentAfterMemberName({ comment }: CommentContext) {
+  const member = getMemberWithCommentAfterName(comment);
+  if (member) {
+    util.addLeadingComment(member, comment);
     return true;
   }
   return false;
