@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore IPHTTP
+// cspell:ignore IPHTTP IPIO
 
 using System;
 using System.Collections.Generic;
@@ -165,6 +165,58 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
             await CompileSerializationOutputAsync(customization!.SyntaxTrees.Where(tree =>
                 tree.FilePath.EndsWith("HttpClient.cs", StringComparison.Ordinal)));
+        }
+
+        [Test]
+        public async Task PublishedDeclarationsPrecedeProvisionalClientNames(
+            [Values(false, true)] bool enumType, [Values(false, true)] bool clientFirst)
+        {
+            var modelInput = InputFactory.Model("IpIOStream", @namespace: "Sample",
+                properties: [InputFactory.Property("PublishedValue", InputPrimitiveType.String)]);
+            var enumInput = InputFactory.StringEnum("IpIOStream", [("PublishedValue", "published")],
+                clientNamespace: "Sample");
+            var clientInput = InputFactory.Client("IPIoStream");
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => enumType ? [] : [modelInput],
+                inputEnums: () => enumType ? [enumInput] : [], clients: () => [clientInput],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(enumType ? "Enum" : "Model"));
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = clientFirst ? factory.CreateClient(clientInput) : null;
+            TypeProvider declaration = enumType ? factory.CreateEnum(enumInput)! : factory.CreateModel(modelInput)!;
+            client ??= factory.CreateClient(clientInput)!;
+
+            await CompileSerializationOutputAsync([CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(enumType ? "Enum" : "Model"))]);
+
+            Assert.AreEqual("IPIOStream", declaration.Name);
+            Assert.AreEqual("IPIoStream", client.Name);
+            Assert.IsNotNull(declaration.LastContractView);
+            Assert.IsNull(client.LastContractView);
+            Assert.AreNotEqual(declaration.Type, client.Type);
+            Assert.AreSame(declaration, factory.CSharpTypeMap[declaration.Type]);
+            Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
+        }
+
+        [Test]
+        public async Task NewDeclarationsDoNotClaimPublishedClientNames(
+            [Values(false, true)] bool enumType, [Values(false, true)] bool clientFirst)
+        {
+            var modelInput = InputFactory.Model("IPIoStream", @namespace: "Sample", properties: []);
+            var enumInput = InputFactory.StringEnum("IPIoStream", [("Value", "value")], clientNamespace: "Sample");
+            var clientInput = InputFactory.Client("IPIOStream", isExactName: true);
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => enumType ? [] : [modelInput],
+                inputEnums: () => enumType ? [enumInput] : [], clients: () => [clientInput],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = clientFirst ? factory.CreateClient(clientInput) : null;
+            TypeProvider declaration = enumType ? factory.CreateEnum(enumInput)! : factory.CreateModel(modelInput)!;
+            client ??= factory.CreateClient(clientInput)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual("IPIoStream1", declaration.Name);
+            Assert.AreEqual("IPIOStream", client.Name);
+            Assert.IsNull(declaration.LastContractView);
+            Assert.IsNotNull(client.LastContractView);
+            Assert.AreNotEqual(declaration.Type, client.Type);
         }
 
         private static async Task CompileSerializationOutputAsync(IEnumerable<SyntaxTree>? customization = null)

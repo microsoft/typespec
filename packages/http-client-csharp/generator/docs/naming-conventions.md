@@ -112,6 +112,9 @@ distinct declarations cannot share a generated file. Client names are allocated 
 request/options/settings providers are built, reserving the settings and options declarations that
 will actually be generated (including shared options). When retaining the original spelling still conflicts
 on a case-insensitive file system, numeric filename disambiguation applies.
+An existing model or enum contract's legacy identity takes precedence over a provisional client
+correction. A new declaration whose corrected spelling merely matches another type's published
+name does not acquire that contract's ownership.
 Fixed-enum serialization helpers also reserve their C# type identities in the corresponding
 namespace. A client cannot be corrected onto its own shared options declaration, and initialization
 properties cannot be corrected onto their enclosing settings/options class name.

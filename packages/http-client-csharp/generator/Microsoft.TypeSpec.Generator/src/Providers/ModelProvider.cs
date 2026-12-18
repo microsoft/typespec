@@ -472,7 +472,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return new(name, customType?.Name ?? name, originalName, fallbackName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
                 canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
             {
-                DirectName = _inputModel.IsExactName ? originalName : acronymName
+                DirectName = _inputModel.IsExactName ? originalName : acronymName,
+                HasLastContract = name == legacyName &&
+                    CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        customType?.Type.Namespace ?? typeNamespace, customType?.Name ?? name, DeclaringTypeName) is not null
             };
         }
 

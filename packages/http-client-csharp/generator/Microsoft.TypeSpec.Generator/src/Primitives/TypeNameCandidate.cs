@@ -14,5 +14,6 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         bool HasTypeMapping)
     {
         public string DirectName { get; init; } = OriginalName;
+        public bool HasLastContract { get; init; }
     }
 }

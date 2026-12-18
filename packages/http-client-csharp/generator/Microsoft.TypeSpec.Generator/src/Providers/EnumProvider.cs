@@ -91,7 +91,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 customType?.Type.Namespace ?? typeNamespace, canRename,
                 CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
             {
-                DirectName = InputEnum.IsExactName ? originalName : NormalizeTypeName(originalName)
+                DirectName = InputEnum.IsExactName ? originalName : NormalizeTypeName(originalName),
+                HasLastContract = name == NormalizeLegacyTypeName(originalName) &&
+                    CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        customType?.Type.Namespace ?? typeNamespace, customType?.Name ?? name, DeclaringTypeName) is not null
             };
         }
         protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(InputEnum.Summary, InputEnum.Doc) ?? FormattableStringHelpers.Empty;

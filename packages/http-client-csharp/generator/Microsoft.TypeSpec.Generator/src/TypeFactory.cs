@@ -120,13 +120,15 @@ namespace Microsoft.TypeSpec.Generator
             foreach (var (model, candidate) in candidates)
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
+                var ownsDeclaredIdentity = !directNameCounts.ContainsKey((candidate.Name, candidate.Namespace)) ||
+                    (candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
+                    (candidate.OriginalName == candidate.Name ||
+                        directNameCounts[(candidate.DirectName, candidate.Namespace)] == 1);
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
                     (!reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) ||
                         candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
-                    (!directNameCounts.ContainsKey((candidate.Name, candidate.Namespace)) ||
-                        (candidate.DirectName == candidate.Name || candidate.OriginalName == candidate.Name) &&
-                        (candidate.OriginalName == candidate.Name ||
-                            directNameCounts[(candidate.DirectName, candidate.Namespace)] == 1));
+                    ownsDeclaredIdentity;
+                var contractBelongsToModel = candidate.HasLastContract && ownsDeclaredIdentity;
                 var ownsInputName = candidate.FinalName == candidate.Name &&
                     string.Equals(candidate.Name, candidate.OriginalName, StringComparison.OrdinalIgnoreCase) &&
                     originalNameCounts[candidate.OriginalName] == 1 &&
@@ -134,7 +136,7 @@ namespace Microsoft.TypeSpec.Generator
                     !companionTypes.Contains((candidate.FinalName, candidate.FinalNamespace));
                 var companionsAvailable = companions[model].All(symbol =>
                     declarationCounts[symbol] == 1 && !reservedTypes.Contains(symbol));
-                if (!candidate.CanRename || mappingBelongsToModel ||
+                if (!candidate.CanRename || mappingBelongsToModel || contractBelongsToModel ||
                     companionsAvailable && (ownsInputName ||
                     (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace)) &&
                         !companionTypes.Contains((candidate.FinalName, candidate.FinalNamespace)))))
