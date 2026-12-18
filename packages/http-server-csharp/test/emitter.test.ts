@@ -1,4 +1,4 @@
-import { resolveVirtualPath } from "@typespec/compiler/testing";
+﻿import { resolveVirtualPath } from "@typespec/compiler/testing";
 import { beforeEach, expect, it } from "vitest";
 import { ApiTester, compileAndDiagnose, getStandardService } from "./test-host.js";
 
@@ -353,6 +353,64 @@ it("preserves same-valued members in flat union enums", async () => {
   expect(status).toContain("First,");
   expect(status).toMatch(/Second,?\r?\n}/);
   expect(resource).toContain("public Status Status { get; set; }");
+});
+
+it("resolves nullable flattened union-enum defaults in model properties", async () => {
+  const [result] = await compileAndDiagnose(
+    tester,
+    getStandardService(`
+      union Terminal {
+        Done: "done",
+      }
+
+      union State {
+        Pending: "pending",
+        Terminal,
+      }
+
+      model Resource {
+        state: State | null = "done";
+      }
+
+      op read(): Resource;
+    `),
+    { "skip-format": true },
+  );
+  const resource = [...result.fs.fs.entries()].find(([path]) =>
+    path.endsWith("/generated/models/Resource.cs"),
+  )?.[1];
+
+  expect(resource).toContain("State? State { get; set; } = State.Done;");
+  expect(resource).not.toContain('State? State { get; set; } = "done";');
+});
+
+it("preserves same-valued aliases from anonymous inline literal groups", async () => {
+  const [result] = await compileAndDiagnose(
+    tester,
+    getStandardService(`
+      union Choice {
+        Other: "a",
+        Group: "a" | "b",
+      }
+
+      model Resource {
+        choice: Choice;
+      }
+
+      op read(): Resource;
+    `),
+    { "skip-format": true },
+  );
+  const files = [...result.fs.fs.entries()];
+  const choice = files.find(([path]) => path.endsWith("/generated/models/Choice.cs"))?.[1];
+  const resource = files.find(([path]) => path.endsWith("/generated/models/Resource.cs"))?.[1];
+
+  expect(choice).toContain("public enum Choice");
+  expect(choice?.match(/JsonStringEnumMemberName\("a"\)/g)).toHaveLength(2);
+  expect(choice).toContain("Other,");
+  expect(choice).toContain("A,");
+  expect(choice).toMatch(/B,?\r?\n}/);
+  expect(resource).toContain("public Choice Choice { get; set; }");
 });
 
 it("terminates safely for recursive string unions without emitting enums", async () => {

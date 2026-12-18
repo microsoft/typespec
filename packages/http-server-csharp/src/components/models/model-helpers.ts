@@ -43,7 +43,8 @@ export function getLiteralValue(
               : firstType.kind === "Boolean"
                 ? "bool"
                 : "object";
-        return `new List<${csElementType}> {${elements.join(", ")}}`;
+        return 
+ew List<${csElementType}> {${elements.join(", ")}}`;
       }
       // Array mode: use C# 12 collection expression
       return `[${elements.join(", ")}]`;
@@ -98,18 +99,32 @@ export function getEnumDefaultInitializer(
     }
   }
 
-  // Handle union-enum default values (StringValue matching a union variant)
-  if (
-    dv.valueKind === "StringValue" &&
-    property.type.kind === "Union" &&
-    isUnionEnum(property.type)
-  ) {
-    const members = getUnionEnumMembers(property.type);
-    const match = members.find((m) => m.value === dv.value);
-    if (match) {
-      const enumName = namePolicy.getName(property.type.name!, "enum");
-      const memberName = namePolicy.getName(match.name, "enum-member");
-      return `${enumName}.${memberName}`;
+  // Handle union-enum default values (StringValue matching a union variant).
+  // Nullable wrappers preserve the union-enum type while adding null, so unwrap
+  // them before resolving the generated enum member initializer.
+  if (dv.valueKind === "StringValue") {
+    let enumType: Union | undefined = property.type.kind === "Union" ? property.type : undefined;
+    const visited = new Set<Union>();
+    while (enumType && !isUnionEnum(enumType) && !visited.has(enumType)) {
+      visited.add(enumType);
+      const nonNullVariants = Array.from(enumType.variants.values()).filter(
+        (variant) => !(variant.type.kind === "Intrinsic" && variant.type.name === "null"),
+      );
+      if (nonNullVariants.length !== 1 || nonNullVariants[0].type.kind !== "Union") {
+        enumType = undefined;
+        break;
+      }
+      enumType = nonNullVariants[0].type;
+    }
+
+    if (enumType && isUnionEnum(enumType)) {
+      const members = getUnionEnumMembers(enumType);
+      const match = members.find((m) => m.value === dv.value);
+      if (match) {
+        const enumName = namePolicy.getName(enumType.name!, "enum");
+        const memberName = namePolicy.getName(match.name, "enum-member");
+        return `${enumName}.${memberName}`;
+      }
     }
   }
 

@@ -214,7 +214,11 @@ function getFlattenedUnionEnumMembers(
       }
       if (existingValue === undefined) {
         memberNames.set(generatedName, variant.type.value);
-        memberValues.set(variant.type.value, generatedName);
+        // Multiple direct aliases may intentionally share a serialized value;
+        // retain the first name for collision checks without erasing aliases.
+        if (!memberValues.has(variant.type.value)) {
+          memberValues.set(variant.type.value, generatedName);
+        }
         members.push({ name, value: variant.type.value, variant });
       }
       continue;
@@ -249,15 +253,23 @@ function getFlattenedUnionEnumMembers(
         const generatedName = namePolicy.getName(member.name, "enum-member");
         const existingValue = memberNames.get(generatedName);
         const existingName = memberValues.get(member.value);
+        const allowSameValuedInlineAlias = isAnonymousStringLiteralUnion(variant.type);
         if (
           (existingValue !== undefined && existingValue !== member.value) ||
-          (existingName !== undefined && existingName !== generatedName)
+          (!allowSameValuedInlineAlias &&
+            existingName !== undefined &&
+            existingName !== generatedName)
         ) {
           return undefined;
         }
-        if (existingValue === undefined && existingName === undefined) {
+        if (
+          existingValue === undefined &&
+          (existingName === undefined || allowSameValuedInlineAlias)
+        ) {
           memberNames.set(generatedName, member.value);
-          memberValues.set(member.value, generatedName);
+          if (!memberValues.has(member.value)) {
+            memberValues.set(member.value, generatedName);
+          }
           members.push(member);
         }
       }
@@ -274,7 +286,8 @@ function getFlattenedUnionEnumMembers(
 /**
  * Returns true if a named union can be represented as a C# enum.
  * Supports direct or nested named string-literal unions, plus optional open
- * `string` and `null` variants.
+ * `string` and 
+ull` variants.
  */
 export function isUnionEnum(union: Union): boolean {
   return Boolean(union.name && getFlattenedUnionEnumMembers(union)?.length);
