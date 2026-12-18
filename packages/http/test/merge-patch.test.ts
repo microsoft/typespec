@@ -419,7 +419,10 @@ describe("mutator validation", () => {
     const resource = getNonNullableType(related.type);
     ok(resource);
     deepStrictEqual(resource.kind, "Model");
-    const valueResource = $(runner.program).record.getElementType(resource);
+    const recordValue = $(runner.program).record.getElementType(resource);
+    ok(recordValue);
+    expect(checkNullableUnion(runner.program, recordValue)).toBe(true);
+    const valueResource = getNonNullableType(recordValue);
     ok(valueResource);
     deepStrictEqual(valueResource.kind, "Model");
     validateResource(valueResource);
@@ -710,7 +713,10 @@ describe("visibility transforms", () => {
     deepStrictEqual(envelope.kind, "Model");
     const record = checkProperty(envelope, "subject", true, "Model").type;
     deepStrictEqual(record.kind, "Model");
-    const innerEnvelope = record.indexer?.value;
+    const value = record.indexer?.value;
+    ok(value);
+    expect(checkNullableUnion(runner.program, value)).toBe(true);
+    const innerEnvelope = getNonNullableType(value);
     ok(innerEnvelope);
     deepStrictEqual(innerEnvelope.kind, "Model");
     checkProperty(innerEnvelope, "id", true, "Scalar", "string");
@@ -964,7 +970,10 @@ describe("visibility transforms", () => {
     deepStrictEqual(envelope.kind, "Model");
     const record = checkProperty(envelope, "subject", true, "Model").type;
     deepStrictEqual(record.kind, "Model");
-    const innerEnvelope = record.indexer?.value;
+    const value = record.indexer?.value;
+    ok(value);
+    expect(checkNullableUnion(runner.program, value)).toBe(true);
+    const innerEnvelope = getNonNullableType(value);
     ok(innerEnvelope);
     deepStrictEqual(innerEnvelope.kind, "Model");
     checkProperty(innerEnvelope, "id", true, "Scalar", "string");
@@ -1093,5 +1102,323 @@ describe("visibility transforms", () => {
       isNullableUnion(checkProperty(innerEnvelope, "updateOnly", true, "Union"));
       expect(innerEnvelope.properties.size).toBe(4);
     }
+  });
+
+  it("allows null record values to delete individual keys in MergePatchUpdate", async () => {
+    const [typeGraph, diag] = await compileAndDiagnoseWithRunner(
+      runner,
+      `
+      model Widget {
+        name: string;
+      }
+      model Foo {
+        tags?: Record<string>;
+        values?: Record<string | int32>;
+        nullableValues?: Record<string | null>;
+        widgets?: Record<Widget>;
+      }
+
+      @patch op update(@body body: MergePatchUpdate<Foo>): Foo;`,
+    );
+    expectDiagnosticEmpty(diag);
+    const envelope = typeGraph[0].parameters?.body?.type;
+    ok(envelope);
+    deepStrictEqual(envelope.kind, "Model");
+
+    // tags: Record<string> -> value is string | null
+    const tagsRecord = getNonNullableType(checkProperty(envelope, "tags", true, "Union").type);
+    ok(tagsRecord);
+    deepStrictEqual(tagsRecord.kind, "Model");
+    const tagsValue = tagsRecord.indexer?.value;
+    ok(tagsValue);
+    expect(checkNullableUnion(runner.program, tagsValue)).toBe(true);
+    const tagsScalar = getNonNullableType(tagsValue);
+    ok(tagsScalar);
+    deepStrictEqual(tagsScalar.kind, "Scalar");
+    expect(tagsScalar.name).toBe("string");
+
+    // values: Record<string | int32> -> value is (string | int32) | null
+    const valuesRecord = getNonNullableType(checkProperty(envelope, "values", true, "Union").type);
+    ok(valuesRecord);
+    deepStrictEqual(valuesRecord.kind, "Model");
+    const valuesVal = valuesRecord.indexer?.value;
+    ok(valuesVal);
+    expect(checkNullableUnion(runner.program, valuesVal)).toBe(true);
+    const nonNullValues = getNonNullableType(valuesVal);
+    ok(nonNullValues);
+    deepStrictEqual(nonNullValues.kind, "Union");
+    expect(nonNullValues.variants.size).toBe(2);
+
+    // nullableValues: Record<string | null> -> value is already nullable (string | null), no extra null
+    const nullableRecord = getNonNullableType(
+      checkProperty(envelope, "nullableValues", true, "Union").type,
+    );
+    ok(nullableRecord);
+    deepStrictEqual(nullableRecord.kind, "Model");
+    const nullableVal = nullableRecord.indexer?.value;
+    ok(nullableVal);
+    expect(checkNullableUnion(runner.program, nullableVal)).toBe(true);
+    const nonNullPart = getNonNullableType(nullableVal);
+    ok(nonNullPart);
+    deepStrictEqual(nonNullPart.kind, "Scalar");
+    expect(nonNullPart.name).toBe("string");
+
+    // widgets: Record<Widget> -> value is WidgetMergePatchUpdateOrCreate | null
+    const widgetsRecord = getNonNullableType(
+      checkProperty(envelope, "widgets", true, "Union").type,
+    );
+    ok(widgetsRecord);
+    deepStrictEqual(widgetsRecord.kind, "Model");
+    const widgetsVal = widgetsRecord.indexer?.value;
+    ok(widgetsVal);
+    expect(checkNullableUnion(runner.program, widgetsVal)).toBe(true);
+    const widgetModel = getNonNullableType(widgetsVal);
+    ok(widgetModel);
+    deepStrictEqual(widgetModel.kind, "Model");
+    expect(widgetModel.name).toBe("WidgetMergePatchUpdateOrCreate");
+  });
+
+  it("allows null record values to delete individual keys in MergePatchCreateOrUpdate", async () => {
+    const [typeGraph, diag] = await compileAndDiagnoseWithRunner(
+      runner,
+      `
+      model Widget {
+        name: string;
+      }
+      model Foo {
+        tags?: Record<string>;
+        values?: Record<string | int32>;
+        nullableValues?: Record<string | null>;
+        widgets?: Record<Widget>;
+      }
+
+      @patch op update(@body body: MergePatchCreateOrUpdate<Foo>): Foo;`,
+    );
+    expectDiagnosticEmpty(diag);
+    const envelope = typeGraph[0].parameters?.body?.type;
+    ok(envelope);
+    deepStrictEqual(envelope.kind, "Model");
+
+    // tags: Record<string> -> value is string | null
+    const tagsRecord = getNonNullableType(checkProperty(envelope, "tags", true, "Union").type);
+    ok(tagsRecord);
+    deepStrictEqual(tagsRecord.kind, "Model");
+    const tagsValue = tagsRecord.indexer?.value;
+    ok(tagsValue);
+    expect(checkNullableUnion(runner.program, tagsValue)).toBe(true);
+    const tagsScalar = getNonNullableType(tagsValue);
+    ok(tagsScalar);
+    deepStrictEqual(tagsScalar.kind, "Scalar");
+    expect(tagsScalar.name).toBe("string");
+
+    // values: Record<string | int32> -> value is (string | int32) | null
+    const valuesRecord = getNonNullableType(checkProperty(envelope, "values", true, "Union").type);
+    ok(valuesRecord);
+    deepStrictEqual(valuesRecord.kind, "Model");
+    const valuesVal = valuesRecord.indexer?.value;
+    ok(valuesVal);
+    expect(checkNullableUnion(runner.program, valuesVal)).toBe(true);
+    const nonNullValues = getNonNullableType(valuesVal);
+    ok(nonNullValues);
+    deepStrictEqual(nonNullValues.kind, "Union");
+    expect(nonNullValues.variants.size).toBe(2);
+
+    // nullableValues: Record<string | null> -> value is already nullable (string | null), no extra null
+    const nullableRecord = getNonNullableType(
+      checkProperty(envelope, "nullableValues", true, "Union").type,
+    );
+    ok(nullableRecord);
+    deepStrictEqual(nullableRecord.kind, "Model");
+    const nullableVal = nullableRecord.indexer?.value;
+    ok(nullableVal);
+    expect(checkNullableUnion(runner.program, nullableVal)).toBe(true);
+    const nonNullPart = getNonNullableType(nullableVal);
+    ok(nonNullPart);
+    deepStrictEqual(nonNullPart.kind, "Scalar");
+    expect(nonNullPart.name).toBe("string");
+
+    // widgets: Record<Widget> -> value is WidgetMergePatchCreateOrUpdate | null
+    const widgetsRecord = getNonNullableType(
+      checkProperty(envelope, "widgets", true, "Union").type,
+    );
+    ok(widgetsRecord);
+    deepStrictEqual(widgetsRecord.kind, "Model");
+    const widgetsVal = widgetsRecord.indexer?.value;
+    ok(widgetsVal);
+    expect(checkNullableUnion(runner.program, widgetsVal)).toBe(true);
+    const widgetModel = getNonNullableType(widgetsVal);
+    ok(widgetModel);
+    deepStrictEqual(widgetModel.kind, "Model");
+    expect(widgetModel.name).toBe("WidgetMergePatchCreateOrUpdate");
+  });
+
+  it("preserves Record<never>, handles mixed property/record models, replace-only arrays/tuples, object-enveloped discriminated unions, and recursive unions", async () => {
+    const [typeGraph, diag] = await compileAndDiagnoseWithRunner(
+      runner,
+      `
+      model MixedTags {
+        label: string;
+        ...Record<string>;
+      }
+      @discriminated
+      union EnvelopedEvent {
+        empty: null,
+        text: string,
+      }
+      union Loop {
+        self: Loop,
+        text: string,
+      }
+      model Foo {
+        sealed?: Record<never>;
+        mixed?: MixedTags;
+        arrayRecords?: Record<string>[];
+        tupleRecords?: [Record<string>];
+        event?: EnvelopedEvent;
+        loop?: Loop;
+        loopRecord?: Record<Loop>;
+      }
+
+      @patch op update(@body body: MergePatchUpdate<Foo>): Foo;`,
+    );
+    expectDiagnosticEmpty(diag);
+    const envelope = typeGraph[0].parameters?.body?.type;
+    ok(envelope);
+    deepStrictEqual(envelope.kind, "Model");
+
+    // sealed: Record<never> -> indexer remains never
+    const sealed = getNonNullableType(checkProperty(envelope, "sealed", true, "Union").type);
+    ok(sealed);
+    deepStrictEqual(sealed.kind, "Model");
+    deepStrictEqual(sealed.indexer?.value.kind, "Intrinsic");
+    expect(sealed.indexer?.value.name).toBe("never");
+
+    // mixed: MixedTags -> string indexer becomes string | null
+    const mixed = getNonNullableType(checkProperty(envelope, "mixed", true, "Union").type);
+    ok(mixed);
+    deepStrictEqual(mixed.kind, "Model");
+    ok(mixed.indexer?.value);
+    expect(checkNullableUnion(runner.program, mixed.indexer.value)).toBe(true);
+
+    // arrayRecords: Record<string>[] -> replace-only keeps indexer as string
+    const arrayRecords = getNonNullableType(
+      checkProperty(envelope, "arrayRecords", true, "Union").type,
+    );
+    ok(arrayRecords);
+    deepStrictEqual(arrayRecords.kind, "Model");
+    const arrayElement = arrayRecords.indexer?.value;
+    ok(arrayElement);
+    deepStrictEqual(arrayElement.kind, "Model");
+    deepStrictEqual(arrayElement.indexer?.value.kind, "Scalar");
+    expect(arrayElement.indexer?.value.name).toBe("string");
+
+    // tupleRecords: [Record<string>] -> replace-only keeps indexer as string
+    const tupleRecords = getNonNullableType(
+      checkProperty(envelope, "tupleRecords", true, "Union").type,
+    );
+    ok(tupleRecords);
+    deepStrictEqual(tupleRecords.kind, "Tuple");
+    const tupleElement = tupleRecords.values[0];
+    ok(tupleElement);
+    deepStrictEqual(tupleElement.kind, "Model");
+    deepStrictEqual(tupleElement.indexer?.value.kind, "Scalar");
+    expect(tupleElement.indexer?.value.name).toBe("string");
+
+    // event: object-enveloped @discriminated union with null variant is still wrapped with | null
+    const eventUnion = checkProperty(envelope, "event", true, "Union").type;
+    expect(checkNullableUnion(runner.program, eventUnion)).toBe(true);
+
+    // loop / loopRecord: recursive union does not overflow and gets wrapped with | null
+    const loopUnion = checkProperty(envelope, "loop", true, "Union").type;
+    expect(checkNullableUnion(runner.program, loopUnion)).toBe(true);
+    const loopRecord = getNonNullableType(
+      checkProperty(envelope, "loopRecord", true, "Union").type,
+    );
+    ok(loopRecord);
+    deepStrictEqual(loopRecord.kind, "Model");
+    ok(loopRecord.indexer?.value);
+    expect(checkNullableUnion(runner.program, loopRecord.indexer.value)).toBe(true);
+  });
+
+  it("handles extends Record<T>, model is Record<T>, recursive discriminated union records, and envelope-none null default", async () => {
+    const [typeGraph, diag] = await compileAndDiagnoseWithRunner(
+      runner,
+      `
+      model ExtendedTags extends Record<string> {}
+      model IsTags is Record<string>;
+
+      @discriminated
+      union Tree {
+        empty: null,
+        branch: Branch,
+      }
+      model Branch {
+        children?: Record<Tree>;
+      }
+
+      @discriminated(#{envelope: "none"})
+      union NoEnvelopeWithNullDefault {
+        a: { kind: "a" },
+        null,
+      }
+
+      model IsTagsPatch is MergePatchUpdate<IsTags>;
+
+      model Foo {
+        ext?: ExtendedTags;
+        isTags?: IsTags;
+        tree?: Tree;
+        noEnv?: NoEnvelopeWithNullDefault;
+      }
+
+      @patch op update(@body body: MergePatchUpdate<Foo>): Foo;
+      @route("/is") @patch op updateIs(@body body: IsTagsPatch): IsTags;`,
+    );
+    expectDiagnosticEmpty(diag);
+    const envelope = typeGraph[0].parameters?.body?.type;
+    ok(envelope);
+    deepStrictEqual(envelope.kind, "Model");
+
+    // ext: ExtendedTags extends Record<string> -> baseModel indexer is string | null
+    const ext = getNonNullableType(checkProperty(envelope, "ext", true, "Union").type);
+    ok(ext);
+    deepStrictEqual(ext.kind, "Model");
+    ok(ext.baseModel?.indexer?.value);
+    expect(checkNullableUnion(runner.program, ext.baseModel.indexer.value)).toBe(true);
+
+    // isTags: IsTags is Record<string> -> indexer is string | null
+    const isTags = getNonNullableType(checkProperty(envelope, "isTags", true, "Union").type);
+    ok(isTags);
+    deepStrictEqual(isTags.kind, "Model");
+    ok(isTags.indexer?.value);
+    expect(checkNullableUnion(runner.program, isTags.indexer.value)).toBe(true);
+
+    // directIs: model IsTagsPatch is MergePatchUpdate<IsTags> -> indexer is string | null
+    const directIs = typeGraph[1].parameters?.body?.type;
+    ok(directIs);
+    deepStrictEqual(directIs.kind, "Model");
+    ok(directIs.indexer?.value);
+    expect(checkNullableUnion(runner.program, directIs.indexer.value)).toBe(true);
+
+    // tree: recursive @discriminated union still keeps | null on Branch.children record entries
+    const treeUnion = checkProperty(envelope, "tree", true, "Union").type;
+    expect(checkNullableUnion(runner.program, treeUnion)).toBe(true);
+    const innerTree = getNonNullableType(treeUnion);
+    ok(innerTree);
+    deepStrictEqual(innerTree.kind, "Union");
+    const branchVariant = innerTree.variants.get("branch")?.type;
+    ok(branchVariant);
+    deepStrictEqual(branchVariant.kind, "Model");
+    const childrenRecord = getNonNullableType(
+      checkProperty(branchVariant, "children", true, "Union").type,
+    );
+    ok(childrenRecord);
+    deepStrictEqual(childrenRecord.kind, "Model");
+    ok(childrenRecord.indexer?.value);
+    expect(checkNullableUnion(runner.program, childrenRecord.indexer.value)).toBe(true);
+
+    // noEnv: @discriminated(#{envelope: "none"}) with null default still keeps outer | null
+    const noEnvUnion = checkProperty(envelope, "noEnv", true, "Union").type;
+    expect(checkNullableUnion(runner.program, noEnvUnion)).toBe(true);
   });
 });
