@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Collections.Generic;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
+using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 
@@ -17,6 +19,45 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
 {
     public class CollectionResultDefinitionTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task GenerationOmitsCollectionsFileAfterAllHelpersAreRemoved(bool removeHelpers)
+        {
+            var outputPath = Path.Combine(Path.GetTempPath(), "EmptyClientCollections", Guid.NewGuid().ToString("N"));
+            CreatePagingOperation(InputResponseLocation.Body, outputPath: outputPath);
+            var generator = ScmCodeModelGenerator.Instance;
+            var collections = generator.OutputLibrary.TypeProviders.OfType<ClientCollectionsProvider>().Single();
+            Assert.That(collections.NestedTypes.Count, Is.EqualTo(4));
+            if (removeHelpers)
+            {
+                generator.AddVisitor(new RemoveCollectionHelpersVisitor());
+            }
+            try
+            {
+                await new CSharpGen().ExecuteAsync();
+
+                Assert.That(File.Exists(Path.Combine(outputPath, collections.RelativeFilePath)), Is.EqualTo(!removeHelpers));
+                Assert.That(File.Exists(Path.Combine(outputPath, "src", "Generated", "CatClient.cs")), Is.True,
+                    "Only the empty additional partial declaration is omitted, not its owning client.");
+            }
+            finally
+            {
+                if (Directory.Exists(outputPath)) { Directory.Delete(outputPath, recursive: true); }
+            }
+        }
+
+        private sealed class RemoveCollectionHelpersVisitor : LibraryVisitor
+        {
+            protected override TypeProvider? VisitType(TypeProvider type)
+            {
+                if (type is ClientCollectionsProvider)
+                {
+                    type.Update(nestedTypes: []);
+                }
+                return type;
+            }
+        }
+
         [Test]
         public void PagingHelpersAreNestedInClientCollectionsFile()
         {
@@ -624,7 +665,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
                 "Generated code should contain the continuation token paging logic.");
         }
 
-        internal static void CreatePagingOperation(InputResponseLocation responseLocation, bool isNested = false)
+        internal static void CreatePagingOperation(InputResponseLocation responseLocation, bool isNested = false, string? outputPath = null)
         {
             var inputModel = InputFactory.Model("cat", properties:
             [
@@ -652,7 +693,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
             var inputServiceMethod = InputFactory.PagingServiceMethod("getCats", operation, pagingMetadata: pagingMetadata);
             var client = InputFactory.Client("catClient", methods: [inputServiceMethod]);
 
-            MockHelpers.LoadMockGenerator(inputModels: () => [inputModel], clients: () => [client]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [inputModel], clients: () => [client], outputPath: outputPath,
+                configuration: outputPath is null ? null : "{\"package-name\":\"Sample\",\"disable-xml-docs\":true}");
         }
     }
 }

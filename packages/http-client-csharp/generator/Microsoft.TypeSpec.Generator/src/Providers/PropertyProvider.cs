@@ -39,6 +39,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
         public bool IsAdditionalProperties { get; init; }
         public FieldProvider? BackingField { get; set; }
         public PropertyProvider? BaseProperty { get; set; }
+        /// <summary>
+        /// Public leaf projections backed by this property's unchanged nested wire state.
+        /// Empty for properties which have not been flattened.
+        /// </summary>
+        public IReadOnlyList<FlattenedPropertyProvider> FlattenedProperties { get; internal set; } = [];
+        /// <summary>Tracks optional collection storage created by lazy access rather than supplied on the wire.</summary>
+        public FieldProvider? FlattenedCollectionIsLazy { get; internal set; }
+        /// <summary>Tracks the wrapper instance created by lazy collection access.</summary>
+        public FieldProvider? FlattenedCollectionLazyInstance { get; internal set; }
+        // Generated static overrides without custom accessor/storage become instance wire
+        // storage, not public projection candidates. Keep their identity and constructor slot.
+        internal bool IsRetainedFlatteningStorage { get; set; }
         public bool IsRef { get; private set; }
         internal bool IsInitOnly { get; set; }
         // Preserve the fact that a symbol has accessor/member metadata this provider cannot model.
@@ -240,7 +252,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static string AvoidPropertyNameCollision(string propertyName, string enclosingTypeName) =>
             propertyName == enclosingTypeName ? $"{propertyName}Property" : propertyName;
 
-        private static bool HasDateTimeStem(string contractName, string specStem, string enclosingTypeName)
+        internal static bool HasDateTimeStem(string contractName, string specStem, string enclosingTypeName)
         {
             if (contractName == AvoidPropertyNameCollision(enclosingTypeName, enclosingTypeName))
             {
@@ -357,7 +369,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var unwrappedType = inputProperty.Type is InputNullableType nullableType ? nullableType.Type : inputProperty.Type;
-            return unwrappedType is InputEnumType && propertyType is { IsEnum: true, IsStruct: true, IsPublic: true };
+            if (unwrappedType is not InputEnumType inputEnum || propertyType is not { IsEnum: true, IsStruct: true, IsPublic: true })
+            {
+                return false;
+            }
+
+            var enumProvider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(inputEnum);
+            return enumProvider is null || enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public);
         }
 
         /// <summary>

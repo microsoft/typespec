@@ -214,7 +214,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
         /// <inheritdoc/>
         public override void Reset()
         {
+            // Property providers are cached by the type factory, independently of this
+            // model's member cache. Undo only projection-owned mutations before rebuilding.
+            CodeModelGenerator.Instance.TypeFactory.ResetFlattenedProperties(_inputModel.Properties);
             base.Reset();
+            _baseTypeProvider = null;
             _rawDataField = null;
             _additionalPropertyFields = null;
             _additionalPropertyProperties = null;
@@ -257,6 +261,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
         protected virtual bool ShouldSkipDerivedModelProperties => false;
+        protected virtual bool SupportsExplicitPropertyFlattening => false;
+
+        // Policy is evaluated on the inner model of each wrapper, independently of
+        // explicit requests. Structural and source-view eligibility remains separate.
+        protected virtual bool SupportsSafePropertyFlattening(InputModelType model) => false;
+
+        // Getter-only response projections do not need a writable/constructible leaf.
+        // Opt in separately so existing emitter eligibility remains unchanged.
+        protected virtual bool SupportsReadOnlyPropertyFlattening => false;
+
+        internal bool UsesLegacyModelFactoryArguments => SupportsReadOnlyPropertyFlattening;
         private protected virtual bool ShouldUseFullConstructorInDerivedTypes => true;
         /// <summary>
         /// Gets whether derived models should skip overriding serialization methods from this base model.
@@ -697,7 +712,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return modelProvider;
             }
 
-            if (CustomCodeView?.BaseType is null && _inputModel.BaseModel is not null)
+            if (_inputModel.BaseModel is not null)
             {
                 var inputBaseModelProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(_inputModel.BaseModel);
                 if (inputBaseModelProvider is not null && inputBaseModelProvider.Type.AreNamesEqual(baseType))
@@ -913,7 +928,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
-        protected internal override PropertyProvider[] BuildProperties()
+        internal bool IsBuildingFlattenedProperties { get; set; }
+
+        protected internal override PropertyProvider[] BuildProperties() => BuildProperties([]);
+
+        // Derived providers can reserve infrastructure members added after this builder,
+        // without exposing their implementation types to the core flattening transform.
+        protected PropertyProvider[] BuildProperties(IReadOnlyCollection<string> reservedMemberNames) => BuildProperties(_ => reservedMemberNames);
+
+        protected PropertyProvider[] BuildProperties(Func<IReadOnlyList<(string Name, CSharpType Type)>, IReadOnlyCollection<string>> getReservedMemberNames)
         {
             var propertiesCount = _inputModel.Properties.Count;
             var properties = new List<PropertyProvider>(propertiesCount + 1);
@@ -1141,7 +1164,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 properties.AddRange(AdditionalPropertyProperties);
             }
 
-            return [.. properties];
+            return SupportsExplicitPropertyFlattening ? PropertyFlattening.Apply(this, [.. properties], SupportsSafePropertyFlattening,
+                SupportsReadOnlyPropertyFlattening, getReservedMemberNames(GetWirePropertyShapes(properties))) : [.. properties];
+        }
+
+        private IReadOnlyList<(string Name, CSharpType Type)> GetWirePropertyShapes(IReadOnlyList<PropertyProvider> properties)
+        {
+            return CustomCodeView is null
+                ? properties.Where(property => property.WireInfo != null).Select(property => (property.Name, property.Type)).ToArray()
+                : ((CanonicalTypeProvider)CanonicalView).GetWirePropertyShapes(properties);
         }
 
         private IEnumerable<InputModelType> EnumerateBaseModels()
@@ -1689,7 +1720,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 foreach (var property in model.CanonicalView.Properties)
                 {
                     if (!memberNames.Add(property.Name)
-                        || !MethodSignatureHelper.IsPublicApi(property.Modifiers) || property.WireInfo == null
+                        || !MethodSignatureHelper.IsPublicApi(property.Modifiers)
+                        || property.WireInfo == null && property is not FlattenedPropertyProvider
                         || property is { WireInfo.IsRequired: true, Type: { IsLiteral: true, IsNullable: false } })
                     {
                         continue;
@@ -2230,6 +2262,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             PropertyProvider? property = default,
             FieldProvider? field = default)
         {
+            if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
+                !HasCustomConstructorParameterForWrapper(property) &&
+                !(PropertyFlattening.UsesLegacyFactory(property) &&
+                    (property.EnclosingType as ModelProvider ?? leaves[0].EnclosingType as ModelProvider) is { } owner &&
+                    !owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
+            {
+                var useLegacyListParam = PropertyFlattening.UsesLegacyFactory(property);
+                var isSafeFlattenWrapper = property.InputProperty is InputModelProperty { Flatten: false };
+                parameters.AddRange(PropertyFlattening.GetInitializationLeaves(property, leaves)
+                    .Where(p => p.IsRequiredInConstructor && p.Path[^1].WireInfo?.IsReadOnly != true)
+                    .Select(p => useLegacyListParam && p.Type.IsList && p.AsParameter.Type.IsList &&
+                        (p.Body.HasSetter || isSafeFlattenWrapper) &&
+                        p.EnclosingType.CustomCodeView?.Properties.Any(c => c.Name == p.Name && !c.Body.HasSetter) != true
+                        ? p.AsParameter : p.AsParameter.ToPublicInputParameter()));
+                parameters.AddRange(PropertyFlattening.GetRetainedStorageParameters(property)
+                    .Where(p => p.Property?.WireInfo?.IsRequiredInConstructor == true).Select(p => p.ToPublicInputParameter()));
+                return;
+            }
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             var type = property?.Type ?? field?.Type;
 
@@ -2255,6 +2305,141 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // For the serialization constructor, we always add the property as a parameter
                 parameters.Add(parameter);
             }
+        }
+
+        internal static bool HasCustomConstructorParameterForWrapper(PropertyProvider property, IReadOnlyList<PropertyProvider>? candidateOwnerProperties = null)
+        {
+            var owner = property.EnclosingType as ModelProvider
+                ?? (property.FlattenedProperties.Count > 0 ? property.FlattenedProperties[0].EnclosingType as ModelProvider : null);
+            if (owner is null ||
+                owner.CustomCodeView is not { Constructors.Count: > 0 } custom)
+            {
+                return false;
+            }
+
+            if (owner.UsesLegacyModelFactoryArguments)
+            {
+                // If custom code already exposes a flattened public constructor for this wrapper,
+                // keep the constructor flattened (so derived models inherit the flattened base call
+                // and FilterCustomizedConstructors suppresses the owner's generated flattened overload).
+                if (property.FlattenedProperties is { Count: > 0 } wrapperLeaves &&
+                    wrapperLeaves.Where(l => l.IsRequiredInConstructor && l.Path[^1].WireInfo?.IsReadOnly != true).ToArray() is { Length: > 0 } reqLeaves &&
+                    custom.Constructors.Any(constructor =>
+                        constructor.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                        !constructor.Signature.Parameters.Any(parameter => MatchesTypeName(parameter.Type, property.Type)) &&
+                        reqLeaves.All(leaf => constructor.Signature.Parameters.Any(parameter =>
+                            MatchesTypeName(parameter.Type, leaf.Type) ||
+                            !leaf.Type.IsList && MatchesTypeName(parameter.Type.InputType, leaf.Type.InputType)))))
+                {
+                    return false;
+                }
+
+                // For legacy management models, preserve the unflattened wrapper constructor parameter
+                // when a custom public constructor already covers the exact unflattened primary signature
+                // (so FilterCustomizedConstructors suppresses the generated primary constructor rather than
+                // emitting a duplicate flattened overload), or when a standalone custom constructor accepts
+                // the wrapper alongside non-spec markers on a model without a shipped contract.
+                var unflattenedTypes = GetUnflattenedPrimaryConstructorParameterTypes(owner, candidateOwnerProperties);
+                return custom.Constructors.Any(constructor =>
+                    constructor.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                    constructor.Signature.Parameters.Any(parameter => MatchesTypeName(parameter.Type, property.Type)) &&
+                    (MatchesParameterTypes(constructor.Signature.Parameters, unflattenedTypes) ||
+                        owner.BaseModelProvider is null &&
+                        owner.LastContractView is null &&
+                        constructor.Signature.Parameters.All(parameter =>
+                            MatchesTypeName(parameter.Type, property.Type) ||
+                            owner.InputModel.Properties.All(spec => !string.Equals(spec.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)))));
+            }
+
+            return custom.Constructors.Any(constructor =>
+                constructor.Signature.Parameters.Any(parameter => MatchesTypeName(parameter.Type, property.Type)));
+        }
+
+        private static bool MatchesTypeName(CSharpType actual, CSharpType expected) =>
+            actual.AreNamesEqual(expected) ||
+            string.IsNullOrEmpty(actual.Namespace) && actual.Name == expected.Name;
+
+        private static List<CSharpType> GetUnflattenedPrimaryConstructorParameterTypes(ModelProvider owner, IReadOnlyList<PropertyProvider>? candidateOwnerProperties)
+        {
+            var types = new List<CSharpType>();
+            if (!owner.HasBaseModelProviderCycle())
+            {
+                foreach (var baseProperty in owner.GetAllBasePropertiesForConstructorInitialization(false))
+                {
+                    if (!baseProperty.IsDiscriminator)
+                    {
+                        AddUnflattenedType(types, owner.Type.IsStruct, baseProperty);
+                    }
+                }
+                foreach (var baseField in owner.GetAllBaseFieldsForConstructorInitialization())
+                {
+                    AddUnflattenedFieldType(types, owner.Type.IsStruct, baseField);
+                }
+            }
+            if (candidateOwnerProperties is not null)
+            {
+                foreach (var member in candidateOwnerProperties)
+                {
+                    AddUnflattenedType(types, owner.Type.IsStruct, member);
+                }
+            }
+            else if (!owner.IsBuildingProperties && !owner.IsBuildingFlattenedProperties)
+            {
+                foreach (var member in owner.CanonicalView.Properties)
+                {
+                    AddUnflattenedType(types, owner.Type.IsStruct, member);
+                }
+                foreach (var member in owner.CanonicalView.Fields)
+                {
+                    AddUnflattenedFieldType(types, owner.Type.IsStruct, member);
+                }
+            }
+            else
+            {
+                foreach (var inputProp in owner.InputModel.Properties)
+                {
+                    if ((owner.Type.IsStruct || (inputProp.IsRequired && inputProp.Type is not InputLiteralType)) &&
+                        !inputProp.IsReadOnly && !inputProp.IsDiscriminator &&
+                        CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(inputProp.Type) is { } csharpType)
+                    {
+                        types.Add(csharpType.InputType);
+                    }
+                }
+            }
+            return types;
+
+            static void AddUnflattenedType(List<CSharpType> list, bool isStruct, PropertyProvider prop)
+            {
+                if (prop.WireInfo is { } wire && (isStruct || (wire.IsRequiredInConstructor && !prop.Type.IsLiteral)) && !wire.IsReadOnly)
+                {
+                    list.Add(prop.AsParameter.ToPublicInputParameter().Type);
+                }
+            }
+
+            static void AddUnflattenedFieldType(List<CSharpType> list, bool isStruct, FieldProvider f)
+            {
+                if (f.WireInfo is { } wire && (isStruct || (wire.IsRequiredInConstructor && !f.Type.IsLiteral)) && !wire.IsReadOnly)
+                {
+                    list.Add(f.AsParameter.ToPublicInputParameter().Type);
+                }
+            }
+        }
+
+        private static bool MatchesParameterTypes(IReadOnlyList<ParameterProvider> actual, IReadOnlyList<CSharpType> expected)
+        {
+            if (actual.Count != expected.Count)
+            {
+                return false;
+            }
+            for (var i = 0; i < actual.Count; i++)
+            {
+                if (!MatchesTypeName(actual[i].Type, expected[i]) &&
+                    !MatchesTypeName(actual[i].Type.InputType, expected[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private MethodBodyStatement GetPropertyInitializers(
@@ -2327,6 +2512,35 @@ namespace Microsoft.TypeSpec.Generator.Providers
             PropertyProvider? property = default,
             FieldProvider? field = default)
         {
+            if (isPrimaryConstructor && property?.FlattenedProperties is { Count: > 0 } leaves &&
+                !HasCustomConstructorParameterForWrapper(property) &&
+                !(SupportsReadOnlyPropertyFlattening && !_inputModel.Usage.HasFlag(InputModelTypeUsage.Input)))
+            {
+                var hasLeafParameter = leaves.Any(p => parameterMap.ContainsKey(p.AsParameter.Name));
+                var retainedParameters = PropertyFlattening.GetRetainedStorageParameters(property);
+                var hasRetainedParameter = retainedParameters.Any(retained => parameterMap.Values.Any(parameter =>
+                    ReferenceEquals(parameter.Property, retained.Property)));
+                var preserveLegacySeparator = SupportsReadOnlyPropertyFlattening && property.WireInfo?.IsRequired == true &&
+                    !parameterMap.Values.Any(p => p.Validation != ParameterValidationType.None);
+                if (preserveLegacySeparator && !methodBodyStatements.Any(statement => ReferenceEquals(statement, MethodBodyStatement.EmptyLine)))
+                {
+                    methodBodyStatements.Insert(0, MethodBodyStatement.EmptyLine);
+                }
+                // Omitted optional leaves do not imply absent storage when a required
+                // retained wire argument still needs to initialize the wrapper.
+                if (!hasLeafParameter && !hasRetainedParameter &&
+                    (SupportsReadOnlyPropertyFlattening || leaves.All(p => p.BaselineProperty != null) ||
+                     property.WireInfo?.IsRequiredInConstructor == false && !leaves.Any(p => p.Type.IsCollection) ||
+                     property.FlattenedCollectionIsLazy != null && retainedParameters.Count == 0 ||
+                     property.WireInfo?.IsRequired != true && !leaves.Any(p => p.Type.IsCollection) && retainedParameters.Count == 0))
+                {
+                    return;
+                }
+                methodBodyStatements.Add(property.Assign(PropertyFlattening.BuildValue(property, leaves, [.. parameterMap.Values],
+                    constructMissing: property.WireInfo?.IsRequired == true && leaves.Any(p => p.Type.IsCollection) && !hasLeafParameter,
+                    publicInitialization: SupportsReadOnlyPropertyFlattening)).Terminate());
+                return;
+            }
             var wireInfo = property?.WireInfo ?? field?.WireInfo;
             // skip those non-spec properties
             if (wireInfo == null)
@@ -2361,7 +2575,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             var type = property?.Type ?? field!.Type;
 
-            if (parameterMap.TryGetValue(property?.AsParameter.Name ?? field!.AsParameter.Name, out var parameter) || Type.IsStruct)
+            if (parameterMap.TryGetValue(property?.AsParameter.Name ?? field!.AsParameter.Name, out var parameter) &&
+                !(property is not null && parameter.Property is FlattenedPropertyProvider && !ReferenceEquals(parameter.Property, property)) || Type.IsStruct)
             {
                 if (parameter != null)
                 {

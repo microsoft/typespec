@@ -164,9 +164,10 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             }
 
             var declaringTypeName = type.DeclaringType?.Name;
+            var metadataName = type.Arguments.Count > 0 ? $"{type.Name}`{type.Arguments.Count}" : type.Name;
             if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 type.Namespace,
-                type.Name,
+                metadataName,
                 declaringTypeName,
                 includeReferencedAssemblies: true) != null)
             {

@@ -88,6 +88,36 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
         }
 
         [Test]
+        public void FlattenedInternalModelsContributeBuildableAttributes()
+        {
+            const InputModelTypeUsage usage = InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            var details = InputFactory.Model("Details", usage: usage, properties:
+                [InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)]);
+            var wrapper = InputFactory.Property("details", details, isRequired: true);
+            typeof(InputModelProperty).GetProperty(nameof(InputModelProperty.Flatten))!.SetValue(wrapper, true);
+            var payload = InputFactory.Model("Payload", usage: usage, properties: [wrapper]);
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModels: () => [payload, details],
+                createModelCore: model => new ReadOnlyFlatteningModelProvider(model));
+
+            var payloadProvider = generator.Object.TypeFactory.CreateModel(payload)!;
+            Assert.That(payloadProvider.Properties.OfType<FlattenedPropertyProvider>(), Has.Exactly(1).Items);
+            var detailsProvider = generator.Object.TypeFactory.CreateModel(details)!;
+            detailsProvider.Update(modifiers:
+                detailsProvider.DeclarationModifiers & ~TypeSignatureModifiers.Public | TypeSignatureModifiers.Internal);
+
+            var buildableTypes = GetBuildableAttributes(new ModelReaderWriterContextDefinition())
+                .Select(attribute => attribute.Arguments.Single().ToDisplayString());
+
+            Assert.That(buildableTypes, Does.Contain("typeof(global::Sample.Models.Details)"));
+        }
+
+        private sealed class ReadOnlyFlatteningModelProvider(InputModelType model) : ClientModel.Providers.ScmModelProvider(model)
+        {
+            protected override bool SupportsReadOnlyPropertyFlattening => true;
+        }
+
+        [Test]
         public async Task BuildableAttributesRespectCustomizedAccessibility()
         {
             await MockHelpers.LoadMockGeneratorAsync(

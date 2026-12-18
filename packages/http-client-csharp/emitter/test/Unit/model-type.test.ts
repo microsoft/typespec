@@ -14,6 +14,42 @@ import {
   typeSpecCompile,
 } from "./utils/test-util.js";
 
+describe("Explicit property flattening", () => {
+  it("preserves TCGC explicit flatten intent", async () => {
+    const host = await createEmitterTestHost();
+    const program = await typeSpecCompile(
+      `
+      model Details { name: string; count: int32; }
+      model Payload {
+        @Legacy.flattenProperty properties: Details;
+        unmarked: Details;
+      }
+      @post op roundTrip(@body body: Payload): Payload;
+      `,
+      host,
+      { IsTCGCNeeded: true },
+    );
+    const context = await createCSharpSdkContext(createEmitterContext(program));
+    const [root] = createModel(context);
+    const payload = root.models.find((model) => model.name === "Payload");
+    ok(payload);
+    strictEqual(
+      payload.properties.find((property) => property.name === "properties")?.flatten,
+      true,
+    );
+    strictEqual(
+      payload.properties.find((property) => property.name === "unmarked")?.flatten,
+      false,
+    );
+    const details = payload.properties.find((property) => property.name === "properties")?.type;
+    strictEqual(details?.kind, "model");
+    deepStrictEqual(
+      (details as InputModelType).properties.map((property) => property.name),
+      ["name", "count"],
+    );
+  });
+});
+
 describe("Union extends", () => {
   async function compileUnion(source: string, isSseNeeded = false) {
     const host = await createEmitterTestHost();

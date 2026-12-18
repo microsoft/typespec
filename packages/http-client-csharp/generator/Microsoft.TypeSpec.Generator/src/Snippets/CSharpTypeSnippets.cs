@@ -12,11 +12,14 @@ namespace Microsoft.TypeSpec.Generator.Snippets
 {
     public static class CSharpTypeSnippets
     {
-        public static ValueExpression ToEnum(this CSharpType type, ValueExpression valueExpression)
+        public static ValueExpression ToEnum(this CSharpType type, ValueExpression valueExpression, bool preserveNull = false)
         {
             if (type.IsStruct)
             {
-                return New.Instance(type, valueExpression);
+                var instance = New.Instance(type.WithNullable(false), valueExpression);
+                return type.IsNullable && preserveNull
+                    ? new TernaryConditionalExpression(valueExpression.Is(Null), Default.CastTo(type), instance)
+                    : instance;
             }
             else if (type.IsFrameworkType && type.FrameworkType.IsEnum)
             {
@@ -28,6 +31,9 @@ namespace Microsoft.TypeSpec.Generator.Snippets
                 return valueExpression.Invoke($"To{type.Name}");
             }
         }
+
+        // Accept the name alone so member reservation does not need to construct the model's type.
+        public static string GetDeserializationMethodName(string typeName) => $"Deserialize{typeName}";
 
         public static ValueExpression Deserialize(this CSharpType type, ValueExpression element, ValueExpression? data, ValueExpression? options)
         {
@@ -45,7 +51,7 @@ namespace Microsoft.TypeSpec.Generator.Snippets
                 arguments = [element, data, options];
             }
 
-            return Static(type).Invoke($"Deserialize{type.Name}", arguments);
+            return Static(type).Invoke(GetDeserializationMethodName(type.Name), arguments);
         }
 
         public static ValueExpression ToSerial(this CSharpType type, ParameterProvider param)

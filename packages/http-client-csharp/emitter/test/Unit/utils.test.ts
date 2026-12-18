@@ -1,8 +1,6 @@
 import { listAllServiceNamespaces } from "@azure-tools/typespec-client-generator-core";
-import * as childProcess from "child_process";
 import { EventEmitter } from "events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { execCSharpGenerator } from "../../src/lib/exec-utils.js";
 import { getClientNamespaceStringHelper } from "../../src/lib/utils.js";
 import type { CSharpEmitterContext } from "../../src/sdk-context.js";
 import {
@@ -12,19 +10,22 @@ import {
   typeSpecCompile,
 } from "./utils/test-util.js";
 
+const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
+vi.mock("child_process", () => ({ spawn: spawnMock }));
+
 describe("execCSharpGenerator tests", () => {
-  let spawnMock: any;
+  let execCSharpGenerator: typeof import("../../src/lib/exec-utils.js").execCSharpGenerator;
   let sdkContext: CSharpEmitterContext;
   beforeEach(async () => {
-    vi.restoreAllMocks();
-    vi.mock("child_process", () => ({
-      spawn: vi.fn(),
-    }));
+    // Other files share the module cache (isolate: false). Reload the caller
+    // after registering this mock so a cached real spawn cannot escape it.
+    vi.resetModules();
+    vi.clearAllMocks();
+    ({ execCSharpGenerator } = await import("../../src/lib/exec-utils.js"));
     const runner = await createEmitterTestHost();
     const program = await typeSpecCompile(``, runner);
     const context = createEmitterContext(program);
     sdkContext = await createCSharpSdkContext(context);
-    spawnMock = vi.mocked(childProcess.spawn, true);
 
     const mockProc = new EventEmitter() as any;
     mockProc.stdout = new EventEmitter();

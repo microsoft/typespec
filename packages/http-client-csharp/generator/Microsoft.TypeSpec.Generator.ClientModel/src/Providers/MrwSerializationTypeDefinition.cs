@@ -43,6 +43,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string DeserializationMethodNamePrefix = "Deserialize";
         private const string WriteAction = "writing";
         private const string ReadAction = "reading";
+        internal static HashSet<string> GetReservedMemberNames(ScmModelProvider model, InputModelType input,
+            IReadOnlyList<(string Name, CSharpType Type)> properties)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            if ((input.Usage & (InputModelTypeUsage.Json | InputModelTypeUsage.Xml)) == 0)
+            {
+                return names;
+            }
+            names.UnionWith([CSharpTypeSnippets.GetDeserializationMethodName(model.Name), PersistableModelWriteCoreMethodName, PersistableModelCreateCoreMethodName]);
+            if (input.Usage.HasFlag(InputModelTypeUsage.Json) || !input.Usage.HasFlag(InputModelTypeUsage.Xml))
+            {
+                names.UnionWith([JsonModelWriteCoreMethodName, JsonModelCreateCoreMethodName]);
+            }
+            if (input.Usage.HasFlag(InputModelTypeUsage.Xml))
+            {
+                names.UnionWith([XmlWriteMethodName, XmlModelWriteCoreMethodName]);
+                if (input.Usage.HasFlag(InputModelTypeUsage.Json) && !input.IsUnknownDiscriminatorModel &&
+                    ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels.Contains(input))
+                {
+                    names.Add(GetRequestContentMethodName());
+                }
+            }
+            AddDynamicReservedMemberNames(names, model, properties);
+            return names;
+        }
+
+        private static string GetRequestContentMethodName() =>
+            "To" + ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType.Name;
+
         private static readonly IReadOnlySet<string> s_createCoreMethodNames = new HashSet<string>
         {
             JsonModelCreateCoreMethodName,
@@ -624,7 +653,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // return BinaryContent.Create(this, options);
             var requestContentType = ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType;
             return new MethodProvider(
-                new MethodSignature($"To{requestContentType.Name}", FormattableStringHelpers.FromString($"Converts the model to {requestContentType.Name} using the specified format"), MethodSignatureModifiers.Internal, requestContentType, null, [formatParameter]),
+                new MethodSignature(GetRequestContentMethodName(), FormattableStringHelpers.FromString($"Converts the model to {requestContentType.Name} using the specified format"), MethodSignatureModifiers.Internal, requestContentType, null, [formatParameter]),
                 new MethodBodyStatement[]
                 {
                     Declare("options", typeof(ModelReaderWriterOptions), New.Instance(typeof(ModelReaderWriterOptions), formatParameter), out var options),
@@ -871,7 +900,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         internal MethodProvider BuildDeserializationMethod()
         {
-            var methodName = $"{DeserializationMethodNamePrefix}{_model.Name}";
+            var methodName = CSharpTypeSnippets.GetDeserializationMethodName(_model.Name);
             var signatureModifiers = MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static;
             List<ParameterProvider> parameters = _model is ScmModelProvider { IsDynamicModel: true }
                 ? [_jsonElementDeserializationParam, _dataParameter, _serializationOptionsParameter]
@@ -2120,7 +2149,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                         propertyStatements.Add(ExperimentalApiHelpers.Suppress(
                             CreateWritePropertyStatement(property.WireInfo, property.Type, property.Name, property, property.WireInfo?.SerializationFormat,
-                                ScmModelProvider.GetNullablePropertyPresence(property)),
+                                ScmModelProvider.GetNullablePropertyPresence(property), property),
                             ExperimentalApiHelpers.GetMemberSuppressions(property)));
                     }
 
@@ -2149,7 +2178,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 propertyStatements.Add(ExperimentalApiHelpers.Suppress(
                     CreateWritePropertyStatement(property.WireInfo, property.Type, property.Name, property, property.WireInfo.SerializationFormat,
-                        ScmModelProvider.GetNullablePropertyPresence(property)),
+                        ScmModelProvider.GetNullablePropertyPresence(property), property),
                     ExperimentalApiHelpers.GetMemberSuppressions(property)));
             }
 
@@ -2174,7 +2203,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string propertyName,
             MemberExpression propertyExpression,
             SerializationFormat? serializationFormat,
-            FieldProvider? presence = null)
+            FieldProvider? presence = null,
+            PropertyProvider? property = null)
         {
             var propertySerializationName = GetJsonSerializedName(wireInfo);
             var propertySerializationFormat = wireInfo.SerializationFormat;
@@ -2241,6 +2271,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writePropertySerializationStatements,
                 presence);
 
+            if (property is { FlattenedCollectionIsLazy: { } lazy, FlattenedCollectionLazyInstance: { } lazyInstance } wrapper)
+            {
+                ValueExpression? defined = null;
+                foreach (var projection in wrapper.FlattenedProperties)
+                {
+                    ValueExpression collection = This;
+                    foreach (var part in projection.Path)
+                    {
+                        collection = collection.NullConditional().Property(part.Name);
+                    }
+                    var present = projection.Path[^1].Type.IsCollection
+                        ? OptionalSnippets.IsCollectionDefined(collection, projection.Path[^1].Type)
+                        : OptionalSnippets.IsDefined(collection);
+                    defined = defined == null ? present : defined.As<bool>().Or(present);
+                }
+                var currentWrapper = This.Property(wrapper.Name);
+                var isLazyInstance = Static(typeof(object)).Invoke(nameof(object.ReferenceEquals), [currentWrapper, lazyInstance]).As<bool>();
+                wrapInIsDefinedStatement = new IfStatement(Not(lazy.As<bool>().And(isLazyInstance)).Or(defined!.As<bool>())) { wrapInIsDefinedStatement };
+            }
             return wrapInIsDefinedStatement;
         }
 

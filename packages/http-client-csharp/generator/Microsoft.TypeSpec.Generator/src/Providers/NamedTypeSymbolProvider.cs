@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -20,8 +21,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
     internal sealed class NamedTypeSymbolProvider : TypeProvider
     {
         private static readonly ConditionalWeakTable<Compilation, string[]> _globalUsingNamespaceCandidates = new();
-        private INamedTypeSymbol _namedTypeSymbol;
+        private readonly INamedTypeSymbol _namedTypeSymbol;
         private readonly Compilation _compilation;
+        private readonly Lazy<ImmutableArray<ISymbol>> _sourceMembers;
         private string? _metadataName;
         private string? _metadataSimpleName;
         private TypeProvider? _baseTypeProvider;
@@ -30,6 +32,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             _namedTypeSymbol = namedTypeSymbol;
             _compilation = compilation;
+            _sourceMembers = new(() => namedTypeSymbol.GetMembers());
             IsExperimental = HasExperimentalAttribute(namedTypeSymbol);
         }
 
@@ -53,7 +56,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal bool IsExperimental { get; }
 
-        internal IEnumerable<string> DeclaredMemberNames => _namedTypeSymbol.GetMembers().Select(member => member.Name);
+        internal ImmutableArray<ISymbol> SourceMembers => _sourceMembers.Value;
+
+        internal IEnumerable<string> DeclaredMemberNames => SourceMembers.Select(member => member.Name);
+
+        internal ITypeSymbol? GetSourceExpressionType(ExpressionSyntax expression) =>
+            _compilation.GetSemanticModel(expression.SyntaxTree).GetTypeInfo(expression).Type;
 
         private static bool HasExperimentalAttribute(ISymbol symbol)
             => symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == typeof(ExperimentalAttribute).FullName);

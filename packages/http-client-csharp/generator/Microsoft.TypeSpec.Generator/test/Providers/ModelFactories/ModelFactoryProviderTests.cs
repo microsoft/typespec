@@ -520,6 +520,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         // still emitted, so it must constrain the generated overload. Excluding it by name would leave
         // CompatibilityModel("id") ambiguous between the two.
         [Test]
+        public void BackCompatibility_SameParameterNamesDoNotHideDifferentTypes()
+        {
+            var input = InputFactory.Model("Payload", properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [input]).Object;
+            var model = generator.TypeFactory.CreateModel(input)!;
+            var factory = generator.OutputLibrary.ModelFactory.Value;
+            var previous = new Moq.Mock<TypeProvider> { CallBase = true };
+            previous.Object.Update(methods: [new MethodProvider(new MethodSignature(model.Name, null,
+                MethodSignatureModifiers.Public | MethodSignatureModifiers.Static, model.Type, null,
+                [new ParameterProvider("value", $"Historical URI.", typeof(Uri), Snippet.Default)]), MethodBodyStatement.Empty, previous.Object)]);
+            typeof(TypeProvider).GetField("_lastContractView", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(factory, new Lazy<TypeProvider>(() => previous.Object));
+
+            factory.ProcessTypeForBackCompatibility();
+
+            var methods = factory.Methods.Where(method => method.Signature.Name == model.Name).ToArray();
+            Assert.That(methods.Length, Is.EqualTo(2));
+            Assert.That(methods.Select(method => method.Signature.Parameters.Single().Type.FrameworkType),
+                Is.EquivalentTo(new[] { typeof(string), typeof(Uri) }));
+        }
+
+        [Test]
         public async Task BackCompatibility_CustomOverloadWithDifferentTypesStillConstrains()
         {
             InputModelType model = InputFactory.Model("CompatibilityModel", properties:
@@ -1695,6 +1717,43 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
 
             var content = new TypeProviderWriter(modelFactory).Write().Content;
             Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
+        }
+
+        [Test]
+        public void NullableStructEnumConversionPreservesNull([Values] bool nullable, [Values] bool preserveNull)
+        {
+            var type = new CSharpType("JobType", "Sample.Models", isValueType: true, isNullable: nullable,
+                declaringType: null, args: [], isPublic: false, isStruct: true);
+            var parameter = new ParameterProvider("jobType", $"The job type.", typeof(string));
+
+            var expression = type.ToEnum(parameter, preserveNull).ToDisplayString();
+            Assert.That(expression.Contains("jobType is null"), Is.EqualTo(nullable && preserveNull));
+            Assert.That(expression, Does.Contain("new global::Sample.Models.JobType(jobType)"));
+        }
+
+        [Test]
+        public void ReadOnlyInternalDiscriminatorFactoryPreservesNull()
+        {
+            var discriminatorProperty = InputFactory.Property(
+                "Type",
+                InputFactory.StringEnum("toolType", [("function", "function")], access: "internal", isExtensible: true),
+                isReadOnly: true,
+                isDiscriminator: true);
+            var derivedModel = InputFactory.Model(
+                "FunctionTool",
+                properties: [discriminatorProperty],
+                discriminatedKind: "function");
+            var baseModel = InputFactory.Model(
+                "Tool",
+                properties: [discriminatorProperty],
+                discriminatorProperty: discriminatorProperty,
+                derivedModels: [derivedModel]);
+
+            MockHelpers.LoadMockGenerator(inputModelTypes: [derivedModel, baseModel]);
+            var method = CodeModelGenerator.Instance.OutputLibrary.ModelFactory.Value.Methods
+                .Single(method => method.Signature.Name == "Tool");
+
+            Assert.That(method.BodyStatements!.ToDisplayString(), Does.Contain("@type is null"));
         }
 
         // A factory method is still generated when the discriminator extensible enum is made internal via custom code.

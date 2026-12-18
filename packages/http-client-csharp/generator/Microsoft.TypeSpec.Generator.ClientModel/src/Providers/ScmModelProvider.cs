@@ -33,6 +33,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly InputModelType _inputModel;
         private readonly Dictionary<PropertyProvider, FieldProvider> _nullablePropertyPresence = [];
 
+        protected override bool SupportsExplicitPropertyFlattening =>
+            (_inputModel.Usage.HasFlag(InputModelTypeUsage.Json) || SupportsReadOnlyPropertyFlattening) &&
+            !_inputModel.Usage.HasFlag(InputModelTypeUsage.Xml) &&
+            !_inputModel.Usage.HasFlag(InputModelTypeUsage.MultipartFormData);
+
+        protected override bool SupportsSafePropertyFlattening(InputModelType model) =>
+            ScmCodeModelGenerator.Instance.IsSafeFlattenEnabled;
+
         // MRW and multipart serialization can add an empty constructor with an implicit base() call.
         // Do not invent default arguments for a framework base when that call cannot be made safely.
         protected override bool RequiresParameterlessBaseConstructor
@@ -141,12 +149,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         protected override FieldProvider[] BuildFields()
         {
             var fields = base.BuildFields().ToList();
-            HashSet<string>? fieldNames = null;
+            var fieldNames = fields.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
             foreach (var property in Properties)
             {
+                foreach (var field in GetOwnedFlattenStateFields(property))
+                {
+                    if (fieldNames.Add(field.Name))
+                    {
+                        fields.Add(field);
+                    }
+                }
                 if (_nullablePropertyPresence.TryGetValue(property, out var presence) && presence.EnclosingType == this)
                 {
-                    fieldNames ??= new HashSet<string>(fields.Select(f => f.Name), StringComparer.Ordinal);
                     if (property.BackingField is { } backingField && fieldNames.Add(backingField.Name))
                     {
                         fields.Add(backingField);
@@ -176,23 +190,51 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return [JsonPatchField, .. updatedFields];
         }
 
+        private IEnumerable<FieldProvider> GetOwnedFlattenStateFields(PropertyProvider property)
+        {
+            // A mapped customization can hide the generated wrapper. Its surviving
+            // projection still carries the original state fields in its wire path.
+            IReadOnlyList<PropertyProvider> wrappers = property.FlattenedCollectionIsLazy != null ? [property] :
+                property is FlattenedPropertyProvider projection ? projection.Path : [];
+            foreach (var wrapper in wrappers)
+            {
+                if (wrapper.FlattenedCollectionIsLazy is { } lazy && ReferenceEquals(lazy.EnclosingType, this))
+                {
+                    yield return lazy;
+                }
+                if (wrapper.FlattenedCollectionLazyInstance is { } instance && ReferenceEquals(instance.EnclosingType, this))
+                {
+                    yield return instance;
+                }
+            }
+        }
+
         protected override PropertyProvider[] BuildProperties()
         {
+            IReadOnlyCollection<string> GetReservedMemberNames(IReadOnlyList<(string Name, CSharpType Type)> wireProperties)
+            {
+                var names = MrwSerializationTypeDefinition.GetReservedMemberNames(this, _inputModel, wireProperties);
+                if (JsonPatchProperty is { } patch)
+                {
+                    names.Add(patch.Name);
+                }
+                return names;
+            }
             PropertyProvider[] properties;
             if (JsonPatchProperty is null)
             {
-                properties = base.BuildProperties();
+                properties = base.BuildProperties(GetReservedMemberNames);
             }
             // For dynamic models with BinaryData additional properties (Record<unknown>),
             // skip generating AdditionalProperties since JsonPatch handles dynamic properties.
             // Exception: when backcompat requires preserving AdditionalProperties from the last contract.
             else if (SupportsBinaryDataAdditionalProperties && !NeedsBackCompatAdditionalProperties)
             {
-                properties = [JsonPatchProperty, .. base.BuildProperties().Where(p => !p.IsAdditionalProperties)];
+                properties = [JsonPatchProperty, .. base.BuildProperties(GetReservedMemberNames).Where(p => !p.IsAdditionalProperties)];
             }
             else
             {
-                properties = [JsonPatchProperty, .. base.BuildProperties()];
+                properties = [JsonPatchProperty, .. base.BuildProperties(GetReservedMemberNames)];
             }
 
             AddNullablePropertyPresence(properties);
@@ -281,6 +323,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var baseFields = base.BuildFields();
             var baseModels = GetPresenceBaseModels();
             var reservedNames = new HashSet<string>(properties.Select(p => p.Name));
+            reservedNames.UnionWith(properties.Where(p => p.FlattenedCollectionIsLazy != null).Select(p => p.FlattenedCollectionIsLazy!.Name));
+            reservedNames.UnionWith(properties.Where(p => p.FlattenedCollectionLazyInstance != null).Select(p => p.FlattenedCollectionLazyInstance!.Name));
             reservedNames.UnionWith(baseFields.Select(f => f.Name));
             reservedNames.UnionWith(CustomCodeView?.Fields.Select(f => f.Name) ?? []);
             reservedNames.UnionWith(CustomCodeView?.Properties.Select(p => p.Name) ?? []);
@@ -505,7 +549,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (JsonPatchField != null)
             {
 #pragma warning disable SCME0001
-                updatedBody.Add(JsonPatchField.As<JsonPatch>().SetPropagators(new MemberExpression(null, "PropagateSet"), new MemberExpression(null, "PropagateGet")));
+                updatedBody.Add(JsonPatchField.As<JsonPatch>().SetPropagators(new MemberExpression(null, MrwSerializationTypeDefinition.PropagateSetMethodName), new MemberExpression(null, MrwSerializationTypeDefinition.PropagateGetMethodName)));
 #pragma warning restore SCME0001
                 return true;
             }
@@ -515,7 +559,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 // Derived model has dynamic properties but inherits the JsonPatch field from base
                 // We need to call SetPropagators on the inherited patch field
 #pragma warning disable SCME0001
-                updatedBody.Add(BaseJsonPatchProperty.Value.As<JsonPatch>().SetPropagators(new MemberExpression(null, "PropagateSet"), new MemberExpression(null, "PropagateGet")));
+                updatedBody.Add(BaseJsonPatchProperty.Value.As<JsonPatch>().SetPropagators(new MemberExpression(null, MrwSerializationTypeDefinition.PropagateSetMethodName), new MemberExpression(null, MrwSerializationTypeDefinition.PropagateGetMethodName)));
 #pragma warning restore SCME0001
                 return true;
             }

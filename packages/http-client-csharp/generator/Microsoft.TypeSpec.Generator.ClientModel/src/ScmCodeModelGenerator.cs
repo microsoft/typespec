@@ -60,6 +60,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
             _instance = this;
         }
 
+        /// <summary>
+        /// Controls automatic safe property flattening for generators derived from this generator.
+        /// Override to return true to opt in. Explicit decorator-driven flattening is independent
+        /// of this hook. Structural eligibility is checked separately.
+        /// </summary>
+        protected virtual bool EnableSafeFlatten() => false;
+
+        // Central policy for the upstream flatten transformation; this is enablement, not
+        // structural eligibility (which must also account for customizations and wire shape).
+        internal bool IsSafeFlattenEnabled => EnableSafeFlatten();
+
         protected override void Configure()
         {
             base.Configure();

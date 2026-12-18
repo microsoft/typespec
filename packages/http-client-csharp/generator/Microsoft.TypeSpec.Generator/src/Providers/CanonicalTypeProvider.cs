@@ -39,6 +39,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 _specPropertiesMap.TryAdd(name, property);
                 _exactSpecPropertyNames.Add(name);
             }
+            foreach (var property in _specProperties)
+            {
+                _specPropertiesMap.TryAdd(property.Name, property);
+            }
             foreach (var replacement in externalReplacements)
             {
                 _specPropertiesMap.TryAdd(replacement.EmittedName, replacement.Property);
@@ -50,7 +54,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
             _serializedNameMap = BuildSerializationNameMap();
             _renamedProperties = (_generatedTypeProvider.CustomCodeView?.Properties ?? [])
-                .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
+                .Where(p => p.OriginalName != null).SelectMany(p =>
+                {
+                    var originalName = p.OriginalName!;
+                    // Reserve every raw/emitted/acronym alias of this exact wire identity.
+                    // A distinct exact-case spec property keeps its own aliases.
+                    return TryGetSpecProperty(originalName, out var original)
+                        ? _specPropertiesMap.Where(pair => pair.Value == original).Select(pair => pair.Key).Append(originalName)
+                        : [originalName];
+                }).ToHashSet();
             _renamedFields = (_generatedTypeProvider.CustomCodeView?.Fields ?? [])
                 .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
         }
@@ -141,16 +153,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var generatedPropertiesBySpecName = _generatedTypeProvider.GeneratedPropertiesBySpecName;
             var customProperties = _generatedTypeProvider.CustomCodeView?.Properties ?? [];
 
-            // Exact emitted names take precedence over canonical aliases. A canonical alias from an earlier
-            // property must not shadow a later property that actually emits that name.
-            foreach (var generatedProperty in generatedPropertiesBySpecName.Values)
-            {
-                if (generatedProperty.InputProperty is InputModelProperty preservedSpecProperty &&
-                    _exactSpecPropertyNames.Add(generatedProperty.Name))
-                {
-                    _specPropertiesMap[generatedProperty.Name] = preservedSpecProperty;
-                }
-            }
+            RegisterGeneratedPropertyNames(generatedPropertiesBySpecName.Values);
 
             // Update the serializedName of generated properties if necessary
             foreach (var generatedProperty in generatedProperties)
@@ -176,6 +179,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     customProperty.WireInfo = new PropertyWireInformation(specProperty);
                     customProperty.IsDiscriminator = customProperty.WireInfo.IsDiscriminator;
                     customProperty.Update(description: customProperty.WireInfo.Description);
+
+                    var generatedProperty = generatedPropertiesBySpecName.Values
+                        .FirstOrDefault(property => property.InputProperty == specProperty);
+                    if (generatedProperty?.FlattenedProperties is { Count: > 0 } flattenedProperties &&
+                        (generatedProperty.FlattenedCollectionIsLazy is not null ||
+                            customProperty.Modifiers is MethodSignatureModifiers.Internal or MethodSignatureModifiers.Private ||
+                            !customProperty.Body.HasSetter))
+                    {
+                        customProperty.FlattenedProperties = flattenedProperties;
+                        if (PropertyFlattening.UsesLegacyFactory(generatedProperty))
+                        {
+                            PropertyFlattening.MarkLegacyFactoryWrapper(customProperty);
+                        }
+                    }
+                    if (generatedProperty?.FlattenedCollectionIsLazy is { } lazy)
+                    {
+                        customProperty.FlattenedCollectionIsLazy = lazy;
+                        customProperty.FlattenedCollectionLazyInstance = generatedProperty.FlattenedCollectionLazyInstance;
+                    }
 
                     _propertyProviderMap[specProperty] = customProperty;
                 }
@@ -251,7 +273,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 foreach (var prop in customProperties)
                 {
                     // Check if custom property is in spec.
-                    if ((prop.OriginalName != null && TryGetSpecProperty(prop.OriginalName, out var specProp)) ||
+                    // A redefined instance alias retains the existing canonical filtering
+                    // contract. An unrelated static helper must remain outside wire storage.
+                    if (TryGetSpecProperty(prop, out var specProp) ||
+                        !prop.Modifiers.HasFlag(MethodSignatureModifiers.Static) &&
                         _specPropertiesMap.TryGetValue(prop.Name, out specProp))
                     {
                         inputProperties.Add(specProp);
@@ -350,7 +375,77 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. FilterCustomizedFields(generatedFields), .. customFields];
         }
 
-        private bool TryGetSpecProperty(
+        internal IReadOnlyList<(string Name, CSharpType Type)> GetWirePropertyShapes(IReadOnlyList<PropertyProvider> generatedProperties)
+        {
+            RegisterGeneratedPropertyNames(generatedProperties);
+            var replacements = new Dictionary<InputModelProperty, PropertyProvider>();
+            var fieldInputs = new HashSet<InputModelProperty>();
+            var independent = new List<PropertyProvider>();
+            foreach (var property in _generatedTypeProvider.CustomCodeView?.Properties ?? [])
+            {
+                if (TryGetSpecProperty(property, out var input))
+                {
+                    // Canonical property construction processes explicit claims in order;
+                    // the last replacement owns the emitted wire slot.
+                    replacements[input] = property;
+                }
+                else if ((property.Modifiers.HasFlag(MethodSignatureModifiers.Static) || !_specPropertiesMap.ContainsKey(property.Name)) &&
+                    (_serializedNameMap.ContainsKey(property.Name) ||
+                    property.OriginalName is { } original && _serializedNameMap.ContainsKey(original)))
+                {
+                    independent.Add(property);
+                }
+            }
+            foreach (var field in _generatedTypeProvider.CustomCodeView?.Fields ?? [])
+            {
+                if (TryGetSpecProperty(field, out var input))
+                {
+                    fieldInputs.Add(input);
+                }
+            }
+            var result = new List<(string, CSharpType)>();
+            foreach (var property in generatedProperties.Where(property => property.WireInfo != null))
+            {
+                if (property.InputProperty is InputModelProperty input)
+                {
+                    if (replacements.TryGetValue(input, out var replacement))
+                    {
+                        result.Add((replacement.Name, replacement.Type.ApplyInputSpecProperty(input)));
+                        continue;
+                    }
+                    if (fieldInputs.Contains(input))
+                    {
+                        // Dynamic propagation enumerates canonical properties, not fields.
+                        continue;
+                    }
+                }
+                result.Add((property.Name, property.Type));
+            }
+            result.AddRange(independent.Select(property => (property.Name, property.Type.ApplyInputSpecProperty(null))));
+            return result;
+        }
+
+        internal void RegisterGeneratedPropertyNames(IEnumerable<PropertyProvider> generatedProperties)
+        {
+            // Exact emitted names take precedence over aliases, but never over
+            // another input's exact declaration name.
+            foreach (var property in generatedProperties)
+            {
+                if (property.InputProperty is InputModelProperty input && _exactSpecPropertyNames.Add(property.Name))
+                {
+                    _specPropertiesMap[property.Name] = input;
+                }
+            }
+            foreach (var property in _generatedTypeProvider.CustomCodeView?.Properties ?? [])
+            {
+                if (property.OriginalName is { } originalName && TryGetSpecProperty(originalName, out var input))
+                {
+                    _renamedProperties.UnionWith(_specPropertiesMap.Where(pair => pair.Value == input).Select(pair => pair.Key));
+                }
+            }
+        }
+
+        internal bool TryGetSpecProperty(
             PropertyProvider customProperty,
             [NotNullWhen(true)] out InputModelProperty? candidateSpecProperty)
         {
@@ -370,7 +465,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return false;
         }
 
-        private bool TryGetSpecProperty(FieldProvider customField, [NotNullWhen(true)] out InputModelProperty? candidateSpecProperty)
+        internal bool TryGetSpecProperty(FieldProvider customField, [NotNullWhen(true)] out InputModelProperty? candidateSpecProperty)
         {
             if (customField.OriginalName != null && TryGetSpecProperty(customField.OriginalName, out candidateSpecProperty))
             {

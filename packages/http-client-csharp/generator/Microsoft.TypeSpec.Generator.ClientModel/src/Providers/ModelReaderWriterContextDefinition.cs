@@ -47,7 +47,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var customizedBuildableTypes = BuildCustomizedBuildableTypes();
 
             // Add ModelReaderWriterBuildableAttribute for all IPersistableModel types
-            (HashSet<CSharpType> buildableTypes, HashSet<TypeProvider> buildableProviders) = CollectBuildableTypes();
+            (HashSet<CSharpType> buildableTypes, HashSet<TypeProvider> buildableProviders, HashSet<TypeProvider> flattenedProviders) = CollectBuildableTypes();
             foreach (var type in buildableTypes)
             {
                 if (!type.FrameworkType.IsVisible || customizedBuildableTypes.Contains(GetTypeIdentity(type)))
@@ -69,7 +69,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
             foreach (var provider in buildableProviders)
             {
-                if (!IsPublicApi(provider)
+                if (!IsPublicApi(provider) && !flattenedProviders.Contains(provider)
                     || !ShouldWriteProvider(provider)
                     || customizedBuildableTypes.Contains(GetTypeIdentity(provider.Type)))
                 {
@@ -281,13 +281,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// Collects all types that implement IPersistableModel, including all models and their properties
         /// that are also IPersistableModel types, recursively without duplicates.
         /// </summary>
-        private (HashSet<CSharpType> BuildableTypes, HashSet<TypeProvider> BuildableProviders) CollectBuildableTypes()
+        private (HashSet<CSharpType> BuildableTypes, HashSet<TypeProvider> BuildableProviders, HashSet<TypeProvider> FlattenedProviders) CollectBuildableTypes()
         {
             using var lookupScope = BeginResolvableTypeLookupScope();
             var visitedTypes = new HashSet<CSharpType>(s_cSharpTypeNameComparer);
             var visitedTypeProviders = new HashSet<TypeProvider>(s_typeProviderNameComparer);
             var visitedBaseProviders = new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);
             var buildableProviders = new HashSet<TypeProvider>(s_typeProviderNameComparer);
+            var flattenedProviders = new HashSet<TypeProvider>(s_typeProviderNameComparer);
             var buildableTypes = new HashSet<CSharpType>(s_cSharpTypeNameComparer);
             // Base-model traversal can encounter equivalent provider instances that are not reference-equal to
             // the output-library roots, so keep the output-library provider set name-comparable.
@@ -309,10 +310,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     buildableProviders.Add(provider);
                 }
 
-                CollectBuildableTypeProvidersRecursive(provider, visitedTypes, visitedTypeProviders, visitedBaseProviders, buildableProviders, buildableTypes);
+                CollectBuildableTypeProvidersRecursive(provider, visitedTypes, visitedTypeProviders, visitedBaseProviders,
+                    buildableProviders, flattenedProviders, buildableTypes);
             }
 
-            return (buildableTypes, buildableProviders);
+            return (buildableTypes, buildableProviders, flattenedProviders);
         }
 
         /// <summary>
@@ -340,6 +342,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             HashSet<TypeProvider> visitedTypeProviders,
             HashSet<TypeProvider> visitedBaseProviders,
             HashSet<TypeProvider> buildableProviders,
+            HashSet<TypeProvider> flattenedProviders,
             HashSet<CSharpType> buildableTypes)
         {
             // Avoid duplicate processing
@@ -351,7 +354,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // Process all providers to discover types from methods and properties
             if (currentProvider is not null)
             {
-                CollectBuildableTypesRecursiveCore(currentProvider, visitedTypes, visitedTypeProviders, visitedBaseProviders, buildableProviders, buildableTypes);
+                CollectBuildableTypesRecursiveCore(currentProvider, visitedTypes, visitedTypeProviders, visitedBaseProviders,
+                    buildableProviders, flattenedProviders, buildableTypes);
             }
         }
 
@@ -361,11 +365,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             HashSet<TypeProvider> visitedTypeProviders,
             HashSet<TypeProvider> visitedBaseProviders,
             HashSet<TypeProvider> buildableProviders,
+            HashSet<TypeProvider> flattenedProviders,
             HashSet<CSharpType> buildableTypes)
         {
             // Process all properties of the provider (includes both generated and custom code properties)
             foreach (var property in provider.CanonicalView.Properties)
             {
+                if (property.FlattenedProperties.Count > 0 &&
+                    ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(property.Type, out var flattenedProvider) &&
+                    flattenedProvider is ModelProvider flattenedModel && ShouldWriteProvider(flattenedModel))
+                {
+                    if (ShouldAddStandaloneBuildableProvider(flattenedModel))
+                    {
+                        buildableProviders.Add(flattenedModel);
+                        flattenedProviders.Add(flattenedModel);
+                    }
+                    CollectBuildableTypeProvidersRecursive(flattenedModel, visitedTypes, visitedTypeProviders, visitedBaseProviders,
+                        buildableProviders, flattenedProviders, buildableTypes);
+                }
+
                 var propertyType = property.Type.IsCollection ? GetInnerMostElement(property.Type) : property.Type;
 
                 // we only care about types that is framework type
@@ -399,7 +417,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 var baseModelProvider = modelProvider.BaseModelProvider;
                 if (visitedBaseProviders.Add(baseModelProvider))
                 {
-                    CollectBuildableTypesRecursiveCore(baseModelProvider, visitedTypes, visitedTypeProviders, visitedBaseProviders, buildableProviders, buildableTypes);
+                    CollectBuildableTypesRecursiveCore(baseModelProvider, visitedTypes, visitedTypeProviders, visitedBaseProviders,
+                        buildableProviders, flattenedProviders, buildableTypes);
                 }
             }
             else

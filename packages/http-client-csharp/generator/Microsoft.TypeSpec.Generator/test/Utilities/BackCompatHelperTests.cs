@@ -504,5 +504,25 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             private protected override TypeProvider? BuildLastContractView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
                 => new TestTypeProvider(methods: [previous]);
         }
+
+        [Test]
+        public async Task GetUnavailableTypesResolvesGenericTypeInCurrentCompilation()
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Task.FromResult(compilation));
+
+            var genericType = new CSharpType(
+                "DataFactoryElement",
+                "External.Expressions",
+                false,
+                false,
+                null,
+                [new CSharpType(typeof(string))],
+                true,
+                false);
+
+            var unavailable = BackCompatHelper.GetUnavailableTypes([genericType]);
+            Assert.IsEmpty(unavailable);
+        }
     }
 }

@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommandLineParser" />
+    <PackageReference Include="Humanizer.Core" />
     <PackageReference Include="Microsoft.Build" />
     <PackageReference Include="System.ComponentModel.Composition" />
     <PackageReference Include="NuGet.Configuration" />
