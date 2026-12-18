@@ -276,7 +276,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var urlNormalizedName = operationName.NormalizeCSharpUrlSuffix();
-            var normalizedName = urlNormalizedName.NormalizeCSharpAcronyms();
+            var normalizedName = IsPublicOperation(serviceMethod.Operation) && MethodSignatureHelper.IsPublicApi(this)
+                ? urlNormalizedName.NormalizeCSharpAcronyms() : urlNormalizedName;
             if (normalizedName == operationName)
             {
                 return operationName;
@@ -459,15 +460,55 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         internal static (string Name, string Namespace, string OriginalName) GetNameForCollisionCheck(InputClient inputClient)
+            => GetNameForCollisionCheckCore(inputClient, checkCollisions: true);
+
+        private static (string Name, string Namespace, string OriginalName) GetNameForCollisionCheckCore(InputClient inputClient, bool checkCollisions = false)
         {
             // Constructing a client here can resolve parameter models and reenter the model-name index.
             var typeNamespace = string.IsNullOrEmpty(inputClient.Namespace)
                 ? ScmCodeModelGenerator.Instance.TypeFactory.PrimaryNamespace
                 : ScmCodeModelGenerator.Instance.TypeFactory.GetCleanNameSpace(inputClient.Namespace);
-            var name = inputClient.IsExactName ? inputClient.Name : NormalizeTypeNameForNewContract(
-                inputClient.Name.ToIdentifierName(), typeNamespace, null, static name => name.NormalizeCSharpAcronyms());
+            var name = GetClientName(inputClient, typeNamespace, checkCollisions);
             var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
             return (customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, name);
+        }
+
+        private static string GetClientName(InputClient inputClient, string typeNamespace, bool checkCollisions = true)
+        {
+            var originalName = inputClient.IsExactName ? inputClient.Name : inputClient.Name.ToIdentifierName();
+            var name = inputClient.IsExactName ? originalName : NormalizeTypeNameForNewContract(
+                originalName, typeNamespace, null, static value => value.NormalizeCSharpAcronyms());
+            if (!checkCollisions || name == originalName)
+            {
+                return name;
+            }
+
+            var generator = ScmCodeModelGenerator.Instance;
+            var input = generator.InputLibrary.InputNamespace;
+            var reserved = input.Clients.Where(other => !ReferenceEquals(other, inputClient))
+                .Select(other => GetNameForCollisionCheckCore(other).Name)
+                .Concat(input.Models.Where(model => model.External is null && model.Namespace == inputClient.Namespace)
+                    .Select(model => GetDeclaredName(model.Name, model.IsExactName)))
+                .Concat(input.Enums.Where(choice => choice.External is null && choice.Namespace == inputClient.Namespace)
+                    .Select(choice => GetDeclaredName(choice.Name, choice.IsExactName)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!reserved.Contains(name))
+            {
+                return name;
+            }
+
+            name = originalName;
+            for (int suffix = 1; reserved.Contains(name); suffix++)
+            {
+                name = $"{originalName}{suffix}";
+            }
+            return name;
+
+            string GetDeclaredName(string declaredName, bool exact)
+            {
+                var identifier = exact ? declaredName : declaredName.ToIdentifierName();
+                return generator.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, identifier)?.Name ?? identifier;
+            }
         }
 
         /// <summary>
@@ -574,7 +615,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var parameters = new List<ParameterProvider>(_additionalClientFields.Value.Count);
             foreach (var field in _additionalClientFields.Value)
             {
-                parameters.Add(field.AsParameter);
+                var input = _allClientParameters.FirstOrDefault(p => "_" + p.Name.ToVariableName() == field.Name);
+                var parameter = input is null ? field.AsParameter : ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(input);
+                if (parameter is null)
+                {
+                    continue;
+                }
+                parameter.Field = field;
+                if (input is not null)
+                {
+                    parameter.Update(name: GetParameterName(input, _allClientParameters, MethodSignatureHelper.IsPublicApi(this)));
+                }
+                parameters.Add(parameter);
             }
             return parameters;
         }
@@ -649,9 +701,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", $"{Name}.cs");
 
-        protected override string BuildName() => _inputClient.IsExactName
-            ? _inputClient.Name
-            : NormalizeTypeNameForNewContract(_inputClient.Name.ToIdentifierName());
+        protected override string BuildName() => GetClientName(_inputClient, BuildNamespace());
 
         protected override string? BuildOriginalName() => _inputClient.IsExactName ? null : _inputClient.Name.ToIdentifierName();
 
@@ -1088,7 +1138,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // other required parameters (non-auth, non-endpoint) in primary constructor order
             foreach (var param in ClientSettings.OtherRequiredParams)
             {
-                var propName = ClientSettings.GetSettingPropertyName(param.Name.ToIdentifierName());
+                var propName = ClientSettings.GetSettingPropertyName(param);
                 var propAccess = new MemberExpression(new NullConditionalExpression(settingsParam), propName);
                 // Value types (enums, primitives) need ?? default since null-conditional returns T?
                 ValueExpression arg = param.Type.IsValueType
@@ -1278,9 +1328,29 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (param != null)
             {
                 param.Field = Fields.FirstOrDefault(f => f.Name == "_" + parameter.Name);
+                param.Update(name: GetParameterName(parameter, _allClientParameters, MethodSignatureHelper.IsPublicApi(this)));
             }
 
             return param;
+        }
+
+        internal static bool IsPublicOperation(InputOperation operation)
+            => operation.Accessibility is null or "public" or "protected" or "protected internal";
+
+        internal static string GetParameterName(InputParameter input, IReadOnlyList<InputParameter> siblings, bool isPublic)
+        {
+            var name = !input.IsExactName && input.Type.IsDateTimeInputType()
+                ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+            if (input.IsExactName || !isPublic)
+            {
+                return name;
+            }
+
+            var canonicalName = name.NormalizeCSharpAcronyms(useCamelCase: true);
+            return canonicalName != name && siblings.Any(other => !ReferenceEquals(other, input) &&
+                (other.Name == canonicalName || (!other.IsExactName &&
+                other.Name.NormalizeCSharpAcronyms(other.Type.IsDateTimeInputType(), useCamelCase: true) == canonicalName)))
+                ? name : canonicalName;
         }
 
         private MethodBodyStatement[] BuildPrimaryConstructorBody(IReadOnlyList<ParameterProvider> primaryConstructorParameters, AuthFields? authFields, ParameterProvider? authPolicyParam, ClientOptionsProvider? clientOptionsProvider, ParameterProvider? clientOptionsParameter, bool addExplicitValidation = false)

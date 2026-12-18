@@ -114,6 +114,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
+        [TestCase("IoHTTPVMRequest", false, "IOHttpVmContent")]
+        [TestCase("ECDSAKey", false, "ECDsaKey")]
+        [TestCase("IoTHub", false, "IoTHub")]
+        [TestCase("HTTPWidget", true, "HTTPWidget")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -132,6 +136,32 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var modelProvider = new ModelProvider(inputModel);
 
             Assert.AreEqual(expectedName, modelProvider.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AcronymTypeCollisionsPreserveDistinctInputIdentities(bool reverseOrder)
+        {
+            var first = InputFactory.Model("HTTPWidget");
+            var canonical = InputFactory.Model("HttpWidget", isExactName: true);
+            var wrapper = InputFactory.Model("Wrapper", properties:
+            [
+                InputFactory.Property("first", first),
+                InputFactory.Property("second", canonical)
+            ]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder
+                ? [canonical, first, wrapper] : [first, canonical, wrapper]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var firstProvider = factory.CreateModel(first)!;
+            var canonicalProvider = factory.CreateModel(canonical)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual("HttpWidget", canonicalProvider.Name);
+            Assert.AreNotEqual(firstProvider.RelativeFilePath.ToUpperInvariant(), canonicalProvider.RelativeFilePath.ToUpperInvariant());
+            Assert.AreSame(firstProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+            Assert.AreSame(canonicalProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
+            Assert.AreEqual("HTTPWidget", first.Name);
+            Assert.AreEqual("HttpWidget", canonical.Name);
         }
 
         [TestCase("WidgetResponse", false, "WidgetResult")]

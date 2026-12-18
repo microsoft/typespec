@@ -27,6 +27,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         internal const string ClientSettingsDiagnosticId = "SCME0002";
 
         private readonly ClientProvider _clientProvider;
+        private readonly Lazy<(ParameterProvider Parameter, PropertyProvider Property)[]> _requiredParameterProperties;
         private readonly HashSet<string> _reportedUnsupportedCustomParameters = [];
 
 #pragma warning disable SCME0002 // ClientSettings is for evaluation purposes only
@@ -51,7 +52,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         null,
                         MethodSignatureModifiers.Public,
                         endpointType.WithNullable(true),
-                        inputEndpointParam.Name.ToIdentifierName(),
+                        GetPropertyName(inputEndpointParam.Name.ToIdentifierName(), inputEndpointParam.Name.ToIdentifierName(), inputEndpointParam.IsExactName),
                         new AutoPropertyBody(true),
                         this,
                         suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(inputEndpointParam.Type));
@@ -59,20 +60,38 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // Collect non-endpoint, non-apiVersion required parameters (auth params come separately via InputClient.Auth)
-            OtherRequiredParams = inputClient.Parameters
-                .Where(p => p.IsRequired && !p.IsApiVersion &&
-                            !(p is InputEndpointParameter ep && ep.IsEndpoint))
-                .Select(p => ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(p))
-                .Where(p => p != null)
-                .Select(p => p!)
-                .ToList();
+            _requiredParameterProperties = new(() =>
+            {
+                var parameters = clientProvider.ClientParameters.Where(p =>
+                    p.InputParameter is { IsRequired: true, IsApiVersion: false } input && inputClient.Parameters.Contains(input)).ToArray();
+                return parameters.Select(parameter =>
+                {
+                    var originalName = parameter.InputParameter!.Name.ToIdentifierName();
+                    var name = parameter.Name.ToIdentifierName();
+                    var canonicalName = GetPropertyName(originalName, name, parameter.InputParameter.IsExactName);
+                    if (parameters.Any(other => !ReferenceEquals(other, parameter) && other.Name.ToIdentifierName() == canonicalName))
+                    {
+                        canonicalName = originalName;
+                    }
+                    return (parameter, new PropertyProvider(null, MethodSignatureModifiers.Public,
+                        parameter.Type.WithNullable(true), canonicalName, new AutoPropertyBody(true), this,
+                        suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(parameter.InputParameter.Type)));
+                }).ToArray();
+            });
         }
 
         /// <summary>Gets the endpoint property (name and type) when the client has an endpoint parameter.</summary>
         internal PropertyProvider? EndpointProperty { get; }
 
         /// <summary>Gets non-endpoint, non-auth required parameters that have settings properties.</summary>
-        internal IReadOnlyList<ParameterProvider> OtherRequiredParams { get; }
+        internal IReadOnlyList<ParameterProvider> OtherRequiredParams => _requiredParameterProperties.Value.Select(pair => pair.Parameter).ToArray();
+
+        internal string GetSettingPropertyName(ParameterProvider parameter)
+            => GetSettingPropertyName(_requiredParameterProperties.Value.Single(pair => ReferenceEquals(pair.Parameter, parameter)).Property.Name);
+
+        private string GetPropertyName(string originalName, string name, bool exact)
+            => exact || HasCustomMember(originalName) || LastContractView?.Properties.Any(property => property.Name == originalName) == true
+                ? originalName : name.NormalizeCSharpAcronyms();
 
         protected override FormattableString BuildDescription()
             => $"Represents the settings used to configure a {_clientProvider.Type:C} that can be loaded from an {IConfigurationSectionType:C}.";
@@ -99,16 +118,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 properties.Add(EndpointProperty);
             }
 
-            foreach (var param in OtherRequiredParams)
+            foreach (var pair in _requiredParameterProperties.Value)
             {
-                properties.Add(new PropertyProvider(
-                    null,
-                    MethodSignatureModifiers.Public,
-                    param.Type.WithNullable(true),
-                    param.Name.ToIdentifierName(),
-                    new AutoPropertyBody(true),
-                    this,
-                    suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter?.Type)));
+                properties.Add(pair.Property);
             }
 
             // Include custom constructor parameters from custom code (e.g., hand-written constructors
@@ -175,9 +187,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             foreach (var param in OtherRequiredParams)
             {
-                var propName = param.Name.ToIdentifierName();
-                AppendBindingForProperty(body, sectionParam, GetSettingPropertyName(propName), param.Name.ToVariableName(), param.Type,
-                    fallbackConfigKey: propName, suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter?.Type));
+                var propName = GetSettingPropertyName(param);
+                AppendBindingForProperty(body, sectionParam, propName, param.Name.ToVariableName(), param.Type,
+                    fallbackConfigKey: param.InputParameter!.Name.ToIdentifierName(), suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter.Type));
             }
 
             // Bind custom constructor parameters from custom code.
@@ -193,7 +205,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
                 foreach (var param in OtherRequiredParams)
                 {
-                    knownProps.Add(param.Name.ToIdentifierName());
+                    knownProps.Add(GetSettingPropertyName(param));
                 }
                 knownProps.Add("Credential");
                 knownProps.Add("Options");

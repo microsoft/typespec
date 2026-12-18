@@ -25,6 +25,39 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 {
     public class FlatMappedBaseRegressionTests
     {
+        [Test]
+        public void AcronymNamesCompileAndBindNamedArgumentsThroughSerialization()
+        {
+            var input = InputFactory.Model("DerivedModel", properties:
+            [
+                InputFactory.Property("HTTPValue", InputPrimitiveType.String, serializedName: "first", isRequired: true),
+                InputFactory.Property("HttpValue", InputPrimitiveType.String, serializedName: "second", isRequired: true, isExactName: true),
+                InputFactory.Property("IoStream", InputPrimitiveType.String, serializedName: "stream", isRequired: true),
+                InputFactory.Property("sourceIpAddress", InputPrimitiveType.String, serializedName: "source", isRequired: true),
+                InputFactory.Property("JSONModelWriteCore", InputPrimitiveType.String, serializedName: "write", isRequired: true)
+            ], usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+            var generator = MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            var consumer = CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(), path: "Consumer.cs");
+            var type = CompileModel(generator, model, consumer);
+            var instance = type.Assembly.GetType("Sample.Models.AcronymConsumer")!.GetMethod("Create")!.Invoke(null, null)!;
+            var persistable = typeof(IPersistableModel<>).MakeGenericType(type);
+            var options = new ModelReaderWriterOptions("J");
+            var data = (BinaryData)persistable.GetMethod("Write")!.Invoke(instance, [options])!;
+            using var json = JsonDocument.Parse(data);
+            foreach (var (wire, value) in new[] { ("first", "one"), ("second", "two"), ("stream", "three"), ("source", "four"), ("write", "five") })
+            {
+                Assert.AreEqual(value, json.RootElement.GetProperty(wire).GetString());
+            }
+            var restored = persistable.GetMethod("Create")!.Invoke(instance, [data, options])!;
+            foreach (var name in new[] { "HTTPValue1", "HttpValue", "IOStream", "SourceIPAddress", "JSONModelWriteCore" })
+            {
+                Assert.AreEqual(type.GetProperty(name)!.GetValue(instance), type.GetProperty(name)!.GetValue(restored));
+            }
+            CollectionAssert.AreEqual(new[] { "HTTPValue", "HttpValue", "IoStream", "sourceIpAddress", "JSONModelWriteCore" },
+                input.Properties.Select(p => p.Name));
+        }
+
         [TestCase("value", true)]
         [TestCase("Value", true)]
         [TestCase("other", false)]

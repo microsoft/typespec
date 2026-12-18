@@ -1324,6 +1324,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     continue;
                 }
+                parameter.Update(name: ClientProvider.GetParameterName(inputParam, inputParameters,
+                    MethodSignatureHelper.IsPublicApi(client) && ClientProvider.IsPublicOperation(operation)));
 
                 if (methodType is ScmMethodKind.Convenience && parameter.Location == ParameterLocation.Body &&
                     DiscriminatedUnionSerialization.RequiresEnvelope(inputParam.Type) &&

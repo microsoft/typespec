@@ -33,15 +33,15 @@ namespace Microsoft.TypeSpec.Generator
         internal IEnumerable<ModelProvider> CreatedModelProviders
             => InputTypeToModelProvider.Values.OfType<ModelProvider>();
 
-        private IReadOnlyDictionary<InputModelType, string>? _modelNames;
-        internal IReadOnlyDictionary<InputModelType, string> ModelNames => _modelNames ??= BuildModelNames();
+        private IReadOnlyDictionary<InputType, string>? _modelNames;
+        internal IReadOnlyDictionary<InputType, string> ModelNames => _modelNames ??= BuildModelNames();
 
         protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames() => [];
 
-        private IReadOnlyDictionary<InputModelType, string> BuildModelNames()
+        private IReadOnlyDictionary<InputType, string> BuildModelNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
-            var candidates = new Dictionary<InputModelType, (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
+            var candidates = new Dictionary<InputType, (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
             var nameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var reservedNames = GetReservedModelTypeNames().ToArray();
             var originalNames = reservedNames.Select(type => type.OriginalName).ToHashSet(StringComparer.Ordinal);
@@ -81,19 +81,27 @@ namespace Microsoft.TypeSpec.Generator
             {
                 if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
                 {
-                    ReserveName(EnumProvider.Create(inputEnum).Name);
-                    originalNames.Add(inputEnum.IsExactName ? inputEnum.Name : inputEnum.Name.ToIdentifierName().NormalizeCSharpAcronyms());
+                    var candidate = EnumProvider.Create(inputEnum).GetNameForCollisionCheck();
+                    candidates.Add(inputEnum, candidate);
+                    ReserveName(candidate.FinalName);
+                    originalNames.Add(candidate.OriginalName);
                 }
             }
 
-            var result = new Dictionary<InputModelType, string>();
+            var result = new Dictionary<InputType, string>();
             foreach (var (model, candidate) in candidates)
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
                     !originalNames.Contains(candidate.Name);
+                var acronymTargetOfSuffixRename = nameCounts[candidate.FinalName] > 1 &&
+                    candidate.Name == candidate.OriginalName.NormalizeCSharpAcronyms() &&
+                    nameCounts[candidate.FinalName] == 1 + candidates.Count(other =>
+                        other.Value.FinalName.Equals(candidate.FinalName, StringComparison.OrdinalIgnoreCase) &&
+                        other.Value.Name != other.Value.OriginalName.NormalizeCSharpAcronyms());
                 if (!candidate.CanRename || mappingBelongsToModel ||
-                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
+                    ((nameCounts[candidate.FinalName] == 1 || acronymTargetOfSuffixRename) &&
+                    !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
                 {
                     result.Add(model, candidate.Name);
                     continue;

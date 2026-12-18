@@ -27,6 +27,37 @@ options:
     option: value
 ```
 
+## C# acronym casing
+
+The generator normalizes recognized acronym tokens when naming new public/protected APIs.
+`IO`, `IP`, `DB`, and `OS` remain uppercase; `Id` and `Vm` are exceptions.
+The recognized longer tokens use `Http`, `Https`, `Xml`, `Json`, `Sql`, `Uri`, `Tls`,
+`Ssl`, `Cpu`, `Gpu`, `Dns`, `Tcp`, `Udp`, `Sas`, `Aks`, `Acl`, and `Api`.
+Algorithm names use `Aes`, `ECDsa`, and `ECDiffieHellman`.
+Parameters lowercase the initial token only: `IOStream` becomes `ioStream`, while
+`SourceIPAddress` becomes `sourceIPAddress`.
+
+Matching respects identifier boundaries, including adjacent recognized tokens.
+Unknown uppercase runs and ambiguous mixed spellings such as `IoT` are preserved.
+This casing rule does not change `Url` to `Uri` or insert version underscores.
+Existing, separate naming conventions still apply.
+
+Names are chosen on providers, so references and serialization use the same final
+symbol. Wire names and shared TypeSpec input objects are not renamed. Exact names,
+handwritten customizations, and matching published contracts take precedence.
+If normalization would merge declarations, the generator retains their distinct
+names, adding a suffix when needed to keep files or constructor parameters unique.
+
+Use a C#-scoped exact override in `client.tsp` when a spelling is intentional:
+
+```typespec
+@@clientName(MyService.Widget, Azure.ClientGenerator.Core.exact("HTTPWidget"), "csharp");
+```
+
+For existing GA libraries, supply the last-contract inputs used by the generator
+and review the generated API diff before adopting the new conventions. Do not
+bulk-rename shipped APIs or change aliases/suppressions merely to match the defaults.
+
 ## Emitter options
 
 ### `emitter-output-dir`

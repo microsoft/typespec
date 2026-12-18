@@ -99,6 +99,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("sourceIpAddress", "sourceIPAddress")]
+        [TestCase("HTTPClient", "httpClient")]
+        [TestCase("sourceHTTPVM", "sourceHttpVm")]
+        [TestCase("ECDSAKey", "ecDsaKey")]
+        [TestCase("IoTHub", "ioTHub")]
         [TestCase("targetDbName", "targetDBName")]
         [TestCase("guestOsType", "guestOSType")]
         [TestCase("ipV4Address", "ipv4Address")]

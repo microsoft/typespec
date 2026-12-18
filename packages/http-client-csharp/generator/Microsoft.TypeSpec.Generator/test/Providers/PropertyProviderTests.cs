@@ -161,6 +161,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
+        [TestCase("IoHTTPResourceID", false, "IOHttpResourceId")]
+        [TestCase("HTTPValue", true, "HTTPValue")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -182,6 +184,46 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var property = new PropertyProvider(inputProperty, new TestTypeProvider());
 
             Assert.AreEqual(expectedName, property.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AcronymPropertyCollisionsDoNotMergeWireSlots(bool reverseOrder)
+        {
+            var first = InputFactory.Property("HTTPValue", InputPrimitiveType.String, wireName: "first", isRequired: true);
+            var second = InputFactory.Property("HttpValue", InputPrimitiveType.String, wireName: "second", isRequired: true, isExactName: true);
+            var input = InputFactory.Model("Payload", properties: reverseOrder ? [second, first] : [first, second]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [input]);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.AreEqual(2, model.Properties.Count);
+            CollectionAssert.AreEquivalent(new[] { "HTTPValue1", "HttpValue" }, model.Properties.Select(p => p.Name));
+            Assert.AreSame(first, model.Properties.Single(p => p.WireInfo?.SerializedName == "first").InputProperty);
+            Assert.AreSame(second, model.Properties.Single(p => p.WireInfo?.SerializedName == "second").InputProperty);
+            Assert.AreEqual(2, model.Constructors.First().Signature.Parameters.Select(p => p.Name).Distinct().Count());
+        }
+
+        [TestCase("public", "HttpWidgetContent", "Json", "HttpState", "HttpAccess")]
+        [TestCase("internal", "HTTPWidgetContent", "JSON", "HTTPState", "HTTPAccess")]
+        public void AcronymScopePreservesOtherNamingConventions(
+            string access, string modelName, string memberName, string enumName, string enumMemberName)
+        {
+            var input = InputFactory.Model("HTTPWidgetRequest", access: access, properties:
+            [
+                InputFactory.Property("JSON", InputPrimitiveType.String),
+                InputFactory.Property("createdDate", InputPrimitiveType.PlainDate)
+            ]);
+            var choice = InputFactory.StringEnum("HTTPState", [("HTTPAccess", "wire")], access: access);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [input], inputEnumTypes: [choice]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var model = factory.CreateModel(input)!;
+            var enumProvider = factory.CreateEnum(choice)!;
+
+            Assert.AreEqual(modelName, model.Name);
+            Assert.AreEqual(memberName, model.Properties[0].Name);
+            Assert.AreEqual("CreatedOn", model.Properties[1].Name);
+            Assert.AreEqual(enumName, enumProvider.Name);
+            Assert.AreEqual(enumMemberName, enumProvider.EnumValues.Single().Name);
         }
 
         [TestCaseSource(nameof(DateTimePropertyNameTestCases))]

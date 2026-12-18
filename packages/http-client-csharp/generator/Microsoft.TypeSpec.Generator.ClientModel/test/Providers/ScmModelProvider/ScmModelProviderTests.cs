@@ -25,6 +25,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 {
     public class ScmModelProviderTests
     {
+        [TestCase("JSONModelWriteCore")]
+        [TestCase("JSONModelCreateCore")]
+        [TestCase("DeserializeIoPayload")]
+        public void AcronymPropertiesDoNotCollideWithSerializationMethods(string name)
+        {
+            var input = InputFactory.Model("IoPayload",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties: [InputFactory.Property(name, InputPrimitiveType.String, isRequired: true)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.AreEqual(name, model.Properties.Single().Name);
+            Assert.IsFalse(model.SerializationProviders.SelectMany(p => p.Methods)
+                .Any(method => method.Signature.Name == model.Properties.Single().Name));
+        }
+
+        [Test]
+        public async Task AcronymPropertiesRespectEffectiveInternalCustomization()
+        {
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property("JSON", InputPrimitiveType.String)]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.IsTrue(model.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Internal));
+            Assert.AreEqual("JSON", model.Properties.Single().Name);
+        }
+
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Output, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Input | InputModelTypeUsage.Output, "WidgetContent")]

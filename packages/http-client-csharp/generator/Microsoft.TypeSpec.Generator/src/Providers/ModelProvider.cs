@@ -450,19 +450,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 : BuildNameWithoutCollisionCheck();
         }
 
-        internal (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
+        private protected override string BuildCollisionFallbackName()
         {
-            var name = BuildNameWithoutCollisionCheck();
-            var originalName = _inputModel.IsExactName ? _inputModel.Name : _inputModel.Name.ToIdentifierName().NormalizeCSharpAcronyms();
-            var typeNamespace = BuildNamespace();
-            var customType = base.BuildCustomCodeView(name, typeNamespace);
-            var canRename = !_inputModel.IsExactName && name != originalName &&
-                name == RenameModelSuffix(originalName);
-            return (name, customType?.Name ?? name, originalName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
-                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
+            var originalName = base.BuildCollisionFallbackName();
+            var acronymName = base.NormalizeTypeName(originalName);
+            return !_inputModel.IsExactName && RenameModelSuffix(acronymName) != acronymName ? acronymName : originalName;
         }
 
-        private string BuildNameWithoutCollisionCheck()
+        private protected override string BuildNameWithoutCollisionCheck()
         {
             if (_inputModel.IsExactName)
             {

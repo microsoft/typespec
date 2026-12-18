@@ -41,6 +41,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private const string PersistableModelWriteCoreMethodName = "PersistableModelWriteCore";
         private const string PersistableModelCreateCoreMethodName = "PersistableModelCreateCore";
         private const string DeserializationMethodNamePrefix = "Deserialize";
+
+        internal static bool IsReservedPropertyName(string name, string modelName)
+            => name is JsonModelWriteCoreMethodName or JsonModelCreateCoreMethodName or
+                PersistableModelWriteCoreMethodName or PersistableModelCreateCoreMethodName or
+                "XmlModelWriteCore" or "XmlModelCreateCore" ||
+                name == DeserializationMethodNamePrefix + modelName;
         private const string WriteAction = "writing";
         private const string ReadAction = "reading";
         private static readonly IReadOnlySet<string> s_createCoreMethodNames = new HashSet<string>

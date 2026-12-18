@@ -345,6 +345,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         {
             (string Input, string Expected)[] names =
             [
+                ("IoHTTPClient", "IOHttpClient"),
+                ("ECDSAClient", "ECDsaClient"),
+                ("IoTHubClient", "IoTHubClient"),
                 ("IpClient", "IPClient"),
                 ("DbClient", "DBClient"),
                 ("OsClient", "OSClient"),
@@ -376,6 +379,76 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
                     }
                 }
             }
+        }
+
+        [Test]
+        public void AcronymClientParametersUseTheSameNameOnEveryConstructor()
+        {
+            var inputParameter = InputFactory.PathParameter("sourceHTTP", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("ExampleClient", parameters: [inputParameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+
+            Assert.AreEqual("sourceHttp", client.ClientParameters.Single().Name);
+            foreach (var parameter in client.Constructors.SelectMany(c => c.Signature.Parameters).Where(p => p.InputParameter == inputParameter))
+            {
+                Assert.AreEqual("sourceHttp", parameter.Name);
+                Assert.AreEqual("_sourceHTTP", parameter.Field!.Name);
+            }
+            Assert.AreEqual("sourceHTTP", inputParameter.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AcronymAlgorithmExpansionPreservesCanonicalClientIdentity(bool reverseOrder)
+        {
+            var input = InputFactory.Client("ECDHClient");
+            var canonical = InputFactory.Client("ECDiffieHellmanClient", isExactName: true);
+            MockHelpers.LoadMockGenerator(clients: () => reverseOrder ? [canonical, input] : [input, canonical]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = factory.CreateClient(input)!;
+            var canonicalClient = factory.CreateClient(canonical)!;
+
+            Assert.AreEqual("ECDHClient", client.Name);
+            Assert.AreEqual("ECDiffieHellmanClient", canonicalClient.Name);
+            Assert.AreNotEqual(client.RelativeFilePath, canonicalClient.RelativeFilePath);
+            Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
+            Assert.AreSame(canonicalClient, factory.CSharpTypeMap[canonicalClient.Type]);
+        }
+
+        [TestCase("public", "GetHTTP", "GetHttp", "sourceHttp")]
+        [TestCase("internal", "GetHTTP", "GetHTTP", "sourceHTTP")]
+        [TestCase("internal", "GetUrl", "GetUri", "sourceHTTP")]
+        public void AcronymMethodParametersRespectScopeAndCanonicalSiblings(string access, string inputName, string methodName, string parameterName)
+        {
+            var first = InputFactory.QueryParameter("sourceHTTP", InputPrimitiveType.String, isRequired: true);
+            var operation = InputFactory.Operation(inputName, parameters: [first], access: access);
+            var method = InputFactory.BasicServiceMethod(inputName, operation);
+            var input = InputFactory.Client("ExampleClient", methods: [method]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var parameters = RestClientProvider.GetMethodParameters(method, ScmMethodKind.Protocol, client);
+
+            Assert.AreEqual(methodName, method.Name);
+            Assert.AreEqual(parameterName, parameters.Single(p => p.InputParameter == first).Name);
+            Assert.AreEqual("sourceHTTP", first.Name);
+        }
+
+        [Test]
+        public void AcronymMethodParameterCollisionsRetainBothInputs()
+        {
+            var first = InputFactory.QueryParameter("sourceHTTP", InputPrimitiveType.String, isRequired: true);
+            var second = InputFactory.QueryParameter("sourceHttp", InputPrimitiveType.String, isRequired: true, isExactName: true);
+            var operation = InputFactory.Operation("GetValues", parameters: [first, second]);
+            var method = InputFactory.BasicServiceMethod("GetValues", operation);
+            var input = InputFactory.Client("ExampleClient", methods: [method]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var parameters = RestClientProvider.GetMethodParameters(method, ScmMethodKind.Protocol, client);
+
+            CollectionAssert.AreEqual(new[] { "sourceHTTP", "sourceHttp" }, parameters.Where(p => p.InputParameter is not null).Select(p => p.Name));
+            Assert.AreSame(first, parameters[0].InputParameter);
+            Assert.AreSame(second, parameters[1].InputParameter);
         }
 
         [TestCaseSource(nameof(AcronymClientNames))]

@@ -809,11 +809,34 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected abstract string BuildRelativeFilePath();
         protected abstract string BuildName();
 
+        private protected virtual string BuildNameWithoutCollisionCheck() => BuildName();
+
+        private protected virtual string BuildCollisionFallbackName() => _inputType!.IsExactName
+            ? _inputType.Name : _inputType.Name.ToIdentifierName();
+
+        internal (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
+        {
+            var name = BuildNameWithoutCollisionCheck();
+            var originalName = BuildCollisionFallbackName();
+            var typeNamespace = BuildNamespace();
+            var customType = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name, DeclaringTypeName);
+            return (name, customType?.Name ?? name, originalName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
+                !_inputType!.IsExactName && name != originalName,
+                CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
+        }
+
         /// <summary>
         /// Gets the original identifier for compatibility lookup before acronym normalization,
         /// or null when the name must be used exactly as specified.
         /// </summary>
         protected virtual string? BuildOriginalName() => _inputType is { IsExactName: false } ? _inputType.Name.ToIdentifierName() : null;
+
+        protected internal virtual bool IsReservedPropertyName(string name)
+            => CustomCodeView?.Methods.Any(method => method.Signature.Name == name) == true;
+
+        protected bool HasCustomMember(string name)
+            => CustomCodeView?.Properties.Any(property => property.Name == name || property.OriginalName == name) == true ||
+                CustomCodeView?.Fields.Any(field => field.Name == name || field.OriginalName == name) == true;
 
         protected string NormalizeTypeNameForNewContract(string name)
             => NormalizeTypeNameForNewContract(name, BuildNamespace(), _declaringTypeName.Value, NormalizeTypeName);
@@ -849,7 +872,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return lastContractType is null ? normalizedName : name;
         }
 
-        private protected virtual string NormalizeTypeName(string name) => name.NormalizeCSharpAcronyms();
+        private protected virtual string NormalizeTypeName(string name)
+            => _inputType is InputModelType { Access: "internal" } or InputEnumType { Access: "internal" }
+                ? name : name.NormalizeCSharpAcronyms();
 
         /// <summary>
         /// Resets only the cached methods so they are rebuilt on next access.

@@ -54,6 +54,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Models", $"{Name}.cs");
 
         protected override string BuildName()
+            => CodeModelGenerator.Instance.TypeFactory.ModelNames.TryGetValue(_inputType!, out var name)
+                ? name : BuildNameWithoutCollisionCheck();
+
+        private protected override string BuildNameWithoutCollisionCheck()
         {
             if (_inputType!.IsExactName)
             {
@@ -159,10 +163,32 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                var normalizedName = name.NormalizeCSharpAcronyms();
+                var normalizedName = MethodSignatureHelper.IsPublicApi(this)
+                    ? name.NormalizeCSharpAcronyms() : name;
                 normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
                     ? name
                     : normalizedName;
+            }
+
+            var candidateNames = normalizedNames.ToArray();
+            for (int i = 0; i < normalizedNames.Length; i++)
+            {
+                var name = normalizedNames[i];
+                if (name == previousNames[i] || inputValues[i].IsExactName)
+                {
+                    continue;
+                }
+
+                if (name == Name ||
+                    CustomCodeView?.Methods.Any(method => method.Signature.Name == name) == true ||
+                    LastContractView?.Fields.Any(field => field.Name == name) == true ||
+                    (IsExtensible && lastContractNames.Contains(name + "Value", StringComparer.Ordinal)) ||
+                    candidateNames.Where((_, index) => index != i).Any(other =>
+                        other == name || (IsExtensible && (other + "Value" == name || name + "Value" == other))) ||
+                    previousNames.Where((_, index) => index != i).Contains(name, StringComparer.Ordinal))
+                {
+                    normalizedNames[i] = previousNames[i];
+                }
             }
             return normalizedNames;
         }
