@@ -100,22 +100,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 method.Signature.Parameters[0].Type.Equals(typeof(XmlWriter)) &&
                 method.Signature.Parameters[1].Type.Equals(typeof(ModelReaderWriterOptions));
 
-        // Whether a model that nests this one can write it with its XmlModelWriteCore. Structs have a private
-        // XmlModelWriteCore, and a model whose custom code writes its XML some other way is written through
-        // WriteObjectValue. Only the custom code is read, since the nesting model's methods can be built while this
-        // model's are, such as when a model nests itself.
-        private bool CanBeWrittenWithXmlModelWriteCore()
-            => _supportsXml && !_isStruct && _model.CustomCodeView?.Methods.Any(IsCustomXmlWrite) != true;
-
-        private bool IsCustomXmlWrite(MethodProvider method)
-            => method.Signature.Name == XmlWriteMethodName ||
-                method.Signature.Name == nameof(IPersistableModel<object>.Write) &&
-                    method.Signature.ExplicitInterface is { } explicitInterface &&
-                    explicitInterface.Namespace == typeof(IPersistableModel<>).Namespace &&
-                    explicitInterface.Name == nameof(IPersistableModel<object>) ||
-                IsXmlModelWriteCoreSignature(method) &&
-                    (method.Signature.Modifiers & (MethodSignatureModifiers.Public | MethodSignatureModifiers.Internal)) == 0;
-
         private bool HasCustomBaseXmlModelWriteCoreMethod()
             => GetCustomSerializationBaseType() is not null &&
                 _model.BaseType is { } baseType &&
@@ -1181,52 +1165,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (!underlyingType.IsFrameworkType)
             {
-                var writeObjectValue = xmlWriter.WriteObjectValue(value.As(valueType), mrwOptionsParameter);
-                return ScmCodeModelGenerator.Instance.TypeFactory.CSharpTypeMap.TryGetValue(underlyingType.WithNullable(false), out var provider)
-                    && provider is ModelProvider and not SystemObjectModelProvider
-                    && provider.SerializationProviders.OfType<MrwSerializationTypeDefinition>().FirstOrDefault() is { } serialization
-                    && serialization.CanBeWrittenWithXmlModelWriteCore()
-                        ? serialization.BuildNestedXmlWrite(value, xmlWriter, mrwOptionsParameter, writeObjectValue)
-                        : writeObjectValue;
+                return xmlWriter.WriteObjectValue(value.As(valueType), mrwOptionsParameter);
             }
 
             return xmlWriter.WriteValue(CreateXmlSerializePrimitiveExpression(value.NullableStructValue(valueType), underlyingType, serializationFormat));
-        }
-
-        // Writes a model that another model nests straight into the writer with its XmlModelWriteCore, as WriteObjectValue
-        // writes it through ModelReaderWriter, unless a registered proxy applies to it. WriteObjectValue writes the model to a
-        // buffer and copies it into the writer, so the nested model only goes through it for its proxy. A model that also
-        // supports JSON writes JSON for the wire format, so it's written with the XML options, as WriteObjectValue writes it.
-        // Its proxies are resolved with the same options, which proxies can check, as ModelReaderWriter resolves them.
-        // Generators with a faster way through WriteObjectValue, or other reasons to keep it, can override
-        // ScmTypeFactory.SerializeXmlValue to keep calling it.
-        // if (ReferenceEquals(writeOptions.ResolveProxy<T>(value), value))
-        // {
-        //     value.XmlModelWriteCore(writer, writeOptions);
-        // }
-        // else
-        // {
-        //     writer.WriteObjectValue(value, options);
-        // }
-        private MethodBodyStatement BuildNestedXmlWrite(
-            ValueExpression value,
-            ScopedApi<XmlWriter> xmlWriter,
-            ScopedApi<ModelReaderWriterOptions> options,
-            MethodBodyStatement writeObjectValue)
-        {
-            if (!ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies)
-            {
-                return value.Invoke(XmlModelWriteCoreMethodName, xmlWriter, SupportsJson ? ModelReaderWriterOptionsSnippets.XmlFormatProperty : options).Terminate();
-            }
-
-            var writeOptions = SupportsJson ? options.ToXmlOptions() : options;
-
-            // ResolveProxy returns the model itself when no registered proxy handles it. The model type is given, since a derived
-            // model also implements its base models' persistable types.
-            return ModelSerializationExtensionsDefinition.SuppressModelProxyDiagnostic(new IfElseStatement(
-                Static<object>().Invoke(nameof(ReferenceEquals), writeOptions.ResolveProxy(value, _model.Type), value),
-                value.Invoke(XmlModelWriteCoreMethodName, xmlWriter, writeOptions).Terminate(),
-                writeObjectValue));
         }
 
         private MethodBodyStatement CreateXmlDeserializeAttributeStatements(

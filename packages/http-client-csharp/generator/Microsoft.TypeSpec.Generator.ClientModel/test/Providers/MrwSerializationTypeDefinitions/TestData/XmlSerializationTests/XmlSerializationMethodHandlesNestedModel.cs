@@ -66,16 +66,7 @@ namespace Sample.Models
             if (global::Sample.Optional.IsDefined(Inner))
             {
                 writer.WriteStartElement("inner");
-#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
-                if (object.ReferenceEquals(options.ResolveProxy<global::Sample.Models.InnerModel>(Inner), Inner))
-                {
-                    Inner.XmlModelWriteCore(writer, options);
-                }
-                else
-                {
-                    writer.WriteObjectValue<global::Sample.Models.InnerModel>(Inner, options);
-                }
-#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                writer.WriteObjectValue<global::Sample.Models.InnerModel>(Inner, options);
                 writer.WriteEndElement();
             }
         }

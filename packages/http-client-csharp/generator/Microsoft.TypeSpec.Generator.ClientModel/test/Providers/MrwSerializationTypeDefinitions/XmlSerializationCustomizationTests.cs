@@ -495,34 +495,5 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
-
-        // A nested model whose custom code writes its XML some other way is written through WriteObjectValue, which uses the
-        // model's own serialization, as is one whose custom XmlModelWriteCore the nesting model can't call. A custom internal
-        // XmlModelWriteCore is still called directly.
-        [TestCase("WriteXml", false)]
-        [TestCase("PersistableModelWrite", false)]
-        [TestCase("ProtectedXmlModelWriteCore", false)]
-        [TestCase("InternalXmlModelWriteCore", true)]
-        public async Task NestedXmlModelWritesRespectCustomXmlSerialization(string customization, bool writesDirectly)
-        {
-            var innerModel = InputFactory.Model(
-                "innerModel",
-                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
-                properties: [InputFactory.Property("Value", InputPrimitiveType.String, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("value")))]);
-            var outerModel = InputFactory.Model(
-                "outerModel",
-                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
-                properties: [InputFactory.Property("Inner", innerModel, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml("inner")))]);
-            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
-                inputModels: () => [innerModel, outerModel],
-                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(customization));
-
-            var modelProvider = mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t.Name == "OuterModel");
-            var serializationProvider = modelProvider.SerializationProviders.Single(t => t is MrwSerializationTypeDefinition);
-            var body = serializationProvider.Methods.Single(m => m.Signature.Name == "XmlModelWriteCore").BodyStatements!.ToDisplayString();
-
-            Assert.AreEqual(writesDirectly, body.Contains("Inner.XmlModelWriteCore(writer"), body);
-            StringAssert.Contains("WriteObjectValue", body);
-        }
     }
 }

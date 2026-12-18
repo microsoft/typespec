@@ -217,34 +217,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
 
-        // Models write the models they nest with the nested model's XmlModelWriteCore unless a registered proxy applies to it,
-        // and with the XML options when the nested model also supports JSON. A struct's XmlModelWriteCore is private, so structs
-        // are written through WriteObjectValue. Pipelines without model proxies always write nested models directly.
-        [TestCase(true)]
-        [TestCase(false)]
-        public void XmlModelWriteCoreWritesNestedModelsDirectly(bool supportsModelProxies)
-        {
-            static InputModelProperty XmlProperty(string name, InputType type)
-                => InputFactory.Property(name, type, serializationOptions: InputFactory.Serialization.Options(xml: InputFactory.Serialization.Xml(name)));
-            var xmlUsage = InputModelTypeUsage.Input | InputModelTypeUsage.Xml;
-            var xmlOnlyModel = InputFactory.Model("XmlOnlyModel", usage: xmlUsage, properties: [XmlProperty("value", InputPrimitiveType.String)]);
-            var dualFormatModel = InputFactory.Model("DualFormatModel", usage: xmlUsage | InputModelTypeUsage.Json, properties: [XmlProperty("value", InputPrimitiveType.String)]);
-            var structModel = InputFactory.Model("StructModel", usage: xmlUsage, modelAsStruct: true, properties: [XmlProperty("value", InputPrimitiveType.String)]);
-            var outerModel = InputFactory.Model(
-                "OuterModel",
-                usage: xmlUsage,
-                properties: [XmlProperty("xmlOnly", xmlOnlyModel), XmlProperty("dualFormat", dualFormatModel), XmlProperty("struct", structModel)]);
-            var mockGenerator = MockHelpers.LoadMockGenerator(
-                inputModels: () => [xmlOnlyModel, dualFormatModel, structModel, outerModel],
-                clientPipelineApi: supportsModelProxies ? null : ClientPipelineWithoutModelProxies.Instance);
-
-            var modelProvider = mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t is ModelProvider && t.Name == "OuterModel");
-            var serializationProvider = modelProvider.SerializationProviders.Single(t => t is MrwSerializationTypeDefinition);
-            var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(serializationProvider, name => name == "XmlModelWriteCore"));
-            var file = writer.Write();
-            Assert.AreEqual(Helpers.GetExpectedFromFile(supportsModelProxies.ToString()), file.Content);
-        }
-
         // Validates that a required FileBinaryContent property is serialized via WriteObjectValue in XmlModelWriteCore.
         [Test]
         public void RequiredFileBinaryContentProperty()

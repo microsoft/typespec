@@ -3,7 +3,6 @@
 
 using System.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.Expressions;
-using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
 using static Microsoft.TypeSpec.Generator.ClientModel.Snippets.ModelSerializationExtensionsSnippets;
@@ -23,10 +22,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 #pragma warning disable SCME0007 // Model proxies are evaluation-only.
         public static ValueExpression ResolveProxy(this ScopedApi<ModelReaderWriterOptions> mrwOptions, ValueExpression model)
             => mrwOptions.Invoke(nameof(ModelReaderWriterOptions.ResolveProxy), model);
-
-        // options.ResolveProxy<T>(model), for a model whose base models make the persistable type it implements ambiguous.
-        public static ValueExpression ResolveProxy(this ScopedApi<ModelReaderWriterOptions> mrwOptions, ValueExpression model, CSharpType modelType)
-            => mrwOptions.Invoke(nameof(ModelReaderWriterOptions.ResolveProxy), [model], [modelType], false);
 
         // clientOptions.TryCreateModelReaderWriterOptions(format, out ModelReaderWriterOptions name)
         // The client options are the client pipeline's options type, which provides this method when it carries model proxies.

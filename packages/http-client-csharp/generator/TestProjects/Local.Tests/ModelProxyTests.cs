@@ -523,7 +523,7 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual(1, proxy.WriteCount);
         }
 
-        // Generated models write a nested model straight into their XML writer, except when a registered proxy applies to it.
+        // Generated models write a nested model with its own serialization, except when a registered proxy applies to it.
         // A nested model that also supports JSON and derives from another model is written as XML either way, and its proxies
         // are resolved with the XML options it's written with, so a proxy that only handles XML applies to it.
         [TestCase(true, false)]
@@ -559,6 +559,30 @@ namespace TestProjects.Local.Tests
             {
                 Assert.IsTrue(XNode.DeepEquals(new XElement("tree", own.Attributes(), own.Nodes()), written), written?.ToString());
             }
+        }
+
+        // Nested models are written through their persistable serialization, so a consumer's model that derives from a
+        // generated model and overrides PersistableModelWriteCore is written with its override, with or without proxies.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void NestedXmlRequestModelsUseDerivedPersistableModelWriteCore(bool withUnrelatedProxy)
+        {
+            var handler = new StubHandler(("""<AdvancedXmlModel><name>response</name></AdvancedXmlModel>""", "application/xml"));
+            var body = SampleTypeSpecModelFactory.XmlAdvancedModel(
+                name: "root",
+                id: "id",
+                originalName: "original",
+                xmlIdentifier: "identifier",
+                label: "label",
+                data: BinaryData.FromString("data"),
+                nestedModel: SampleTypeSpecModelFactory.XmlNestedModel("nested", 7),
+                anotherModel: SampleTypeSpecModelFactory.XmlNestedModel("another", 8),
+                tree: new CustomTree("request", 10, 5));
+            var client = withUnrelatedProxy ? CreateClient(handler, new ThingProxy()) : CreateClient(handler, _ => { });
+
+            client.UpdateXmlAdvancedModel(body);
+
+            Assert.AreEqual("custom:request", XElement.Parse(handler.RequestBodies.Single()).Element("tree")?.Element("id")?.Value);
         }
 
         // A proxy can write a nested model as an empty element, which has no end element to copy up to, so writing the
@@ -1110,6 +1134,19 @@ namespace TestProjects.Local.Tests
             public override void Write(Utf8JsonWriter writer, ModelReaderWriterOptions options) => throw new NotSupportedException();
 
             public override T Create(ref Utf8JsonReader reader, ModelReaderWriterOptions options) => throw new NotSupportedException();
+        }
+
+        // A consumer's model that derives from a generated model and writes its own XML.
+        private sealed class CustomTree : Tree
+        {
+            public CustomTree(string id, int height, int age) : base(id, height, age)
+            {
+            }
+
+            protected override BinaryData PersistableModelWriteCore(ModelReaderWriterOptions options)
+                => options.Format == "X"
+                    ? BinaryData.FromString($"<Tree><species>tree</species><id>custom:{Id}</id><height>{Height}</height><age>{Age}</age></Tree>")
+                    : base.PersistableModelWriteCore(options);
         }
 
         // Tree supports JSON and XML, so its proxy reads and writes whichever format the operation requests and records it.
