@@ -33,6 +33,24 @@ options:
     option: value
 ```
 
+## Generated management-plane recorded tests
+
+Generated management-plane (`azure-arm`) test setup calls `devtools_testutils.ignore_api_version()`
+once in the session-scoped `add_sanitizers(test_proxy)` fixture, shared by synchronous and
+asynchronous tests. Data-plane setup is unchanged.
+
+Adoption requires an Azure SDK for Python checkout whose `devtools_testutils` exports this
+helper ([azure-sdk-for-python#50466](https://github.com/Azure/azure-sdk-for-python/issues/50466)).
+Do not regenerate/adopt this setup with older testutils; the helper must be available before
+this emitter change is released. Regenerating tests replaces `generated_tests/conftest.py`,
+so review and reapply customizations. For existing hand-maintained setup, import the helper
+and call it in the session fixture after `test_proxy` initializes. Review any custom matcher
+settings first: later matcher customizations can replace this shared proxy matcher.
+
+The helper changes playback matching only; recording/live behavior and requested API versions
+are unchanged. Ignoring API-version values does not establish compatibility with a new API
+version or remove the need for live validation when service behavior changes.
+
 ## Emitter options
 
 ### `emitter-output-dir`
