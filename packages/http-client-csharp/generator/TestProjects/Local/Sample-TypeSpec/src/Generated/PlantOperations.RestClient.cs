@@ -10,7 +10,7 @@ using System.ClientModel.Primitives;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> The PlantOperations sub-client. </summary>
     public partial class PlantOperations
     {
         private static PipelineMessageClassifier _pipelineMessageClassifier200;

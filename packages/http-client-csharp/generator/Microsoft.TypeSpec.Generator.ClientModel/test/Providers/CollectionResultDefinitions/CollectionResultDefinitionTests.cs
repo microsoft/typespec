@@ -18,6 +18,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.CollectionRes
     public class CollectionResultDefinitionTests
     {
         [Test]
+        public void CollectionsPartialUsesOwningClientDescription()
+        {
+            MockHelpers.LoadMockGenerator(includeXmlDocs: true);
+            var inputClient = InputFactory.Client("TestClient", doc: "Test client documentation");
+            var client = new ClientProvider(inputClient);
+
+            var code = new TypeProviderWriter(client.CollectionResultProviders).Write().Content;
+
+            StringAssert.Contains("/// <summary> Test client documentation. </summary>", code);
+            StringAssert.DoesNotContain("/// <summary></summary>", code);
+        }
+
+        [Test]
         public void PagingHelpersAreNestedInClientCollectionsFile()
         {
             CreatePagingOperation(InputResponseLocation.Body);

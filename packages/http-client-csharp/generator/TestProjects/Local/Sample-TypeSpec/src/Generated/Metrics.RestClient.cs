@@ -9,7 +9,7 @@ using System.ClientModel.Primitives;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> The Metrics sub-client. </summary>
     public partial class Metrics
     {
         private static PipelineMessageClassifier _pipelineMessageClassifier200;

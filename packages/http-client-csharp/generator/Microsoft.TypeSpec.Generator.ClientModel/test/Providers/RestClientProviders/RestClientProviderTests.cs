@@ -40,6 +40,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             MockHelpers.LoadMockGenerator();
         }
 
+        [Test]
+        public void RestClientPartialUsesOwningClientDescription()
+        {
+            MockHelpers.LoadMockGenerator(includeXmlDocs: true);
+            var inputClient = InputFactory.Client("TestClient", doc: "Test client documentation");
+            var client = new ClientProvider(inputClient);
+
+            var code = new TypeProviderWriter(client.RestClient).Write().Content;
+
+            StringAssert.Contains("/// <summary> Test client documentation. </summary>", code);
+            StringAssert.DoesNotContain("/// <summary></summary>", code);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void HeadResponseAsBoolUsesProvidedSuccessStatusCodes(bool responseAsBool)

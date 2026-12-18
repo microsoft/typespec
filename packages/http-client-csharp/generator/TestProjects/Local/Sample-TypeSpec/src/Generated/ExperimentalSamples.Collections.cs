@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> The ExperimentalSamples sub-client. </summary>
     public partial class ExperimentalSamples
     {
         internal partial class GetAllCollectionResult : CollectionResult
