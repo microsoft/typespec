@@ -125,9 +125,22 @@ export function expectDiagnostics(
 
     for (let i = 0; i < array.length; i++) {
       if (!tryMatch(i, new Array<boolean>(diagnostics.length).fill(false))) {
+        const expectation = array[i];
+        const candidate = diagnostics.find(
+          (diagnostic, index) =>
+            diagToExp[index] === -1 &&
+            (expectation.code === undefined || diagnostic.code === expectation.code) &&
+            !diagnosticMatches(diagnostic, expectation),
+        );
+        if (candidate !== undefined) {
+          assertDiagnosticMatch(candidate, expectation, i, diagnostics);
+        }
+        const expected = JSON.stringify(expectation, (_key, value) =>
+          value instanceof RegExp ? value.toString() : value,
+        );
         const sep = "-".repeat(100);
         fail(
-          `Expected diagnostic at index ${i} (${JSON.stringify(array[i])}) was not found.\nDiagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`,
+          `Expected diagnostic at index ${i} (${expected}) was not found.\nDiagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`,
         );
       }
     }
@@ -135,67 +148,74 @@ export function expectDiagnostics(
   }
 
   for (let i = 0; i < array.length; i++) {
-    const diagnostic = diagnostics[i];
-    const expectation = array[i];
-    const sep = "-".repeat(100);
-    const message = `Diagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`;
-    if (expectation.code !== undefined) {
-      strictEqual(
-        diagnostic.code,
-        expectation.code,
-        `Diagnostic at index ${i} has non matching code.\n${message}`,
-      );
-    }
+    assertDiagnosticMatch(diagnostics[i], array[i], i, diagnostics);
+  }
+}
 
-    if (expectation.message !== undefined) {
+function assertDiagnosticMatch(
+  diagnostic: Diagnostic,
+  expectation: DiagnosticMatch,
+  i: number,
+  diagnostics: readonly Diagnostic[],
+) {
+  const sep = "-".repeat(100);
+  const message = `Diagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`;
+  if (expectation.code !== undefined) {
+    strictEqual(
+      diagnostic.code,
+      expectation.code,
+      `Diagnostic at index ${i} has non matching code.\n${message}`,
+    );
+  }
+
+  if (expectation.message !== undefined) {
+    matchStrOrRegex(
+      diagnostic.message,
+      expectation.message,
+      `Diagnostic at index ${i} has non matching message.\nExpected: ${expectation.message}\nActual: ${diagnostic.message}\n${message}`,
+    );
+  }
+  if (expectation.severity !== undefined) {
+    strictEqual(
+      diagnostic.severity,
+      expectation.severity,
+      `Diagnostic at index ${i} has non matching severity.\n${message}`,
+    );
+  }
+  if (
+    expectation.file !== undefined ||
+    expectation.pos !== undefined ||
+    expectation.end !== undefined
+  ) {
+    if (diagnostic.target === NoTarget) {
+      fail(`Diagnostics at index ${i} expected to have a target.\n${message}`);
+    }
+    const source = getSourceLocation(diagnostic.target);
+
+    if (expectation.file !== undefined) {
       matchStrOrRegex(
-        diagnostic.message,
-        expectation.message,
-        `Diagnostic at index ${i} has non matching message.\n${message}`,
+        source.file.path,
+        typeof expectation.file === "string"
+          ? resolveVirtualPath(expectation.file)
+          : expectation.file,
+        `Diagnostics at index ${i} has non matching file.\n${message}`,
       );
     }
-    if (expectation.severity !== undefined) {
+
+    if (expectation.pos !== undefined) {
       strictEqual(
-        diagnostic.severity,
-        expectation.severity,
-        `Diagnostic at index ${i} has non matching severity.\n${message}`,
+        source.pos,
+        expectation.pos,
+        `Diagnostic at index ${i} has non-matching start position.`,
       );
     }
-    if (
-      expectation.file !== undefined ||
-      expectation.pos !== undefined ||
-      expectation.end !== undefined
-    ) {
-      if (diagnostic.target === NoTarget) {
-        fail(`Diagnostics at index ${i} expected to have a target.\n${message}`);
-      }
-      const source = getSourceLocation(diagnostic.target);
 
-      if (expectation.file !== undefined) {
-        matchStrOrRegex(
-          source.file.path,
-          typeof expectation.file === "string"
-            ? resolveVirtualPath(expectation.file)
-            : expectation.file,
-          `Diagnostics at index ${i} has non matching file.\n${message}`,
-        );
-      }
-
-      if (expectation.pos !== undefined) {
-        strictEqual(
-          source.pos,
-          expectation.pos,
-          `Diagnostic at index ${i} has non-matching start position.`,
-        );
-      }
-
-      if (expectation.end !== undefined) {
-        strictEqual(
-          source.end,
-          expectation.end,
-          `Diagnostic at index ${i} has non-matching end position.`,
-        );
-      }
+    if (expectation.end !== undefined) {
+      strictEqual(
+        source.end,
+        expectation.end,
+        `Diagnostic at index ${i} has non-matching end position.`,
+      );
     }
   }
 }
@@ -245,14 +265,15 @@ function diagnosticMatches(diagnostic: Diagnostic, expectation: DiagnosticMatch)
 
 function strOrRegexMatches(value: string, expectation: string | RegExp): boolean {
   if (typeof expectation === "string") return value === expectation;
-  expectation.lastIndex = 0;
-  return expectation.test(value);
+  return (expectation.global || expectation.sticky ? new RegExp(expectation) : expectation).test(
+    value,
+  );
 }
 
 function matchStrOrRegex(value: string, expectation: string | RegExp, assertMessage: string) {
   if (typeof expectation === "string") {
     strictEqual(value, expectation, assertMessage);
   } else {
-    match(value, expectation, assertMessage);
+    match(value, new RegExp(expectation), assertMessage);
   }
 }
