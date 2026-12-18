@@ -255,9 +255,6 @@ catalogs:
     ecmarkup:
       specifier: ^23.0.2
       version: 23.0.2
-    env-paths:
-      specifier: ^4.0.0
-      version: 4.0.0
     es-module-shims:
       specifier: ^2.8.4
       version: 2.8.4
@@ -762,9 +759,6 @@ importers:
       change-case:
         specifier: 'catalog:'
         version: 5.4.4
-      env-paths:
-        specifier: 'catalog:'
-        version: 4.0.0
       is-unicode-supported:
         specifier: 'catalog:'
         version: 2.1.0
