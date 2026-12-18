@@ -252,6 +252,40 @@ public class JavaPackageSseTests {
     }
 
     @Test
+    public void compilesAndExecutesJsonTerminalSentinelPredicate(@TempDir Path tempDir) throws Exception {
+        JavaSettings.clear();
+        ClientModels.getInstance().clear();
+        JavaPackage javaPackage = new JavaPackage(mockJavagenWithGeneratedHeader());
+        SseMetadata metadata = metadata();
+        com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseTerminalSentinelMetadata sentinel
+            = new com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.SseTerminalSentinelMetadata();
+        sentinel.setEventName("done");
+        sentinel.setLiteralValue("[DONE]");
+        sentinel.setContentType("application/json");
+        metadata.setTerminalSentinel(sentinel);
+
+        addMappedSseFamily(javaPackage, metadata);
+
+        Path classes = compileGeneratedSources(javaPackage, tempDir);
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { classes.toUri().toURL() }, getClass().getClassLoader())) {
+            Method isTerminalFrame = loader.loadClass("com.azure.mock.implementation.RetrievalStreamEventSerializer")
+                .getMethod("isTerminalFrame", String.class, String.class);
+            // Matching JSON string and escaped equivalent
+            Assertions.assertEquals(true, isTerminalFrame.invoke(null, "done", "\"[DONE]\""));
+            Assertions.assertEquals(true, isTerminalFrame.invoke(null, "done", "\"\\u005bDONE\\u005d\""));
+            // Wrong event name, non-matching string, non-string JSON, raw text, malformed JSON, trailing tokens, null
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "message", "\"[DONE]\""));
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", "\"[OTHER]\""));
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", "{\"done\":true}"));
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", "[DONE]"));
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", "\"[DONE]"));
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", "\"[DONE]\" \"extra\""));
+            Assertions.assertEquals(false, isTerminalFrame.invoke(null, "done", null));
+        }
+    }
+
+    @Test
     public void placesSseFilesUsingSemanticNamespaces() {
         JavaSettings.clear();
         JavaPackage javaPackage = new JavaPackage(mockJavagenWithGeneratedHeader());
@@ -761,6 +795,7 @@ public class JavaPackageSseTests {
         ObjectSchema baseSchema = metadata.getBaseSchema();
         SseSchemaMetadata baseMetadata = new SseSchemaMetadata();
         baseMetadata.setStreamName(metadata.getStreamName());
+        baseMetadata.setTerminalSentinel(metadata.getTerminalSentinel());
         baseSchema.setSseMetadata(baseMetadata);
         baseSchema.setUsage(Set.of(SchemaContext.OUTPUT, SchemaContext.PUBLIC, SchemaContext.SSE));
         List<Schema> eventSchemas

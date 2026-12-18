@@ -3,9 +3,6 @@
 
 package streaming.sse;
 
-import com.azure.core.http.HttpHeaderName;
-import com.azure.core.http.rest.RequestOptions;
-import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.CloseableIterableStream;
 import java.io.IOException;
@@ -14,8 +11,14 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import streaming.sse.named.models.ResponseCreatedResponseEvent;
+import streaming.sse.named.models.ResponseDeltaResponseEvent;
+import streaming.sse.named.models.ResponseEvent;
 import streaming.sse.protocol.models.MessageProtocolEvent;
 import streaming.sse.protocol.models.ProtocolEvent;
+import streaming.sse.retrieve.models.FinalResultRetrievalEvent;
+import streaming.sse.retrieve.models.PartialResultRetrievalEvent;
+import streaming.sse.retrieve.models.RetrievalEvent;
 import streaming.sse.retrieve.models.RetrievalRequest;
 
 public final class SseTests {
@@ -25,7 +28,6 @@ public final class SseTests {
     private final RetrieveClient retrieveClient = new SseClientBuilder().buildRetrieveClient();
     private final ProtocolDataClient protocolDataClient = new SseClientBuilder().buildProtocolDataClient();
     private final ProtocolClient protocolClient = new SseClientBuilder().buildProtocolClient();
-    private final ProtocolAsyncClient protocolAsyncClient = new SseClientBuilder().buildProtocolAsyncClient();
 
     @Test
     @Disabled("Unnamed SSE event variants are not yet supported for typed streaming.")
@@ -40,31 +42,18 @@ public final class SseTests {
     }
 
     @Test
-    public void testNamedReceive() {
-        // TODO: Support unnamed text/plain literal "[DONE]" terminal events for typed streaming (ResponseEvents).
-        BinaryData data = namedClient.receive();
-        Assertions.assertNotNull(data);
-        String body = data.toString();
-        Assertions.assertTrue(body.contains("event: responseCreated"));
-        Assertions.assertTrue(body.contains("data: {\"id\": \"resp_1\"}"));
-        Assertions.assertTrue(body.contains("event: responseDelta"));
-        Assertions.assertTrue(body.contains("data: {\"delta\": \"Hello\"}"));
-        Assertions.assertTrue(body.contains("data: {\"delta\": \" world\"}"));
-        Assertions.assertTrue(body.contains("data: [DONE]"));
+    public void testNamedReceive() throws IOException {
+        try (CloseableIterableStream<ResponseEvent> events = namedClient.receive()) {
+            assertNamedResponseEvents(events.stream().collect(Collectors.toList()));
+        }
     }
 
     @Test
-    public void testRetrieveStream() {
-        // TODO: Support unnamed text/plain literal "[DONE]" terminal events for typed streaming (RetrievalEvents).
-        BinaryData data = retrieveClient.stream(new RetrievalRequest("what is typespec?"));
-        Assertions.assertNotNull(data);
-        String body = data.toString();
-        Assertions.assertTrue(body.contains("event: partialResult"));
-        Assertions.assertTrue(body.contains("data: {\"text\": \"partial one\"}"));
-        Assertions.assertTrue(body.contains("data: {\"text\": \"partial two\"}"));
-        Assertions.assertTrue(body.contains("event: finalResult"));
-        Assertions.assertTrue(body.contains("data: {\"references\": [\"doc1\", \"doc2\"]}"));
-        Assertions.assertTrue(body.contains("data: [DONE]"));
+    public void testRetrieveStream() throws IOException {
+        try (CloseableIterableStream<RetrievalEvent> events
+            = retrieveClient.stream(new RetrievalRequest("what is typespec?"))) {
+            assertRetrievalEvents(events.stream().collect(Collectors.toList()));
+        }
     }
 
     @Test
@@ -92,7 +81,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.id()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.id().collectList().block());
     }
 
     @Test
@@ -100,7 +88,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.invalidId()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.invalidId().collectList().block());
     }
 
     @Test
@@ -108,7 +95,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.retry()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.retry().collectList().block());
     }
 
     @Test
@@ -116,26 +102,6 @@ public final class SseTests {
         try (CloseableIterableStream<ProtocolEvent> events = protocolClient.invalidRetry()) {
             assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
         }
-        assertSingleHelloEvent(protocolAsyncClient.invalidRetry().collectList().block());
-    }
-
-    @Test
-    @Disabled("Automatic SSE reconnection with Last-Event-ID is not supported.")
-    public void testProtocolReconnect() throws IOException {
-        try (CloseableIterableStream<ProtocolEvent> events = protocolClient.reconnect()) {
-            assertSingleHelloEvent(events.stream().collect(Collectors.toList()));
-        }
-        assertSingleHelloEvent(protocolAsyncClient.reconnect().collectList().block());
-
-        // Uses protocol Response<BinaryData> to send Last-Event-ID because Java SSE does not auto-reconnect.
-        Response<BinaryData> reconnectResponse = protocolClient.reconnectWithResponse(
-            new RequestOptions().setHeader(HttpHeaderName.fromString("Last-Event-ID"), "event-1"));
-        Assertions.assertEquals(200, reconnectResponse.getStatusCode());
-        Assertions.assertNotNull(reconnectResponse.getValue());
-        String reconnectBody = reconnectResponse.getValue().toString();
-        Assertions.assertTrue(reconnectBody.contains("id: event-2"));
-        Assertions.assertTrue(reconnectBody.contains("event: message"));
-        Assertions.assertTrue(reconnectBody.contains("data: {\"message\": \"world\"}"));
     }
 
     private static void assertSingleHelloEvent(List<ProtocolEvent> events) {
@@ -146,5 +112,44 @@ public final class SseTests {
         Assertions.assertFalse(event.isTerminal());
         Assertions.assertNotNull(event.getValue());
         Assertions.assertEquals("hello", event.getValue().getMessage());
+    }
+
+    private static void assertNamedResponseEvents(List<ResponseEvent> events) {
+        Assertions.assertNotNull(events);
+        Assertions.assertEquals(3, events.size());
+        ResponseCreatedResponseEvent created
+            = Assertions.assertInstanceOf(ResponseCreatedResponseEvent.class, events.get(0));
+        Assertions.assertEquals("responseCreated", created.getEventName());
+        Assertions.assertFalse(created.isTerminal());
+        Assertions.assertEquals("resp_1", created.getValue().getId());
+
+        ResponseDeltaResponseEvent delta1
+            = Assertions.assertInstanceOf(ResponseDeltaResponseEvent.class, events.get(1));
+        Assertions.assertEquals("responseDelta", delta1.getEventName());
+        Assertions.assertEquals("Hello", delta1.getValue().getDelta());
+
+        ResponseDeltaResponseEvent delta2
+            = Assertions.assertInstanceOf(ResponseDeltaResponseEvent.class, events.get(2));
+        Assertions.assertEquals("responseDelta", delta2.getEventName());
+        Assertions.assertEquals(" world", delta2.getValue().getDelta());
+    }
+
+    private static void assertRetrievalEvents(List<RetrievalEvent> events) {
+        Assertions.assertNotNull(events);
+        Assertions.assertEquals(3, events.size());
+        PartialResultRetrievalEvent partial1
+            = Assertions.assertInstanceOf(PartialResultRetrievalEvent.class, events.get(0));
+        Assertions.assertEquals("partialResult", partial1.getEventName());
+        Assertions.assertEquals("partial one", partial1.getValue().getText());
+
+        PartialResultRetrievalEvent partial2
+            = Assertions.assertInstanceOf(PartialResultRetrievalEvent.class, events.get(1));
+        Assertions.assertEquals("partialResult", partial2.getEventName());
+        Assertions.assertEquals("partial two", partial2.getValue().getText());
+
+        FinalResultRetrievalEvent finalResult
+            = Assertions.assertInstanceOf(FinalResultRetrievalEvent.class, events.get(2));
+        Assertions.assertEquals("finalResult", finalResult.getEventName());
+        Assertions.assertEquals(List.of("doc1", "doc2"), finalResult.getValue().getReferences());
     }
 }

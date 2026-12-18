@@ -85,12 +85,15 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
         if (convenienceMethod.getType() == ClientMethodType.SseAsync) {
             Set<String> usedNames = MethodUtil.getMethodVariableNames(convenienceMethod);
             String responseName = MethodUtil.getAvailableVariableName("response", usedNames);
+            String serializerName = convenienceMethod.getSseMetadata().getSerializerType().getName();
+            String terminalFrameArg = convenienceMethod.getSseMetadata().hasTerminalSentinel()
+                ? ", " + serializerName + "::isTerminalFrame"
+                : "";
             methodBlock.methodReturn(
-                String.format("%1$s(%2$s).flatMapMany(%5$s -> %6$s.toFlux(%5$s, %3$s::deserialize, %4$s))",
-                    getMethodName(protocolMethod), invocationExpression,
-                    convenienceMethod.getSseMetadata().getSerializerType().getName(),
+                String.format("%1$s(%2$s).flatMapMany(%5$s -> %6$s.toFlux(%5$s, %3$s::deserialize, %4$s%7$s))",
+                    getMethodName(protocolMethod), invocationExpression, serializerName,
                     SseUtil.getClientTerminalPredicate(convenienceMethod), responseName,
-                    SseUtil.getRuntimeType().getName()));
+                    SseUtil.getRuntimeType().getName(), terminalFrameArg));
             return;
         }
 
@@ -207,6 +210,33 @@ public class ConvenienceAsyncMethodTemplate extends ConvenienceMethodTemplateBas
             methodBlock.methodReturn(String.format("%1$s(%2$s).flatMap(FluxUtil::toMono)%3$s",
                 getMethodName(protocolMethod), invocationExpression, returnTypeConversionExpression));
         }
+    }
+
+    @Override
+    protected void writeReconnectingSseInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, String invocationExpression, JavaBlock methodBlock) {
+        String serializerName = convenienceMethod.getSseMetadata().getSerializerType().getName();
+        String terminalFrameArg = convenienceMethod.getSseMetadata().hasTerminalSentinel()
+            ? ", " + serializerName + "::isTerminalFrame"
+            : "";
+        methodBlock.methodReturn(
+            String.format("%5$s.toFlux(%6$s -> %1$s(%2$s), %3$s::deserialize, %4$s%7$s)", getMethodName(protocolMethod),
+                invocationExpression, serializerName, SseUtil.getClientTerminalPredicate(convenienceMethod),
+                SseUtil.getReconnectRuntimeType().getName(), lastEventIdName, terminalFrameArg));
+    }
+
+    @Override
+    protected void writeReconnectingSseMultipartInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, JavaBlock methodBlock, java.util.function.Consumer<JavaBlock> requestSupplierBody) {
+        String serializerName = convenienceMethod.getSseMetadata().getSerializerType().getName();
+        String terminalFrameArg = convenienceMethod.getSseMetadata().hasTerminalSentinel()
+            ? ", " + serializerName + "::isTerminalFrame"
+            : "";
+        methodBlock
+            .line("return " + SseUtil.getReconnectRuntimeType().getName() + ".toFlux(" + lastEventIdName + " -> {");
+        methodBlock.indent(() -> requestSupplierBody.accept(methodBlock));
+        methodBlock.line("}, " + serializerName + "::deserialize, "
+            + SseUtil.getClientTerminalPredicate(convenienceMethod) + terminalFrameArg + ");");
     }
 
     @Override

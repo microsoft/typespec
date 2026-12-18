@@ -164,6 +164,9 @@ public class TypeSpecPlugin extends Javagen {
                 String runtimePackage = SseUtil.getRuntimePackage();
                 javaPackage.addJavaFromResources(runtimePackage, SseUtil.SERVER_SENT_EVENT_STREAM_HELPER);
                 javaPackage.addJavaFromResources(runtimePackage, "ServerSentEventStreamResponse");
+                if (settings.isSseReconnectEnabled()) {
+                    javaPackage.addJavaFromResources(runtimePackage, SseUtil.SERVER_SENT_EVENT_STREAM_RECONNECT_HELPER);
+                }
                 sseBaseModels.forEach(javaPackage::addSseEventSerializer);
             }
         }
@@ -328,6 +331,9 @@ public class TypeSpecPlugin extends Javagen {
         }
         if (options.getEnableSyncStack() != null) {
             SETTINGS_MAP.put("enable-sync-stack", options.getEnableSyncStack());
+        }
+        if (options.getEnableSseReconnect() != null) {
+            SETTINGS_MAP.put("enable-sse-reconnect", options.getEnableSseReconnect());
         }
         if (options.getMaxOverload() != null) {
             SETTINGS_MAP.put("max-overload", options.getMaxOverload());
