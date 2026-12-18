@@ -2428,10 +2428,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 .Setup<Type?>("CreateFrameworkType", ItExpr.IsAny<string>())
                 .Returns((string name) => name switch
                 {
-                    "Widget" => typeof(global::Widget),
+                    "Widget" => typeof(global::Other.Widget),
                     "Other.Widget" => typeof(global::Other.Widget),
                     _ => Type.GetType(name)
                 });
+            if (!sameBase)
+            {
+                generator.Object.AddVisitor(new GlobalExternalBaseVisitor(inputBase));
+            }
 
             var externalProvider = generator.Object.TypeFactory.CreateModel(inputBase);
             var childProvider = generator.Object.TypeFactory.CreateModel(child)!;
@@ -2451,6 +2455,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 Assert.IsInstanceOf<NamedTypeSymbolProvider>(childProvider.BaseTypeProvider);
                 Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(childProvider).Write().Content);
             }
+        }
+
+        private class GlobalExternalBaseVisitor(InputModelType inputBase) : LibraryVisitor
+        {
+            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
+                => model == inputBase
+                    ? new SystemObjectModelProvider(new CSharpType("Widget", "", false, false, null, [], true, false), model)
+                    : type;
         }
 
         [Test]

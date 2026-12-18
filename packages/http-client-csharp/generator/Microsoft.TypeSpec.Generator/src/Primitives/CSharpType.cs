@@ -97,6 +97,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         /// <param name="isNullable">Optional flag to determine if the constructed type should be nullable. Defaults to <c>false</c>.</param>
         public CSharpType(Type type, IReadOnlyList<CSharpType> arguments, bool isNullable = false)
         {
+            Debug.Assert(type.Namespace != null, "type.Namespace != null");
+
             // handle nullable value types explicitly because they are implemented using generic type `System.Nullable<T>`
             var underlyingValueType = Nullable.GetUnderlyingType(type);
             if (underlyingValueType != null)
