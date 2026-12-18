@@ -5,6 +5,27 @@ jsApi: true
 
 import { Badge } from '@astrojs/starlight/components';
 
+:::caution[Experimental]
+These typekits are experimental and their API may change without notice.
+:::
+
+## Usage
+
+Import the typekit extension to register the HTTP typekits on `$`:
+
+```ts
+import "@typespec/http/experimental/typekit";
+import { $ } from "@typespec/compiler/typekit";
+```
+
+Then use them with a TypeSpec `Program`:
+
+```ts
+$(program).httpOperation.flattenResponses(httpOperation);
+```
+
+See [Using typekits](/docs/extending-typespec/emitter-framework/#using-typekits) for more information.
+
 ## model
 
 Utilities for working with Models in the context of Http.
