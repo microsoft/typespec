@@ -14,7 +14,7 @@ namespace _Type.Property.AdditionalProperties
     {
         protected SpreadDifferentModelArray() => throw null;
 
-        internal SpreadDifferentModelArray(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal SpreadDifferentModelArray(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

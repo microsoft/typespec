@@ -14,7 +14,7 @@ namespace _Type.Property.AdditionalProperties
     {
         protected ExtendsString() => throw null;
 
-        internal ExtendsString(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ExtendsString(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

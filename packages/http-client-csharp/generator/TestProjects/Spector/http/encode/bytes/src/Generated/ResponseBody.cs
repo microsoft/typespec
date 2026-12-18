@@ -14,7 +14,7 @@ namespace Encode.Bytes._ResponseBody
     {
         protected ResponseBody() => throw null;
 
-        internal ResponseBody(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ResponseBody(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

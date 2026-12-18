@@ -14,7 +14,7 @@ namespace Versioning.Added
     {
         protected InterfaceV2() => throw null;
 
-        internal InterfaceV2(ClientPipeline pipeline, Uri endpoint, string version) => throw null;
+        internal InterfaceV2(ClientPipeline pipeline, Uri endpoint, string version, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

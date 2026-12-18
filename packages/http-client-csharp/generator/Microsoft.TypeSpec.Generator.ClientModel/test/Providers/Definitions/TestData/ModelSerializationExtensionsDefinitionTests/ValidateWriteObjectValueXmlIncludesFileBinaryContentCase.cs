@@ -10,6 +10,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Xml;
+using System.Xml.Linq;
+using System.Xml.Schema;
 
 namespace Sample
 {
@@ -23,7 +25,11 @@ namespace Sample
                     writer.WriteNullValue();
                     break;
                 case global::System.ClientModel.Primitives.IJsonModel<T> jsonModel:
-                    jsonModel.Write(writer, (options ?? global::Sample.ModelSerializationExtensions.WireOptions));
+                    options ??= global::Sample.ModelSerializationExtensions.WireOptions;
+#pragma warning disable SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    jsonModel = options.ResolveProxy(jsonModel);
+#pragma warning restore SCME0007 // Type is for evaluation purposes only and is subject to change or removal in future updates.
+                    jsonModel.Write(writer, options);
                     break;
                 case byte[] bytes:
                     writer.WriteBase64StringValue(bytes);
@@ -118,7 +124,12 @@ namespace Sample
             switch (value)
             {
                 case global::System.ClientModel.Primitives.IPersistableModel<T> persistableModel:
-                    global::System.BinaryData data = global::System.ClientModel.Primitives.ModelReaderWriter.Write(persistableModel, (options ?? global::Sample.ModelSerializationExtensions.WireOptions), global::Sample.SampleContext.Default);
+                    options ??= global::Sample.ModelSerializationExtensions.WireOptions;
+                    if (((options.Format == "W") && (persistableModel.GetFormatFromOptions(options) != "X")))
+                    {
+                        options = options.ToXmlOptions();
+                    }
+                    global::System.BinaryData data = global::System.ClientModel.Primitives.ModelReaderWriter.Write(persistableModel, options, global::Sample.SampleContext.Default);
                     using (global::System.IO.Stream stream = data.ToStream())
                     {
                         using (global::System.Xml.XmlReader reader = global::System.Xml.XmlReader.Create(stream, XmlReaderSettings))
@@ -126,23 +137,45 @@ namespace Sample
                             reader.MoveToContent();
                             if ((nameHint != null))
                             {
-                                writer.WriteStartElement(nameHint);
+                                writer.WriteStartElement(reader.Prefix, nameHint, reader.NamespaceURI);
                                 writer.WriteAttributes(reader, true);
-                                reader.ReadStartElement();
-                                while ((reader.NodeType != global::System.Xml.XmlNodeType.EndElement))
-                                {
-                                    writer.WriteNode(reader, true);
-                                }
-                                writer.WriteEndElement();
                             }
                             else
                             {
-                                writer.WriteAttributes(reader, true);
+                                while (reader.MoveToNextAttribute())
+                                {
+                                    if ((reader.NamespaceURI == global::System.Xml.Linq.XNamespace.Xmlns.NamespaceName))
+                                    {
+                                        continue;
+                                    }
+                                    if (((reader.LocalName == "type") && (reader.NamespaceURI == global::System.Xml.Schema.XmlSchema.InstanceNamespace)))
+                                    {
+                                        string typeName = reader.Value;
+                                        int separator = typeName.IndexOf(':');
+                                        string typeNamespace = reader.LookupNamespace((separator < 0) ? string.Empty : typeName.Substring(0, separator));
+                                        if ((typeNamespace != null))
+                                        {
+                                            writer.WriteStartAttribute(reader.Prefix, reader.LocalName, reader.NamespaceURI);
+                                            writer.WriteQualifiedName(typeName.Substring((separator + 1)), typeNamespace);
+                                            writer.WriteEndAttribute();
+                                            continue;
+                                        }
+                                    }
+                                    writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
+                                }
+                                reader.MoveToElement();
+                            }
+                            if (!reader.IsEmptyElement)
+                            {
                                 reader.ReadStartElement();
                                 while ((reader.NodeType != global::System.Xml.XmlNodeType.EndElement))
                                 {
                                     writer.WriteNode(reader, true);
                                 }
+                            }
+                            if ((nameHint != null))
+                            {
+                                writer.WriteEndElement();
                             }
                         }
                     }

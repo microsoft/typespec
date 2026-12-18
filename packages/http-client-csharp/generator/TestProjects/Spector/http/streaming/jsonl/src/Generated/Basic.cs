@@ -15,7 +15,7 @@ namespace Streaming.Jsonl._Basic
     {
         protected Basic() => throw null;
 
-        internal Basic(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal Basic(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

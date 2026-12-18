@@ -14,7 +14,7 @@ namespace Parameters.Query
     {
         protected SpecialChar() => throw null;
 
-        internal SpecialChar(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal SpecialChar(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 
