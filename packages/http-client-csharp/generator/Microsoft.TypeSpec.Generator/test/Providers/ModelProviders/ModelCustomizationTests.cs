@@ -11,6 +11,8 @@ using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Tests.Common;
+using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
@@ -2409,6 +2411,46 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.IsNull(childProvider.BaseModelProvider);
             Assert.IsInstanceOf<NamedTypeSymbolProvider>(childProvider.BaseTypeProvider);
             Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(childProvider).Write().Content);
+        }
+
+        [TestCase("Widget", false)]
+        [TestCase("Other.Widget", true)]
+        public async Task CustomBaseWithSameNameAsExternalBaseUsesMatchingNamespace(string externalIdentity, bool sameBase)
+        {
+            var inputBase = InputFactory.Model("ExternalBase",
+                properties: [InputFactory.Property("externalOnly", InputPrimitiveType.String, isRequired: true)],
+                external: new InputExternalTypeMetadata(externalIdentity, null, null));
+            var child = InputFactory.Model("MockInputModel", baseModel: inputBase, properties: []);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputBase, child],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            Mock.Get(generator.Object.TypeFactory).Protected()
+                .Setup<Type?>("CreateFrameworkType", ItExpr.IsAny<string>())
+                .Returns((string name) => name switch
+                {
+                    "Widget" => typeof(global::Widget),
+                    "Other.Widget" => typeof(global::Other.Widget),
+                    _ => Type.GetType(name)
+                });
+
+            var externalProvider = generator.Object.TypeFactory.CreateModel(inputBase);
+            var childProvider = generator.Object.TypeFactory.CreateModel(child)!;
+
+            Assert.IsInstanceOf<SystemObjectModelProvider>(externalProvider);
+            Assert.AreEqual(sameBase ? "Other" : "", externalProvider!.Type.Namespace);
+            Assert.AreEqual("Widget", externalProvider.Type.Name);
+            Assert.AreEqual("Other", childProvider.BaseType!.Namespace);
+            Assert.AreEqual("Widget", childProvider.BaseType.Name);
+            if (sameBase)
+            {
+                Assert.AreSame(externalProvider, childProvider.BaseModelProvider);
+            }
+            else
+            {
+                Assert.IsNull(childProvider.BaseModelProvider);
+                Assert.IsInstanceOf<NamedTypeSymbolProvider>(childProvider.BaseTypeProvider);
+                Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(childProvider).Write().Content);
+            }
         }
 
         [Test]

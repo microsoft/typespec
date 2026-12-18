@@ -696,7 +696,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // its own input model so derived models use the matching base (e.g. its discriminator).
             if (_inputModel.BaseModel?.External is not null &&
                 CodeModelGenerator.Instance.TypeFactory.CreateModel(_inputModel.BaseModel) is { } externalBaseModelProvider &&
-                externalBaseModelProvider.Type.AreNamesEqual(baseType))
+                externalBaseModelProvider.Type.AreNamesEqual(baseType) &&
+                baseType.AreNamesEqual(externalBaseModelProvider.Type))
             {
                 return externalBaseModelProvider;
             }
