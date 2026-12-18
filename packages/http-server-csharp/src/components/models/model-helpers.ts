@@ -43,8 +43,7 @@ export function getLiteralValue(
               : firstType.kind === "Boolean"
                 ? "bool"
                 : "object";
-        return 
-ew List<${csElementType}> {${elements.join(", ")}}`;
+        return `new List<${csElementType}> {${elements.join(", ")}}`;
       }
       // Array mode: use C# 12 collection expression
       return `[${elements.join(", ")}]`;
