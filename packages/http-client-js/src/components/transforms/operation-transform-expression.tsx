@@ -1,9 +1,11 @@
+import { code } from "@alloy-js/core";
 import * as ts from "@alloy-js/typescript";
 import type { Type } from "@typespec/compiler";
 import type { HasName } from "@typespec/emitter-framework";
 import { TransformNamePolicyContext, useTsp } from "@typespec/emitter-framework";
 import type { HttpOperation } from "@typespec/http";
 import { reportDiagnostic } from "../../lib.js";
+import { getEncodeFormUrlEncodedReference } from "../static-helpers/form-url-encoded-helpers.jsx";
 import { ContentTypeEncodingProvider } from "./content-type-encoding-provider.jsx";
 import { JsonTransform } from "./json/json-transform.jsx";
 import { MultipartTransform } from "./multipart/multipart-transform.jsx";
@@ -30,7 +32,7 @@ export function OperationTransformExpression(props: OperationTransformToTranspor
   // And multiple content types
   const contentType = body.contentTypes[0];
   const payloadType = body.type;
-  return (
+  const transform = (
     <ContentTypeEncodingProvider contentType={contentType}>
       <TransformNamePolicyContext.Provider
         value={{
@@ -42,6 +44,13 @@ export function OperationTransformExpression(props: OperationTransformToTranspor
       </TransformNamePolicyContext.Provider>
     </ContentTypeEncodingProvider>
   );
+
+  // The runtime serializes objects as JSON, so a form body has to be handed over as a string
+  if (contentType.split(";")[0].trim().toLowerCase() === "application/x-www-form-urlencoded") {
+    return code`${getEncodeFormUrlEncodedReference()}(${transform})`;
+  }
+
+  return transform;
 }
 
 function payloadApplicationNameGetter(type: HasName<Type>) {
