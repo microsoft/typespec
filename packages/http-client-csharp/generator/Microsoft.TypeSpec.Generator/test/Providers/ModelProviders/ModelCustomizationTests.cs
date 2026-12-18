@@ -2386,6 +2386,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 .Select(a => a.ToDisplayString()), Has.Some.EndsWith("ItemType.ItemReference"));
             Assert.That(fieldChildProvider.Constructors.SelectMany(c => c.Signature.Initializer?.Arguments ?? [])
                 .Select(a => a.ToDisplayString()), Has.Some.EndsWith("ItemFieldType.Message"));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("ItemReference"), new TypeProviderWriter(itemChildProvider).Write().Content);
+            Assert.AreEqual(Helpers.GetExpectedFromFile("ItemFieldMessage"), new TypeProviderWriter(fieldChildProvider).Write().Content);
         }
 
         [Test]
@@ -2406,6 +2408,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual("InvalidOperationException", childProvider.BaseType.Name);
             Assert.IsNull(childProvider.BaseModelProvider);
             Assert.IsInstanceOf<NamedTypeSymbolProvider>(childProvider.BaseTypeProvider);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(childProvider).Write().Content);
         }
 
         [Test]
