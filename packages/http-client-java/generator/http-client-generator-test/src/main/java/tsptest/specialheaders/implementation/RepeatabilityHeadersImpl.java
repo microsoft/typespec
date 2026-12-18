@@ -23,7 +23,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -292,15 +291,18 @@ public final class RepeatabilityHeadersImpl {
         RequestOptions requestOptions) {
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
@@ -367,15 +369,18 @@ public final class RepeatabilityHeadersImpl {
     public Response<BinaryData> putWithResponse(String name, BinaryData resource, RequestOptions requestOptions) {
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
@@ -427,15 +432,18 @@ public final class RepeatabilityHeadersImpl {
     public Mono<Response<BinaryData>> postWithResponseAsync(String name, RequestOptions requestOptions) {
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
@@ -487,15 +495,18 @@ public final class RepeatabilityHeadersImpl {
     public Response<BinaryData> postWithResponse(String name, RequestOptions requestOptions) {
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
@@ -554,15 +565,18 @@ public final class RepeatabilityHeadersImpl {
         RequestOptions requestOptions) {
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
@@ -622,15 +636,18 @@ public final class RepeatabilityHeadersImpl {
         RequestOptions requestOptions) {
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });

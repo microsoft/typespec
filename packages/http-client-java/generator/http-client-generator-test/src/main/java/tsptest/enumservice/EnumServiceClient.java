@@ -12,7 +12,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
@@ -22,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import tsptest.enumservice.implementation.EnumServiceClientImpl;
+import tsptest.enumservice.implementation.TsptestEnumserviceCustomHeaderNames;
 import tsptest.enumservice.models.Color;
 import tsptest.enumservice.models.ColorModel;
 import tsptest.enumservice.models.Operation;
@@ -1021,7 +1021,7 @@ public final class EnumServiceClient {
         // Generated convenience method for setStringEnumArrayHeaderWithResponse
         RequestOptions requestOptions = new RequestOptions();
         if (colorArrayOpt != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("color-array-opt"),
+            requestOptions.setHeader(TsptestEnumserviceCustomHeaderNames.COLOR_ARRAY_OPT,
                 colorArrayOpt.stream()
                     .map(paramItemValue -> Objects.toString(paramItemValue, ""))
                     .collect(Collectors.joining(",")));

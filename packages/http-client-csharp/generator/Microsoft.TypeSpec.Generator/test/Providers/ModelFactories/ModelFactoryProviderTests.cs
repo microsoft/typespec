@@ -1481,6 +1481,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         }
 
         [Test]
+        public void GetUnavailableSignatureTypesChecksReturnTypeWithoutParameters()
+        {
+            var missing = new CSharpType("Missing", "Sample.Models", false, false, null, [], true, false);
+            var emptySignature = new MethodSignature("Empty", $"", MethodSignatureModifiers.Public, null, $"", []);
+            var missingReturnSignature = new MethodSignature("Missing", $"", MethodSignatureModifiers.Public, missing, $"", []);
+
+            Assert.That(ModelFactoryProvider.GetUnavailableSignatureTypes(emptySignature), Is.Empty);
+            Assert.That(ModelFactoryProvider.GetUnavailableSignatureTypes(missingReturnSignature),
+                Is.EqualTo(new[] { missing.FullyQualifiedName }));
+        }
+
+        [Test]
         public async Task BackCompatibility_PreservesMethodWithAvailableArrayParameterType()
         {
             var tool = InputFactory.Model("Tool");
@@ -1559,6 +1571,45 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
 
             var content = new TypeProviderWriter(modelFactory).Write().Content;
             StringAssert.DoesNotContain("ProjectsAgentTool", content);
+        }
+
+        [Test]
+        public async Task BackCompatibility_PropertyTypeOfRemovedModelIsNotPreserved()
+        {
+            // The last contract's ToolboxPolicies.ContentFilterConfiguration property and factory methods use the
+            // ContentFilterConfiguration model, which has since been renamed to ContentSafetyConfiguration.
+            var renamedModel = InputFactory.Model(
+                "ContentSafetyConfiguration",
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true)
+                ]);
+            var toolboxPolicies = InputFactory.Model(
+                "ToolboxPolicies",
+                properties:
+                [
+                    InputFactory.Property("contentFilterConfiguration", renamedModel)
+                ]);
+
+            _instance = (await MockHelpers.LoadMockGeneratorAsync(
+                inputNamespaceName: "Sample.Namespace",
+                inputModelTypes: [toolboxPolicies, renamedModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync())).Object;
+
+            var modelFactory = _instance.OutputLibrary.ModelFactory.Value;
+            modelFactory.ProcessTypeForBackCompatibility();
+
+            var toolboxPoliciesMethods = modelFactory.Methods
+                .Where(method => method.Signature.Name == "ToolboxPolicies")
+                .ToList();
+            Assert.AreEqual(1, toolboxPoliciesMethods.Count);
+            var parameter = toolboxPoliciesMethods[0].Signature.Parameters.Single();
+            Assert.AreEqual("contentFilterConfiguration", parameter.Name);
+            Assert.AreEqual("ContentSafetyConfiguration", parameter.Type.Name);
+            Assert.IsFalse(modelFactory.Methods.Any(method => method.Signature.Name == "ContentFilterConfiguration"));
+
+            var content = new TypeProviderWriter(modelFactory).Write().Content;
+            StringAssert.DoesNotContain("Models.ContentFilterConfiguration", content);
         }
 
         [Test]
@@ -1687,7 +1738,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
 
             Assert.IsFalse(derivedMethod!.Signature.Parameters.Any(p => p.Name == "type"));
 
-            // Validate the generated factory against the expected TestData snapshot.
+            // This standalone write expects fully qualified names, outside generation.
+            PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
             var content = new TypeProviderWriter(modelFactory).Write().Content;
             Assert.AreEqual(Helpers.GetExpectedFromFile(), content);
         }

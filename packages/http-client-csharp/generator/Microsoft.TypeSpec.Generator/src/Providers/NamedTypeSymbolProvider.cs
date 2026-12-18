@@ -6,9 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text;
-using System.Xml;
-using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -176,6 +173,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             List<FieldProvider> fields = new List<FieldProvider>();
             foreach (var fieldSymbol in _namedTypeSymbol.GetMembers().OfType<IFieldSymbol>())
             {
+                using var documentationScope = SymbolXmlDocumentation.BeginScope(fieldSymbol);
                 if (!fieldSymbol.Name.EndsWith("k__BackingField"))
                 {
                     var modifiers = GetFieldsAccessModifier(fieldSymbol.DeclaredAccessibility);
@@ -215,6 +213,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             List<PropertyProvider> properties = new List<PropertyProvider>();
             foreach (var propertySymbol in _namedTypeSymbol.GetMembers().OfType<IPropertySymbol>())
             {
+                using var documentationScope = SymbolXmlDocumentation.BeginScope(propertySymbol);
                 var modifiers = GetAccessModifier(propertySymbol.DeclaredAccessibility);
                 if (propertySymbol.IsStatic)
                 {
@@ -328,6 +327,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             List<ConstructorProvider> constructors = new List<ConstructorProvider>();
             foreach (var constructorSymbol in _namedTypeSymbol.Constructors)
             {
+                using var documentationScope = SymbolXmlDocumentation.BeginScope(constructorSymbol);
                 if (constructorSymbol.IsImplicitlyDeclared)
                 {
                     continue;
@@ -353,6 +353,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             List<MethodProvider> methods = new List<MethodProvider>();
             foreach (var methodSymbol in _namedTypeSymbol.GetMembers().OfType<IMethodSymbol>())
             {
+                using var documentationScope = SymbolXmlDocumentation.BeginScope(methodSymbol);
                 // skip property accessors
                 if (methodSymbol.AssociatedSymbol is IPropertySymbol)
                 {
@@ -360,7 +361,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 // skip constructors
-                if (methodSymbol.MethodKind == MethodKind.Constructor)
+                if (methodSymbol.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor)
                 {
                     continue;
                 }
@@ -991,115 +992,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
-        private static FormattableString? GetSymbolXmlDoc(ISymbol propertySymbol, string tag)
-        {
-            var xmlDocumentation = propertySymbol.GetDocumentationCommentXml();
-            if (!string.IsNullOrEmpty(xmlDocumentation))
-            {
-                XDocument xDocument = ParseXml(propertySymbol, xmlDocumentation);
-                XElement? tagElement = xDocument.Descendants(tag).FirstOrDefault();
-                try
-                {
-                    if (tagElement != null)
-                    {
-                        string processedContent = ProcessXmlContent(tagElement);
-                        return FormattableStringHelpers.FromString(processedContent);
-                    }
-                }
-                catch
-                {
-                    return FormattableStringHelpers.FromString(tagElement?.Value.Trim());
-                }
-            }
-            return null;
-        }
+        private static FormattableString? GetSymbolXmlDoc(ISymbol symbol, string tag) =>
+            FormattableStringHelpers.FromString(SymbolXmlDocumentation.ForSymbol(symbol).GetTag(tag));
 
-        private static string ProcessXmlContent(XElement element)
-        {
-            const string SeeTagName = "see";
-            const string CrefAttributeName = "cref";
-            const string SeeTagOpen = "<see cref=\"";
-            const string SeeTagClose = "\"/>";
-
-            var result = new StringBuilder(Math.Max(128, element.ToString().Length));
-
-            foreach (var node in element.Nodes())
-            {
-                switch (node)
-                {
-                    case XText textNode:
-                        result.Append(textNode.Value);
-                        break;
-
-                    case XElement childElement when string.Equals(childElement.Name.LocalName, SeeTagName, StringComparison.Ordinal):
-                        var cref = childElement.Attribute(CrefAttributeName)?.Value;
-
-                        if (!string.IsNullOrEmpty(cref))
-                        {
-                            // Find the type prefix ('T:') separator and strip it
-                            int colonIndex = cref.IndexOf(':');
-                            string cleanCref = colonIndex >= 0 ? cref.Substring(colonIndex + 1) : cref;
-
-                            result.Append(SeeTagOpen)
-                                  .Append(cleanCref)
-                                  .Append(SeeTagClose);
-                        }
-                        else
-                        {
-                            result.Append(childElement.ToString());
-                        }
-                        break;
-
-                    case XElement childElement:
-                        result.Append(ProcessXmlContent(childElement));
-                        break;
-                }
-            }
-
-            string resultString = result.ToString();
-            return resultString.Length > 0 && (char.IsWhiteSpace(resultString[0]) ||
-                   char.IsWhiteSpace(resultString[resultString.Length - 1]))
-                ? resultString.Trim()
-                : resultString;
-        }
-
-        private static XDocument ParseXml(ISymbol docsSymbol, string xmlDocumentation)
-        {
-            XDocument xDocument;
-            try
-            {
-                xDocument = XDocument.Parse(xmlDocumentation);
-            }
-            catch (XmlException ex)
-            {
-                var files = new List<string>();
-                foreach (var reference in docsSymbol.DeclaringSyntaxReferences)
-                {
-                    files.Add(reference.SyntaxTree.FilePath);
-                }
-
-                throw new InvalidOperationException($"Failed to parse XML documentation for {docsSymbol.Name}. " +
-                                                    $"The malformed XML documentation is located in one or more of the following files: {string.Join(',', files)}", ex);
-            }
-
-            return xDocument;
-        }
-
-        private static string? GetParameterXmlDocumentation(IMethodSymbol methodSymbol, IParameterSymbol parameterSymbol)
-        {
-            var xmlDocumentation = methodSymbol.GetDocumentationCommentXml();
-
-            if (string.IsNullOrWhiteSpace(xmlDocumentation))
-            {
-                return null;
-            }
-
-            var xmlDoc = ParseXml(methodSymbol, xmlDocumentation);
-            var paramElement = xmlDoc.Descendants("param")
-                                     .FirstOrDefault(e => e.Attribute("name")?.Value == parameterSymbol.Name);
-
-            return paramElement is null ? null : ProcessXmlContent(paramElement);
-        }
+        private static string? GetParameterXmlDocumentation(IMethodSymbol methodSymbol, IParameterSymbol parameterSymbol) =>
+            SymbolXmlDocumentation.ForSymbol(methodSymbol).GetParameter(parameterSymbol.Name);
 
         private static MethodSignatureModifiers GetAccessModifier(Accessibility accessibility) => accessibility switch
         {

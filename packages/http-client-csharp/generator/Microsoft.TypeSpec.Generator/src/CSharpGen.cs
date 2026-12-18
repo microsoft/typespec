@@ -95,6 +95,11 @@ namespace Microsoft.TypeSpec.Generator
             try
             {
                 using var referenceMapSession = ProviderReferenceMapAnalyzer.PrepareForGeneration(output.TypeProviders);
+                var shortenerCompilation = CodeModelGenerator.Instance.SourceInputModel.Customization
+                    ?? await generatedCodeWorkspace.GetCompilationAsync();
+                PreWriteNamespaceShortener.PrepareForGeneration(
+                    shortenerCompilation,
+                    output.TypeProviders);
                 foreach (var outputType in output.TypeProviders)
                 {
                     if (!referenceMapSession.ShouldWriteProvider(outputType))
@@ -136,6 +141,7 @@ namespace Microsoft.TypeSpec.Generator
             }
             finally
             {
+                PreWriteNamespaceShortener.PrepareForGeneration(null, Array.Empty<TypeProvider>());
                 ProviderReferenceMapAnalyzer.ResetPreWriteAccessibility();
             }
 
