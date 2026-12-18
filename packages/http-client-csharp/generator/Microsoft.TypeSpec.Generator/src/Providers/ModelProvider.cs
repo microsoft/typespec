@@ -694,7 +694,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // Several external input models can map to the same CSharpType, in which case the type-keyed
             // CSharpTypeMap only holds the provider registered last. Resolve an external input base through
             // its own input model so derived models use the matching base (e.g. its discriminator).
-            if (CustomCodeView?.BaseType is null && _inputModel.BaseModel?.External is not null &&
+            if (_inputModel.BaseModel?.External is not null &&
                 CodeModelGenerator.Instance.TypeFactory.CreateModel(_inputModel.BaseModel) is { } externalBaseModelProvider &&
                 externalBaseModelProvider.Type.AreNamesEqual(baseType))
             {
