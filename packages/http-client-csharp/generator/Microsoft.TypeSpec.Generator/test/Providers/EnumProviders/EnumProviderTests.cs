@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS IPECDH IPHTTP IOIP readded
+// cspell:ignore DBOSIP IPDBOS IPECDH IPHTTP IOIP readded Ecdiffie
 
 using System;
 using System.Collections.Generic;
@@ -1674,6 +1674,52 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             CollectionAssert.AreEqual(new[] { expectedName, "PublicIPHttpKey" }, provider.EnumValues.Select(value => value.Name));
             Assert.AreEqual("first", type.GetProperty(expectedName)!.GetValue(null)!.ToString());
             Assert.AreEqual("second", type.GetProperty("PublicIPHttpKey")!.GetValue(null)!.ToString());
+        }
+
+        [Test]
+        public async Task EnumProjectionRespectsContractNameComparison(
+            [Values(false, true)] bool extensible, [Values(false, true)] bool reverseOrder)
+        {
+            var values = new List<InputEnumTypeValue>();
+            var input = InputFactory.Enum("Keys", InputPrimitiveType.String, values, isExtensible: extensible);
+            values.Add(InputFactory.EnumMember.String("Existing", "existing", input));
+            values.Add(InputFactory.EnumMember.String("ECDHKey", "ecdh", input));
+            values.Add(InputFactory.EnumMember.String("EcdiffieHellmanKey", "canonical", input, isExactName: true));
+            if (reverseOrder)
+            {
+                values.Reverse();
+            }
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            Assert.IsNotNull(provider.LastContractView);
+            provider.EnsureBuilt();
+            provider.ProcessTypeForBackCompatibility();
+            var output = new TypeProviderWriter(provider).Write();
+            var argument = new TypeProviderWriter(new ArgumentDefinition()).Write();
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync([(output.Name, output.Content), (argument.Name, argument.Content)]);
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            compilation = compilation.RemoveAllSyntaxTrees().WithReferences(references)
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output.Content),
+                    Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(argument.Content));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType(provider.Type.FullyQualifiedName)!;
+
+            var expectedName = extensible ? "ECDiffieHellmanKey" : "ECDHKey";
+            Assert.AreEqual(expectedName, provider.EnumValues.Single(value => Equals(value.Value, "ecdh")).Name);
+            Assert.AreEqual("EcdiffieHellmanKey", provider.EnumValues.Single(value => Equals(value.Value, "canonical")).Name);
+            if (extensible)
+            {
+                Assert.AreEqual("ecdh", type.GetProperty(expectedName)!.GetValue(null)!.ToString());
+                Assert.AreEqual("canonical", type.GetProperty("EcdiffieHellmanKey")!.GetValue(null)!.ToString());
+            }
+            else
+            {
+                Assert.AreNotEqual(Enum.Parse(type, expectedName), Enum.Parse(type, "EcdiffieHellmanKey"));
+            }
         }
 
         [Test]

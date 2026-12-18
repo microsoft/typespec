@@ -7072,6 +7072,62 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public async Task OperationParameterFallbackReservesFactoryOverrides(
+            [Values(false, true)] bool reverseOrder, [Values(false, true)] bool legacyTaken)
+        {
+            var stream = InputFactory.QueryParameter("sourceIpHTTPKey", InputPrimitiveType.String,
+                isRequired: true, serializedName: "stream-key");
+            var canonical = InputFactory.QueryParameter("sourceIPHttpKey", InputPrimitiveType.String,
+                isRequired: true, isExactName: true, serializedName: "canonical-key");
+            var tenant = InputFactory.QueryParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, serializedName: "tenant-key");
+            var legacy = InputFactory.QueryParameter(legacyTaken ? "sourceIPHTTPKey" : "other", InputPrimitiveType.String,
+                isRequired: true, isExactName: true);
+            var numbered = InputFactory.QueryParameter(legacyTaken ? "sourceIpHTTPKey1" : "more", InputPrimitiveType.String,
+                isRequired: true, isExactName: true);
+            InputParameter[] parameters = [stream, canonical, tenant, legacy, numbered];
+            var operation = InputFactory.Operation("Send", parameters: reverseOrder ? parameters.Reverse().ToArray() : parameters,
+                responses: [InputFactory.OperationResponse([204])]);
+            var service = InputFactory.BasicServiceMethod(operation.Name, operation,
+                parameters: operation.Parameters.Select(parameter => InputFactory.MethodParameter(
+                    parameter.Name, parameter.Type, isRequired: true, location: InputRequestLocation.Query,
+                    serializedName: parameter.SerializedName, isExactName: parameter.IsExactName)).ToArray());
+            var input = InputFactory.Client("TestClient", methods: [service]);
+            MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: parameter =>
+            {
+                var result = new ParameterProvider(parameter);
+                if (parameter.Name == tenant.Name)
+                {
+                    result.Update(name: stream.Name);
+                }
+                return result;
+            });
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var expectedName = legacyTaken ? "sourceIpHTTPKey2" : "sourceIPHTTPKey";
+            var consumer = Helpers.GetExpectedFromFile()
+                .Replace("__STREAM__", expectedName, StringComparison.Ordinal)
+                .Replace("__LEGACY__", legacy.Name, StringComparison.Ordinal)
+                .Replace("__NUMBERED__", numbered.Name, StringComparison.Ordinal);
+            await CompileGeneratedClientsAsync([CSharpSyntaxTree.ParseText(consumer)]);
+
+            var request = client.RestClient.GetCreateRequestMethod(operation);
+            CollectionAssert.AllItemsAreUnique(request.Signature.Parameters.Select(parameter => parameter.Name).ToArray());
+            Assert.AreEqual(expectedName, request.Signature.Parameters.Single(parameter =>
+                ReferenceEquals(parameter.InputParameter, stream)).Name);
+            var syntax = CSharpSyntaxTree.ParseText(request.BodyStatements!.ToDisplayString()).GetRoot();
+            var queries = syntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(invocation =>
+                invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery")
+                .ToDictionary(invocation => ((LiteralExpressionSyntax)invocation.ArgumentList.Arguments[0].Expression).Token.ValueText);
+            foreach (var (wire, name) in new[] { ("stream-key", expectedName), ("canonical-key", canonical.Name), ("tenant-key", stream.Name) })
+            {
+                CollectionAssert.Contains(queries[wire].ArgumentList.Arguments[1].Expression.DescendantNodesAndSelf()
+                    .OfType<IdentifierNameSyntax>().Select(identifier => identifier.Identifier.ValueText), name);
+            }
+            Assert.AreEqual("sourceIpHTTPKey", stream.Name);
+            Assert.AreEqual("tenant", tenant.Name);
+        }
+
+        [Test]
         public async Task OptionCorrectionsReserveGeneratedVersionProperties()
         {
             var version = InputFactory.StringEnum("ServiceVersion", [("V1", "2025-01-01")],

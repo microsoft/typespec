@@ -1489,13 +1489,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 {
                     continue;
                 }
-                for (int j = 0; j < result.Count; j++)
+                if (!HasConflict(projectedNames[i]))
                 {
-                    if (i != j && (projectedNames[i] == projectedNames[j] || projectedNames[i] == originalNames[j]))
+                    continue;
+                }
+                var candidate = originalNames[i].NormalizeLegacyCSharpAcronyms(useCamelCase: true);
+                if (HasConflict(candidate))
+                {
+                    candidate = originalNames[i];
+                }
+                for (int suffix = 1; HasConflict(candidate); suffix++)
+                {
+                    candidate = $"{originalNames[i]}{suffix}";
+                }
+                result[i].Update(name: candidate);
+
+                bool HasConflict(string name)
+                {
+                    for (int j = 0; j < result.Count; j++)
                     {
-                        result[i].Update(name: originalNames[i]);
-                        break;
+                        if (i != j && (name == projectedNames[j] || name == originalNames[j] || name == result[j].Name))
+                        {
+                            return true;
+                        }
                     }
+                    return false;
                 }
             }
             if (hasRequiredLocationlessParameter && methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)

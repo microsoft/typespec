@@ -101,6 +101,10 @@ An explicitly mapped custom field also owns its name: a field named `SourceIOStr
 Property, enum-member, and operation fallbacks are checked too: a free legacy spelling is preferred when the
 canonical name is occupied, and a numeric fallback is checked if both legacy and original names
 are taken. Operation checks reserve both synchronous and `Async` forms at every step.
+REST method parameters also check every legacy, original, and numeric fallback against effective
+factory-provided parameter names. Fixed enum member projections with a previous contract use the
+same case-insensitive name comparison as their compatibility processing; extensible members and
+declarations without that compatibility index retain case-sensitive comparison.
 Generated options version properties also retain their identifiers: a multi-service `FooApiVersion`
 property cannot be taken by correcting a separate `fooAPIVersion` option.
 Model and enum type names share one declaration index, retaining the pre-acronym identity so

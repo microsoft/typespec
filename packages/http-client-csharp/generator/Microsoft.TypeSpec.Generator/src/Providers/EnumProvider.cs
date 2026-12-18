@@ -210,6 +210,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     : normalizedName;
             }
             var projectedNames = normalizedNames.ToArray();
+            var nameComparer = this is FixedEnumProvider && lastContractNames.Count > 0
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal;
             for (int i = 0; i < normalizedNames.Length; i++)
             {
                 if (projectedNames[i] == previousNames[i])
@@ -247,8 +250,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     return false;
 
-                    bool Matches(string otherName) => name == otherName ||
-                        HasBackingFields && (name + "Value" == otherName || name == otherName + "Value");
+                    bool Matches(string otherName) => nameComparer.Equals(name, otherName) ||
+                        HasBackingFields && (nameComparer.Equals(name + "Value", otherName) || nameComparer.Equals(name, otherName + "Value"));
                 }
             }
             return normalizedNames;
