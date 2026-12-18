@@ -158,6 +158,8 @@ const diagnostics = {
       statement: "Statement expected.",
       property: "Property expected.",
       enumMember: "Enum member expected.",
+      whenCondition:
+        "'when' condition expected. A condition must be an enum member reference (e.g. `Clients.csharp`) or `since(...)`/`before(...)`.",
       typeofTarget: "Typeof expects a value literal or value reference.",
     },
   },
@@ -298,6 +300,60 @@ const diagnostics = {
         "Auto decorator declarations require the 'auto-decorators' feature to be enabled. Add 'auto-decorators' to the 'features' list in your tspconfig.yaml.",
     },
   },
+  "scoped-decorator-disabled": {
+    severity: "error",
+    messages: {
+      default:
+        "'when' clauses require the 'scoped-decorators' feature to be enabled. Add 'scoped-decorators' to the 'features' list in your tspconfig.yaml.",
+    },
+  },
+  "unknown-when-filter": {
+    severity: "error",
+    messages: {
+      default: paramMessage`Unknown 'when' filter '${"name"}'. Expected one of: ${"expected"}.`,
+    },
+  },
+  "invalid-scope-condition": {
+    severity: "error",
+    messages: {
+      default: "A scope condition must reference an enum member.",
+      range: "'since' and 'before' require a member of an ordered (versioning) axis.",
+      visibility: paramMessage`'${"name"}' is a visibility class. Visibility is selected per property set by '@visibility' and visibility filters, not by scope views.`,
+    },
+  },
+  "unreachable-scope-condition": {
+    severity: "warning",
+    messages: {
+      default:
+        "This 'when' condition is not satisfied by any scope view, so the annotated element is never present.",
+    },
+  },
+  "invalid-scope-hierarchy": {
+    severity: "error",
+    messages: {
+      default: "Scope parents must form an acyclic hierarchy.",
+      root: paramMessage`Scope '${"member"}' has parents in different axes ('${"first"}' and '${"second"}'). All parents must share the same root axis.`,
+    },
+  },
+  "ambiguous-scoped-value": {
+    severity: "error",
+    messages: {
+      default: paramMessage`Ambiguous '${"decorator"}' application. Add a more specific application covering this overlap.`,
+    },
+  },
+  "unscopable-decorator": {
+    severity: "error",
+    messages: {
+      default: paramMessage`Decorator '@${"decorator"}' cannot be used with a 'when' clause. Only 'auto' decorators and decorators opted in as scopable metadata support 'when'.`,
+    },
+  },
+  "scope-validation-limit-exceeded": {
+    severity: "error",
+    messages: {
+      default: paramMessage`Scope validation exceeded the limit of ${"limit"} reachable combinations (${"count"} required). Reduce interacting scope axes.`,
+    },
+  },
+
   "using-invalid-ref": {
     severity: "error",
     messages: {

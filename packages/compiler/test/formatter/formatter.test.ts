@@ -4,6 +4,17 @@ import { describe, it } from "vitest";
 import * as plugin from "../../src/formatter/index.js";
 
 type TestParser = "typespec" | "markdown";
+
+it("preserves decorator conjunctions and augment when clauses while formatting", async () => {
+  await assertFormat({
+    code: `@doc("Cs")   when   Clients.csharp   &   since(Versions.v2)
+model Item {}
+@@doc(Item,"Py")   when   Clients.python;`,
+    expected: `@doc("Cs") when Clients.csharp & since(Versions.v2)
+model Item {}
+@@doc(Item, "Py") when Clients.python;`,
+  });
+});
 async function format(code: string, parser: TestParser = "typespec"): Promise<string> {
   const output = await prettier.format(code, {
     parser,
@@ -2985,6 +2996,77 @@ extern fn foo(
 });
 
 describe("decorators", () => {
+  describe("when clause", () => {
+    it("normalizes spacing around a when clause", async () => {
+      await assertFormat({
+        code: `
+@clientName("Foo")     when     emitter("csharp")
+model   Foo {}
+        `,
+        expected: `
+@clientName("Foo") when emitter("csharp")
+model Foo {}
+        `,
+      });
+    });
+
+    it("keeps alternatives on one line separated by '|'", async () => {
+      await assertFormat({
+        code: `
+@clientName("Foo") when emitter("cs")|language("cs")   |  target("client")
+model Foo {}
+        `,
+        expected: `
+@clientName("Foo") when emitter("cs") | language("cs") | target("client")
+model Foo {}
+        `,
+      });
+    });
+
+    it("breaks alternatives onto their own lines when too long", async () => {
+      await assertFormat({
+        code: `
+@clientName("Foo") when emitter("@typespec/http-client-csharp") | language("csharp") | target("client")
+model Foo {}
+        `,
+        expected: `
+@clientName("Foo") when emitter("@typespec/http-client-csharp")
+  | language("csharp")
+  | target("client")
+model Foo {}
+        `,
+      });
+    });
+
+    it("formats a when clause on a model property", async () => {
+      await assertFormat({
+        code: `
+model Foo {
+  @clientName("Bar")   when   emitter("csharp")   prop:   string;
+}
+        `,
+        expected: `
+model Foo {
+  @clientName("Bar") when emitter("csharp") prop: string;
+}
+        `,
+      });
+    });
+
+    it("formats a when clause with a member expression condition", async () => {
+      await assertFormat({
+        code: `
+@clientName("Foo")  when  Lifecycle.Read
+model Foo {}
+        `,
+        expected: `
+@clientName("Foo") when Lifecycle.Read
+model Foo {}
+        `,
+      });
+    });
+  });
+
   it("keep simple decorators inline", async () => {
     await assertFormat({
       code: `

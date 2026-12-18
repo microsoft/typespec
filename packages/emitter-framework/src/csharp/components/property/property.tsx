@@ -94,7 +94,7 @@ function PropertyBody(props: PropertyProps): Children {
 
   return (
     <cs.Property
-      name={props.type.name}
+      name={$.type.getName(props.type)}
       type={<TypeExpression type={result.type} />}
       override={overrideType === "override"}
       new={overrideType === "new"}
