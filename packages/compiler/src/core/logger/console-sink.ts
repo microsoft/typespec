@@ -1,4 +1,3 @@
-import { codeFrameColumns } from "@babel/code-frame";
 import pc from "picocolors";
 import type { Formatter } from "picocolors/types.js";
 import { getRelatedLocations, getSourceLocation } from "../diagnostics.js";
@@ -132,36 +131,34 @@ function formatSourceLocation(options: FormatLogOptions, location: SourceLocatio
 }
 
 /**
- * Create a preview of where the log location is.
+ * Create a preview of where the log location is, underlining the target on every line it spans.
  *
  * ----------------------------------------------
- *   4 |
- *   5 | @route("/alpha/{id}")
  * > 6 | op doAlpha(@path id: string): abc;
- *     |                               ^
- *   7 |
- *   8 | @route("/beta/{id}")
- *   9 | op doBeta(@path id: string): string;
+ *     |                               ^^^
  */
 function formatSourcePreview(options: FormatLogOptions, location: SourceLocation) {
   if (!options.pretty || location.isSynthetic) {
     return "";
   }
-  const { start, end } = getLineAndColumn(location);
+  const { start, end = start } = getLineAndColumn(location);
+  const lines = location.file.text.split(/\r\n|[\r\n]/);
+  const lineNumberWidth = end.line.toString().length;
+  const markerGutter = `${" ".repeat(lineNumberWidth + 2)} |`;
 
-  // `@babel/code-frame` expects 0-based columns, unlike the 1-based ones used for the `file:line:column` header.
-  const result = codeFrameColumns(
-    location.file.text,
-    {
-      start: { line: start.line, column: start.column - 1 },
-      end: end && { line: end.line, column: end.column - 1 },
-    },
-    {
-      linesAbove: 0,
-      linesBelow: 0,
-    },
-  );
-  return `\n${result}`;
+  const result: string[] = [];
+  for (let lineNumber = start.line; lineNumber <= end.line; lineNumber++) {
+    const line = lines[lineNumber - 1] ?? "";
+    const markerStart = lineNumber === start.line ? start.column - 1 : 0;
+    const markerEnd = lineNumber === end.line ? end.column - 1 : line.length;
+    // Keep tabs so the marker stays aligned with tab-indented source.
+    const markerSpacing = line.slice(0, markerStart).replace(/[^\t]/g, " ");
+    const marker = "^".repeat(Math.max(markerEnd - markerStart, 1));
+
+    result.push(`> ${lineNumber.toString().padStart(lineNumberWidth)} |${line ? ` ${line}` : ""}`);
+    result.push(`${markerGutter} ${markerSpacing}${marker}`);
+  }
+  return `\n${result.join("\n")}`;
 }
 
 function indent(code: string) {
