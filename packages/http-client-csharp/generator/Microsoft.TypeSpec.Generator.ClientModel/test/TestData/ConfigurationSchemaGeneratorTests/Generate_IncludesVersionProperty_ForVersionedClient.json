@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "properties": {
+    "Clients": {
+      "type": "object",
+      "properties": {
+        "TestService": {
+          "type": "object",
+          "description": "Configuration for TestService.",
+          "properties": {
+            "Endpoint": {
+              "type": "string",
+              "format": "uri",
+              "description": "Gets or sets the Endpoint."
+            },
+            "Credential": {
+              "$ref": "#/definitions/credential"
+            },
+            "Options": {
+              "$ref": "#/definitions/testServiceOptions"
+            }
+          }
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "description": "Configuration for a named client instance."
+      }
+    }
+  },
+  "definitions": {
+    "testServiceOptions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/options"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "Version": {
+              "type": "string",
+              "enum": ["2025-01-01", "2026-10-01-preview"]
+            },
+            "EnableTenantDiscovery": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
