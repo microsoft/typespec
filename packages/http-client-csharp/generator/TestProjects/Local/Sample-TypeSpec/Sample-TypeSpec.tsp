@@ -7,6 +7,7 @@ import "@typespec/xml";
 import "@typespec/http-client";
 import "@azure-tools/typespec-client-generator-core";
 import "@azure-tools/typespec-azure-core";
+import "./customized-additional-properties.tsp";
 
 @versioned(Versions)
 @service(#{ title: "hello world" })
