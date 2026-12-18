@@ -19,7 +19,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.PagedFlux;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.core.http.rest.PagedResponse;
@@ -649,7 +648,7 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             .withContext(context -> service.requestQueryResponseHeader(this.client.getEndpoint(), APPLICATION_JSON,
                 requestOptions, context))
             .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
-                res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null));
+                res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN), null));
     }
 
     /**
@@ -760,7 +759,7 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
         Response<BinaryData> res = service.requestQueryResponseHeaderSync(this.client.getEndpoint(), APPLICATION_JSON,
             requestOptions, Context.NONE);
         return createPagedResponse(res, getValues(res.getValue(), "pets"),
-            res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null);
+            res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN), null);
     }
 
     /**
@@ -872,7 +871,7 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
             .withContext(context -> service.requestHeaderResponseHeader(this.client.getEndpoint(), APPLICATION_JSON,
                 requestOptions, context))
             .map(res -> createPagedResponse(res, getValues(res.getValue(), "pets"),
-                res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null));
+                res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN), null));
     }
 
     /**
@@ -975,7 +974,7 @@ public final class ServerDrivenPaginationContinuationTokensImpl {
         Response<BinaryData> res = service.requestHeaderResponseHeaderSync(this.client.getEndpoint(), APPLICATION_JSON,
             requestOptions, Context.NONE);
         return createPagedResponse(res, getValues(res.getValue(), "pets"),
-            res.getHeaders().getValue(HttpHeaderName.fromString("next-token")), null);
+            res.getHeaders().getValue(PayloadPageableCustomHeaderNames.NEXT_TOKEN), null);
     }
 
     /**

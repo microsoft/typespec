@@ -52,10 +52,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private static FlattenedPropertyProvider[] CommitProjection(ModelProvider model, PropertyProvider wrapper, InputModelProperty request, ModelProvider inner,
-            PropertyProvider[] leaves, string[] projectedNames, PropertyProvider?[] historical, bool readOnlyProjections, bool collections, bool inputOnly)
+            PropertyProvider[] leaves, string[] projectedNames, PropertyProvider?[] historical, bool readOnlyProjections, bool collections, bool inputOnly,
+            PropertyProvider? customWrapper = null)
         {
             var flattened = leaves.Select((leaf, index) => new FlattenedPropertyProvider(wrapper, leaf, model, projectedNames[index], historical[index], !request.Flatten,
-                request.Flatten && leaves.Length > 1, preserveReferenceNullAssignments: readOnlyProjections)).ToArray();
+                request.Flatten && leaves.Length > 1, preserveReferenceNullAssignments: readOnlyProjections, customWrapper: customWrapper)).ToArray();
             wrapper.FlattenedProperties = flattened;
             if (readOnlyProjections)
             {
@@ -74,8 +75,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (collections && request.IsRequired && !wrapper.Type.IsNullable && wrapper.Body is AutoPropertyBody body &&
                 (!readOnlyProjections || !body.HasSetter && inputOnly))
             {
-                var initializedByOwnerConstructor = readOnlyProjections && model.CustomCodeView?.Constructors.Count is not > 0 &&
-                    flattened.Any(property => property.IsRequiredInConstructor && property.Path[^1].WireInfo?.IsReadOnly != true);
+                var initializedByOwnerConstructor = readOnlyProjections &&
+                    (model.CustomCodeView?.Constructors.Count is not > 0 &&
+                        flattened.Any(property => property.IsRequiredInConstructor && property.Path[^1].WireInfo?.IsReadOnly != true) ||
+                    ModelProvider.HasCustomConstructorParameterForWrapper(wrapper));
                 if (!initializedByOwnerConstructor)
                 {
                     var parameterless = inner.Constructors.FirstOrDefault(constructor =>

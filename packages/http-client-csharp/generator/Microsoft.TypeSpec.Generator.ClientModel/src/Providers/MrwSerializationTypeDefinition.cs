@@ -51,7 +51,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 return names;
             }
-            names.UnionWith([GetDeserializationMethodName(model.Name), PersistableModelWriteCoreMethodName, PersistableModelCreateCoreMethodName]);
+            names.UnionWith([CSharpTypeSnippets.GetDeserializationMethodName(model.Name), PersistableModelWriteCoreMethodName, PersistableModelCreateCoreMethodName]);
             if (input.Usage.HasFlag(InputModelTypeUsage.Json) || !input.Usage.HasFlag(InputModelTypeUsage.Xml))
             {
                 names.UnionWith([JsonModelWriteCoreMethodName, JsonModelCreateCoreMethodName]);
@@ -68,8 +68,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             AddDynamicReservedMemberNames(names, model, properties);
             return names;
         }
-
-        private static string GetDeserializationMethodName(string modelName) => DeserializationMethodNamePrefix + modelName;
 
         private static string GetRequestContentMethodName() =>
             "To" + ScmCodeModelGenerator.Instance.TypeFactory.RequestContentApi.RequestContentType.Name;
@@ -170,6 +168,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Models", $"{Name}.Serialization.cs");
 
         protected override string BuildName() => _model.Name;
+
+        protected override bool IsSiblingPartial => true;
 
         protected override CSharpType? BuildBaseType() => _model.BaseType;
 
@@ -900,7 +900,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         internal MethodProvider BuildDeserializationMethod()
         {
-            var methodName = GetDeserializationMethodName(_model.Name);
+            var methodName = CSharpTypeSnippets.GetDeserializationMethodName(_model.Name);
             var signatureModifiers = MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static;
             List<ParameterProvider> parameters = _model is ScmModelProvider { IsDynamicModel: true }
                 ? [_jsonElementDeserializationParam, _dataParameter, _serializationOptionsParameter]

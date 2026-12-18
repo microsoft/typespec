@@ -431,9 +431,9 @@ namespace Microsoft.TypeSpec.Generator
                     {
                         CSharpTypeMap.Remove(previousType);
                     }
-                    if (modelProvider != null)
+                    if (modelProvider != null && currentType != null)
                     {
-                        CSharpTypeMap[currentType!] = modelProvider;
+                        CSharpTypeMap[currentType] = modelProvider;
                     }
                 }
             }

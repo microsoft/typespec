@@ -32,10 +32,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal FlattenedPropertyProvider(PropertyProvider wrapper, PropertyProvider leaf, TypeProvider enclosingType, string? name = null,
             PropertyProvider? baselineProperty = null, bool safeFlatten = false, bool preserveSiblingStorage = false,
-            bool preserveReferenceNullAssignments = false)
-            : base(leaf.Description, MethodSignatureModifiers.Public, leaf.Type.WithNullable(baselineProperty?.Type.IsNullable ?? (wrapper.Type.IsNullable || leaf.Type.IsNullable)), name ?? leaf.Name,
+            bool preserveReferenceNullAssignments = false, PropertyProvider? customWrapper = null)
+            : base(leaf.Description,
+                preserveReferenceNullAssignments && leaf.Modifiers.HasFlag(MethodSignatureModifiers.Virtual) &&
+                (leaf is FlattenedPropertyProvider || leaf.EnclosingType is not ModelProvider)
+                    ? MethodSignatureModifiers.Public | MethodSignatureModifiers.Virtual
+                    : MethodSignatureModifiers.Public,
+                leaf.Type.WithNullable(baselineProperty?.Type.IsNullable ?? (wrapper.Type.IsNullable || leaf.Type.IsNullable)), name ?? leaf.Name,
                 BuildBody(wrapper, leaf, baselineProperty?.Type, safeFlatten, baselineProperty?.Body.HasSetter == true, preserveSiblingStorage, enclosingType,
-                    preserveReferenceNullAssignments), enclosingType, attributes: leaf.Attributes, suppressions: leaf.Suppressions)
+                    preserveReferenceNullAssignments, customWrapper), enclosingType, attributes: leaf.Attributes, suppressions: leaf.Suppressions)
         {
             DirectLeaf = leaf;
             Path = leaf is FlattenedPropertyProvider flattened ? [wrapper, .. flattened.Path] : [wrapper, leaf];
@@ -46,8 +51,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private static PropertyBody BuildBody(PropertyProvider wrapper, PropertyProvider leaf, CSharpType? historicalType, bool safeFlatten, bool historicalSetter,
-            bool preserveSiblingStorage = false, TypeProvider? enclosingType = null, bool preserveReferenceNullAssignments = false)
+            bool preserveSiblingStorage = false, TypeProvider? enclosingType = null, bool preserveReferenceNullAssignments = false,
+            PropertyProvider? customWrapper = null)
         {
+            var effectiveWrapperHasSetter = wrapper.Body.HasSetter || customWrapper?.Body.HasSetter == true;
             ValueExpression value = This.Property(wrapper.Name).Property(leaf.Name);
             var type = historicalType ?? leaf.Type.WithNullable(wrapper.Type.IsNullable || leaf.Type.IsNullable);
             if (type is { IsValueType: true, IsNullable: false } && leaf.Type.IsNullable)
@@ -62,19 +69,62 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // public empty constructor. It does not add presence flags or
                     // preinitialize wrappers during construction/serialization.
                     var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
-                    if (wrapper.Body.HasSetter || safeFlatten && wrapper.WireInfo?.IsReadOnly == true &&
+                    if (effectiveWrapperHasSetter || safeFlatten && wrapper.WireInfo?.IsReadOnly == true &&
                         wrapper.EnclosingType is ModelProvider collectionOwner && collectionOwner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input) &&
                         innerModel.InputModel.Usage.HasFlag(InputModelTypeUsage.Input))
                     {
+                        var innerHasParameterless = innerModel.Constructors.Any(c =>
+                            c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) && c.Signature.Parameters.Count == 0);
+                        MethodBodyStatement? legacyCollectionSetter = null;
+                        if (safeFlatten && effectiveWrapperHasSetter && !innerHasParameterless &&
+                            leaf.EnclosingType is ModelProvider &&
+                            enclosingType is ModelProvider ownerModel &&
+                            IsFlattenedIntoParentWithLastContractSetter(ownerModel, wrapper, leaf))
+                        {
+                            legacyCollectionSetter = This.Property(wrapper.Name).Assign(New.Instance(innerModel.Type, Value)).Terminate();
+                        }
                         return new MethodPropertyBody(new MethodBodyStatements([
                             new IfStatement(This.Property(wrapper.Name).Is(Null))
                             {
                                 wrapper.Assign(New.Instance(innerModel.Type)).Terminate()
                             },
-                            Return(new MemberExpression(wrapper, leaf.Name))]));
+                            Return(new MemberExpression(wrapper, leaf.Name))]), legacyCollectionSetter);
                     }
                     return new MethodPropertyBody(Return(new TernaryConditionalExpression(This.Property(wrapper.Name).Is(Null), Default,
                         new MemberExpression(wrapper, leaf.Name))));
+                }
+                if (preserveReferenceNullAssignments && historicalSetter)
+                {
+                    var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
+                    var innerHasParameterless = innerModel.Constructors.Any(c =>
+                        c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) && c.Signature.Parameters.Count == 0);
+                    if (safeFlatten && !innerHasParameterless && effectiveWrapperHasSetter)
+                    {
+                        return new MethodPropertyBody(
+                            new MethodBodyStatements([
+                                new IfStatement(This.Property(wrapper.Name).Is(Null))
+                                {
+                                    wrapper.Assign(New.Instance(innerModel.Type)).Terminate()
+                                },
+                                Return(new MemberExpression(wrapper, leaf.Name))]),
+                            This.Property(wrapper.Name).Assign(New.Instance(innerModel.Type, Value)).Terminate());
+                    }
+                    if (!safeFlatten && effectiveWrapperHasSetter && !innerHasParameterless && leaf is FlattenedPropertyProvider && leaf.Body.HasSetter)
+                    {
+                        return new MethodPropertyBody(
+                            new MethodBodyStatements([
+                                new IfStatement(This.Property(wrapper.Name).Is(Null))
+                                {
+                                    wrapper.Assign(New.Instance(innerModel.Type)).Terminate()
+                                },
+                                Return(new MemberExpression(wrapper, leaf.Name))]),
+                            new MethodBodyStatements([
+                                new IfStatement(This.Property(wrapper.Name).Is(Null))
+                                {
+                                    wrapper.Assign(New.Instance(innerModel.Type)).Terminate()
+                                },
+                                This.Property(wrapper.Name).Property(leaf.Name).Assign(Value).Terminate()]));
+                    }
                 }
                 var getter = new List<MethodBodyStatement>();
                 // Input-only collection access retains its lazy undefined storage contract,
@@ -99,6 +149,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     if (leaf is FlattenedPropertyProvider delegated && !leaf.Body.HasSetter)
                     {
                         leaf.Update(body: BuildBody(delegated.Path[0], delegated.DirectLeaf, leaf.Type, safeFlatten, true));
+                    }
+                    else if (leaf is FlattenedPropertyProvider delegatedWithSetter &&
+                        delegatedWithSetter.DirectLeaf is not FlattenedPropertyProvider &&
+                        !delegatedWithSetter.DirectLeaf.Body.HasSetter)
+                    {
+                        delegatedWithSetter.Update(body: BuildBody(delegatedWithSetter.Path[0], delegatedWithSetter.DirectLeaf, leaf.Type, safeFlatten, true));
                     }
                     var needsWireSetter = !leaf.Body.HasSetter && leaf is not FlattenedPropertyProvider;
                     if (needsWireSetter)
@@ -151,10 +207,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var innerModel = CodeModelGenerator.Instance.TypeFactory.CreateModel(PropertyFlattening.GetModel(wrapper.InputProperty!.Type)!)!;
                 var parameterless = innerModel.Constructors.Any(c =>
                     c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) && c.Signature.Parameters.Count == 0);
+                var customSingleLeafConstructor = leaf is not FlattenedPropertyProvider &&
+                    leaf.EnclosingType is not ModelProvider &&
+                    innerModel.CustomCodeView?.Constructors.Any(c =>
+                        c.Signature.Parameters.Count == 1 &&
+                        c.Signature.Parameters[0].Type.AreNamesEqual(leaf.Type)) == true;
                 var needsUnwrap = type.IsNullable && leaf.Type.IsValueType && !leaf.Type.IsNullable;
                 MethodBodyStatement assignment;
                 var retainedStorage = PropertyFlattening.GetRetainedStorageParameters(wrapper).Count > 0;
-                if (parameterless || leaf is FlattenedPropertyProvider || retainedStorage)
+                if ((parameterless && !customSingleLeafConstructor) || leaf is FlattenedPropertyProvider || retainedStorage)
                 {
                     // Replacement would discard independent wire slots retained beside
                     // the projected leaf. Mutate their existing wrapper instead.
@@ -220,13 +281,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     },
                     This.Property(wrapper.Name).Property(leaf.Name).Assign(needsUnwrap ? Value.Property("Value") : Value).Terminate()]);
                 var supportsInput = (enclosingType ?? wrapper.EnclosingType) is not ModelProvider owner ||
-                    owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input);
+                    owner.InputModel.Usage.HasFlag(InputModelTypeUsage.Input) ||
+                    customWrapper?.Body.HasSetter == true;
                 var hasSetter = leaf.Body.HasSetter && (historicalType != null ? historicalSetter :
-                    supportsInput && wrapper.Body.HasSetter && wrapper.WireInfo?.IsReadOnly != true);
+                    supportsInput && effectiveWrapperHasSetter && (wrapper.WireInfo?.IsReadOnly != true || customWrapper?.Body.HasSetter == true));
                 ValueExpression getterValue = type is { IsValueType: true, IsNullable: false } && leaf.Type.IsNullable
                     ? new MemberExpression(wrapper, leaf.Name).Invoke("GetValueOrDefault")
                     : new MemberExpression(wrapper, leaf.Name);
-                var shouldNullGuard = wrapper.Body.HasSetter || wrapper.Type.IsNullable || wrapper.WireInfo?.IsRequired != true;
+                var shouldNullGuard = effectiveWrapperHasSetter || wrapper.Type.IsNullable || wrapper.WireInfo?.IsRequired != true;
                 return new MethodPropertyBody(
                     Return(shouldNullGuard
                         ? new TernaryConditionalExpression(This.Property(wrapper.Name).Is(Null),
@@ -276,6 +338,26 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 leaf.Body.HasSetter && (historicalType != null ? historicalSetter :
                     ownerSupportsInput && wrapper.Body.HasSetter && wrapper.WireInfo?.IsReadOnly != true)
                     ? new MethodBodyStatements(setter) : null);
+        }
+
+        private static bool IsFlattenedIntoParentWithLastContractSetter(ModelProvider innerModel, PropertyProvider wrapper, PropertyProvider leaf)
+        {
+            var projectedName = PropertyFlattening.GetSafeFlattenedName(wrapper, leaf);
+            foreach (var inputModel in CodeModelGenerator.Instance.InputLibrary.InputNamespace.Models)
+            {
+                if (!inputModel.Properties.Any(p => p.Flatten && PropertyFlattening.GetModel(p.Type) == innerModel.InputModel))
+                {
+                    continue;
+                }
+                if (CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel) is { LastContractView: { } lastContract } parent &&
+                    lastContract.Properties.Any(p => p.Name == projectedName &&
+                        MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes) && p.Body.HasSetter) &&
+                    parent.CustomCodeView?.Properties.Any(p => p.Name == projectedName && p.Body.HasSetter) != true)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

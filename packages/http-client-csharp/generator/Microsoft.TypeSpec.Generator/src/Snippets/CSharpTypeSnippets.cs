@@ -32,6 +32,9 @@ namespace Microsoft.TypeSpec.Generator.Snippets
             }
         }
 
+        // Accept the name alone so member reservation does not need to construct the model's type.
+        public static string GetDeserializationMethodName(string typeName) => $"Deserialize{typeName}";
+
         public static ValueExpression Deserialize(this CSharpType type, ValueExpression element, ValueExpression? data, ValueExpression? options)
         {
             List<ValueExpression> arguments;
@@ -48,7 +51,7 @@ namespace Microsoft.TypeSpec.Generator.Snippets
                 arguments = [element, data, options];
             }
 
-            return Static(type).Invoke($"Deserialize{type.Name}", arguments);
+            return Static(type).Invoke(GetDeserializationMethodName(type.Name), arguments);
         }
 
         public static ValueExpression ToSerial(this CSharpType type, ParameterProvider param)

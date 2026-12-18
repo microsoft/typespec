@@ -110,7 +110,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (readOnlyProjections && model.CustomCodeView?.Properties.FirstOrDefault(property =>
                 property.Name == wrapper.Name || property.OriginalName == wrapper.Name ||
                 property.OriginalName == request.Name || property.OriginalName == request.Name.ToIdentifierName()) is { } customWrapper &&
-                !(customWrapper.Name == wrapper.Name && HasPublicAutoSetter(customWrapper) && customWrapper.Modifiers == MethodSignatureModifiers.Public))
+                !(customWrapper.Name == wrapper.Name &&
+                    (HasPublicAutoSetter(customWrapper) && customWrapper.Modifiers == MethodSignatureModifiers.Public ||
+                        !customWrapper.IsInitOnly && !customWrapper.HasUnsupportedBaseContract &&
+                        customWrapper.Body is AutoPropertyBody customWrapperBody &&
+                        (customWrapper.Modifiers is MethodSignatureModifiers.Internal or MethodSignatureModifiers.Private ||
+                            request.Flatten && customWrapper.Modifiers == MethodSignatureModifiers.Public && !customWrapperBody.HasSetter))))
             {
                 return false;
             }
@@ -126,12 +131,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 return false;
             }
-            if (leaf.OriginalName != null && !HasPublicAutoSetter(leaf))
+            if (leaf.OriginalName != null && !HasPublicAutoSetter(leaf) &&
+                !(readOnlyProjections && !leaf.IsInitOnly && !leaf.HasUnsupportedBaseContract &&
+                    leaf.Body is AutoPropertyBody { HasSetter: false }))
             {
                 return false;
             }
             if ((!leaf.Body.HasSetter && !IsMutableCollection(leaf) && !getterOnlyProjection && !readOnlyProjections &&
-                !(explicitFlatten && leaf.WireInfo?.IsReadOnly == true)) || leaf.Type.IsLiteral)
+                !(explicitFlatten && leaf.WireInfo?.IsReadOnly == true)) ||
+                leaf.Type.IsLiteral && !(readOnlyProjections && !explicitFlatten))
             {
                 return false;
             }
@@ -191,14 +199,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return true;
             }
             // A shipped wrapper is an API in its own right, not storage we can hide.
-            if (!hasPublishedProperties || contract.Properties.Any(property =>
-                MethodSignatureHelper.IsPublicApi(property.Modifiers, property.Attributes) && property.Name == wrapper.Name))
+            // Explicit legacy flatten annotations still flatten when the wrapper is kept via customization.
+            if (!hasPublishedProperties || (!(readOnlyProjections && explicitFlatten) && contract.Properties.Any(property =>
+                MethodSignatureHelper.IsPublicApi(property.Modifiers, property.Attributes) && property.Name == wrapper.Name)))
             {
                 return false;
             }
             for (int index = 0; index < leaves.Length; index++)
             {
-                historical[index] = FindHistoricalLeaf(contract, wrapper, leaves[index], projectedNames[index], readOnlyProjections ? customNames : null);
+                var projectedSetter = leaves[index].Body.HasSetter && !(readOnlyProjections && leaves[index].Type.IsCollection) && wrapper.Body.HasSetter &&
+                    (!readOnlyProjections || model.InputModel.Usage.HasFlag(InputModelTypeUsage.Input) && wrapper.WireInfo?.IsReadOnly != true);
+                historical[index] = FindHistoricalLeaf(contract, wrapper, leaves[index], projectedNames[index],
+                    readOnlyProjections ? customNames : null, projectedSetter);
                 if (historical[index] is { } previous)
                 {
                     projectedNames[index] = previous.Name;

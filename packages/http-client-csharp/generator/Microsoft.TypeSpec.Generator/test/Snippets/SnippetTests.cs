@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
+using Microsoft.TypeSpec.Generator.Snippets;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
@@ -13,6 +14,40 @@ namespace Microsoft.TypeSpec.Generator.Tests.Snippets
 {
     public class SnippetTests
     {
+        [TestCase("TestModel", "DeserializeTestModel")]
+        [TestCase("RenamedModel1", "DeserializeRenamedModel1")]
+        [TestCase("IPV6Address", "DeserializeIPV6Address")]
+        public void GetDeserializationMethodName_PreservesTypeName(string typeName, string expected)
+        {
+            Assert.AreEqual(expected, CSharpTypeSnippets.GetDeserializationMethodName(typeName));
+        }
+
+        [TestCase(false, false, 1)]
+        [TestCase(true, false, 1)]
+        [TestCase(false, true, 2)]
+        [TestCase(true, true, 3)]
+        public void Deserialize_UsesSharedMethodNameAndPreservesArguments(bool includeData, bool includeOptions, int expectedArgumentCount)
+        {
+            var type = new CSharpType("RenamedModel1", "Sample.Models", false, false, null, [], true, false);
+            var element = Identifier("element");
+            var data = includeData ? Identifier("data") : null;
+            var options = includeOptions ? Identifier("options") : null;
+
+            var invocation = (InvokeMethodExpression)type.Deserialize(element, data, options);
+
+            Assert.AreEqual(CSharpTypeSnippets.GetDeserializationMethodName(type.Name), invocation.MethodName);
+            Assert.AreEqual(expectedArgumentCount, invocation.Arguments.Count);
+            Assert.AreSame(element, invocation.Arguments[0]);
+            if (includeData && includeOptions)
+            {
+                Assert.AreSame(data, invocation.Arguments[1]);
+            }
+            if (includeOptions)
+            {
+                Assert.AreSame(options, invocation.Arguments[^1]);
+            }
+        }
+
         [Test]
         public void ValidateFloat()
         {

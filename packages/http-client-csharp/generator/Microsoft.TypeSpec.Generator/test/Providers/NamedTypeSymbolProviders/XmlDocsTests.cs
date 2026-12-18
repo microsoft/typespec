@@ -1,10 +1,13 @@
-using System;
 using System.IO;
 using System.Linq;
-using System.Xml;
+using System.Text;
+using System.Text.Json;
+using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
+using Microsoft.TypeSpec.Generator.Tests.Common;
+using Microsoft.TypeSpec.Generator.Utilities;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
@@ -12,18 +15,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
     public class XmlDocsTests
     {
         [Test]
-        public void InvalidPropertyDocsThrows()
+        public void InvalidPropertyDocsReportsErrorDiagnostic()
         {
             var model = new InvalidPropertyDocsModel();
             var compilation = CompilationHelper.LoadCompilation(new[] { model });
             var iNamedSymbol = CompilationHelper.GetSymbol(compilation.Assembly.Modules.First().GlobalNamespace, nameof(InvalidPropertyDocsModel));
 
+            using var diagnosticStream = new MemoryStream();
+            using var emitter = new Emitter(diagnosticStream);
+            var generator = MockHelpers.LoadMockGenerator();
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
             var namedTypeSymbolProvider = new NamedTypeSymbolProvider(iNamedSymbol!, compilation);
-            var ex = Assert.Throws<InvalidOperationException>(() => _ = namedTypeSymbolProvider.Properties);
-            Assert.IsInstanceOf<XmlException>(ex!.InnerException);
+            _ = namedTypeSymbolProvider.Properties;
+
+            var diagnosticLine = Encoding.UTF8.GetString(diagnosticStream.ToArray()).Trim();
+            using var doc = JsonDocument.Parse(diagnosticLine);
+            var parameters = doc.RootElement.GetProperty("params");
+            Assert.AreEqual(DiagnosticCodes.MalformedXmlDocumentation, parameters.GetProperty("code").GetString());
+            Assert.AreEqual("error", parameters.GetProperty("severity").GetString());
             StringAssert.Contains(
                 $"The malformed XML documentation is located in one or more of the following files: .{Path.DirectorySeparatorChar}{nameof(InvalidPropertyDocsModel)}.cs",
-                ex.Message);
+                parameters.GetProperty("message").GetString());
         }
 
         [Test]
@@ -140,18 +153,28 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
-        public void InvalidParameterDocsThrows()
+        public void InvalidParameterDocsReportsErrorDiagnostic()
         {
             var model = new InvalidParameterDocsModel();
             var compilation = CompilationHelper.LoadCompilation(new[] { model });
             var iNamedSymbol = CompilationHelper.GetSymbol(compilation.Assembly.Modules.First().GlobalNamespace, nameof(InvalidParameterDocsModel));
 
+            using var diagnosticStream = new MemoryStream();
+            using var emitter = new Emitter(diagnosticStream);
+            var generator = MockHelpers.LoadMockGenerator();
+            generator.SetupGet(g => g.Emitter).Returns(emitter);
+
             var namedTypeSymbolProvider = new NamedTypeSymbolProvider(iNamedSymbol!, compilation);
-            var ex = Assert.Throws<InvalidOperationException>(() => _ = namedTypeSymbolProvider.Methods);
-            Assert.IsInstanceOf<XmlException>(ex!.InnerException);
+            _ = namedTypeSymbolProvider.Methods;
+
+            var diagnosticLine = Encoding.UTF8.GetString(diagnosticStream.ToArray()).Trim();
+            using var doc = JsonDocument.Parse(diagnosticLine);
+            var parameters = doc.RootElement.GetProperty("params");
+            Assert.AreEqual(DiagnosticCodes.MalformedXmlDocumentation, parameters.GetProperty("code").GetString());
+            Assert.AreEqual("error", parameters.GetProperty("severity").GetString());
             StringAssert.Contains(
                 $"The malformed XML documentation is located in one or more of the following files: .{Path.DirectorySeparatorChar}{nameof(InvalidParameterDocsModel)}.cs",
-                ex.Message);
+                parameters.GetProperty("message").GetString());
         }
 
         private class InvalidPropertyDocsModel : TypeProvider

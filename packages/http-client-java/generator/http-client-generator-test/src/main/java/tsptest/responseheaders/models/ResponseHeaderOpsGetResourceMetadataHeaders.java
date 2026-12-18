@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import tsptest.responseheaders.implementation.TsptestResponseheadersCustomHeaderNames;
 
 /**
  * The ResponseHeaderOpsGetResourceMetadataHeaders model.
@@ -43,8 +44,6 @@ public final class ResponseHeaderOpsGetResourceMetadataHeaders {
     @Generated
     private final Map<String, String> metadata;
 
-    private static final HttpHeaderName X_RESOURCE_COUNT = HttpHeaderName.fromString("x-resource-count");
-
     // HttpHeaders containing the raw property values.
     /**
      * Creates an instance of ResponseHeaderOpsGetResourceMetadataHeaders class.
@@ -53,7 +52,7 @@ public final class ResponseHeaderOpsGetResourceMetadataHeaders {
      */
     public ResponseHeaderOpsGetResourceMetadataHeaders(HttpHeaders rawHeaders) {
         this.eTag = rawHeaders.getValue(HttpHeaderName.ETAG);
-        String resourceCount = rawHeaders.getValue(X_RESOURCE_COUNT);
+        String resourceCount = rawHeaders.getValue(TsptestResponseheadersCustomHeaderNames.X_RESOURCE_COUNT);
         if (resourceCount != null) {
             this.resourceCount = Integer.parseInt(resourceCount);
         } else {

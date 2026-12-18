@@ -32,6 +32,54 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             MockHelpers.LoadMockGenerator(includeXmlDocs: true);
         }
 
+        [Test]
+        public void GetUnavailableTypesChecksArrayElementIdentity()
+        {
+            var inputModel = InputFactory.Model("Item");
+            MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            var item = CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!.Type;
+            var missing = new CSharpType("Missing", item.Namespace, false, false, null, [], true, false);
+            var outer = new CSharpType("Outer", item.Namespace, false, false, null, [], true, false);
+            var missingNestedItem = new CSharpType("Item", item.Namespace, false, false, outer, [], true, false);
+
+            var availableList = new CSharpType(typeof(List<>), item).MakeArrayType();
+            var missingList = new CSharpType(typeof(List<>), missing).MakeArrayType(2).MakeArrayType();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(BackCompatHelper.GetUnavailableTypes([availableList]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([new CSharpType(typeof(string[,]))]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([missingList]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
+                Assert.That(BackCompatHelper.GetUnavailableTypes([missingNestedItem.MakeArrayType()]),
+                    Is.EqualTo(new[] { missingNestedItem.FullyQualifiedName }));
+            });
+        }
+
+        [Test]
+        public void GetUnavailableTypesEnumeratesInputOnceAndRechecksLazyModels()
+        {
+            var inputModel = InputFactory.Model("Available");
+            MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            var available = new CSharpType("Available", "Sample.Models", false, false, null, [], true, false);
+            var missingA = new CSharpType("MissingA", "Sample.Models", false, false, null, [], true, false);
+            var missingZ = new CSharpType("MissingZ", "Sample.Models", false, false, null, [], true, false);
+            var enumerated = false;
+
+            IEnumerable<CSharpType> Types()
+            {
+                Assert.That(enumerated, Is.False);
+                enumerated = true;
+                yield return missingZ;
+                yield return available;
+                yield return missingA;
+                yield return missingZ;
+            }
+
+            Assert.That(BackCompatHelper.GetUnavailableTypes(Types()),
+                Is.EqualTo(new[] { missingA.FullyQualifiedName, missingZ.FullyQualifiedName }));
+            Assert.That(BackCompatHelper.GetUnavailableTypes([]), Is.Empty);
+        }
+
         // Detection: a nullable value-type parameter that became non-nullable qualifies.
         [Test]
         public void HasRelaxedNullableValueTypeParametersOnlyMatchesNullableToNonNullableValueType()
@@ -455,6 +503,26 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         {
             private protected override TypeProvider? BuildLastContractView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
                 => new TestTypeProvider(methods: [previous]);
+        }
+
+        [Test]
+        public async Task GetUnavailableTypesResolvesGenericTypeInCurrentCompilation()
+        {
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Task.FromResult(compilation));
+
+            var genericType = new CSharpType(
+                "DataFactoryElement",
+                "External.Expressions",
+                false,
+                false,
+                null,
+                [new CSharpType(typeof(string))],
+                true,
+                false);
+
+            var unavailable = BackCompatHelper.GetUnavailableTypes([genericType]);
+            Assert.IsEmpty(unavailable);
         }
     }
 }

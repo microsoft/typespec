@@ -182,9 +182,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                     var generatedProperty = generatedPropertiesBySpecName.Values
                         .FirstOrDefault(property => property.InputProperty == specProperty);
+                    if (generatedProperty?.FlattenedProperties is { Count: > 0 } flattenedProperties &&
+                        (generatedProperty.FlattenedCollectionIsLazy is not null ||
+                            customProperty.Modifiers is MethodSignatureModifiers.Internal or MethodSignatureModifiers.Private ||
+                            !customProperty.Body.HasSetter))
+                    {
+                        customProperty.FlattenedProperties = flattenedProperties;
+                        if (PropertyFlattening.UsesLegacyFactory(generatedProperty))
+                        {
+                            PropertyFlattening.MarkLegacyFactoryWrapper(customProperty);
+                        }
+                    }
                     if (generatedProperty?.FlattenedCollectionIsLazy is { } lazy)
                     {
-                        customProperty.FlattenedProperties = generatedProperty.FlattenedProperties;
                         customProperty.FlattenedCollectionIsLazy = lazy;
                         customProperty.FlattenedCollectionLazyInstance = generatedProperty.FlattenedCollectionLazyInstance;
                     }

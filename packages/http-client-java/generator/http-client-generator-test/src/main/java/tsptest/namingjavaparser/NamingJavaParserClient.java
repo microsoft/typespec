@@ -11,11 +11,11 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
 import tsptest.namingjavaparser.implementation.NamingOpsImpl;
+import tsptest.namingjavaparser.implementation.TsptestNamingjavaparserCustomHeaderNames;
 import tsptest.namingjavaparser.models.DataRequest;
 import tsptest.namingjavaparser.models.DataResponse;
 import tsptest.namingjavaparser.models.GetAnonymousResponse;
@@ -154,7 +154,7 @@ public final class NamingJavaParserClient {
         // Generated convenience method for postWithResponse
         RequestOptions requestOptions = new RequestOptions();
         if (etag != null) {
-            requestOptions.setHeader(HttpHeaderName.ETAG, etag);
+            requestOptions.setHeader(TsptestNamingjavaparserCustomHeaderNames.ETAG, etag);
         }
         return postWithResponse(name, BinaryData.fromObject(body), requestOptions).getValue()
             .toObject(DataResponse.class);

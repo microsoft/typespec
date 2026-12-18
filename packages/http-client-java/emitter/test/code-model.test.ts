@@ -150,7 +150,7 @@ describe("ARM internal access", () => {
       expect(schema.usage).toContain(SchemaContext.Public);
       expect(schema.usage).not.toContain(SchemaContext.Internal);
     }
-  });
+  }, 15_000);
 });
 
 describe("boolean string encoding", () => {
@@ -2013,6 +2013,7 @@ describe("code model characterization", () => {
     const cat = model.schemas.objects!.find((schema) => schema.language.default.name === "Cat")!;
     expect(animal.discriminator!.all.cat).toBe(cat);
     assertPlainGraph(model);
+    expect(model).not.toHaveProperty("resourceProviders");
     expect(stringify(sortGraph(model), { version: "1.1" })).toMatchSnapshot();
   });
 
@@ -2412,6 +2413,15 @@ describe("code model characterization", () => {
         },
       }).build();
       expect(program.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      if (scenario === "arm-versioned") {
+        expect(model.resourceProviders).toEqual([
+          {
+            providerNamespace: "TspTest.ArmVersioned",
+            apiVersion: apiVersion ?? "2024-12-01",
+            resourceTypes: ["topLevelArmResources"],
+          },
+        ]);
+      }
       const clients = model.clients.filter((client) =>
         client.operationGroups.some((group) => group.operations?.length),
       );

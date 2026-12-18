@@ -22,6 +22,7 @@ import com.azure.core.util.FluxUtil;
 import java.time.OffsetDateTime;
 import reactor.core.publisher.Mono;
 import tsptest.methodoverride.implementation.MethodOverrideClientImpl;
+import tsptest.methodoverride.implementation.TsptestMethodoverrideCustomHeaderNames;
 import tsptest.methodoverride.implementation.models.GroupAllRequest;
 import tsptest.methodoverride.implementation.models.GroupNoneRequest;
 import tsptest.methodoverride.implementation.models.GroupPartETagRequest;
@@ -556,7 +557,7 @@ public final class MethodOverrideAsyncClient {
             requestOptions.addQueryParam("foo", foo, false);
         }
         if (bar != null) {
-            requestOptions.setHeader(HttpHeaderName.fromString("bar"), bar);
+            requestOptions.setHeader(TsptestMethodoverrideCustomHeaderNames.BAR, bar);
         }
         return groupNoneWithResponse(groupNoneRequest, requestOptions).flatMap(FluxUtil::toMono);
     }

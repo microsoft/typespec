@@ -1,5 +1,30 @@
 # Change Log - @typespec/openapi3
 
+## 1.19.0
+
+### Features
+
+- [#12626](https://github.com/microsoft/typespec/pull/12626) [converter] Import schema-level `examples` arrays as `@example` decorators, preserving values and order when round-tripping OpenAPI 3.1 and 3.2. Non-array example collections and examples containing bytes are ignored with a warning.
+
+  ```tsp
+  @example(#{ name: "Spot" })
+  @example(#{ name: "Fluffy" })
+  model Pet {
+    name: string;
+  }
+  ```
+
+### Bug Fixes
+
+- [#12629](https://github.com/microsoft/typespec/pull/12629) [converter] Import response media type examples as operation return examples, preserving response status, media type, named keys, and descriptions. Named keys become decorator titles (and emitted summaries), so distinct source summaries cannot currently be retained. Conflicting example/examples fields are diagnosed and skipped. Unsupported values, required headers without values, status ranges, stream/item examples, and media types absent from generated component response models are diagnosed without discarding other valid examples.
+- [#12545](https://github.com/microsoft/typespec/pull/12545) Validate named multipart schema component keys, including with the default naming strategy.
+- [#12060](https://github.com/microsoft/typespec/pull/12060) Emit numeric `default` and `example` values as strings when the property or its scalar type uses `@encode(string)`, including values that come from a typed `const` and header parameter examples. A header parameter example now uses the encoding of its scalar when the scalar defines one, instead of the default `rfc7231`. The default is kept when that encoding is `rfc3339` and the scalar is a template instance or a standard scalar such as `utcDateTime`, because its inlined header schema still says `http-date`.
+- [#12637](https://github.com/microsoft/typespec/pull/12637) Avoid duplicate OpenAPI schemas for unreachable inherited discriminator variants.
+- [#12682](https://github.com/microsoft/typespec/pull/12682) Use OpenAPI string `const` discriminator values to name imported TypeSpec union variants when there is no explicit mapping. Preserve OpenAPI 3.2 default mappings and keep empty union variant names quoted when formatting TypeSpec.
+- [#12631](https://github.com/microsoft/typespec/pull/12631) Fix invalid OpenAPI 3.0 output for a union of several types with `null`, such as `string | int32 | null`. `nullable: true` is now set on each variant of the `anyOf` or `oneOf` instead of on the wrapper schema, where OpenAPI 3.0 ignores it because the wrapper has no `type`.
+- [#12770](https://github.com/microsoft/typespec/pull/12770) Remove duplicate-name errors involving multipart request body schemas.
+
+
 ## 1.18.0
 
 ### Features

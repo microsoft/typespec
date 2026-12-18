@@ -283,6 +283,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         private (HashSet<CSharpType> BuildableTypes, HashSet<TypeProvider> BuildableProviders, HashSet<TypeProvider> FlattenedProviders) CollectBuildableTypes()
         {
+            using var lookupScope = BeginResolvableTypeLookupScope();
             var visitedTypes = new HashSet<CSharpType>(s_cSharpTypeNameComparer);
             var visitedTypeProviders = new HashSet<TypeProvider>(s_typeProviderNameComparer);
             var visitedBaseProviders = new HashSet<TypeProvider>(ReferenceEqualityComparer.Instance);

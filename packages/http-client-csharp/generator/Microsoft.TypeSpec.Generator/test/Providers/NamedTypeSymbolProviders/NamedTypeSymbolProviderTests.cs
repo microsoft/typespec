@@ -35,6 +35,35 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
         }
 
         [Test]
+        public async Task UnusedDocumentationIsReleased()
+        {
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var compilation = mockGenerator.Object.SourceInputModel.Customization!;
+            var symbol = compilation.GetTypeByMetadataName("Sample.DocumentationLifetimeModel")!;
+            var field = symbol.GetMembers("Field").OfType<IFieldSymbol>().Single();
+            var property = symbol.GetMembers("Property").OfType<IPropertySymbol>().Single();
+            var constructor = symbol.InstanceConstructors.Single();
+            var method = symbol.GetMembers("Method").OfType<IMethodSymbol>().Single();
+            var complete = symbol.GetMembers("Complete").OfType<IMethodSymbol>().Single();
+            var incompleteDocs = new ISymbol[] { field, property, constructor, method }
+                .Select(SymbolXmlDocumentation.ForSymbol).ToArray();
+            var completeDocs = SymbolXmlDocumentation.ForSymbol(complete);
+
+            var provider = new NamedTypeSymbolProvider(symbol, compilation);
+            _ = provider.Fields;
+            _ = provider.Properties;
+            _ = provider.Constructors;
+            _ = provider.Methods;
+
+            foreach (var (member, documentation) in new ISymbol[] { field, property, constructor, method }.Zip(incompleteDocs))
+            {
+                Assert.AreNotSame(documentation, SymbolXmlDocumentation.ForSymbol(member), member.Name);
+            }
+            Assert.AreSame(completeDocs, SymbolXmlDocumentation.ForSymbol(complete));
+        }
+
+        [Test]
         public void ValidateCSharpType()
         {
             var type = _iNamedSymbol.GetCSharpType();

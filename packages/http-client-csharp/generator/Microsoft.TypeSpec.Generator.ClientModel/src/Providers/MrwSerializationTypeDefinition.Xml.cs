@@ -529,7 +529,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         internal MethodProvider BuildXmlDeserializationMethod()
         {
-            var methodName = GetDeserializationMethodName(_model.Name);
+            var methodName = CSharpTypeSnippets.GetDeserializationMethodName(_model.Name);
             var signatureModifiers = MethodSignatureModifiers.Internal | MethodSignatureModifiers.Static;
             var parameters = new List<ParameterProvider>
             {
