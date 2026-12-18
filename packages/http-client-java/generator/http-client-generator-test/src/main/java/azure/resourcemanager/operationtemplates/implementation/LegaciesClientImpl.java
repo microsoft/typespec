@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.operationtemplates.implementation;
 
+import static azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.operationtemplates.fluent.LegaciesClient;
 import azure.resourcemanager.operationtemplates.fluent.models.ConfigurationInner;
 import azure.resourcemanager.operationtemplates.fluent.models.DiagnosticInfoInner;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -98,6 +99,8 @@ public final class LegaciesClientImpl implements LegaciesClient {
             @BodyParam("application/json") ConfigurationInner resource, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The routedGet operation.
      * 
@@ -112,11 +115,10 @@ public final class LegaciesClientImpl implements LegaciesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<DiagnosticInfoInner>> routedGetWithResponseAsync(String resourceGroupName, String name,
         String diagnosticName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.routedGet(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.routedGet(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -140,9 +142,8 @@ public final class LegaciesClientImpl implements LegaciesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<DiagnosticInfoInner> routedGetWithResponse(String resourceGroupName, String name,
         String diagnosticName, Context context) {
-        final String accept = "application/json";
         return service.routedGetSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, name, diagnosticName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -166,12 +167,9 @@ public final class LegaciesClientImpl implements LegaciesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ConfigurationInner>> createOrReplaceOptionalBodyWithResponseAsync(String resourceGroupName,
         String configurationName, ConfigurationInner resource) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(
-                context -> service.createOrReplaceOptionalBody(this.client.getEndpoint(), this.client.getApiVersion(),
-                    this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrReplaceOptionalBody(this.client.getEndpoint(),
+            this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName, configurationName,
+            APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -197,9 +195,8 @@ public final class LegaciesClientImpl implements LegaciesClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ConfigurationInner> createOrReplaceOptionalBodyWithResponse(String resourceGroupName,
         String configurationName, ConfigurationInner resource, Context context) {
-        final String accept = "application/json";
         return service.createOrReplaceOptionalBodySync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, configurationName, accept, resource, context);
+            this.client.getSubscriptionId(), resourceGroupName, configurationName, APPLICATION_JSON, resource, context);
     }
 
     @Override

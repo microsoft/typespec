@@ -14,6 +14,8 @@ public class ConvertFromJsonTypeTraitTests {
         Assertions.assertEquals("var", PrimitiveType.INT.convertFromJsonType("var"));
         Assertions.assertEquals("var == null ? null : Integer.parseInt(var)",
             PrimitiveType.INT_AS_STRING.convertFromJsonType("var"));
+        Assertions.assertEquals("Boolean.parseBoolean(var)",
+            PrimitiveType.BOOLEAN_AS_STRING.convertFromJsonType("var"));
         Assertions.assertEquals("Duration.ofNanos((long) (var * 1000_000_000L))",
             PrimitiveType.DURATION_DOUBLE.convertFromJsonType("var"));
         Assertions.assertEquals("Duration.ofNanos((long) (var * 1000_000L))",

@@ -354,6 +354,16 @@ public class ClassType implements IType, ConvertToJsonTypeTrait, ConvertFromJson
         .xmlAttributeDeserializationTemplate("%s.getNullableAttribute(%s, %s, Boolean::parseBoolean)")
         .build();
 
+    public static final ClassType BOOLEAN_AS_STRING = new Builder(false).knownClass(Boolean.class)
+        .defaultValueExpressionConverter(String::toLowerCase)
+        .jsonToken("JsonToken.STRING")
+        .jsonDeserializationMethod("getNullable(nonNullReader -> Boolean.parseBoolean(nonNullReader.getString()))")
+        .serializationMethodBase("writeString")
+        .serializationValueGetterModifier(valueGetter -> "Objects.toString(" + valueGetter + ", null)")
+        .xmlElementDeserializationMethod("getNullableElement(Boolean::parseBoolean)")
+        .xmlAttributeDeserializationTemplate("%s.getNullableAttribute(%s, %s, Boolean::parseBoolean)")
+        .build();
+
     public static final ClassType BYTE = new Builder(false).knownClass(Byte.class)
         .jsonDeserializationMethod("getNullable(JsonReader::getInt)")
         .jsonToken("JsonToken.NUMBER")

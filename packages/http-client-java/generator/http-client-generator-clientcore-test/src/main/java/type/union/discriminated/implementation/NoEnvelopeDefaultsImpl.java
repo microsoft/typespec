@@ -82,7 +82,7 @@ public final class NoEnvelopeDefaultsImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "kind", true, kind, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -102,7 +102,7 @@ public final class NoEnvelopeDefaultsImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.PUT)
                 .setUri(endpoint + "/type/union/discriminated/no-envelope/default");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (input != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -124,6 +124,8 @@ public final class NoEnvelopeDefaultsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -140,8 +142,7 @@ public final class NoEnvelopeDefaultsImpl {
     public Response<BinaryData> getWithResponse(String kind, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.NoEnvelope.Default.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), kind, accept, updatedContext);
+                return service.get(this.client.getEndpoint(), kind, APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -161,9 +162,8 @@ public final class NoEnvelopeDefaultsImpl {
     public Response<BinaryData> putWithResponse(BinaryData input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.NoEnvelope.Default.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, accept, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+                    updatedContext);
             });
     }
 }

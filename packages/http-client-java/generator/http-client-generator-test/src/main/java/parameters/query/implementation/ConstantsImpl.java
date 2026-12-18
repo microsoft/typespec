@@ -75,6 +75,8 @@ public final class ConstantsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String CONSTANT_VALUE = "constantValue";
+
     /**
      * post constant query value.
      * 
@@ -87,9 +89,8 @@ public final class ConstantsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> postWithResponseAsync(RequestOptions requestOptions) {
-        final String queryParam = "constantValue";
         return FluxUtil
-            .withContext(context -> service.post(this.client.getEndpoint(), queryParam, requestOptions, context));
+            .withContext(context -> service.post(this.client.getEndpoint(), CONSTANT_VALUE, requestOptions, context));
     }
 
     /**
@@ -104,7 +105,6 @@ public final class ConstantsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> postWithResponse(RequestOptions requestOptions) {
-        final String queryParam = "constantValue";
-        return service.postSync(this.client.getEndpoint(), queryParam, requestOptions, Context.NONE);
+        return service.postSync(this.client.getEndpoint(), CONSTANT_VALUE, requestOptions, Context.NONE);
     }
 }

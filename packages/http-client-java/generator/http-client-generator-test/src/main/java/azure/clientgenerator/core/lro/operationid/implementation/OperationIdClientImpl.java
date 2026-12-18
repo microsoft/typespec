@@ -273,6 +273,8 @@ public final class OperationIdClientImpl {
             @QueryParam("api-version") String apiVersion, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getDocumentAnalysisStatus operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -300,9 +302,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getDocumentAnalysisStatusWithResponseAsync(String modelId, String resultId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getDocumentAnalysisStatus(this.getEndpoint(), modelId, resultId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -332,9 +333,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getDocumentAnalysisStatusWithResponse(String modelId, String resultId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return service.getDocumentAnalysisStatusSync(this.getEndpoint(), modelId, resultId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, Context.NONE);
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -386,14 +386,17 @@ public final class OperationIdClientImpl {
     public PollerFlux<DocumentAnalysisStatus, DocumentAnalysisResult> beginAnalyzeWithModelAsync(String modelId,
         RequestOptions requestOptions) {
         return PollerFlux.create(Duration.ofSeconds(1), () -> this.analyzeWithResponseAsync(modelId, requestOptions),
-            new azure.clientgenerator.core.lro.operationid.implementation.OperationLocationPollingStrategy<>(
-                new PollingStrategyOptions(this.getHttpPipeline())
-                    .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
-                    .setContext(requestOptions != null && requestOptions.getContext() != null
-                        ? requestOptions.getContext()
-                        : Context.NONE)
-                    .setServiceVersion(this.getServiceVersion().getVersion()),
-                "result"),
+            new azure.clientgenerator.core.lro.operationid.implementation.OperationIdPollingStrategy<>(
+                new azure.clientgenerator.core.lro.operationid.implementation.OperationLocationPollingStrategy<>(
+                    new PollingStrategyOptions(this.getHttpPipeline())
+                        .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
+                        .setContext(requestOptions != null && requestOptions.getContext() != null
+                            ? requestOptions.getContext()
+                            : Context.NONE)
+                        .setServiceVersion(this.getServiceVersion().getVersion()),
+                    "result"),
+                "/azure/client-generator-core/lro/operation-id/documentModels/{modelId}/analyzeResults/{resultId}",
+                "resultId", "operation-location", "{endpoint}".replace("{endpoint}", this.getEndpoint())),
             TypeReference.createInstance(DocumentAnalysisStatus.class),
             TypeReference.createInstance(DocumentAnalysisResult.class));
     }
@@ -413,14 +416,17 @@ public final class OperationIdClientImpl {
     public SyncPoller<DocumentAnalysisStatus, DocumentAnalysisResult> beginAnalyzeWithModel(String modelId,
         RequestOptions requestOptions) {
         return SyncPoller.createPoller(Duration.ofSeconds(1), () -> this.analyzeWithResponse(modelId, requestOptions),
-            new azure.clientgenerator.core.lro.operationid.implementation.SyncOperationLocationPollingStrategy<>(
-                new PollingStrategyOptions(this.getHttpPipeline())
-                    .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
-                    .setContext(requestOptions != null && requestOptions.getContext() != null
-                        ? requestOptions.getContext()
-                        : Context.NONE)
-                    .setServiceVersion(this.getServiceVersion().getVersion()),
-                "result"),
+            new azure.clientgenerator.core.lro.operationid.implementation.SyncOperationIdPollingStrategy<>(
+                new azure.clientgenerator.core.lro.operationid.implementation.SyncOperationLocationPollingStrategy<>(
+                    new PollingStrategyOptions(this.getHttpPipeline())
+                        .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
+                        .setContext(requestOptions != null && requestOptions.getContext() != null
+                            ? requestOptions.getContext()
+                            : Context.NONE)
+                        .setServiceVersion(this.getServiceVersion().getVersion()),
+                    "result"),
+                "/azure/client-generator-core/lro/operation-id/documentModels/{modelId}/analyzeResults/{resultId}",
+                "resultId", "operation-location", "{endpoint}".replace("{endpoint}", this.getEndpoint())),
             TypeReference.createInstance(DocumentAnalysisStatus.class),
             TypeReference.createInstance(DocumentAnalysisResult.class));
     }
@@ -500,9 +506,8 @@ public final class OperationIdClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getTranslationStatusWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getTranslationStatus(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -530,9 +535,8 @@ public final class OperationIdClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getTranslationStatusWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getTranslationStatusSync(this.getEndpoint(), this.getServiceVersion().getVersion(), accept,
-            requestOptions, Context.NONE);
+        return service.getTranslationStatusSync(this.getEndpoint(), this.getServiceVersion().getVersion(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -694,9 +698,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getTranslationWithPathStatusWithResponseAsync(String operationId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getTranslationWithPathStatus(this.getEndpoint(), operationId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -726,9 +729,8 @@ public final class OperationIdClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getTranslationWithPathStatusWithResponse(String operationId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return service.getTranslationWithPathStatusSync(this.getEndpoint(), operationId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, Context.NONE);
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -778,14 +780,17 @@ public final class OperationIdClientImpl {
         beginStartTranslationWithPathWithModelAsync(RequestOptions requestOptions) {
         return PollerFlux.create(Duration.ofSeconds(1),
             () -> this.startTranslationWithPathWithResponseAsync(requestOptions),
-            new azure.clientgenerator.core.lro.operationid.implementation.OperationLocationPollingStrategy<>(
-                new PollingStrategyOptions(this.getHttpPipeline())
-                    .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
-                    .setContext(requestOptions != null && requestOptions.getContext() != null
-                        ? requestOptions.getContext()
-                        : Context.NONE)
-                    .setServiceVersion(this.getServiceVersion().getVersion()),
-                "result"),
+            new azure.clientgenerator.core.lro.operationid.implementation.OperationIdPollingStrategy<>(
+                new azure.clientgenerator.core.lro.operationid.implementation.OperationLocationPollingStrategy<>(
+                    new PollingStrategyOptions(this.getHttpPipeline())
+                        .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
+                        .setContext(requestOptions != null && requestOptions.getContext() != null
+                            ? requestOptions.getContext()
+                            : Context.NONE)
+                        .setServiceVersion(this.getServiceVersion().getVersion()),
+                    "result"),
+                "/azure/client-generator-core/lro/operation-id/translations/operations/{operationId}", "operationId",
+                "operation-location", "{endpoint}".replace("{endpoint}", this.getEndpoint())),
             TypeReference.createInstance(TranslationWithPathStatus.class),
             TypeReference.createInstance(TranslationResult.class));
     }
@@ -805,14 +810,17 @@ public final class OperationIdClientImpl {
         beginStartTranslationWithPathWithModel(RequestOptions requestOptions) {
         return SyncPoller.createPoller(Duration.ofSeconds(1),
             () -> this.startTranslationWithPathWithResponse(requestOptions),
-            new azure.clientgenerator.core.lro.operationid.implementation.SyncOperationLocationPollingStrategy<>(
-                new PollingStrategyOptions(this.getHttpPipeline())
-                    .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
-                    .setContext(requestOptions != null && requestOptions.getContext() != null
-                        ? requestOptions.getContext()
-                        : Context.NONE)
-                    .setServiceVersion(this.getServiceVersion().getVersion()),
-                "result"),
+            new azure.clientgenerator.core.lro.operationid.implementation.SyncOperationIdPollingStrategy<>(
+                new azure.clientgenerator.core.lro.operationid.implementation.SyncOperationLocationPollingStrategy<>(
+                    new PollingStrategyOptions(this.getHttpPipeline())
+                        .setEndpoint("{endpoint}".replace("{endpoint}", this.getEndpoint()))
+                        .setContext(requestOptions != null && requestOptions.getContext() != null
+                            ? requestOptions.getContext()
+                            : Context.NONE)
+                        .setServiceVersion(this.getServiceVersion().getVersion()),
+                    "result"),
+                "/azure/client-generator-core/lro/operation-id/translations/operations/{operationId}", "operationId",
+                "operation-location", "{endpoint}".replace("{endpoint}", this.getEndpoint())),
             TypeReference.createInstance(TranslationWithPathStatus.class),
             TypeReference.createInstance(TranslationResult.class));
     }

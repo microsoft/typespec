@@ -203,6 +203,8 @@ public final class MultipleParamsClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The withQuery operation.
      * 
@@ -259,9 +261,8 @@ public final class MultipleParamsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> withBodyWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.withBody(this.getEndpoint(), this.getName(), this.getRegion(),
-            contentType, body, requestOptions, context));
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -286,8 +287,7 @@ public final class MultipleParamsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> withBodyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.withBodySync(this.getEndpoint(), this.getName(), this.getRegion(), contentType, body,
+        return service.withBodySync(this.getEndpoint(), this.getName(), this.getRegion(), APPLICATION_JSON, body,
             requestOptions, Context.NONE);
     }
 }

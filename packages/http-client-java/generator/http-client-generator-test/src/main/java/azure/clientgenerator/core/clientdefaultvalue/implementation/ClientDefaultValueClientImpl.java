@@ -206,6 +206,8 @@ public final class ClientDefaultValueClientImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The putModelProperty operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -246,10 +248,8 @@ public final class ClientDefaultValueClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putModelPropertyWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.putModelProperty(this.getEndpoint(), contentType, accept, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.putModelProperty(this.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -290,10 +290,8 @@ public final class ClientDefaultValueClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putModelPropertyWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.putModelPropertySync(this.getEndpoint(), contentType, accept, body, requestOptions,
-            Context.NONE);
+        return service.putModelPropertySync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+            requestOptions, Context.NONE);
     }
 
     /**

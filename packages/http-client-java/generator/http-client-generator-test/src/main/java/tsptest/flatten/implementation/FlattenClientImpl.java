@@ -254,6 +254,12 @@ public final class FlattenClientImpl {
             Context context);
     }
 
+    private static final String CONSTANT = "constant";
+
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * The send operation.
      * <p><strong>Query Parameters</strong></p>
@@ -291,10 +297,8 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendWithResponseAsync(String id, BinaryData sendRequest,
         RequestOptions requestOptions) {
-        final String constantQueryParam = "constant";
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.send(this.getEndpoint(), id, constantQueryParam,
-            this.getServiceVersion().getVersion(), contentType, sendRequest, requestOptions, context));
+        return FluxUtil.withContext(context -> service.send(this.getEndpoint(), id, CONSTANT,
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, sendRequest, requestOptions, context));
     }
 
     /**
@@ -333,10 +337,8 @@ public final class FlattenClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendWithResponse(String id, BinaryData sendRequest, RequestOptions requestOptions) {
-        final String constantQueryParam = "constant";
-        final String contentType = "application/json";
-        return service.sendSync(this.getEndpoint(), id, constantQueryParam, this.getServiceVersion().getVersion(),
-            contentType, sendRequest, requestOptions, Context.NONE);
+        return service.sendSync(this.getEndpoint(), id, CONSTANT, this.getServiceVersion().getVersion(),
+            APPLICATION_JSON, sendRequest, requestOptions, Context.NONE);
     }
 
     /**
@@ -363,8 +365,7 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendProjectedNameWithResponseAsync(String id, BinaryData sendProjectedNameRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.sendProjectedName(this.getEndpoint(), id, contentType,
+        return FluxUtil.withContext(context -> service.sendProjectedName(this.getEndpoint(), id, APPLICATION_JSON,
             sendProjectedNameRequest, requestOptions, context));
     }
 
@@ -392,8 +393,7 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendProjectedNameWithResponse(String id, BinaryData sendProjectedNameRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.sendProjectedNameSync(this.getEndpoint(), id, contentType, sendProjectedNameRequest,
+        return service.sendProjectedNameSync(this.getEndpoint(), id, APPLICATION_JSON, sendProjectedNameRequest,
             requestOptions, Context.NONE);
     }
 
@@ -442,9 +442,8 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendLongWithResponseAsync(String name, BinaryData sendLongRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.sendLong(this.getEndpoint(), name,
-            this.getServiceVersion().getVersion(), contentType, sendLongRequest, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, sendLongRequest, requestOptions, context));
     }
 
     /**
@@ -491,8 +490,7 @@ public final class FlattenClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendLongWithResponse(String name, BinaryData sendLongRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.sendLongSync(this.getEndpoint(), name, this.getServiceVersion().getVersion(), contentType,
+        return service.sendLongSync(this.getEndpoint(), name, this.getServiceVersion().getVersion(), APPLICATION_JSON,
             sendLongRequest, requestOptions, Context.NONE);
     }
 
@@ -541,10 +539,8 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> updateWithResponseAsync(long id, BinaryData updateRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.update(this.getEndpoint(), contentType, id, accept,
-            updateRequest, requestOptions, context));
+        return FluxUtil.withContext(context -> service.update(this.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, id,
+            APPLICATION_JSON, updateRequest, requestOptions, context));
     }
 
     /**
@@ -591,10 +587,8 @@ public final class FlattenClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> updateWithResponse(long id, BinaryData updateRequest, RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
-        return service.updateSync(this.getEndpoint(), contentType, id, accept, updateRequest, requestOptions,
-            Context.NONE);
+        return service.updateSync(this.getEndpoint(), APPLICATION_MERGE_PATCH_JSON, id, APPLICATION_JSON, updateRequest,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -620,8 +614,7 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendOptionalBodyWithResponseAsync(BinaryData sendOptionalBodyRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.sendOptionalBody(this.getEndpoint(), contentType,
+        return FluxUtil.withContext(context -> service.sendOptionalBody(this.getEndpoint(), APPLICATION_JSON,
             sendOptionalBodyRequest, requestOptions, context));
     }
 
@@ -648,8 +641,7 @@ public final class FlattenClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendOptionalBodyWithResponse(BinaryData sendOptionalBodyRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.sendOptionalBodySync(this.getEndpoint(), contentType, sendOptionalBodyRequest, requestOptions,
-            Context.NONE);
+        return service.sendOptionalBodySync(this.getEndpoint(), APPLICATION_JSON, sendOptionalBodyRequest,
+            requestOptions, Context.NONE);
     }
 }

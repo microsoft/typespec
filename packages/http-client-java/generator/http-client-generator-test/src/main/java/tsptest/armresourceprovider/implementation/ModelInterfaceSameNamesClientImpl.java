@@ -4,6 +4,8 @@
 
 package tsptest.armresourceprovider.implementation;
 
+import static tsptest.armresourceprovider.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.Delete;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
@@ -21,7 +23,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armresourceprovider.fluent.ModelInterfaceSameNamesClient;
 import tsptest.armresourceprovider.fluent.models.ModelInterfaceSameNameInner;
@@ -99,15 +100,15 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
             @HeaderParam("If-Match") String ifMatch, @HeaderParam("If-None-Match") String ifNoneMatch, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     @Override
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<ModelInterfaceSameNameInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String modelInterfaceDifferentNameName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, APPLICATION_JSON,
+            context), () -> this.client.getContext());
     }
 
     @Override
@@ -122,9 +123,9 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ModelInterfaceSameNameInner> getByResourceGroupWithResponse(String resourceGroupName,
         String modelInterfaceDifferentNameName, Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, APPLICATION_JSON,
+            context);
     }
 
     @Override
@@ -139,11 +140,9 @@ public final class ModelInterfaceSameNamesClientImpl implements ModelInterfaceSa
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> deleteWithResponseAsync(String resourceGroupName,
         String modelInterfaceDifferentNameName, String ifMatch, String ifNoneMatch) {
-        return FluxUtil
-            .withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, ifMatch,
-                ifNoneMatch, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.delete(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, modelInterfaceDifferentNameName, ifMatch, ifNoneMatch,
+            context), () -> this.client.getContext());
     }
 
     @Override

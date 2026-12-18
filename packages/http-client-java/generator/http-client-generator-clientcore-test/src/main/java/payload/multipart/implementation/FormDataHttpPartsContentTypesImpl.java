@@ -159,6 +159,8 @@ public final class FormDataHttpPartsContentTypesImpl {
         }
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data.
      * 
@@ -174,8 +176,8 @@ public final class FormDataHttpPartsContentTypesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.MultiPart.FormData.HttpParts.ContentType.imageJpegContentType", requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.imageJpegContentType(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.imageJpegContentType(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+                    updatedContext);
             });
     }
 
@@ -194,8 +196,8 @@ public final class FormDataHttpPartsContentTypesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.MultiPart.FormData.HttpParts.ContentType.requiredContentType", requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.requiredContentType(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.requiredContentType(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+                    updatedContext);
             });
     }
 
@@ -214,8 +216,8 @@ public final class FormDataHttpPartsContentTypesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.MultiPart.FormData.HttpParts.ContentType.optionalContentType", requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.optionalContentType(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.optionalContentType(this.client.getEndpoint(), MULTIPART_FORM_DATA, body,
+                    updatedContext);
             });
     }
 }

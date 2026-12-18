@@ -311,7 +311,27 @@ public final class CodeFormatterUtil {
                 }
             }
             if (retained[i]) {
-                updated.replace(start, end, importToString(sorted.get(nextImport--)));
+                ImportDeclaration replacement = sorted.get(nextImport);
+                boolean lastStaticImport = replacement.isStatic()
+                    && nextImport + 1 < sorted.size()
+                    && !sorted.get(nextImport + 1).isStatic();
+                String separator = "";
+                if (lastStaticImport) {
+                    int next = end;
+                    int lineBreaks = 0;
+                    while (next < updated.length() && Character.isWhitespace(updated.charAt(next))) {
+                        char character = updated.charAt(next++);
+                        if (character == '\n'
+                            || (character == '\r' && (next == updated.length() || updated.charAt(next) != '\n'))) {
+                            lineBreaks++;
+                        }
+                    }
+                    if (updated.indexOf("import ", next) == next) {
+                        separator = Constants.NEW_LINE.repeat(Math.max(0, 2 - lineBreaks));
+                    }
+                }
+                updated.replace(start, end, importToString(replacement) + separator);
+                nextImport--;
             } else {
                 updated.delete(start, unusedImportEnd(file, end));
             }

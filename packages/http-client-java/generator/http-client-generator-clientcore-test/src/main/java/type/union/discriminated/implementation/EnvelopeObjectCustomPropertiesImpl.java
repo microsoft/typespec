@@ -84,7 +84,7 @@ public final class EnvelopeObjectCustomPropertiesImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "petType", true, petType, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -104,7 +104,7 @@ public final class EnvelopeObjectCustomPropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.PUT)
                 .setUri(endpoint + "/type/union/discriminated/envelope/object/custom-properties");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (input != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -126,6 +126,8 @@ public final class EnvelopeObjectCustomPropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -142,8 +144,7 @@ public final class EnvelopeObjectCustomPropertiesImpl {
     public Response<BinaryData> getWithResponse(String petType, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Union.Discriminated.Envelope.Object.CustomProperties.get", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), petType, accept, updatedContext);
+                return service.get(this.client.getEndpoint(), petType, APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -163,9 +164,8 @@ public final class EnvelopeObjectCustomPropertiesImpl {
     public Response<BinaryData> putWithResponse(BinaryData input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Union.Discriminated.Envelope.Object.CustomProperties.put", requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, accept, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, input,
+                    updatedContext);
             });
     }
 }

@@ -178,6 +178,8 @@ public final class BodyOptionalityClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The requiredExplicit operation.
      * 
@@ -192,8 +194,7 @@ public final class BodyOptionalityClientImpl {
     public Response<Void> requiredExplicitWithResponse(BodyModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.BodyOptionality.requiredExplicit",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.requiredExplicit(this.getEndpoint(), contentType, body, updatedContext);
+                return service.requiredExplicit(this.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -211,9 +212,8 @@ public final class BodyOptionalityClientImpl {
     public Response<Void> requiredImplicitWithResponse(String name, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Parameters.BodyOptionality.requiredImplicit",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 BodyModel bodyModel = new BodyModel(name);
-                return service.requiredImplicit(this.getEndpoint(), contentType, bodyModel, updatedContext);
+                return service.requiredImplicit(this.getEndpoint(), APPLICATION_JSON, bodyModel, updatedContext);
             });
     }
 }

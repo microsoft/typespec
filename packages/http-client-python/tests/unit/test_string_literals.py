@@ -7,10 +7,12 @@
 
 import ast
 import textwrap
+import warnings
 from types import SimpleNamespace
 from typing import Literal, Optional, get_args
 
 import pytest
+import black
 from jinja2 import Environment, PackageLoader
 
 from pygen import OptionsDict
@@ -28,9 +30,15 @@ from pygen.codegen.models.parameter_list import RequestBuilderParameterList
 from pygen.codegen.models.primitive_types import StringType
 from pygen.codegen.models.utils import python_string_literal
 from pygen.codegen.serializers.enum_serializer import EnumSerializer
-from pygen.codegen.serializers.builder_serializer import OperationSerializer, _get_polymorphic_subtype_template
-from pygen.codegen.serializers.model_serializer import DpgModelSerializer
+from pygen.codegen.serializers.builder_serializer import (
+    OperationSerializer,
+    _get_polymorphic_subtype_template,
+    _serialize_json_model_body,
+    _serialize_multipart_body,
+)
+from pygen.codegen.serializers.model_serializer import DpgModelSerializer, MsrestModelSerializer
 from pygen.codegen.serializers.general_serializer import GeneralSerializer
+from pygen.codegen.serializers.sample_serializer import SampleSerializer
 from pygen.codegen.serializers.parameter_serializer import ParameterSerializer, PopKwargType
 from pygen.codegen.serializers.types_serializer import TypesSerializer
 from pygen.codegen.serializers.utils import json_dumps_template
@@ -91,6 +99,61 @@ def code_model():
 @pytest.fixture
 def env():
     return Environment(loader=PackageLoader("pygen.codegen", "templates"), trim_blocks=True, lstrip_blocks=True)
+
+
+@pytest.mark.parametrize("value", VALUES + ['"1"', 'W/"1"', '"one", "two"', "trailing\\"])
+def test_sample_parameter_preserves_string_literal(code_model, value):
+    parameter = SimpleNamespace(type=StringType({"type": "string"}, code_model))
+    literal = SampleSerializer.handle_param(parameter, value)
+    assert ast.literal_eval(literal) == value
+    source = black.format_str(f"if_match = {literal}\n", mode=black.Mode(line_length=120))
+    assert ast.literal_eval(ast.parse(source).body[0].value) == value
+
+
+@pytest.mark.parametrize(
+    "wire_name, client_name, location, value",
+    [
+        ("If-Match", "if_match", "header", '"1"'),
+        ("If-Match", "if_match", "header", 'W/"1"'),
+        ("If-Match", "if_match", "header", '"one", "two"'),
+        ("runbookContent", "runbook_content", "body", 'Write-Output "Hello"\r\nWrite-Output "world"\r\n'),
+    ],
+)
+@pytest.mark.parametrize("positional", [False, True])
+def test_sample_preserves_required_string_parameter(
+    code_model, env, wire_name, client_name, location, value, positional
+):
+    parameter = Parameter(
+        {
+            "wireName": wire_name,
+            "clientName": client_name,
+            "location": location,
+            "implementation": "Method",
+            "optional": False,
+        },
+        code_model,
+        type=StringType({"type": "string"}, code_model),
+    )
+    operation = SimpleNamespace(
+        name="add_binding",
+        operation_type="operation",
+        parameters=SimpleNamespace(
+            positional=[parameter] if positional else [],
+            keyword_only=[] if positional else [parameter],
+        ),
+        response_type_annotation=lambda **kwargs: "None",
+    )
+    group = SimpleNamespace(client=code_model.clients[0], is_mixin=True)
+    serializer = SampleSerializer(
+        code_model, env, group, operation, {"parameters": {wire_name: value}}, "add_binding.py"
+    )
+    source = black.format_str(serializer.serialize(), mode=black.Mode(line_length=120))
+    function = next(node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef))
+    call = function.body[1].value
+    assert call.func.attr == "add_binding"
+    assert len(call.keywords) == 1
+    assert call.keywords[0].arg == client_name
+    assert ast.literal_eval(call.keywords[0].value) == value
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -203,6 +266,51 @@ def test_projects_model_preserves_allowed_tools_json_block(code_model, env):
     ]
 
 
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Ordinary documentation.",
+        r"Automatically appended: '*\/read'.",
+        r"Matches the regular expression \W.",
+        r'Path "C:\new\test" and pattern "\W".',
+        'Ends with a backslash and quote\\"',
+        "Ends with a backslash\\",
+    ],
+)
+def test_model_property_docstrings_preserve_backslashes(code_model, env, description):
+    model = build_type(
+        {
+            "type": "model",
+            "base": "dpg",
+            "name": "Example",
+            "snakeCaseName": "example",
+            "properties": [
+                {
+                    "wireName": "value",
+                    "clientName": "value",
+                    "optional": True,
+                    "description": description,
+                    "type": {"type": "string"},
+                }
+            ],
+        },
+        code_model,
+    )
+
+    source = DpgModelSerializer(code_model, env, models=[model]).serialize()
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        compile(source, "<models>", "exec")
+        module = ast.parse(source)
+    declaration = next(node for node in module.body if isinstance(node, ast.ClassDef))
+    assert f":ivar value: {description}" in ast.get_docstring(declaration)
+    property_index = next(i for i, node in enumerate(declaration.body) if isinstance(node, ast.AnnAssign))
+    property_docstring = declaration.body[property_index + 1]
+    assert isinstance(property_docstring, ast.Expr)
+    assert ast.literal_eval(property_docstring.value).strip() == description
+
+
 @pytest.mark.parametrize("value", VALUES)
 def test_string_declarations_are_literals(code_model, value):
     declaration = StringType({"type": "string"}, code_model).get_declaration(value)
@@ -266,6 +374,117 @@ def test_docstring_content_preserves_quotes_and_backslashes(env, description, in
         source = '"""\n' + content + '"""'
         expected = "\n" + description + "\n"
     assert ast.literal_eval(source) == expected
+
+
+TRIPLE_QUOTE_DESCRIPTIONS = [
+    'Says """hello""" to the caller.',
+    'Ends with triple quotes """',
+]
+
+
+def _triple_quote_model(code_model, base, description, properties=None):
+    return build_type(
+        {
+            "type": "model",
+            "base": base,
+            "name": "Example",
+            "snakeCaseName": "example",
+            "description": description,
+            "properties": properties or [],
+        },
+        code_model,
+    )
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_client_docstring_preserves_triple_quotes(code_model, env, description):
+    code_model.clients[0].yaml_data["description"] = description
+    serializer = GeneralSerializer(code_model, env, async_mode=False, client_namespace="sample")
+    source = serializer.serialize_service_client_file(code_model.clients)
+    declaration = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef))
+    assert description in ast.get_docstring(declaration)
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_operation_docstring_preserves_triple_quotes(code_model, env, description):
+    client = code_model.clients[0]
+    yaml_data = {
+        "url": "/example",
+        "method": "GET",
+        "groupName": "",
+        "isOverload": False,
+        "apiVersions": [],
+        "description": description,
+    }
+    operation = Operation(
+        yaml_data,
+        code_model,
+        client,
+        "example",
+        RequestBuilder(
+            yaml_data,
+            code_model,
+            client,
+            "build_example_request",
+            RequestBuilderParameterList({}, code_model, parameters=[]),
+        ),
+        ParameterList({}, code_model, parameters=[]),
+        responses=[Response({"statusCodes": [204]}, code_model)],
+        exceptions=[],
+    )
+    serializer = OperationSerializer(code_model, async_mode=False, client_namespace="sample")
+    source = env.get_template("operation.py.jinja2").render(operation=operation, operation_serializer=serializer)
+    function = ast.parse(source).body[0]
+    assert ast.get_docstring(function).split(":return:", 1)[0].strip() == description
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+@pytest.mark.parametrize(
+    "base, serializer_type",
+    [
+        ("dpg", DpgModelSerializer),
+        ("msrest", MsrestModelSerializer),
+    ],
+)
+def test_model_docstring_preserves_triple_quotes(code_model, env, description, base, serializer_type):
+    model = _triple_quote_model(code_model, base, description)
+    source = serializer_type(code_model, env, models=[model]).serialize()
+    declaration = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef))
+    assert description in ast.get_docstring(declaration)
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_typeddict_model_docstring_preserves_triple_quotes(code_model, env, description):
+    model = _triple_quote_model(code_model, "typeddict", description)
+    source = TypesSerializer(code_model, env, models=[model]).serialize()
+    declaration = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef))
+    assert description in ast.get_docstring(declaration)
+
+
+@pytest.mark.parametrize("description", TRIPLE_QUOTE_DESCRIPTIONS)
+def test_functional_model_docstring_preserves_triple_quotes(code_model, env, description):
+    model = _triple_quote_model(
+        code_model,
+        "typeddict",
+        description,
+        properties=[
+            {
+                "wireName": "class",
+                "clientName": "class_",
+                "optional": False,
+                "type": {"type": "string"},
+            }
+        ],
+    )
+    source = TypesSerializer(code_model, env, models=[model]).serialize()
+    assignment = next(
+        node
+        for node in ast.parse(source).body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Attribute)
+        and node.targets[0].attr == "__doc__"
+    )
+    assert description in ast.literal_eval(assignment.value)
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -811,3 +1030,38 @@ def test_kwargs_pop_wire_names_are_literals(code_model, wire_name):
     outer_pop = function.args.defaults[0]
     inner_pop = outer_pop.args[1]
     assert ast.literal_eval(inner_pop.args[0]) == wire_name
+
+
+def _dict_literal(lines):
+    module = ast.parse("\n".join(lines))
+    return next(
+        node.value
+        for node in ast.walk(module)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) and node.value.keys
+    )
+
+
+@pytest.mark.parametrize("wire_name", [name for name in VALUES if name])
+def test_spread_json_body_wire_names_are_literals(wire_name):
+    body_parameter = SimpleNamespace(
+        client_name="body",
+        property_to_parameter_name={"required": "required", wire_name: "value"},
+        type=None,
+    )
+    body = _dict_literal(_serialize_json_model_body(body_parameter, []))
+    assert [ast.literal_eval(key) for key in body.keys] == ["required", wire_name]
+    assert [value.id for value in body.values] == ["required", "value"]
+
+
+@pytest.mark.parametrize("wire_name", [name for name in VALUES if name])
+def test_multipart_body_wire_names_are_literals(wire_name):
+    entries = [
+        SimpleNamespace(wire_name="required", client_name="required"),
+        SimpleNamespace(wire_name=wire_name, client_name="value"),
+    ]
+    builder = SimpleNamespace(
+        parameters=SimpleNamespace(body_parameter=SimpleNamespace(client_name="body", entries=entries))
+    )
+    form_data = _dict_literal(_serialize_multipart_body(builder))
+    assert [ast.literal_eval(key) for key in form_data.keys] == ["required", wire_name]
+    assert [value.id for value in form_data.values] == ["required", "value"]

@@ -4,9 +4,10 @@ import { json, passOnSuccess } from "@typespec/spec-api";
 export const Scenarios: Record<string, ScenarioMockApi> = {};
 
 Scenarios.Versioning_MadeOptional_test = passOnSuccess({
-  uri: `/versioning/made-optional/api-version:v2/test`,
+  uri: `/versioning/made-optional/api-version\\::version/test`,
   method: `post`,
   request: {
+    pathParams: { version: "v2" },
     body: json({
       prop: "foo",
     }),

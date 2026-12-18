@@ -155,6 +155,8 @@ public final class UnionFlattenOpsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The send operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -182,9 +184,8 @@ public final class UnionFlattenOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendWithResponseAsync(String id, BinaryData sendRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.send(this.client.getEndpoint(), id,
-            this.client.getServiceVersion().getVersion(), contentType, sendRequest, requestOptions, context));
+            this.client.getServiceVersion().getVersion(), APPLICATION_JSON, sendRequest, requestOptions, context));
     }
 
     /**
@@ -213,9 +214,8 @@ public final class UnionFlattenOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendWithResponse(String id, BinaryData sendRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return service.sendSync(this.client.getEndpoint(), id, this.client.getServiceVersion().getVersion(),
-            contentType, sendRequest, requestOptions, Context.NONE);
+            APPLICATION_JSON, sendRequest, requestOptions, Context.NONE);
     }
 
     /**
@@ -256,9 +256,8 @@ public final class UnionFlattenOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> sendLongWithResponseAsync(String id, BinaryData sendLongRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(context -> service.sendLong(this.client.getEndpoint(), id,
-            this.client.getServiceVersion().getVersion(), contentType, sendLongRequest, requestOptions, context));
+            this.client.getServiceVersion().getVersion(), APPLICATION_JSON, sendLongRequest, requestOptions, context));
     }
 
     /**
@@ -298,9 +297,8 @@ public final class UnionFlattenOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> sendLongWithResponse(String id, BinaryData sendLongRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return service.sendLongSync(this.client.getEndpoint(), id, this.client.getServiceVersion().getVersion(),
-            contentType, sendLongRequest, requestOptions, Context.NONE);
+            APPLICATION_JSON, sendLongRequest, requestOptions, Context.NONE);
     }
 
     /**
@@ -387,9 +385,8 @@ public final class UnionFlattenOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> generateWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.generate(this.client.getEndpoint(),
-            this.client.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.client.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -431,9 +428,8 @@ public final class UnionFlattenOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> generateWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.generateSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), accept,
-            requestOptions, Context.NONE);
+        return service.generateSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**

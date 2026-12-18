@@ -144,6 +144,8 @@ public final class ClientNamespaceSecondClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getSecond operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -165,8 +167,8 @@ public final class ClientNamespaceSecondClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getSecondWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getSecond(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getSecond(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -190,7 +192,6 @@ public final class ClientNamespaceSecondClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getSecondWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSecondSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSecondSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

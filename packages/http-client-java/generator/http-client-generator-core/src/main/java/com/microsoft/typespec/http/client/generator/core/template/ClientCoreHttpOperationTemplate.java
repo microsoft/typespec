@@ -373,6 +373,12 @@ final class ClientCoreHttpOperationTemplate {
     private static boolean serializesBody(ProxyMethod method, ProxyMethodParameter body) {
         String contentType = method.getRequestContentType();
         IType type = body.getWireType();
+        if (contentType != null
+            && ConvenienceMethodTemplateBase.isStringEncodedBoolean(type)
+            && ConvenienceMethodTemplateBase.SupportedMimeType.getResponseKnownMimeType(List.of(contentType))
+                == ConvenienceMethodTemplateBase.SupportedMimeType.TEXT) {
+            return false;
+        }
         // A declared JSON body is serialized even for String. For other media types, raw text and bytes pass through.
         return (contentType != null && "application/json".equalsIgnoreCase(contentType.trim()))
             || !(ClassType.BINARY_DATA.equals(type)
@@ -384,8 +390,10 @@ final class ClientCoreHttpOperationTemplate {
     private static void writeNonNullBody(JavaBlock block, String request, ProxyMethodParameter body, String mediaType,
         String format) {
         block.line("%s.getHeaders().set(HttpHeaderName.CONTENT_TYPE, %s);", request, mediaType);
-        String value = body.getName();
         IType type = body.getWireType();
+        String value = ConvenienceMethodTemplateBase.isStringEncodedBoolean(type)
+            ? "String.valueOf(" + body.getName() + ")"
+            : body.getName();
         if (format != null) {
             block.line("SerializationFormat %s = CoreUtils.serializationFormatFromContentType(%s.getHeaders());",
                 format, request);
@@ -395,7 +403,7 @@ final class ClientCoreHttpOperationTemplate {
             // The processor did not attach raw bodies of unknown length. For known lengths, setBody sets
             // Content-Length.
             block.ifBlock(value + ".getLength() != null", known -> known.line("%s.setBody(%s);", request, value));
-        } else if (ClassType.STRING.equals(type)) {
+        } else if (ClassType.STRING.equals(type) || ConvenienceMethodTemplateBase.isStringEncodedBoolean(type)) {
             block.line("%s.setBody(BinaryData.fromString(%s));", request, value);
         } else {
             block.line("%s.setBody(BinaryData.fromBytes(%s));", request,
@@ -430,6 +438,10 @@ final class ClientCoreHttpOperationTemplate {
 
         IType type = entityType(method);
         boolean wrapped = isResponse(method.getReturnType().getClientType());
+        boolean encodedBoolean = ConvenienceMethodTemplateBase.isStringEncodedBoolean(method.getResponseType());
+        ConvenienceMethodTemplateBase.SupportedMimeType responseMimeType = encodedBoolean
+            ? ConvenienceMethodTemplateBase.SupportedMimeType.getResponseKnownMimeType(method.getResponseContentTypes())
+            : null;
         String value;
         if (type == PrimitiveType.VOID && !wrapped) {
             return;
@@ -451,6 +463,21 @@ final class ClientCoreHttpOperationTemplate {
                 decode = "new " + ClassType.BASE_64_URL.getName() + "(" + decode + ").decodedBytes()";
             }
             value = bytes + " == null ? null : " + decode;
+        } else if (encodedBoolean
+            && (responseMimeType == ConvenienceMethodTemplateBase.SupportedMimeType.JSON
+                || responseMimeType == ConvenienceMethodTemplateBase.SupportedMimeType.TEXT)) {
+            String encoded = localName(names, "responseBody");
+            if (responseMimeType == ConvenienceMethodTemplateBase.SupportedMimeType.TEXT) {
+                block.line("String %1$s = %2$s.getValue() == null ? null : %2$s.getValue().toString();", encoded,
+                    response);
+            } else {
+                block.line(
+                    "String %s = this.decodeResponse(%s.getValue(), "
+                        + "CoreUtils.createParameterizedType(Response.class, String.class), "
+                        + "CoreUtils.serializationFormatFromContentType(%s.getHeaders()));",
+                    encoded, response, response);
+            }
+            value = encoded + " == null ? null : Boolean.parseBoolean(" + encoded + ")";
         } else {
             // CoreUtils unwraps a Response token and passes its entity Type to the serializer.
             String token = "CoreUtils.createParameterizedType(Response.class, " + typeToken(type) + ")";

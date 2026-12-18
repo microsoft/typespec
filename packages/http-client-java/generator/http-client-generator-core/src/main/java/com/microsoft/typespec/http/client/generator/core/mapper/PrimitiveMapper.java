@@ -3,6 +3,7 @@
 
 package com.microsoft.typespec.http.client.generator.core.mapper;
 
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.BooleanSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ByteArraySchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.DateTimeSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.DurationSchema;
@@ -52,7 +53,10 @@ public class PrimitiveMapper implements IMapper<PrimitiveSchema, IType> {
 //                iType = PrimitiveType.Void;
 //                break;
             case BOOLEAN:
-                return PrimitiveType.BOOLEAN;
+                return primaryType instanceof BooleanSchema
+                    && "string".equals(((BooleanSchema) primaryType).getEncode())
+                        ? PrimitiveType.BOOLEAN_AS_STRING
+                        : PrimitiveType.BOOLEAN;
 
             case BYTE_ARRAY:
                 ByteArraySchema byteArraySchema = (ByteArraySchema) primaryType;

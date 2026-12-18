@@ -163,6 +163,8 @@ public final class ResponseReplacementClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The voidResponse operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -184,9 +186,8 @@ public final class ResponseReplacementClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> voidResponseWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.voidResponse(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.voidResponse(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -210,8 +211,7 @@ public final class ResponseReplacementClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> voidResponseWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.voidResponseSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.voidResponseSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -235,9 +235,8 @@ public final class ResponseReplacementClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> bytesResponseWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.bytesResponse(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.bytesResponse(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -261,7 +260,6 @@ public final class ResponseReplacementClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> bytesResponseWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.bytesResponseSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.bytesResponseSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

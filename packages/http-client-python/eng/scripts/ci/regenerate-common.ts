@@ -69,11 +69,7 @@ export interface BuildTaskGroupsOptions {
 
 // ---- Public constants ----
 
-export const SKIP_SPECS: string[] = [
-  "type/file",
-  "azure/core/authentication/configurations",
-  "type/union/discriminated/extends",
-];
+export const SKIP_SPECS: string[] = ["type/file", "azure/core/authentication/configurations"];
 
 export const SpecialFlags: Record<string, Record<string, any>> = {
   azure: {
@@ -128,6 +124,12 @@ export const AZURE_EMITTER_OPTIONS: Record<string, EmitterOptions | EmitterOptio
   },
   "azure/client-generator-core/hierarchy-building": {
     namespace: "specs.azure.clientgenerator.core.hierarchybuilding",
+  },
+  "azure/client-generator-core/lro/metadata": {
+    namespace: "specs.azure.clientgenerator.core.lro.metadata",
+  },
+  "azure/client-generator-core/lro/operation-id": {
+    namespace: "specs.azure.clientgenerator.core.lro.operationid",
   },
   "azure/core/basic": {
     namespace: "specs.azure.core.basic",
@@ -554,6 +556,12 @@ export async function compileSpec(
 
   try {
     const compilerOptions = {
+      configFile: {
+        projectRoot: ctx.pluginDir,
+        features: ["union-extends"],
+        diagnostics: [],
+        outputDir: ctx.pluginDir,
+      },
       emit: [ctx.pluginDir],
       options: {
         [ctx.emitterName]: options,

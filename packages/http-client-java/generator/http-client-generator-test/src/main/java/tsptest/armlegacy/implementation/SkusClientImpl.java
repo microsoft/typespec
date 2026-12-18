@@ -4,6 +4,8 @@
 
 package tsptest.armlegacy.implementation;
 
+import static tsptest.armlegacy.implementation.ResourceManagerUtils.withContext;
+
 import com.azure.core.annotation.BodyParam;
 import com.azure.core.annotation.Delete;
 import com.azure.core.annotation.ExpectedResponses;
@@ -23,7 +25,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 import tsptest.armlegacy.fluent.SkusClient;
 import tsptest.armlegacy.fluent.models.SkuResourceInner;
@@ -176,6 +177,8 @@ public final class SkusClientImpl implements SkusClient {
             @PathParam("sku") String sku, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a SkuResource.
      * 
@@ -191,12 +194,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> getNestedWithResponseAsync(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getNested(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, accept,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getNested(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, context), () -> this.client.getContext());
     }
 
     /**
@@ -222,10 +222,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> getNestedWithResponse(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku, Context context) {
-        final String accept = "application/json";
         return service.getNestedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, accept,
-            context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, context);
     }
 
     @Override
@@ -253,13 +252,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> createNestedWithResponseAsync(String providerNamespace,
         String resourceType, String nestedResourceTypeFirst, String sku, SkuResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createNested(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
-                contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createNested(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -287,11 +282,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> createNestedWithResponse(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku, SkuResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createNestedSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, contentType,
-            accept, resource, context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context);
     }
 
     @Override
@@ -317,11 +310,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteNestedWithResponseAsync(String providerNamespace, String resourceType,
         String nestedResourceTypeFirst, String sku) {
-        return FluxUtil
-            .withContext(context -> service.deleteNested(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.deleteNested(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, nestedResourceTypeFirst, sku, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -372,11 +363,10 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> getRootWithResponseAsync(String providerNamespace, String resourceType,
         String sku) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getRoot(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getRoot(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -400,9 +390,8 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> getRootWithResponse(String providerNamespace, String resourceType, String sku,
         Context context) {
-        final String accept = "application/json";
         return service.getRootSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, accept, context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, context);
     }
 
     @Override
@@ -427,13 +416,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<SkuResourceInner>> createRootWithResponseAsync(String providerNamespace, String resourceType,
         String sku, SkuResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createRoot(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, contentType, accept, resource,
-                context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createRoot(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, APPLICATION_JSON,
+            resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -460,11 +445,9 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<SkuResourceInner> createRootWithResponse(String providerNamespace, String resourceType, String sku,
         SkuResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createRootSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, contentType, accept, resource,
-            context);
+            this.client.getSubscriptionId(), providerNamespace, resourceType, sku, APPLICATION_JSON, APPLICATION_JSON,
+            resource, context);
     }
 
     @Override
@@ -488,10 +471,10 @@ public final class SkusClientImpl implements SkusClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Void>> deleteRootWithResponseAsync(String providerNamespace, String resourceType,
         String sku) {
-        return FluxUtil
-            .withContext(context -> service.deleteRoot(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.deleteRoot(this.client.getEndpoint(), this.client.getApiVersion(),
+                this.client.getSubscriptionId(), providerNamespace, resourceType, sku, context),
+            () -> this.client.getContext());
     }
 
     /**

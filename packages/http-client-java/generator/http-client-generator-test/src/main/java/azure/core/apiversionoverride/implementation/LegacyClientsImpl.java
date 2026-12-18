@@ -75,6 +75,8 @@ public final class LegacyClientsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String TWO_ZERO_TWO_TWO_ONE_ZERO_ZERO_ONE = "2022-10-01";
+
     /**
      * Sends the API-version configured for this child client.
      * 
@@ -87,9 +89,8 @@ public final class LegacyClientsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String apiVersion = "2022-10-01";
-        return FluxUtil
-            .withContext(context -> service.get(this.client.getEndpoint(), apiVersion, requestOptions, context));
+        return FluxUtil.withContext(context -> service.get(this.client.getEndpoint(),
+            TWO_ZERO_TWO_TWO_ONE_ZERO_ZERO_ONE, requestOptions, context));
     }
 
     /**
@@ -104,7 +105,7 @@ public final class LegacyClientsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> getWithResponse(RequestOptions requestOptions) {
-        final String apiVersion = "2022-10-01";
-        return service.getSync(this.client.getEndpoint(), apiVersion, requestOptions, Context.NONE);
+        return service.getSync(this.client.getEndpoint(), TWO_ZERO_TWO_TWO_ONE_ZERO_ZERO_ONE, requestOptions,
+            Context.NONE);
     }
 }

@@ -7,7 +7,6 @@ package tsptest.arminternal.implementation.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -92,12 +91,8 @@ public final class InternalDetails implements JsonSerializable<InternalDetails> 
      * @throws IOException If an error occurs while reading the InternalDetails.
      */
     public static InternalDetails fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            InternalDetails deserializedInternalDetails = new InternalDetails();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.arminternal.implementation.ResourceManagerUtils.readObject(jsonReader, InternalDetails::new,
+            (deserializedInternalDetails, fieldName, reader) -> {
                 if ("state".equals(fieldName)) {
                     deserializedInternalDetails.state = InternalState.fromString(reader.getString());
                 } else if ("kind".equals(fieldName)) {
@@ -105,9 +100,6 @@ public final class InternalDetails implements JsonSerializable<InternalDetails> 
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedInternalDetails;
-        });
+            });
     }
 }

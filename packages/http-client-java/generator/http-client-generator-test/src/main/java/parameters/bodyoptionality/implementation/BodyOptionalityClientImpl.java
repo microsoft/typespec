@@ -181,6 +181,8 @@ public final class BodyOptionalityClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The requiredExplicit operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -203,9 +205,8 @@ public final class BodyOptionalityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> requiredExplicitWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.requiredExplicit(this.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.requiredExplicit(this.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -230,8 +231,7 @@ public final class BodyOptionalityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> requiredExplicitWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.requiredExplicitSync(this.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.requiredExplicitSync(this.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -256,9 +256,8 @@ public final class BodyOptionalityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> requiredImplicitWithResponseAsync(BinaryData bodyModel, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.requiredImplicit(this.getEndpoint(), contentType, bodyModel, requestOptions, context));
+        return FluxUtil.withContext(context -> service.requiredImplicit(this.getEndpoint(), APPLICATION_JSON, bodyModel,
+            requestOptions, context));
     }
 
     /**
@@ -283,7 +282,7 @@ public final class BodyOptionalityClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> requiredImplicitWithResponse(BinaryData bodyModel, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.requiredImplicitSync(this.getEndpoint(), contentType, bodyModel, requestOptions, Context.NONE);
+        return service.requiredImplicitSync(this.getEndpoint(), APPLICATION_JSON, bodyModel, requestOptions,
+            Context.NONE);
     }
 }

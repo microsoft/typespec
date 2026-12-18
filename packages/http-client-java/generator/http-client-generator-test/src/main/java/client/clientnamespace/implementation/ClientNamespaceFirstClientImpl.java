@@ -144,6 +144,8 @@ public final class ClientNamespaceFirstClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getFirst operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -165,8 +167,8 @@ public final class ClientNamespaceFirstClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getFirstWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getFirst(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getFirst(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -190,7 +192,6 @@ public final class ClientNamespaceFirstClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getFirstWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getFirstSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getFirstSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

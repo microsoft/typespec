@@ -101,6 +101,8 @@ public final class ReservedOperationBodyParamsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The withItems operation.
      * 
@@ -115,9 +117,8 @@ public final class ReservedOperationBodyParamsImpl {
     public Response<Void> withItemsWithResponse(List<String> items, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("SpecialWords.ReservedOperationBodyParams.withItems",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
                 WithItemsRequest withItemsRequest = new WithItemsRequest(items);
-                return service.withItems(this.client.getEndpoint(), contentType, withItemsRequest, updatedContext);
+                return service.withItems(this.client.getEndpoint(), APPLICATION_JSON, withItemsRequest, updatedContext);
             });
     }
 }

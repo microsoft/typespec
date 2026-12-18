@@ -75,6 +75,8 @@ public final class ServicesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String TEXT_PLAIN = "text/plain";
+
     /**
      * The getStatus operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -94,9 +96,8 @@ public final class ServicesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getStatusWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "text/plain";
         return FluxUtil
-            .withContext(context -> service.getStatus(this.client.getEndpoint(), accept, requestOptions, context));
+            .withContext(context -> service.getStatus(this.client.getEndpoint(), TEXT_PLAIN, requestOptions, context));
     }
 
     /**
@@ -118,7 +119,6 @@ public final class ServicesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getStatusWithResponse(RequestOptions requestOptions) {
-        final String accept = "text/plain";
-        return service.getStatusSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getStatusSync(this.client.getEndpoint(), TEXT_PLAIN, requestOptions, Context.NONE);
     }
 }

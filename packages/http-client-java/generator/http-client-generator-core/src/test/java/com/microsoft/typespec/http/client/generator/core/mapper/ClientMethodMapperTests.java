@@ -124,6 +124,28 @@ public class ClientMethodMapperTests {
     }
 
     @Test
+    public void usesBooleanGetterForStringEncodedClientParameters() {
+        useSseSettings(false);
+        Operation operation = sseOperation();
+        BooleanSchema schema = new BooleanSchema();
+        schema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        schema.setEncode("string");
+
+        for (boolean required : List.of(true, false)) {
+            Parameter parameter = optionalQueryParameter(required ? "enabled" : "isEnabled", null);
+            parameter.setSchema(schema);
+            parameter.setRequired(required);
+            parameter.setImplementation(Parameter.ImplementationLocation.CLIENT);
+            parameter.setOperation(operation);
+
+            Assertions.assertEquals("this.isEnabled()",
+                ProxyParameterMapper.getInstance().map(parameter).getParameterReference());
+            Assertions.assertEquals("this.isEnabled()",
+                CustomProxyParameterMapper.getInstance().map(parameter).getParameterReference());
+        }
+    }
+
+    @Test
     public void preservesInternalSseWrapperVisibility() {
         useSseSettings(false);
         try {

@@ -2,7 +2,6 @@ package payload.contentnegotiation.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -77,7 +76,7 @@ public final class SameBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/content-negotiation/same-body");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("accept"), accept);
+                httpRequest.getHeaders().add(PayloadContentnegotiationCustomHeaderNames.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -96,7 +95,7 @@ public final class SameBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/content-negotiation/same-body");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("accept"), accept);
+                httpRequest.getHeaders().add(PayloadContentnegotiationCustomHeaderNames.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -111,6 +110,10 @@ public final class SameBodiesImpl {
         }
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String IMAGE_JPEG = "image/jpeg";
+
     /**
      * The getAvatarAsPng operation.
      * 
@@ -124,8 +127,7 @@ public final class SameBodiesImpl {
     public Response<BinaryData> getAvatarAsPngWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.ContentNegotiation.SameBody.getAvatarAsPng",
             requestContext, updatedContext -> {
-                final String accept = "image/png";
-                return service.getAvatarAsPng(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAvatarAsPng(this.client.getEndpoint(), IMAGE_PNG, updatedContext);
             });
     }
 
@@ -142,8 +144,7 @@ public final class SameBodiesImpl {
     public Response<BinaryData> getAvatarAsJpegWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.ContentNegotiation.SameBody.getAvatarAsJpeg",
             requestContext, updatedContext -> {
-                final String accept = "image/jpeg";
-                return service.getAvatarAsJpeg(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAvatarAsJpeg(this.client.getEndpoint(), IMAGE_JPEG, updatedContext);
             });
     }
 }

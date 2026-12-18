@@ -1,5 +1,9 @@
 # Changelog - @typespec/http-client
 
+## 0.17.2
+
+No changes, version bump only.
+
 ## 0.17.1
 
 ### Bug Fixes

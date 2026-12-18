@@ -87,7 +87,7 @@ public final class ModelWithWrappedPrimitiveCustomItemNamesValuesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/payload/xml/modelWithWrappedPrimitiveCustomItemNames");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -142,6 +142,8 @@ public final class ModelWithWrappedPrimitiveCustomItemNamesValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -155,8 +157,7 @@ public final class ModelWithWrappedPrimitiveCustomItemNamesValuesImpl {
     public Response<ModelWithWrappedPrimitiveCustomItemNames> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.Xml.ModelWithWrappedPrimitiveCustomItemNamesValue.get", requestContext, updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 
@@ -175,8 +176,7 @@ public final class ModelWithWrappedPrimitiveCustomItemNamesValuesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.Xml.ModelWithWrappedPrimitiveCustomItemNamesValue.put", requestContext, updatedContext -> {
-                final String contentType = "application/xml";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_XML, input, updatedContext);
             });
     }
 }

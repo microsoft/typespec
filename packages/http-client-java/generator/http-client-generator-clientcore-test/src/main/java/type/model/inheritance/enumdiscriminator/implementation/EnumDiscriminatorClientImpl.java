@@ -133,7 +133,7 @@ public final class EnumDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/enum-discriminator/extensible-enum");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -181,7 +181,7 @@ public final class EnumDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/enum-discriminator/extensible-enum/missingdiscriminator");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -204,7 +204,7 @@ public final class EnumDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/enum-discriminator/extensible-enum/wrongdiscriminator");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -226,7 +226,7 @@ public final class EnumDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/enum-discriminator/fixed-enum");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -274,7 +274,7 @@ public final class EnumDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/enum-discriminator/fixed-enum/missingdiscriminator");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -297,7 +297,7 @@ public final class EnumDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/enum-discriminator/fixed-enum/wrongdiscriminator");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -327,6 +327,8 @@ public final class EnumDiscriminatorClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Receive model with extensible enum discriminator type.
      * 
@@ -340,8 +342,7 @@ public final class EnumDiscriminatorClientImpl {
     public Response<Dog> getExtensibleModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.EnumDiscriminator.getExtensibleModel", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getExtensibleModel(this.getEndpoint(), accept, updatedContext);
+                return service.getExtensibleModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -359,8 +360,7 @@ public final class EnumDiscriminatorClientImpl {
     public Response<Void> putExtensibleModelWithResponse(Dog input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.EnumDiscriminator.putExtensibleModel", requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putExtensibleModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putExtensibleModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -378,8 +378,8 @@ public final class EnumDiscriminatorClientImpl {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.EnumDiscriminator.getExtensibleModelMissingDiscriminator", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getExtensibleModelMissingDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getExtensibleModelMissingDiscriminator(this.getEndpoint(), APPLICATION_JSON,
+                    updatedContext);
             });
     }
 
@@ -397,8 +397,8 @@ public final class EnumDiscriminatorClientImpl {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.EnumDiscriminator.getExtensibleModelWrongDiscriminator", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getExtensibleModelWrongDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getExtensibleModelWrongDiscriminator(this.getEndpoint(), APPLICATION_JSON,
+                    updatedContext);
             });
     }
 
@@ -415,8 +415,7 @@ public final class EnumDiscriminatorClientImpl {
     public Response<Snake> getFixedModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.EnumDiscriminator.getFixedModel",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getFixedModel(this.getEndpoint(), accept, updatedContext);
+                return service.getFixedModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -434,8 +433,7 @@ public final class EnumDiscriminatorClientImpl {
     public Response<Void> putFixedModelWithResponse(Snake input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.EnumDiscriminator.putFixedModel",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putFixedModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putFixedModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -453,8 +451,7 @@ public final class EnumDiscriminatorClientImpl {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.EnumDiscriminator.getFixedModelMissingDiscriminator", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getFixedModelMissingDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getFixedModelMissingDiscriminator(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -472,8 +469,7 @@ public final class EnumDiscriminatorClientImpl {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.EnumDiscriminator.getFixedModelWrongDiscriminator", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getFixedModelWrongDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getFixedModelWrongDiscriminator(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

@@ -80,6 +80,10 @@ public final class ClientRequiredsImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON_ODATA_METADATA_MINIMAL = "application/json;odata.metadata=minimal";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The post operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -104,10 +108,8 @@ public final class ClientRequiredsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> postWithResponseAsync(String filter, BinaryData body, RequestOptions requestOptions) {
-        final String accept = "application/json;odata.metadata=minimal";
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.post(this.client.getEndpoint(), accept, filter, contentType,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.post(this.client.getEndpoint(),
+            APPLICATION_JSON_ODATA_METADATA_MINIMAL, filter, APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -134,9 +136,7 @@ public final class ClientRequiredsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> postWithResponse(String filter, BinaryData body, RequestOptions requestOptions) {
-        final String accept = "application/json;odata.metadata=minimal";
-        final String contentType = "application/json";
-        return service.postSync(this.client.getEndpoint(), accept, filter, contentType, body, requestOptions,
-            Context.NONE);
+        return service.postSync(this.client.getEndpoint(), APPLICATION_JSON_ODATA_METADATA_MINIMAL, filter,
+            APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

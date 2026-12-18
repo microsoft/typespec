@@ -83,7 +83,7 @@ public final class MixedTypesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/type/union/mixed-types");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -138,6 +138,8 @@ public final class MixedTypesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class MixedTypesImpl {
     public Response<GetResponse9> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.MixedTypes.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class MixedTypesImpl {
     public Response<Void> sendWithResponse(MixedTypesCases prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.MixedTypes.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest9 sendRequest9 = new SendRequest9(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest9, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest9, updatedContext);
             });
     }
 }

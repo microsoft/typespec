@@ -245,24 +245,40 @@ function generateUnion(union: TypeSpecUnion, context: Context): string {
   const schema = union.schema;
 
   const getVariantName = (member: Refable<SupportedOpenAPISchema>) => {
-    if (union.schema.discriminator === undefined) {
+    const discriminator = schema.discriminator;
+    if (discriminator === undefined) {
       return "";
     }
 
-    const memberSchema = "$ref" in member ? context.getSchemaByRef(member.$ref) : member;
+    let mappedName: string | undefined;
+    if ("$ref" in member) {
+      mappedName = Object.entries(discriminator.mapping ?? {}).find(
+        ([, target]) => target === member.$ref,
+      )?.[0];
+      if (mappedName === undefined && "defaultMapping" in discriminator) {
+        const { defaultMapping } = discriminator;
+        if (
+          defaultMapping !== undefined &&
+          (member.$ref === defaultMapping ||
+            member.$ref === `#/components/schemas/${defaultMapping}`)
+        ) {
+          return "";
+        }
+      }
+    }
 
-    const propertySchema =
-      memberSchema &&
-      memberSchema.properties &&
-      memberSchema.properties[union.schema.discriminator.propertyName];
+    const memberSchema = "$ref" in member ? context.getSchemaByRef(member.$ref) : member;
+    const propertySchema = memberSchema?.properties?.[discriminator.propertyName];
     const value =
-      (union.schema.discriminator?.mapping && "$ref" in member
-        ? Object.entries(union.schema.discriminator.mapping).find((x) => x[1] === member.$ref)?.[0]
+      mappedName ??
+      (propertySchema && "const" in propertySchema && typeof propertySchema.const === "string"
+        ? propertySchema.const
         : undefined) ??
       (propertySchema && "enum" in propertySchema && propertySchema.enum?.[0]);
-    // checking whether the value is using an invalid character as an identifier
-    const valueIdentifier = value ? printIdentifier(`${value}`, "disallow-reserved") : "";
-    return value ? `${value === valueIdentifier ? value : valueIdentifier}: ` : "";
+    if (value === "") {
+      return "``: ";
+    }
+    return value ? `${printIdentifier(`${value}`, "disallow-reserved")}: ` : "";
   };
   if (schema.enum) {
     definitions.push(...schema.enum.map((e) => `${JSON.stringify(e)},`));

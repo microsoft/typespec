@@ -139,6 +139,8 @@ public final class PropertiesImpl {
             @BodyParam("application/json") BinaryData value, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The trueLower operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -171,10 +173,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> trueLowerWithResponseAsync(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.trueLower(this.client.getEndpoint(), contentType, accept, value,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.trueLower(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -209,10 +209,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> trueLowerWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.trueLowerSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.trueLowerSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -247,10 +245,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> falseLowerWithResponseAsync(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.falseLower(this.client.getEndpoint(), contentType, accept, value,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.falseLower(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -285,10 +281,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> falseLowerWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.falseLowerSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.falseLowerSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -323,10 +317,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> trueUpperWithResponseAsync(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.trueUpper(this.client.getEndpoint(), contentType, accept, value,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.trueUpper(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -361,10 +353,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> trueUpperWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.trueUpperSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.trueUpperSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -399,10 +389,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> falseMixedWithResponseAsync(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.falseMixed(this.client.getEndpoint(), contentType, accept, value,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.falseMixed(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -437,9 +425,7 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> falseMixedWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.falseMixedSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.falseMixedSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 }

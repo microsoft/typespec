@@ -148,6 +148,12 @@ public final class ResponseBodiesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_OCTET_STREAM = "application/octet-stream";
+
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The defaultMethod operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -167,9 +173,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> defaultMethodWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/octet-stream";
-        return FluxUtil
-            .withContext(context -> service.defaultMethod(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.defaultMethod(this.client.getEndpoint(),
+            APPLICATION_OCTET_STREAM, requestOptions, context));
     }
 
     /**
@@ -191,8 +196,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> defaultMethodWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/octet-stream";
-        return service.defaultMethodSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.defaultMethodSync(this.client.getEndpoint(), APPLICATION_OCTET_STREAM, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -214,9 +219,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> octetStreamWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/octet-stream";
-        return FluxUtil
-            .withContext(context -> service.octetStream(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.octetStream(this.client.getEndpoint(), APPLICATION_OCTET_STREAM,
+            requestOptions, context));
     }
 
     /**
@@ -238,8 +242,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> octetStreamWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/octet-stream";
-        return service.octetStreamSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.octetStreamSync(this.client.getEndpoint(), APPLICATION_OCTET_STREAM, requestOptions,
+            Context.NONE);
     }
 
     /**
@@ -261,9 +265,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> customContentTypeWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "image/png";
         return FluxUtil.withContext(
-            context -> service.customContentType(this.client.getEndpoint(), accept, requestOptions, context));
+            context -> service.customContentType(this.client.getEndpoint(), IMAGE_PNG, requestOptions, context));
     }
 
     /**
@@ -285,8 +288,7 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> customContentTypeWithResponse(RequestOptions requestOptions) {
-        final String accept = "image/png";
-        return service.customContentTypeSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.customContentTypeSync(this.client.getEndpoint(), IMAGE_PNG, requestOptions, Context.NONE);
     }
 
     /**
@@ -308,9 +310,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> base64WithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.base64(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.base64(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -332,8 +333,7 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> base64WithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.base64Sync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.base64Sync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -355,9 +355,8 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> base64urlWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.base64url(this.client.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.base64url(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -379,7 +378,6 @@ public final class ResponseBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> base64urlWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.base64urlSync(this.client.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.base64urlSync(this.client.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

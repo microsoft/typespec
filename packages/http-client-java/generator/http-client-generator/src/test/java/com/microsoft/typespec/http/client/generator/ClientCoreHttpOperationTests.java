@@ -3,7 +3,10 @@
 
 package com.microsoft.typespec.http.client.generator;
 
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.BooleanSchema;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.CodeModel;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.ConvenienceApi;
+import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Header;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Info;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Language;
 import com.microsoft.typespec.http.client.generator.core.extension.model.codemodel.Languages;
@@ -29,6 +32,9 @@ import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaFil
 import com.microsoft.typespec.http.client.generator.core.model.javamodel.JavaPackage;
 import com.microsoft.typespec.http.client.generator.core.postprocessor.implementation.CodeFormatterUtil;
 import com.microsoft.typespec.http.client.generator.core.template.Templates;
+import com.microsoft.typespec.http.client.generator.fluent.TypeSpecFluentPlugin;
+import com.microsoft.typespec.http.client.generator.mgmt.model.clientmodel.FluentClient;
+import com.microsoft.typespec.http.client.generator.mgmt.model.javamodel.FluentJavaPackage;
 import com.microsoft.typespec.http.client.generator.model.EmitterOptions;
 import io.clientcore.core.http.client.HttpClient;
 import io.clientcore.core.http.models.HttpHeaderName;
@@ -51,8 +57,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -92,6 +100,19 @@ public class ClientCoreHttpOperationTests {
         CodeModel codeModel = codeModel();
         Client client = plugin.processClient(codeModel);
         JavaPackage javaPackage = plugin.processTemplates(codeModel, client, JavaSettings.getInstance());
+        List<JavaFile> headerConstants = javaPackage.getJavaFiles()
+            .stream()
+            .filter(file -> file.getFilePath().endsWith("/implementation/ExampleClientCustomHeaderNames.java"))
+            .toList();
+        Assertions.assertEquals(1, headerConstants.size());
+        String headerSource = headerConstants.get(0).getContents().toString();
+        Assertions.assertEquals(1, headerSource.split("HttpHeaderName\\.fromString\\(\"x-marker\"\\)", -1).length - 1);
+        Assertions.assertTrue(headerSource.contains("HttpHeaderName.fromString(\"X_Marker\")"), headerSource);
+        Assertions.assertFalse(headerSource.contains("HttpHeaderName.fromString(\"Accept\")"), headerSource);
+        Assertions.assertTrue(javaPackage.getJavaFiles()
+            .stream()
+            .filter(file -> file != headerConstants.get(0))
+            .noneMatch(file -> file.getContents().contains("HttpHeaderName.fromString(")));
         javaPackage.addPom("pom.xml",
             new Pom().setGroupId(NAMESPACE)
                 .setArtifactId("direct-client")
@@ -117,6 +138,12 @@ public class ClientCoreHttpOperationTests {
                 case 2:
                     Assertions.assertEquals("https://other.example.test/lookup", request.getUri().toString());
                     Assertions.assertNull(request.getHeaders().getValue(MARKER));
+                    Assertions.assertEquals("json", request.getHeaders().getValue(HttpHeaderName.ACCEPT));
+                    Assertions.assertEquals("collision",
+                        request.getHeaders().getValue(HttpHeaderName.fromString("X_Marker")));
+                    Assertions.assertTrue(request.getHeaders()
+                        .stream()
+                        .anyMatch(header -> "X_Marker".equals(header.getName().getCaseSensitiveName())));
                     return new Response<>(request, 200, headers, BinaryData.fromString("\"found\""));
 
                 default:
@@ -146,8 +173,8 @@ public class ClientCoreHttpOperationTests {
             Assertions.assertEquals(201, result.getStatusCode());
             Assertions.assertEquals("accepted", result.getValue());
             Response<?> lookup = (Response<?>) group.getClass()
-                .getMethod("lookupWithResponse", RequestContext.class)
-                .invoke(group, RequestContext.none());
+                .getMethod("lookupWithResponse", String.class, String.class, String.class, RequestContext.class)
+                .invoke(group, null, "collision", "json", RequestContext.none());
             Assertions.assertEquals("found", lookup.getValue());
             InvocationTargetException failure = Assertions.assertThrows(InvocationTargetException.class,
                 () -> put.invoke(root, "a/b", "payload", "a b", null, RequestContext.none()));
@@ -155,6 +182,177 @@ public class ClientCoreHttpOperationTests {
             Assertions.assertEquals(200, error.getResponse().getStatusCode());
             Assertions.assertEquals(Map.of("message", "rejected"), error.getValue());
             Assertions.assertEquals(3, calls.get());
+        }
+    }
+
+    @Test
+    public void centralizesAzureResponseHeaderNames(@TempDir Path directory) throws Throwable {
+        verifyInNewClassLoader("verifyAzureResponseHeaderNames", new Class<?>[] { Path.class }, directory);
+    }
+
+    public static void verifyAzureResponseHeaderNames(Path directory) throws Exception {
+        TypeSpecPlugin plugin = plugin("azure");
+        CodeModel codeModel = codeModel();
+        Operation lookup = codeModel.getOperationGroups().get(1).getOperations().get(0);
+        ConvenienceApi convenience = new ConvenienceApi();
+        convenience.setLanguage(lookup.getLanguage());
+        convenience.setResponseHeadersAsModel(true);
+        lookup.setConvenienceApi(convenience);
+        Header header = new Header();
+        header.setHeader("Keep-Alive");
+        header.setSchema(stringSchema());
+        header.setLanguage(languages("keepAlive", "Keep-Alive"));
+        lookup.getResponses().get(0).getProtocol().getHttp().setHeaders(List.of(header));
+        Client client = plugin.processClient(codeModel);
+        JavaPackage javaPackage = plugin.processTemplates(codeModel, client, JavaSettings.getInstance());
+        JavaFile headersModel = javaPackage.getJavaFiles()
+            .stream()
+            .filter(
+                file -> file.getContents().contains("rawHeaders.getValue(ExampleClientCustomHeaderNames.KEEP_ALIVE)"))
+            .findFirst()
+            .orElseThrow();
+        JavaFile constantsFile = javaPackage.getJavaFiles()
+            .stream()
+            .filter(file -> file.getFilePath().endsWith("/implementation/ExampleClientCustomHeaderNames.java"))
+            .findFirst()
+            .orElseThrow();
+        try (URLClassLoader loader = compile(directory, List.of(headersModel, constantsFile))) {
+            Class<?> holder = loader.loadClass(NAMESPACE + ".implementation.ExampleClientCustomHeaderNames");
+            com.azure.core.http.HttpHeaderName name = Assertions
+                .assertInstanceOf(com.azure.core.http.HttpHeaderName.class, holder.getField("KEEP_ALIVE").get(null));
+            Assertions.assertEquals("Keep-Alive", name.getCaseSensitiveName());
+        }
+    }
+
+    // cspell:ignore Zstacks deploymentz dzstacks
+    @ParameterizedTest
+    @CsvSource({
+        "false,,ExampleClientCustomHeaderNames",
+        "false,deployments,ExampleClientFordeploymentsCustomHeaderNames",
+        "true,deployment-stacks,ExampleClientFordeploymentZ2dZstacksCustomHeaderNames",
+        "true,deploymentz2dzstacks,ExampleClientFordeploymentZ7aZ2dZ7aZstacksCustomHeaderNames" })
+    public void centralizesHeadersFromLateFluentTemplates(boolean premium, String metadataSuffix, String holderName,
+        @TempDir Path directory) throws Throwable {
+        verifyInNewClassLoader("verifyLateFluentHeaderNames",
+            new Class<?>[] { boolean.class, String.class, String.class, Path.class }, premium, metadataSuffix,
+            holderName, directory);
+    }
+
+    public static void verifyLateFluentHeaderNames(boolean premium, String metadataSuffix, String holderName,
+        Path directory) throws Exception {
+        EmitterOptions options;
+        try (JsonReader reader = JsonReader.fromString("{\"namespace\":\"" + NAMESPACE + "\",\"arm\":true,\"premium\":"
+            + premium + ",\"include-api-view-properties\":false"
+            + (metadataSuffix == null ? "" : ",\"metadata-suffix\":\"" + metadataSuffix + "\"") + "}")) {
+            options = EmitterOptions.fromJson(reader);
+        }
+        TypeSpecFluentPlugin plugin = new TypeSpecFluentPlugin(options, false) {
+            @Override
+            protected FluentJavaPackage handleTemplate(Client client) {
+                return new FluentJavaPackage(this);
+            }
+
+            @Override
+            protected FluentClient handleFluentLite(CodeModel codeModel, Client client, FluentJavaPackage javaPackage,
+                Map<String, String> apiVersionMap) {
+                javaPackage.addJavaFromResources(NAMESPACE + ".implementation", "PollingUtils");
+                JavaFile lateHeaders
+                    = new JavaFile("src/main/java/" + NAMESPACE.replace('.', '/') + "/implementation/LateHeaders.java");
+                lateHeaders.text("package " + NAMESPACE
+                    + ".implementation; import com.azure.core.http.HttpHeaderName; class LateHeaders { "
+                    + "HttpHeaderName header() { return HttpHeaderName.fromString(\"x-late-custom\"); } "
+                    + "HttpHeaderName protocolHeader() { return HttpHeaderName.fromString(\"HTTP2-Settings\"); } "
+                    + "HttpHeaderName deprecatingHeader() { return HttpHeaderName.fromString(\"azure-deprecating\"); } }");
+                javaPackage.getJavaFiles().add(lateHeaders);
+                return null;
+            }
+        };
+        FluentJavaPackage javaPackage = plugin.processTemplates(new CodeModel(), null);
+        Assertions.assertEquals(3, javaPackage.getJavaFiles().size());
+        JavaFile pollingUtils = javaPackage.getJavaFiles().get(0);
+        Assertions.assertTrue(pollingUtils.getContents().contains("HttpHeaderName.OPERATION_LOCATION"));
+        Assertions.assertFalse(pollingUtils.getContents().contains(holderName + ".OPERATION_LOCATION"));
+        String lateHeaderSource = javaPackage.getJavaFiles().get(1).getContents().toString();
+        Assertions.assertTrue(lateHeaderSource.contains(holderName + ".X_LATE_CUSTOM"), lateHeaderSource);
+        Assertions.assertTrue(lateHeaderSource.contains("HttpHeaderName.HTTP2_SETTINGS"), lateHeaderSource);
+        Assertions.assertTrue(lateHeaderSource.contains("HttpHeaderName.AZURE_DEPRECATING"), lateHeaderSource);
+        try (URLClassLoader loader = compile(directory, javaPackage.getJavaFiles())) {
+            Class<?> holder = loader.loadClass(NAMESPACE + ".implementation." + holderName);
+            Assertions.assertInstanceOf(com.azure.core.http.HttpHeaderName.class,
+                holder.getField("X_LATE_CUSTOM").get(null));
+            Assertions.assertFalse(javaPackage.getJavaFiles()
+                .get(2)
+                .getContents()
+                .contains("HttpHeaderName.fromString(\"HTTP2-Settings\")"));
+            Assertions.assertFalse(javaPackage.getJavaFiles()
+                .get(2)
+                .getContents()
+                .contains("HttpHeaderName.fromString(\"azure-deprecating\")"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "generic", "azurev2" })
+    public void invokesStringEncodedBooleanBodies(String flavor, @TempDir Path directory) throws Throwable {
+        verifyInNewClassLoader("verifyStringEncodedBooleanBodies", new Class<?>[] { String.class, Path.class }, flavor,
+            directory);
+    }
+
+    public static void verifyStringEncodedBooleanBodies(String flavor, Path directory) throws Exception {
+        TypeSpecPlugin plugin = plugin(flavor);
+        CodeModel model = codeModel();
+        BooleanSchema schema = new BooleanSchema();
+        schema.setType(Schema.AllSchemaTypes.BOOLEAN);
+        schema.setEncode("string");
+        Operation json = booleanOperation("roundTrip", "/boolean", schema, true, "application/json");
+        Operation optional = booleanOperation("optionalBody", "/optional", schema, false, "application/json");
+        Operation text = booleanOperation("scalarRoundTrip", "/text", schema, true, "text/plain");
+        OperationGroup group = group(model, "", json);
+        group.getOperations().addAll(List.of(optional, text));
+        optional.setOperationGroup(group);
+        text.setOperationGroup(group);
+        model.setOperationGroups(List.of(group));
+        Client client = plugin.processClient(model);
+        JavaPackage javaPackage = plugin.processTemplates(model, client, JavaSettings.getInstance());
+
+        AtomicReference<String> expectedBody = new AtomicReference<>();
+        AtomicReference<String> responseBody = new AtomicReference<>();
+        AtomicReference<String> responseMedia = new AtomicReference<>();
+        HttpClient transport = request -> {
+            if (expectedBody.get() == null) {
+                Assertions.assertNull(request.getBody());
+            } else {
+                Assertions.assertEquals(expectedBody.get(), request.getBody().toString());
+            }
+            HttpHeaders headers = new HttpHeaders().set(HttpHeaderName.CONTENT_TYPE, responseMedia.get());
+            return new Response<>(request, 200, headers, BinaryData.fromString(responseBody.get()));
+        };
+        try (URLClassLoader loader = compile(directory, javaPackage.getJavaFiles())) {
+            ClientBuilder builderModel = client.getClientBuilders().get(0);
+            Class<?> builderType = loader.loadClass(builderModel.getPackageName() + "." + builderModel.getClassName());
+            Object builder = builderType.getConstructor().newInstance();
+            builderType.getMethod("httpClient", HttpClient.class).invoke(builder, transport);
+            Object root = buildClient(builder, builderModel, false);
+            for (String name : List.of("roundTrip", "optionalBody", "scalarRoundTrip")) {
+                boolean optionalBody = "optionalBody".equals(name);
+                boolean textBody = "scalarRoundTrip".equals(name);
+                var method = root.getClass()
+                    .getMethod(name + "WithResponse", optionalBody ? Boolean.class : boolean.class,
+                        RequestContext.class);
+                responseMedia.set(textBody ? "text/plain" : "application/json");
+                for (boolean value : List.of(false, true)) {
+                    expectedBody.set(textBody ? String.valueOf(value) : "\"" + value + "\"");
+                    responseBody.set(textBody ? (value ? "TRUE" : "FaLsE") : (value ? "\"TRUE\"" : "\"FaLsE\""));
+                    Response<?> result = (Response<?>) method.invoke(root, value, RequestContext.none());
+                    Assertions.assertEquals(value, result.getValue());
+                }
+                if (optionalBody) {
+                    expectedBody.set(null);
+                    responseBody.set("null");
+                    Response<?> result = (Response<?>) method.invoke(root, null, RequestContext.none());
+                    Assertions.assertNull(result.getValue());
+                }
+            }
         }
     }
 
@@ -254,7 +452,10 @@ public class ClientCoreHttpOperationTests {
                 parameter("search", "search", RequestParameterLocation.QUERY, false),
                 parameter("marker", "x-marker", RequestParameterLocation.HEADER, false),
                 parameter("payload", "payload", RequestParameterLocation.BODY, true)));
-        Operation lookup = operation("lookup", "GET", "https://other.example.test/lookup", "200", List.of());
+        Operation lookup = operation("lookup", "GET", "https://other.example.test/lookup", "200",
+            List.of(parameter("marker", "x-marker", RequestParameterLocation.HEADER, false),
+                parameter("otherMarker", "X_Marker", RequestParameterLocation.HEADER, false),
+                parameter("accept", "Accept", RequestParameterLocation.HEADER, false)));
         model.setOperationGroups(List.of(group(model, "", put), group(model, "items", lookup)));
         return model;
     }
@@ -294,6 +495,17 @@ public class ClientCoreHttpOperationTests {
         responseHttp.setMediaTypes(List.of("application/json"));
         response.setProtocol(http(responseHttp));
         operation.setResponses(List.of(response));
+        return operation;
+    }
+
+    private static Operation booleanOperation(String name, String path, BooleanSchema schema, boolean required,
+        String mediaType) {
+        Parameter body = parameter("body", "body", RequestParameterLocation.BODY, required);
+        body.setSchema(schema);
+        Operation operation = operation(name, "POST", path, "200", List.of(body));
+        operation.getRequests().get(0).getProtocol().getHttp().setMediaTypes(List.of(mediaType));
+        operation.getResponses().get(0).setSchema(schema);
+        operation.getResponses().get(0).getProtocol().getHttp().setMediaTypes(List.of(mediaType));
         return operation;
     }
 

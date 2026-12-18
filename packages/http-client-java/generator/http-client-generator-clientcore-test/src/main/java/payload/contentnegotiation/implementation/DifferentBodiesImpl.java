@@ -2,7 +2,6 @@ package payload.contentnegotiation.implementation;
 
 import io.clientcore.core.annotations.ReturnType;
 import io.clientcore.core.annotations.ServiceMethod;
-import io.clientcore.core.http.models.HttpHeaderName;
 import io.clientcore.core.http.models.HttpMethod;
 import io.clientcore.core.http.models.HttpRequest;
 import io.clientcore.core.http.models.HttpResponseException;
@@ -81,7 +80,7 @@ public final class DifferentBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/content-negotiation/different-body");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("accept"), accept);
+                httpRequest.getHeaders().add(PayloadContentnegotiationCustomHeaderNames.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -100,7 +99,7 @@ public final class DifferentBodiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/content-negotiation/different-body");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("accept"), accept);
+                httpRequest.getHeaders().add(PayloadContentnegotiationCustomHeaderNames.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -130,6 +129,10 @@ public final class DifferentBodiesImpl {
         }
     }
 
+    private static final String IMAGE_PNG = "image/png";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getAvatarAsPng operation.
      * 
@@ -143,8 +146,7 @@ public final class DifferentBodiesImpl {
     public Response<BinaryData> getAvatarAsPngWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.ContentNegotiation.DifferentBody.getAvatarAsPng",
             requestContext, updatedContext -> {
-                final String accept = "image/png";
-                return service.getAvatarAsPng(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAvatarAsPng(this.client.getEndpoint(), IMAGE_PNG, updatedContext);
             });
     }
 
@@ -161,8 +163,7 @@ public final class DifferentBodiesImpl {
     public Response<PngImageAsJson> getAvatarAsJsonWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.ContentNegotiation.DifferentBody.getAvatarAsJson",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getAvatarAsJson(this.client.getEndpoint(), accept, updatedContext);
+                return service.getAvatarAsJson(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

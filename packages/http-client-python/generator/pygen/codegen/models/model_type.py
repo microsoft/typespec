@@ -38,7 +38,8 @@ def _get_properties(type: "ModelType", properties: list[Property]) -> list[Prope
         # any of our own properties
         property_names = set([p.client_name for p in properties] + [p.client_name for p in type.properties])
         chosen_parent_properties = [p for p in parent.properties if p.client_name not in property_names]
-        properties = _get_properties(parent, chosen_parent_properties) + properties
+        inherited_properties = _get_properties(parent, chosen_parent_properties)
+        properties = [p for p in inherited_properties if p.client_name not in property_names] + properties
     return properties
 
 

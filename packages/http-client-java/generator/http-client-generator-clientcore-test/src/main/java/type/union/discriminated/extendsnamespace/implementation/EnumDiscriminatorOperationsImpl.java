@@ -85,7 +85,7 @@ public final class EnumDiscriminatorOperationsImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/union/discriminated/extends/enum-discriminator/cat");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -132,7 +132,7 @@ public final class EnumDiscriminatorOperationsImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/union/discriminated/extends/enum-discriminator/dog");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -187,6 +187,8 @@ public final class EnumDiscriminatorOperationsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getCat operation.
      * 
@@ -200,8 +202,7 @@ public final class EnumDiscriminatorOperationsImpl {
     public Response<PetBase3> getCatWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.getCat",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getCat(this.client.getEndpoint(), accept, updatedContext);
+                return service.getCat(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -219,8 +220,7 @@ public final class EnumDiscriminatorOperationsImpl {
     public Response<Void> putCatWithResponse(PetBase3 input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.putCat",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putCat(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.putCat(this.client.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -237,8 +237,7 @@ public final class EnumDiscriminatorOperationsImpl {
     public Response<PetBase3> getDogWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.getDog",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getDog(this.client.getEndpoint(), accept, updatedContext);
+                return service.getDog(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -256,8 +255,7 @@ public final class EnumDiscriminatorOperationsImpl {
     public Response<Void> putDogWithResponse(PetBase3 input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.Discriminated.Extends.Operations.putDog",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putDog(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.putDog(this.client.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 }

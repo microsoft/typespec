@@ -157,6 +157,8 @@ public final class ModelPropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The sameAsModel operation.
      * 
@@ -171,8 +173,7 @@ public final class ModelPropertiesImpl {
     public Response<Void> sameAsModelWithResponse(SameAsModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("SpecialWords.ModelProperties.sameAsModel", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.sameAsModel(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.sameAsModel(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -190,8 +191,7 @@ public final class ModelPropertiesImpl {
     public Response<Void> dictMethodsWithResponse(DictMethods body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("SpecialWords.ModelProperties.dictMethods", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.dictMethods(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.dictMethods(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -209,8 +209,7 @@ public final class ModelPropertiesImpl {
     public Response<Void> withListWithResponse(ModelWithList body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("SpecialWords.ModelProperties.withList", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.withList(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.withList(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

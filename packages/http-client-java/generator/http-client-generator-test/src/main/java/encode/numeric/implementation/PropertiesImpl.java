@@ -119,6 +119,8 @@ public final class PropertiesImpl {
             @BodyParam("application/json") BinaryData value, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The safeintAsString operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -152,10 +154,8 @@ public final class PropertiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> safeintAsStringWithResponseAsync(BinaryData value,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.safeintAsString(this.client.getEndpoint(), contentType, accept,
-            value, requestOptions, context));
+        return FluxUtil.withContext(context -> service.safeintAsString(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -190,10 +190,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> safeintAsStringWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.safeintAsStringSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.safeintAsStringSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -229,10 +227,8 @@ public final class PropertiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> uint32AsStringOptionalWithResponseAsync(BinaryData value,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.uint32AsStringOptional(this.client.getEndpoint(), contentType,
-            accept, value, requestOptions, context));
+        return FluxUtil.withContext(context -> service.uint32AsStringOptional(this.client.getEndpoint(),
+            APPLICATION_JSON, APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -267,10 +263,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> uint32AsStringOptionalWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.uint32AsStringOptionalSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.uint32AsStringOptionalSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -305,10 +299,8 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> uint8AsStringWithResponseAsync(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.uint8AsString(this.client.getEndpoint(), contentType, accept,
-            value, requestOptions, context));
+        return FluxUtil.withContext(context -> service.uint8AsString(this.client.getEndpoint(), APPLICATION_JSON,
+            APPLICATION_JSON, value, requestOptions, context));
     }
 
     /**
@@ -343,9 +335,7 @@ public final class PropertiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> uint8AsStringWithResponse(BinaryData value, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.uint8AsStringSync(this.client.getEndpoint(), contentType, accept, value, requestOptions,
-            Context.NONE);
+        return service.uint8AsStringSync(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+            requestOptions, Context.NONE);
     }
 }

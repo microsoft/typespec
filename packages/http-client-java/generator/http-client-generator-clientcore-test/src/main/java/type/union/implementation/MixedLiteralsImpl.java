@@ -83,7 +83,7 @@ public final class MixedLiteralsImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/type/union/mixed-literals");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -138,6 +138,8 @@ public final class MixedLiteralsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class MixedLiteralsImpl {
     public Response<GetResponse8> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.MixedLiterals.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,9 +171,8 @@ public final class MixedLiteralsImpl {
     public Response<Void> sendWithResponse(MixedLiteralsCases prop, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Union.MixedLiterals.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
                 SendRequest8 sendRequest8 = new SendRequest8(prop);
-                return service.send(this.client.getEndpoint(), contentType, sendRequest8, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSON, sendRequest8, updatedContext);
             });
     }
 }

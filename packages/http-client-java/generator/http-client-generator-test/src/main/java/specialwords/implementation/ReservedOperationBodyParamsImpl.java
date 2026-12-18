@@ -79,6 +79,8 @@ public final class ReservedOperationBodyParamsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The withItems operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -103,8 +105,7 @@ public final class ReservedOperationBodyParamsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> withItemsWithResponseAsync(BinaryData withItemsRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(context -> service.withItems(this.client.getEndpoint(), contentType,
+        return FluxUtil.withContext(context -> service.withItems(this.client.getEndpoint(), APPLICATION_JSON,
             withItemsRequest, requestOptions, context));
     }
 
@@ -132,8 +133,7 @@ public final class ReservedOperationBodyParamsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> withItemsWithResponse(BinaryData withItemsRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.withItemsSync(this.client.getEndpoint(), contentType, withItemsRequest, requestOptions,
+        return service.withItemsSync(this.client.getEndpoint(), APPLICATION_JSON, withItemsRequest, requestOptions,
             Context.NONE);
     }
 }

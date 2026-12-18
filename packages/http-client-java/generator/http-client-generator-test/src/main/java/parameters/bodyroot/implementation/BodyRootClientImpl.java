@@ -146,6 +146,8 @@ public final class BodyRootClientImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The nested operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -170,9 +172,8 @@ public final class BodyRootClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> nestedWithResponseAsync(BinaryData bodyRootParameters, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.nested(this.getEndpoint(), contentType, bodyRootParameters, requestOptions, context));
+        return FluxUtil.withContext(context -> service.nested(this.getEndpoint(), APPLICATION_JSON, bodyRootParameters,
+            requestOptions, context));
     }
 
     /**
@@ -199,7 +200,7 @@ public final class BodyRootClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> nestedWithResponse(BinaryData bodyRootParameters, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.nestedSync(this.getEndpoint(), contentType, bodyRootParameters, requestOptions, Context.NONE);
+        return service.nestedSync(this.getEndpoint(), APPLICATION_JSON, bodyRootParameters, requestOptions,
+            Context.NONE);
     }
 }

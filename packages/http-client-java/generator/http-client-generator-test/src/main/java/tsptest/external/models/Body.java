@@ -9,7 +9,6 @@ import com.azure.core.annotation.Generated;
 import com.azure.core.models.CloudEventDataFormat;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import java.time.DayOfWeek;
@@ -105,12 +104,8 @@ public final class Body implements JsonSerializable<Body> {
      */
     @Generated
     public static Body fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            Body deserializedBody = new Body();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.external.implementation.ClientUtils.readObject(jsonReader, Body::new,
+            (deserializedBody, fieldName, reader) -> {
                 if ("cloudEventDataFormat".equals(fieldName)) {
                     deserializedBody.cloudEventDataFormat = CloudEventDataFormat.fromString(reader.getString());
                 } else if ("dayOfWeek".equals(fieldName)) {
@@ -118,9 +113,6 @@ public final class Body implements JsonSerializable<Body> {
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedBody;
-        });
+            });
     }
 }

@@ -18,6 +18,8 @@ $nugetConfigPath = (Join-Path $repoRoot "eng/nuget.config")
 $ciNugetAuditArg = $env:TF_BUILD ? "-p:NuGetAudit=false" : ""
 $previousRestoreConfigFile = $env:RestoreConfigFile
 $previousNuGetAudit = $env:NuGetAudit
+# On CI, oversubscribe generation since each job spends much of its time on process startup and I/O.
+$generationParallelism = $env:TF_BUILD ? [Environment]::ProcessorCount * 2 : 0
 try {
     # Ensure all dotnet processes, including those spawned by npm scripts and generation,
     # restore through the repository's Azure DevOps feed instead of nuget.org.
@@ -38,14 +40,14 @@ try {
             # enforce cop static-analysis rules on the generator sources
             Invoke-LoggedCommand "./eng/scripts/Invoke-Cop.ps1" -GroupOutput
 
-            # test the generator
-            Invoke-LoggedCommand "dotnet test ./generator -p:RestoreConfigFile=`"$nugetConfigPath`" $ciNugetAuditArg" -GroupOutput
+            # test the generator; it was already built by `npm run build` above
+            Invoke-LoggedCommand "dotnet test ./generator --no-build -p:RestoreConfigFile=`"$nugetConfigPath`" $ciNugetAuditArg" -GroupOutput
 
             Invoke-LoggedCommand "dotnet test ./playground-server.Tests -p:RestoreConfigFile=`"$nugetConfigPath`" $ciNugetAuditArg" -GroupOutput
 
             Invoke-LoggedCommand "node --test ./playground-server.Tests/install-azure-generators.node-test.mjs ./playground-server.Tests/deploy.node-test.mjs" -GroupOutput
 
-            Invoke-LoggedCommand "./eng/scripts/Get-Spector-Coverage.ps1" -GroupOutput
+            Invoke-LoggedCommand "./eng/scripts/Get-Spector-Coverage.ps1 -SkipBuild -GenerationParallelism $generationParallelism" -GroupOutput
         }
         finally {
             Pop-Location
@@ -62,10 +64,11 @@ try {
         Write-Host "Setting up workspace" -ForegroundColor Cyan
         Invoke-LoggedCommand "pnpm setup:min" $packageRoot/../..
 
-        Invoke-LoggedCommand "npm run build && npm run regen-docs" -GroupOutput
+        # Generate.ps1 builds the emitter and the generator projects needed for generation, so a full build is not needed here
+        Invoke-LoggedCommand "npm run regen-docs" -GroupOutput
         # run E2E Test for TypeSpec emitter
         Write-Host "Generating test projects ..."
-        & "$packageRoot/eng/scripts/Generate.ps1"
+        & "$packageRoot/eng/scripts/Generate.ps1" -GenerationParallelism $generationParallelism
         Write-Host 'Code generation is completed.'
 
         try {

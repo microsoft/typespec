@@ -91,7 +91,7 @@ public final class InterfaceV2sImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/versioning/added/api-version:" + version + "/interface-v2/v2");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -128,6 +128,8 @@ public final class InterfaceV2sImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The v2InInterface operation.
      * 
@@ -142,10 +144,8 @@ public final class InterfaceV2sImpl {
     public Response<ModelV2> v2InInterfaceWithResponse(ModelV2 body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.Added.InterfaceV2.v2InInterface", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
                 return service.v2InInterface(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
-                    contentType, accept, body, updatedContext);
+                    APPLICATION_JSON, APPLICATION_JSON, body, updatedContext);
             });
     }
 }

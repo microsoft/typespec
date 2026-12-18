@@ -71,6 +71,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly Lazy<IReadOnlyList<ParameterProvider>> _subClientInternalConstructorParams;
         private readonly Lazy<IReadOnlyList<ClientProvider>> _subClients;
         private RestClientProvider? _restClient;
+        private ClientCollectionsProvider? _collectionResultProviders;
         private readonly IReadOnlyList<InputParameter> _allClientParameters;
         private readonly Lazy<IReadOnlyList<FieldProvider>> _additionalClientFields;
 
@@ -117,6 +118,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             _inputClient = inputClient;
             IsMultiServiceClient = _inputClient.IsMultiServiceClient;
             CleanOperationNames(inputClient);
+
+            // Reported here because the client is created once, while its methods can be rebuilt.
+            foreach (var serviceMethod in inputClient.Methods)
+            {
+                RestClientProvider.ReportOptionalBagsWithRequiredParameters(serviceMethod);
+            }
 
             _inputAuth = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Auth;
             _endpointParameter = BuildClientEndpointParameter();
@@ -584,7 +591,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 if (param is InputEndpointParameter endpointParameter && endpointParameter.IsEndpoint)
                 {
                     //this will be the beginning of the url string so we will skip it when creating the uri builder
-                    return $"{{{param.Name}}}";
+                    return $"{{{param.SerializedName}}}";
                 }
             }
             return null;
@@ -612,6 +619,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// Gets the corresponding <see cref="RestClientProvider"/> for this client.
         /// </summary>
         public RestClientProvider RestClient => _restClient ??= new RestClientProvider(_inputClient, this);
+
+        /// <summary>
+        /// Gets the partial client declaration containing this client's nested paging helpers.
+        /// </summary>
+        public ClientCollectionsProvider CollectionResultProviders => _collectionResultProviders ??= new ClientCollectionsProvider(this);
+
+        public override void Reset()
+        {
+            base.Reset();
+            _methodCache = null;
+            _restClient?.Reset();
+            _collectionResultProviders?.Reset();
+        }
+
         public ClientOptionsProvider? ClientOptions { get; }
         public ClientSettingsProvider? ClientSettings { get; }
 
@@ -1062,12 +1083,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 #pragma warning restore SCME0002
 
             // endpoint argument - we know EndpointProperty is not null at this point
-            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), ClientSettings.EndpointProperty.Name));
+            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), ClientSettings.GetSettingPropertyName(ClientSettings.EndpointProperty.Name)));
 
             // other required parameters (non-auth, non-endpoint) in primary constructor order
             foreach (var param in ClientSettings.OtherRequiredParams)
             {
-                var propName = param.Name.ToIdentifierName();
+                var propName = ClientSettings.GetSettingPropertyName(param.Name.ToIdentifierName());
                 var propAccess = new MemberExpression(new NullConditionalExpression(settingsParam), propName);
                 // Value types (enums, primitives) need ?? default since null-conditional returns T?
                 ValueExpression arg = param.Type.IsValueType
@@ -1077,7 +1098,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // options argument
-            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), "Options"));
+            args.Add(new MemberExpression(new NullConditionalExpression(settingsParam), ClientSettings.GetSettingPropertyName("Options")));
 
             var settingsConstructor = new ConstructorProvider(
                 new ConstructorSignature(
@@ -1945,6 +1966,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (!paramsByName.ContainsKey(_endpointParameter.Name))
             {
                 paramsByName[_endpointParameter.Name] = _endpointParameter;
+            }
+
+            // The server template references the endpoint by its wire name, which may differ from the client name
+            if (_inputEndpointParam?.SerializedName is { } endpointSerializedName)
+            {
+                paramsByName[endpointSerializedName] = _endpointParameter;
             }
 
             // Also add fields from _additionalClientFields

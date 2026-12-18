@@ -163,6 +163,8 @@ public final class RecursiveClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The put operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -188,9 +190,8 @@ public final class RecursiveClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil
-            .withContext(context -> service.put(this.getEndpoint(), contentType, input, requestOptions, context));
+            .withContext(context -> service.put(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -218,8 +219,7 @@ public final class RecursiveClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -246,8 +246,8 @@ public final class RecursiveClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.get(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.get(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -274,7 +274,6 @@ public final class RecursiveClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }

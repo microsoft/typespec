@@ -322,6 +322,133 @@ public class ConvenienceMethodTemplateBaseTests {
     }
 
     @Test
+    public void generatedStringEncodedBooleanRequests(@TempDir Path directory) throws Exception {
+        useFlavor("azure");
+        List<String> arguments = new ArrayList<>(List.of("--release", "11", "-classpath",
+            System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), "-d",
+            directory.toString()));
+        for (boolean nullable : List.of(false, true)) {
+            for (boolean optional : nullable ? List.of(false, true) : List.of(false)) {
+                for (String media : List.of("json", "text")) {
+                    String className = "BooleanRequest" + nullable + optional + media;
+                    IType type = nullable ? ClassType.BOOLEAN_AS_STRING : PrimitiveType.BOOLEAN_AS_STRING;
+                    String body = renderBooleanRequest(type, optional,
+                        "json".equals(media) ? "application/json" : "text/plain");
+                    Path file = directory.resolve(className + ".java");
+                    Files.writeString(file, "import com.azure.core.util.BinaryData;\npublic class " + className + " {\n"
+                        + "public BinaryData value;\n" + "private static class RequestOptions { BinaryData body; "
+                        + "void setBody(BinaryData value) { body = value; } }\n" + "public void invoke("
+                        + (nullable ? "Boolean" : "boolean") + " body) {\n" + body + "\n}\n"
+                        + "private void sendWithResponse(BinaryData value, RequestOptions options) { this.value = value; }\n"
+                        + "private void sendWithResponse(RequestOptions options) { this.value = options.body; }\n}\n");
+                    arguments.add(file.toString());
+                }
+            }
+        }
+        ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
+        Assertions.assertEquals(0,
+            ToolProvider.getSystemJavaCompiler().run(null, diagnostics, diagnostics, arguments.toArray(new String[0])),
+            () -> diagnostics.toString(StandardCharsets.UTF_8));
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { directory.toUri().toURL() }, getClass().getClassLoader())) {
+            for (boolean nullable : List.of(false, true)) {
+                for (boolean optional : nullable ? List.of(false, true) : List.of(false)) {
+                    for (String media : List.of("json", "text")) {
+                        Class<?> type = loader.loadClass("BooleanRequest" + nullable + optional + media);
+                        Object instance = type.getConstructor().newInstance();
+                        var invoke = type.getMethod("invoke", nullable ? Boolean.class : boolean.class);
+                        for (boolean value : List.of(false, true)) {
+                            invoke.invoke(instance, value);
+                            BinaryData body = (BinaryData) type.getField("value").get(instance);
+                            Assertions.assertEquals("json".equals(media) ? "\"" + value + "\"" : String.valueOf(value),
+                                body.toString());
+                        }
+                        if (nullable) {
+                            invoke.invoke(instance, new Object[] { null });
+                            BinaryData body = (BinaryData) type.getField("value").get(instance);
+                            if (optional || "text".equals(media)) {
+                                Assertions.assertNull(body);
+                            } else {
+                                Assertions.assertEquals("null", body.toString());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void generatedStringEncodedBooleanResponses(@TempDir Path directory) throws Exception {
+        useFlavor("azure");
+        List<String> arguments = new ArrayList<>(List.of("--release", "11", "-classpath",
+            System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), "-d",
+            directory.toString()));
+        for (boolean async : List.of(false, true)) {
+            for (boolean withResponse : List.of(false, true)) {
+                for (String media : List.of("json", "text")) {
+                    String className = "BooleanResponse" + async + withResponse + media;
+                    String conversion
+                        = renderConversion(async, ClassType.BOOLEAN_AS_STRING, PrimitiveType.BOOLEAN_AS_STRING,
+                            "json".equals(media) ? "application/json" : "text/plain", withResponse, List.of());
+                    Path file = directory.resolve(className + ".java");
+                    Files.writeString(file,
+                        "import com.azure.core.http.rest.*;\nimport com.azure.core.util.*;\n"
+                            + "import reactor.core.publisher.Mono;\npublic class " + className + " {\n"
+                            + "public Response<BinaryData> response;\n"
+                            + "public Object invoke() { RequestOptions requestOptions = null;\n" + conversion + "\n}\n"
+                            + "private " + (async ? "Mono<Response<BinaryData>>" : "Response<BinaryData>")
+                            + " readWithResponse(RequestOptions options) { return "
+                            + (async ? "Mono.just(response)" : "response") + "; }\n}\n");
+                    arguments.add(file.toString());
+                }
+            }
+        }
+        ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
+        Assertions.assertEquals(0,
+            ToolProvider.getSystemJavaCompiler().run(null, diagnostics, diagnostics, arguments.toArray(new String[0])),
+            () -> diagnostics.toString(StandardCharsets.UTF_8));
+        try (URLClassLoader loader
+            = new URLClassLoader(new URL[] { directory.toUri().toURL() }, getClass().getClassLoader())) {
+            for (boolean async : List.of(false, true)) {
+                for (boolean withResponse : List.of(false, true)) {
+                    for (String media : List.of("json", "text")) {
+                        Class<?> type = loader.loadClass("BooleanResponse" + async + withResponse + media);
+                        Object instance = type.getConstructor().newInstance();
+                        for (String value : List.of("true", "TRUE", "false", "FaLsE")) {
+                            String content = "json".equals(media) ? "\"" + value + "\"" : value;
+                            type.getField("response")
+                                .set(instance,
+                                    new SimpleResponse<>(null, 200, new HttpHeaders(), BinaryData.fromString(content)));
+                            Object result = type.getMethod("invoke").invoke(instance);
+                            if (async) {
+                                result = ((reactor.core.publisher.Mono<?>) result).block();
+                            }
+                            if (withResponse) {
+                                result = ((Response<?>) result).getValue();
+                            }
+                            Assertions.assertEquals(Boolean.valueOf(value), result);
+                        }
+                        if ("json".equals(media)) {
+                            type.getField("response")
+                                .set(instance,
+                                    new SimpleResponse<>(null, 200, new HttpHeaders(), BinaryData.fromString("null")));
+                            Object result = type.getMethod("invoke").invoke(instance);
+                            if (async) {
+                                result = ((reactor.core.publisher.Mono<?>) result).block();
+                            }
+                            if (withResponse) {
+                                result = ((Response<?>) result).getValue();
+                            }
+                            Assertions.assertNull(result);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     public void bodylessSuccessStatusesSkipXmlDeserialization() {
         useFlavor("azure");
         for (boolean async : List.of(false, true)) {
@@ -640,6 +767,54 @@ public class ConvenienceMethodTemplateBaseTests {
         if (imports != null) {
             template.addImports(imports, List.of(new ConvenienceMethod(protocolMethod, List.of(convenienceMethod))));
         }
+        return contents.toString();
+    }
+
+    private static String renderBooleanRequest(IType type, boolean optional, String mediaType) {
+        ProxyMethodParameter proxyBody = new ProxyMethodParameter.Builder().name("body")
+            .requestParameterName("body")
+            .requestParameterLocation(RequestParameterLocation.BODY)
+            .rawType(type)
+            .wireType(ClassType.BINARY_DATA)
+            .clientType(ClassType.BINARY_DATA)
+            .build();
+        ProxyMethod proxyMethod = new ProxyMethod.Builder().name("send")
+            .parameters(optional ? List.of() : List.of(proxyBody))
+            .allParameters(List.of(proxyBody))
+            .requestContentType(mediaType)
+            .responseBodyType(ClassType.BINARY_DATA)
+            .rawResponseBodyType(ClassType.VOID)
+            .build();
+        ClientMethodParameter body = new ClientMethodParameter.Builder().name("body")
+            .annotations(List.of())
+            .requestParameterLocation(RequestParameterLocation.BODY)
+            .wireType(type)
+            .required(!optional)
+            .build();
+        ClientMethodParameter protocolBody = new ClientMethodParameter.Builder().name("body")
+            .annotations(List.of())
+            .requestParameterLocation(RequestParameterLocation.BODY)
+            .wireType(ClassType.BINARY_DATA)
+            .required(true)
+            .build();
+        ClientMethod protocolMethod = new ClientMethod.Builder().name("sendWithResponse")
+            .parameters(optional
+                ? List.of(ClientMethodParameter.REQUEST_OPTIONS_PARAMETER)
+                : List.of(protocolBody, ClientMethodParameter.REQUEST_OPTIONS_PARAMETER))
+            .proxyMethod(proxyMethod)
+            .type(ClientMethodType.SimpleSyncRestResponse)
+            .returnValue(new ReturnValue("response", GenericType.response(ClassType.BINARY_DATA)))
+            .build();
+        ClientMethod convenienceMethod = new ClientMethod.Builder().name("send")
+            .parameters(List.of(body))
+            .parameterTransformations(new ParameterTransformations(List.of()))
+            .proxyMethod(proxyMethod)
+            .type(ClientMethodType.SimpleSync)
+            .returnValue(new ReturnValue("response", ClassType.VOID))
+            .build();
+        JavaFileContents contents = new JavaFileContents();
+        ConvenienceSyncMethodTemplate.getInstance()
+            .writeMethodImplementation(protocolMethod, convenienceMethod, new JavaBlock(contents), new HashSet<>());
         return contents.toString();
     }
 

@@ -1,9 +1,61 @@
 import { describe, expect, it } from "vitest";
 import {
+  escapeLiteralMidSegmentColons,
   getServerPathPrefixSegmentCount,
   isMockApiUriConsistentWithRoute,
   normalizeMockApiUri,
+  resolveMockApiUrl,
 } from "./route-utils.js";
+
+describe("escapeLiteralMidSegmentColons", () => {
+  it.each([
+    ["/translations:start", "/translations\\:start"],
+    ["/translations:start-with-path", "/translations\\:start-with-path"],
+    ["/translations:开始", "/translations\\:开始"],
+    ["/files:ext/items:action", "/files\\:ext/items\\:action"],
+    ["/users/:id:export", "/users/:id\\:export"],
+    ["/items/:id", "/items/:id"],
+    ["/{:id}", "/{:id}"],
+    ["/optional{/:id}", "/optional{/:id}"],
+    ["/items{:id}", "/items{\\:id}"],
+    ["/{prefix:id}", "/{prefix\\:id}"],
+    ["/translations\\:start", "/translations\\:start"],
+    ["/items?redirect=translations:start", "/items?redirect=translations:start"],
+    ["/translations:start?redirect=files:ext", "/translations\\:start?redirect=files:ext"],
+  ])("escapes literal mid-segment colons in %s", (uri, expected) => {
+    expect(escapeLiteralMidSegmentColons(uri)).toBe(expected);
+  });
+
+  it("preserves intentional mid-segment parameters with supplied test values", () => {
+    expect(escapeLiteralMidSegmentColons("/files:ext", { ext: ".json" })).toBe("/files:ext");
+    expect(escapeLiteralMidSegmentColons("/files:café", { café: ".json" })).toBe("/files:café");
+    expect(escapeLiteralMidSegmentColons("/files:ext/items:action", { ext: ".json" })).toBe(
+      "/files:ext/items\\:action",
+    );
+  });
+
+  it("requires an exact own key, even when its value is undefined", () => {
+    expect(escapeLiteralMidSegmentColons("/files:extension", { ext: ".json" })).toBe(
+      "/files\\:extension",
+    );
+    expect(escapeLiteralMidSegmentColons("/files:ext", { ext: undefined })).toBe("/files:ext");
+    expect(escapeLiteralMidSegmentColons("/files:toString", {})).toBe("/files\\:toString");
+  });
+});
+
+describe("resolveMockApiUrl", () => {
+  it("substitutes exact parameter tokens without corrupting literal action suffixes", () => {
+    expect(resolveMockApiUrl("http://localhost:3000/:id/items:identify", { id: "123" })).toBe(
+      "http://localhost:3000/123/items:identify",
+    );
+    expect(resolveMockApiUrl("http://localhost:3000/files:café", { café: ".json" })).toBe(
+      "http://localhost:3000/files.json",
+    );
+    expect(resolveMockApiUrl("http://localhost:3000/items/:id\\:id", { id: "123" })).toBe(
+      "http://localhost:3000/items/123:id",
+    );
+  });
+});
 
 describe("normalizeMockApiUri", () => {
   it("drops the query string", () => {
