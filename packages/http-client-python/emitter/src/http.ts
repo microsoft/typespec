@@ -1,6 +1,7 @@
 import { getNamespaceFullName, NoTarget } from "@typespec/compiler";
 
 import type {
+  DecoratedType,
   SdkBasicServiceMethod,
   SdkBodyParameter,
   SdkClientType,
@@ -13,6 +14,7 @@ import type {
   SdkLroServiceMethod,
   SdkMethodParameter,
   SdkModelPropertyType,
+  SdkNamespace,
   SdkPagingServiceMethod,
   SdkPathParameter,
   SdkQueryParameter,
@@ -21,7 +23,11 @@ import type {
   SdkSseEventMetadata,
   SdkType,
 } from "@azure-tools/typespec-client-generator-core";
-import { getHttpOperationParameter, UsageFlags } from "@azure-tools/typespec-client-generator-core";
+import {
+  getClientOptionValue,
+  getHttpOperationParameter,
+  UsageFlags,
+} from "@azure-tools/typespec-client-generator-core";
 import type { HttpStatusCodeRange } from "@typespec/http";
 import type { PythonSdkContext } from "./lib.js";
 import { reportDiagnostic } from "./lib.js";
@@ -45,6 +51,91 @@ export enum ReferredByOperationTypes {
 
 type StructuredStreamKind = "jsonl" | "sse";
 type EmittedType = ReturnType<typeof getType>;
+const pythonKeywords = new Set([
+  "False",
+  "None",
+  "True",
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "try",
+  "while",
+  "with",
+  "yield",
+]);
+// Names defined or imported by the generated `_polling.py` module. A poller class (or its `Async`
+// variant) with one of these names would shadow them and break the module.
+const reservedPollerNames = new Set([
+  "Any",
+  "ARMPolling",
+  "AsyncARMPolling",
+  "AsyncLROBasePolling",
+  "AsyncLROPoller",
+  "AsyncMetadataLROPoller",
+  "Callable",
+  "Exception",
+  "LROBasePolling",
+  "LROPoller",
+  "Mapping",
+  "Optional",
+  "Self",
+  "T",
+  "TypeVar",
+  "bool",
+  "classmethod",
+  "dict",
+  "getattr",
+  "isinstance",
+  "list",
+  "logging",
+  "object",
+  "property",
+  "re",
+  "str",
+  "super",
+  "tuple",
+  "unquote",
+  "urlsplit",
+]);
+// Members of azure-core's `LROPoller` / `AsyncLROPoller` and the generated pollers. A top-level ID
+// property with one of these names would replace them and break the poller.
+const reservedPollerMembers = new Set([
+  "add_done_callback",
+  "continuation_token",
+  "details",
+  "done",
+  "from_continuation_token",
+  "polling_method",
+  "remove_done_callback",
+  "result",
+  "status",
+  "wait",
+]);
 
 interface StructuredStreamEvent {
   eventType: string | undefined;
@@ -285,18 +376,164 @@ function emitInitialLroHttpMethod(
   };
 }
 
+function getLroClientOption(
+  context: PythonSdkContext,
+  client: SdkClientType<SdkHttpOperation>,
+  method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
+  name: string,
+): unknown {
+  const findOption = (target: DecoratedType) =>
+    target.decorators.find(
+      (decorator) =>
+        decorator.name === "Azure.ClientGenerator.Core.@clientOption" &&
+        decorator.arguments.name === name,
+    );
+  const operationOption = findOption(method);
+  if (operationOption) return operationOption.arguments.value;
+  for (let current: typeof client | undefined = client; current; current = current.parent) {
+    const option = findOption(current);
+    if (option) return option.arguments.value;
+  }
+  const namespaces = new Map(
+    collectNamespaces(context.sdkPackage.namespaces).map((ns) => [ns.__raw, ns]),
+  );
+  for (let ns = method.__raw?.namespace; ns; ns = ns.namespace) {
+    const namespace = namespaces.get(ns);
+    const option = namespace && findOption(namespace);
+    if (option) return option.arguments.value;
+  }
+  return method.__raw && getClientOptionValue(context, method.__raw, name);
+}
+
+function collectNamespaces(
+  namespaces: SdkNamespace<SdkHttpOperation>[],
+): SdkNamespace<SdkHttpOperation>[] {
+  return namespaces.flatMap((ns) => [ns, ...collectNamespaces(ns.namespaces)]);
+}
+
+function emitLroMetadata(
+  context: PythonSdkContext,
+  client: SdkClientType<SdkHttpOperation>,
+  method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
+) {
+  const metadata = method.lroMetadata;
+  if (!metadata?.statusMetadata?.length && !metadata?.operationId?.length) return undefined;
+  const operationIdProperty = getLroClientOption(context, client, method, "lroOperationIdProperty");
+  // Private and special names (`_lro_metadata`, `__init__`) and inherited poller members are rejected.
+  const validOperationIdProperty =
+    operationIdProperty === undefined ||
+    (typeof operationIdProperty === "string" &&
+      /^[A-Za-z]\w*$/.test(operationIdProperty) &&
+      !pythonKeywords.has(operationIdProperty) &&
+      !reservedPollerMembers.has(operationIdProperty));
+  if (!validOperationIdProperty) {
+    reportDiagnostic(context.program, {
+      code: "invalid-lro-operation-id-property",
+      target: method.__raw ?? NoTarget,
+      format: { operationId: method.name, property: String(operationIdProperty) },
+    });
+  }
+  const pollerName = getLroClientOption(context, client, method, "lroPollerName");
+  // `MetadataLROPoller` is the default name, so an operation may set it explicitly to opt back
+  // out of a namespace- or client-level name.
+  const validPollerName =
+    pollerName === undefined ||
+    pollerName === "MetadataLROPoller" ||
+    (typeof pollerName === "string" &&
+      /^[A-Za-z]\w*$/.test(pollerName) &&
+      !pythonKeywords.has(pollerName) &&
+      !reservedPollerNames.has(pollerName) &&
+      !reservedPollerNames.has(`Async${pollerName}`));
+  if (!validPollerName) {
+    reportDiagnostic(context.program, {
+      code: "invalid-lro-poller-name",
+      target: method.__raw ?? NoTarget,
+      format: { operationId: method.name, name: String(pollerName) },
+    });
+  }
+  const wirePath = (segments: SdkModelPropertyType[]) =>
+    segments.map((property) => property.serializationOptions.json?.name ?? property.name);
+  const pathId = metadata.operationId?.find((id) => id.kind === "path");
+  const bodyId = metadata.operationId?.find((id) => id.kind === "property");
+  const step = metadata.statusMonitorStep;
+  const pollingOperation =
+    step?.kind === "nextOperationLink" ? step.operation : step?.target.operation;
+  let operationIdUri: { location: string; property: string; pattern: string } | undefined;
+  if (pathId) {
+    const template = pollingOperation?.uriTemplate;
+    const path = template?.split(/\{[?&]/, 1)[0].split("?", 1)[0];
+    const segments = path?.split(/(\{[^{}]*\})/);
+    const parameter = `{${pathId.pathParameter.serializedName}}`;
+    // The ID must be the only parameter in its path segment: a greedy match cannot tell where
+    // `{id}` ends in a segment such as `{id}-{version}`.
+    const idSegment = path?.split("/").find((segment) => segment.includes(parameter));
+    const valid =
+      segments &&
+      segments.filter((segment) => segment === parameter).length === 1 &&
+      segments.every(
+        (segment) => /^\{[a-zA-Z0-9._%~-]+\}$/.test(segment) || !/[{}]/.test(segment),
+      ) &&
+      idSegment !== undefined &&
+      (idSegment.match(/\{[^{}]*\}/g) ?? []).length === 1;
+    if (valid) {
+      const pattern =
+        segments
+          .map((segment) =>
+            segment === parameter
+              ? "(?P<operation_id>[^/]+)"
+              : segment.startsWith("{")
+                ? "[^/]+"
+                : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+          )
+          .join("") + "/?$";
+      const source = pathId.source;
+      operationIdUri = {
+        location: source.location,
+        property:
+          source.location === "ResponseHeader"
+            ? source.property.serializedName
+            : (source.property.serializationOptions.json?.name ?? source.property.name),
+        pattern,
+      };
+    } else {
+      reportDiagnostic(context.program, {
+        code: "unsupported-lro-operation-id-template",
+        // Target the annotated path parameter so authors can `#suppress` the warning.
+        target: pathId.pathParameter.__raw ?? method.__raw ?? NoTarget,
+        format: { operationId: method.name, template: template ?? "(missing)" },
+      });
+    }
+  }
+  return {
+    responseModel:
+      metadata.statusMetadata?.length || bodyId
+        ? getType(context, metadata.pollingInfo.responseModel)
+        : undefined,
+    statusMetadata: metadata.statusMetadata?.map((selection) => ({
+      propertySegments: wirePath(selection.propertySegments),
+    })),
+    operationIdPath: bodyId ? wirePath(bodyId.propertySegments) : undefined,
+    operationIdProperty: validOperationIdProperty ? operationIdProperty : undefined,
+    pollerName: validPollerName ? pollerName : undefined,
+    operationIdUri,
+    initialResponseIsMonitor: method.operation.responses.some(
+      (response) => response.type === metadata.pollingInfo.responseModel,
+    ),
+  };
+}
+
 function addLroInformation(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
   method: SdkLroServiceMethod<SdkHttpOperation> | SdkLroPagingServiceMethod<SdkHttpOperation>,
-  operationGroupName: string,
+  operationGroup: SdkClientType<SdkHttpOperation>,
   serviceApiVersions: string[],
 ) {
   return {
     ...emitHttpOperation(
       context,
       rootClient,
-      operationGroupName,
+      operationGroup.name,
       method.operation,
       method,
       serviceApiVersions,
@@ -307,12 +544,13 @@ function addLroInformation(
       context,
       rootClient,
       method,
-      operationGroupName,
+      operationGroup.name,
       serviceApiVersions,
     ),
     exposeStreamKeyword: false,
     description: method.doc ?? "",
     summary: method.summary,
+    lroMetadata: emitLroMetadata(context, operationGroup, method),
   };
 }
 
@@ -484,14 +722,14 @@ export function emitLroHttpMethod(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
   method: SdkLroServiceMethod<SdkHttpOperation>,
-  operationGroupName: string,
+  operationGroup: SdkClientType<SdkHttpOperation>,
   serviceApiVersions: string[],
 ): Record<string, any>[] {
   const lroMethod = addLroInformation(
     context,
     rootClient,
     method,
-    operationGroupName,
+    operationGroup,
     serviceApiVersions,
   );
   return [lroMethod.initialOperation, lroMethod];
@@ -518,21 +756,21 @@ export function emitLroPagingHttpMethod(
   context: PythonSdkContext,
   rootClient: SdkClientType<SdkHttpOperation>,
   method: SdkLroPagingServiceMethod<SdkHttpOperation>,
-  operationGroupName: string,
+  operationGroup: SdkClientType<SdkHttpOperation>,
   serviceApiVersions: string[],
 ): Record<string, any>[] {
   const pagingMethod = addPagingInformation(
     context,
     rootClient,
     method,
-    operationGroupName,
+    operationGroup.name,
     serviceApiVersions,
   );
   const lroMethod = addLroInformation(
     context,
     rootClient,
     method,
-    operationGroupName,
+    operationGroup,
     serviceApiVersions,
   );
 

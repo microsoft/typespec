@@ -1,22 +1,14 @@
 import yargs from "yargs";
 import type { TemplateSource } from "../../init/template-source/index.js";
-import { installTypeSpecDependencies } from "../../install/install.js";
 import { typespecVersion } from "../../manifest.js";
 import { logDiagnostics } from "../diagnostics.js";
 import { getTypeSpecEngine } from "../engine.js";
 import { NodeHost } from "../node-host.js";
 import type { CompilerHost, Diagnostic } from "../types.js";
-import { compileAction } from "./actions/compile/compile.js";
-import { formatAction } from "./actions/format.js";
-import { printInfoAction } from "./actions/info.js";
-import { printEmitterOptionsAction } from "./actions/info/emitter-options.js";
-import { initAction } from "./actions/init.js";
-import { installVSExtension, uninstallVSExtension } from "./actions/vs.js";
 import type {
   InstallVSCodeExtensionOptions,
   UninstallVSCodeExtensionOptions,
 } from "./actions/vscode.js";
-import { installVSCodeExtension, uninstallVSCodeExtension } from "./actions/vscode.js";
 import type { CliCompilerHost } from "./types.js";
 import type { CliHostArgs } from "./utils.js";
 import {
@@ -45,6 +37,7 @@ async function handleCompileEmitHelp(argv: string[], baseHost: CompilerHost): Pr
   }
 
   const host = createCLICompilerHost({ pretty: true }, baseHost);
+  const { printEmitterOptionsAction } = await import("./actions/info/emitter-options.js");
   const diagnostics = await printEmitterOptionsAction(host, emitterName);
   if (diagnostics.length > 0) {
     logDiagnostics(diagnostics, host.logSink);
@@ -235,7 +228,10 @@ async function runCli(
             describe: "Key/value of arguments that are used in the configuration.",
           });
       },
-      withCliHost((host, args) => compileAction(host, args)),
+      withCliHost(async (host, args) => {
+        const { compileAction } = await import("./actions/compile/compile.js");
+        return compileAction(host, args);
+      }),
     )
     .command("code", "Manage VS Code Extension.", (cmd) => {
       return cmd
@@ -249,8 +245,11 @@ async function runCli(
           "install",
           "Install VS Code Extension",
           () => {},
-          withCliHostAndDiagnostics<CliHostArgs & InstallVSCodeExtensionOptions>((host, args) =>
-            installVSCodeExtension(host, args),
+          withCliHostAndDiagnostics<CliHostArgs & InstallVSCodeExtensionOptions>(
+            async (host, args) => {
+              const { installVSCodeExtension } = await import("./actions/vscode.js");
+              return installVSCodeExtension(host, args);
+            },
           ),
           [],
           "Install the extension from the Visual Studio Marketplace instead.",
@@ -259,8 +258,11 @@ async function runCli(
           "uninstall",
           "Uninstall VS Code Extension",
           () => {},
-          withCliHostAndDiagnostics<CliHostArgs & UninstallVSCodeExtensionOptions>((host, args) =>
-            uninstallVSCodeExtension(host, args),
+          withCliHostAndDiagnostics<CliHostArgs & UninstallVSCodeExtensionOptions>(
+            async (host, args) => {
+              const { uninstallVSCodeExtension } = await import("./actions/vscode.js");
+              return uninstallVSCodeExtension(host, args);
+            },
           ),
           [],
           "Uninstall the extension from VS Code directly instead.",
@@ -273,7 +275,10 @@ async function runCli(
           "install",
           "Install Visual Studio Extension.",
           () => {},
-          withCliHostAndDiagnostics((host) => installVSExtension(host)),
+          withCliHostAndDiagnostics(async (host) => {
+            const { installVSExtension } = await import("./actions/vs.js");
+            return installVSExtension(host);
+          }),
           [],
           "Install the extension from the Visual Studio Marketplace instead.",
         )
@@ -281,7 +286,10 @@ async function runCli(
           "uninstall",
           "Uninstall VS Extension",
           () => {},
-          withCliHostAndDiagnostics((host) => uninstallVSExtension(host)),
+          withCliHostAndDiagnostics(async (host) => {
+            const { uninstallVSExtension } = await import("./actions/vs.js");
+            return uninstallVSExtension(host);
+          }),
           [],
           "Uninstall the extension from Visual Studio directly instead.",
         );
@@ -309,7 +317,10 @@ async function runCli(
             describe: "Verify the files are formatted.",
           });
       },
-      withCliHost((host, args) => formatAction(host, args)),
+      withCliHost(async (host, args) => {
+        const { formatAction } = await import("./actions/format.js");
+        return formatAction(host, args);
+      }),
     )
     .command(
       "init [templatesUrl]",
@@ -352,14 +363,15 @@ async function runCli(
             type: "string",
             describe: "The output path for generated artifacts. It must already exist.",
           }),
-      withCliHostAndDiagnostics((host, args) =>
-        initAction(host, {
+      withCliHostAndDiagnostics(async (host, args) => {
+        const { initAction } = await import("./actions/init.js");
+        return initAction(host, {
           ...args,
           emitters: args["template-emitters"],
           outputDir: args["output-dir"],
           internalTemplateSource,
-        }),
-      ),
+        });
+      }),
     )
     .command(
       "install",
@@ -369,12 +381,13 @@ async function runCli(
           type: "boolean",
           description: "Update the packageManager field with the package manger version and hash",
         }),
-      withCliHostAndDiagnostics((host, args) =>
-        installTypeSpecDependencies(host, {
+      withCliHostAndDiagnostics(async (host, args) => {
+        const { installTypeSpecDependencies } = await import("../../install/install.js");
+        return installTypeSpecDependencies(host, {
           directory: process.cwd(),
           savePackageManager: args["save-package-manager"],
-        }),
-      ),
+        });
+      }),
     )
     .command(
       "info [emitter]",
@@ -385,7 +398,10 @@ async function runCli(
           type: "string",
         });
       },
-      withCliHostAndDiagnostics((host, args) => printInfoAction(host, { emitter: args.emitter })),
+      withCliHostAndDiagnostics(async (host, args) => {
+        const { printInfoAction } = await import("./actions/info.js");
+        return printInfoAction(host, { emitter: args.emitter });
+      }),
     )
     .version(getTypeSpecEngine() === "tsp" ? `${typespecVersion} standalone` : typespecVersion)
     .demandCommand(1, "You must use one of the supported commands.").argv;
