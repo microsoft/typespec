@@ -98,9 +98,11 @@ retains their pre-correction spelling. For example, `sourceECDHKey` stays `Sourc
 decision for declarations and references, including explicit property customizations.
 An explicitly mapped custom field also owns its name: a field named `SourceIOStream` targeting
 `Tenant` cannot consume a separate `sourceIoStream` option, which retains `SourceIoStream`.
-Property and operation fallbacks are checked too: a free legacy spelling is preferred when the
+Property, enum-member, and operation fallbacks are checked too: a free legacy spelling is preferred when the
 canonical name is occupied, and a numeric fallback is checked if both legacy and original names
 are taken. Operation checks reserve both synchronous and `Async` forms at every step.
+Generated options version properties also retain their identifiers: a multi-service `FooApiVersion`
+property cannot be taken by correcting a separate `fooAPIVersion` option.
 Model and enum type names share one declaration index, retaining the pre-acronym identity so
 distinct declarations cannot share a generated file. Client names are allocated before their
 request/options/settings providers are built, reserving the settings and options declarations that
@@ -183,7 +185,8 @@ enum corrections reserve the enclosing type and generated backing-field names as
 Type corrections also retain the original enum spelling when an unchanged member would collide with
 the new enclosing name. Explicit custom-member targets retain ownership of their generated symbols.
 
-Client initialization preserves exact names and factory-provided parameter customizations. Matching
+Client initialization preserves exact names and factory-provided parameter customizations, including
+factory spellings that happen to match the automatic canonical spelling. Matching
 handwritten or previously published constructors and options/settings properties retain their chosen
 names. A client-parameter correction is skipped when it would collapse distinct initialization
 parameters onto the same name; all constructor, accessor, and settings references use that decision.
@@ -193,6 +196,8 @@ input identity before restoring published names so equal-typed arguments keep th
 Constructor name restoration validates the complete proposed name set before mutating parameters.
 If an exact override forces a current name to remain and the combined proposal is ambiguous, the
 constructor keeps its current names and reports why the published-name restoration was skipped.
+It also skips a positional guess when surviving input matches contradict that order, rather than
+assigning a surviving stream input's name or value to a different parameter.
 Historical spellings remain customization aliases as well; exact input names take precedence over
 these aliases so an old `CodeGenMember` target cannot claim an unrelated literal input.
 Published enum member names are read from the actual previous C# representation. An extensible

@@ -45,8 +45,17 @@ namespace Microsoft.TypeSpec.Generator
             IReadOnlyList<ParameterProvider> previousParameters,
             out ParameterProvider[] matchedParameters,
             bool matchAttributes = true)
+            => TryMatchParameterOrder(currentParameters, previousParameters, out matchedParameters, out _, matchAttributes);
+
+        internal static bool TryMatchParameterOrder(
+            IReadOnlyList<ParameterProvider> currentParameters,
+            IReadOnlyList<ParameterProvider> previousParameters,
+            out ParameterProvider[] matchedParameters,
+            out bool hasPartialInputMatchOutOfPosition,
+            bool matchAttributes = true)
         {
             matchedParameters = [];
+            hasPartialInputMatchOutOfPosition = false;
             if (currentParameters.Count != previousParameters.Count)
             {
                 return false;
@@ -75,6 +84,7 @@ namespace Microsoft.TypeSpec.Generator
 
             var ordered = new ParameterProvider[previousParameters.Count];
             var used = new HashSet<ParameterProvider>(ReferenceEqualityComparer.Instance);
+            bool complete = true;
             for (int i = 0; i < previousParameters.Count; i++)
             {
                 var previous = previousParameters[i];
@@ -92,13 +102,21 @@ namespace Microsoft.TypeSpec.Generator
                     normalizedNames.TryGetValue(NormalizeParameterName(previous.Name), out match);
                 }
                 if (match is null || !previous.Type.AreNamesEqual(match.Type)
-                    || matchAttributes && !match.Attributes.SequenceEqual(previous.Attributes) || !used.Add(match))
+                    || matchAttributes && !match.Attributes.SequenceEqual(previous.Attributes))
                 {
-                    return false;
+                    complete = false;
+                    continue;
                 }
+                // Declared names alone do not contradict model constructors' existing positional rename behavior.
+                hasPartialInputMatchOutOfPosition |= match.InputParameter is not null && !ReferenceEquals(match, currentParameters[i]);
+                complete &= used.Add(match);
                 ordered[i] = match;
             }
 
+            if (!complete)
+            {
+                return false;
+            }
             matchedParameters = ordered;
             return true;
 

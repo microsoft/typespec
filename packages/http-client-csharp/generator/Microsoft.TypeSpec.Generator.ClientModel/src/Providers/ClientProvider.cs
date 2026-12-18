@@ -235,7 +235,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             foreach (var projectedName in projectedNames)
             {
                 var updatedOperationName = projectedName.UpdatedName;
-                if (updatedOperationName != projectedName.OriginalName &&
+                var correctionConsidered = updatedOperationName != projectedName.OriginalName ||
+                    HasPublicOperation(projectedName.ServiceMethod) &&
+                    projectedName.OriginalName.NormalizeCSharpUrlSuffix().NormalizeCSharpAcronyms() != projectedName.OriginalName;
+                if (!projectedName.ServiceMethod.IsExactName && correctionConsidered &&
                     HasConflict(updatedOperationName))
                 {
                     updatedOperationName = projectedName.OriginalName.NormalizeCSharpUrlSuffix().NormalizeLegacyCSharpAcronyms();
@@ -1493,7 +1496,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
             if (name != originalName)
             {
-                if (name == enclosingType.Name || enclosingType.CustomCodeView?.Methods.Any(method =>
+                if (name == enclosingType.Name ||
+                    enclosingType is ClientOptionsProvider clientOptions &&
+                    clientOptions.VersionProperties?.Values.Any(property => property.Name == name) == true ||
+                    enclosingType.CustomCodeView?.Methods.Any(method =>
                     method.Signature.ExplicitInterface is null && method.Signature.Name == name) == true)
                 {
                     return originalName;
@@ -1840,10 +1846,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             var originalName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
                             if (param.Name != originalName && param.Name == originalName.NormalizeCSharpAcronyms(useCamelCase: true))
                             {
-                                accessorParameter = new ParameterProvider(originalName, param.Description, param.Type,
-                                    param.DefaultValue, param.IsRef, param.IsOut, param.IsIn, param.IsParams, param.Attributes,
-                                    param.Property, param.Field, param.InitializationValue, param.Location, param.WireInfo,
-                                    param.Validation, input);
+                                subClient._clientParameterNameOwners ??= subClient.BuildClientParameterNameOwners();
+                                if (subClient._clientParameterNameOwners.TryGetValue(originalName, out var owners) && owners.Contains(input))
+                                {
+                                    accessorParameter = new ParameterProvider(originalName, param.Description, param.Type,
+                                        param.DefaultValue, param.IsRef, param.IsOut, param.IsIn, param.IsParams, param.Attributes,
+                                        param.Property, param.Field, param.InitializationValue, param.Location, param.WireInfo,
+                                        param.Validation, input);
+                                }
                             }
                         }
                         accessorMethodParams.Add(accessorParameter);

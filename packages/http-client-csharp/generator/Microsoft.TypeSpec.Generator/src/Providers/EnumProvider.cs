@@ -216,23 +216,39 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     continue;
                 }
-                if (projectedNames[i] == Name || HasBackingFields && projectedNames[i] + "Value" == Name ||
-                    IsClaimedByCustomMember(projectedNames[i], previousNames[i], previousNames))
+                if (!HasConflict(projectedNames[i]))
                 {
-                    normalizedNames[i] = previousNames[i];
                     continue;
                 }
-                for (int j = 0; j < projectedNames.Length; j++)
+                var candidate = previousNames[i].NormalizeLegacyCSharpAcronyms();
+                if (HasConflict(candidate))
                 {
-                    if (i != j && (projectedNames[i] == previousNames[j] || projectedNames[i] == projectedNames[j] ||
-                        HasBackingFields && (projectedNames[i] + "Value" == previousNames[j] ||
-                            projectedNames[i] + "Value" == projectedNames[j] ||
-                            projectedNames[i] == previousNames[j] + "Value" ||
-                            projectedNames[i] == projectedNames[j] + "Value")))
+                    candidate = previousNames[i];
+                }
+                for (int suffix = 1; HasConflict(candidate); suffix++)
+                {
+                    candidate = $"{previousNames[i]}{suffix}";
+                }
+                normalizedNames[i] = candidate;
+
+                bool HasConflict(string name)
+                {
+                    if (name == Name || HasBackingFields && name + "Value" == Name ||
+                        IsClaimedByCustomMember(name, previousNames[i], previousNames))
                     {
-                        normalizedNames[i] = previousNames[i];
-                        break;
+                        return true;
                     }
+                    for (int j = 0; j < projectedNames.Length; j++)
+                    {
+                        if (i != j && (Matches(previousNames[j]) || Matches(projectedNames[j]) || Matches(normalizedNames[j])))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+
+                    bool Matches(string otherName) => name == otherName ||
+                        HasBackingFields && (name + "Value" == otherName || name == otherName + "Value");
                 }
             }
             return normalizedNames;

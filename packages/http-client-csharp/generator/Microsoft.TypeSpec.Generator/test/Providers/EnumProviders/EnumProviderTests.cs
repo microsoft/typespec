@@ -1648,6 +1648,35 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
+        public async Task EnumFallbackReservesCustomAndSiblingNames(
+            [Values(false, true)] bool extensible, [Values(false, true)] bool legacyTaken)
+        {
+            var input = InputFactory.StringEnum("Keys",
+                [("PublicIpHTTPKey", "first"), ("PublicIPHttpKey", "second")], isExtensible: extensible);
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync(legacyTaken ? "LegacyTaken" : null));
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var output = new TypeProviderWriter(provider).Write();
+            var argument = new TypeProviderWriter(new ArgumentDefinition()).Write();
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var compilation = customization!.RemoveAllSyntaxTrees().WithReferences(references)
+                .AddSyntaxTrees(customization.SyntaxTrees.Where(tree => tree.FilePath.EndsWith("Keys.cs", StringComparison.Ordinal)))
+                .AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(output.Content),
+                    Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(argument.Content));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = System.Reflection.Assembly.Load(stream.ToArray()).GetType(provider.Type.FullyQualifiedName)!;
+
+            var expectedName = legacyTaken ? "PublicIpHTTPKey1" : "PublicIPHTTPKey";
+            CollectionAssert.AreEqual(new[] { expectedName, "PublicIPHttpKey" }, provider.EnumValues.Select(value => value.Name));
+            Assert.AreEqual("first", type.GetProperty(expectedName)!.GetValue(null)!.ToString());
+            Assert.AreEqual("second", type.GetProperty("PublicIPHttpKey")!.GetValue(null)!.ToString());
+        }
+
+        [Test]
         public void EnumFallbackReservesExactMemberNames([Values(false, true)] bool reverseOrder)
         {
             var values = new List<InputEnumTypeValue>();

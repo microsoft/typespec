@@ -287,10 +287,16 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 var currentParameters = currentConstructor.Signature.Parameters;
 
                 // Keep parameter objects aligned with their values when restoring a permutation.
-                IReadOnlyList<ParameterProvider> restoredParameters = MethodSignatureHelper.TryMatchParameterOrder(
-                    currentParameters, previousParameters, out var matchedParameters, matchAttributes: false)
-                    ? matchedParameters
-                    : currentParameters;
+                var hasFullMatch = MethodSignatureHelper.TryMatchParameterOrder(
+                    currentParameters, previousParameters, out var matchedParameters, out var conflictingPartialMatch, matchAttributes: false);
+                if (!hasFullMatch && conflictingPartialMatch)
+                {
+                    CodeModelGenerator.Instance.Emitter.Info(
+                        $"Could not preserve parameter names on constructor '{enclosingType.Name}' from the last contract; surviving input identities contradict positional restoration.",
+                        BackCompatibilityChangeCategory.ParameterNamePreserved);
+                    continue;
+                }
+                IReadOnlyList<ParameterProvider> restoredParameters = hasFullMatch ? matchedParameters : currentParameters;
                 if (!restoredParameters.Select((p, i) => p.Type.AreNamesEqual(previousParameters[i].Type)).All(match => match))
                 {
                     continue;
