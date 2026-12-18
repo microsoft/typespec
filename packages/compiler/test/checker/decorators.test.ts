@@ -803,6 +803,18 @@ describe("compiler: checker: decorators", () => {
         );
       });
 
+      describe("passing a numeric literal that is not a safe JS number", () => {
+        it("valueof unknown receives a Numeric", async () => {
+          const arg = await testCallDecorator("valueof unknown", "123456789123456789");
+          deepStrictEqual(arg, Numeric("123456789123456789"));
+        });
+
+        it("keeps Numeric for values nested in an object", async () => {
+          const arg = await testCallDecorator("valueof unknown", "#{a: #[123456789123456789]}");
+          deepStrictEqual(arg, { a: [Numeric("123456789123456789")] });
+        });
+      });
+
       describe("passing a boolean literal", () => {
         it("valueof boolean cast the value to a JS boolean", async () => {
           const arg = await testCallDecorator("valueof boolean", `true`);
