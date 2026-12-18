@@ -1647,9 +1647,12 @@ export function printUnion(
   const inMultiTemplateArgumentList = isInMultiTemplateArgumentList(path);
   const types = path.map((typePath) => align(2, print(typePath)), "options");
 
-  const shouldAddStartLine = !inMultiTemplateArgumentList;
-  const code = [ifBreak([shouldAddStartLine ? line : "", "| "], ""), join([line, "| "], types)];
-  return inMultiTemplateArgumentList ? group(code) : group(indent(code));
+  // A union that is a decorator or function argument doesn't either: the argument list breaks
+  // and indents each argument, so a start line printed a blank line after the opening parenthesis
+  // (or after a comment above the union) and indented the variants one level too far.
+  const startsOnOwnLine = inMultiTemplateArgumentList || isInArgumentPosition(path);
+  const code = [ifBreak([startsOnOwnLine ? "" : line, "| "], ""), join([line, "| "], types)];
+  return startsOnOwnLine ? group(code) : group(indent(code));
 }
 
 /** Whether the node is a direct argument of a template reference with more than one argument. */
