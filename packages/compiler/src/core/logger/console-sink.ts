@@ -11,6 +11,7 @@ import type {
   TrackActionTask,
 } from "../types.js";
 import { DynamicTask } from "./dynamic-task.js";
+import { getHighlightedLines } from "./highlight.js";
 import { supportsHyperlink } from "./support-hyperlinks.js";
 /** @internal */
 export interface FormatLogOptions {
@@ -143,19 +144,24 @@ function formatSourcePreview(options: FormatLogOptions, location: SourceLocation
   }
   const { start, end = start } = getLineAndColumn(location);
   const lines = location.file.text.split(/\r\n|[\r\n]/);
+  const displayLines = location.file.path.endsWith(".tsp")
+    ? getHighlightedLines(location.file)
+    : lines;
   const lineNumberWidth = end.line.toString().length;
-  const markerGutter = `${" ".repeat(lineNumberWidth + 2)} |`;
+  const markerGutter = pc.gray(`${" ".repeat(lineNumberWidth + 2)} |`);
 
   const result: string[] = [];
   for (let lineNumber = start.line; lineNumber <= end.line; lineNumber++) {
     const line = lines[lineNumber - 1] ?? "";
+    const displayLine = displayLines[lineNumber - 1] ?? "";
     const markerStart = lineNumber === start.line ? start.column - 1 : 0;
     const markerEnd = lineNumber === end.line ? end.column - 1 : line.length;
     // Keep tabs so the marker stays aligned with tab-indented source.
     const markerSpacing = line.slice(0, markerStart).replace(/[^\t]/g, " ");
-    const marker = "^".repeat(Math.max(markerEnd - markerStart, 1));
+    const marker = pc.red(pc.bold("^".repeat(Math.max(markerEnd - markerStart, 1))));
+    const gutter = pc.gray(` ${lineNumber.toString().padStart(lineNumberWidth)} |`);
 
-    result.push(`> ${lineNumber.toString().padStart(lineNumberWidth)} |${line ? ` ${line}` : ""}`);
+    result.push(`${pc.red(pc.bold(">"))}${gutter}${line ? ` ${displayLine}` : ""}`);
     result.push(`${markerGutter} ${markerSpacing}${marker}`);
   }
   return `\n${result.join("\n")}`;
