@@ -123,7 +123,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 if (canonicalName != identifierName &&
                     IsClaimedBySiblingProperty(AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType))
                 {
-                    canonicalName = identifierName;
+                    canonicalName = identifierName.NormalizeLegacyCSharpAcronyms(isDateTime);
+                    if (IsClaimedBySiblingProperty(AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType))
+                    {
+                        canonicalName = identifierName;
+                    }
+                    for (int suffix = 1; IsClaimedBySiblingProperty(
+                        AvoidPropertyNameCollision(canonicalName, enclosingTypeName), inputProperty, enclosingType); suffix++)
+                    {
+                        canonicalName = $"{identifierName}{suffix}";
+                    }
                 }
                 var lastContractProperties = enclosingType.LastContractView?.Properties
                     .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))

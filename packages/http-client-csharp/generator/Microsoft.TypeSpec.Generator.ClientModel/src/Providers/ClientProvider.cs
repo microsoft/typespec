@@ -230,25 +230,54 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ServiceMethod: serviceMethod,
                 OriginalName: GetOperationName(serviceMethod, normalizePublicName: false),
                 UpdatedName: GetOperationName(serviceMethod))).ToArray();
+            var selectedNames = new Dictionary<InputServiceMethod, string>();
 
             foreach (var projectedName in projectedNames)
             {
                 var updatedOperationName = projectedName.UpdatedName;
                 if (updatedOperationName != projectedName.OriginalName &&
-                    projectedNames.Any(other =>
-                        other.OriginalName != projectedName.OriginalName &&
-                        OperationNamesCollide(other.UpdatedName, updatedOperationName)))
+                    HasConflict(updatedOperationName))
                 {
-                    updatedOperationName = projectedName.OriginalName;
+                    updatedOperationName = projectedName.OriginalName.NormalizeCSharpUrlSuffix().NormalizeLegacyCSharpAcronyms();
+                    if (HasConflict(updatedOperationName))
+                    {
+                        updatedOperationName = projectedName.OriginalName;
+                    }
+                    for (int suffix = 1; HasConflict(updatedOperationName); suffix++)
+                    {
+                        updatedOperationName = $"{projectedName.OriginalName}{suffix}";
+                    }
                 }
 
+                selectedNames.Add(projectedName.ServiceMethod, updatedOperationName);
                 projectedName.ServiceMethod.Update(name: updatedOperationName);
                 projectedName.ServiceMethod.Operation.Update(name: updatedOperationName);
+
+                bool HasConflict(string name) => IsClaimedByDeclarationMember(name) || projectedNames.Any(other =>
+                    !ReferenceEquals(other.ServiceMethod, projectedName.ServiceMethod) &&
+                    other.OriginalName != projectedName.OriginalName &&
+                    (OperationNamesCollide(other.UpdatedName, name) ||
+                     OperationNamesCollide(selectedNames.GetValueOrDefault(other.ServiceMethod, other.UpdatedName), name) ||
+                     OperationNamesCollide(other.OriginalName, name)));
             }
         }
 
         private static bool OperationNamesCollide(string firstName, string secondName)
             => firstName == secondName || firstName == $"{secondName}Async" || $"{firstName}Async" == secondName;
+
+        internal bool HasPublicOperation(InputServiceMethod method) => method.Accessibility == "public" &&
+            (method.Operation.GenerateProtocolMethod || method.Operation.GenerateConvenienceMethod) &&
+            MethodSignatureHelper.IsPublicApi(BackCompatProvider.DeclarationModifiers);
+
+        private bool IsClaimedByDeclarationMember(string name)
+        {
+            var owner = BackCompatProvider;
+            var asyncName = name + "Async";
+            return owner.Name == name || owner.Name == asyncName ||
+                owner.CustomCodeView?.Properties.Any(property => property.ExplicitInterface is null &&
+                    (property.Name == name || property.Name == asyncName)) == true ||
+                owner.CustomCodeView?.Fields.Any(field => field.Name == name || field.Name == asyncName) == true;
+        }
 
         private string GetOperationName(InputServiceMethod serviceMethod, bool normalizePublicName = true)
         {
@@ -278,8 +307,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var urlNormalizedName = operationName.NormalizeCSharpUrlSuffix();
-            var normalizedName = serviceMethod.Accessibility == "public" &&
-                MethodSignatureHelper.IsPublicApi(BackCompatProvider.DeclarationModifiers)
+            var normalizedName = HasPublicOperation(serviceMethod)
                 ? urlNormalizedName.NormalizeCSharpAcronyms()
                 : urlNormalizedName.NormalizeLegacyCSharpAcronyms();
             if (normalizedName == operationName)
@@ -306,12 +334,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (normalizedName != urlNormalizedName)
             {
-                var owner = BackCompatProvider;
-                var asyncName = normalizedName + "Async";
-                if (owner.Name == normalizedName || owner.Name == asyncName ||
-                    owner.CustomCodeView?.Properties.Any(property => property.ExplicitInterface is null &&
-                        (property.Name == normalizedName || property.Name == asyncName)) == true ||
-                    owner.CustomCodeView?.Fields.Any(field => field.Name == normalizedName || field.Name == asyncName) == true)
+                if (IsClaimedByDeclarationMember(normalizedName))
                 {
                     return urlNormalizedName;
                 }
@@ -408,10 +431,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     ? method.Operation.Name
                     : (method.Operation.OriginalName ?? method.Operation.Name).ToIdentifierName();
                 var names = method.IsExactName ? new[] { originalName } : new[] { originalName, NormalizeName(originalName) };
-                foreach (var name in names.Distinct())
+                foreach (var name in names)
                 {
                     var urlName = method.IsExactName ? name : name.NormalizeCSharpUrlSuffix();
-                    var projectedName = !method.IsExactName && method.Accessibility == "public"
+                    var projectedName = !method.IsExactName && method.Accessibility == "public" &&
+                        (method.Operation.GenerateProtocolMethod || method.Operation.GenerateConvenienceMethod)
                         ? urlName.NormalizeCSharpAcronyms()
                         : urlName;
                     var legacyName = method.IsExactName ? name : urlName.NormalizeLegacyCSharpAcronyms();
@@ -1373,6 +1397,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 return;
             }
+            if (_inputClient.Parent is { } parent && CanBeInitializedByParent(_inputClient) &&
+                !_inputClient.InitializedBy.HasFlag(InputClientInitializedBy.Individually))
+            {
+                var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+                var parentName = factory.ClientNames.TryGetValue(parent, out var allocatedName)
+                    ? allocatedName : GetClientNameCandidate(parent).Name;
+                var parentNamespace = string.IsNullOrEmpty(parent.Namespace) ? factory.PrimaryNamespace : factory.GetCleanNameSpace(parent.Namespace);
+                var customParent = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(parentNamespace, parentName);
+                if (customParent is not null && !MethodSignatureHelper.IsPublicApi(customParent.DeclarationModifiers))
+                {
+                    return;
+                }
+            }
 
             var projectedName = ProjectClientParameterName(input, parameter.Name);
             if (projectedName == parameter.Name)
@@ -1786,8 +1823,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     else if (subClientSpecificParamNames.Contains(param.InputParameter?.Name ?? param.Name))
                     {
                         // This parameter is subclient-specific — expose it as an accessor method parameter.
-                        accessorMethodParams.Add(param);
-                        subClientConstructorArgs.Add(param);
+                        var accessorParameter = param;
+                        if (!MethodSignatureHelper.IsPublicApi(DeclarationModifiers) &&
+                            param.InputParameter is { IsExactName: false } input)
+                        {
+                            var originalName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+                            if (param.Name != originalName && param.Name == originalName.NormalizeCSharpAcronyms(useCamelCase: true))
+                            {
+                                accessorParameter = new ParameterProvider(originalName, param.Description, param.Type,
+                                    param.DefaultValue, param.IsRef, param.IsOut, param.IsIn, param.IsParams, param.Attributes,
+                                    param.Property, param.Field, param.InitializationValue, param.Location, param.WireInfo,
+                                    param.Validation, input);
+                            }
+                        }
+                        accessorMethodParams.Add(accessorParameter);
+                        subClientConstructorArgs.Add(accessorParameter);
                     }
                 }
 

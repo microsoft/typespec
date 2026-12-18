@@ -827,12 +827,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             if (_dynamicCollectionHelperNames is null)
             {
-                var helpers = GetQualifyingDynamicListProperties().Distinct().SelectMany(value => new[]
+                var properties = GetQualifyingDynamicListProperties();
+                var originalNames = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var value in properties)
                 {
-                    (Property: value, Active: false, Name: $"TryResolve{value.Name}Array"),
-                    (Property: value, Active: true, Name: $"Active{value.Name}")
-                }).ToArray();
-                var originalNames = helpers.Select(helper => helper.Name).ToHashSet(StringComparer.Ordinal);
+                    originalNames.Add($"TryResolve{value.Name}Array");
+                    originalNames.Add($"Active{value.Name}");
+                }
                 var reservedNames = _model.CanonicalView.Properties.Select(value => value.Name)
                     .Concat(_model.CanonicalView.Fields.Select(value => value.Name))
                     .Concat(_model.CustomCodeView?.Methods.Where(method => method.Signature.ExplicitInterface is null)
@@ -840,15 +841,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     .Concat(GetReservedMemberNames(_inputModel, _model.Name))
                     .Append(_model.Name).ToHashSet(StringComparer.Ordinal);
                 _dynamicCollectionHelperNames = [];
-                foreach (var helper in helpers)
+                foreach (var value in properties)
                 {
-                    var name = helper.Name;
-                    for (int suffix = 1; reservedNames.Contains(name) || name != helper.Name && originalNames.Contains(name); suffix++)
+                    Allocate(value, false, $"TryResolve{value.Name}Array");
+                    Allocate(value, true, $"Active{value.Name}");
+                }
+
+                void Allocate(PropertyProvider value, bool activeHelper, string preferredName)
+                {
+                    if (!_dynamicCollectionHelperNames.TryAdd((value, activeHelper), preferredName))
                     {
-                        name = $"{helper.Name}{suffix}";
+                        return;
+                    }
+                    var name = preferredName;
+                    for (int suffix = 1; reservedNames.Contains(name) || name != preferredName && originalNames.Contains(name); suffix++)
+                    {
+                        name = $"{preferredName}{suffix}";
                     }
                     reservedNames.Add(name);
-                    _dynamicCollectionHelperNames.Add((helper.Property, helper.Active), name);
+                    _dynamicCollectionHelperNames[(value, activeHelper)] = name;
                 }
             }
             return _dynamicCollectionHelperNames[(property, active)];

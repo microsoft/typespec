@@ -57,6 +57,9 @@ not receive independent acronym corrections; names derived from a public declara
 declaration so generated references remain consistent.
 Visibility is evaluated when names are projected. A downstream visitor that later changes a public
 declaration to internal does not cause a second naming pass.
+An operation with no emitted public protocol or convenience overload keeps its legacy spelling,
+even when its input accessibility says public. Child initialization also checks the actual accessor
+or constructor visibility, including handwritten internal parent clients.
 Effective internal client partials retain legacy operation and method-parameter spellings, and
 effective internal options keep their original property spelling, factory overrides, and date/time
 convention rather than receiving public acronym corrections.
@@ -95,6 +98,9 @@ retains their pre-correction spelling. For example, `sourceECDHKey` stays `Sourc
 decision for declarations and references, including explicit property customizations.
 An explicitly mapped custom field also owns its name: a field named `SourceIOStream` targeting
 `Tenant` cannot consume a separate `sourceIoStream` option, which retains `SourceIoStream`.
+Property and operation fallbacks are checked too: a free legacy spelling is preferred when the
+canonical name is occupied, and a numeric fallback is checked if both legacy and original names
+are taken. Operation checks reserve both synchronous and `Async` forms at every step.
 Model and enum type names share one declaration index, retaining the pre-acronym identity so
 distinct declarations cannot share a generated file. Client names are allocated before their
 request/options/settings providers are built, reserving the settings and options declarations that
@@ -116,6 +122,8 @@ not listed as top-level input models.
 Model type and property corrections also reserve non-explicit generated serialization methods for
 the model's formats, such as `JsonModelWriteCore`, `JsonModelCreateCore`, `XmlModelWriteCore`, and
 the model-specific deserializer. Formats not emitted for that model do not reserve those methods.
+A proposed type correction must also keep its generated deserializer distinct from unchanged
+properties; the property need not itself be renamed to introduce that collision.
 Dynamic collection helper methods are private implementation details. When `Active{property}` or
 `TryResolve{property}Array` conflicts with an effective model member, the helper and all its calls
 receive a distinct name without backing off the public property or changing its wire identity.

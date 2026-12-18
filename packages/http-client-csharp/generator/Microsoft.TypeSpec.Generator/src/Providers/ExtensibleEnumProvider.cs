@@ -66,13 +66,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 : lastContract?.Properties.Select(property => property.Name).ToArray() ?? [];
             var generatedNames = GetGeneratedValueNames(_allowedValues, lastContractNames);
             var values = new EnumTypeMember[_allowedValues.Count];
-            var reservedNames = generatedNames.Concat(lastContractNames)
-                .Concat(generatedNames.Select(name => name + "Value"))
-                .Concat(CustomCodeView?.Properties.Select(property => property.Name) ?? [])
-                .Concat(CustomCodeView?.Fields.Select(field => field.Name) ?? [])
-                .Concat(CustomCodeView?.Methods.Where(method => method.Signature.ExplicitInterface is null)
-                    .Select(method => method.Signature.Name) ?? [])
-                .Append(Name).ToHashSet(StringComparer.Ordinal);
+            var reservedNames = GetReservedBackingFieldNames(generatedNames, lastContractNames);
 
             for (int i = 0; i < _allowedValues.Count; i++)
             {
@@ -106,6 +100,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             return values;
+        }
+
+        private HashSet<string> GetReservedBackingFieldNames(IReadOnlyList<string> generatedNames, IReadOnlyList<string> lastContractNames)
+        {
+            var names = new HashSet<string>(generatedNames, StringComparer.Ordinal) { Name };
+            names.UnionWith(lastContractNames);
+            foreach (var name in generatedNames)
+            {
+                names.Add(name + "Value");
+            }
+            if (CustomCodeView is { } custom)
+            {
+                names.UnionWith(custom.Properties.Select(property => property.Name));
+                names.UnionWith(custom.Fields.Select(field => field.Name));
+                names.UnionWith(custom.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                    .Select(method => method.Signature.Name));
+            }
+            return names;
         }
 
         protected internal override CSharpType[] BuildImplements()

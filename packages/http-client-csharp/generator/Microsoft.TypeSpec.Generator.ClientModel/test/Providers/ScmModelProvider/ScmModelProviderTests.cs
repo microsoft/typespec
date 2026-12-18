@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+// cspell:ignore IPHTTP
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -76,6 +78,48 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.IsFalse(identifiers.Contains(expectedName));
             Assert.IsTrue(identifiers.Any(value => value.StartsWith("ActiveHttpItems", StringComparison.Ordinal)));
             Assert.IsTrue(identifiers.Any(value => value.StartsWith("TryResolveHttpItemsArray", StringComparison.Ordinal)));
+        }
+
+        [Test]
+        public async Task PropertyFallbackReservesEveryCandidate([Values(false, true)] bool legacyTaken)
+        {
+            var property = InputFactory.Property("sourceIpHTTPAddress", InputPrimitiveType.String, wireName: "source");
+            var properties = new List<InputModelProperty>
+            {
+                property,
+                InputFactory.Property("SourceIpHTTPAddress", InputPrimitiveType.String, isExactName: true, wireName: "original"),
+                InputFactory.Property("SourceIPHttpAddress", InputPrimitiveType.String, isExactName: true, wireName: "canonical")
+            };
+            if (legacyTaken)
+            {
+                properties.Add(InputFactory.Property("SourceIPHTTPAddress", InputPrimitiveType.String, isExactName: true, wireName: "legacy"));
+            }
+            var input = InputFactory.Model("Payload", properties: properties);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual(legacyTaken ? "SourceIpHTTPAddress1" : "SourceIPHTTPAddress",
+                model.Properties.Single(value => value.WireInfo?.SerializedName == "source").Name);
+            CollectionAssert.AllItemsAreUnique(model.Properties.Select(value => value.Name).ToArray());
+            CollectionAssert.AreEquivalent(properties.Select(value => value.SerializedName),
+                model.Properties.Where(value => value.WireInfo is not null).Select(value => value.WireInfo!.SerializedName));
+        }
+
+        [TestCase(InputModelTypeUsage.Json)]
+        [TestCase(InputModelTypeUsage.Xml)]
+        public async Task TypeCorrectionReservesUnchangedSerializerProperty(InputModelTypeUsage format)
+        {
+            var input = InputFactory.Model("HTTPModel", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | format,
+                properties: [InputFactory.Property("DeserializeHttpModel", InputPrimitiveType.String, wireName: "value")]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual("HTTPModel", provider.Name);
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "DeserializeHttpModel"));
         }
 
         [Test]

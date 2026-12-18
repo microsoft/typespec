@@ -1357,8 +1357,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
-                if (!inputParam.IsExactName && (serviceMethod.Accessibility != "public" ||
-                    !MethodSignatureHelper.IsPublicApi(client.BackCompatProvider.DeclarationModifiers)))
+                if (!inputParam.IsExactName && !client.HasPublicOperation(serviceMethod))
                 {
                     var originalName = inputParam.Type.IsDateTimeInputType()
                         ? inputParam.Name.NormalizeDateTimeSuffix()

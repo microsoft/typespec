@@ -15,6 +15,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
     public abstract class EnumProvider : TypeProvider
     {
         private readonly InputEnumType? _inputType;
+        private InputEnumType InputEnum => _inputType ?? throw new InvalidOperationException("Enum input is required for name allocation and emission.");
 
         public static EnumProvider Create(InputEnumType input, TypeProvider? declaringType = null)
         {
@@ -55,24 +56,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Models", $"{Name}.cs");
 
         protected override string BuildName()
-            => CodeModelGenerator.Instance.TypeFactory.EnumNames.TryGetValue(_inputType!, out var name)
+            => CodeModelGenerator.Instance.TypeFactory.EnumNames.TryGetValue(InputEnum, out var name)
                 ? name
                 : BuildNameWithoutCollisionCheck();
 
         private string BuildNameWithoutCollisionCheck()
         {
-            if (_inputType!.IsExactName)
+            if (InputEnum.IsExactName)
             {
-                return _inputType.Name;
+                return InputEnum.Name;
             }
 
-            return NormalizeTypeNameForNewContract(_inputType.Name.ToIdentifierName());
+            return NormalizeTypeNameForNewContract(InputEnum.Name.ToIdentifierName());
         }
 
         private protected override string NormalizeTypeName(string name)
         {
             var normalizedName = base.NormalizeTypeName(name);
-            return normalizedName != name && _inputType!.Values.Any(value =>
+            return normalizedName != name && InputEnum.Values.Any(value =>
             {
                 var memberName = GetGeneratedValueName(value, []);
                 return memberName == normalizedName || HasBackingFields && memberName + "Value" == normalizedName;
@@ -82,22 +83,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
         internal TypeNameCandidate GetNameForCollisionCheck()
         {
             var name = BuildNameWithoutCollisionCheck();
-            var originalName = _inputType!.IsExactName ? _inputType.Name : _inputType.Name.ToIdentifierName();
+            var originalName = InputEnum.IsExactName ? InputEnum.Name : InputEnum.Name.ToIdentifierName();
             var typeNamespace = BuildNamespace();
             var customType = base.BuildCustomCodeView(name, typeNamespace);
-            var canRename = !_inputType.IsExactName && name != originalName && name == NormalizeTypeName(originalName);
+            var canRename = !InputEnum.IsExactName && name != originalName && name == NormalizeTypeName(originalName);
             return new(name, customType?.Name ?? name, originalName, originalName, typeNamespace,
                 customType?.Type.Namespace ?? typeNamespace, canRename,
                 CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
             {
-                DirectName = _inputType.IsExactName ? originalName : NormalizeTypeName(originalName)
+                DirectName = InputEnum.IsExactName ? originalName : NormalizeTypeName(originalName)
             };
         }
-        protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(_inputType!.Summary, _inputType.Doc) ?? FormattableStringHelpers.Empty;
+        protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(InputEnum.Summary, InputEnum.Doc) ?? FormattableStringHelpers.Empty;
 
         protected override TypeProvider[] BuildSerializationProviders()
         {
-            return [.. CodeModelGenerator.Instance.TypeFactory.CreateSerializations(_inputType!, this)];
+            return [.. CodeModelGenerator.Instance.TypeFactory.CreateSerializations(InputEnum, this)];
         }
         protected override string BuildNamespace() => string.IsNullOrEmpty(_inputType?.Namespace) ?
             // TODO - this should not be necessary as every enum should have a namespace https://github.com/Azure/typespec-azure/issues/2210
@@ -287,6 +288,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         protected override bool GetIsEnum() => true;
-        protected override CSharpType BuildEnumUnderlyingType() => CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(_inputType!.ValueType) ?? throw new InvalidOperationException($"Failed to create CSharpType for {_inputType.ValueType}");
+        protected override CSharpType BuildEnumUnderlyingType() => CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(InputEnum.ValueType) ?? throw new InvalidOperationException($"Failed to create CSharpType for {InputEnum.ValueType}");
     }
 }
