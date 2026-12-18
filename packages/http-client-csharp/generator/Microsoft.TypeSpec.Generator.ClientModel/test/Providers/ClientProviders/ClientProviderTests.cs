@@ -7029,6 +7029,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         }
 
         [Test]
+        public async Task OperationCorrectionsPreserveUnchangedChildAccessorOwnership()
+        {
+            var operation = InputFactory.Operation("GetHTTPClient");
+            var parent = InputFactory.Client("ParentClient", methods: [InputFactory.BasicServiceMethod(operation.Name, operation)]);
+            var child = InputFactory.Client("HttpClient", parent: parent, initializedBy: InputClientInitializedBy.Parent);
+            var customization = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [parent, child], compilation: () => Task.FromResult(customization));
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var provider = factory.CreateClient(parent)!;
+            var source = customization.SyntaxTrees.Single(tree => tree.FilePath.EndsWith("ParentClient.cs", StringComparison.Ordinal))
+                .GetText().ToString().Replace("__OPERATION__", operation.Name, StringComparison.Ordinal);
+
+            await CompileGeneratedClientsAsync([CSharpSyntaxTree.ParseText(source)]);
+
+            Assert.AreEqual("GetHTTPClient", operation.Name);
+            Assert.IsTrue(provider.Methods.Any(method => method.Signature.Name == "GetHttpClient" &&
+                method.Signature.ReturnType?.Equals(factory.CreateClient(child)!.Type) == true));
+            Assert.IsTrue(provider.GetMethodCollectionByOperation(operation).All(method =>
+                method.Signature.Name is "GetHTTPClient" or "GetHTTPClientAsync"));
+        }
+
+        [Test]
         public async Task ConstructorRestorationKeepsExactRetainedNamesUnique()
         {
             var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);

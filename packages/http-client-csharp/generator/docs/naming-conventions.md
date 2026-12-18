@@ -124,6 +124,7 @@ the model's formats, such as `JsonModelWriteCore`, `JsonModelCreateCore`, `XmlMo
 the model-specific deserializer. Formats not emitted for that model do not reserve those methods.
 A proposed type correction must also keep its generated deserializer distinct from unchanged
 properties; the property need not itself be renamed to introduce that collision.
+The same type-dependent checks apply to every model fallback candidate, not just the first correction.
 Dynamic collection helper methods are private implementation details. When `Active{property}` or
 `TryResolve{property}Array` conflicts with an effective model member, the helper and all its calls
 receive a distinct name without backing off the public property or changing its wire identity.
@@ -151,6 +152,8 @@ Non-explicit handwritten parent properties and fields also own accessor names; e
 properties do not prevent an otherwise valid accessor correction.
 Parent type names and child accessors reserve each other in both directions, including original,
 corrected, and allocated fallback names.
+Operation corrections also reserve unchanged child accessors, so a no-argument call cannot start
+selecting a child factory instead of the operation's optional-parameter overload.
 When a customized enum struct must keep its type name, a conflicting private backing-field name is
 disambiguated independently, preserving the public member, wire value, and partial customization.
 Model/enum fallback candidates are checked against their own member identities too, including

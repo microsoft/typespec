@@ -276,7 +276,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return owner.Name == name || owner.Name == asyncName ||
                 owner.CustomCodeView?.Properties.Any(property => property.ExplicitInterface is null &&
                     (property.Name == name || property.Name == asyncName)) == true ||
-                owner.CustomCodeView?.Fields.Any(field => field.Name == name || field.Name == asyncName) == true;
+                owner.CustomCodeView?.Fields.Any(field => field.Name == name || field.Name == asyncName) == true ||
+                _inputClient.Children.Where(CanBeInitializedByParent).Any(child =>
+                {
+                    var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+                    var childName = factory.ClientNames.TryGetValue(child, out var allocatedName)
+                        ? allocatedName : GetClientNameCandidate(child).Name;
+                    var childNamespace = string.IsNullOrEmpty(child.Namespace) ? factory.PrimaryNamespace : factory.GetCleanNameSpace(child.Namespace);
+                    var customChild = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(childNamespace, childName);
+                    var accessorName = GetClientAccessorName(customChild?.Name ?? childName);
+                    return accessorName == name || accessorName == asyncName;
+                });
         }
 
         private string GetOperationName(InputServiceMethod serviceMethod, bool normalizePublicName = true)

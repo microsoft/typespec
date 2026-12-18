@@ -180,7 +180,10 @@ namespace Microsoft.TypeSpec.Generator
             {
                 var propertyNames = model.Properties.Select(property => property.IsExactName ? property.Name : property.Name.ToIdentifierName())
                     .Concat(custom?.Properties.Select(property => property.Name) ?? []).ToHashSet(StringComparer.Ordinal);
-                return propertyNames.Contains(name) && propertyNames.Contains(name + "Property");
+                var factory = CodeModelGenerator.Instance.TypeFactory;
+                return propertyNames.Contains(name) && propertyNames.Contains(name + "Property") ||
+                    factory.IsModelMemberNameReserved(model, name, name) ||
+                    propertyNames.Any(propertyName => factory.IsModelMemberNameReserved(model, name, propertyName));
             }
             if (input is InputEnumType inputEnum)
             {

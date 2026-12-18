@@ -123,6 +123,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
         }
 
         [Test]
+        public async Task ModelFallbackRechecksTypeDependentSerializationNames([Values(false, true)] bool reverseOrder)
+        {
+            var input = InputFactory.Model("ECDHRequest", properties:
+                [InputFactory.Property("DeserializeECDiffieHellmanRequest", InputPrimitiveType.String, wireName: "value")]);
+            var other = InputFactory.Model("ECDiffieHellmanContent", properties: []);
+            MockHelpers.LoadMockGenerator(inputModels: () => reverseOrder ? [other, input] : [input, other]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var model = factory.CreateModel(input)!;
+            var sibling = factory.CreateModel(other)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual("ECDiffieHellmanRequest1", model.Name);
+            Assert.AreEqual("ECDiffieHellmanContent", sibling.Name);
+            Assert.AreNotEqual(model.Type, sibling.Type);
+            Assert.AreSame(model, factory.CSharpTypeMap[model.Type]);
+            Assert.IsTrue(model.Properties.Any(property =>
+                property.Name == "DeserializeECDiffieHellmanRequest" && property.WireInfo?.SerializedName == "value"));
+        }
+
+        [Test]
         public async Task DirectModelMappingPrecedesProjectedClient([Values(false, true)] bool clientFirst)
         {
             var input = InputFactory.Model("IpAddress", @namespace: "Sample",
