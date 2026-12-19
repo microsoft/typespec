@@ -153,12 +153,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
             for (int i = 0; i < previousNames.Length; i++)
             {
                 var name = previousNames[i];
-                var legacyName = name.NormalizeLegacyCSharpAcronyms();
-                if (!inputValues[i].IsExactName &&
-                    (IsCustomizedValueName(legacyName) || lastContractNames.Contains(legacyName, StringComparer.Ordinal)))
-                {
-                    name = legacyName;
-                }
                 if (inputValues[i].IsExactName || IsCustomizedValueName(name))
                 {
                     normalizedNames[i] = name;
@@ -166,9 +160,21 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 var normalizedName = name.NormalizeCSharpAcronyms();
-                normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
-                    ? name
-                    : normalizedName;
+                if (IsCustomizedValueName(normalizedName))
+                {
+                    normalizedNames[i] = normalizedName;
+                    continue;
+                }
+                if (lastContractNames.Contains(name, StringComparer.Ordinal))
+                {
+                    normalizedNames[i] = name;
+                    continue;
+                }
+
+                var legacyName = name.NormalizeLegacyCSharpAcronyms();
+                normalizedNames[i] = legacyName != name && !previousNames.Contains(legacyName, StringComparer.Ordinal) &&
+                    (IsCustomizedValueName(legacyName) || lastContractNames.Contains(legacyName, StringComparer.Ordinal))
+                    ? legacyName : normalizedName;
             }
             return normalizedNames;
         }

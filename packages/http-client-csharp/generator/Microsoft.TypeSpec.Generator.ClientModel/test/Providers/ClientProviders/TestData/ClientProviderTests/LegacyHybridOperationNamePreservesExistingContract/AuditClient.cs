@@ -6,5 +6,6 @@ namespace Sample
     public partial class AuditClient
     {
         public void ReadPublicIPHTTPAddress() { }
+        public void ReadIPXYZ() { }
     }
 }

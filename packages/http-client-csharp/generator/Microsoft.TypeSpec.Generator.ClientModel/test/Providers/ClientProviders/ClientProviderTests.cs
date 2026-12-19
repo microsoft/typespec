@@ -37,9 +37,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
     public class ClientProviderTests
     {
         [Test]
-        public async Task LegacyHybridOperationNamePreservesExistingContract([Values] bool lastContract)
+        public async Task LegacyHybridOperationNamePreservesExistingContract(
+            [Values("ReadPublicIpHTTPAddress", "ReadIpXYZ")] string name, [Values] bool lastContract)
         {
-            var operation = InputFactory.Operation("ReadPublicIpHTTPAddress");
+            var operation = InputFactory.Operation(name);
             var service = InputFactory.BasicServiceMethod(operation.Name, operation);
             var input = InputFactory.Client("AuditClient", methods: [service]);
             var compilation = await Helpers.GetCompilationFromDirectoryAsync();
@@ -47,7 +48,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
             _ = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input);
-            Assert.AreEqual("ReadPublicIPHTTPAddress", service.Name);
+            Assert.AreEqual(name == "ReadIpXYZ" ? "ReadIPXYZ" : "ReadPublicIPHTTPAddress", service.Name);
         }
 
         [TestCase(false)]

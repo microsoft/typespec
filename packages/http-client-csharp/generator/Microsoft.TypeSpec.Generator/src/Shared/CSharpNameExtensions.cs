@@ -62,16 +62,17 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 var nextEnd = end < name.Length ? GetTokenEnd(name, end) : end;
                 var normalizedToken = token;
                 var knownToken = (index != 0 || useCamelCase || !char.IsLower(token[0])) &&
-                    TryNormalizeAcronymToken(token, out normalizedToken);
+                    TryNormalizeAcronymToken(token, out normalizedToken, useCamelCase && index == 0);
                 // An unfamiliar capital run, including the T in IoT, is not a known word boundary.
                 bool ambiguousInitial = previousUnknownInitial || (nextEnd > end && char.IsUpper(name[nextEnd - 1]) &&
                     !TryNormalizeAcronymToken(name[end..nextEnd], out _));
                 previousUnknownInitial = token.Length == 1 && char.IsUpper(token[0]) && !knownToken;
                 // Ambiguity prevents an acronym rewrite, not the existing initial camel casing.
-                normalizedToken = ambiguousInitial ? token : normalizedToken;
-                normalizedName.Append(useCamelCase && index == 0 && knownToken
-                    ? normalizedToken.ToVariableName()
-                    : normalizedToken);
+                if (ambiguousInitial)
+                {
+                    normalizedToken = useCamelCase && index == 0 && knownToken ? token.ToVariableName() : token;
+                }
+                normalizedName.Append(normalizedToken);
                 index = end;
             }
             return normalizedName.ToString();
@@ -103,7 +104,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             return end;
         }
 
-        private static bool TryNormalizeAcronymToken(string token, out string normalizedToken)
+        private static bool TryNormalizeAcronymToken(string token, out string normalizedToken, bool useCamelCase = false)
         {
             normalizedToken = token;
             foreach (var (source, replacement) in _acronymRenamingRules)
@@ -115,7 +116,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     {
                         return false;
                     }
-                    normalizedToken = replacement;
+                    normalizedToken = useCamelCase ? replacement.ToVariableName() : replacement;
                     return true;
                 }
             }
@@ -145,7 +146,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             for (int index = 0; index < token.Length;)
             {
                 var rule = _acronymRenamingRules[matches[index]];
-                result.Append(rule.Replacement);
+                result.Append(useCamelCase && index == 0 ? rule.Replacement.ToVariableName() : rule.Replacement);
                 index += rule.Source.Length;
             }
             normalizedToken = result.ToString();

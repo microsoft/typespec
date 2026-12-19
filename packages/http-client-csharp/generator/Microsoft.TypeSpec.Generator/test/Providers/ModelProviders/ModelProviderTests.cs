@@ -60,6 +60,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task AmbiguousAcronymTypeNamePreservesLastContract()
+        {
+            var input = InputFactory.Model("IpXYZModel");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(LegacyHybridTypeNamesPreserveExistingContracts)));
+            var model = new ModelProvider(input);
+            Assert.AreEqual("IPXYZModel", model.Name);
+            Assert.IsNotNull(model.LastContractView);
+        }
+
+        [Test]
         public void TestBuildDescription_SkipsDerivedClassesTextWhenNoPublicDerivedModels()
         {
             var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true);

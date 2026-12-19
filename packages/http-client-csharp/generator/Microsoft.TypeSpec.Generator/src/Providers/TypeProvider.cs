@@ -840,12 +840,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var normalizedName = normalizeTypeName(name);
-            if (normalizedName == name)
+            if (normalizedName == name && legacyName == name)
             {
                 return name;
             }
 
-            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+            if (normalizedName != name && CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 typeNamespace, normalizedName, declaringTypeName) is not null)
             {
                 return normalizedName;
@@ -856,7 +856,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 name,
                 declaringTypeName);
             return lastContractType is not null ? name
-                : CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                : legacyName != name && CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
                     typeNamespace, legacyName, declaringTypeName) is not null ? legacyName : normalizedName;
         }
 

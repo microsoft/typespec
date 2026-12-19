@@ -40,6 +40,24 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
+        public async Task LegacyEnumAliasesDoNotStealOtherMembers([Values] bool hybrid, [Values] bool lastContract)
+        {
+            MockHelpers.LoadMockGenerator();
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(
+                method: nameof(LegacyHybridEnumMemberPreservesExistingContract));
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var input = InputFactory.StringEnum("Choice", hybrid
+                ? [("PublicIpHTTPAddress", "first"), ("PublicIPHTTPAddress", "second")]
+                : [("Ip", "first"), ("IP", "second")], isExtensible: true);
+            var values = EnumProvider.Create(input).EnumValues;
+            CollectionAssert.AreEqual(hybrid ? new[] { "PublicIPHttpAddress", "PublicIPHTTPAddress" } : ["Ip", "IP"],
+                values.Select(value => value.Name));
+            CollectionAssert.AreEqual(new[] { "first", "second" }, values.Select(value => value.Value));
+        }
+
+        [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(
             [Values("Fixed", "Extensible")] string shape,
             [Values] bool previouslyExperimental,

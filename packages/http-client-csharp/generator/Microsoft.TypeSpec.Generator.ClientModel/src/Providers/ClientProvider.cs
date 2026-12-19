@@ -277,7 +277,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var urlNormalizedName = operationName.NormalizeCSharpUrlSuffix();
             var normalizedName = urlNormalizedName.NormalizeCSharpAcronyms();
-            if (normalizedName == operationName)
+            var legacyName = urlNormalizedName.NormalizeLegacyCSharpAcronyms();
+            if (normalizedName == operationName && legacyName == operationName)
             {
                 return operationName;
             }
@@ -293,8 +294,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return urlNormalizedName;
             }
 
-            var legacyName = urlNormalizedName.NormalizeLegacyCSharpAcronyms();
-            return HasExistingName(legacyName) ? legacyName : normalizedName;
+            return legacyName != operationName && legacyName != normalizedName && HasExistingName(legacyName)
+                ? legacyName : normalizedName;
         }
 
         private bool TryNormalizeListOperationName(

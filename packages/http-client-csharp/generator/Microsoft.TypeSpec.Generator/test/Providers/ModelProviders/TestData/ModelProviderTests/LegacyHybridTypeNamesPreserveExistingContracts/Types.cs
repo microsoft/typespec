@@ -6,4 +6,5 @@ namespace Sample.Models
     public partial class PublicIPHTTPAddress { }
     public partial class IoContent { }
     public partial class IPHTTPContent { }
+    public partial class IPXYZModel { }
 }
