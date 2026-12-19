@@ -199,3 +199,66 @@ describe("@ns", () => {
     });
   });
 });
+
+describe("xml name validation", () => {
+  it.each(["Blob", "_a", "a-b.c", "ns:Blob", "é", "名前", "a1"])(
+    "accepts %j in @name",
+    async (name) => {
+      const diagnostics = await runner.diagnose(`@Xml.name(${JSON.stringify(name)}) model Blob {}`);
+      expectDiagnostics(diagnostics, []);
+    },
+  );
+
+  it.each(["", "1abc", "-a", "a b", "a<b", "a&b", "a/b", "a\u2000b"])(
+    "rejects %j in @name",
+    async (name) => {
+      const diagnostics = await runner.diagnose(
+        `model Blob { @Xml.name(${JSON.stringify(name)}) prop: string }`,
+      );
+      expectDiagnostics(diagnostics, { code: "@typespec/xml/invalid-xml-name" });
+    },
+  );
+
+  it("does not set the encoded name when invalid", async () => {
+    const [{ Blob }] = await runner.compileAndDiagnose(
+      t.code`@Xml.name("1abc") model ${t.model("Blob")} {}`,
+    );
+    expect(resolveEncodedName(runner.program, Blob, "application/xml")).toEqual("Blob");
+  });
+
+  it("rejects an invalid prefix in @ns", async () => {
+    const diagnostics = await runner.diagnose(
+      `@Xml.ns("http://example.com/ns", "1bad") model Blob {}`,
+    );
+    expectDiagnostics(diagnostics, { code: "@typespec/xml/invalid-xml-prefix" });
+  });
+
+  it("rejects a prefix containing a colon in @ns", async () => {
+    const diagnostics = await runner.diagnose(
+      `@Xml.ns("http://example.com/ns", "a:b") model Blob {}`,
+    );
+    expectDiagnostics(diagnostics, { code: "@typespec/xml/invalid-xml-prefix" });
+  });
+
+  it("accepts a valid prefix in @ns", async () => {
+    const diagnostics = await runner.diagnose(
+      `@Xml.ns("http://example.com/ns", "ns1") model Blob {}`,
+    );
+    expectDiagnostics(diagnostics, []);
+  });
+
+  it("rejects an enum member whose name is not a valid prefix", async () => {
+    const [{ id }, diagnostics] = await runner.compileAndDiagnose(t.code`
+      @Xml.nsDeclarations
+      enum Namespaces {
+        \`1bad\`: "https://example.com/ns1",
+      }
+
+      model Blob {
+        @Xml.ns(Namespaces.\`1bad\`) ${t.modelProperty("id")}: string;
+      }
+    `);
+    expectDiagnostics(diagnostics, { code: "@typespec/xml/invalid-xml-prefix" });
+    expect(getNs(runner.program, id)).toBeUndefined();
+  });
+});
