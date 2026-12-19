@@ -13,6 +13,18 @@ function makeDiagnostic(code: string, message = `Message for ${code}`): Diagnost
 }
 
 describe("compiler: testing: expectDiagnostics", () => {
+  it("reports a same-code mismatch even if a broader expectation matched it", () => {
+    const a = makeDiagnostic("a", "actual");
+    const b = makeDiagnostic("b", "other");
+    for (const diagnostics of [[a, b], [b, a]]) {
+      expect(() =>
+        expectDiagnostics(diagnostics, [{}, { code: "a", message: "expected" }], {
+          fixedOrder: false,
+        }),
+      ).toThrow(/Expected: expected\s+Actual: actual/);
+    }
+  });
+
   it("does not reuse one diagnostic for two unordered expectations", () => {
     expect(() =>
       expectDiagnostics(

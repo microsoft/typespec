@@ -126,12 +126,17 @@ export function expectDiagnostics(
     for (let i = 0; i < array.length; i++) {
       if (!tryMatch(i, new Array<boolean>(diagnostics.length).fill(false))) {
         const expectation = array[i];
-        const candidate = diagnostics.find(
-          (diagnostic, index) =>
-            diagToExp[index] === -1 &&
-            (expectation.code === undefined || diagnostic.code === expectation.code) &&
-            !diagnosticMatches(diagnostic, expectation),
-        );
+        const candidate =
+          diagnostics.find(
+            (diagnostic, index) =>
+              diagToExp[index] === -1 &&
+              (expectation.code === undefined || diagnostic.code === expectation.code) &&
+              !diagnosticMatches(diagnostic, expectation),
+          ) ??
+          diagnostics.find(
+            (diagnostic) =>
+              diagnostic.code === expectation.code && !diagnosticMatches(diagnostic, expectation),
+          );
         if (candidate !== undefined) {
           assertDiagnosticMatch(candidate, expectation, i, diagnostics);
         }
