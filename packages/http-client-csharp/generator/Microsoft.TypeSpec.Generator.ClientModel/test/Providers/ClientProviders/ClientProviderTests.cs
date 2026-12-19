@@ -36,6 +36,141 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 {
     public class ClientProviderTests
     {
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public async Task WhitelistParametersRespectPublishedNamesAndFactoryOverrides(int factoryMode)
+        {
+            var factoryOverride = factoryMode != 0;
+            var clientInput = InputFactory.PathParameter("sourceIoStream", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
+            var methodInput = InputFactory.QueryParameter("sourceIoStream", InputPrimitiveType.String, isRequired: true);
+            var operation = InputFactory.Operation("Send", parameters: [methodInput], generateConvenienceMethod: false);
+            var service = InputFactory.BasicServiceMethod("Send", operation);
+            var input = InputFactory.Client("AuditClient", parameters:
+                [clientInput, InputFactory.PathParameter("account", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client)],
+                methods: [service]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            if (factoryOverride)
+            {
+                Moq.Mock.Get(generator.Object.TypeFactory).Protected()
+                    .Setup<ParameterProvider?>("CreateParameterCore", ItExpr.IsAny<InputParameter>())
+                    .Returns((InputParameter parameter) =>
+                    {
+                        if (factoryMode == 2 && parameter.Name == "sourceIoStream")
+                        {
+                            return new ParameterProvider("factorySource", $"Factory parameter.", typeof(string));
+                        }
+                        var result = new ParameterProvider(parameter);
+                        if (parameter.Name == "sourceIoStream")
+                        {
+                            result.Update(name: "factorySource");
+                        }
+                        return result;
+                    });
+            }
+            var client = generator.Object.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
+            var expected = factoryOverride ? "factorySource" : "sourceIoStream";
+            var methodParameter = RestClientProvider.GetMethodParameters(service, ScmMethodKind.Protocol, client)
+                .Single(parameter => ReferenceEquals(parameter.InputParameter, methodInput));
+            Assert.AreEqual(expected, methodParameter.Name);
+            var publicConstructor = client.Constructors.First(constructor =>
+                constructor.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                constructor.Signature.Parameters.Any(parameter => ReferenceEquals(parameter.InputParameter, clientInput)));
+            Assert.AreEqual(expected, publicConstructor.Signature.Parameters.Single(parameter =>
+                ReferenceEquals(parameter.InputParameter, clientInput)).Name);
+            Assert.AreEqual("sourceIoStream", methodInput.Name);
+            Assert.AreEqual("sourceIoStream", clientInput.Name);
+            client.ProcessTypeForBackCompatibility();
+            var consumer = CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(factoryOverride ? "Factory" : "Published"));
+            var assembly = CompilationHelpers.CompileGeneratedCode(generator.Object, consumer);
+            var type = assembly.GetType("Sample.Consumer") ?? throw new AssertionException("Missing consumer.");
+            var instance = type.GetMethod("Create")?.Invoke(null, null) ?? throw new AssertionException("Missing client instance.");
+            Assert.AreEqual("payload", instance.GetType().GetField("_sourceIoStream", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(instance));
+            Assert.AreEqual("account-value", instance.GetType().GetField("_account", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(instance));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task WhitelistOperationsPreserveLegacyGeneratorSpelling(bool lastContract)
+        {
+            var operation = InputFactory.Operation("ReadPublicIpHTTPAddress", generateConvenienceMethod: false);
+            var service = InputFactory.BasicServiceMethod(operation.Name, operation);
+            var input = InputFactory.Client("AuditClient", methods: [service]);
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            _ = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input);
+            Assert.AreEqual("ReadPublicIPHTTPAddress", service.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WhitelistOperationFallbackChecksSyncAndAsyncNames(bool reverseOrder)
+        {
+            var projected = InputFactory.BasicServiceMethod("ReadIpHTTPAddress",
+                InputFactory.Operation("ReadIpHTTPAddress", generateConvenienceMethod: false));
+            var canonical = InputFactory.BasicServiceMethod("ReadIPHttpAddress",
+                InputFactory.Operation("ReadIPHttpAddress", isExactName: true, generateConvenienceMethod: false), isExactName: true);
+            var rawAsync = InputFactory.BasicServiceMethod("ReadIpHTTPAddressAsync",
+                InputFactory.Operation("ReadIpHTTPAddressAsync", isExactName: true, generateConvenienceMethod: false), isExactName: true);
+            var methods = reverseOrder ? new[] { rawAsync, canonical, projected } : new[] { projected, canonical, rawAsync };
+            var input = InputFactory.Client("AuditClient", methods: methods);
+            var generator = MockHelpers.LoadMockGenerator(clients: () => [input]);
+            _ = generator.Object.TypeFactory.CreateClient(input);
+            Assert.AreEqual("ReadIPHTTPAddress", projected.Name);
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var method in methods)
+            {
+                Assert.IsTrue(names.Add(method.Name));
+                Assert.IsTrue(names.Add(method.Name + "Async"));
+            }
+            CompilationHelpers.CompileGeneratedCode(generator.Object);
+        }
+
+        [TestCase("Options")]
+        [TestCase("Settings")]
+        public void WhitelistClientNamesReserveGeneratedCompanions(string suffix)
+        {
+            var reserved = InputFactory.Model("HttpClient" + suffix, @namespace: "Sample", isExactName: true);
+            var input = InputFactory.Client("HTTPClient");
+            var generator = MockHelpers.LoadMockGenerator(clients: () => [input], inputModels: () => [reserved]);
+            var client = generator.Object.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
+            Assert.AreEqual("HTTPClient", client.Name);
+            CompilationHelpers.CompileGeneratedCode(generator.Object);
+        }
+
+        [Test]
+        public void WhitelistSubclientsForwardSharedFieldsAndKeepInternalParameterShapes()
+        {
+            var version = InputFactory.StringEnum("ServiceVersion", [("V1", "2024-01-01")],
+                usage: InputModelTypeUsage.ApiVersionEnum);
+            var parent = InputFactory.Client("ParentClient", parameters:
+            [
+                InputFactory.PathParameter("sourceIpAddress", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client),
+                InputFactory.QueryParameter("apiVersion", version, isRequired: true, scope: InputParameterScope.Client, isApiVersion: true)
+            ]);
+            var child = InputFactory.Client("ChildClient", parent: parent, initializedBy: InputClientInitializedBy.Parent, parameters:
+            [
+                InputFactory.PathParameter("sourceIpAddress", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client),
+                InputFactory.QueryParameter("apiVersion", version, isRequired: true, scope: InputParameterScope.Client, isApiVersion: true),
+                InputFactory.PathParameter("optionalValue", InputPrimitiveType.String, isRequired: false, scope: InputParameterScope.Client),
+                InputFactory.PathParameter("requiredValue", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client)
+            ]);
+            var generator = MockHelpers.LoadMockGenerator(clients: () => [parent, child],
+                inputEnums: () => [version], apiVersions: () => ["2024-01-01"]);
+            var assembly = CompilationHelpers.CompileGeneratedCode(generator.Object,
+                CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile()));
+            var consumer = assembly.GetType("Sample.Consumer") ?? throw new AssertionException("Missing consumer.");
+            var instance = consumer.GetMethod("Create")?.Invoke(null, null) ?? throw new AssertionException("Missing child.");
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            Assert.AreEqual("shared", instance.GetType().GetField("_sourceIpAddress", flags)?.GetValue(instance));
+            Assert.AreEqual("optional", instance.GetType().GetField("_optionalValue", flags)?.GetValue(instance));
+            Assert.AreEqual("required", instance.GetType().GetField("_requiredValue", flags)?.GetValue(instance));
+            Assert.AreEqual("2024-01-01", instance.GetType().GetField("_apiVersion", flags)?.GetValue(instance));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task ExperimentalPolyfilledCustomDeclarationsCompile(bool sourceAnnotated)
@@ -346,7 +481,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             (string Input, string Expected)[] names =
             [
                 ("IoHTTPClient", "IOHttpClient"),
-                ("ECDSAClient", "ECDsaClient"),
+                ("ECDSAClient", "ECDSAClient"),
                 ("IoTHubClient", "IoTHubClient"),
                 ("IpClient", "IPClient"),
                 ("DbClient", "DBClient"),
@@ -387,30 +522,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var inputParameter = InputFactory.PathParameter("sourceHTTP", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
             var input = InputFactory.Client("ExampleClient", parameters: [inputParameter]);
             MockHelpers.LoadMockGenerator(clients: () => [input]);
-            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
 
             Assert.AreEqual("sourceHttp", client.ClientParameters.Single().Name);
             foreach (var parameter in client.Constructors.SelectMany(c => c.Signature.Parameters).Where(p => p.InputParameter == inputParameter))
             {
                 Assert.AreEqual("sourceHttp", parameter.Name);
-                Assert.AreEqual("_sourceHTTP", parameter.Field!.Name);
+                Assert.AreEqual("_sourceHTTP", parameter.Field?.Name);
             }
             Assert.AreEqual("sourceHTTP", inputParameter.Name);
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public void AcronymAlgorithmExpansionPreservesCanonicalClientIdentity(bool reverseOrder)
+        public void AcronymCasingPreservesCanonicalClientIdentity(bool reverseOrder)
         {
-            var input = InputFactory.Client("ECDHClient");
-            var canonical = InputFactory.Client("ECDiffieHellmanClient", isExactName: true);
+            var input = InputFactory.Client("HTTPClient");
+            var canonical = InputFactory.Client("HttpClient", isExactName: true);
             MockHelpers.LoadMockGenerator(clients: () => reverseOrder ? [canonical, input] : [input, canonical]);
             var factory = ScmCodeModelGenerator.Instance.TypeFactory;
-            var client = factory.CreateClient(input)!;
-            var canonicalClient = factory.CreateClient(canonical)!;
+            var client = factory.CreateClient(input) ?? throw new AssertionException("Missing client.");
+            var canonicalClient = factory.CreateClient(canonical) ?? throw new AssertionException("Missing exact client.");
 
-            Assert.AreEqual("ECDHClient", client.Name);
-            Assert.AreEqual("ECDiffieHellmanClient", canonicalClient.Name);
+            Assert.AreEqual("HTTPClient1", client.Name);
+            Assert.AreEqual("HttpClient", canonicalClient.Name);
             Assert.AreNotEqual(client.RelativeFilePath, canonicalClient.RelativeFilePath);
             Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
             Assert.AreSame(canonicalClient, factory.CSharpTypeMap[canonicalClient.Type]);
@@ -426,7 +561,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var method = InputFactory.BasicServiceMethod(inputName, operation);
             var input = InputFactory.Client("ExampleClient", methods: [method]);
             MockHelpers.LoadMockGenerator(clients: () => [input]);
-            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
             var parameters = RestClientProvider.GetMethodParameters(method, ScmMethodKind.Protocol, client);
 
             Assert.AreEqual(methodName, method.Name);
@@ -443,7 +578,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var method = InputFactory.BasicServiceMethod("GetValues", operation);
             var input = InputFactory.Client("ExampleClient", methods: [method]);
             MockHelpers.LoadMockGenerator(clients: () => [input]);
-            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
             var parameters = RestClientProvider.GetMethodParameters(method, ScmMethodKind.Protocol, client);
 
             CollectionAssert.AreEqual(new[] { "sourceHTTP", "sourceHttp" }, parameters.Where(p => p.InputParameter is not null).Select(p => p.Name));

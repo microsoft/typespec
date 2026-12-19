@@ -41,8 +41,9 @@ namespace Microsoft.TypeSpec.Generator
         private IReadOnlyDictionary<InputType, string> BuildModelNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
-            var candidates = new Dictionary<InputType, (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
+            var candidates = new Dictionary<InputType, TypeProvider.TypeNameCandidate>();
             var nameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var suffixProjectionCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var reservedNames = GetReservedModelTypeNames().ToArray();
             var originalNames = reservedNames.Select(type => type.OriginalName).ToHashSet(StringComparer.Ordinal);
             var reservedTypes = reservedNames.Select(type => (type.Name, type.Namespace)).ToHashSet();
@@ -51,6 +52,18 @@ namespace Microsoft.TypeSpec.Generator
             {
                 nameCounts.TryGetValue(name, out var count);
                 nameCounts[name] = count + 1;
+            }
+
+            void AddCandidate(InputType type, TypeProvider.TypeNameCandidate candidate)
+            {
+                candidates.Add(type, candidate);
+                originalNames.Add(candidate.OriginalName);
+                ReserveName(candidate.FinalName);
+                if (candidate.CanRename && candidate.Name != candidate.OriginalName.NormalizeCSharpAcronyms())
+                {
+                    suffixProjectionCounts.TryGetValue(candidate.FinalName, out var count);
+                    suffixProjectionCounts[candidate.FinalName] = count + 1;
+                }
             }
 
             void AddModel(InputModelType model)
@@ -62,9 +75,7 @@ namespace Microsoft.TypeSpec.Generator
 
                 // Do not construct CSharpTypes while collecting names: their creation calls BuildName.
                 var candidate = new ModelProvider(model).GetNameForCollisionCheck();
-                candidates.Add(model, candidate);
-                originalNames.Add(candidate.OriginalName);
-                ReserveName(candidate.FinalName);
+                AddCandidate(model, candidate);
                 var unknown = model.DiscriminatedSubtypes.Values.FirstOrDefault(m => m.IsUnknownDiscriminatorModel);
                 if (unknown is not null)
                 {
@@ -82,9 +93,7 @@ namespace Microsoft.TypeSpec.Generator
                 if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
                 {
                     var candidate = EnumProvider.Create(inputEnum).GetNameForCollisionCheck();
-                    candidates.Add(inputEnum, candidate);
-                    ReserveName(candidate.FinalName);
-                    originalNames.Add(candidate.OriginalName);
+                    AddCandidate(inputEnum, candidate);
                 }
             }
 
@@ -96,9 +105,8 @@ namespace Microsoft.TypeSpec.Generator
                     !originalNames.Contains(candidate.Name);
                 var acronymTargetOfSuffixRename = nameCounts[candidate.FinalName] > 1 &&
                     candidate.Name == candidate.OriginalName.NormalizeCSharpAcronyms() &&
-                    nameCounts[candidate.FinalName] == 1 + candidates.Count(other =>
-                        other.Value.FinalName.Equals(candidate.FinalName, StringComparison.OrdinalIgnoreCase) &&
-                        other.Value.Name != other.Value.OriginalName.NormalizeCSharpAcronyms());
+                    suffixProjectionCounts.TryGetValue(candidate.FinalName, out var suffixCount) &&
+                    nameCounts[candidate.FinalName] == 1 + suffixCount;
                 if (!candidate.CanRename || mappingBelongsToModel ||
                     ((nameCounts[candidate.FinalName] == 1 || acronymTargetOfSuffixRename) &&
                     !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
@@ -600,7 +608,11 @@ namespace Microsoft.TypeSpec.Generator
         /// <param name="parameter">The <see cref="InputParameter"/> to convert.</param>
         /// <returns>An instance of <see cref="ParameterProvider"/>.</returns>
         public ParameterProvider? CreateParameter(InputParameter parameter)
-            => CreateParameterCore(parameter);
+        {
+            var result = CreateParameterCore(parameter);
+            result?.PreserveFactoryName(parameter);
+            return result;
+        }
 
         protected virtual ParameterProvider? CreateParameterCore(InputParameter parameter)
             => new ParameterProvider(parameter);

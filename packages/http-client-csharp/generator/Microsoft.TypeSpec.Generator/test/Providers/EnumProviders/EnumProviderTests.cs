@@ -25,6 +25,20 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
     {
         internal const string NewLine = "\n";
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task WhitelistEnumMembersPreserveLegacyCurrentAndPublishedSpelling(bool lastContract)
+        {
+            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire")], isExtensible: true);
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input) ?? throw new AssertionException("Missing enum.");
+            Assert.AreEqual("PublicIPHTTPAddress", provider.EnumValues.Single().Name);
+            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+        }
+
         [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(
             [Values("Fixed", "Extensible")] string shape,
@@ -1416,7 +1430,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         private static readonly (string Input, string Expected)[] AcronymMemberNames =
         [
             ("HTTP", "Http"), ("IoStream", "IOStream"), ("ResourceID", "ResourceId"),
-            ("VMName", "VmName"), ("ECDSA", "ECDsa"), ("IoTHub", "IoTHub"),
+            ("VMName", "VmName"), ("ECDSA", "ECDSA"), ("IoTHub", "IoTHub"),
             ("Ip", "IP"), ("Db", "DB"), ("Os", "OS"),
             ("Ipv4", "IPv4"), ("IpV4", "IPv4"), ("Ipv6", "IPv6"), ("IpV6", "IPv6"),
             ("IP", "IP"), ("DB", "DB"), ("OS", "OS"), ("IPv4", "IPv4"), ("IPv6", "IPv6"),
@@ -1438,7 +1452,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             await MockHelpers.LoadMockGeneratorAsync(
                 inputEnumTypes: [input],
                 lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input) ?? throw new AssertionException("Missing enum.");
             provider.EnsureBuilt();
             provider.ProcessTypeForBackCompatibility();
 
@@ -1452,7 +1466,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         {
             var input = InputFactory.StringEnum("Choice", [("HTTP", "first"), ("Http", "second")], isExtensible: isExtensible);
             MockHelpers.LoadMockGenerator(inputEnumTypes: [input]);
-            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input)!;
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input) ?? throw new AssertionException("Missing enum.");
 
             CollectionAssert.AreEqual(new[] { "HTTP", "Http" }, provider.EnumValues.Select(v => v.Name));
             CollectionAssert.AreEqual(new[] { "first", "second" }, provider.EnumValues.Select(v => v.Value));

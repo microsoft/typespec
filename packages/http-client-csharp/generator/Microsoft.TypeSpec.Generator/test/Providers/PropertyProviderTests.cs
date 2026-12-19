@@ -194,13 +194,15 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var second = InputFactory.Property("HttpValue", InputPrimitiveType.String, wireName: "second", isRequired: true, isExactName: true);
             var input = InputFactory.Model("Payload", properties: reverseOrder ? [second, first] : [first, second]);
             MockHelpers.LoadMockGenerator(inputModelTypes: [input]);
-            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing model.");
 
             Assert.AreEqual(2, model.Properties.Count);
             CollectionAssert.AreEquivalent(new[] { "HTTPValue1", "HttpValue" }, model.Properties.Select(p => p.Name));
             Assert.AreSame(first, model.Properties.Single(p => p.WireInfo?.SerializedName == "first").InputProperty);
             Assert.AreSame(second, model.Properties.Single(p => p.WireInfo?.SerializedName == "second").InputProperty);
-            Assert.AreEqual(2, model.Constructors.First().Signature.Parameters.Select(p => p.Name).Distinct().Count());
+            var parameters = model.Constructors.First().Signature.Parameters;
+            Assert.AreEqual(2, parameters.Count);
+            Assert.AreNotEqual(parameters[0].Name, parameters[1].Name);
         }
 
         [TestCase("public", "HttpWidgetContent", "Json", "HttpState", "HttpAccess")]
@@ -216,8 +218,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var choice = InputFactory.StringEnum("HTTPState", [("HTTPAccess", "wire")], access: access);
             MockHelpers.LoadMockGenerator(inputModelTypes: [input], inputEnumTypes: [choice]);
             var factory = CodeModelGenerator.Instance.TypeFactory;
-            var model = factory.CreateModel(input)!;
-            var enumProvider = factory.CreateEnum(choice)!;
+            var model = factory.CreateModel(input) ?? throw new AssertionException("Missing model.");
+            var enumProvider = factory.CreateEnum(choice) ?? throw new AssertionException("Missing enum.");
 
             Assert.AreEqual(modelName, model.Name);
             Assert.AreEqual(memberName, model.Properties[0].Name);

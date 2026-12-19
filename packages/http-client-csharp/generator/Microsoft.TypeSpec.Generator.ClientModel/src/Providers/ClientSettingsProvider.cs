@@ -64,18 +64,45 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 var parameters = clientProvider.ClientParameters.Where(p =>
                     p.InputParameter is { IsRequired: true, IsApiVersion: false } input && inputClient.Parameters.Contains(input)).ToArray();
-                return parameters.Select(parameter =>
+                var candidates = new List<(ParameterProvider Parameter, string Name)>(parameters.Length);
+                var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                var previousNames = LastContractView?.Properties.Select(property => property.Name).ToHashSet(StringComparer.Ordinal) ?? [];
+                foreach (var parameter in parameters)
                 {
-                    var originalName = parameter.InputParameter!.Name.ToIdentifierName();
+                    var input = parameter.InputParameter ?? throw new InvalidOperationException("A client parameter requires input identity.");
+                    var originalName = input.Name.ToIdentifierName();
                     var name = parameter.Name.ToIdentifierName();
-                    var canonicalName = GetPropertyName(originalName, name, parameter.InputParameter.IsExactName);
-                    if (parameters.Any(other => !ReferenceEquals(other, parameter) && other.Name.ToIdentifierName() == canonicalName))
+                    var candidate = GetPropertyName(originalName, name, input.IsExactName, previousNames);
+                    candidates.Add((parameter, candidate));
+                    counts.TryGetValue(candidate, out var count);
+                    counts[candidate] = count + 1;
+                }
+                var rawNames = parameters.Select(parameter => parameter.InputParameter?.Name.ToIdentifierName())
+                    .OfType<string>().ToHashSet(StringComparer.Ordinal);
+                var chosenNames = new HashSet<string>(StringComparer.Ordinal) { "Options", "Credential", Name };
+                if (EndpointProperty is { } endpoint)
+                {
+                    chosenNames.Add(endpoint.Name);
+                }
+                return candidates.Select(candidate =>
+                {
+                    var parameter = candidate.Parameter;
+                    var input = parameter.InputParameter ?? throw new InvalidOperationException("A client parameter requires input identity.");
+                    var originalName = input.Name.ToIdentifierName();
+                    var name = candidate.Name;
+                    if (name != originalName && (counts[name] > 1 || rawNames.Contains(name) || chosenNames.Contains(name)))
                     {
-                        canonicalName = originalName;
+                        name = originalName;
                     }
+                    var baseName = name;
+                    for (int suffix = 1; chosenNames.Contains(name) || (name != baseName && rawNames.Contains(name)); suffix++)
+                    {
+                        name = $"{baseName}{suffix}";
+                    }
+                    chosenNames.Add(name);
                     return (parameter, new PropertyProvider(null, MethodSignatureModifiers.Public,
-                        parameter.Type.WithNullable(true), canonicalName, new AutoPropertyBody(true), this,
-                        suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(parameter.InputParameter.Type)));
+                        parameter.Type.WithNullable(true), name, new AutoPropertyBody(true), this,
+                        suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(input.Type)));
                 }).ToArray();
             });
         }
@@ -89,8 +116,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         internal string GetSettingPropertyName(ParameterProvider parameter)
             => GetSettingPropertyName(_requiredParameterProperties.Value.Single(pair => ReferenceEquals(pair.Parameter, parameter)).Property.Name);
 
-        private string GetPropertyName(string originalName, string name, bool exact)
-            => exact || HasCustomMember(originalName) || LastContractView?.Properties.Any(property => property.Name == originalName) == true
+        private string GetPropertyName(string originalName, string name, bool exact, IReadOnlySet<string>? previousNames = null)
+            => exact || HasCustomMember(originalName) ||
+                (previousNames?.Contains(originalName) ?? LastContractView?.Properties.Any(property => property.Name == originalName) == true)
                 ? originalName : name.NormalizeCSharpAcronyms();
 
         protected override FormattableString BuildDescription()
@@ -188,8 +216,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             foreach (var param in OtherRequiredParams)
             {
                 var propName = GetSettingPropertyName(param);
+                var input = param.InputParameter ?? throw new InvalidOperationException("A client parameter requires input identity.");
                 AppendBindingForProperty(body, sectionParam, propName, param.Name.ToVariableName(), param.Type,
-                    fallbackConfigKey: param.InputParameter!.Name.ToIdentifierName(), suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(param.InputParameter.Type));
+                    fallbackConfigKey: input.Name.ToIdentifierName(), suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(input.Type));
             }
 
             // Bind custom constructor parameters from custom code.

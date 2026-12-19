@@ -113,11 +113,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
                 knownProps.Add(settings.EndpointProperty.Name);
             }
 
-            // Add other required parameters (raw param names need ToIdentifierName() for PascalCase)
+            // Use the same finalized property identity as settings binding and construction.
             foreach (var param in settings.OtherRequiredParams)
             {
-                var propName = param.Name.ToIdentifierName();
-                properties[settings.GetSettingPropertyName(propName)] = GetJsonSchemaForType(param.Type, localDefinitions);
+                var propName = settings.GetSettingPropertyName(param);
+                properties[propName] = GetJsonSchemaForType(param.Type, localDefinitions);
                 knownProps.Add(propName);
             }
 

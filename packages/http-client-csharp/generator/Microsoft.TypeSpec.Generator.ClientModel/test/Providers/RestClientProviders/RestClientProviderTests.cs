@@ -174,16 +174,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.RestClientPro
             client.ProcessTypeForBackCompatibility();
 
             var createRequest = client.RestClient.GetCreateRequestMethod(operation);
+            var requestParameterName = signatureSource == "Published" ? "sourceIpAddress" : "sourceIPAddress";
             CollectionAssert.AreEqual(
-                new[] { "version", "sourceIPAddress", "options" },
+                new[] { "version", requestParameterName, "options" },
                 createRequest.Signature.Parameters.Select(parameter => parameter.Name));
             Assert.IsTrue(createRequest.Signature.Parameters.All(parameter => parameter.DefaultValue is null));
+            Assert.AreEqual("sourceIpAddress", operation.Parameters[1].Name);
 
             var requestSyntax = CSharpSyntaxTree.ParseText(createRequest.BodyStatements!.ToDisplayString()).GetRoot();
             var query = requestSyntax.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(invocation =>
                 invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "AppendQuery");
             Assert.AreEqual("sourceIpAddress", ((LiteralExpressionSyntax)query.ArgumentList.Arguments[0].Expression).Token.ValueText);
-            Assert.AreEqual("sourceIPAddress", query.ArgumentList.Arguments[1].Expression.ToString());
+            Assert.AreEqual(requestParameterName, query.ArgumentList.Arguments[1].Expression.ToString());
 
             var expectedName = signatureSource switch
             {

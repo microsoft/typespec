@@ -1400,12 +1400,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 var currentParameters = currentConstructor.Signature.Parameters;
 
-                // A swap or rotation keeps every previous name, so realign the existing parameter objects
-                // to the previous order - renaming positionally would mis-bind a caller's named argument to
-                // the wrong property. Otherwise restore names positionally where the types line up.
-                var currentByName = currentParameters.ToDictionary(p => p.Name);
-                IReadOnlyList<ParameterProvider> restoredParameters = previousParameters.All(p => currentByName.ContainsKey(p.Name))
-                    ? [.. previousParameters.Select(p => currentByName[p.Name])]
+                // Match existing parameter objects before renaming: casing changes can accompany a permutation.
+                IReadOnlyList<ParameterProvider> restoredParameters = MethodSignatureHelper.TryMatchParameterOrder(
+                    currentParameters, previousParameters, out var matchedParameters)
+                    ? matchedParameters
                     : currentParameters;
                 if (!restoredParameters.Select((p, i) => p.Type.AreNamesEqual(previousParameters[i].Type)).All(match => match))
                 {

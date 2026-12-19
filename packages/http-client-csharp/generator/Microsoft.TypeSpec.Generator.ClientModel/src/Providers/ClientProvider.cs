@@ -73,7 +73,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private RestClientProvider? _restClient;
         private ClientCollectionsProvider? _collectionResultProviders;
         private readonly IReadOnlyList<InputParameter> _allClientParameters;
-        private readonly Lazy<IReadOnlyList<FieldProvider>> _additionalClientFields;
+        private readonly Lazy<IReadOnlyList<ClientField>> _additionalClientFields;
+        private readonly record struct ClientField(InputParameter Input, FieldProvider Field);
+        private readonly record struct ClientParameter(ParameterProvider Parameter, bool Published);
+        private readonly record struct ClientParameterSet(
+            IReadOnlyList<ParameterProvider> Parameters, IReadOnlyDictionary<InputParameter, ClientParameter> ByInput);
 
         private Dictionary<InputOperation, ScmMethodProviderCollection>? _methodCache;
         private Dictionary<InputOperation, ScmMethodProviderCollection> MethodCache => _methodCache ??= [];
@@ -222,26 +226,73 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             _allClientParameters = GetAllClientParameters();
         }
 
+        private readonly record struct OperationNameCandidate(InputServiceMethod Service, string Original, string Candidate, bool Preserve);
+
         private void CleanOperationNames(InputClient inputClient)
         {
-            var projectedNames = inputClient.Methods.Select(serviceMethod => (
-                ServiceMethod: serviceMethod,
-                OriginalName: GetOperationName(serviceMethod, normalizePublicName: false),
-                UpdatedName: GetOperationName(serviceMethod))).ToArray();
-
-            foreach (var projectedName in projectedNames)
+            var projectedNames = new List<OperationNameCandidate>(inputClient.Methods.Count);
+            var planned = new Dictionary<string, string?>(StringComparer.Ordinal);
+            var chosen = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (var service in inputClient.Methods)
             {
-                var updatedOperationName = projectedName.UpdatedName;
-                if (updatedOperationName != projectedName.OriginalName &&
-                    projectedNames.Any(other =>
-                        other.OriginalName != projectedName.OriginalName &&
-                        OperationNamesCollide(other.UpdatedName, updatedOperationName)))
+                var original = GetOperationName(service, normalizePublicName: false);
+                var candidate = GetOperationName(service);
+                var preserve = candidate == original || service.IsExactName || HasExistingName(candidate);
+                projectedNames.Add(new(service, original, candidate, preserve));
+                Reserve(planned, candidate, original);
+                if (preserve)
                 {
-                    updatedOperationName = projectedName.OriginalName;
+                    Reserve(chosen, candidate, original);
                 }
+            }
+            foreach (var projection in projectedNames)
+            {
+                var name = projection.Candidate;
+                if (!projection.Preserve &&
+                    (!Available(planned, name, projection.Original) || !Available(chosen, name, projection.Original)))
+                {
+                    var legacy = projection.Original.NormalizeCSharpUrlSuffix().NormalizeLegacyCSharpAcronyms();
+                    if (Available(chosen, legacy, projection.Original) && Available(planned, legacy, projection.Original))
+                    {
+                        name = legacy;
+                    }
+                    else if (Available(chosen, projection.Original, projection.Original) &&
+                        Available(planned, projection.Original, projection.Original))
+                    {
+                        name = projection.Original;
+                    }
+                    else
+                    {
+                        ScmCodeModelGenerator.Instance.Emitter.ReportDiagnostic(DiagnosticCodes.SignatureCollision,
+                            $"No distinct sync/Async name is available for operation '{projection.Original}'. Use an exact C# client name to disambiguate it.",
+                            projection.Service.Operation.CrossLanguageDefinitionId, severity: EmitterDiagnosticSeverity.Error);
+                        name = projection.Original;
+                    }
+                }
+                Reserve(chosen, name, projection.Original);
+                projection.Service.Update(name: name);
+                projection.Service.Operation.Update(name: name);
+            }
 
-                projectedName.ServiceMethod.Update(name: updatedOperationName);
-                projectedName.ServiceMethod.Operation.Update(name: updatedOperationName);
+            static bool Available(Dictionary<string, string?> names, string name, string owner)
+                => (!names.TryGetValue(name, out var syncOwner) || syncOwner == owner) &&
+                    (!names.TryGetValue(name + "Async", out var asyncOwner) || asyncOwner == owner);
+
+            static void Reserve(Dictionary<string, string?> names, string name, string owner)
+            {
+                Add(name);
+                Add(name + "Async");
+                void Add(string key)
+                {
+                    if (names.TryGetValue(key, out var previous) && previous != owner)
+                    {
+                        names[key] = null;
+                    }
+                    else
+                    {
+                        names.TryAdd(key, owner);
+                    }
+                }
             }
         }
 
@@ -292,6 +343,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (urlNormalizedName != operationName && HasExistingName(urlNormalizedName))
             {
                 return urlNormalizedName;
+            }
+
+            var legacyName = urlNormalizedName.NormalizeLegacyCSharpAcronyms();
+            if (legacyName != operationName && HasExistingName(legacyName))
+            {
+                return legacyName;
             }
 
             return normalizedName;
@@ -392,29 +449,35 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return operationName;
         }
 
+        private HashSet<string>? _existingOperationNames;
+        private TypeProvider? _existingOperationCustomView;
+        private TypeProvider? _existingOperationPreviousView;
+
         private bool HasExistingName(string name)
         {
-            var asyncName = $"{name}Async";
-            var lastContractMethods = BackCompatProvider.LastContractView?.Methods ?? LastContractView?.Methods;
-            foreach (var method in lastContractMethods ?? [])
+            var previous = BackCompatProvider.LastContractView ?? LastContractView;
+            var custom = BackCompatProvider.CustomCodeView ?? CustomCodeView;
+            var names = _existingOperationNames;
+            if (names is null || !ReferenceEquals(previous, _existingOperationPreviousView) ||
+                !ReferenceEquals(custom, _existingOperationCustomView))
             {
-                if (MethodSignatureHelper.IsPublicApi(method.Signature.Modifiers) &&
-                    (method.Signature.Name == name || method.Signature.Name == asyncName))
+                names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var method in previous?.Methods ?? [])
                 {
-                    return true;
+                    if (MethodSignatureHelper.IsPublicApi(method.Signature.Modifiers))
+                    {
+                        names.Add(method.Signature.Name);
+                    }
                 }
-            }
-
-            var customMethods = BackCompatProvider.CustomCodeView?.Methods ?? CustomCodeView?.Methods;
-            foreach (var method in customMethods ?? [])
-            {
-                if (method.Signature.Name == name || method.Signature.Name == asyncName)
+                foreach (var method in custom?.Methods ?? [])
                 {
-                    return true;
+                    names.Add(method.Signature.Name);
                 }
+                _existingOperationNames = names;
+                _existingOperationPreviousView = previous;
+                _existingOperationCustomView = custom;
             }
-
-            return false;
+            return names.Contains(name) || names.Contains(name + "Async");
         }
 
         internal string GetRestOperationName(InputServiceMethod serviceMethod)
@@ -485,24 +548,47 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var generator = ScmCodeModelGenerator.Instance;
             var input = generator.InputLibrary.InputNamespace;
-            var reserved = input.Clients.Where(other => !ReferenceEquals(other, inputClient))
-                .Select(other => GetNameForCollisionCheckCore(other).Name)
-                .Concat(input.Models.Where(model => model.External is null && model.Namespace == inputClient.Namespace)
-                    .Select(model => GetDeclaredName(model.Name, model.IsExactName)))
+            var clientFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var other in input.Clients)
+            {
+                if (ReferenceEquals(other, inputClient))
+                {
+                    continue;
+                }
+                var otherName = GetNameForCollisionCheckCore(other).Name;
+                clientFiles.Add(otherName);
+                if (other.Parent is null)
+                {
+                    clientFiles.Add(otherName + "Options");
+                }
+                if (other.InitializedBy.HasFlag(InputClientInitializedBy.Individually))
+                {
+                    clientFiles.Add(otherName + "Settings");
+                }
+            }
+            var declarations = input.Models.Where(model => model.External is null && model.Namespace == inputClient.Namespace)
+                .Select(model => GetDeclaredName(model.Name, model.IsExactName))
                 .Concat(input.Enums.Where(choice => choice.External is null && choice.Namespace == inputClient.Namespace)
                     .Select(choice => GetDeclaredName(choice.Name, choice.IsExactName)))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (!reserved.Contains(name))
+                .ToHashSet(StringComparer.Ordinal);
+            if (!Conflicts(name))
             {
                 return name;
             }
 
             name = originalName;
-            for (int suffix = 1; reserved.Contains(name); suffix++)
+            for (int suffix = 1; Conflicts(name); suffix++)
             {
                 name = $"{originalName}{suffix}";
             }
             return name;
+
+            bool Conflicts(string candidate)
+                => Reserved(candidate) ||
+                    (inputClient.Parent is null && Reserved(candidate + "Options")) ||
+                    (inputClient.InitializedBy.HasFlag(InputClientInitializedBy.Individually) && Reserved(candidate + "Settings"));
+
+            bool Reserved(string candidate) => clientFiles.Contains(candidate) || declarations.Contains(candidate);
 
             string GetDeclaredName(string declaredName, bool exact)
             {
@@ -608,27 +694,40 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private Lazy<HashSet<string>> _effectiveClientParamNames;
 
-        private Lazy<IReadOnlyList<ParameterProvider>> _clientParameters;
-        internal IReadOnlyList<ParameterProvider> ClientParameters => _clientParameters.Value;
-        private IReadOnlyList<ParameterProvider> GetClientParameters()
+        private Lazy<ClientParameterSet> _clientParameters;
+        internal IReadOnlyList<ParameterProvider> ClientParameters => _clientParameters.Value.Parameters;
+        private ClientParameterSet GetClientParameters()
         {
             var parameters = new List<ParameterProvider>(_additionalClientFields.Value.Count);
-            foreach (var field in _additionalClientFields.Value)
+            var byInput = new Dictionary<InputParameter, ClientParameter>();
+            var published = BackCompatProvider.LastContractView?.Constructors
+                .Where(constructor => MethodSignatureHelper.IsPublicApi(constructor.Signature))
+                .SelectMany(constructor => constructor.Signature.Parameters);
+            var names = GetParameterNames(_allClientParameters, MethodSignatureHelper.IsPublicApi(this), published);
+            foreach (var entry in _additionalClientFields.Value)
             {
-                var input = _allClientParameters.FirstOrDefault(p => "_" + p.Name.ToVariableName() == field.Name);
-                var parameter = input is null ? field.AsParameter : ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(input);
-                if (parameter is null)
+                var input = entry.Input;
+                var field = entry.Field;
+                var fieldParameter = field.AsParameter;
+                var source = fieldParameter;
+                var publishedName = false;
+                if (!input.IsApiVersion)
                 {
-                    continue;
+                    var customized = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(input);
+                    if (customized is null)
+                    {
+                        continue;
+                    }
+                    var projection = names[input];
+                    customized.UpdateDefaultName(projection.Name, projection.Published);
+                    publishedName = projection.Published;
+                    source = customized;
                 }
-                parameter.Field = field;
-                if (input is not null)
-                {
-                    parameter.Update(name: GetParameterName(input, _allClientParameters, MethodSignatureHelper.IsPublicApi(this)));
-                }
+                var parameter = source.ToRequiredFieldParameter(field, input.IsApiVersion ? null : input);
                 parameters.Add(parameter);
+                byInput.TryAdd(input, new(parameter, publishedName));
             }
-            return parameters;
+            return new(parameters, byInput);
         }
 
         private Lazy<string?> _endpointParameterName;
@@ -681,6 +780,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             base.Reset();
             _methodCache = null;
+            _existingOperationNames = null;
             _restClient?.Reset();
             _collectionResultProviders?.Reset();
         }
@@ -837,7 +937,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 fields.Add(_oauth2Fields.AuthorizationScopesField);
             }
 
-            fields.AddRange(_additionalClientFields.Value);
+            fields.AddRange(_additionalClientFields.Value.Select(entry => entry.Field));
 
             // add sub-client caching fields
             foreach (var subClient in _subClients.Value)
@@ -854,9 +954,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return [.. fields];
         }
 
-        private IReadOnlyList<FieldProvider> BuildAdditionalClientFields()
+        private IReadOnlyList<ClientField> BuildAdditionalClientFields()
         {
-            var fields = new List<FieldProvider>();
+            var fields = new List<ClientField>();
             bool builtApiVersionFields = false;
 
             foreach (var p in _allClientParameters)
@@ -887,7 +987,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         if (!builtApiVersionFields)
                         {
                             _apiVersionFields = BuildApiVersionFields(p, type, wireInfo);
-                            fields.AddRange(_apiVersionFields.Select(f => f.Field).OrderBy(f => f.Name));
+                            fields.AddRange(_apiVersionFields.OrderBy(data => data.Field.Name)
+                                .Select(data => new ClientField(p, data.Field)));
                             builtApiVersionFields = true;
                         }
                     }
@@ -900,7 +1001,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             this,
                             wireInfo: wireInfo);
                         field.Update(suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(p.Type));
-                        fields.Add(field);
+                        fields.Add(new(p, field));
                     }
                 }
             }
@@ -1324,11 +1425,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private ParameterProvider? CreateParameter(InputParameter parameter)
         {
+            ClientParameter? fieldParameter = _clientParameters.Value.ByInput.TryGetValue(parameter, out var found) ? found : null;
             var param = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(parameter);
             if (param != null)
             {
-                param.Field = Fields.FirstOrDefault(f => f.Name == "_" + parameter.Name);
-                param.Update(name: GetParameterName(parameter, _allClientParameters, MethodSignatureHelper.IsPublicApi(this)));
+                param.Field = fieldParameter?.Parameter.Field;
+                param.UpdateDefaultName(fieldParameter?.Parameter.Name ?? parameter.Name, fieldParameter?.Published == true);
             }
 
             return param;
@@ -1337,20 +1439,75 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         internal static bool IsPublicOperation(InputOperation operation)
             => operation.Accessibility is null or "public" or "protected" or "protected internal";
 
-        internal static string GetParameterName(InputParameter input, IReadOnlyList<InputParameter> siblings, bool isPublic)
+        internal readonly record struct ParameterNameProjection(string Name, bool Published);
+        private readonly record struct ParameterNameCandidate(InputParameter Input, string OriginalName, string CandidateName, bool Preserve, bool Published);
+
+        internal static IReadOnlyDictionary<InputParameter, ParameterNameProjection> GetParameterNames(
+            IReadOnlyList<InputParameter> inputs, bool isPublic, IEnumerable<ParameterProvider>? publishedParameters = null)
         {
-            var name = !input.IsExactName && input.Type.IsDateTimeInputType()
-                ? input.Name.NormalizeDateTimeSuffix() : input.Name;
-            if (input.IsExactName || !isPublic)
+            var publishedNames = new HashSet<string>(StringComparer.Ordinal);
+            var caseInsensitiveNames = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var parameter in publishedParameters ?? [])
             {
-                return name;
+                publishedNames.Add(parameter.Name);
+                if (caseInsensitiveNames.TryGetValue(parameter.Name, out var previous) && previous != parameter.Name)
+                {
+                    caseInsensitiveNames[parameter.Name] = null;
+                }
+                else
+                {
+                    caseInsensitiveNames.TryAdd(parameter.Name, parameter.Name);
+                }
             }
 
-            var canonicalName = name.NormalizeCSharpAcronyms(useCamelCase: true);
-            return canonicalName != name && siblings.Any(other => !ReferenceEquals(other, input) &&
-                (other.Name == canonicalName || (!other.IsExactName &&
-                other.Name.NormalizeCSharpAcronyms(other.Type.IsDateTimeInputType(), useCamelCase: true) == canonicalName)))
-                ? name : canonicalName;
+            var candidates = new List<ParameterNameCandidate>(inputs.Count);
+            var rawNames = new HashSet<string>(StringComparer.Ordinal);
+            var candidateCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var input in inputs)
+            {
+                var name = !input.IsExactName && input.Type.IsDateTimeInputType()
+                    ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+                var preserve = input.IsExactName || !isPublic ||
+                    input.Access is "internal" or "private" or "private protected";
+                var candidate = preserve ? name : name.NormalizeCSharpAcronyms(useCamelCase: true);
+                var published = false;
+                if (!preserve && FindPublishedName(input) is { } publishedName)
+                {
+                    candidate = publishedName;
+                    preserve = true;
+                    published = true;
+                }
+                candidates.Add(new(input, name, candidate, preserve, published));
+                rawNames.Add(name);
+                candidateCounts.TryGetValue(candidate, out var count);
+                candidateCounts[candidate] = count + 1;
+            }
+            var result = new Dictionary<InputParameter, ParameterNameProjection>();
+            foreach (var candidate in candidates)
+            {
+                var name = candidate.CandidateName;
+                if (!candidate.Preserve && name != candidate.OriginalName &&
+                    (rawNames.Contains(name) || candidateCounts[name] > 1))
+                {
+                    name = candidate.OriginalName;
+                }
+                result[candidate.Input] = new(name, candidate.Published);
+            }
+            return result;
+
+            string? FindPublishedName(InputParameter input)
+            {
+                var legacy = input.Name.NormalizeLegacyCSharpAcronyms().ToVariableName();
+                foreach (var alias in new[] { input.Name, input.OriginalName, input.Name.ToVariableName(), legacy })
+                {
+                    if (publishedNames.Contains(alias))
+                    {
+                        return alias;
+                    }
+                }
+                caseInsensitiveNames.TryGetValue(input.OriginalName, out var previous);
+                return previous;
+            }
         }
 
         private MethodBodyStatement[] BuildPrimaryConstructorBody(IReadOnlyList<ParameterProvider> primaryConstructorParameters, AuthFields? authFields, ParameterProvider? authPolicyParam, ClientOptionsProvider? clientOptionsProvider, ParameterProvider? clientOptionsParameter, bool addExplicitValidation = false)
@@ -1579,8 +1736,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return [.. methods];
             }
 
-            var parentClientProperties = Properties.ToDictionary(p => p.Name.ToVariableName());
-            var parentClientFields = Fields.ToDictionary(f => f.Name.ToVariableName());
+            var parentFields = new Dictionary<string, FieldProvider?>(StringComparer.Ordinal);
+            var parentFieldsIgnoringCase = new Dictionary<string, FieldProvider?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var parameter in ClientParameters)
+            {
+                if (parameter.InputParameter is { IsApiVersion: false } input && parameter.Field is { } field)
+                {
+                    var name = input is InputMethodParameter { ParamAlias: { } alias } ? alias : input.Name;
+                    AddFieldAlias(parentFields, name, field);
+                    AddFieldAlias(parentFieldsIgnoringCase, name, field);
+                }
+            }
 
             // Build factory accessor methods for the sub-clients
             foreach (var subClient in subClients)
@@ -1596,34 +1762,40 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 // Identify subclient-specific parameters by comparing with the parent's input parameters.
                 // Parameters present on both parent and subclient are shared (sourced from parent fields/properties).
-                var subClientSpecificParamNames = subClient._inputClient.Parameters
+                var subClientSpecificInputs = subClient._inputClient.Parameters
                     .Where(p => !IsSupersededByClientParameter(p, _effectiveClientParamNames.Value))
-                    .Select(p => p.Name)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    .ToHashSet();
 
                 // Populate constructor arguments, collecting subclient-specific params for the accessor method signature
                 foreach (var param in subClient._subClientInternalConstructorParams.Value)
                 {
-                    if (parentClientProperties.TryGetValue(param.Name, out var parentProperty))
+                    if (ReferenceEquals(param.Property, subClient.PipelineProperty))
                     {
-                        subClientConstructorArgs.Add(parentProperty);
+                        subClientConstructorArgs.Add(PipelineProperty);
                     }
-                    else if (parentClientFields.TryGetValue(param.Name, out var parentField))
+                    else if (ReferenceEquals(param, subClient._subClientEndpointParameter))
                     {
-                        subClientConstructorArgs.Add(parentField);
+                        subClientConstructorArgs.Add(EndpointField);
                     }
                     else if (param.Field?.WireInfo?.IsApiVersion == true)
                     {
-                        var correspondingApiVersionField = _apiVersionFields?
-                            .FirstOrDefault(fieldData => fieldData.ServiceNamespace?.Equals(subClient._inputClient.Namespace) == true);
-                        if (correspondingApiVersionField != null)
+                        if (GetApiVersionFieldForService(subClient._inputClient.Namespace) is { } versionField)
                         {
-                            subClientConstructorArgs.Add(correspondingApiVersionField.Field);
+                            subClientConstructorArgs.Add(versionField);
+                        }
+                        else
+                        {
+                            accessorMethodParams.Add(param);
+                            subClientConstructorArgs.Add(param);
                         }
                     }
-                    else if (subClientSpecificParamNames.Contains(param.Name))
+                    else if (param.InputParameter is { } input &&
+                        !subClientSpecificInputs.Contains(input) && FindParentField(input) is { } parentField)
                     {
-                        // This parameter is subclient-specific — expose it as an accessor method parameter.
+                        subClientConstructorArgs.Add(parentField);
+                    }
+                    else
+                    {
                         accessorMethodParams.Add(param);
                         subClientConstructorArgs.Add(param);
                     }
@@ -1675,6 +1847,42 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return [.. methods];
+
+            FieldProvider? FindParentField(InputParameter input)
+            {
+                if (_clientParameters.Value.ByInput.TryGetValue(input, out var parameter))
+                {
+                    return parameter.Parameter.Field;
+                }
+                var segmentName = input.MethodParameterSegments is { Count: > 0 } segments ? segments[0].Name : input.Name;
+                foreach (var name in new[] { input.Name, segmentName })
+                {
+                    if (parentFields.TryGetValue(name, out var field))
+                    {
+                        return field;
+                    }
+                }
+                foreach (var name in new[] { input.Name, segmentName })
+                {
+                    if (parentFieldsIgnoringCase.TryGetValue(name, out var field))
+                    {
+                        return field;
+                    }
+                }
+                return null;
+            }
+
+            static void AddFieldAlias(Dictionary<string, FieldProvider?> names, string name, FieldProvider field)
+            {
+                if (names.TryGetValue(name, out var previous) && !ReferenceEquals(previous, field))
+                {
+                    names[name] = null;
+                }
+                else
+                {
+                    names[name] = field;
+                }
+            }
         }
 
         protected sealed override IReadOnlyList<MethodProvider> BuildMethodsForBackCompatibility(IEnumerable<MethodProvider> originalMethods)
@@ -2045,8 +2253,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // Also add fields from _additionalClientFields
-            foreach (var field in _additionalClientFields.Value)
+            foreach (var entry in _additionalClientFields.Value)
             {
+                var field = entry.Field;
                 // Field names are like "_apiVersion", parameter names are like "ApiVersion"
                 var paramName = field.Name.TrimStart('_');
                 if (!paramsByName.ContainsKey(paramName))
