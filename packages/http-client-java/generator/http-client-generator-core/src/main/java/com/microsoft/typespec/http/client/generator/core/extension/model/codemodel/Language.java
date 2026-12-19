@@ -12,6 +12,7 @@ public class Language {
     private String description;
     private String summary;
     private String namespace;
+    private String packagePlacement;
     private String crossLanguageDefinitionId;
     private String comment;
 
@@ -109,6 +110,14 @@ public class Language {
      */
     public void setNamespace(String namespace) {
         this.namespace = namespace;
+    }
+
+    public String getPackagePlacement() {
+        return packagePlacement;
+    }
+
+    public void setPackagePlacement(String packagePlacement) {
+        this.packagePlacement = packagePlacement;
     }
 
     /**

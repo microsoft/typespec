@@ -7,6 +7,7 @@ package _specs_.azure.core.authentication.configurations.implementation;
 import com.azure.core.annotation.ExpectedResponses;
 import com.azure.core.annotation.Get;
 import com.azure.core.annotation.Host;
+import com.azure.core.annotation.HostParam;
 import com.azure.core.annotation.ReturnType;
 import com.azure.core.annotation.ServiceInterface;
 import com.azure.core.annotation.ServiceMethod;
@@ -38,6 +39,20 @@ public final class ConfigurationsClientImpl {
     private final ConfigurationsClientService service;
 
     /**
+     * Service host.
+     */
+    private final String endpoint;
+
+    /**
+     * Gets Service host.
+     *
+     * @return the endpoint value.
+     */
+    public String getEndpoint() {
+        return this.endpoint;
+    }
+
+    /**
      * The HTTP pipeline to send requests through.
      */
     private final HttpPipeline httpPipeline;
@@ -67,19 +82,22 @@ public final class ConfigurationsClientImpl {
 
     /**
      * Initializes an instance of ConfigurationsClient client.
+     *
+     * @param endpoint Service host.
      */
-    public ConfigurationsClientImpl() {
+    public ConfigurationsClientImpl(String endpoint) {
         this(new HttpPipelineBuilder().policies(new UserAgentPolicy(), new RetryPolicy()).build(),
-            JacksonAdapter.createDefaultSerializerAdapter());
+            JacksonAdapter.createDefaultSerializerAdapter(), endpoint);
     }
 
     /**
      * Initializes an instance of ConfigurationsClient client.
      * 
      * @param httpPipeline The HTTP pipeline to send requests through.
+     * @param endpoint Service host.
      */
-    public ConfigurationsClientImpl(HttpPipeline httpPipeline) {
-        this(httpPipeline, JacksonAdapter.createDefaultSerializerAdapter());
+    public ConfigurationsClientImpl(HttpPipeline httpPipeline, String endpoint) {
+        this(httpPipeline, JacksonAdapter.createDefaultSerializerAdapter(), endpoint);
     }
 
     /**
@@ -87,10 +105,12 @@ public final class ConfigurationsClientImpl {
      * 
      * @param httpPipeline The HTTP pipeline to send requests through.
      * @param serializerAdapter The serializer to serialize an object into a string.
+     * @param endpoint Service host.
      */
-    public ConfigurationsClientImpl(HttpPipeline httpPipeline, SerializerAdapter serializerAdapter) {
+    public ConfigurationsClientImpl(HttpPipeline httpPipeline, SerializerAdapter serializerAdapter, String endpoint) {
         this.httpPipeline = httpPipeline;
         this.serializerAdapter = serializerAdapter;
+        this.endpoint = endpoint;
         this.service
             = RestProxy.create(ConfigurationsClientService.class, this.httpPipeline, this.getSerializerAdapter());
     }
@@ -108,7 +128,8 @@ public final class ConfigurationsClientImpl {
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
         @UnexpectedResponseExceptionType(HttpResponseException.class)
-        Mono<Response<Void>> defaultConfiguration(RequestOptions requestOptions, Context context);
+        Mono<Response<Void>> defaultConfiguration(@HostParam("endpoint") String endpoint, RequestOptions requestOptions,
+            Context context);
 
         @Get("/azure/core/authentication/configurations/default")
         @ExpectedResponses({ 204 })
@@ -116,7 +137,8 @@ public final class ConfigurationsClientImpl {
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
         @UnexpectedResponseExceptionType(HttpResponseException.class)
-        Response<Void> defaultConfigurationSync(RequestOptions requestOptions, Context context);
+        Response<Void> defaultConfigurationSync(@HostParam("endpoint") String endpoint, RequestOptions requestOptions,
+            Context context);
 
         @Get("/azure/core/authentication/configurations/government")
         @ExpectedResponses({ 204 })
@@ -124,7 +146,8 @@ public final class ConfigurationsClientImpl {
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
         @UnexpectedResponseExceptionType(HttpResponseException.class)
-        Mono<Response<Void>> governmentConfiguration(RequestOptions requestOptions, Context context);
+        Mono<Response<Void>> governmentConfiguration(@HostParam("endpoint") String endpoint,
+            RequestOptions requestOptions, Context context);
 
         @Get("/azure/core/authentication/configurations/government")
         @ExpectedResponses({ 204 })
@@ -132,7 +155,8 @@ public final class ConfigurationsClientImpl {
         @UnexpectedResponseExceptionType(value = ResourceNotFoundException.class, code = { 404 })
         @UnexpectedResponseExceptionType(value = ResourceModifiedException.class, code = { 409 })
         @UnexpectedResponseExceptionType(HttpResponseException.class)
-        Response<Void> governmentConfigurationSync(RequestOptions requestOptions, Context context);
+        Response<Void> governmentConfigurationSync(@HostParam("endpoint") String endpoint,
+            RequestOptions requestOptions, Context context);
     }
 
     /**
@@ -147,7 +171,8 @@ public final class ConfigurationsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> defaultConfigurationWithResponseAsync(RequestOptions requestOptions) {
-        return FluxUtil.withContext(context -> service.defaultConfiguration(requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.defaultConfiguration(this.getEndpoint(), requestOptions, context));
     }
 
     /**
@@ -162,7 +187,7 @@ public final class ConfigurationsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> defaultConfigurationWithResponse(RequestOptions requestOptions) {
-        return service.defaultConfigurationSync(requestOptions, Context.NONE);
+        return service.defaultConfigurationSync(this.getEndpoint(), requestOptions, Context.NONE);
     }
 
     /**
@@ -177,7 +202,8 @@ public final class ConfigurationsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> governmentConfigurationWithResponseAsync(RequestOptions requestOptions) {
-        return FluxUtil.withContext(context -> service.governmentConfiguration(requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.governmentConfiguration(this.getEndpoint(), requestOptions, context));
     }
 
     /**
@@ -192,6 +218,6 @@ public final class ConfigurationsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> governmentConfigurationWithResponse(RequestOptions requestOptions) {
-        return service.governmentConfigurationSync(requestOptions, Context.NONE);
+        return service.governmentConfigurationSync(this.getEndpoint(), requestOptions, Context.NONE);
     }
 }

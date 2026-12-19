@@ -15,6 +15,7 @@ import com.azure.core.http.policy.HttpLogOptions;
 import com.azure.core.test.TestMode;
 import com.azure.core.test.TestProxyTestBase;
 import com.azure.core.test.utils.MockTokenCredential;
+import com.azure.core.util.Configuration;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 
 class ConfigurationsClientTestBase extends TestProxyTestBase {
@@ -23,6 +24,7 @@ class ConfigurationsClientTestBase extends TestProxyTestBase {
     @Override
     protected void beforeTest() {
         ConfigurationsClientBuilder configurationsClientbuilder = new ConfigurationsClientBuilder()
+            .endpoint(Configuration.getGlobalConfiguration().get("ENDPOINT", "http://localhost:3000/public"))
             .httpClient(getHttpClientOrUsePlayback(getHttpClients().findFirst().orElse(null)))
             .httpLogOptions(new HttpLogOptions().setLogLevel(HttpLogDetailLevel.BASIC));
         if (getTestMode() == TestMode.PLAYBACK) {

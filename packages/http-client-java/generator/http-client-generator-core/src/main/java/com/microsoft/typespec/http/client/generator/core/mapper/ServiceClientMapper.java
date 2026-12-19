@@ -16,6 +16,7 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Class
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethod;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientMethodParameter;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Constructor;
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.EnumType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.IType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.MethodGroupClient;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ParameterSynthesizedOrigin;
@@ -32,6 +33,7 @@ import com.microsoft.typespec.http.client.generator.core.util.SchemaUtil;
 import io.clientcore.core.utils.CoreUtils;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -403,6 +405,22 @@ public class ServiceClientMapper implements IMapper<CodeModel, ServiceClient> {
                 securityInfoInJavaSettings.setHeaderName(settings.getKeyCredentialHeaderName());
             }
             securityInfo = securityInfoInJavaSettings;
+        }
+        if ((settings.isAzureV1() || settings.isAzureV2())
+            && client.getAudience() != null
+            && securityInfo.getSecurityTypes().contains(Scheme.SecuritySchemeType.OAUTH2)) {
+            securityInfo.setAudience((EnumType) Mappers.getChoiceMapper().map(client.getAudience()));
+            // Catalog scopes replace inferred defaults, not explicit token credential scopes.
+            if (!CoreUtils.isNullOrEmpty(client.getAudienceDefaultScopes())
+                && !(settings.getCredentialTypes() != null
+                    && !settings.getCredentialTypes().contains(JavaSettings.CredentialType.NONE)
+                    && settings.getCredentialTypes().contains(JavaSettings.CredentialType.TOKEN_CREDENTIAL)
+                    && !CoreUtils.isNullOrEmpty(settings.getCredentialScopes()))) {
+                securityInfo.setScopes(client.getAudienceDefaultScopes()
+                    .stream()
+                    .map(ClassType.STRING::defaultValueExpression)
+                    .collect(Collectors.toCollection(LinkedHashSet::new)));
+            }
         }
         builder.securityInfo(securityInfo);
 

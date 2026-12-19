@@ -8,6 +8,7 @@ import _specs_.azure.core.authentication.configurations.implementation.Configura
 import com.azure.core.annotation.Generated;
 import com.azure.core.annotation.ServiceClientBuilder;
 import com.azure.core.client.traits.ConfigurationTrait;
+import com.azure.core.client.traits.EndpointTrait;
 import com.azure.core.client.traits.HttpTrait;
 import com.azure.core.client.traits.TokenCredentialTrait;
 import com.azure.core.credential.TokenCredential;
@@ -43,8 +44,9 @@ import java.util.Objects;
  * A builder for creating a new instance of the ConfigurationsClient type.
  */
 @ServiceClientBuilder(serviceClients = { ConfigurationsClient.class, ConfigurationsAsyncClient.class })
-public final class ConfigurationsClientBuilder implements HttpTrait<ConfigurationsClientBuilder>,
-    ConfigurationTrait<ConfigurationsClientBuilder>, TokenCredentialTrait<ConfigurationsClientBuilder> {
+public final class ConfigurationsClientBuilder
+    implements HttpTrait<ConfigurationsClientBuilder>, ConfigurationTrait<ConfigurationsClientBuilder>,
+    TokenCredentialTrait<ConfigurationsClientBuilder>, EndpointTrait<ConfigurationsClientBuilder> {
     @Generated
     private static final String SDK_NAME = "name";
 
@@ -52,7 +54,23 @@ public final class ConfigurationsClientBuilder implements HttpTrait<Configuratio
     private static final String SDK_VERSION = "version";
 
     @Generated
-    private static final String[] DEFAULT_SCOPES = new String[] { "https://api.loganalytics.us/.default" };
+    private static final String[] DEFAULT_SCOPES = new String[] { "https://api.loganalytics.io/.default" };
+
+    @Generated
+    private String[] scopes = DEFAULT_SCOPES;
+
+    /**
+     * Sets the audience used to authenticate with Microsoft Entra ID. Passing null resets the token scopes to their
+     * defaults.
+     *
+     * @param audience the resource identifier, not a scope. The builder appends {@code /.default}.
+     * @return the ConfigurationsClientBuilder.
+     */
+    @Generated
+    public ConfigurationsClientBuilder audience(ConfigurationsAudience audience) {
+        this.scopes = audience == null ? DEFAULT_SCOPES : new String[] { audience.getValue() + "/.default" };
+        return this;
+    }
 
     @Generated
     private static final Map<String, String> PROPERTIES
@@ -196,6 +214,22 @@ public final class ConfigurationsClientBuilder implements HttpTrait<Configuratio
     }
 
     /*
+     * The service endpoint
+     */
+    @Generated
+    private String endpoint;
+
+    /**
+     * {@inheritDoc}.
+     */
+    @Generated
+    @Override
+    public ConfigurationsClientBuilder endpoint(String endpoint) {
+        this.endpoint = endpoint;
+        return this;
+    }
+
+    /*
      * The retry policy that will attempt to retry failed requests, if applicable.
      */
     @Generated
@@ -222,8 +256,9 @@ public final class ConfigurationsClientBuilder implements HttpTrait<Configuratio
     private ConfigurationsClientImpl buildInnerClient() {
         this.validateClient();
         HttpPipeline localPipeline = (pipeline != null) ? pipeline : createHttpPipeline();
-        ConfigurationsClientImpl client
-            = new ConfigurationsClientImpl(localPipeline, JacksonAdapter.createDefaultSerializerAdapter());
+        String localEndpoint = (endpoint != null) ? endpoint : "http://localhost:3000/public";
+        ConfigurationsClientImpl client = new ConfigurationsClientImpl(localPipeline,
+            JacksonAdapter.createDefaultSerializerAdapter(), localEndpoint);
         return client;
     }
 
@@ -257,7 +292,7 @@ public final class ConfigurationsClientBuilder implements HttpTrait<Configuratio
         policies.add(ClientBuilderUtil.validateAndGetRetryPolicy(retryPolicy, retryOptions, new RetryPolicy()));
         policies.add(new AddDatePolicy());
         if (tokenCredential != null) {
-            policies.add(new BearerTokenAuthenticationPolicy(tokenCredential, DEFAULT_SCOPES));
+            policies.add(new BearerTokenAuthenticationPolicy(tokenCredential, scopes));
         }
         this.pipelinePolicies.stream()
             .filter(p -> p.getPipelinePosition() == HttpPipelinePosition.PER_RETRY)
