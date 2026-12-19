@@ -359,6 +359,30 @@ describe("compiler: cli", () => {
         );
       });
 
+      it("replaces inherited rulesets while retaining parent and child rule settings", async () => {
+        host.addTypeSpecFile(
+          "ws/base.yaml",
+          stringify({
+            linter: { extends: ["file:./missing.yaml"], enable: { [unusedUsing]: true } },
+          }),
+        );
+        host.addTypeSpecFile(
+          "ws/replacement.yaml",
+          stringify({ enable: { [unusedTemplate]: true } }),
+        );
+
+        expectDiagnostics(
+          await diagnose(
+            { "linter-ruleset": ["file:./replacement.yaml"] },
+            {
+              extends: "./base.yaml",
+              linter: { disable: { [unusedTemplate]: "Not applicable" } },
+            },
+          ),
+          { code: unusedUsing },
+        );
+      });
+
       it("combines repeated rulesets and resolves CLI files relative to cwd", async () => {
         host.addTypeSpecFile("ws/configs/override.yaml", stringify({}));
         host.addTypeSpecFile("ws/rules/first.yaml", stringify({ enable: { [unusedUsing]: true } }));
