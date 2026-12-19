@@ -60,15 +60,36 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
-        public async Task AmbiguousAcronymTypeNamePreservesLastContract()
+        public async Task AmbiguousAcronymTypeNamePreservesLastContract(
+            [Values("IpXYZModel", "IpXYZRequest")] string inputName,
+            [Values] bool lastContract, [Values] bool updateNamespace)
         {
-            var input = InputFactory.Model("IpXYZModel");
+            var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(
+                method: nameof(LegacyHybridTypeNamesPreserveExistingContracts));
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
-                    method: nameof(LegacyHybridTypeNamesPreserveExistingContracts)));
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
             var model = new ModelProvider(input);
-            Assert.AreEqual("IPXYZModel", model.Name);
-            Assert.IsNotNull(model.LastContractView);
+            if (updateNamespace)
+            {
+                _ = model.Name;
+                model.Update(@namespace: "Sample.Models");
+            }
+            Assert.AreEqual(inputName == "IpXYZModel" ? "IPXYZModel" : "IPXYZContent", model.Name);
+            Assert.IsNotNull(lastContract ? model.LastContractView : model.CustomCodeView);
+        }
+
+        [Test]
+        public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
+        {
+            var input = InputFactory.Model("PublicIpHTTPRequest");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
+            var model = new ModelProvider(input);
+            Assert.AreEqual("PublicIPHttpContent", model.Name);
+            Assert.AreEqual("PublicIPHttpContent", model.CustomCodeView?.Name);
         }
 
         [Test]

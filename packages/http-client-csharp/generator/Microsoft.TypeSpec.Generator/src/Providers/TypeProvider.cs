@@ -54,18 +54,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 typeName,
                 _declaringTypeName.Value);
             var originalName = BuildOriginalName();
-            if (customCodeView is not null || originalName is null ||
-                typeName == originalName || typeName != originalName.NormalizeCSharpAcronyms())
+            if (customCodeView is not null || originalName is null)
             {
                 return customCodeView;
             }
 
+            var normalizedOriginalName = originalName.NormalizeCSharpAcronyms();
+            var legacyOriginalName = originalName.NormalizeLegacyCSharpAcronyms();
+            if (typeName != normalizedOriginalName ||
+                (normalizedOriginalName == originalName && legacyOriginalName == originalName))
+            {
+                return null;
+            }
+
             // Namespace updates can reveal custom code after the generated name was normalized.
-            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
-                typeNamespace,
-                originalName,
-                _declaringTypeName.Value) ?? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
-                    typeNamespace, originalName.NormalizeLegacyCSharpAcronyms(), _declaringTypeName.Value);
+            return (originalName == typeName ? null : CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                typeNamespace, originalName, _declaringTypeName.Value)) ??
+                (legacyOriginalName != typeName && legacyOriginalName != originalName
+                    ? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                        typeNamespace, legacyOriginalName, _declaringTypeName.Value) : null);
         }
 
         private protected virtual TypeProvider? BuildLastContractView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
@@ -83,16 +90,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var normalizedOriginalName = originalName.NormalizeCSharpAcronyms();
-            if (normalizedOriginalName == originalName || typeName != normalizedOriginalName)
+            var legacyOriginalName = originalName.NormalizeLegacyCSharpAcronyms();
+            if (typeName != normalizedOriginalName ||
+                (normalizedOriginalName == originalName && legacyOriginalName == originalName))
             {
                 return null;
             }
 
-            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
-                typeNamespace,
-                originalName,
-                _declaringTypeName.Value) ?? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
-                    typeNamespace, originalName.NormalizeLegacyCSharpAcronyms(), _declaringTypeName.Value);
+            return (originalName == typeName ? null : CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                typeNamespace, originalName, _declaringTypeName.Value)) ??
+                (legacyOriginalName != typeName && legacyOriginalName != originalName
+                    ? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        typeNamespace, legacyOriginalName, _declaringTypeName.Value) : null);
         }
 
         private static string? GetDeclaringTypeName(TypeProvider? declaringTypeProvider)

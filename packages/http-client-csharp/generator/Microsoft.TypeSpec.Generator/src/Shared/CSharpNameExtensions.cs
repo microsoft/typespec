@@ -80,28 +80,40 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 
         private static int GetTokenEnd(string name, int start)
         {
-            foreach (var spelling in _ipVersionSpellings)
+            if (TryGetIpVersionSpellingLength(name, start, start == 0 && char.IsLower(name[0]), out var length))
             {
-                var comparison = start == 0 && char.IsLower(name[0]) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-                if (name.AsSpan(start).StartsWith(spelling, comparison) &&
-                    (start + spelling.Length == name.Length || char.IsUpper(name[start + spelling.Length])))
-                {
-                    return start + spelling.Length;
-                }
+                return start + length;
             }
 
             int end = start + 1;
             while (end < name.Length)
             {
-                if (char.IsUpper(name[end]) &&
+                if (TryGetIpVersionSpellingLength(name, end, allowCaseInsensitive: false, out _) ||
+                    (char.IsUpper(name[end]) &&
                     (!char.IsUpper(name[end - 1]) ||
-                    (end + 1 < name.Length && char.IsLower(name[end + 1]))))
+                    (end + 1 < name.Length && char.IsLower(name[end + 1])))))
                 {
                     break;
                 }
                 end++;
             }
             return end;
+        }
+
+        private static bool TryGetIpVersionSpellingLength(string name, int start, bool allowCaseInsensitive, out int length)
+        {
+            var comparison = allowCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            foreach (var spelling in _ipVersionSpellings)
+            {
+                if (name.AsSpan(start).StartsWith(spelling, comparison) &&
+                    (start + spelling.Length == name.Length || char.IsUpper(name[start + spelling.Length])))
+                {
+                    length = spelling.Length;
+                    return true;
+                }
+            }
+            length = 0;
+            return false;
         }
 
         private static bool TryNormalizeAcronymToken(string token, out string normalizedToken, bool useCamelCase = false)

@@ -7,4 +7,5 @@ namespace Sample.Models
     public partial class IoContent { }
     public partial class IPHTTPContent { }
     public partial class IPXYZModel { }
+    public partial class IPXYZContent { }
 }

@@ -40,6 +40,25 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual("wire-address", property.WireInfo?.SerializedName);
         }
 
+        [TestCase("SASExpirationTime", "SASExpirationOn")]
+        [TestCase("HTTPStartTime", "HTTPStartOn")]
+        [TestCase("VMCreationTime", "VMCreationOn")]
+        [TestCase("IDDeletionTime", "IDDeletionOn")]
+        [TestCase("PublicIpHTTPStartTime", "PublicIPHTTPStartOn")]
+        [TestCase("IpXYZStartTime", "IPXYZStartOn")]
+        public async Task AcronymDateTimeStemPreservesLastContract(string inputName, string expectedName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time")]);
+            var property = new ModelProvider(input).Properties.Single();
+            Assert.AreEqual(expectedName, property.Name);
+            Assert.AreEqual("wire-time", property.WireInfo?.SerializedName);
+        }
+
         [Test]
         public void ConstructorOverrideChecksDoNotRepeatedlyScanTheHierarchy()
         {

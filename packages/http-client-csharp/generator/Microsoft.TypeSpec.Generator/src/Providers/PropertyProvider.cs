@@ -142,13 +142,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // Both the current and previous conventions render date-time names as <stem>On. Requiring
                     // that suffix on the contract name prevents a removed property such as StartDate from being
                     // mistaken for the historical name of StartTime even though both normalize to StartsOn.
-                    var specStem = identifierName.NormalizeCSharpAcronyms().GetDateTimeStem();
-                    previousProperty = specStem is null
-                        ? null
-                        : lastContractProperties?.FirstOrDefault(p =>
-                            HasDateTimeStem(p.Name, specStem, enclosingTypeName) &&
-                            p.Type.WithNullable(false).Equals(Type.WithNullable(false)) &&
-                            !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType));
+                    var rawStem = identifierName.GetDateTimeStem();
+                    var legacyStem = identifierName.NormalizeLegacyCSharpAcronyms().GetDateTimeStem();
+                    var canonicalStem = identifierName.NormalizeCSharpAcronyms().GetDateTimeStem();
+                    previousProperty = FindPreviousDateTimePropertyByStem(lastContractProperties, rawStem, inputProperty, enclosingType)
+                        ?? (legacyStem != rawStem
+                            ? FindPreviousDateTimePropertyByStem(lastContractProperties, legacyStem, inputProperty, enclosingType) : null)
+                        ?? (canonicalStem != rawStem && canonicalStem != legacyStem
+                            ? FindPreviousDateTimePropertyByStem(lastContractProperties, canonicalStem, inputProperty, enclosingType) : null);
                 }
                 identifierName = previousProperty?.Name ?? canonicalName;
             }
@@ -253,6 +254,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return contractName.EndsWith("On", StringComparison.Ordinal) &&
                 contractName.GetDateTimeStem() == specStem;
         }
+
+        private PropertyProvider? FindPreviousDateTimePropertyByStem(
+            IEnumerable<PropertyProvider>? properties, string? stem, InputProperty inputProperty, TypeProvider enclosingType)
+            => stem is null ? null : properties?.FirstOrDefault(property =>
+                HasDateTimeStem(property.Name, stem, enclosingType.Name) &&
+                property.Type.WithNullable(false).Equals(Type.WithNullable(false)) &&
+                !IsClaimedBySiblingProperty(property.Name, inputProperty, enclosingType));
 
         private static bool IsClaimedBySiblingProperty(
             string contractName,

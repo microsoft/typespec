@@ -58,6 +58,19 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
+        public async Task LegacyEnumCustomizationTakesPrecedenceOverDirectContract()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(LegacyHybridEnumMemberPreservesExistingContract)),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire-value")], isExtensible: true);
+            var value = EnumProvider.Create(input).EnumValues.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", value.Name);
+            Assert.AreEqual("wire-value", value.Value);
+        }
+
+        [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(
             [Values("Fixed", "Extensible")] string shape,
             [Values] bool previouslyExperimental,

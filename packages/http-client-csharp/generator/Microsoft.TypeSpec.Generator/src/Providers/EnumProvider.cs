@@ -165,15 +165,21 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     normalizedNames[i] = normalizedName;
                     continue;
                 }
+
+                var legacyName = name.NormalizeLegacyCSharpAcronyms();
+                var canAdoptLegacyName = legacyName != name && !previousNames.Contains(legacyName, StringComparer.Ordinal);
+                if (canAdoptLegacyName && IsCustomizedValueName(legacyName))
+                {
+                    normalizedNames[i] = legacyName;
+                    continue;
+                }
                 if (lastContractNames.Contains(name, StringComparer.Ordinal))
                 {
                     normalizedNames[i] = name;
                     continue;
                 }
 
-                var legacyName = name.NormalizeLegacyCSharpAcronyms();
-                normalizedNames[i] = legacyName != name && !previousNames.Contains(legacyName, StringComparer.Ordinal) &&
-                    (IsCustomizedValueName(legacyName) || lastContractNames.Contains(legacyName, StringComparer.Ordinal))
+                normalizedNames[i] = canAdoptLegacyName && lastContractNames.Contains(legacyName, StringComparer.Ordinal)
                     ? legacyName : normalizedName;
             }
             return normalizedNames;

@@ -484,14 +484,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
             var typeNamespace = BuildNamespace();
             var sourceInputModel = CodeModelGenerator.Instance.SourceInputModel;
             var legacyName = RenameModelSuffix(name.NormalizeLegacyCSharpAcronyms());
+            if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, renamedName, DeclaringTypeName) is not null)
+            {
+                return renamedName;
+            }
             if (legacyName != renamedName &&
-                (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null ||
-                 sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null))
+                sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null)
             {
                 return legacyName;
             }
-            if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, normalizedName, DeclaringTypeName) is not null ||
-                sourceInputModel.FindForTypeInLastContract(typeNamespace, normalizedName, DeclaringTypeName) is not null)
+            if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, normalizedName, DeclaringTypeName) is not null)
+            {
+                return normalizedName;
+            }
+            if (legacyName != renamedName &&
+                sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null)
+            {
+                return legacyName;
+            }
+            if (sourceInputModel.FindForTypeInLastContract(typeNamespace, normalizedName, DeclaringTypeName) is not null)
             {
                 return normalizedName;
             }
@@ -557,7 +568,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return null;
             }
 
-            return buildView(RenameModelSuffix(originalName.NormalizeLegacyCSharpAcronyms()), typeNamespace) ??
+            var legacyRenamedName = RenameModelSuffix(originalName.NormalizeLegacyCSharpAcronyms());
+            return (legacyRenamedName != renamedName ? buildView(legacyRenamedName, typeNamespace) : null) ??
                 buildView(originalName, typeNamespace) ??
                 (normalizedOriginalName == originalName ? null : buildView(normalizedOriginalName, typeNamespace));
         }
