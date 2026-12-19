@@ -16,14 +16,6 @@ namespace Microsoft.TypeSpec.Generator
 {
     internal class MethodSignatureHelper
     {
-        internal static bool IsPublicApi(TypeProvider type)
-        {
-            var modifiers = type.DeclarationModifiers;
-            return (modifiers.HasFlag(TypeSignatureModifiers.Public) || modifiers.HasFlag(TypeSignatureModifiers.Protected))
-                && !modifiers.HasFlag(TypeSignatureModifiers.Private)
-                && (type.DeclaringTypeProvider is null || IsPublicApi(type.DeclaringTypeProvider));
-        }
-
         internal static bool IsPublicApi(MethodSignatureBase signature)
             => IsPublicApi(signature.Modifiers, signature.Attributes);
 

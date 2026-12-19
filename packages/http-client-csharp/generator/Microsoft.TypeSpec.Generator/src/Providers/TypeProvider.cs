@@ -27,20 +27,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private protected string? DeclaringTypeName => _declaringTypeName.Value;
         private readonly InputType? _inputType;
         private readonly Dictionary<string, PropertyProvider> _generatedPropertiesBySpecName = new(StringComparer.Ordinal);
-        private readonly Dictionary<InputModelType, PropertyNameClaims> _propertyNameClaims = [];
-
-        internal PropertyNameClaims GetPropertyNameClaims(InputProperty input)
-        {
-            if (input.EnclosingType is { } owner)
-            {
-                if (_propertyNameClaims.TryGetValue(owner, out var claims) && claims.Matches(this))
-                {
-                    return claims;
-                }
-                return _propertyNameClaims[owner] = new PropertyNameClaims(this, owner.Properties);
-            }
-            return new PropertyNameClaims(this, [input]);
-        }
 
         protected TypeProvider(InputType? inputType = default)
         {
@@ -78,8 +64,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 typeNamespace,
                 originalName,
-                _declaringTypeName.Value) ??
-                CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                _declaringTypeName.Value) ?? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                     typeNamespace, originalName.NormalizeLegacyCSharpAcronyms(), _declaringTypeName.Value);
         }
 
@@ -106,8 +91,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
                 typeNamespace,
                 originalName,
-                _declaringTypeName.Value) ??
-                CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                _declaringTypeName.Value) ?? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
                     typeNamespace, originalName.NormalizeLegacyCSharpAcronyms(), _declaringTypeName.Value);
         }
 
@@ -827,64 +811,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected abstract string BuildRelativeFilePath();
         protected abstract string BuildName();
 
-        private protected virtual string BuildNameWithoutCollisionCheck() => BuildName();
-
-        private protected virtual string BuildCollisionFallbackName() => BuildOriginalName() ?? BuildNameWithoutCollisionCheck();
-
-        internal readonly record struct TypeNameCandidate(
-            string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping);
-
-        internal TypeNameCandidate GetNameForCollisionCheck()
-        {
-            var name = BuildNameWithoutCollisionCheck();
-            var originalName = BuildCollisionFallbackName();
-            var typeNamespace = BuildNamespace();
-            var customType = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name, DeclaringTypeName);
-            return new(name, customType?.Name ?? name, originalName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
-                _inputType is { IsExactName: false } && name != originalName && name == NormalizeTypeName(originalName),
-                CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
-        }
-
         /// <summary>
         /// Gets the original identifier for compatibility lookup before acronym normalization,
         /// or null when the name must be used exactly as specified.
         /// </summary>
         protected virtual string? BuildOriginalName() => _inputType is { IsExactName: false } ? _inputType.Name.ToIdentifierName() : null;
-
-        protected internal virtual bool IsReservedPropertyName(string name)
-            => CustomCodeView?.Methods.Any(method => method.Signature.Name == name) == true;
-
-        private HashSet<string>? _customizedMemberNames;
-        private TypeProvider? _customizedMemberView;
-
-        protected bool HasCustomMember(string name)
-        {
-            var view = CustomCodeView;
-            var names = _customizedMemberNames;
-            if (names is null || !ReferenceEquals(view, _customizedMemberView))
-            {
-                names = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var property in view?.Properties ?? [])
-                {
-                    names.Add(property.Name);
-                    if (property.OriginalName is { } original)
-                    {
-                        names.Add(original);
-                    }
-                }
-                foreach (var field in view?.Fields ?? [])
-                {
-                    names.Add(field.Name);
-                    if (field.OriginalName is { } original)
-                    {
-                        names.Add(original);
-                    }
-                }
-                _customizedMemberNames = names;
-                _customizedMemberView = view;
-            }
-            return names.Contains(name);
-        }
 
         protected string NormalizeTypeNameForNewContract(string name)
             => NormalizeTypeNameForNewContract(name, BuildNamespace(), _declaringTypeName.Value, NormalizeTypeName);
@@ -924,17 +855,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 typeNamespace,
                 name,
                 declaringTypeName);
-            if (lastContractType is not null)
-            {
-                return name;
-            }
-            return legacyName != name && CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
-                typeNamespace, legacyName, declaringTypeName) is not null ? legacyName : normalizedName;
+            return lastContractType is not null ? name
+                : CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                    typeNamespace, legacyName, declaringTypeName) is not null ? legacyName : normalizedName;
         }
 
-        private protected virtual string NormalizeTypeName(string name)
-            => _inputType is InputModelType { Access: "internal" } or InputEnumType { Access: "internal" }
-                ? name : name.NormalizeCSharpAcronyms();
+        private protected virtual string NormalizeTypeName(string name) => name.NormalizeCSharpAcronyms();
 
         /// <summary>
         /// Resets only the cached methods so they are rebuilt on next access.
@@ -957,7 +883,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _methods = null;
             _properties = null;
             _generatedPropertiesBySpecName.Clear();
-            _propertyNameClaims.Clear();
             _fields = null;
             ResetConstructors();
             _implements = null;

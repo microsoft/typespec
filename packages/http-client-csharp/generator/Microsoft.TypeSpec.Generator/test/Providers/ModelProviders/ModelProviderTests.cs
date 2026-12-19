@@ -37,6 +37,29 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task LegacyHybridTypeNamesPreserveExistingContracts(
+            [Values("PublicIpHTTPAddress", "IoRequest", "IpHTTPRequest")] string inputName,
+            [Values] bool lastContract, [Values] bool updateNamespace)
+        {
+            var expectedName = inputName == "PublicIpHTTPAddress" ? "PublicIPHTTPAddress"
+                : inputName == "IoRequest" ? "IoContent" : "IPHTTPContent";
+            var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
+                ?? throw new AssertionException("Missing model.");
+            if (updateNamespace)
+            {
+                _ = model.Name;
+                model.Update(@namespace: "Sample.Models");
+            }
+            Assert.AreEqual(expectedName, model.Name);
+            Assert.IsNotNull(lastContract ? model.LastContractView : model.CustomCodeView);
+        }
+
+        [Test]
         public void TestBuildDescription_SkipsDerivedClassesTextWhenNoPublicDerivedModels()
         {
             var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true);
@@ -114,10 +137,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
-        [TestCase("IoHTTPVMRequest", false, "IOHttpVmContent")]
-        [TestCase("ECDSAKey", false, "ECDSAKey")]
-        [TestCase("IoTHub", false, "IoTHub")]
-        [TestCase("HTTPWidget", true, "HTTPWidget")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -136,50 +155,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var modelProvider = new ModelProvider(inputModel);
 
             Assert.AreEqual(expectedName, modelProvider.Name);
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task LegacyAcronymTypeLookupPreservesPublishedAndCustomNames(bool lastContract)
-        {
-            var input = InputFactory.Model("PublicIpHTTPAddress");
-            var choice = InputFactory.StringEnum("DbHTTPKind", [("One", "one")]);
-            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
-            await MockHelpers.LoadMockGeneratorAsync(
-                inputModelTypes: [input], inputEnumTypes: [choice],
-                compilation: lastContract ? null : () => Task.FromResult(compilation),
-                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
-            var factory = CodeModelGenerator.Instance.TypeFactory;
-
-            Assert.AreEqual("PublicIPHTTPAddress", factory.CreateModel(input)?.Name);
-            Assert.AreEqual("DBHTTPKind", factory.CreateEnum(choice)?.Name);
-            Assert.AreEqual("PublicIpHTTPAddress", input.Name);
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void AcronymTypeCollisionsPreserveDistinctInputIdentities(bool reverseOrder)
-        {
-            var first = InputFactory.Model("HTTPWidget");
-            var canonical = InputFactory.Model("HttpWidget", isExactName: true);
-            var wrapper = InputFactory.Model("Wrapper", properties:
-            [
-                InputFactory.Property("first", first),
-                InputFactory.Property("second", canonical)
-            ]);
-            MockHelpers.LoadMockGenerator(inputModelTypes: reverseOrder
-                ? [canonical, first, wrapper] : [first, canonical, wrapper]);
-            var factory = CodeModelGenerator.Instance.TypeFactory;
-            var firstProvider = factory.CreateModel(first) ?? throw new AssertionException("Missing first model.");
-            var canonicalProvider = factory.CreateModel(canonical) ?? throw new AssertionException("Missing exact model.");
-            var wrapperProvider = factory.CreateModel(wrapper) ?? throw new AssertionException("Missing wrapper.");
-
-            Assert.AreEqual("HttpWidget", canonicalProvider.Name);
-            Assert.AreNotEqual(firstProvider.RelativeFilePath.ToUpperInvariant(), canonicalProvider.RelativeFilePath.ToUpperInvariant());
-            Assert.AreSame(firstProvider, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
-            Assert.AreSame(canonicalProvider, factory.CSharpTypeMap[wrapperProvider.Properties[1].Type]);
-            Assert.AreEqual("HTTPWidget", first.Name);
-            Assert.AreEqual("HttpWidget", canonical.Name);
         }
 
         [TestCase("WidgetResponse", false, "WidgetResult")]

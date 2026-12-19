@@ -54,37 +54,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Models", $"{Name}.cs");
 
         protected override string BuildName()
-            => _inputType is { } input && CodeModelGenerator.Instance.TypeFactory.ModelNames.TryGetValue(input, out var name)
-                ? name : BuildNameWithoutCollisionCheck();
-
-        private protected override string BuildNameWithoutCollisionCheck()
         {
-            var input = _inputType ?? throw new InvalidOperationException("An enum name requires input metadata.");
-            if (input.IsExactName)
+            if (_inputType!.IsExactName)
             {
-                return input.Name;
+                return _inputType.Name;
             }
 
-            return NormalizeTypeNameForNewContract(input.Name.ToIdentifierName());
-        }
-
-        private protected override string NormalizeTypeName(string name)
-        {
-            var normalized = base.NormalizeTypeName(name);
-            if (IsExtensible && normalized != name)
-            {
-                foreach (var value in _inputType?.Values ?? [])
-                {
-                    var original = value.IsExactName ? value.Name : value.Name.ToIdentifierName().NormalizeCSharpUrlSuffix();
-                    var candidate = value.IsExactName ? original : original.NormalizeCSharpAcronyms();
-                    if (normalized == original || normalized == candidate ||
-                        normalized == original + "Value" || normalized == candidate + "Value")
-                    {
-                        return name;
-                    }
-                }
-            }
-            return normalized;
+            return NormalizeTypeNameForNewContract(_inputType.Name.ToIdentifierName());
         }
         protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(_inputType!.Summary, _inputType.Doc) ?? FormattableStringHelpers.Empty;
 
@@ -174,61 +150,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var previousNames = inputValues.Select(v => GetGeneratedValueName(v, lastContractNames)).ToArray();
             var normalizedNames = new string[previousNames.Length];
-            var protectedNames = new bool[previousNames.Length];
             for (int i = 0; i < previousNames.Length; i++)
             {
                 var name = previousNames[i];
                 var legacyName = name.NormalizeLegacyCSharpAcronyms();
-                if (!inputValues[i].IsExactName && legacyName != name &&
+                if (!inputValues[i].IsExactName &&
                     (IsCustomizedValueName(legacyName) || lastContractNames.Contains(legacyName, StringComparer.Ordinal)))
                 {
-                    normalizedNames[i] = legacyName;
-                    protectedNames[i] = true;
-                    continue;
+                    name = legacyName;
                 }
                 if (inputValues[i].IsExactName || IsCustomizedValueName(name))
                 {
                     normalizedNames[i] = name;
-                    protectedNames[i] = true;
                     continue;
                 }
 
-                var normalizedName = MethodSignatureHelper.IsPublicApi(this)
-                    ? name.NormalizeCSharpAcronyms() : name;
+                var normalizedName = name.NormalizeCSharpAcronyms();
                 normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
                     ? name
                     : normalizedName;
-            }
-
-            var candidateCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var candidate in normalizedNames)
-            {
-                candidateCounts.TryGetValue(candidate, out var count);
-                candidateCounts[candidate] = count + 1;
-            }
-            var candidateNames = normalizedNames.ToHashSet(StringComparer.Ordinal);
-            var rawNames = previousNames.ToHashSet(StringComparer.Ordinal);
-            var previousFields = LastContractView?.Fields.Select(field => field.Name).ToHashSet(StringComparer.Ordinal) ?? [];
-            var previousMembers = lastContractNames.ToHashSet(StringComparer.Ordinal);
-            var customMethods = CustomCodeView?.Methods.Select(method => method.Signature.Name).ToHashSet(StringComparer.Ordinal) ?? [];
-            for (int i = 0; i < normalizedNames.Length; i++)
-            {
-                var name = normalizedNames[i];
-                if (name == previousNames[i] || inputValues[i].IsExactName ||
-                    previousMembers.Contains(name) || protectedNames[i])
-                {
-                    continue;
-                }
-
-                if (name == Name ||
-                    customMethods.Contains(name) || previousFields.Contains(name) ||
-                    (IsExtensible && (previousMembers.Contains(name + "Value") ||
-                        candidateNames.Contains(name + "Value") ||
-                        (name.EndsWith("Value", StringComparison.Ordinal) && candidateNames.Contains(name[..^5])))) ||
-                    candidateCounts[name] > 1 || rawNames.Contains(name))
-                {
-                    normalizedNames[i] = previousNames[i];
-                }
             }
             return normalizedNames;
         }

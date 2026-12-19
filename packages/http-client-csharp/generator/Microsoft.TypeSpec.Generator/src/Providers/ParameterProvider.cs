@@ -63,14 +63,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
         public InputParameter? InputParameter { get; private set; }
 
         /// <summary>
-        /// Indicates that the name of this parameter was explicitly configured by input or a factory, so it is exempt from
+        /// Indicates that the name of this parameter was explicitly configured, so it is exempt from
         /// back-compat renaming. Note that this only guarantees the configured spelling is not replaced by
         /// a previously-published name; a parameter derived from a property still goes through
         /// <c>ToVariableName</c>, so its casing may differ from the property's verbatim declaration name.
         /// </summary>
-        internal bool IsExactName { get; private set; }
-        internal bool HasGeneratedName { get; private set; }
-        private bool _preserveVariableName;
+        internal bool IsExactName { get; private init; }
 
         /// <summary>
         /// Creates a <see cref="ParameterProvider"/> from an <see cref="InputParameter"/>.
@@ -82,8 +80,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             Name = !inputParameter.IsExactName && inputParameter.Type.IsDateTimeInputType()
                 ? inputParameter.Name.NormalizeDateTimeSuffix()
                 : inputParameter.Name;
-            if (!inputParameter.IsExactName && inputParameter.Scope != InputParameterScope.Client &&
-                inputParameter.Access is not ("internal" or "private" or "private protected"))
+            if (!inputParameter.IsExactName && inputParameter.Scope != InputParameterScope.Client)
             {
                 Name = Name.NormalizeCSharpAcronyms(useCamelCase: true);
             }
@@ -117,7 +114,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
             Location = inputParameter.ToParameterLocation();
             Attributes = [];
             IsExactName = inputParameter.IsExactName;
-            HasGeneratedName = true;
         }
 
         public ParameterProvider(
@@ -201,9 +197,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 SpreadSource = SpreadSource,
                 InputParameter = InputParameter,
-                IsExactName = IsExactName,
-                HasGeneratedName = HasGeneratedName,
-                _preserveVariableName = _preserveVariableName
+                IsExactName = IsExactName
             };
         }
 
@@ -252,9 +246,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             if (parameter._asVariable == null)
             {
+                var variableName = parameter.InputParameter?.IsExactName == true
+                    ? parameter.Name
+                    : parameter.Name.Length > 0 && char.IsLower(parameter.Name[0])
+                        ? parameter.Name.ToVariableName(preserveUnderscores: false, normalizeAcronyms: false)
+                        : parameter.Name.ToVariableName();
+
                 parameter._asVariable = new VariableExpression(
                     parameter.Type,
-                    parameter.GetVariableName());
+                    variableName);
             }
 
             return parameter._asVariable;
@@ -334,47 +334,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 _asVariable = _asVariable,
                 IsExactName = IsExactName,
-                HasGeneratedName = HasGeneratedName,
-                _preserveVariableName = _preserveVariableName,
             };
         }
-
-        internal void PreserveFactoryName(InputParameter input)
-        {
-            InputParameter ??= input;
-            if (!HasGeneratedName)
-            {
-                IsExactName = true;
-                _asVariable?.Update(name: Name);
-            }
-        }
-
-        private string GetVariableName()
-            => IsExactName || _preserveVariableName ? Name
-                : Name.Length > 0 && char.IsLower(Name[0])
-                    ? Name.ToVariableName(preserveUnderscores: false, normalizeAcronyms: false)
-                    : Name.ToVariableName();
-
-        /// <summary>Updates a default name while retaining an explicit input, factory, or published spelling.</summary>
-        public void UpdateDefaultName(string name, bool preserve = false)
-        {
-            if (HasGeneratedName && !IsExactName)
-            {
-                Name = name;
-                _preserveVariableName = preserve;
-                _asVariable?.Update(name: GetVariableName());
-            }
-        }
-
-        /// <summary>Creates a required field-shaped parameter, retaining the chosen name and its authority.</summary>
-        public ParameterProvider ToRequiredFieldParameter(FieldProvider field, InputParameter? inputParameter = null)
-            => new(Name, Description, field.Type, field: field, wireInfo: field.WireInfo,
-                validation: field.AsParameter.Validation, inputParameter: inputParameter ?? InputParameter)
-            {
-                IsExactName = IsExactName,
-                HasGeneratedName = HasGeneratedName,
-                _preserveVariableName = _preserveVariableName
-            };
 
         /// <summary>
         /// Updates the parameter with the given name.
@@ -399,7 +360,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (name is not null)
             {
                 Name = name;
-                HasGeneratedName = false;
                 _asVariable?.Update(name: name);
             }
 

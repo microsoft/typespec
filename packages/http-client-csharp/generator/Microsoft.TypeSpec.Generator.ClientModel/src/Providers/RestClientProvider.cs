@@ -1312,6 +1312,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     }
                 }
 
+                // For every parameter, preserve a previously-published parameter name when the
+                // last contract has a matching parameter (matched by spec/original name). This
+                // generalizes back-compat name preservation beyond the paging-specific renames
+                // above so that any rename emitted by the generator falls back to the prior name
+                // when one was already published.
+                UpdateParameterNameWithBackCompat(inputParam, inputParam.Name, client.BackCompatProvider, serviceMethod);
+
                 ParameterProvider? parameter = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(inputParam)?.ToPublicInputParameter();
                 if (parameter is null)
                 {
@@ -1433,40 +1440,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 MoveRequiredLocationlessParametersBeforeOptional(result);
             }
 
-            var optionsType = ScmKnownParameters.CreateRequestOptions().Type;
-            var publishedParameters = new List<ParameterProvider>();
-            var previousMethods = client.BackCompatProvider.LastContractView?.Methods ?? [];
-            foreach (var previous in previousMethods)
-            {
-                if ((!MethodSignatureHelper.IsPublicApi(previous.Signature.Modifiers) &&
-                    !previous.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Internal)) ||
-                    (!previous.Signature.Name.Equals(serviceMethod.Name, StringComparison.OrdinalIgnoreCase) &&
-                    !previous.Signature.Name.Equals(serviceMethod.Name + "Async", StringComparison.OrdinalIgnoreCase)))
-                {
-                    continue;
-                }
-                var previousParameters = previous.Signature.Parameters;
-                var count = previousParameters.Count;
-                if (count > 0 && (previousParameters[^1].Type.AreNamesEqual(optionsType) ||
-                    previousParameters[^1].Type.Equals(typeof(System.Threading.CancellationToken))))
-                {
-                    count--;
-                }
-                var declaredParameters = previousParameters.Take(count).ToArray();
-                if (MethodSignatureHelper.TryMatchParameterOrder(result, declaredParameters, out _))
-                {
-                    publishedParameters.AddRange(declaredParameters);
-                }
-            }
-            var parameterNames = ClientProvider.GetParameterNames(inputParameters,
-                MethodSignatureHelper.IsPublicApi(client) && ClientProvider.IsPublicOperation(operation), publishedParameters);
-            foreach (var parameter in result)
-            {
-                if (parameter.InputParameter is { } input && parameterNames.TryGetValue(input, out var projection))
-                {
-                    parameter.UpdateDefaultName(projection.Name, projection.Published);
-                }
-            }
             return result;
         }
 

@@ -60,7 +60,9 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 int end = GetTokenEnd(name, index);
                 var token = name[index..end];
                 var nextEnd = end < name.Length ? GetTokenEnd(name, end) : end;
-                var knownToken = TryNormalizeAcronymToken(token, out var normalizedToken);
+                var normalizedToken = token;
+                var knownToken = (index != 0 || useCamelCase || !char.IsLower(token[0])) &&
+                    TryNormalizeAcronymToken(token, out normalizedToken);
                 // An unfamiliar capital run, including the T in IoT, is not a known word boundary.
                 bool ambiguousInitial = previousUnknownInitial || (nextEnd > end && char.IsUpper(name[nextEnd - 1]) &&
                     !TryNormalizeAcronymToken(name[end..nextEnd], out _));

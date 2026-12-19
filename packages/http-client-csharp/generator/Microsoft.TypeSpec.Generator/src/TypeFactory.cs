@@ -33,17 +33,16 @@ namespace Microsoft.TypeSpec.Generator
         internal IEnumerable<ModelProvider> CreatedModelProviders
             => InputTypeToModelProvider.Values.OfType<ModelProvider>();
 
-        private IReadOnlyDictionary<InputType, string>? _modelNames;
-        internal IReadOnlyDictionary<InputType, string> ModelNames => _modelNames ??= BuildModelNames();
+        private IReadOnlyDictionary<InputModelType, string>? _modelNames;
+        internal IReadOnlyDictionary<InputModelType, string> ModelNames => _modelNames ??= BuildModelNames();
 
         protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames() => [];
 
-        private IReadOnlyDictionary<InputType, string> BuildModelNames()
+        private IReadOnlyDictionary<InputModelType, string> BuildModelNames()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
-            var candidates = new Dictionary<InputType, TypeProvider.TypeNameCandidate>();
+            var candidates = new Dictionary<InputModelType, (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping)>();
             var nameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var suffixProjectionCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var reservedNames = GetReservedModelTypeNames().ToArray();
             var originalNames = reservedNames.Select(type => type.OriginalName).ToHashSet(StringComparer.Ordinal);
             var reservedTypes = reservedNames.Select(type => (type.Name, type.Namespace)).ToHashSet();
@@ -52,18 +51,6 @@ namespace Microsoft.TypeSpec.Generator
             {
                 nameCounts.TryGetValue(name, out var count);
                 nameCounts[name] = count + 1;
-            }
-
-            void AddCandidate(InputType type, TypeProvider.TypeNameCandidate candidate)
-            {
-                candidates.Add(type, candidate);
-                originalNames.Add(candidate.OriginalName);
-                ReserveName(candidate.FinalName);
-                if (candidate.CanRename && candidate.Name != candidate.OriginalName.NormalizeCSharpAcronyms())
-                {
-                    suffixProjectionCounts.TryGetValue(candidate.FinalName, out var count);
-                    suffixProjectionCounts[candidate.FinalName] = count + 1;
-                }
             }
 
             void AddModel(InputModelType model)
@@ -75,7 +62,9 @@ namespace Microsoft.TypeSpec.Generator
 
                 // Do not construct CSharpTypes while collecting names: their creation calls BuildName.
                 var candidate = new ModelProvider(model).GetNameForCollisionCheck();
-                AddCandidate(model, candidate);
+                candidates.Add(model, candidate);
+                originalNames.Add(candidate.OriginalName);
+                ReserveName(candidate.FinalName);
                 var unknown = model.DiscriminatedSubtypes.Values.FirstOrDefault(m => m.IsUnknownDiscriminatorModel);
                 if (unknown is not null)
                 {
@@ -92,24 +81,19 @@ namespace Microsoft.TypeSpec.Generator
             {
                 if (inputEnum.External is null && !inputEnum.Usage.HasFlag(InputModelTypeUsage.ApiVersionEnum))
                 {
-                    var candidate = EnumProvider.Create(inputEnum).GetNameForCollisionCheck();
-                    AddCandidate(inputEnum, candidate);
+                    ReserveName(EnumProvider.Create(inputEnum).Name);
+                    originalNames.Add(inputEnum.IsExactName ? inputEnum.Name : inputEnum.Name.ToIdentifierName().NormalizeCSharpAcronyms());
                 }
             }
 
-            var result = new Dictionary<InputType, string>();
+            var result = new Dictionary<InputModelType, string>();
             foreach (var (model, candidate) in candidates)
             {
                 // A direct input takes precedence over an implicit suffix match for the same mapping.
                 var mappingBelongsToModel = candidate.HasTypeMapping &&
                     !originalNames.Contains(candidate.Name);
-                var acronymTargetOfSuffixRename = nameCounts[candidate.FinalName] > 1 &&
-                    candidate.Name == candidate.OriginalName.NormalizeCSharpAcronyms() &&
-                    suffixProjectionCounts.TryGetValue(candidate.FinalName, out var suffixCount) &&
-                    nameCounts[candidate.FinalName] == 1 + suffixCount;
                 if (!candidate.CanRename || mappingBelongsToModel ||
-                    ((nameCounts[candidate.FinalName] == 1 || acronymTargetOfSuffixRename) &&
-                    !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
+                    (nameCounts[candidate.FinalName] == 1 && !reservedTypes.Contains((candidate.FinalName, candidate.FinalNamespace))))
                 {
                     result.Add(model, candidate.Name);
                     continue;
@@ -608,11 +592,7 @@ namespace Microsoft.TypeSpec.Generator
         /// <param name="parameter">The <see cref="InputParameter"/> to convert.</param>
         /// <returns>An instance of <see cref="ParameterProvider"/>.</returns>
         public ParameterProvider? CreateParameter(InputParameter parameter)
-        {
-            var result = CreateParameterCore(parameter);
-            result?.PreserveFactoryName(parameter);
-            return result;
-        }
+            => CreateParameterCore(parameter);
 
         protected virtual ParameterProvider? CreateParameterCore(InputParameter parameter)
             => new ParameterProvider(parameter);

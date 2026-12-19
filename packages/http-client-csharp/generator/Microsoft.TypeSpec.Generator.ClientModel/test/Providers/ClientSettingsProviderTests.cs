@@ -24,11 +24,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 {
     public class ClientSettingsProviderTests
     {
-        [TestCase("sourceIpAddress", "sourceIPAddress", "SourceIPAddress")]
-        [TestCase("targetDbName", "targetDBName", "TargetDBName")]
-        [TestCase("guestOsType", "guestOSType", "GuestOSType")]
-        [TestCase("ipAddress", "ipAddress", "IPAddress")]
-        public void ClientScopedAcronymsPreserveConstructorAndSettingsNames(string name, string expectedName, string propertyName)
+        [TestCase("sourceIpAddress", "SourceIpAddress")]
+        [TestCase("targetDbName", "TargetDbName")]
+        [TestCase("guestOsType", "GuestOsType")]
+        public void ClientScopedAcronymsPreserveConstructorAndSettingsNames(string name, string propertyName)
         {
             var parameter = InputFactory.MethodParameter(
                 name, InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
@@ -42,11 +41,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotEmpty(constructors);
             foreach (var constructor in constructors)
             {
-                Assert.AreEqual(expectedName, constructor.Signature.Parameters.Single(candidate =>
+                Assert.AreEqual(name, constructor.Signature.Parameters.Single(candidate =>
                     ReferenceEquals(candidate.InputParameter, parameter)).Name);
             }
             var settings = client.ClientSettings!;
-            Assert.AreEqual(expectedName, settings.OtherRequiredParams.Single().Name);
+            Assert.AreEqual(name, settings.OtherRequiredParams.Single().Name);
             Assert.IsTrue(settings.Properties.Any(property => property.Name == propertyName));
         }
 

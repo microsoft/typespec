@@ -3,12 +3,8 @@
 
 namespace Sample.Models
 {
-    public partial class PublicIPHTTPAddress
+    public partial class Payload
     {
-    }
-
-    public enum DBHTTPKind
-    {
-        One
+        public string PublicIPHTTPAddress { get; set; }
     }
 }

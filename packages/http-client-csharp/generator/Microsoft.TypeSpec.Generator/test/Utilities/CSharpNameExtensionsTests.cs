@@ -39,6 +39,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
         [TestCase("UnknownXYZHTTPValue", "UnknownXYZHTTPValue")]
         [TestCase("CallbackUrl", "CallbackUrl")]
         [TestCase("VersionV2026", "VersionV2026")]
+        [TestCase("ip", "ip")]
+        [TestCase("ipAddress", "ipAddress")]
+        [TestCase("ipv4Address", "ipv4Address")]
+        [TestCase("httpClient", "httpClient")]
         [TestCase("", "")]
         public void AcronymTokensAreCanonicalAndIdempotent(string name, string expected)
         {
@@ -48,6 +52,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
 
         [TestCase("IOStream", "ioStream")]
         [TestCase("IPAddress", "ipAddress")]
+        [TestCase("ipAddress", "ipAddress")]
+        [TestCase("ipv4Address", "ipv4Address")]
         [TestCase("HTTPClient", "httpClient")]
         [TestCase("HTTPSQLClient", "httpSqlClient")]
         [TestCase("HTTPSASKey", "httpSasKey")]

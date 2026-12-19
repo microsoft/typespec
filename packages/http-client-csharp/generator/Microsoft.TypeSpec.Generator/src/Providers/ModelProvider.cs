@@ -450,14 +450,19 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 : BuildNameWithoutCollisionCheck();
         }
 
-        private protected override string BuildCollisionFallbackName()
+        internal (string Name, string FinalName, string OriginalName, string Namespace, string FinalNamespace, bool CanRename, bool HasTypeMapping) GetNameForCollisionCheck()
         {
-            var originalName = base.BuildCollisionFallbackName();
-            var acronymName = base.NormalizeTypeName(originalName);
-            return !_inputModel.IsExactName && RenameModelSuffix(acronymName) != acronymName ? acronymName : originalName;
+            var name = BuildNameWithoutCollisionCheck();
+            var originalName = _inputModel.IsExactName ? _inputModel.Name : _inputModel.Name.ToIdentifierName().NormalizeCSharpAcronyms();
+            var typeNamespace = BuildNamespace();
+            var customType = base.BuildCustomCodeView(name, typeNamespace);
+            var canRename = !_inputModel.IsExactName && name != originalName &&
+                name == RenameModelSuffix(originalName);
+            return (name, customType?.Name ?? name, originalName, typeNamespace, customType?.Type.Namespace ?? typeNamespace,
+                canRename, CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName));
         }
 
-        private protected override string BuildNameWithoutCollisionCheck()
+        private string BuildNameWithoutCollisionCheck()
         {
             if (_inputModel.IsExactName)
             {
@@ -478,6 +483,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             var typeNamespace = BuildNamespace();
             var sourceInputModel = CodeModelGenerator.Instance.SourceInputModel;
+            var legacyName = RenameModelSuffix(name.NormalizeLegacyCSharpAcronyms());
+            if (legacyName != renamedName &&
+                (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null ||
+                 sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null))
+            {
+                return legacyName;
+            }
             if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, normalizedName, DeclaringTypeName) is not null ||
                 sourceInputModel.FindForTypeInLastContract(typeNamespace, normalizedName, DeclaringTypeName) is not null)
             {
@@ -545,7 +557,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return null;
             }
 
-            return buildView(originalName, typeNamespace) ??
+            return buildView(RenameModelSuffix(originalName.NormalizeLegacyCSharpAcronyms()), typeNamespace) ??
+                buildView(originalName, typeNamespace) ??
                 (normalizedOriginalName == originalName ? null : buildView(normalizedOriginalName, typeNamespace));
         }
 
@@ -1400,10 +1413,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 var currentParameters = currentConstructor.Signature.Parameters;
 
-                // Match existing parameter objects before renaming: casing changes can accompany a permutation.
-                IReadOnlyList<ParameterProvider> restoredParameters = MethodSignatureHelper.TryMatchParameterOrder(
-                    currentParameters, previousParameters, out var matchedParameters)
-                    ? matchedParameters
+                // A swap or rotation keeps every previous name, so realign the existing parameter objects
+                // to the previous order - renaming positionally would mis-bind a caller's named argument to
+                // the wrong property. Otherwise restore names positionally where the types line up.
+                var currentByName = currentParameters.ToDictionary(p => p.Name);
+                IReadOnlyList<ParameterProvider> restoredParameters = previousParameters.All(p => currentByName.ContainsKey(p.Name))
+                    ? [.. previousParameters.Select(p => currentByName[p.Name])]
                     : currentParameters;
                 if (!restoredParameters.Select((p, i) => p.Type.AreNamesEqual(previousParameters[i].Type)).All(match => match))
                 {

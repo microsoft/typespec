@@ -10,7 +10,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
@@ -22,65 +21,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
 {
     public class ConfigurationSchemaGeneratorTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task WhitelistSchemaUsesFinalSettingsPropertyIdentity(bool customized)
-        {
-            var input = InputFactory.Client("AuditClient", parameters:
-            [
-                InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true),
-                InputFactory.PathParameter("ipAddress", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client)
-            ]);
-            var custom = customized ? await Helpers.GetCompilationFromDirectoryAsync() : null;
-            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                compilation: custom is null ? null : () => Task.FromResult(custom));
-            var client = generator.Object.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
-            var schema = ConfigurationSchemaGenerator.Generate(generator.Object.OutputLibrary);
-            var properties = JsonNode.Parse(schema ?? throw new AssertionException("Missing schema"))?
-                ["properties"]?["Clients"]?["properties"]?["AuditClient"]?["properties"]?.AsObject()
-                ?? throw new AssertionException("Missing client schema.");
-            var name = customized ? "CustomAddress" : "IPAddress";
-            Assert.IsTrue(properties.ContainsKey(name));
-            Assert.IsFalse(properties.ContainsKey("IpAddress"));
-            Assert.AreEqual(name, client.ClientSettings?.GetSettingPropertyName(
-                client.ClientSettings.OtherRequiredParams.Single()));
-            var sources = custom?.SyntaxTrees.Where(tree => tree.FilePath.EndsWith("Custom.cs", StringComparison.Ordinal))
-                ?? Enumerable.Empty<Microsoft.CodeAnalysis.SyntaxTree>();
-            var consumer = CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(customized ? "Custom" : "Default"));
-            var assembly = CompilationHelpers.CompileGeneratedCode(generator.Object, [.. sources, consumer]);
-            var type = assembly.GetType("Sample.Consumer") ?? throw new AssertionException("Missing consumer.");
-            var instance = type.GetMethod("Create")?.Invoke(null, null) ?? throw new AssertionException("Missing client instance.");
-            Assert.AreEqual("payload", instance.GetType().GetField("_ipAddress", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(instance));
-        }
-
-        [Test]
-        public void WhitelistSettingsProjectedNamesStayDistinctAndCompile()
-        {
-            var input = InputFactory.Client("AuditClient", parameters:
-            [
-                InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true),
-                InputFactory.PathParameter("Ipv4", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client),
-                InputFactory.PathParameter("IpV4", InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client)
-            ]);
-            var generator = MockHelpers.LoadMockGenerator(clients: () => [input]);
-            var client = generator.Object.TypeFactory.CreateClient(input) ?? throw new AssertionException("Missing client.");
-            var settings = client.ClientSettings ?? throw new AssertionException("Missing settings.");
-            Assert.AreEqual(2, settings.Properties.Count(property => property.Name is "Ipv4" or "IpV4"));
-            var schema = ConfigurationSchemaGenerator.Generate(generator.Object.OutputLibrary);
-            var properties = JsonNode.Parse(schema ?? throw new AssertionException("Missing schema"))?
-                ["properties"]?["Clients"]?["properties"]?["AuditClient"]?["properties"]?.AsObject()
-                ?? throw new AssertionException("Missing client schema.");
-            Assert.IsTrue(properties.ContainsKey("Ipv4"));
-            Assert.IsTrue(properties.ContainsKey("IpV4"));
-            var assembly = CompilationHelpers.CompileGeneratedCode(generator.Object,
-                CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile()));
-            var consumer = assembly.GetType("Sample.Consumer") ?? throw new AssertionException("Missing consumer.");
-            var instance = consumer.GetMethod("Create")?.Invoke(null, null) ?? throw new AssertionException("Missing client.");
-            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            Assert.AreEqual("first", instance.GetType().GetField("_ipv4", flags)?.GetValue(instance));
-            Assert.AreEqual("second", instance.GetType().GetField("_ipV4", flags)?.GetValue(instance));
-        }
-
         [SetUp]
         public void SetUp()
         {

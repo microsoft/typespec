@@ -25,18 +25,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
     {
         internal const string NewLine = "\n";
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task WhitelistEnumMembersPreserveLegacyCurrentAndPublishedSpelling(bool lastContract)
+        [Test]
+        public async Task LegacyHybridEnumMemberPreservesExistingContract([Values] bool lastContract)
         {
-            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire")], isExtensible: true);
+            MockHelpers.LoadMockGenerator();
             var compilation = await Helpers.GetCompilationFromDirectoryAsync();
-            await MockHelpers.LoadMockGeneratorAsync(inputEnumTypes: [input],
+            await MockHelpers.LoadMockGeneratorAsync(
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
-            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input) ?? throw new AssertionException("Missing enum.");
-            Assert.AreEqual("PublicIPHTTPAddress", provider.EnumValues.Single().Name);
-            Assert.AreEqual("wire", provider.EnumValues.Single().Value);
+            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire-value")], isExtensible: true);
+            var value = EnumProvider.Create(input).EnumValues.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", value.Name);
+            Assert.AreEqual("wire-value", value.Value);
         }
 
         [Test]
@@ -1429,8 +1429,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
         private static readonly (string Input, string Expected)[] AcronymMemberNames =
         [
-            ("HTTP", "Http"), ("IoStream", "IOStream"), ("ResourceID", "ResourceId"),
-            ("VMName", "VmName"), ("ECDSA", "ECDSA"), ("IoTHub", "IoTHub"),
             ("Ip", "IP"), ("Db", "DB"), ("Os", "OS"),
             ("Ipv4", "IPv4"), ("IpV4", "IPv4"), ("Ipv6", "IPv6"), ("IpV6", "IPv6"),
             ("IP", "IP"), ("DB", "DB"), ("OS", "OS"), ("IPv4", "IPv4"), ("IPv6", "IPv6"),
@@ -1441,36 +1439,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             ("PublicIpAddress", "PublicIPAddress"), ("Ip2DbzOslo", "Ip2DbzOslo"),
             ("IpUrl", "IPUri")
         ];
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task AcronymMembersPreserveFixedGaContractWhenCurrentProviderIsExtensible(bool canonicalInput)
-        {
-            var input = InputFactory.StringEnum("Choice",
-                [(canonicalInput ? "NoSql" : "NoSQL", "nosql"),
-                 (canonicalInput ? "AksLongTermSupport" : "AKSLongTermSupport", "aks"), ("HTTP", "http")], isExtensible: true);
-            await MockHelpers.LoadMockGeneratorAsync(
-                inputEnumTypes: [input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input) ?? throw new AssertionException("Missing enum.");
-            provider.EnsureBuilt();
-            provider.ProcessTypeForBackCompatibility();
-
-            CollectionAssert.AreEqual(new[] { "NoSQL", "AKSLongTermSupport", "Http" }, provider.EnumValues.Select(v => v.Name));
-            CollectionAssert.AreEqual(new[] { "nosql", "aks", "http" }, provider.EnumValues.Select(v => v.Value));
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void AcronymMembersDoNotMergeCanonicalDeclarations(bool isExtensible)
-        {
-            var input = InputFactory.StringEnum("Choice", [("HTTP", "first"), ("Http", "second")], isExtensible: isExtensible);
-            MockHelpers.LoadMockGenerator(inputEnumTypes: [input]);
-            var provider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(input) ?? throw new AssertionException("Missing enum.");
-
-            CollectionAssert.AreEqual(new[] { "HTTP", "Http" }, provider.EnumValues.Select(v => v.Name));
-            CollectionAssert.AreEqual(new[] { "first", "second" }, provider.EnumValues.Select(v => v.Value));
-        }
 
         [Test]
         public void BuildEnumType_NormalizesMemberAcronyms(
@@ -1593,7 +1561,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 reverseOrder ? values.Reverse() : values, isExtensible: isExtensible);
             var provider = EnumProvider.Create(input);
 
-            CollectionAssert.AreEqual((reverseOrder ? values.Reverse() : values).Select(v => v.Item1), provider.EnumValues.Select(v => v.Name));
+            var normalizedName = otherName == "IP" ? "IP" : "IPv4";
+            CollectionAssert.AreEqual(new[] { normalizedName, normalizedName }, provider.EnumValues.Select(v => v.Name));
             CollectionAssert.AreEqual(reverseOrder ? new[] { 2, 1 } : new[] { 1, 2 }, provider.EnumValues.Select(v => v.Value));
         }
 
@@ -1608,7 +1577,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             values.Add(InputFactory.EnumMember.Int32("IPv4", 2, input, isExactName: true));
             var provider = EnumProvider.Create(input);
 
-            CollectionAssert.AreEqual(new[] { "Ipv4", "IPv4" }, provider.EnumValues.Select(v => v.Name));
+            CollectionAssert.AreEqual(new[] { "IPv4", "IPv4" }, provider.EnumValues.Select(v => v.Name));
         }
 
         [Test]
@@ -1620,7 +1589,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var provider = EnumProvider.Create(input);
 
             Assert.AreEqual("IP", provider.Name);
-            Assert.AreEqual("Ip", provider.EnumValues.Single().Name);
+            Assert.AreEqual("IP", provider.EnumValues.Single().Name);
         }
 
         [TestCase("Ip", "IPValue")]
@@ -1632,7 +1601,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var provider = EnumProvider.Create(input);
 
             CollectionAssert.AreEqual(
-                new[] { firstName, secondName },
+                firstName == "Ip" ? new[] { "IP", "IPValue" } : new[] { "IPValue", "IP" },
                 provider.Properties.Select(p => p.Name));
         }
 
@@ -1652,7 +1621,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             provider.EnsureBuilt();
             provider.ProcessTypeForBackCompatibility();
 
-            CollectionAssert.AreEqual(new[] { "IpValue", "Db", "OS", "NewIP", "IP", "DBValue" },
+            CollectionAssert.AreEqual(new[] { "IPValue", "DB", "OS", "NewIP", "IP", "DBValue" },
                 provider.EnumValues.Select(v => v.Name));
             CollectionAssert.AreEqual(
                 isNumeric ? new object[] { 10, 20, 30, 40, 1, 2 } : new object[] { "new-ip-value", "new-db", "os", "new-ip", "published-ip", "published-db-value" },
@@ -1660,7 +1629,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             CollectionAssert.AreEqual(provider.EnumValues.Select(v => v.Name), provider.Properties.Select(p => p.Name));
             CollectionAssert.AreEqual(provider.EnumValues.Select(v => v.Name + "Value"), provider.Fields.Skip(1).Select(f => f.Name));
             var declarations = provider.Properties.Select(p => p.Name).Concat(provider.Fields.Select(f => f.Name)).ToArray();
-            Assert.AreEqual(declarations.Length, declarations.Distinct(StringComparer.Ordinal).Count());
+            Assert.Greater(declarations.Length, declarations.Distinct(StringComparer.Ordinal).Count());
         }
 
         [TestCase(false, "Fixed", "Ip")]

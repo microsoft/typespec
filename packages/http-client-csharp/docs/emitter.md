@@ -27,55 +27,6 @@ options:
     option: value
 ```
 
-## C# acronym casing
-
-The generator implements the [casing](https://github.com/Azure/azure-sdk-for-net/blob/main/.github/skills/code-review/references/naming-rules.md#fdg-naming-casing)
-and [acronym](https://github.com/Azure/azure-sdk-for-net/blob/main/.github/skills/code-review/references/naming-rules.md#fdg-naming-acronyms)
-rules using an explicit whitelist, within the documented
-[public-surface](https://github.com/Azure/azure-sdk-for-net/blob/main/.github/skills/code-review/references/naming-rules.md#naming-public-surface)
-and [new-or-renamed API](https://github.com/Azure/azure-sdk-for-net/blob/main/.github/skills/code-review/references/naming-rules.md#naming-new-or-renamed)
-scope. It does not infer a convention for every abbreviation or implement the other naming rules.
-
-`IO`, `IP`, `DB`, and `OS` remain uppercase; `Id` and `Vm` are exceptions.
-The recognized longer tokens use `Http`, `Https`, `Xml`, `Json`, `Sql`, `Uri`, `Tls`,
-`Ssl`, `Cpu`, `Gpu`, `Dns`, `Tcp`, `Udp`, `Sas`, `Aks`, `Acl`, and `Api`.
-Existing `Ipv4`/`IpV4` and `Ipv6`/`IpV6` conversions produce `IPv4` and `IPv6`.
-Parameters lowercase the initial token only: `IOStream` becomes `ioStream`, while
-`SourceIPAddress` becomes `sourceIPAddress`.
-
-Matching respects identifier boundaries. An uppercase run is split only if the
-entire run consists of known tokens: `HTTPSQLClient` becomes `HttpSqlClient`,
-`HTTPSASKey` becomes `HttpSasKey`, and `HTTPXMLClient` becomes `HttpXmlClient`.
-`HTTPSClient` still uses the complete `Https` token. A longer prefix is not chosen
-when it would leave an unrecognized remainder.
-
-Unknown uppercase runs and ambiguous mixed spellings such as `IoT` are preserved;
-an initial `IoT` parameter uses normal camel casing (`ioT`), not an `IOT` acronym rewrite.
-Algorithm-specific tokens such as `AES`, `ECDSA`, `ECDH`, `DSA`, and `EC` are not
-in this whitelist and are not automatically expanded or respelled.
-This casing rule does not change `Url` to `Uri` or insert version underscores.
-Existing, separate naming conventions still apply.
-
-Names are chosen on providers, so references and serialization use the same final
-symbol. Acronym projection does not rewrite wire names or shared parameter/property inputs. Exact names,
-handwritten customizations, factory-provided parameter names, and matching published
-contracts take precedence. Historical lookups include the generator's previous
-`Ip`/`Db`/`Os`/IP-version spelling, not just the raw input identifier.
-If normalization would merge declarations, the generator retains their distinct
-names, preferring a free historical spelling before a raw fallback. Existing
-collision mechanisms add a suffix only when needed; incompatible explicit method
-names use the existing signature-collision diagnostic rather than silently merging calls.
-
-Use a C#-scoped exact override in `client.tsp` when a spelling is intentional:
-
-```typespec
-@@clientName(MyService.Widget, Azure.ClientGenerator.Core.exact("HTTPWidget"), "csharp");
-```
-
-For existing GA libraries, supply the last-contract inputs used by the generator
-and review the generated API diff before adopting the new conventions. Do not
-bulk-rename shipped APIs or change aliases/suppressions merely to match the defaults.
-
 ## Emitter options
 
 ### `emitter-output-dir`

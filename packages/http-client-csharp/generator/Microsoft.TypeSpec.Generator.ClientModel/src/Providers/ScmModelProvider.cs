@@ -33,27 +33,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private readonly InputModelType _inputModel;
         private readonly Dictionary<PropertyProvider, FieldProvider> _nullablePropertyPresence = [];
 
-        protected override bool IsReservedPropertyName(string name)
-            => base.IsReservedPropertyName(name) ||
-                ((_inputModel.Usage & (InputModelTypeUsage.Json | InputModelTypeUsage.Xml)) != 0 &&
-                MrwSerializationTypeDefinition.IsReservedPropertyName(name, Name));
-
-        protected override string BuildName()
-        {
-            var name = base.BuildName();
-            var original = _inputModel.Name.ToIdentifierName();
-            if (!_inputModel.IsExactName && name != original &&
-                (_inputModel.Usage & (InputModelTypeUsage.Json | InputModelTypeUsage.Xml)) != 0 &&
-                MrwSerializationTypeDefinition.IsReservedPropertyName(name, name) &&
-                CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(BuildNamespace(), name) is null &&
-                CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(BuildNamespace(), name) is null)
-            {
-                // This is a casing-only fallback, so the existing case-insensitive file reservations still apply.
-                return original;
-            }
-            return name;
-        }
-
         // MRW and multipart serialization can add an empty constructor with an implicit base() call.
         // Do not invent default arguments for a framework base when that call cannot be made safely.
         protected override bool RequiresParameterlessBaseConstructor

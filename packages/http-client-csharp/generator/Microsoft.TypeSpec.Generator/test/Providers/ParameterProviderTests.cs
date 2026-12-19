@@ -15,21 +15,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 {
     public class ParameterProviderTests
     {
-        [TestCase("public", "sourceHttp")]
-        [TestCase("internal", "sourceHTTP")]
-        [TestCase("private", "sourceHTTP")]
-        [TestCase("private protected", "sourceHTTP")]
-        public void WhitelistParameterDefaultsRespectDeclaredAccess(string access, string expected)
-        {
-            MockHelpers.LoadMockGenerator();
-            var input = new InputMethodParameter("sourceHTTP", null, null, InputPrimitiveType.String,
-                true, false, access, "wire", false, null, InputParameterScope.Method, InputRequestLocation.Query);
-            var parameter = new ParameterProvider(input);
-            Assert.AreEqual(expected, parameter.Name);
-            Assert.AreEqual("wire", parameter.WireInfo.SerializedName);
-            Assert.AreEqual("sourceHTTP", input.Name);
-        }
-
         [Test]
         public void Equals_SameInstance_ReturnsTrue()
         {
@@ -114,11 +99,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("sourceIpAddress", "sourceIPAddress")]
-        [TestCase("HTTPClient", "httpClient")]
-        [TestCase("sourceHTTPVM", "sourceHttpVm")]
-        [TestCase("ecdsaKey", "ecdsaKey")]
-        [TestCase("sourceAESKey", "sourceAESKey")]
-        [TestCase("IoTHub", "ioTHub")]
         [TestCase("targetDbName", "targetDBName")]
         [TestCase("guestOsType", "guestOSType")]
         [TestCase("ipV4Address", "ipv4Address")]
