@@ -12,6 +12,7 @@ namespace SampleNamespace
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions;
         private readonly bool _enableRetry;
 
         protected TestClient()
@@ -29,6 +30,9 @@ namespace SampleNamespace
             options ??= new global::SampleNamespace.TestClientOptions();
 
             _endpoint = endpoint;
+#pragma warning disable SCME0007 // This generated code depends on experimental functionality.
+            _modelReaderWriterOptions = options.TryCreateModelReaderWriterOptions("W", out global::System.ClientModel.Primitives.ModelReaderWriterOptions modelReaderWriterOptions) ? modelReaderWriterOptions : global::Sample.ModelSerializationExtensions.WireOptions;
+#pragma warning restore SCME0007 // This generated code depends on experimental functionality.
             _enableRetry = enableRetry;
             if ((authenticationPolicy != null))
             {
