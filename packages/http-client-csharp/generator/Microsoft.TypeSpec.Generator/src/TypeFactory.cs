@@ -36,7 +36,13 @@ namespace Microsoft.TypeSpec.Generator
         private IReadOnlyDictionary<InputModelType, string>? _modelNames;
         internal IReadOnlyDictionary<InputModelType, string> ModelNames => _modelNames ??= BuildModelNames();
 
-        protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames() => [];
+        protected virtual IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames()
+        {
+            var output = CodeModelGenerator.Instance.OutputLibrary;
+            return output.HelperTypes.Append(output.ModelFactory.Value)
+                .Where(type => type.Type.DeclaringType is null && type.Type.Arguments.Count == 0)
+                .Select(type => (type.Name, type.Type.Namespace, type.Name));
+        }
 
         private IReadOnlyDictionary<InputModelType, string> BuildModelNames()
         {

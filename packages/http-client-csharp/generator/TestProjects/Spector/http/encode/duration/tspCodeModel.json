@@ -488,6 +488,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.DefaultDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -541,6 +542,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.ISO8601DurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -594,6 +596,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.Int32SecondsDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -647,6 +650,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.FloatSecondsDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -700,6 +704,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.Float64SecondsDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -753,6 +758,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.Int32MillisecondsDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -806,6 +812,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.FloatMillisecondsDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -859,6 +866,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.Float64MillisecondsDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -912,6 +920,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.FloatSecondsDurationArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -987,6 +996,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.FloatMillisecondsDurationArrayProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1062,6 +1072,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.Int32SecondsLargerUnitDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1115,6 +1126,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.FloatSecondsLargerUnitDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1168,6 +1180,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.Int32MillisecondsLargerUnitDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1221,6 +1234,7 @@
       "apiVersions": [],
       "namespace": "Encode.Duration.Property",
       "crossLanguageDefinitionId": "Encode.Duration.Property.FloatMillisecondsLargerUnitDurationProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

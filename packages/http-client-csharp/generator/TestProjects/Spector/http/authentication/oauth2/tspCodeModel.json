@@ -11,6 +11,7 @@
       "apiVersions": [],
       "namespace": "Authentication.OAuth2",
       "crossLanguageDefinitionId": "Authentication.OAuth2.InvalidAuth",
+      "effectiveAccess": "public",
       "usage": "Json,Exception",
       "decorators": [],
       "serializationOptions": {

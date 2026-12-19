@@ -23,6 +23,7 @@ using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using Microsoft.TypeSpec.Generator.Utilities;
 using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
@@ -187,6 +188,202 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual("ServiceRequest", model.Properties[0].Name);
         }
 
+        [TestCase("WidgetDefinition", false, "Widget")]
+        [TestCase("widget_definition", false, "Widget")]
+        [TestCase("IpDefinition", false, "IP")]
+        [TestCase("WidgetDefinition", true, "WidgetDefinition")]
+        [TestCase("DefinitionWidget", false, "DefinitionWidget")]
+        [TestCase("WidgetDefinitions", false, "WidgetDefinitions")]
+        [TestCase("Widgetdefinition", false, "Widgetdefinition")]
+        [TestCase("Definition", false, "Definition")]
+        [TestCase("WidgetOptionsDefinition", false, "WidgetOptionsDefinition")]
+        [TestCase("WidgetOperationDefinition", false, "WidgetOperationDefinition")]
+        [TestCase("WidgetResourceDefinition", false, "WidgetResourceDefinition")]
+        [TestCase("WidgetDataDefinition", false, "WidgetDataDefinition")]
+        [TestCase("WidgetCollectionDefinition", false, "WidgetCollectionDefinition")]
+        [TestCase("WidgetRequestDefinition", false, "WidgetRequestDefinition")]
+        [TestCase("WidgetResponseDefinition", false, "WidgetResponseDefinition")]
+        [TestCase("WidgetDefinitionDefinition", false, "WidgetDefinitionDefinition")]
+        public void TestBuildName_DefinitionSuffix(string inputName, bool exact, string expectedName)
+        {
+            var input = InputFactory.Model(inputName, isExactName: exact,
+                properties: [InputFactory.Property("serviceDefinition", InputPrimitiveType.String)]);
+            var wrapper = InputFactory.Model("Wrapper", properties: [InputFactory.Property("value", input)]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [input, wrapper]);
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var model = factory.CreateModel(input)!;
+            var wrapperProvider = factory.CreateModel(wrapper)!;
+
+            Assert.AreEqual(expectedName, model.Type.Name);
+            Assert.AreEqual("Sample.Models", model.Type.Namespace);
+            Assert.AreEqual($"{expectedName}.cs", Path.GetFileName(model.RelativeFilePath));
+            Assert.AreEqual("ServiceDefinition", model.Properties[0].Name);
+            Assert.AreEqual("serviceDefinition", model.Properties[0].InputProperty!.SerializedName);
+            Assert.AreSame(model, factory.CSharpTypeMap[wrapperProvider.Properties[0].Type]);
+        }
+
+        [TestCase("internal", InputModelTypeUsage.Input, false, null)]
+        [TestCase(null, InputModelTypeUsage.Input, false, "internal")]
+        [TestCase("public", InputModelTypeUsage.None, false, null)]
+        [TestCase("public", InputModelTypeUsage.Input, true, null)]
+        public void TestBuildName_DefinitionSuffixExcludesUnexposedAndExternalModels(
+            string access, InputModelTypeUsage usage, bool external, string? effectiveAccess)
+        {
+            var input = InputFactory.Model("WidgetDefinition", access: access, usage: usage,
+                external: external ? new InputExternalTypeMetadata("System.BinaryData", null, null) : null,
+                effectiveAccess: effectiveAccess);
+            var model = new ModelProvider(input);
+
+            Assert.AreEqual("WidgetDefinition", model.Name);
+        }
+
+        [TestCase("Sample.Models", "WidgetDefinition", false)]
+        [TestCase("sample.models", "WidgetDefinition", false)]
+        [TestCase("Other.Models", "Widget", false)]
+        [TestCase("Ordinary.Models", "WidgetDefinition", true)]
+        [TestCase("Fake.Models", "WidgetDefinition", true)]
+        public async Task TestBuildName_DefinitionSuffixDoesNotMergeWithExistingTypes(string ns, string expectedName, bool diagnostic)
+        {
+            var input = InputFactory.Model("WidgetDefinition", @namespace: ns);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            using var stream = new MemoryStream();
+            using var emitter = new Emitter(stream);
+            generator.Setup(g => g.Emitter).Returns(emitter);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            model.ValidateDefinitionSuffix();
+
+            Assert.AreEqual(expectedName, model.Type.Name);
+            Assert.AreEqual(CodeModelGenerator.Instance.TypeFactory.GetCleanNameSpace(ns), model.Type.Namespace);
+            Assert.IsNull(model.CustomCodeView);
+            Assert.AreEqual($"{expectedName}.cs", Path.GetFileName(model.RelativeFilePath));
+            Assert.AreEqual(diagnostic, stream.Length > 0);
+        }
+
+        [TestCase("Generated.Models", true, "WidgetDefinition", false)]
+        [TestCase("Other.Models", true, "Widget", false)]
+        [TestCase("Generated.Models", false, "WidgetDefinition", true)]
+        public async Task TestBuildName_DefinitionSuffixObservesGeneratedResourceRoles(
+            string resourceNamespace, bool resource, string expectedName, bool diagnostic)
+        {
+            var helper = new Mock<TypeProvider> { CallBase = true };
+            helper.Protected().Setup<string>("BuildName").Returns("Widget");
+            helper.Protected().Setup<string>("BuildNamespace").Returns(resourceNamespace);
+            helper.Protected().Setup<TypeSignatureModifiers>("BuildDeclarationModifiers")
+                .Returns(TypeSignatureModifiers.Public | TypeSignatureModifiers.Class);
+            helper.Protected().Setup<CSharpType?>("BuildBaseType").Returns(resource
+                ? new CSharpType("ArmResource", "Azure.ResourceManager", false, false, null, [], true, false)
+                : typeof(object));
+            var output = new Mock<OutputLibrary> { CallBase = true };
+            output.Protected().Setup<TypeProvider[]>("BuildHelperTypes").Returns([helper.Object]);
+            var input = InputFactory.Model("WidgetDefinition", @namespace: "Generated.Models");
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                createOutputLibrary: () => output.Object,
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(TestBuildName_DefinitionSuffixDoesNotMergeWithExistingTypes)));
+            using var stream = new MemoryStream();
+            using var emitter = new Emitter(stream);
+            generator.Setup(g => g.Emitter).Returns(emitter);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            model.ValidateDefinitionSuffix(generator.Object.OutputLibrary.TypeProviders);
+
+            Assert.AreEqual(expectedName, model.Name);
+            Assert.IsNull(model.CustomCodeView);
+            Assert.AreEqual(diagnostic, stream.Length > 0);
+        }
+
+        [TestCase("Definition", false)]
+        [TestCase("WidgetOptionsDefinition", false)]
+        [TestCase("WidgetOperationDefinition", false)]
+        [TestCase("WidgetResourceDefinition", false)]
+        [TestCase("WidgetDataDefinition", false)]
+        [TestCase("WidgetCollectionDefinition", false)]
+        [TestCase("WidgetDefinition", true)]
+        public void TestBuildName_DefinitionSuffixReportsUnsafeRemoval(string name, bool collision)
+        {
+            var input = InputFactory.Model(name);
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: collision
+                ? [input, InputFactory.Model("Widget")]
+                : [input]);
+            using var stream = new MemoryStream();
+            using var emitter = new Emitter(stream);
+            generator.Setup(g => g.Emitter).Returns(emitter);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            model.ValidateDefinitionSuffix();
+
+            var json = JsonDocument.Parse(Encoding.UTF8.GetString(stream.ToArray()));
+            var diagnostic = json.RootElement.GetProperty("params");
+            Assert.AreEqual("unnecessary-definition-suffix", diagnostic.GetProperty("code").GetString());
+            Assert.AreEqual("warning", diagnostic.GetProperty("severity").GetString());
+            Assert.AreEqual(name, diagnostic.GetProperty("crossLanguageDefinitionId").GetString());
+            Assert.That(diagnostic.GetProperty("message").GetString(), Does.Contain("C#-scoped @clientName"));
+            Assert.That(diagnostic.GetProperty("message").GetString(), Does.Contain("https://github.com/Azure/typespec-azure/issues/6373"));
+        }
+
+        [TestCase("ArgumentDefinition", "Sample", "ArgumentDefinition")]
+        [TestCase("ArgumentDefinition", "Sample.Models", "Argument")]
+        [TestCase("SampleModelFactoryDefinition", "Sample", "SampleModelFactoryDefinition")]
+        [TestCase("ChangeTrackingListDefinition", "Sample", "ChangeTrackingList")]
+        public void TestBuildName_DefinitionSuffixReservesGeneratedInfrastructure(string name, string ns, string expectedName)
+        {
+            var input = InputFactory.Model(name, @namespace: ns);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [input]);
+
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.AreEqual(expectedName, model.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestBuildName_DefinitionSuffixReportsNumberedFallback(bool automaticFallback)
+        {
+            var input = InputFactory.Model(automaticFallback ? "WidgetDefinition" : "WidgetDefinition1");
+            var generator = MockHelpers.LoadMockGenerator(
+                inputModelTypes: [input, InputFactory.Model("Widget")],
+                inputEnumTypes: [InputFactory.StringEnum("WidgetDefinition", [("One", "one")])]);
+            using var stream = new MemoryStream();
+            using var emitter = new Emitter(stream);
+            generator.Setup(g => g.Emitter).Returns(emitter);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            model.ValidateDefinitionSuffix();
+
+            Assert.AreEqual("WidgetDefinition1", model.Name);
+            Assert.AreEqual(automaticFallback, stream.Length > 0);
+        }
+
+        [TestCase("WidgetDefinition", "WidgetDefinition", false)]
+        [TestCase("WidgetDefinition", "WidgetDefinition", true)]
+        [TestCase("GadgetDefinition", "CustomizedGadget", false)]
+        [TestCase("IpDefinition", "IpDefinition", true)]
+        public async Task TestBuildName_DefinitionSuffixPreservesExistingContract(
+            string inputName, string expectedName, bool lastContract)
+        {
+            var input = InputFactory.Model(inputName);
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.AreEqual(expectedName, model.Type.Name);
+            Assert.IsNotNull(lastContract ? model.LastContractView : model.CustomCodeView);
+        }
+
+        [Test]
+        public async Task TestBuildName_DefinitionSuffixDoesNotMatchContractInAnotherNamespace()
+        {
+            var input = InputFactory.Model("WidgetDefinition", @namespace: "Other.Models");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(TestBuildName_DefinitionSuffixPreservesExistingContract)));
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.AreEqual("Widget", model.Name);
+            Assert.AreEqual("Other.Models", model.Type.Namespace);
+            Assert.IsNull(model.LastContractView);
+        }
+
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Output, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Input | InputModelTypeUsage.Output, "WidgetContent")]
@@ -226,6 +423,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [TestCase("IpRequest", "IPContent", false, false)]
         [TestCase("IpRequest", "IpContent", false, true)]
         [TestCase("IpResponse", "IPResult", false, true)]
+        [TestCase("WidgetDefinition", "Widget", false, false)]
+        [TestCase("WidgetDefinition", "Widget", false, true)]
+        [TestCase("IpDefinition", "Ip", true, false)]
+        [TestCase("IpDefinition", "Ip", true, true)]
         public void TestBuildName_ModelSuffixCollision(
             string inputName, string reservedName, bool exactReservedName, bool reverseOrder)
         {
@@ -315,19 +516,22 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual("IpContentModel", factory.CreateModel(exactModel)!.Name);
         }
 
-        [TestCase("Sample.Models")]
-        [TestCase("Other.Models")]
-        public void TestBuildName_ModelSuffixAvoidsCaseInsensitiveFileCollision(string reservedNamespace)
+        [TestCase("Sample.Models", "IpRequest", "IpContent", "IPRequest")]
+        [TestCase("Other.Models", "IpRequest", "IpContent", "IPRequest")]
+        [TestCase("Sample.Models", "IpDefinition", "Ip", "IPDefinition")]
+        [TestCase("Other.Models", "IpDefinition", "Ip", "IPDefinition")]
+        public void TestBuildName_ModelSuffixAvoidsCaseInsensitiveFileCollision(
+            string reservedNamespace, string inputName, string reservedName, string expectedName)
         {
-            var inputModel = InputFactory.Model("IpRequest", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json);
-            var exactModel = InputFactory.Model("IpContent", @namespace: reservedNamespace, isExactName: true);
+            var inputModel = InputFactory.Model(inputName, usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json);
+            var exactModel = InputFactory.Model(reservedName, @namespace: reservedNamespace, isExactName: true);
             MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel, exactModel]);
             var factory = CodeModelGenerator.Instance.TypeFactory;
             var model = factory.CreateModel(inputModel)!;
             var exact = factory.CreateModel(exactModel)!;
 
-            Assert.AreEqual("IPRequest", model.Name);
-            Assert.AreEqual("IpContent", exact.Name);
+            Assert.AreEqual(expectedName, model.Name);
+            Assert.AreEqual(reservedName, exact.Name);
             Assert.IsFalse(string.Equals(model.RelativeFilePath, exact.RelativeFilePath, StringComparison.OrdinalIgnoreCase));
         }
 
@@ -335,6 +539,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [TestCase("WidgetRequest", "WidgetContent", true)]
         [TestCase("WidgetResponse", "WidgetResult", false)]
         [TestCase("IpRequest", "IpContent", true)]
+        [TestCase("WidgetDefinition", "Widget", false)]
+        [TestCase("IpDefinition", "Ip", true)]
         public void TestBuildName_ModelSuffixReservesEnumNames(string modelName, string enumName, bool extensible)
         {
             var inputModel = InputFactory.Model(modelName, usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json);

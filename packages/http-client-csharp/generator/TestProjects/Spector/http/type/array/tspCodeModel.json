@@ -488,6 +488,7 @@
       "apiVersions": [],
       "namespace": "Type.Array",
       "crossLanguageDefinitionId": "Type.Array.InnerModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "doc": "Array inner model",
       "decorators": [],

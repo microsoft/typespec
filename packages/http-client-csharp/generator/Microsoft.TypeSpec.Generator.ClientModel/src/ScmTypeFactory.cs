@@ -26,7 +26,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
         private Dictionary<InputClient, ClientProvider?> ClientCache => _clientCache ??= [];
 
         protected override IEnumerable<(string Name, string Namespace, string OriginalName)> GetReservedModelTypeNames()
-            => ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Clients.Select(ClientProvider.GetNameForCollisionCheck);
+        {
+            foreach (var name in base.GetReservedModelTypeNames())
+            {
+                yield return name;
+            }
+
+            foreach (var client in ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Clients)
+            {
+                var name = ClientProvider.GetNameForCollisionCheck(client);
+                yield return name;
+                var customClient = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(name.Namespace, name.Name);
+                if ((client.InitializedBy & InputClientInitializedBy.Individually) != 0 &&
+                    (customClient is null || customClient.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public)))
+                {
+                    var settingsName = $"{name.Name}Settings";
+                    var custom = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(name.Namespace, settingsName);
+                    yield return (custom?.Name ?? settingsName, custom?.Type.Namespace ?? name.Namespace, settingsName);
+                }
+            }
+        }
 
         public virtual CSharpType MatchConditionsType => typeof(PipelineMessageClassifier);
 

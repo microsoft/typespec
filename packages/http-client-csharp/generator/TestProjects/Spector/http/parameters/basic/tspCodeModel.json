@@ -46,6 +46,7 @@
       "apiVersions": [],
       "namespace": "Parameters.Basic.ExplicitBody",
       "crossLanguageDefinitionId": "Parameters.Basic.ExplicitBody.User",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "doc": "This is a simple model.",
       "decorators": [],
@@ -92,6 +93,7 @@
       "apiVersions": [],
       "namespace": "Parameters.Basic.ImplicitBody",
       "crossLanguageDefinitionId": "Parameters.Basic.ImplicitBody.simple.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {

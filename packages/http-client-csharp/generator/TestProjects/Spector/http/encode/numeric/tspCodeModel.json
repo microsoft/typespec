@@ -114,6 +114,7 @@
       "apiVersions": [],
       "namespace": "Encode.Numeric.Property",
       "crossLanguageDefinitionId": "Encode.Numeric.Property.SafeintAsStringProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -160,6 +161,7 @@
       "apiVersions": [],
       "namespace": "Encode.Numeric.Property",
       "crossLanguageDefinitionId": "Encode.Numeric.Property.Uint32AsStringProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -206,6 +208,7 @@
       "apiVersions": [],
       "namespace": "Encode.Numeric.Property",
       "crossLanguageDefinitionId": "Encode.Numeric.Property.Uint8AsStringProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

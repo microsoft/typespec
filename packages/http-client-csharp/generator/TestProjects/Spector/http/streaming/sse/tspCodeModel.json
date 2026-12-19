@@ -403,6 +403,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Unnamed",
       "crossLanguageDefinitionId": "Streaming.Sse.Unnamed.Info",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -448,6 +449,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Named",
       "crossLanguageDefinitionId": "Streaming.Sse.Named.ResponseCreated",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -493,6 +495,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Named",
       "crossLanguageDefinitionId": "Streaming.Sse.Named.ResponseDelta",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -538,6 +541,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Retrieve",
       "crossLanguageDefinitionId": "Streaming.Sse.Retrieve.RetrievalRequest",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -583,6 +587,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Retrieve",
       "crossLanguageDefinitionId": "Streaming.Sse.Retrieve.PartialResult",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -628,6 +633,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Retrieve",
       "crossLanguageDefinitionId": "Streaming.Sse.Retrieve.FinalResult",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -680,6 +686,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Protocol",
       "crossLanguageDefinitionId": "Streaming.Sse.Protocol.ProtocolInfo",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -725,6 +732,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Protocol.Data",
       "crossLanguageDefinitionId": "Streaming.Sse.Protocol.Data.withEnvelope.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -770,6 +778,7 @@
       "apiVersions": [],
       "namespace": "Streaming.Sse.Protocol.Data",
       "crossLanguageDefinitionId": "Streaming.Sse.Protocol.Data.withEnvelope.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {

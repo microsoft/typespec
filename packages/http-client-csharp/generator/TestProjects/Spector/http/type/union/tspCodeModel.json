@@ -858,6 +858,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -899,6 +900,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -940,6 +942,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -981,6 +984,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1022,6 +1026,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1063,6 +1068,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1104,6 +1110,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1145,6 +1152,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1186,6 +1194,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1227,6 +1236,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1268,6 +1278,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1295,6 +1306,7 @@
                 "apiVersions": [],
                 "namespace": "Type.Union",
                 "crossLanguageDefinitionId": "Type.Union.Cat",
+                "effectiveAccess": "public",
                 "usage": "Input,Output,Json",
                 "decorators": [],
                 "serializationOptions": {
@@ -1340,6 +1352,7 @@
                 "apiVersions": [],
                 "namespace": "Type.Union",
                 "crossLanguageDefinitionId": "Type.Union.Dog",
+                "effectiveAccess": "public",
                 "usage": "Input,Output,Json",
                 "decorators": [],
                 "serializationOptions": {
@@ -1412,6 +1425,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1453,6 +1467,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1475,6 +1490,7 @@
             "apiVersions": [],
             "namespace": "Type.Union",
             "crossLanguageDefinitionId": "Type.Union.EnumsOnlyCases",
+            "effectiveAccess": "public",
             "usage": "Input,Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -1560,6 +1576,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1601,6 +1618,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1623,6 +1641,7 @@
             "apiVersions": [],
             "namespace": "Type.Union",
             "crossLanguageDefinitionId": "Type.Union.StringAndArrayCases",
+            "effectiveAccess": "public",
             "usage": "Input,Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -1753,6 +1772,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1794,6 +1814,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1816,6 +1837,7 @@
             "apiVersions": [],
             "namespace": "Type.Union",
             "crossLanguageDefinitionId": "Type.Union.MixedLiteralsCases",
+            "effectiveAccess": "public",
             "usage": "Input,Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -1968,6 +1990,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2009,6 +2032,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.get.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2031,6 +2055,7 @@
             "apiVersions": [],
             "namespace": "Type.Union",
             "crossLanguageDefinitionId": "Type.Union.MixedTypesCases",
+            "effectiveAccess": "public",
             "usage": "Input,Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -2222,6 +2247,7 @@
       "apiVersions": [],
       "namespace": "Type.Union",
       "crossLanguageDefinitionId": "Type.Union.send.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {

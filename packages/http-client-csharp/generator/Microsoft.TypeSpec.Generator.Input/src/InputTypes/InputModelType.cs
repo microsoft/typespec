@@ -54,6 +54,8 @@ namespace Microsoft.TypeSpec.Generator.Input
         public string Namespace { get; internal set; }
         public string CrossLanguageDefinitionId { get; internal set; }
         public string? Access { get; internal set; }
+        /// <summary>Accessibility inferred by TCGC, separate from an explicit access override.</summary>
+        public string? EffectiveAccess { get; internal set; }
         public string? Deprecation { get; internal set; }
         public string? Summary { get; internal set; }
         public string? Doc { get; internal set; }

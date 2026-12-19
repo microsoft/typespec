@@ -29,6 +29,7 @@
       "apiVersions": [],
       "namespace": "Parameters.BodyRoot",
       "crossLanguageDefinitionId": "Parameters.BodyRoot.BodyRootModel",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -128,6 +129,7 @@
       "apiVersions": [],
       "namespace": "Parameters.BodyRoot",
       "crossLanguageDefinitionId": "Parameters.BodyRoot.nested.Parameter.body.anonymous",
+      "effectiveAccess": "public",
       "usage": "Input",
       "decorators": [],
       "serializationOptions": {},
