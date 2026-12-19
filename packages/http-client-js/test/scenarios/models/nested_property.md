@@ -18,7 +18,7 @@ op foo(profileImage: Request.profileImage): NoContentResponse;
 ```ts src/api/testClientOperations.ts function foo
 export async function foo(
   client: TestClientContext,
-  profileImage: Uint8Array,
+  profileImage: Uint8Array<ArrayBuffer>,
   options?: FooOptions,
 ): Promise<void> {
   const path = parse("/foo").expand({});

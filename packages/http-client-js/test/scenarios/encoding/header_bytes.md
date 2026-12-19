@@ -20,7 +20,7 @@ op defaultEncoding(
 ```ts src/api/testClientOperations.ts function defaultEncoding
 export async function defaultEncoding(
   client: TestClientContext,
-  value: Uint8Array,
+  value: Uint8Array<ArrayBuffer>,
   options?: DefaultEncodingOptions,
 ): Promise<void> {
   const path = parse("/default").expand({});
@@ -108,7 +108,7 @@ op get(
 ```ts src/api/testClientOperations.ts function get
 export async function get(
   client: TestClientContext,
-  value: Uint8Array,
+  value: Uint8Array<ArrayBuffer>,
   options?: GetOptions,
 ): Promise<void> {
   const path = parse("/default").expand({});

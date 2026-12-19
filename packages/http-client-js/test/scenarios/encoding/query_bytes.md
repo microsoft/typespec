@@ -20,7 +20,7 @@ op defaultEncoding(
 ```ts src/api/testClientOperations.ts function defaultEncoding
 export async function defaultEncoding(
   client: TestClientContext,
-  value: Uint8Array,
+  value: Uint8Array<ArrayBuffer>,
   options?: DefaultEncodingOptions,
 ): Promise<void> {
   const path = parse("/default{?value}").expand({

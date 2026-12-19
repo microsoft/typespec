@@ -20,7 +20,7 @@ const pngImagePath = resolve(
 const pngBuffer = await readFile(pngImagePath);
 const pngContents = new Uint8Array(pngBuffer);
 
-const base64EncodeToUint8Array = (input: string): Uint8Array => {
+const base64EncodeToUint8Array = (input: string) => {
   // Encode the string as Base64
   const base64String = btoa(input);
 
