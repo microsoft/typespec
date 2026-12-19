@@ -129,6 +129,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var previousProperty =
                     lastContractProperties?.FirstOrDefault(p => p.Name == AvoidPropertyNameCollision(identifierName, enclosingTypeName))
                     ?? lastContractProperties?.FirstOrDefault(p =>
+                        p.Name == AvoidPropertyNameCollision(identifierName.NormalizeLegacyCSharpAcronyms(isDateTime), enclosingTypeName) &&
+                        !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType))
+                    ?? lastContractProperties?.FirstOrDefault(p =>
                         p.Name == AvoidPropertyNameCollision(canonicalName, enclosingTypeName) &&
                         !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType));
 

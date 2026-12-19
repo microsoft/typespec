@@ -29,6 +29,18 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [Test]
+        public async Task LegacyHybridPropertyNamePreservesLastContract()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property("PublicIpHTTPAddress", InputPrimitiveType.String, wireName: "wire-address")]);
+            var property = new ModelProvider(input).Properties.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", property.Name);
+            Assert.AreEqual("wire-address", property.WireInfo?.SerializedName);
+        }
+
+        [Test]
         public void ConstructorOverrideChecksDoNotRepeatedlyScanTheHierarchy()
         {
             var visits = 0;

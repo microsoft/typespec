@@ -153,6 +153,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             for (int i = 0; i < previousNames.Length; i++)
             {
                 var name = previousNames[i];
+                var legacyName = name.NormalizeLegacyCSharpAcronyms();
+                if (!inputValues[i].IsExactName &&
+                    (IsCustomizedValueName(legacyName) || lastContractNames.Contains(legacyName, StringComparer.Ordinal)))
+                {
+                    name = legacyName;
+                }
                 if (inputValues[i].IsExactName || IsCustomizedValueName(name))
                 {
                     normalizedNames[i] = name;

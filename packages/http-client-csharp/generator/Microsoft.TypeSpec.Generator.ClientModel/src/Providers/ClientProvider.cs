@@ -293,7 +293,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return urlNormalizedName;
             }
 
-            return normalizedName;
+            var legacyName = urlNormalizedName.NormalizeLegacyCSharpAcronyms();
+            return HasExistingName(legacyName) ? legacyName : normalizedName;
         }
 
         private bool TryNormalizeListOperationName(

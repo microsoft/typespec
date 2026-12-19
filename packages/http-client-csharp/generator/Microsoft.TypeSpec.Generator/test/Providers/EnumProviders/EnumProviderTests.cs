@@ -26,6 +26,20 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         internal const string NewLine = "\n";
 
         [Test]
+        public async Task LegacyHybridEnumMemberPreservesExistingContract([Values] bool lastContract)
+        {
+            MockHelpers.LoadMockGenerator();
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire-value")], isExtensible: true);
+            var value = EnumProvider.Create(input).EnumValues.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", value.Name);
+            Assert.AreEqual("wire-value", value.Value);
+        }
+
+        [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(
             [Values("Fixed", "Extensible")] string shape,
             [Values] bool previouslyExperimental,

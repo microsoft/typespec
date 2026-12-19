@@ -38,6 +38,29 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task LegacyHybridTypeNamesPreserveExistingContracts(
+            [Values("PublicIpHTTPAddress", "IoRequest", "IpHTTPRequest")] string inputName,
+            [Values] bool lastContract, [Values] bool updateNamespace)
+        {
+            var expectedName = inputName == "PublicIpHTTPAddress" ? "PublicIPHTTPAddress"
+                : inputName == "IoRequest" ? "IoContent" : "IPHTTPContent";
+            var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
+                ?? throw new AssertionException("Missing model.");
+            if (updateNamespace)
+            {
+                _ = model.Name;
+                model.Update(@namespace: "Sample.Models");
+            }
+            Assert.AreEqual(expectedName, model.Name);
+            Assert.IsNotNull(lastContract ? model.LastContractView : model.CustomCodeView);
+        }
+
+        [Test]
         public void TestBuildDescription_SkipsDerivedClassesTextWhenNoPublicDerivedModels()
         {
             var discriminator = InputFactory.Property("kind", InputPrimitiveType.String, isRequired: true, isDiscriminator: true);

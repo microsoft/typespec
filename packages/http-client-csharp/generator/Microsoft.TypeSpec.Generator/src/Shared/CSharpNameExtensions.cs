@@ -11,55 +11,174 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 {
     internal static class CSharpNameExtensions
     {
+        private static readonly string[] _ipVersionSpellings = ["Ipv4", "Ipv6", "IpV4", "IpV6", "IPv4", "IPv6"];
+
         private static readonly (string Source, string Replacement)[] _acronymRenamingRules =
         [
             ("Ipv4", "IPv4"),
             ("Ipv6", "IPv6"),
             ("IpV4", "IPv4"),
             ("IpV6", "IPv6"),
-            ("Ip", "IP"),
-            ("Db", "DB"),
-            ("Os", "OS")
+            ("HTTPS", "Https"),
+            ("HTTP", "Http"),
+            ("JSON", "Json"),
+            ("XML", "Xml"),
+            ("SQL", "Sql"),
+            ("URI", "Uri"),
+            ("TLS", "Tls"),
+            ("SSL", "Ssl"),
+            ("CPU", "Cpu"),
+            ("GPU", "Gpu"),
+            ("DNS", "Dns"),
+            ("TCP", "Tcp"),
+            ("UDP", "Udp"),
+            ("SAS", "Sas"),
+            ("AKS", "Aks"),
+            ("ACL", "Acl"),
+            ("API", "Api"),
+            ("IO", "IO"),
+            ("IP", "IP"),
+            ("DB", "DB"),
+            ("OS", "OS"),
+            ("ID", "Id"),
+            ("VM", "Vm")
+        ];
+
+        private static readonly (string Source, string Replacement)[] _legacyAcronymRenamingRules =
+        [
+            ("Ipv4", "IPv4"), ("Ipv6", "IPv6"), ("IpV4", "IPv4"), ("IpV6", "IPv6"),
+            ("Ip", "IP"), ("Db", "DB"), ("Os", "OS")
         ];
 
         public static string NormalizeCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
         {
             name = normalizeDateTimeSuffix ? name.NormalizeDateTimeSuffix() : name;
-            StringBuilder? normalizedName = null;
-            int segmentStart = 0;
-            for (int index = 0; index < name.Length - 1; index++)
+            var normalizedName = new StringBuilder(name.Length);
+            bool previousUnknownInitial = false;
+            for (int index = 0; index < name.Length;)
             {
-                foreach (var rule in _acronymRenamingRules)
+                int end = GetTokenEnd(name, index);
+                var token = name[index..end];
+                var nextEnd = end < name.Length ? GetTokenEnd(name, end) : end;
+                var normalizedToken = token;
+                var knownToken = (index != 0 || useCamelCase || !char.IsLower(token[0])) &&
+                    TryNormalizeAcronymToken(token, out normalizedToken);
+                // An unfamiliar capital run, including the T in IoT, is not a known word boundary.
+                bool ambiguousInitial = previousUnknownInitial || (nextEnd > end && char.IsUpper(name[nextEnd - 1]) &&
+                    !TryNormalizeAcronymToken(name[end..nextEnd], out _));
+                previousUnknownInitial = token.Length == 1 && char.IsUpper(token[0]) && !knownToken;
+                // Ambiguity prevents an acronym rewrite, not the existing initial camel casing.
+                normalizedToken = ambiguousInitial ? token : normalizedToken;
+                normalizedName.Append(useCamelCase && index == 0 && knownToken
+                    ? normalizedToken.ToVariableName()
+                    : normalizedToken);
+                index = end;
+            }
+            return normalizedName.ToString();
+        }
+
+        private static int GetTokenEnd(string name, int start)
+        {
+            foreach (var spelling in _ipVersionSpellings)
+            {
+                var comparison = start == 0 && char.IsLower(name[0]) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (name.AsSpan(start).StartsWith(spelling, comparison) &&
+                    (start + spelling.Length == name.Length || char.IsUpper(name[start + spelling.Length])))
                 {
-                    var isLeadingParameterAcronym = useCamelCase && index == 0;
-                    if (!name.AsSpan(index).StartsWith(rule.Source,
-                        isLeadingParameterAcronym ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    int boundaryIndex = index + rule.Source.Length;
-                    if (boundaryIndex < name.Length && !char.IsUpper(name[boundaryIndex]))
-                    {
-                        continue;
-                    }
-
-                    normalizedName ??= new StringBuilder(name.Length);
-                    normalizedName.Append(name, segmentStart, index - segmentStart);
-                    normalizedName.Append(isLeadingParameterAcronym ? rule.Replacement.ToVariableName() : rule.Replacement);
-                    segmentStart = boundaryIndex;
-                    index = boundaryIndex - 1;
-                    break;
+                    return start + spelling.Length;
                 }
             }
 
-            if (normalizedName is null)
+            int end = start + 1;
+            while (end < name.Length)
             {
-                return name;
+                if (char.IsUpper(name[end]) &&
+                    (!char.IsUpper(name[end - 1]) ||
+                    (end + 1 < name.Length && char.IsLower(name[end + 1]))))
+                {
+                    break;
+                }
+                end++;
+            }
+            return end;
+        }
+
+        private static bool TryNormalizeAcronymToken(string token, out string normalizedToken)
+        {
+            normalizedToken = token;
+            foreach (var (source, replacement) in _acronymRenamingRules)
+            {
+                if (token.Equals(source, StringComparison.OrdinalIgnoreCase))
+                {
+                    // IPV4 is not the documented IPv4 spelling.
+                    if (source.StartsWith("Ip", StringComparison.Ordinal) && token.StartsWith("IPV", StringComparison.Ordinal))
+                    {
+                        return false;
+                    }
+                    normalizedToken = replacement;
+                    return true;
+                }
             }
 
-            normalizedName.Append(name, segmentStart, name.Length - segmentStart);
-            return normalizedName.ToString();
+            var matches = new int[token.Length + 1];
+            Array.Fill(matches, -1);
+            matches[token.Length] = 0;
+            for (int index = token.Length - 1; index >= 0; index--)
+            {
+                for (int ruleIndex = 0; ruleIndex < _acronymRenamingRules.Length; ruleIndex++)
+                {
+                    var source = _acronymRenamingRules[ruleIndex].Source;
+                    if (token.AsSpan(index).StartsWith(source, StringComparison.Ordinal) &&
+                        matches[index + source.Length] >= 0)
+                    {
+                        matches[index] = ruleIndex;
+                        break;
+                    }
+                }
+            }
+            if (matches[0] < 0)
+            {
+                return false;
+            }
+
+            var result = new StringBuilder(token.Length);
+            for (int index = 0; index < token.Length;)
+            {
+                var rule = _acronymRenamingRules[matches[index]];
+                result.Append(rule.Replacement);
+                index += rule.Source.Length;
+            }
+            normalizedToken = result.ToString();
+            return true;
+        }
+
+        // Historical lookup alias only: preserve the generator's pre-whitelist spelling.
+        public static string NormalizeLegacyCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false)
+        {
+            name = normalizeDateTimeSuffix ? name.NormalizeDateTimeSuffix() : name;
+            StringBuilder? result = null;
+            int segmentStart = 0;
+            for (int index = 0; index < name.Length - 1; index++)
+            {
+                foreach (var (source, replacement) in _legacyAcronymRenamingRules)
+                {
+                    if (!name.AsSpan(index).StartsWith(source, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    var end = index + source.Length;
+                    if (end < name.Length && !char.IsUpper(name[end]))
+                    {
+                        continue;
+                    }
+                    result ??= new StringBuilder(name.Length);
+                    result.Append(name, segmentStart, index - segmentStart).Append(replacement);
+                    segmentStart = end;
+                    index = end - 1;
+                    break;
+                }
+            }
+            return result is null ? name : result.Append(name, segmentStart, name.Length - segmentStart).ToString();
         }
 
         public static string NormalizeDateTimeSuffix(this string name)

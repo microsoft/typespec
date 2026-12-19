@@ -10,6 +10,69 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
 {
     public class CSharpNameExtensionsTests
     {
+        [TestCase("IoStream", "IOStream")]
+        [TestCase("HTTPXMLClient", "HttpXmlClient")]
+        [TestCase("HTTPSQLClient", "HttpSqlClient")]
+        [TestCase("HTTPSASKey", "HttpSasKey")]
+        [TestCase("HTTPSClient", "HttpsClient")]
+        [TestCase("HTTPSSQLClient", "HttpsSqlClient")]
+        [TestCase("SQLDatabase", "SqlDatabase")]
+        [TestCase("URIValue", "UriValue")]
+        [TestCase("JSONTLSOptions", "JsonTlsOptions")]
+        [TestCase("ResourceID", "ResourceId")]
+        [TestCase("VMName", "VmName")]
+        [TestCase("AESKey", "AESKey")]
+        [TestCase("ECDSAKey", "ECDSAKey")]
+        [TestCase("ECDHKey", "ECDHKey")]
+        [TestCase("DSAKey", "DSAKey")]
+        [TestCase("EcKey", "EcKey")]
+        [TestCase("EcdsaKey", "EcdsaKey")]
+        [TestCase("ECDiffieHellmanKey", "ECDiffieHellmanKey")]
+        [TestCase("HttpIpAddress", "HttpIPAddress")]
+        [TestCase("IoT", "IoT")]
+        [TestCase("IoTHub", "IoTHub")]
+        [TestCase("IoTHTTP", "IoTHTTP")]
+        [TestCase("IoXYZClient", "IoXYZClient")]
+        [TestCase("XIoDevice", "XIoDevice")]
+        [TestCase("IOTHub", "IOTHub")]
+        [TestCase("IdentityPosition", "IdentityPosition")]
+        [TestCase("UnknownXYZHTTPValue", "UnknownXYZHTTPValue")]
+        [TestCase("CallbackUrl", "CallbackUrl")]
+        [TestCase("VersionV2026", "VersionV2026")]
+        [TestCase("ip", "ip")]
+        [TestCase("ipAddress", "ipAddress")]
+        [TestCase("ipv4Address", "ipv4Address")]
+        [TestCase("httpClient", "httpClient")]
+        [TestCase("", "")]
+        public void AcronymTokensAreCanonicalAndIdempotent(string name, string expected)
+        {
+            Assert.AreEqual(expected, name.NormalizeCSharpAcronyms());
+            Assert.AreEqual(expected, expected.NormalizeCSharpAcronyms());
+        }
+
+        [TestCase("IOStream", "ioStream")]
+        [TestCase("IPAddress", "ipAddress")]
+        [TestCase("ipAddress", "ipAddress")]
+        [TestCase("ipv4Address", "ipv4Address")]
+        [TestCase("HTTPClient", "httpClient")]
+        [TestCase("HTTPSQLClient", "httpSqlClient")]
+        [TestCase("HTTPSASKey", "httpSasKey")]
+        [TestCase("HTTPSClient", "httpsClient")]
+        [TestCase("sourceIpAddress", "sourceIPAddress")]
+        [TestCase("cosmosDbAccount", "cosmosDBAccount")]
+        [TestCase("resourceID", "resourceId")]
+        [TestCase("ecdsaKey", "ecdsaKey")]
+        [TestCase("sourceAESKey", "sourceAESKey")]
+        [TestCase("IoT", "ioT")]
+        [TestCase("IoTHub", "ioTHub")]
+        [TestCase("x-custom-header", "x-custom-header")]
+        [TestCase("X-Custom-Header", "X-Custom-Header")]
+        public void AcronymParametersOnlyLowercaseTheInitialToken(string name, string expected)
+        {
+            Assert.AreEqual(expected, name.NormalizeCSharpAcronyms(useCamelCase: true));
+            Assert.AreEqual(expected, expected.NormalizeCSharpAcronyms(useCamelCase: true));
+        }
+
         [TestCase("CallbackUrl", "CallbackUri")]
         [TestCase("Url", "Uri")]
         [TestCase("CallbackUrlValue", "CallbackUrlValue")]

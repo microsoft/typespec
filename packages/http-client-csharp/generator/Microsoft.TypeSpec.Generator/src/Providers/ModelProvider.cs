@@ -483,6 +483,13 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             var typeNamespace = BuildNamespace();
             var sourceInputModel = CodeModelGenerator.Instance.SourceInputModel;
+            var legacyName = RenameModelSuffix(name.NormalizeLegacyCSharpAcronyms());
+            if (legacyName != renamedName &&
+                (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null ||
+                 sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null))
+            {
+                return legacyName;
+            }
             if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, normalizedName, DeclaringTypeName) is not null ||
                 sourceInputModel.FindForTypeInLastContract(typeNamespace, normalizedName, DeclaringTypeName) is not null)
             {
@@ -550,7 +557,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return null;
             }
 
-            return buildView(originalName, typeNamespace) ??
+            return buildView(RenameModelSuffix(originalName.NormalizeLegacyCSharpAcronyms()), typeNamespace) ??
+                buildView(originalName, typeNamespace) ??
                 (normalizedOriginalName == originalName ? null : buildView(normalizedOriginalName, typeNamespace));
         }
 
