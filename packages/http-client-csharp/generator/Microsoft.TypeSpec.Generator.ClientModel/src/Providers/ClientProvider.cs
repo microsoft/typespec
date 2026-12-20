@@ -224,10 +224,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private void CleanOperationNames(InputClient inputClient)
         {
+            var names = new OperationNameCache(this);
             var projectedNames = inputClient.Methods.Select(serviceMethod => (
                 ServiceMethod: serviceMethod,
-                OriginalName: GetOperationName(serviceMethod, normalizePublicName: false),
-                UpdatedName: GetOperationName(serviceMethod))).ToArray();
+                OriginalName: GetOperationName(serviceMethod, names, normalizePublicName: false),
+                UpdatedName: GetOperationName(serviceMethod, names))).ToArray();
 
             foreach (var projectedName in projectedNames)
             {
@@ -248,7 +249,99 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private static bool OperationNamesCollide(string firstName, string secondName)
             => firstName == secondName || firstName == $"{secondName}Async" || $"{firstName}Async" == secondName;
 
-        private string GetOperationName(InputServiceMethod serviceMethod, bool normalizePublicName = true)
+        private sealed class OperationNameCache
+        {
+            private readonly Lazy<HashSet<string>> _customNames;
+            private readonly Lazy<HashSet<string>> _lastContractNames;
+            private readonly Lazy<Dictionary<string, InputServiceMethod?>> _siblingNames;
+            private readonly Lazy<Dictionary<string, string?>> _restBuilderOwners;
+
+            internal OperationNameCache(ClientProvider client)
+            {
+                _customNames = new(() => (client.BackCompatProvider.CustomCodeView?.Methods ?? client.CustomCodeView?.Methods ?? [])
+                    .Select(method => method.Signature.Name).ToHashSet(StringComparer.Ordinal));
+                _lastContractNames = new(() => (client.BackCompatProvider.LastContractView?.Methods ?? client.LastContractView?.Methods ?? [])
+                    .Where(method => MethodSignatureHelper.IsPublicApi(method.Signature.Modifiers))
+                    .Select(method => method.Signature.Name).ToHashSet(StringComparer.Ordinal));
+                _siblingNames = new(() => BuildSiblingNames(client));
+                _restBuilderOwners = new(() => BuildRestBuilderOwners(client._inputClient.Methods));
+            }
+
+            internal bool HasCustomName(string name)
+                => _customNames.Value.Contains(name) || _customNames.Value.Contains($"{name}Async");
+
+            internal bool HasLastContractName(string name)
+                => _lastContractNames.Value.Contains(name) || _lastContractNames.Value.Contains($"{name}Async");
+
+            internal bool IsOwnedBySiblingOperation(InputServiceMethod serviceMethod, string candidateName)
+            {
+                var owners = _siblingNames.Value;
+                return HasOtherOwner(candidateName) || HasOtherOwner($"{candidateName}Async") ||
+                    (candidateName.EndsWith("Async", StringComparison.Ordinal) && HasOtherOwner(candidateName[..^"Async".Length]));
+
+                bool HasOtherOwner(string name)
+                    => owners.TryGetValue(name, out var owner) && !ReferenceEquals(owner, serviceMethod);
+            }
+
+            internal bool HasRestBuilderCollision(string originalName, IEnumerable<string> builderNames)
+                => builderNames.Any(name => _restBuilderOwners.Value.TryGetValue(name, out var owner) && owner != originalName);
+
+            private Dictionary<string, InputServiceMethod?> BuildSiblingNames(ClientProvider client)
+            {
+                var owners = new Dictionary<string, InputServiceMethod?>(StringComparer.Ordinal);
+                foreach (var method in client._inputClient.Methods)
+                {
+                    var name = method.IsExactName ? method.Operation.Name : client.GetPreProjectedOperationName(method, this);
+                    Add(name, method);
+                    if (!method.IsExactName)
+                    {
+                        var urlName = name.NormalizeCSharpUrlSuffix();
+                        if (urlName != name)
+                        {
+                            Add(urlName, method);
+                        }
+                    }
+                }
+                return owners;
+
+                void Add(string name, InputServiceMethod method)
+                {
+                    if (owners.TryGetValue(name, out var previous) && !ReferenceEquals(previous, method))
+                    {
+                        owners[name] = null;
+                    }
+                    else
+                    {
+                        owners.TryAdd(name, method);
+                    }
+                }
+            }
+
+            private static Dictionary<string, string?> BuildRestBuilderOwners(IEnumerable<InputServiceMethod> methods)
+            {
+                var owners = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (var method in methods)
+                {
+                    var originalName = method.IsExactName ? method.Operation.Name
+                        : (method.Operation.OriginalName ?? method.Operation.Name).ToIdentifierName();
+                    var restName = (method.IsExactName ? originalName : NormalizeName(originalName)).ToIdentifierName();
+                    foreach (var name in GetRestRequestBuilderNames(method, restName))
+                    {
+                        if (owners.TryGetValue(name, out var previous) && previous != originalName)
+                        {
+                            owners[name] = null;
+                        }
+                        else
+                        {
+                            owners.TryAdd(name, originalName);
+                        }
+                    }
+                }
+                return owners;
+            }
+        }
+
+        private string GetOperationName(InputServiceMethod serviceMethod, OperationNameCache names, bool normalizePublicName = true)
         {
             if (serviceMethod.IsExactName)
             {
@@ -256,7 +349,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var originalName = (serviceMethod.Operation.OriginalName ?? serviceMethod.Operation.Name).ToIdentifierName();
-            var operationName = TryNormalizeListOperationName(serviceMethod, originalName, out var listNormalizedName)
+            var operationName = TryNormalizeListOperationName(serviceMethod, originalName, out var listNormalizedName, names: names)
                 ? listNormalizedName
                 : originalName;
 
@@ -265,10 +358,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return operationName;
             }
 
-            return ProjectPublicName(serviceMethod, operationName);
+            return ProjectPublicName(serviceMethod, operationName, names);
         }
 
-        private string ProjectPublicName(InputServiceMethod serviceMethod, string operationName)
+        private string ProjectPublicName(InputServiceMethod serviceMethod, string operationName, OperationNameCache names)
         {
             if (serviceMethod.IsExactName)
             {
@@ -283,67 +376,44 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return operationName;
             }
 
-            var canAdoptUrlNormalizedName = urlNormalizedName != operationName && urlNormalizedName != normalizedName &&
-                !IsOwnedBySiblingOperation(serviceMethod, urlNormalizedName);
-            var canAdoptLegacyName = legacyName != operationName && legacyName != urlNormalizedName && legacyName != normalizedName &&
-                !IsOwnedBySiblingOperation(serviceMethod, legacyName);
-            if (HasCustomName(operationName))
+            var canAdoptUrlNormalizedName = urlNormalizedName != operationName && urlNormalizedName != normalizedName;
+            var canAdoptLegacyName = legacyName != operationName && legacyName != urlNormalizedName && legacyName != normalizedName;
+            if (names.HasCustomName(operationName))
             {
                 return operationName;
             }
-            if (normalizedName != operationName && HasCustomName(normalizedName))
+            if (normalizedName != operationName && names.HasCustomName(normalizedName))
             {
                 return normalizedName;
             }
-            if (canAdoptUrlNormalizedName && HasCustomName(urlNormalizedName))
+            if (canAdoptUrlNormalizedName && names.HasCustomName(urlNormalizedName) &&
+                !names.IsOwnedBySiblingOperation(serviceMethod, urlNormalizedName))
             {
                 return urlNormalizedName;
             }
-            if (canAdoptLegacyName && HasCustomName(legacyName))
+            if (canAdoptLegacyName && names.HasCustomName(legacyName) &&
+                !names.IsOwnedBySiblingOperation(serviceMethod, legacyName))
             {
                 return legacyName;
             }
 
-            if (HasLastContractName(operationName))
+            if (names.HasLastContractName(operationName))
             {
                 return operationName;
             }
-            if (canAdoptUrlNormalizedName && HasLastContractName(urlNormalizedName))
+            if (canAdoptUrlNormalizedName && names.HasLastContractName(urlNormalizedName) &&
+                !names.IsOwnedBySiblingOperation(serviceMethod, urlNormalizedName))
             {
                 return urlNormalizedName;
             }
-            return canAdoptLegacyName && HasLastContractName(legacyName) ? legacyName : normalizedName;
+            return canAdoptLegacyName && names.HasLastContractName(legacyName) &&
+                !names.IsOwnedBySiblingOperation(serviceMethod, legacyName) ? legacyName : normalizedName;
         }
 
-        private bool IsOwnedBySiblingOperation(InputServiceMethod serviceMethod, string candidateName)
-        {
-            foreach (var other in _inputClient.Methods)
-            {
-                if (ReferenceEquals(serviceMethod, other))
-                {
-                    continue;
-                }
-                var otherBaseName = other.IsExactName ? other.Operation.Name : GetPreProjectedOperationName(other);
-                if (OperationNamesCollide(otherBaseName, candidateName))
-                {
-                    return true;
-                }
-                if (!other.IsExactName)
-                {
-                    var otherUrlNormalizedName = otherBaseName.NormalizeCSharpUrlSuffix();
-                    if (otherUrlNormalizedName != otherBaseName && OperationNamesCollide(otherUrlNormalizedName, candidateName))
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        private string GetPreProjectedOperationName(InputServiceMethod serviceMethod)
+        private string GetPreProjectedOperationName(InputServiceMethod serviceMethod, OperationNameCache names)
         {
             var originalName = (serviceMethod.Operation.OriginalName ?? serviceMethod.Operation.Name).ToIdentifierName();
-            return TryNormalizeListOperationName(serviceMethod, originalName, out var normalizedName, checkPublicCollisions: false)
+            return TryNormalizeListOperationName(serviceMethod, originalName, out var normalizedName, checkPublicCollisions: false, names: names)
                 ? normalizedName : originalName;
         }
 
@@ -351,7 +421,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             InputServiceMethod serviceMethod,
             string originalName,
             out string normalizedName,
-            bool checkPublicCollisions = true)
+            bool checkPublicCollisions = true,
+            OperationNameCache? names = null)
         {
             normalizedName = NormalizeName(originalName);
             if (normalizedName == originalName)
@@ -359,7 +430,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return false;
             }
 
-            // Keep distinct input operations distinct before public names and request builders are projected.
+            var candidateBuilderNames = GetRestRequestBuilderNames(serviceMethod, normalizedName.ToIdentifierName());
+            if (names is not null
+                ? names.HasRestBuilderCollision(originalName, candidateBuilderNames)
+                : HasRestBuilderCollision(serviceMethod, originalName, candidateBuilderNames))
+            {
+                return false;
+            }
+            if (!checkPublicCollisions)
+            {
+                return true;
+            }
+
+            names ??= new OperationNameCache(this);
+            var candidatePublicNames = GetProtocolMethodNames(serviceMethod, ProjectPublicName(serviceMethod, normalizedName, names));
+            var candidateNamesBeforeProjection = GetProtocolMethodNames(serviceMethod, normalizedName);
             foreach (var other in _inputClient.Methods)
             {
                 if (ReferenceEquals(serviceMethod, other))
@@ -375,24 +460,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
-                var candidateRestName = normalizedName.ToIdentifierName();
-                var otherRestName = (other.IsExactName ? otherInputName.ToIdentifierName() : NormalizeName(otherInputName)).ToIdentifierName();
-                var candidateBuilderNames = GetRestRequestBuilderNames(serviceMethod, candidateRestName);
-                var otherBuilderNames = GetRestRequestBuilderNames(other, otherRestName);
-                if (candidateBuilderNames.Intersect(otherBuilderNames, StringComparer.Ordinal).Any())
-                {
-                    return false;
-                }
-
-                if (!checkPublicCollisions)
-                {
-                    continue;
-                }
-
                 var otherName = other.IsExactName ? other.Operation.Name : NormalizeName(otherInputName);
-                var candidatePublicNames = GetProtocolMethodNames(serviceMethod, ProjectPublicName(serviceMethod, normalizedName));
-                var otherPublicNames = GetProtocolMethodNames(other, ProjectPublicName(other, otherName));
-                var candidateNamesBeforeProjection = GetProtocolMethodNames(serviceMethod, normalizedName);
+                var otherPublicNames = GetProtocolMethodNames(other, ProjectPublicName(other, otherName, names));
                 var otherNamesBeforeProjection = GetProtocolMethodNames(other, otherName);
                 if (candidatePublicNames.Intersect(otherPublicNames, StringComparer.Ordinal).Any() &&
                     candidateNamesBeforeProjection.Intersect(otherNamesBeforeProjection, StringComparer.Ordinal).Any())
@@ -402,6 +471,29 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return true;
+        }
+
+        private bool HasRestBuilderCollision(InputServiceMethod serviceMethod, string originalName, string[] candidateNames)
+        {
+            foreach (var other in _inputClient.Methods)
+            {
+                if (ReferenceEquals(serviceMethod, other))
+                {
+                    continue;
+                }
+                var otherInputName = other.IsExactName ? other.Operation.Name
+                    : (other.Operation.OriginalName ?? other.Operation.Name).ToIdentifierName();
+                if (otherInputName == originalName)
+                {
+                    continue;
+                }
+                var otherRestName = (other.IsExactName ? otherInputName : NormalizeName(otherInputName)).ToIdentifierName();
+                if (candidateNames.Intersect(GetRestRequestBuilderNames(other, otherRestName), StringComparer.Ordinal).Any())
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static string[] GetRestRequestBuilderNames(InputServiceMethod serviceMethod, string operationName)
@@ -440,36 +532,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return operationName;
-        }
-
-        private bool HasCustomName(string name)
-        {
-            var asyncName = $"{name}Async";
-            var customMethods = BackCompatProvider.CustomCodeView?.Methods ?? CustomCodeView?.Methods;
-            foreach (var method in customMethods ?? [])
-            {
-                if (method.Signature.Name == name || method.Signature.Name == asyncName)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private bool HasLastContractName(string name)
-        {
-            var asyncName = $"{name}Async";
-            var lastContractMethods = BackCompatProvider.LastContractView?.Methods ?? LastContractView?.Methods;
-            foreach (var method in lastContractMethods ?? [])
-            {
-                if (MethodSignatureHelper.IsPublicApi(method.Signature.Modifiers) &&
-                    (method.Signature.Name == name || method.Signature.Name == asyncName))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         internal string GetRestOperationName(InputServiceMethod serviceMethod)

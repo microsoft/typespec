@@ -40,6 +40,31 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual("wire-address", property.WireInfo?.SerializedName);
         }
 
+        [Test]
+        public async Task PropertyCollisionUsesHistoricalEnclosingTypeName([Values] bool siblingOwnsHistoricalName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
+            var properties = new List<InputModelProperty>
+                { InputFactory.Property("HTTP", InputPrimitiveType.String, wireName: "wire-value") };
+            if (siblingOwnsHistoricalName)
+            {
+                properties.Add(InputFactory.Property("HTTPProperty", InputPrimitiveType.String, isExactName: true));
+            }
+            var input = InputFactory.Model("HTTP", properties: properties);
+            var model = new ModelProvider(input);
+            Assert.AreEqual("Http", model.Name);
+            Assert.AreEqual("HTTP", model.LastContractView?.Name);
+            var property = model.Properties[0];
+            Assert.AreEqual(siblingOwnsHistoricalName ? "HttpProperty" : "HTTPProperty", property.Name);
+            Assert.AreEqual("wire-value", property.WireInfo?.SerializedName);
+            if (siblingOwnsHistoricalName)
+            {
+                Assert.AreEqual("HTTPProperty", model.Properties[1].Name);
+            }
+        }
+
         [TestCase("SASExpirationTime", "SASExpirationOn")]
         [TestCase("HTTPStartTime", "HTTPStartOn")]
         [TestCase("VMCreationTime", "VMCreationOn")]

@@ -81,6 +81,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             Assert.AreEqual("ReadPublicIPHTTPAddress", owner.Name);
         }
 
+        [Test]
+        public async Task ManyListAcronymOperationsHaveBoundedInputScans([Values] bool lastContract)
+        {
+            var methods = Enumerable.Range(0, 60).Select(index =>
+                InputFactory.BasicServiceMethod($"ListIpHTTPItem{index}", InputFactory.Operation($"ListIpHTTPItem{index}"))).ToArray();
+            var scans = 0;
+            var inputs = new Moq.Mock<IReadOnlyList<InputServiceMethod>>();
+            inputs.SetupGet(list => list.Count).Returns(methods.Length);
+            inputs.Setup(list => list[Moq.It.IsAny<int>()]).Returns((int index) => methods[index]);
+            inputs.Setup(list => list.GetEnumerator()).Returns(() =>
+            {
+                scans++;
+                return ((IEnumerable<InputServiceMethod>)methods).GetEnumerator();
+            });
+            var input = new InputClient("AuditClient", "Sample", "Sample.AuditClient",
+                null, null, false, inputs.Object, [], null, [], []);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: lastContract ? () => Helpers.GetCompilationFromDirectoryAsync() : null);
+            _ = generator.Object.TypeFactory.CreateClient(input);
+            CollectionAssert.AreEqual(Enumerable.Range(0, methods.Length).Select(index =>
+                lastContract && index == 0 ? "GetIPHTTPItem0" : $"GetIPHttpItem{index}"), methods.Select(method => method.Name));
+            Assert.LessOrEqual(scans, methods.Length * 3 + 8, "Naming must not repeatedly rescan sibling inputs for every alias.");
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task ExperimentalPolyfilledCustomDeclarationsCompile(bool sourceAnnotated)
