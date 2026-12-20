@@ -24,6 +24,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private readonly HashSet<InputModelProperty> _renamedProperties = [];
         private readonly HashSet<InputModelProperty> _renamedFields = [];
         private readonly IReadOnlyList<InputModelProperty> _specProperties;
+        private bool _emittedSpecPropertiesMerged;
 
         public CanonicalTypeProvider(TypeProvider generatedTypeProvider, InputType? inputType)
         {
@@ -43,15 +44,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 _specPropertiesMap.TryAdd(replacement.EmittedName, replacement.Property);
             }
+            var externalExactNames = GetExternalBaseExactPropertyNames(inputModel);
             foreach (var property in _specProperties.Where(p => !p.IsExactName))
             {
                 var name = property.Name.ToIdentifierName();
-                _specPropertiesMap.TryAdd(name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
+                var alias = name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType());
+                if (!externalExactNames.Contains(alias))
+                {
+                    _specPropertiesMap.TryAdd(alias, property);
+                }
             }
             foreach (var property in _specProperties.Where(p => !p.IsExactName))
             {
                 var name = property.Name.ToIdentifierName();
-                _specPropertiesMap.TryAdd(name.NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
+                var alias = name.NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType());
+                if (!externalExactNames.Contains(alias))
+                {
+                    _specPropertiesMap.TryAdd(alias, property);
+                }
             }
             _serializedNameMap = BuildSerializationNameMap();
             PopulateRenamedSpecProperties();
@@ -157,13 +167,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. FilterCustomizedMethods(_generatedTypeProvider.Methods), .. _generatedTypeProvider.CustomCodeView?.Methods ?? []];
         }
 
-        protected internal override PropertyProvider[] BuildProperties()
+        private void EnsureEmittedSpecProperties()
         {
+            if (_emittedSpecPropertiesMerged)
+            {
+                return;
+            }
             // Building Properties populates GeneratedPropertiesBySpecName as part of customization filtering.
             // Keep these reads together and in this order so the map is never observed mid-build.
-            var generatedProperties = _generatedTypeProvider.Properties;
+            _ = _generatedTypeProvider.Properties;
             var generatedPropertiesBySpecName = _generatedTypeProvider.GeneratedPropertiesBySpecName;
-            var customProperties = _generatedTypeProvider.CustomCodeView?.Properties ?? [];
 
             // Exact emitted names take precedence over canonical aliases. A canonical alias from an earlier
             // property must not shadow a later property that actually emits that name.
@@ -176,6 +189,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
             }
             PopulateRenamedSpecProperties();
+            _emittedSpecPropertiesMerged = true;
+        }
+
+        protected internal override PropertyProvider[] BuildProperties()
+        {
+            EnsureEmittedSpecProperties();
+            var generatedProperties = _generatedTypeProvider.Properties;
+            var generatedPropertiesBySpecName = _generatedTypeProvider.GeneratedPropertiesBySpecName;
+            var customProperties = _generatedTypeProvider.CustomCodeView?.Properties ?? [];
 
             // Update the serializedName of generated properties if necessary
             foreach (var generatedProperty in generatedProperties)
@@ -218,6 +240,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
+                if (specProperty is null && !hasCustomSerialization)
+                {
+                    customProperty.WireInfo = null;
+                }
                 if (serializedName != null || hasCustomSerialization)
                 {
                     if (specProperty == null)
@@ -312,6 +338,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected internal override FieldProvider[] BuildFields()
         {
+            EnsureEmittedSpecProperties();
             var generatedFields = _generatedTypeProvider.Fields;
             var customFields = _generatedTypeProvider.CustomCodeView?.Fields ?? [];
 
@@ -348,6 +375,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
+                if (specProperty is null && !hasCustomSerialization)
+                {
+                    customField.WireInfo = null;
+                }
                 if (serializedName != null || hasCustomSerialization)
                 {
                     if (specProperty == null)

@@ -554,23 +554,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
-                var externalExactNames = new HashSet<string>(StringComparer.Ordinal);
-                if (_inputType is InputModelType { BaseModel.External: not null } inputModel &&
-                    (normalizedNames.Count > 0 || legacyNames.Count > 0))
-                {
-                    for (var baseModel = inputModel.BaseModel; baseModel?.External is not null; baseModel = baseModel.BaseModel)
-                    {
-                        foreach (var property in baseModel.Properties)
-                        {
-                            externalExactNames.Add(property.Name);
-                            externalExactNames.Add(property.IsExactName ? property.Name : property.Name.ToIdentifierName());
-                        }
-                        foreach (var property in CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.Properties ?? [])
-                        {
-                            externalExactNames.Add(property.Name);
-                        }
-                    }
-                }
+                var externalExactNames = normalizedNames.Count > 0 || legacyNames.Count > 0
+                    ? GetExternalBaseExactPropertyNames(_inputType as InputModelType) : [];
 
                 // Canonical names are aliases. Add them only after all exact names have been registered so an
                 // alias such as startTime -> StartsOn cannot shadow a separate startsOn property.
@@ -620,6 +605,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             return [.. properties];
+        }
+
+        internal static HashSet<string> GetExternalBaseExactPropertyNames(InputModelType? inputModel)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (var baseModel = inputModel?.BaseModel; baseModel?.External is not null; baseModel = baseModel.BaseModel)
+            {
+                foreach (var property in baseModel.Properties)
+                {
+                    names.Add(property.Name);
+                    names.Add(property.IsExactName ? property.Name : property.Name.ToIdentifierName());
+                }
+                foreach (var property in CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.Properties ?? [])
+                {
+                    names.Add(property.Name);
+                }
+            }
+            return names;
         }
 
         private static void AddCustomName(

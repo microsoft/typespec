@@ -325,6 +325,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 if (customName.OriginalName == inputProperty.Name ||
                     customName.OriginalName == contractName ||
+                    customName.OriginalName == emittedContractName ||
                     customName.OriginalName == inputIdentifier ||
                     (!inputProperty.IsExactName && !canonicalNameClaimed && customName.OriginalName == inputCanonical) ||
                     (!inputProperty.IsExactName && !legacyNameClaimed && customName.OriginalName == inputLegacy))

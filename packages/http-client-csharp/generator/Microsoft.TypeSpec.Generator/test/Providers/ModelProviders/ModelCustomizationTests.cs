@@ -769,6 +769,111 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task FieldsFirstAccessUsesPreservedSpecNames([Values] bool renamedProperty)
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var inputProperty = InputFactory.Property("HTTPStartTime", dateTime, wireName: "HTTPStartTime");
+            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(renamedProperty ? "Property" : "Field"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
+            var model = new ModelProvider(input);
+            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
+            var field = canonical.Fields.Single(field => field.Name == (renamedProperty ? "HTTPStartTime" : "_startOn"));
+            if (renamedProperty)
+            {
+                Assert.IsNull(field.WireInfo);
+                var property = canonical.Properties.Single(property => property.Name == "Start");
+                Assert.AreSame(inputProperty, property.InputProperty);
+                Assert.AreEqual("HTTPStartTime", property.WireInfo?.SerializedName);
+            }
+            else
+            {
+                Assert.AreEqual("HTTPStartTime", field.WireInfo?.SerializedName);
+            }
+        }
+
+        [Test]
+        public async Task FieldsFirstAccessUsesEmittedCollisionName()
+        {
+            var input = InputFactory.Model("Foo", properties: [InputFactory.Property("Foo", InputPrimitiveType.String, wireName: "Foo")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var canonical = new ModelProvider(input).CanonicalView ?? throw new AssertionException("Missing canonical view.");
+            Assert.AreEqual("Foo", canonical.Fields.Single(field => field.Name == "_value").WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public async Task CanonicalResetClearsUnmappedCustomWireInfo()
+        {
+            var input = InputFactory.Model("mockInputModel", properties:
+                [InputFactory.Property("value", InputPrimitiveType.String), InputFactory.Property("valueField", InputPrimitiveType.String)]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var model = new ModelProvider(input);
+            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
+            var field = canonical.Fields.Single(field => field.Name == "ValueField");
+            var property = canonical.Properties.Single(property => property.Name == "Value");
+            Assert.AreEqual("valueField", field.WireInfo?.SerializedName);
+            Assert.AreEqual("value", property.WireInfo?.SerializedName);
+            field.Update(name: "UnmappedField");
+            property.Update(name: "UnmappedValue");
+            model.Update();
+            var updated = model.CanonicalView ?? throw new AssertionException("Missing updated canonical view.");
+            Assert.IsNull(updated.Fields.Single(field => field.Name == "UnmappedField").WireInfo);
+            var unmapped = updated.Properties.Single(property => property.Name == "UnmappedValue");
+            Assert.IsNull(unmapped.WireInfo);
+            Assert.IsNull(unmapped.InputProperty);
+        }
+
+        [Test]
+        public async Task CanonicalExternalExactNameDoesNotBindLocalAlias([Values] bool fieldCustomization)
+        {
+            var externalProperty = InputFactory.Property("PublicIPHTTPAddress", InputPrimitiveType.String,
+                isExactName: true, wireName: "ext");
+            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
+                external: new InputExternalTypeMetadata("System.Object", null, null));
+            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
+            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fieldCustomization ? "Field" : "Property"));
+            var model = new ModelProvider(input);
+            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
+            var local = canonical.Properties.Single(property => property.Name == "PublicIPHttpAddress");
+            Assert.AreSame(localProperty, local.InputProperty);
+            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
+            if (fieldCustomization)
+            {
+                Assert.IsNull(canonical.Fields.Single(field => field.Name == "_ext").WireInfo);
+            }
+            else
+            {
+                var custom = canonical.Properties.Single(property => property.Name == "PublicIPHTTPAddress");
+                Assert.IsNull(custom.InputProperty);
+                Assert.IsNull(custom.WireInfo);
+            }
+        }
+
+        [Test]
+        public async Task EmittedCollisionCustomizationRetainsHistoricalWire()
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var inputProperty = InputFactory.Property("HTTPStartTime", dateTime, wireName: "HTTPStartTime");
+            var input = InputFactory.Model("HTTPStartOn", properties: [inputProperty]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
+            var model = new ModelProvider(input);
+            Assert.IsEmpty(model.Properties);
+            var property = model.CanonicalView?.Properties.Single(property => property.Name == "HttpStartOnProperty")
+                ?? throw new AssertionException("Missing emitted-name customization.");
+            Assert.AreSame(inputProperty, property.InputProperty);
+            Assert.AreEqual("HTTPStartTime", property.WireInfo?.SerializedName);
+        }
+
+        [Test]
         public async Task ExactNameCodeGenMemberReplacesProperty()
         {
             var dateTime = new InputDateTimeType(
