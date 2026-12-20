@@ -94,6 +94,39 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 new ModelProvider(input).Properties.Select(property => property.Name));
         }
 
+        [Test]
+        public async Task HistoricalDateContractUsesEmittedCollisionName([Values] bool customClaim)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: customClaim
+                    ? nameof(HistoricalDateContractUsesEmittedCollisionName) : nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var input = InputFactory.Model("HTTPStartOn", properties:
+                [InputFactory.Property("HTTPStartTime", dateTime), customClaim
+                    ? InputFactory.Property("Other", InputPrimitiveType.String)
+                    : InputFactory.Property("HttpStartOn", dateTime, isExactName: true)]);
+            var model = new ModelProvider(input);
+            CollectionAssert.AreEqual(customClaim ? new[] { "HttpStartsOn" } : ["HttpStartsOn", "HttpStartOnProperty"],
+                model.Properties.Select(property => property.Name));
+        }
+
+        [Test]
+        public async Task PreservedContractNamesDoNotMutuallyBlock([Values] bool dateTime, [Values] bool exactSibling)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            InputType type = dateTime ? new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String) : InputPrimitiveType.String;
+            var name = dateTime ? "HTTPStartOn" : "HTTP";
+            var input = InputFactory.Model(name, properties:
+                [InputFactory.Property(name, type), InputFactory.Property(name + "Property", type, isExactName: exactSibling)]);
+            var model = new ModelProvider(input);
+            Assert.AreEqual(name, model.Name);
+            CollectionAssert.AreEqual(dateTime ? new[] { "HTTPStartsOn", "HTTPStartOnProperty" } : ["Http", "HTTPProperty"],
+                model.Properties.Select(property => property.Name));
+        }
+
         [TestCase("SASExpirationTime", "SASExpirationOn")]
         [TestCase("HTTPStartTime", "HTTPStartOn")]
         [TestCase("VMCreationTime", "VMCreationOn")]

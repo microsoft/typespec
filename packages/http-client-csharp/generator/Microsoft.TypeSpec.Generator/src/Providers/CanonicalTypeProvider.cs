@@ -21,8 +21,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private readonly HashSet<string> _exactSpecPropertyNames;
         private readonly Dictionary<string, string?> _serializedNameMap;
         private readonly Dictionary<InputModelProperty, PropertyProvider> _propertyProviderMap = new();
-        private readonly HashSet<string> _renamedProperties;
-        private readonly HashSet<string> _renamedFields;
+        private readonly HashSet<InputModelProperty> _renamedProperties = [];
+        private readonly HashSet<InputModelProperty> _renamedFields = [];
         private readonly IReadOnlyList<InputModelProperty> _specProperties;
 
         public CanonicalTypeProvider(TypeProvider generatedTypeProvider, InputType? inputType)
@@ -54,10 +54,27 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 _specPropertiesMap.TryAdd(name.NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
             }
             _serializedNameMap = BuildSerializationNameMap();
-            _renamedProperties = (_generatedTypeProvider.CustomCodeView?.Properties ?? [])
-                .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
-            _renamedFields = (_generatedTypeProvider.CustomCodeView?.Fields ?? [])
-                .Where(p => p.OriginalName != null).Select(p => p.OriginalName!).ToHashSet();
+            PopulateRenamedSpecProperties();
+        }
+
+        private void PopulateRenamedSpecProperties()
+        {
+            _renamedProperties.Clear();
+            _renamedFields.Clear();
+            foreach (var property in _generatedTypeProvider.CustomCodeView?.Properties ?? [])
+            {
+                if (property.OriginalName is { } name && TryGetSpecProperty(name, out var specProperty))
+                {
+                    _renamedProperties.Add(specProperty);
+                }
+            }
+            foreach (var field in _generatedTypeProvider.CustomCodeView?.Fields ?? [])
+            {
+                if (field.OriginalName is { } name && TryGetSpecProperty(name, out var specProperty))
+                {
+                    _renamedFields.Add(specProperty);
+                }
+            }
         }
 
         /// <summary>
@@ -158,6 +175,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     _specPropertiesMap[generatedProperty.Name] = preservedSpecProperty;
                 }
             }
+            PopulateRenamedSpecProperties();
 
             // Update the serializedName of generated properties if necessary
             foreach (var generatedProperty in generatedProperties)
@@ -367,8 +385,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             if (_specPropertiesMap.TryGetValue(customProperty.Name, out candidateSpecProperty) &&
-                !_renamedProperties.Contains(customProperty.Name) &&
-                !_renamedFields.Contains(customProperty.Name))
+                !_renamedProperties.Contains(candidateSpecProperty) &&
+                !_renamedFields.Contains(candidateSpecProperty))
             {
                 return true;
             }
@@ -385,7 +403,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             if (_specPropertiesMap.TryGetValue(customField.Name, out candidateSpecProperty) &&
-                !_renamedProperties.Contains(customField.Name))
+                !_renamedProperties.Contains(candidateSpecProperty) &&
+                !_renamedFields.Contains(candidateSpecProperty))
             {
                 return true;
             }

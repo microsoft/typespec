@@ -130,8 +130,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 var previousProperty =
                     lastContractProperties?.FirstOrDefault(p =>
                         p.Name == AvoidPropertyNameCollision(identifierName, lastContractTypeName) &&
-                        (lastContractTypeName == enclosingTypeName || !IsClaimedBySiblingProperty(
-                            p.Name, inputProperty, enclosingType, includeHistoricalTypeName: p.Name != identifierName)))
+                        !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType,
+                            includeCollisionProjections: p.Name != identifierName ||
+                                AvoidPropertyNameCollision(p.Name, enclosingTypeName) != p.Name))
                     ?? lastContractProperties?.FirstOrDefault(p =>
                         p.Name == AvoidPropertyNameCollision(identifierName.NormalizeLegacyCSharpAcronyms(isDateTime), lastContractTypeName) &&
                         !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType))
@@ -271,10 +272,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
             string contractName,
             InputProperty inputProperty,
             TypeProvider enclosingType,
-            bool includeHistoricalTypeName = true)
+            bool includeCollisionProjections = true)
         {
             var enclosingTypeName = enclosingType.Name;
             var lastContractTypeName = enclosingType.LastContractView?.Name ?? enclosingTypeName;
+            var emittedContractName = AvoidPropertyNameCollision(contractName, enclosingTypeName);
             var inputIdentifier = inputProperty.Name.ToIdentifierName();
             var isDateTime = inputProperty.Type.IsDateTimeInputType();
             var inputCanonical = inputIdentifier.NormalizeCSharpAcronyms(isDateTime);
@@ -294,7 +296,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 legacyNameClaimed |= sibling.Name == inputLegacy || siblingIdentifier == inputLegacy;
                 if (sibling.IsExactName)
                 {
-                    if (AvoidPropertyNameCollision(sibling.Name, enclosingTypeName) == contractName)
+                    if (AvoidPropertyNameCollision(sibling.Name, enclosingTypeName) == emittedContractName)
                     {
                         return true;
                     }
@@ -306,7 +308,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // normalization can move it onto the shipped name even when the identifier does not match.
                 var siblingGenerated = siblingIdentifier.NormalizeCSharpAcronyms(sibling.Type.IsDateTimeInputType());
                 legacyNameClaimed |= siblingGenerated == inputLegacy;
-                if (Claims(siblingIdentifier) || Claims(siblingGenerated))
+                if (includeCollisionProjections
+                    ? Claims(siblingIdentifier) || Claims(siblingGenerated)
+                    : siblingIdentifier == emittedContractName ||
+                        AvoidPropertyNameCollision(siblingGenerated, enclosingTypeName) == emittedContractName)
                 {
                     return true;
                 }
@@ -319,6 +324,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             foreach (var customName in GetExplicitlyRenamedCustomNames(enclosingType))
             {
                 if (customName.OriginalName == inputProperty.Name ||
+                    customName.OriginalName == contractName ||
                     customName.OriginalName == inputIdentifier ||
                     (!inputProperty.IsExactName && !canonicalNameClaimed && customName.OriginalName == inputCanonical) ||
                     (!inputProperty.IsExactName && !legacyNameClaimed && customName.OriginalName == inputLegacy))
@@ -326,7 +332,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                if (customName.Name == contractName)
+                if (customName.Name == emittedContractName)
                 {
                     return true;
                 }
@@ -335,8 +341,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return false;
 
             bool Claims(string name)
-                => AvoidPropertyNameCollision(name, enclosingTypeName) == contractName ||
-                    (includeHistoricalTypeName && lastContractTypeName != enclosingTypeName &&
+                => AvoidPropertyNameCollision(name, enclosingTypeName) == emittedContractName ||
+                    (lastContractTypeName != enclosingTypeName &&
                         AvoidPropertyNameCollision(name, lastContractTypeName) == contractName);
         }
 

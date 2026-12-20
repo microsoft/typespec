@@ -554,15 +554,39 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
+                var externalExactNames = new HashSet<string>(StringComparer.Ordinal);
+                if (_inputType is InputModelType { BaseModel.External: not null } inputModel &&
+                    (normalizedNames.Count > 0 || legacyNames.Count > 0))
+                {
+                    for (var baseModel = inputModel.BaseModel; baseModel?.External is not null; baseModel = baseModel.BaseModel)
+                    {
+                        foreach (var property in baseModel.Properties)
+                        {
+                            externalExactNames.Add(property.Name);
+                            externalExactNames.Add(property.IsExactName ? property.Name : property.Name.ToIdentifierName());
+                        }
+                        foreach (var property in CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.Properties ?? [])
+                        {
+                            externalExactNames.Add(property.Name);
+                        }
+                    }
+                }
+
                 // Canonical names are aliases. Add them only after all exact names have been registered so an
                 // alias such as startTime -> StartsOn cannot shadow a separate startsOn property.
                 foreach (var (name, property) in normalizedNames)
                 {
-                    _generatedPropertiesBySpecName.TryAdd(name, property);
+                    if (!externalExactNames.Contains(name))
+                    {
+                        _generatedPropertiesBySpecName.TryAdd(name, property);
+                    }
                 }
                 foreach (var (name, property) in legacyNames)
                 {
-                    _generatedPropertiesBySpecName.TryAdd(name, property);
+                    if (!externalExactNames.Contains(name))
+                    {
+                        _generatedPropertiesBySpecName.TryAdd(name, property);
+                    }
                 }
 
                 void AddExactName(string name, PropertyProvider property)
