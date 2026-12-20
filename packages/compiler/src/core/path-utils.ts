@@ -386,8 +386,8 @@ export function normalizePath(path: string): string {
   if (!relativePathSegmentRegExp.test(path)) {
     return path;
   }
-  // Some paths only require cleanup of `/./` or leading `./`
-  const simplified = path.replace(/\/\.\//g, "/").replace(/^\.\//, "");
+  // Consume all separators after "." so leftover slashes cannot change the root.
+  const simplified = path.replace(/\/\.\/+/g, "/").replace(/^\.\/+/, "");
   if (simplified !== path) {
     path = simplified;
     if (!relativePathSegmentRegExp.test(path)) {
