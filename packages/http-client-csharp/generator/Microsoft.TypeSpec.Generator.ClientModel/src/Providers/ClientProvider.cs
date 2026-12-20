@@ -283,19 +283,68 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return operationName;
             }
 
-            if (HasExistingName(operationName))
+            var canAdoptUrlNormalizedName = urlNormalizedName != operationName && urlNormalizedName != normalizedName &&
+                !IsOwnedBySiblingOperation(serviceMethod, urlNormalizedName);
+            var canAdoptLegacyName = legacyName != operationName && legacyName != urlNormalizedName && legacyName != normalizedName &&
+                !IsOwnedBySiblingOperation(serviceMethod, legacyName);
+            if (HasCustomName(operationName))
             {
                 return operationName;
             }
-
-            // Previous generators may already have normalized Url to Uri without normalizing acronyms.
-            if (urlNormalizedName != operationName && HasExistingName(urlNormalizedName))
+            if (normalizedName != operationName && HasCustomName(normalizedName))
+            {
+                return normalizedName;
+            }
+            if (canAdoptUrlNormalizedName && HasCustomName(urlNormalizedName))
             {
                 return urlNormalizedName;
             }
+            if (canAdoptLegacyName && HasCustomName(legacyName))
+            {
+                return legacyName;
+            }
 
-            return legacyName != operationName && legacyName != normalizedName && HasExistingName(legacyName)
-                ? legacyName : normalizedName;
+            if (HasLastContractName(operationName))
+            {
+                return operationName;
+            }
+            if (canAdoptUrlNormalizedName && HasLastContractName(urlNormalizedName))
+            {
+                return urlNormalizedName;
+            }
+            return canAdoptLegacyName && HasLastContractName(legacyName) ? legacyName : normalizedName;
+        }
+
+        private bool IsOwnedBySiblingOperation(InputServiceMethod serviceMethod, string candidateName)
+        {
+            foreach (var other in _inputClient.Methods)
+            {
+                if (ReferenceEquals(serviceMethod, other))
+                {
+                    continue;
+                }
+                var otherBaseName = other.IsExactName ? other.Operation.Name : GetPreProjectedOperationName(other);
+                if (OperationNamesCollide(otherBaseName, candidateName))
+                {
+                    return true;
+                }
+                if (!other.IsExactName)
+                {
+                    var otherUrlNormalizedName = otherBaseName.NormalizeCSharpUrlSuffix();
+                    if (otherUrlNormalizedName != otherBaseName && OperationNamesCollide(otherUrlNormalizedName, candidateName))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private string GetPreProjectedOperationName(InputServiceMethod serviceMethod)
+        {
+            var originalName = (serviceMethod.Operation.OriginalName ?? serviceMethod.Operation.Name).ToIdentifierName();
+            return TryNormalizeListOperationName(serviceMethod, originalName, out var normalizedName, checkPublicCollisions: false)
+                ? normalizedName : originalName;
         }
 
         private bool TryNormalizeListOperationName(
@@ -393,7 +442,21 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return operationName;
         }
 
-        private bool HasExistingName(string name)
+        private bool HasCustomName(string name)
+        {
+            var asyncName = $"{name}Async";
+            var customMethods = BackCompatProvider.CustomCodeView?.Methods ?? CustomCodeView?.Methods;
+            foreach (var method in customMethods ?? [])
+            {
+                if (method.Signature.Name == name || method.Signature.Name == asyncName)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool HasLastContractName(string name)
         {
             var asyncName = $"{name}Async";
             var lastContractMethods = BackCompatProvider.LastContractView?.Methods ?? LastContractView?.Methods;
@@ -401,15 +464,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             {
                 if (MethodSignatureHelper.IsPublicApi(method.Signature.Modifiers) &&
                     (method.Signature.Name == name || method.Signature.Name == asyncName))
-                {
-                    return true;
-                }
-            }
-
-            var customMethods = BackCompatProvider.CustomCodeView?.Methods ?? CustomCodeView?.Methods;
-            foreach (var method in customMethods ?? [])
-            {
-                if (method.Signature.Name == name || method.Signature.Name == asyncName)
                 {
                     return true;
                 }
