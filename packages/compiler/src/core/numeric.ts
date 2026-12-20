@@ -172,8 +172,7 @@ const equals = (a: InternalData, b: InternalData) => a.n === b.n && a.e === b.e;
 
 const compare = (a: InternalData, b: InternalData): 0 | 1 | -1 => {
   // Zero has no meaningful exponent or sign, so handle it before comparing those.
-  if (a.n === 0n || b.n === 0n) {
-    if (a.n === b.n) return 0;
+  if ((a.n === 0n) !== (b.n === 0n)) {
     return a.n === 0n ? ((-1 * b.s) as any) : a.s;
   }
   if (a.s < b.s) {
