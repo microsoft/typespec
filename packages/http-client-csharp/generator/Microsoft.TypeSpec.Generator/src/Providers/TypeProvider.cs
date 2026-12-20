@@ -524,6 +524,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 var exactNames = new HashSet<string>(StringComparer.Ordinal);
                 var normalizedNames = new List<(string Name, PropertyProvider Property)>();
+                var legacyNames = new List<(string Name, PropertyProvider Property)>();
                 foreach (var specProperty in propertiesToFilter)
                 {
                     var inputProperty = specProperty.InputProperty;
@@ -543,14 +544,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // collision keeps the established first-wins behavior.
                     AddExactName(inputProperty.Name, specProperty);
                     AddExactName(identifierName, specProperty);
-                    normalizedNames.Add((
-                        identifierName.NormalizeCSharpAcronyms(inputProperty.Type.IsDateTimeInputType()),
-                        specProperty));
+                    var isDateTime = inputProperty.Type.IsDateTimeInputType();
+                    var normalizedName = identifierName.NormalizeCSharpAcronyms(isDateTime);
+                    normalizedNames.Add((normalizedName, specProperty));
+                    var legacyName = identifierName.NormalizeLegacyCSharpAcronyms(isDateTime);
+                    if (legacyName != normalizedName)
+                    {
+                        legacyNames.Add((legacyName, specProperty));
+                    }
                 }
 
                 // Canonical names are aliases. Add them only after all exact names have been registered so an
                 // alias such as startTime -> StartsOn cannot shadow a separate startsOn property.
                 foreach (var (name, property) in normalizedNames)
+                {
+                    _generatedPropertiesBySpecName.TryAdd(name, property);
+                }
+                foreach (var (name, property) in legacyNames)
                 {
                     _generatedPropertiesBySpecName.TryAdd(name, property);
                 }

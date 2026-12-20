@@ -65,6 +65,35 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             }
         }
 
+        [Test]
+        public async Task OrdinarySiblingsPreserveHistoricalTypeCollision([Values] bool dateTime)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)));
+            InputType type = dateTime ? new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String) : InputPrimitiveType.String;
+            var name = dateTime ? "HTTPStartOn" : "HTTP";
+            var input = InputFactory.Model(name, properties:
+                [InputFactory.Property(name, type), InputFactory.Property(name + "Property", type)]);
+            var model = new ModelProvider(input);
+            CollectionAssert.AreEqual(dateTime ? new[] { "HttpStartsOn", "HTTPStartOnProperty" }
+                : ["HttpProperty", "HTTPProperty"], model.Properties.Select(property => property.Name));
+        }
+
+        [Test]
+        public async Task ExactSiblingDoesNotClaimHistoricalTypeSuffix()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)));
+            var input = InputFactory.Model("HTTP", properties:
+                [InputFactory.Property("HTTP", InputPrimitiveType.String, isExactName: true),
+                 InputFactory.Property("HTTPProperty", InputPrimitiveType.String)]);
+            CollectionAssert.AreEqual(new[] { "HTTP", "HTTPProperty" },
+                new ModelProvider(input).Properties.Select(property => property.Name));
+        }
+
         [TestCase("SASExpirationTime", "SASExpirationOn")]
         [TestCase("HTTPStartTime", "HTTPStartOn")]
         [TestCase("VMCreationTime", "VMCreationOn")]

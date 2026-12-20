@@ -7,4 +7,9 @@ namespace Sample.Models
     {
         public string HTTPProperty { get; set; }
     }
+
+    public partial class HTTPStartOn
+    {
+        public System.DateTimeOffset HTTPStartOnProperty { get; set; }
+    }
 }

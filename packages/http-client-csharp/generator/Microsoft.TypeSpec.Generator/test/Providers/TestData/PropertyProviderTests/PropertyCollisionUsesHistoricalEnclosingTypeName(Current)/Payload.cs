@@ -7,4 +7,7 @@ namespace Sample.Models
 {
     [CodeGenType("HTTP")]
     public partial class Http { }
+
+    [CodeGenType("HTTPStartOn")]
+    public partial class HttpStartOn { }
 }
