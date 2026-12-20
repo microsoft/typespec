@@ -1720,6 +1720,22 @@ model Foo {}
         `const foo = #{ bar: /** note */ 1 };`,
         `const foo = #{ bar /** note */: 1 };`,
       ],
+      [
+        "comment followed by a comment after a colon on its own line",
+        `model Foo {\n  bar // first\n    : /* second */ string;\n}`,
+        `model Foo {\n  // first\n  bar: /* second */ string;\n}`,
+      ],
+      // Comments after a doc comment stay with it after the member name, so their order is kept.
+      [
+        "doc comment followed by a comment on its own line",
+        `model Foo {\n  bar: /** first */\n    // second\n    string;\n}`,
+        `model Foo {\n  bar /** first */\n    // second\n    : string;\n}`,
+      ],
+      [
+        "doc comment followed by a comment on its own line in an enum member",
+        `enum Foo {\n  bar: /** first */\n    // second\n    1,\n  baz: 2,\n}`,
+        `enum Foo {\n  bar /** first */\n    // second\n    : 1,\n  baz: 2,\n}`,
+      ],
     ])("%s", async (_, code, expected) => {
       await assertFormat({ code, expected });
       // Formatting the output again must not change it.

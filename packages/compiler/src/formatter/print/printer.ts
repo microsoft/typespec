@@ -1025,11 +1025,32 @@ export function printInterfaceMembers(
   return group(["{", indent(body), hardline, "}"]);
 }
 
-/** Print the doc comments between a member name and its value, where they are not documentation. */
+/**
+ * Print the comments kept between a member name and its value (doc comments, where they are not
+ * documentation, and the comments after them), keeping their line breaks.
+ */
 function printCommentsAfterMemberName(path: AstPath<any>, options: TypeSpecPrettierOptions): Doc {
-  return hasComments(path.node, CommentCheckFlags.Dangling)
-    ? [" ", printDanglingComments(path, options, { sameIndent: true })]
-    : "";
+  if (!hasComments(path.node, CommentCheckFlags.Dangling)) {
+    return "";
+  }
+  const parts: Doc[] = [];
+  let previous: Comment | undefined;
+  path.each((commentPath) => {
+    const comment: any = commentPath.node;
+    if (comment.leading || comment.trailing) {
+      return;
+    }
+    const between = previous ? options.originalText.slice(previous.end, comment.pos) : "";
+    parts.push(
+      between.includes("\n") ? hardline : " ",
+      printComment(commentPath as AstPath<Comment>, options),
+    );
+    previous = comment;
+  }, "comments");
+  if (previous === undefined) {
+    return "";
+  }
+  return indent([...parts, previous.kind === SyntaxKind.LineComment ? hardline : ""]);
 }
 
 function printDanglingComments(

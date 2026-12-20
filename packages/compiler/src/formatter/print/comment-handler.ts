@@ -157,33 +157,41 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
 }
 
 /**
- * Attach a comment between a member name and its value with `attach`, unless the comment would
- * change meaning or order there:
- * - A doc comment (starting with `/**`) stays after the member name: above the member or before a declaration
- *   expression value it would become documentation.
- * - A comment followed by a comment on its own line goes above the member with it, so their order
- *   is kept.
+ * Attach a comment between a member name and its value with `attach` (above the member when
+ * omitted), unless the comment would change meaning or order there:
+ * - A doc comment (starting with `/**`) stays after the member name: above the member or before a
+ *   declaration expression value it would become documentation.
+ * - A comment followed by a comment on a later line goes above the member with it, so their order
+ *   is kept. After a doc comment it stays after the member name with the doc comment instead.
  */
 function addCommentAfterMemberNameWith(
   { comment, text }: CommentContext,
-  attach: (member: Node, value: Node, comment: CommentNode) => void,
+  attach?: (value: Node, comment: CommentNode) => void,
 ) {
   const member = getMemberWithCommentAfterName(comment);
   if (!member?.value) {
     return false;
   }
-  if (comment.kind === SyntaxKind.BlockComment && text[comment.pos + 2] === "*") {
-    util.addDanglingComment(member, comment, undefined);
-  } else if (
-    text
-      .slice(comment.end, member.value.pos)
-      .split("\n")
-      .slice(1)
-      .some((line) => line.trimStart().startsWith("/"))
+  const value = member.value;
+  // The comment follows the member name, so it is the preceding node.
+  const nameEnd = comment.precedingNode?.end ?? comment.pos;
+  const isDocComment = (c: TextRange) => text.startsWith("/**", c.pos);
+  // Only `?`, `:`, whitespace and comments are between the name and the value.
+  const others = [...text.slice(nameEnd, value.pos).matchAll(/\/\/.*|\/\*[\s\S]*?\*\//g)]
+    .map((m) => ({ pos: nameEnd + m.index, end: nameEnd + m.index + m[0].length }))
+    .filter((c) => c.pos !== comment.pos);
+  const goesAboveMember =
+    !attach ||
+    others.some((c) => c.pos > comment.pos && text.slice(comment.end, c.pos).includes("\n"));
+  if (
+    isDocComment(comment) ||
+    (goesAboveMember && others.some((c) => c.pos < comment.pos && isDocComment(c)))
   ) {
+    util.addDanglingComment(member, comment, undefined);
+  } else if (goesAboveMember) {
     util.addLeadingComment(member, comment);
   } else {
-    attach(member, member.value, comment);
+    attach(value, comment);
   }
   return true;
 }
@@ -200,7 +208,7 @@ function addCommentAfterMemberNameWith(
  * }
  */
 function addCommentAfterMemberName(context: CommentContext) {
-  return addCommentAfterMemberNameWith(context, (_, value, comment) =>
+  return addCommentAfterMemberNameWith(context, (value, comment) =>
     util.addTrailingComment(value, comment),
   );
 }
@@ -210,7 +218,7 @@ function addCommentAfterMemberName(context: CommentContext) {
  * just before the value.
  */
 function addInlineCommentAfterMemberName(context: CommentContext) {
-  return addCommentAfterMemberNameWith(context, (_, value, comment) =>
+  return addCommentAfterMemberNameWith(context, (value, comment) =>
     util.addLeadingComment(value, comment),
   );
 }
@@ -227,9 +235,7 @@ function addInlineCommentAfterMemberName(context: CommentContext) {
  * }
  */
 function addOwnLineCommentAfterMemberName(context: CommentContext) {
-  return addCommentAfterMemberNameWith(context, (member, _, comment) =>
-    util.addLeadingComment(member, comment),
-  );
+  return addCommentAfterMemberNameWith(context);
 }
 
 function handleOnlyComments({ comment, ast, isLastComment }: CommentContext) {
