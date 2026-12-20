@@ -1689,6 +1689,37 @@ model Foo {}
         `model Foo {\n  bar:\n    // note\n    string;\n}`,
         `model Foo {\n  // note\n  bar: string;\n}`,
       ],
+      [
+        "comment followed by a comment on its own line",
+        `model Foo {\n  bar: // first\n    // second\n    string;\n}`,
+        `model Foo {\n  // first\n  // second\n  bar: string;\n}`,
+      ],
+      // A doc comment above the member or before a declaration expression value would become documentation.
+      [
+        "doc comment on its own line",
+        `model Foo {\n  bar:\n    /** note */\n    string;\n}`,
+        `model Foo {\n  bar /** note */: string;\n}`,
+      ],
+      [
+        "doc comment before the colon of a declaration expression value",
+        `model Foo {\n  bar /** note */: enum { a };\n}`,
+        `model Foo {\n  bar /** note */: enum {\n    a,\n  };\n}`,
+      ],
+      [
+        "doc comment in an enum member",
+        `enum Foo {\n  bar: /** note */ 1,\n}`,
+        `enum Foo {\n  bar /** note */: 1,\n}`,
+      ],
+      [
+        "doc comment in a union variant",
+        `union Foo {\n  bar: /** note */ string,\n}`,
+        `union Foo {\n  bar /** note */: string,\n}`,
+      ],
+      [
+        "doc comment in an object literal property",
+        `const foo = #{ bar: /** note */ 1 };`,
+        `const foo = #{ bar /** note */: 1 };`,
+      ],
     ])("%s", async (_, code, expected) => {
       await assertFormat({ code, expected });
       // Formatting the output again must not change it.

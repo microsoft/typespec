@@ -157,6 +157,38 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
 }
 
 /**
+ * Attach a comment between a member name and its value with `attach`, unless the comment would
+ * change meaning or order there:
+ * - A doc comment (starting with `/**`) stays after the member name: above the member or before a declaration
+ *   expression value it would become documentation.
+ * - A comment followed by a comment on its own line goes above the member with it, so their order
+ *   is kept.
+ */
+function addCommentAfterMemberNameWith(
+  { comment, text }: CommentContext,
+  attach: (member: Node, value: Node, comment: CommentNode) => void,
+) {
+  const member = getMemberWithCommentAfterName(comment);
+  if (!member?.value) {
+    return false;
+  }
+  if (comment.kind === SyntaxKind.BlockComment && text[comment.pos + 2] === "*") {
+    util.addDanglingComment(member, comment, undefined);
+  } else if (
+    text
+      .slice(comment.end, member.value.pos)
+      .split("\n")
+      .slice(1)
+      .some((line) => line.trimStart().startsWith("/"))
+  ) {
+    util.addLeadingComment(member, comment);
+  } else {
+    attach(member, member.value, comment);
+  }
+  return true;
+}
+
+/**
  * Attach a comment between a member name and its value to the value, so it is printed at the end
  * of the member's line.
  *
@@ -167,26 +199,20 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
  *     string;
  * }
  */
-function addCommentAfterMemberName({ comment }: CommentContext) {
-  const member = getMemberWithCommentAfterName(comment);
-  if (member?.value) {
-    util.addTrailingComment(member.value, comment);
-    return true;
-  }
-  return false;
+function addCommentAfterMemberName(context: CommentContext) {
+  return addCommentAfterMemberNameWith(context, (_, value, comment) =>
+    util.addTrailingComment(value, comment),
+  );
 }
 
 /**
  * Print a block comment between a member name and its value, such as one before the colon,
  * just before the value.
  */
-function addInlineCommentAfterMemberName({ comment }: CommentContext) {
-  const member = getMemberWithCommentAfterName(comment);
-  if (member?.value) {
-    util.addLeadingComment(member.value, comment);
-    return true;
-  }
-  return false;
+function addInlineCommentAfterMemberName(context: CommentContext) {
+  return addCommentAfterMemberNameWith(context, (_, value, comment) =>
+    util.addLeadingComment(value, comment),
+  );
 }
 
 /**
@@ -200,13 +226,10 @@ function addInlineCommentAfterMemberName({ comment }: CommentContext) {
  *     string;
  * }
  */
-function addOwnLineCommentAfterMemberName({ comment }: CommentContext) {
-  const member = getMemberWithCommentAfterName(comment);
-  if (member) {
-    util.addLeadingComment(member, comment);
-    return true;
-  }
-  return false;
+function addOwnLineCommentAfterMemberName(context: CommentContext) {
+  return addCommentAfterMemberNameWith(context, (member, _, comment) =>
+    util.addLeadingComment(member, comment),
+  );
 }
 
 function handleOnlyComments({ comment, ast, isLastComment }: CommentContext) {

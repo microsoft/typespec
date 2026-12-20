@@ -873,7 +873,9 @@ export function printEnumMember(
 ) {
   const node = path.node;
   const id = printIdentifier(node.id, "allow-reserved");
-  const value = node.value ? [": ", path.call(print, "value")] : "";
+  const value = node.value
+    ? [printCommentsAfterMemberName(path, options), ": ", path.call(print, "value")]
+    : "";
   const { decorators } = printDecorators(path, options, print, {
     tryInline: DecoratorsTryInline.enumMember,
   });
@@ -938,7 +940,11 @@ export function printUnionVariant(
   const id =
     path.node.id === undefined
       ? ""
-      : [path.node.id.sv === "" ? "``" : printIdentifier(path.node.id, "allow-reserved"), ": "];
+      : [
+          path.node.id.sv === "" ? "``" : printIdentifier(path.node.id, "allow-reserved"),
+          printCommentsAfterMemberName(path, options),
+          ": ",
+        ];
   const { decorators } = printDecorators(path, options, print, {
     tryInline: DecoratorsTryInline.unionVariant,
   });
@@ -1017,6 +1023,13 @@ export function printInterfaceMembers(
     body.push(printDanglingComments(path, options, { sameIndent: true }));
   }
   return group(["{", indent(body), hardline, "}"]);
+}
+
+/** Print the doc comments between a member name and its value, where they are not documentation. */
+function printCommentsAfterMemberName(path: AstPath<any>, options: TypeSpecPrettierOptions): Doc {
+  return hasComments(path.node, CommentCheckFlags.Dangling)
+    ? [" ", printDanglingComments(path, options, { sameIndent: true })]
+    : "";
 }
 
 function printDanglingComments(
@@ -1183,7 +1196,13 @@ export function printObjectLiteralProperty(
 ) {
   const node = path.node;
   const id = printIdentifier(node.id, "allow-reserved");
-  return [printDirectives(path, options, print), id, ": ", path.call(print, "value")];
+  return [
+    printDirectives(path, options, print),
+    id,
+    printCommentsAfterMemberName(path, options),
+    ": ",
+    path.call(print, "value"),
+  ];
 }
 
 export function printObjectLiteralSpreadProperty(
@@ -1430,6 +1449,7 @@ export function printModelProperty(
     printDirectives(path, options, print),
     decorators,
     id,
+    printCommentsAfterMemberName(path, options),
     node.optional ? "?: " : ": ",
     path.call(print, "value"),
     node.default ? [" = ", path.call(print, "default")] : "",
