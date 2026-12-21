@@ -1,5 +1,27 @@
 # Change Log - @typespec/http-client-python
 
+## 0.41.0
+
+### Features
+
+- [#12565](https://github.com/microsoft/typespec/pull/12565) Azure operations using `@lroStatusMetadata` or `@lroOperationId` share a `MetadataLROPoller` (or `AsyncMetadataLROPoller`) by default. Its `details` mapping exposes selected status metadata and, when available, the server-issued identifier under `operation_id`. Set `@clientOption("lroPollerName", "<Name>", "python")` on a namespace or client to rename the shared poller, and `@clientOption("lroOperationIdProperty", "<name>", "python")` to add the named top-level ID property to that class. Individual operations can override either option. These values refresh on polling and repopulate after resuming from a continuation token. Operations without these annotations retain their existing pollers.
+
+  ```python
+  poller = client.begin_analyze_document(document)
+  result = poller.result()
+  print(poller.details["operation_id"])
+  print(poller.details)
+  ```
+
+### Bug Fixes
+
+- [#12624](https://github.com/microsoft/typespec/pull/12624) Serialize named model query parameters using form-style expansion, including exploded properties and query continuation routes.
+
+### Bump dependencies
+
+- Update `@azure-tools/typespec-azure-core`, `@azure-tools/typespec-azure-resource-manager`, and `@azure-tools/typespec-azure-rulesets` development dependencies and minimum peer versions to 0.75.1, and `@azure-tools/typespec-client-generator-core` to 0.75.2.
+
+
 ## 0.40.2
 
 ### Bump dependencies
