@@ -181,11 +181,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .ToHashSet(StringComparer.Ordinal);
             var generatedPropertyNames = InputModel.Properties
                 .Where(property => !displacedPropertyNames.Contains(property.Name))
-                .Select(property =>
-                {
-                    var name = GetInputPropertyClrName(property);
-                    return name == _model.Name ? $"{name}Property" : name;
-                })
+                .Select(property => PropertyProvider.ResolvePropertyName(property, _model))
                 .Concat(_model.GetAdditionalPropertyNamesForBackCompatibility())
                 .ToHashSet(StringComparer.Ordinal);
             return !generatedPropertyNames.Overlaps(mappedBase.GetFrameworkPublicApiMemberNames());
@@ -205,10 +201,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 var clrName = GetInputPropertyClrName(property);
+                var emittedClrName = PropertyProvider.ResolvePropertyName(property, _model);
                 var hasMappedInputProperty = lookup.ByWireName.ContainsKey(wireName) ||
                     lookup.ByClrName.ContainsKey(clrName);
                 return IsMappedPropertyCompatible(property, lookup.ByWireName, lookup.ByClrName) &&
-                    (hasMappedInputProperty || !lookup.EffectiveClrNames.Contains(clrName));
+                    (hasMappedInputProperty || (!lookup.EffectiveClrNames.Contains(clrName) &&
+                        !lookup.EffectiveClrNames.Contains(emittedClrName)));
             });
         }
 

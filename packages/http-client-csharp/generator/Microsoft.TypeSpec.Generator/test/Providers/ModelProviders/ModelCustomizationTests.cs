@@ -980,6 +980,68 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.IsNull(model.CanonicalView.Properties.Single(property => property.Name == "PublicIPHTTPAddress").WireInfo);
         }
 
+        [Test]
+        public async Task RoundSevenCompiledExternalNameDoesNotRebindLocalEmission()
+        {
+            var identity = typeof(CompiledHttpMethodBase).AssemblyQualifiedName
+                ?? throw new AssertionException("Missing compiled framework identity.");
+            var external = InputFactory.Model("ExternalPayload", properties: [], external: new InputExternalTypeMetadata(identity, null, null));
+            var localProperty = InputFactory.Property("HTTPMethod", InputPrimitiveType.String, wireName: "loc");
+            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            var local = model.CanonicalView.Properties.Single(property => property.Name == "HttpMethod");
+            Assert.AreSame(localProperty, local.InputProperty);
+            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
+            var custom = model.CanonicalView.Properties.Single(property => property.Name == "CustomMethod");
+            Assert.IsNull(custom.WireInfo);
+            Assert.IsNull(custom.InputProperty);
+        }
+
+        [Test]
+        public async Task RoundSevenPreservedLocalNameDoesNotRebindExternalAlias()
+        {
+            var externalProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "ext");
+            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
+                external: new InputExternalTypeMetadata("System.Object", null, null));
+            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
+            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("ShimDerived",
+                    method: nameof(RoundSixExternalReplacementPrecedence)),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
+            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            var local = model.CanonicalView.Properties.Single(property => property.Name == "PublicIPHTTPAddress");
+            Assert.AreSame(localProperty, local.InputProperty);
+            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
+            var custom = model.CanonicalView.Properties.Single(property => property.Name == "DerivedExtAddr");
+            Assert.AreSame(externalProperty, custom.InputProperty);
+            Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public async Task RoundSevenExactOnlyLocalPropertyRetainsLazyExternalExclusion()
+        {
+            var externalProperty = InputFactory.Property("rawFoo", InputPrimitiveType.String, wireName: "ext");
+            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
+                external: new InputExternalTypeMetadata("System.Object", null, null));
+            var localProperty = InputFactory.Property("Foo", InputPrimitiveType.String, isExactName: true, wireName: "loc");
+            var input = InputFactory.Model("Foo", baseModel: external, properties: [localProperty]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
+            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            Assert.AreSame(localProperty, model.Properties.Single().InputProperty);
+            var local = model.CanonicalView.Properties.Single(property => property.Name == "FooProperty");
+            Assert.AreSame(localProperty, local.InputProperty);
+            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
+            var custom = model.CanonicalView.Properties.Single(property => property.Name == "DerivedExtFoo");
+            Assert.AreSame(externalProperty, custom.InputProperty);
+            Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
+        }
+
         private sealed class CustomizedExternalModelVisitor(InputModelType external) : LibraryVisitor
         {
             protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)

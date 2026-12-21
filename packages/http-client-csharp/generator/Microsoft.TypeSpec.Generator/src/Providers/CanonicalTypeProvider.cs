@@ -208,6 +208,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             foreach (var generatedProperty in generatedPropertiesBySpecName.Values)
             {
                 if (generatedProperty.InputProperty is InputModelProperty preservedSpecProperty &&
+                    !_externalExactPropertyNames.Contains(generatedProperty.Name) &&
                     _exactSpecPropertyNames.Add(generatedProperty.Name))
                 {
                     _specPropertiesMap[generatedProperty.Name] = preservedSpecProperty;

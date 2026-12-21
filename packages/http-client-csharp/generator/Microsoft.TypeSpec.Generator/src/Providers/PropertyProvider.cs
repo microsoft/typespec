@@ -112,6 +112,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         : MethodSignatureModifiers.Public;
 
             Modifiers = (IsDiscriminator && !isPublicExtensibleEnumDiscriminator) || (!hasOutputUsage && _isRequiredNonNullableConstant) ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public;
+            Name = ResolvePropertyName(inputProperty, enclosingType);
+            Body = new AutoPropertyBody(propHasSetter, setterModifier, GetPropertyInitializationValue(propertyType, inputProperty));
+
+            WireInfo = new PropertyWireInformation(inputProperty);
+            Attributes = ExperimentalApiHelpers.BuildAttributes(inputProperty.Experimental);
+            Suppressions = ExperimentalApiHelpers.MergeSuppressions(
+                ExperimentalApiHelpers.GetDependencySuppressions(inputProperty.Experimental),
+                ExperimentalApiHelpers.GetReferenceSuppressions(inputProperty.Type),
+                ExperimentalApiHelpers.GetReferenceSuppressions(inputProperty.DefaultValue?.Type));
+
+            InitializeParameter(DocHelpers.GetFormattableDescription(inputProperty.Summary, inputProperty.Doc) ?? FormattableStringHelpers.Empty);
+            BuildDocs();
+        }
+
+        internal static string ResolvePropertyName(InputProperty inputProperty, TypeProvider enclosingType)
+        {
             var identifierName = inputProperty.IsExactName ? inputProperty.Name : inputProperty.Name.ToIdentifierName();
             if (!inputProperty.IsExactName)
             {
@@ -150,26 +166,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     var rawStem = identifierName.GetDateTimeStem();
                     var legacyStem = identifierName.NormalizeLegacyCSharpAcronyms().GetDateTimeStem();
                     var canonicalStem = identifierName.NormalizeCSharpAcronyms().GetDateTimeStem();
-                    previousProperty = FindPreviousDateTimePropertyByStem(lastContractProperties, rawStem, inputProperty, enclosingType, lastContractTypeName)
+                    var propertyType = CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(inputProperty.Type)
+                        ?? throw new InvalidOperationException($"Could not create CSharpType for property {inputProperty.Name}");
+                    var type = inputProperty.IsReadOnly ? propertyType.OutputType : propertyType;
+                    previousProperty = FindPreviousDateTimePropertyByStem(lastContractProperties, rawStem, inputProperty, enclosingType, lastContractTypeName, type)
                         ?? (legacyStem != rawStem
-                            ? FindPreviousDateTimePropertyByStem(lastContractProperties, legacyStem, inputProperty, enclosingType, lastContractTypeName) : null)
+                            ? FindPreviousDateTimePropertyByStem(lastContractProperties, legacyStem, inputProperty, enclosingType, lastContractTypeName, type) : null)
                         ?? (canonicalStem != rawStem && canonicalStem != legacyStem
-                            ? FindPreviousDateTimePropertyByStem(lastContractProperties, canonicalStem, inputProperty, enclosingType, lastContractTypeName) : null);
+                            ? FindPreviousDateTimePropertyByStem(lastContractProperties, canonicalStem, inputProperty, enclosingType, lastContractTypeName, type) : null);
                 }
                 identifierName = previousProperty?.Name ?? canonicalName;
             }
-            Name = AvoidPropertyNameCollision(identifierName, enclosingType.Name);
-            Body = new AutoPropertyBody(propHasSetter, setterModifier, GetPropertyInitializationValue(propertyType, inputProperty));
-
-            WireInfo = new PropertyWireInformation(inputProperty);
-            Attributes = ExperimentalApiHelpers.BuildAttributes(inputProperty.Experimental);
-            Suppressions = ExperimentalApiHelpers.MergeSuppressions(
-                ExperimentalApiHelpers.GetDependencySuppressions(inputProperty.Experimental),
-                ExperimentalApiHelpers.GetReferenceSuppressions(inputProperty.Type),
-                ExperimentalApiHelpers.GetReferenceSuppressions(inputProperty.DefaultValue?.Type));
-
-            InitializeParameter(DocHelpers.GetFormattableDescription(inputProperty.Summary, inputProperty.Doc) ?? FormattableStringHelpers.Empty);
-            BuildDocs();
+            return AvoidPropertyNameCollision(identifierName, enclosingType.Name);
         }
 
         public PropertyProvider(
@@ -260,12 +268,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 contractName.GetDateTimeStem() == specStem;
         }
 
-        private PropertyProvider? FindPreviousDateTimePropertyByStem(
+        private static PropertyProvider? FindPreviousDateTimePropertyByStem(
             IEnumerable<PropertyProvider>? properties, string? stem, InputProperty inputProperty,
-            TypeProvider enclosingType, string lastContractTypeName)
+            TypeProvider enclosingType, string lastContractTypeName, CSharpType type)
             => stem is null ? null : properties?.FirstOrDefault(property =>
                 HasDateTimeStem(property.Name, stem, lastContractTypeName) &&
-                property.Type.WithNullable(false).Equals(Type.WithNullable(false)) &&
+                property.Type.WithNullable(false).Equals(type.WithNullable(false)) &&
                 !IsClaimedBySiblingProperty(property.Name, inputProperty, enclosingType));
 
         private static bool IsClaimedBySiblingProperty(

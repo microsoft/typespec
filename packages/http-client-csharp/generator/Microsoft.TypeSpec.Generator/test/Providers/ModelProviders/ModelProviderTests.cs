@@ -128,6 +128,22 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task RoundSevenMappedBaseRejectsPreservedLocalNameCollision()
+        {
+            var currentBase = InputFactory.Model("CurrentBase", properties: []);
+            var input = InputFactory.Model("DerivedModel", baseModel: currentBase, properties:
+                [InputFactory.Property("HTTPMethod", InputPrimitiveType.String, wireName: "local_method")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [currentBase, input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(),
+                createLastContractModelBase: (_, _) => new CSharpType(typeof(FrameworkWithNewHTTPMethod)));
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
+                ?? throw new AssertionException("Missing derived model.");
+            Assert.IsNotInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
+            Assert.AreEqual("CurrentBase", model.BaseType?.Name);
+            Assert.AreEqual("HTTPMethod", model.Properties.Single().Name);
+        }
+
+        [Test]
         public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
         {
             var input = InputFactory.Model("PublicIpHTTPRequest");

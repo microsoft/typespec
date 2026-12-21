@@ -557,23 +557,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
-                externalExactNames ??= normalizedNames.Count > 0 || legacyNames.Count > 0
-                    ? GetExternalBaseExactPropertyNames(_inputType as InputModelType) : new HashSet<string>(StringComparer.Ordinal);
-
-                // Canonical names are aliases. Add them only after all exact names have been registered so an
-                // alias such as startTime -> StartsOn cannot shadow a separate startsOn property.
-                foreach (var (name, property) in normalizedNames)
+                if (normalizedNames.Count > 0 || legacyNames.Count > 0)
                 {
-                    if (!externalExactNames.Contains(name))
+                    externalExactNames ??= GetExternalBaseExactPropertyNames(_inputType as InputModelType);
+                    // Canonical names are aliases. Register them after all exact names so they cannot shadow a separate property.
+                    foreach (var (name, property) in normalizedNames)
                     {
-                        _generatedPropertiesBySpecName.TryAdd(name, property);
+                        if (!externalExactNames.Contains(name))
+                        {
+                            _generatedPropertiesBySpecName.TryAdd(name, property);
+                        }
                     }
-                }
-                foreach (var (name, property) in legacyNames)
-                {
-                    if (!externalExactNames.Contains(name))
+                    foreach (var (name, property) in legacyNames)
                     {
-                        _generatedPropertiesBySpecName.TryAdd(name, property);
+                        if (!externalExactNames.Contains(name))
+                        {
+                            _generatedPropertiesBySpecName.TryAdd(name, property);
+                        }
                     }
                 }
 
