@@ -112,7 +112,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         : MethodSignatureModifiers.Public;
 
             Modifiers = (IsDiscriminator && !isPublicExtensibleEnumDiscriminator) || (!hasOutputUsage && _isRequiredNonNullableConstant) ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public;
-            Name = ResolvePropertyName(inputProperty, enclosingType);
+            Name = ResolvePropertyName(inputProperty, enclosingType, Type);
             Body = new AutoPropertyBody(propHasSetter, setterModifier, GetPropertyInitializationValue(propertyType, inputProperty));
 
             WireInfo = new PropertyWireInformation(inputProperty);
@@ -126,14 +126,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
             BuildDocs();
         }
 
-        internal static string ResolvePropertyName(InputProperty inputProperty, TypeProvider enclosingType)
+        internal static string ResolvePropertyName(InputProperty inputProperty, TypeProvider enclosingType, CSharpType? propertyType = null)
         {
             var identifierName = inputProperty.IsExactName ? inputProperty.Name : inputProperty.Name.ToIdentifierName();
             if (!inputProperty.IsExactName)
             {
                 var isDateTime = inputProperty.Type.IsDateTimeInputType();
                 var canonicalName = identifierName.NormalizeCSharpAcronyms(isDateTime);
-                var enclosingTypeName = enclosingType.Name;
+                var enclosingTypeName = enclosingType.EffectiveName;
                 var lastContractTypeName = enclosingType.LastContractView?.Name ?? enclosingTypeName;
                 var lastContractProperties = enclosingType.LastContractView?.Properties
                     .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))
@@ -158,7 +158,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 if (previousProperty is null &&
                     isDateTime &&
-                    !identifierName.EndsWith("On", StringComparison.Ordinal))
+                    !identifierName.EndsWith("On", StringComparison.Ordinal) &&
+                    lastContractProperties is { Count: > 0 } &&
+                    (propertyType ?? CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(inputProperty.Type)) is { } resolvedType)
                 {
                     // Both the current and previous conventions render date-time names as <stem>On. Requiring
                     // that suffix on the contract name prevents a removed property such as StartDate from being
@@ -166,9 +168,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     var rawStem = identifierName.GetDateTimeStem();
                     var legacyStem = identifierName.NormalizeLegacyCSharpAcronyms().GetDateTimeStem();
                     var canonicalStem = identifierName.NormalizeCSharpAcronyms().GetDateTimeStem();
-                    var propertyType = CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(inputProperty.Type)
-                        ?? throw new InvalidOperationException($"Could not create CSharpType for property {inputProperty.Name}");
-                    var type = inputProperty.IsReadOnly ? propertyType.OutputType : propertyType;
+                    var type = propertyType is not null || !inputProperty.IsReadOnly ? resolvedType : resolvedType.OutputType;
                     previousProperty = FindPreviousDateTimePropertyByStem(lastContractProperties, rawStem, inputProperty, enclosingType, lastContractTypeName, type)
                         ?? (legacyStem != rawStem
                             ? FindPreviousDateTimePropertyByStem(lastContractProperties, legacyStem, inputProperty, enclosingType, lastContractTypeName, type) : null)
@@ -177,7 +177,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 identifierName = previousProperty?.Name ?? canonicalName;
             }
-            return AvoidPropertyNameCollision(identifierName, enclosingType.Name);
+            return AvoidPropertyNameCollision(identifierName, enclosingType.EffectiveName);
         }
 
         public PropertyProvider(
@@ -282,7 +282,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             TypeProvider enclosingType,
             bool includeCollisionProjections = true)
         {
-            var enclosingTypeName = enclosingType.Name;
+            var enclosingTypeName = enclosingType.EffectiveName;
             var lastContractTypeName = enclosingType.LastContractView?.Name ?? enclosingTypeName;
             var emittedContractName = AvoidPropertyNameCollision(contractName, enclosingTypeName);
             var inputIdentifier = inputProperty.Name.ToIdentifierName();

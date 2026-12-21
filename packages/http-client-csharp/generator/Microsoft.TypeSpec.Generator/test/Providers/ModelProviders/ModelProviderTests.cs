@@ -144,6 +144,46 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task RoundEightBaseTypeFirstKeepsTypeBaseIdentity()
+        {
+            var input = InputFactory.Model("DerivedModel", properties:
+                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String),
+                 InputFactory.Property("child", InputPrimitiveType.String)]);
+            var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(RoundSixLegacyAcronymsRestoreMappedFrameworkBase)),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
+                createLastContractModelBase: (_, _) => mapped);
+            var model = new ModelProvider(input);
+            Assert.IsTrue(model.BaseType?.AreNamesEqual(mapped));
+            Assert.IsTrue(model.Type.BaseType?.AreNamesEqual(mapped));
+        }
+
+        [Test]
+        public async Task RoundEightUnsupportedDateTypeKeepsMappedBase([Values] bool hasLocalContract)
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var external = typeof(InputType).GetProperty(nameof(InputType.External))
+                ?? throw new AssertionException("Missing external metadata property.");
+            external.SetValue(dateTime, new InputExternalTypeMetadata("Missing.UnresolvableDateType", null, null));
+            var input = InputFactory.Model("DerivedModel", properties:
+                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String),
+                 InputFactory.Property("startTime", dateTime)]);
+            var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: hasLocalContract
+                    ? nameof(RoundEightUnsupportedDateTypeKeepsMappedBase) : nameof(RoundSixLegacyAcronymsRestoreMappedFrameworkBase)),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
+                createLastContractModelBase: (_, _) => mapped);
+            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            Assert.IsTrue(model.BaseType?.AreNamesEqual(mapped));
+            Assert.IsTrue(model.Type.BaseType?.AreNamesEqual(mapped));
+            Assert.IsFalse(model.Properties.Any(property => property.InputProperty?.Name == "startTime"));
+        }
+
+        [Test]
         public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
         {
             var input = InputFactory.Model("PublicIpHTTPRequest");

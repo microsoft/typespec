@@ -254,6 +254,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         // during provider discovery, where building Type would also build BaseType and could re-enter
         // the discovery operation or mutate provider caches while they are being inspected.
         internal CSharpType? CachedType => _type;
+        internal string EffectiveName => _type?.Name ?? CustomCodeView?.Name ?? BuildName();
 
         private CSharpType[]? _arguments;
         public CSharpType Type => _type ??=
