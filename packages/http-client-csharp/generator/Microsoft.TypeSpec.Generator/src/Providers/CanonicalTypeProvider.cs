@@ -98,11 +98,21 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .Where(property => property.OriginalName is not null)
                 .Select(property => property.OriginalName!)
                 .ToHashSet(StringComparer.Ordinal);
-            for (var baseModel = inputModel?.BaseModel; baseModel?.External is not null; baseModel = baseModel.BaseModel)
+            var visited = new HashSet<InputModelType>(ReferenceEqualityComparer.Instance);
+            var seenProperties = new HashSet<InputModelProperty>();
+            if (inputModel is not null)
             {
-                foreach (var generatedProperty in CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.Properties ?? [])
+                visited.Add(inputModel);
+            }
+            for (var baseModel = inputModel?.BaseModel; baseModel?.External is not null && visited.Add(baseModel); baseModel = baseModel.BaseModel)
+            {
+                if (CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel) is not { } baseModelProvider)
                 {
-                    if (generatedProperty.InputProperty is not InputModelProperty property)
+                    continue;
+                }
+                foreach (var generatedProperty in baseModelProvider.CanonicalView.Properties.Concat(baseModelProvider.Properties))
+                {
+                    if (generatedProperty.InputProperty is not InputModelProperty property || !seenProperties.Add(property))
                     {
                         continue;
                     }

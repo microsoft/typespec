@@ -855,6 +855,66 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             }
         }
 
+        [TestCase("Bare")]
+        [TestCase("Renamed")]
+        [TestCase("Handwritten")]
+        public async Task EffectiveExternalPropertiesKeepLocalWireIdentity(string style)
+        {
+            var externalProperty = InputFactory.Property(style == "Renamed" ? "rawAddr" : "publicIpHTTPAddress",
+                InputPrimitiveType.String, wireName: "ext");
+            var external = InputFactory.Model("ExternalPayload", properties: style == "Handwritten" ? [] : [externalProperty],
+                external: new InputExternalTypeMetadata("System.Object", null, null));
+            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
+            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(style));
+            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
+            var baseProvider = generator.Object.TypeFactory.CreateModel(external)
+                ?? throw new AssertionException("Missing external provider.");
+            Assert.IsEmpty(baseProvider.Properties);
+            Assert.AreEqual(1, baseProvider.CanonicalView?.Properties.Count);
+            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
+            var local = canonical.Properties.Single(property => property.Name == "PublicIPHttpAddress");
+            Assert.AreSame(localProperty, local.InputProperty);
+            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
+            var custom = canonical.Properties.Single(property => property.Name == (style == "Renamed" ? "DerivedExtAddr" : "PublicIPHTTPAddress"));
+            if (style == "Renamed")
+            {
+                Assert.AreSame(externalProperty, custom.InputProperty);
+                Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
+            }
+            else
+            {
+                Assert.IsNull(custom.InputProperty);
+                Assert.IsNull(custom.WireInfo);
+            }
+        }
+
+        [Test]
+        public async Task ExternalRedefineOriginalShimRetainsStrongName()
+        {
+            var external = InputFactory.Model("ExternalPayload", properties:
+                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "ext")],
+                external: new InputExternalTypeMetadata("System.Object", null, null));
+            var input = InputFactory.Model("mockInputModel", baseModel: external);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Shim",
+                    method: nameof(EffectiveExternalPropertiesKeepLocalWireIdentity)));
+            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
+            var provider = generator.Object.TypeFactory.CreateModel(external)
+                ?? throw new AssertionException("Missing external provider.");
+            Assert.IsEmpty(provider.Properties);
+            CollectionAssert.AreEqual(new[] { "Address" }, provider.CanonicalView.Properties.Select(property => property.Name));
+            Assert.IsTrue(TypeProvider.GetExternalBaseExactPropertyNames(input).Contains("PublicIPHTTPAddress"));
+        }
+
+        private sealed class CustomizedExternalModelVisitor(InputModelType external) : LibraryVisitor
+        {
+            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
+                => ReferenceEquals(model, external) ? new ModelProvider(model) : type;
+        }
+
         [Test]
         public async Task EmittedCollisionCustomizationRetainsHistoricalWire()
         {

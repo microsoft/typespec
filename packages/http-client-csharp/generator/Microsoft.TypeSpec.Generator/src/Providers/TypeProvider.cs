@@ -610,16 +610,32 @@ namespace Microsoft.TypeSpec.Generator.Providers
         internal static HashSet<string> GetExternalBaseExactPropertyNames(InputModelType? inputModel)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
-            for (var baseModel = inputModel?.BaseModel; baseModel?.External is not null; baseModel = baseModel.BaseModel)
+            var visited = new HashSet<InputModelType>(ReferenceEqualityComparer.Instance);
+            if (inputModel is not null)
+            {
+                visited.Add(inputModel);
+            }
+            for (var baseModel = inputModel?.BaseModel; baseModel?.External is not null && visited.Add(baseModel); baseModel = baseModel.BaseModel)
             {
                 foreach (var property in baseModel.Properties)
                 {
                     names.Add(property.Name);
                     names.Add(property.IsExactName ? property.Name : property.Name.ToIdentifierName());
                 }
-                foreach (var property in CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel)?.Properties ?? [])
+                if (CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel) is { } baseModelProvider)
                 {
-                    names.Add(property.Name);
+                    foreach (var property in baseModelProvider.CanonicalView.Properties)
+                    {
+                        names.Add(property.Name);
+                    }
+                    foreach (var property in baseModelProvider.CustomCodeView?.Properties ?? [])
+                    {
+                        names.Add(property.Name);
+                    }
+                    foreach (var property in baseModelProvider.Properties)
+                    {
+                        names.Add(property.Name);
+                    }
                 }
             }
             return names;
