@@ -81,6 +81,53 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task RoundSixLegacyAcronymsRestoreMappedFrameworkBase()
+        {
+            var currentBase = InputFactory.Model("CurrentBase", properties:
+                [InputFactory.Property("resourceID", InputPrimitiveType.String),
+                 InputFactory.Property("HTTPMethod", InputPrimitiveType.String),
+                 InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String)]);
+            var input = InputFactory.Model("DerivedModel", baseModel: currentBase);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [currentBase, input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
+                createLastContractModelBase: (_, _) => new CSharpType(typeof(LegacyAcronymFrameworkBase)));
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
+                ?? throw new AssertionException("Missing derived model.");
+            Assert.IsTrue(model.BaseType?.AreNamesEqual(new CSharpType(typeof(LegacyAcronymFrameworkBase))));
+            Assert.IsInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
+            CollectionAssert.IsSubsetOf(new[] { "ResourceID", "HTTPMethod", "PublicIPHTTPAddress" },
+                model.BaseModelProvider?.Properties.Select(property => property.Name));
+        }
+
+        [Test]
+        public async Task RoundSixLegacyCustomClaimVetoesFlatMapping([Values] bool customClaim)
+        {
+            var input = InputFactory.Model("DerivedModel", properties:
+                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String)]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: customClaim ? () => Helpers.GetCompilationFromDirectoryAsync() : null,
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(RoundSixLegacyAcronymsRestoreMappedFrameworkBase)),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
+                createLastContractModelBase: (_, _) => new CSharpType(typeof(LegacyAcronymFrameworkBase)));
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
+                ?? throw new AssertionException("Missing derived model.");
+            Assert.AreEqual(!customClaim, model.BaseModelProvider is SystemObjectModelProvider);
+        }
+
+        [Test]
+        public void RoundSixLegacyDateStemRetainsMappedPropertyIdentity()
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var input = InputFactory.Property("HTTPStartTime", dateTime, wireName: "wire-time");
+            var previous = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(DateTimeOffset), "HTTPStartsOn",
+                new AutoPropertyBody(true), new TestTypeProvider());
+            Assert.IsTrue(MappedModelBaseCompatibility.HasKnownPropertyIdentity(input, previous));
+        }
+
+        [Test]
         public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
         {
             var input = InputFactory.Model("PublicIpHTTPRequest");

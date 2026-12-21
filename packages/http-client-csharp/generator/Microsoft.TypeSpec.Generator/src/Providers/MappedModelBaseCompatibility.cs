@@ -151,7 +151,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // the framework member's CLR name. Keep that property with its source owner.
                 var projectedNames = mappedBase.MappedInputProperties.SelectMany(property => property.IsExactName
                     ? new[] { property.Name }
-                    : new[] { property.Name.ToIdentifierName(), GetInputPropertyClrName(property) })
+                    : new[] { property.Name.ToIdentifierName(), GetInputPropertyClrName(property), GetLegacyInputPropertyClrName(property) })
                     .ToHashSet(StringComparer.Ordinal);
                 bool ClaimsProjectedInput(string name, string? originalName)
                     => projectedNames.Contains(name) || originalName is not null &&
@@ -216,6 +216,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var wireName = current.SerializedName ?? current.Name;
             return GetInputPropertyClrName(current) == previous.Name ||
+                (!current.IsExactName && GetLegacyInputPropertyClrName(current) == previous.Name) ||
                 current.Name == previous.OriginalName ||
                 string.Equals(wireName, previous.Name, StringComparison.OrdinalIgnoreCase) ||
                 wireName == previous.WireInfo?.SerializedName ||
@@ -320,6 +321,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             => property.IsExactName
                 ? property.Name
                 : property.Name.ToIdentifierName().NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType());
+
+        private static string GetLegacyInputPropertyClrName(InputModelProperty property)
+            => property.IsExactName ? property.Name
+                : property.Name.ToIdentifierName().NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType());
 
         private static bool IsRepresentedByEffectiveMappedProperty(
             CSharpType mappedBase,

@@ -140,7 +140,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     allCustomProperties.AddRange(baseTypeProvider.Properties);
                 }
 
-                if (baseTypeProvider.CustomCodeView is { } customCodeView)
+                if ((includeBaseProviderMembers || baseTypeProvider._inputType is not InputModelType { External: not null }) &&
+                    baseTypeProvider.CustomCodeView is { } customCodeView)
                 {
                     allCustomProperties.AddRange(customCodeView.Properties);
                 }
@@ -167,7 +168,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     allCustomFields.AddRange(baseTypeProvider.Fields);
                 }
 
-                if (baseTypeProvider.CustomCodeView is { } customCodeView)
+                if ((includeBaseProviderMembers || baseTypeProvider._inputType is not InputModelType { External: not null }) &&
+                    baseTypeProvider.CustomCodeView is { } customCodeView)
                 {
                     allCustomFields.AddRange(customCodeView.Fields);
                 }
@@ -504,7 +506,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal PropertyProvider[] FilterCustomizedProperties(
             IEnumerable<PropertyProvider> specProperties,
-            IReadOnlyDictionary<string, PropertyProvider>? knownSpecProperties = null)
+            IReadOnlyDictionary<string, PropertyProvider>? knownSpecProperties = null,
+            IReadOnlySet<string>? externalExactNames = null)
         {
             var propertiesToFilter = specProperties as IReadOnlyList<PropertyProvider> ?? [.. specProperties];
             var activeProperties = new HashSet<PropertyProvider>(
@@ -554,8 +557,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
-                var externalExactNames = normalizedNames.Count > 0 || legacyNames.Count > 0
-                    ? GetExternalBaseExactPropertyNames(_inputType as InputModelType) : [];
+                externalExactNames ??= normalizedNames.Count > 0 || legacyNames.Count > 0
+                    ? GetExternalBaseExactPropertyNames(_inputType as InputModelType) : new HashSet<string>(StringComparer.Ordinal);
 
                 // Canonical names are aliases. Add them only after all exact names have been registered so an
                 // alias such as startTime -> StartsOn cannot shadow a separate startsOn property.
@@ -588,12 +591,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             foreach (var customProperty in BuildAllCustomProperties())
             {
-                AddCustomName(customProperties, customProperty.Name, customProperty.OriginalName, _generatedPropertiesBySpecName, activeProperties);
+                AddCustomizedMemberName(customProperty.Name, customProperty.OriginalName);
             }
 
             foreach (var customField in BuildAllCustomFields())
             {
-                AddCustomName(customProperties, customField.Name, customField.OriginalName, _generatedPropertiesBySpecName, activeProperties);
+                AddCustomizedMemberName(customField.Name, customField.OriginalName);
             }
 
             foreach (var property in propertiesToFilter)
@@ -605,6 +608,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             return [.. properties];
+
+            void AddCustomizedMemberName(string name, string? originalName)
+            {
+                if (originalName is not null && !_generatedPropertiesBySpecName.ContainsKey(originalName) &&
+                    (externalExactNames ??= GetExternalBaseExactPropertyNames(_inputType as InputModelType)).Contains(originalName))
+                {
+                    customProperties.Add(name);
+                    return;
+                }
+                AddCustomName(customProperties, name, originalName, _generatedPropertiesBySpecName, activeProperties);
+            }
         }
 
         internal static HashSet<string> GetExternalBaseExactPropertyNames(InputModelType? inputModel)
@@ -615,8 +629,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 visited.Add(inputModel);
             }
-            for (var baseModel = inputModel?.BaseModel; baseModel?.External is not null && visited.Add(baseModel); baseModel = baseModel.BaseModel)
+            for (var baseModel = inputModel?.BaseModel; baseModel is not null && visited.Add(baseModel); baseModel = baseModel.BaseModel)
             {
+                if (baseModel.External is null)
+                {
+                    continue;
+                }
                 foreach (var property in baseModel.Properties)
                 {
                     names.Add(property.Name);
@@ -624,6 +642,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
                 if (CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel) is { } baseModelProvider)
                 {
+                    if (baseModelProvider is SystemObjectModelProvider systemBase)
+                    {
+                        names.UnionWith(systemBase.GetFrameworkPublicApiPropertyNames());
+                    }
                     foreach (var property in baseModelProvider.CanonicalView.Properties)
                     {
                         names.Add(property.Name);

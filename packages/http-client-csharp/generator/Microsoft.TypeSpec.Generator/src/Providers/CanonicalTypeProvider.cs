@@ -24,6 +24,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private readonly HashSet<InputModelProperty> _renamedProperties = [];
         private readonly HashSet<InputModelProperty> _renamedFields = [];
         private readonly IReadOnlyList<InputModelProperty> _specProperties;
+        private readonly IReadOnlySet<string> _externalExactPropertyNames;
         private bool _emittedSpecPropertiesMerged;
 
         public CanonicalTypeProvider(TypeProvider generatedTypeProvider, InputType? inputType)
@@ -42,10 +43,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
             foreach (var replacement in externalReplacements)
             {
-                _specPropertiesMap.TryAdd(replacement.EmittedName, replacement.Property);
+                if (_specPropertiesMap.TryAdd(replacement.EmittedName, replacement.Property))
+                {
+                    _exactSpecPropertyNames.Add(replacement.EmittedName);
+                }
             }
             var externalExactNames = GetExternalBaseExactPropertyNames(inputModel);
-            foreach (var property in _specProperties.Where(p => !p.IsExactName))
+            _externalExactPropertyNames = externalExactNames;
+            foreach (var property in (inputModel?.Properties ?? []).Where(p => !p.IsExactName))
             {
                 var name = property.Name.ToIdentifierName();
                 var alias = name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType());
@@ -54,7 +59,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     _specPropertiesMap.TryAdd(alias, property);
                 }
             }
-            foreach (var property in _specProperties.Where(p => !p.IsExactName))
+            foreach (var replacement in externalReplacements.Where(replacement => !replacement.Property.IsExactName))
+            {
+                var property = replacement.Property;
+                _specPropertiesMap.TryAdd(property.Name.ToIdentifierName().NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
+            }
+            foreach (var property in (inputModel?.Properties ?? []).Where(p => !p.IsExactName))
             {
                 var name = property.Name.ToIdentifierName();
                 var alias = name.NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType());
@@ -62,6 +72,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     _specPropertiesMap.TryAdd(alias, property);
                 }
+            }
+            foreach (var replacement in externalReplacements.Where(replacement => !replacement.Property.IsExactName))
+            {
+                var property = replacement.Property;
+                _specPropertiesMap.TryAdd(property.Name.ToIdentifierName().NormalizeLegacyCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
             }
             _serializedNameMap = BuildSerializationNameMap();
             PopulateRenamedSpecProperties();
@@ -231,7 +246,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     specProperty = candidateSpecProperty;
                     customProperty.WireInfo = new PropertyWireInformation(specProperty);
-                    customProperty.IsDiscriminator = customProperty.WireInfo.IsDiscriminator;
                     customProperty.Update(description: customProperty.WireInfo.Description);
 
                     _propertyProviderMap[specProperty] = customProperty;
@@ -274,6 +288,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                 }
 
+                customProperty.IsDiscriminator = customProperty.WireInfo?.IsDiscriminator ?? false;
                 customProperty.Type = customProperty.Type.ApplyInputSpecProperty(specProperty);
                 customProperty.InputProperty = specProperty;
                 if (customProperty.Modifiers.HasFlag(MethodSignatureModifiers.Override) && customProperty.BaseProperty is null && specProperty is not null)
@@ -288,7 +303,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // filtering, so _generatedTypeProvider.Properties may contain unfiltered results.
             var filteredGeneratedProperties = FilterCustomizedProperties(
                 generatedProperties,
-                generatedPropertiesBySpecName);
+                generatedPropertiesBySpecName,
+                _externalExactPropertyNames);
 
             if (_specProperties.Count > 0)
             {

@@ -169,11 +169,13 @@ namespace Microsoft.TypeSpec.Generator
             PropertyProvider lastContractProperty)
         {
             var currentType = CreateCSharpType(currentProperty.Type);
+            var identifierName = currentProperty.IsExactName ? currentProperty.Name : currentProperty.Name.ToIdentifierName();
+            var isDateTime = currentProperty.Type.IsDateTimeInputType();
             var currentName = currentProperty.IsExactName
-                ? currentProperty.Name
-                : currentProperty.Name.ToIdentifierName().NormalizeCSharpAcronyms(currentProperty.Type.IsDateTimeInputType());
+                ? identifierName : identifierName.NormalizeCSharpAcronyms(isDateTime);
             return currentType is not null &&
-                lastContractProperty.Name == currentName &&
+                (lastContractProperty.Name == currentName ||
+                    (!currentProperty.IsExactName && lastContractProperty.Name == identifierName.NormalizeLegacyCSharpAcronyms(isDateTime))) &&
                 lastContractProperty.Type.Equals(currentType, ignoreNullable: true) &&
                 (!currentType.IsValueType || lastContractProperty.Type.IsNullable == currentType.IsNullable) &&
                 !lastContractProperty.IsInitOnly &&
