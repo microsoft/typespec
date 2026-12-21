@@ -21,7 +21,7 @@ Value extends StringValue ? string
   : Value extends EnumValue ? EnumMember
   : Value extends NullValue ? null
   : Value extends ScalarValue ? Value
-  : Value
+  : Value;
 
 /** Type or primitive argument accepted by legacy decorator implementations. */
 export type DecoratorArgumentValue = Type | number | string | boolean;
@@ -34,7 +34,15 @@ export interface DecoratorArgument {
    * Marshalled value for use in Javascript.
    */
   jsValue:
-    Type | Value | Record<string, unknown> | unknown[] | string | number | boolean | Numeric | null;
+    | Type
+    | Value
+    | Record<string, unknown>
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | Numeric
+    | null;
   /** Argument expression, when the application originates in TypeSpec source. */
   node?: Node;
 }
@@ -2010,7 +2018,11 @@ export type ParenthesizedExpression = Expression & { readonly parenthesized: tru
 
 /** Name-reference syntax accepted by resolution utilities, including the intrinsic `void` and `never` keywords. */
 export type ReferenceExpression =
-  TypeReferenceNode | MemberExpressionNode | IdentifierNode | VoidKeywordNode | NeverKeywordNode;
+  | TypeReferenceNode
+  | MemberExpressionNode
+  | IdentifierNode
+  | VoidKeywordNode
+  | NeverKeywordNode;
 
 /** One step of a qualified reference, such as `Namespace.Type` or `Operation::parameters`. */
 export interface MemberExpressionNode extends BaseNode {
@@ -2084,7 +2096,8 @@ export interface OperationSignatureReferenceNode extends BaseNode {
 
 /** An operation either declares its own signature or reuses one through `is`. */
 export type OperationSignature =
-  OperationSignatureDeclarationNode | OperationSignatureReferenceNode;
+  | OperationSignatureDeclarationNode
+  | OperationSignatureReferenceNode;
 
 /**
  * Named operation declared in a namespace or interface.

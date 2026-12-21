@@ -94,7 +94,7 @@ function DiscriminateExpression(props: DiscriminateExpressionProps) {
       {(name, variant) => {
         return code`
       if( ${discriminatorRef} === ${JSON.stringify(name)}) {
-        return ${(<TypeTransformCall type={variant} target={props.target} castInput itemPath={["item"]} />)}
+        return ${<TypeTransformCall type={variant} target={props.target} castInput itemPath={["item"]} />}
       }`;
       }}
     </For>
@@ -233,7 +233,7 @@ export function ModelTransformExpression(props: ModelTransformExpressionProps) {
 
   let baseModelTransform: Children = null;
   if (props.type.baseModel) {
-    baseModelTransform = code`...${(<ModelTransformExpression type={props.type.baseModel} itemPath={props.itemPath} target={props.target} optionsBagName={props.optionsBagName} />)},\n`;
+    baseModelTransform = code`...${<ModelTransformExpression type={props.type.baseModel} itemPath={props.itemPath} target={props.target} optionsBagName={props.optionsBagName} />},\n`;
   }
 
   return (
@@ -295,13 +295,13 @@ function TransformReference(props: TransformReferenceProps) {
 
   if ($.model.is(props.type) && $.array.is(props.type)) {
     return code`
-  (i: any) => ${(<ts.FunctionCallExpression target={ArraySerializerRefkey} args={["i", <TransformReference target={props.target} type={$.array.getElementType(props.type)} />]} />)}
+  (i: any) => ${<ts.FunctionCallExpression target={ArraySerializerRefkey} args={["i", <TransformReference target={props.target} type={$.array.getElementType(props.type)} />]} />}
     `;
   }
 
   if ($.model.is(props.type) && $.record.is(props.type)) {
     return code`
-  (i: any) => ${(<ts.FunctionCallExpression target={RecordSerializerRefkey} args={["i", <TransformReference target={props.target} type={$.record.getElementType(props.type)} />]} />)}
+  (i: any) => ${<ts.FunctionCallExpression target={RecordSerializerRefkey} args={["i", <TransformReference target={props.target} type={$.record.getElementType(props.type)} />]} />}
     `;
   }
 

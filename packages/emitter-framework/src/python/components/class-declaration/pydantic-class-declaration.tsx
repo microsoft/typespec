@@ -76,7 +76,8 @@ export interface PydanticClassDeclarationPropsWithType extends Omit<
 
 /** Selects a model-derived Pydantic class or a manually composed class with configuration. */
 export type PydanticClassDeclarationProps =
-  PydanticClassDeclarationPropsWithType | PydanticClassDeclarationBaseProps;
+  | PydanticClassDeclarationPropsWithType
+  | PydanticClassDeclarationBaseProps;
 
 function isTypedPydanticClassDeclarationProps(
   props: PydanticClassDeclarationProps,

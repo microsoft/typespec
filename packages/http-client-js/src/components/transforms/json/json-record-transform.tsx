@@ -28,7 +28,7 @@ export function JsonRecordTransform(props: JsonRecordTransformProps) {
     const _transformedRecord: any = {};
 
     for (const [key, value] of Object.entries(${props.itemRef} ?? {})) {
-      const transformedItem = ${(<JsonTransform type={elementType} target={props.target} itemRef="value as any" />)};
+      const transformedItem = ${<JsonTransform type={elementType} target={props.target} itemRef="value as any" />};
       _transformedRecord[key] = transformedItem;
     }
 

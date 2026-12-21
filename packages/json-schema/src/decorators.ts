@@ -16,7 +16,6 @@ import {
   type Value,
 } from "@typespec/compiler";
 import { useStateMap, useStateSet } from "@typespec/compiler/utils";
-import type { ValidatesRawJsonDecorator } from "../generated-defs/TypeSpec.JsonSchema.Private.js";
 import type {
   ContainsDecorator,
   ContentEncodingDecorator,
@@ -34,6 +33,7 @@ import type {
   PrefixItemsDecorator,
   UniqueItemsDecorator,
 } from "../generated-defs/TypeSpec.JsonSchema.js";
+import type { ValidatesRawJsonDecorator } from "../generated-defs/TypeSpec.JsonSchema.Private.js";
 import { JsonSchemaStateKeys, reportDiagnostic } from "./lib.js";
 import { createDataDecorator } from "./utils.js";
 

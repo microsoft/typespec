@@ -110,7 +110,8 @@ export interface InputLroOperationIdPropertyMetadata {
 }
 
 export type InputLroOperationIdMetadata =
-  InputLroOperationIdPathMetadata | InputLroOperationIdPropertyMetadata;
+  | InputLroOperationIdPathMetadata
+  | InputLroOperationIdPropertyMetadata;
 
 export interface InputLongRunningPagingServiceMethod extends InputServiceMethodBase {
   kind: "lropaging";

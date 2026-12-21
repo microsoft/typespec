@@ -502,10 +502,10 @@ Critical patterns discovered during migration:
    ```bash
    # Quick version series check
    npm view --json < pkg > versions | grep -E "0.54.0-dev|0.68.0-dev" | tail -5
-   
+
    # Test constraint matches
    npm view version < pkg > @">=0.68.0-dev <0.68.0"
-   
+
    # Verify exact version exists
    npm view version < pkg > @0.68.0-dev.8
    ```

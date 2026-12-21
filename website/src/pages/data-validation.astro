@@ -1,21 +1,21 @@
 ---
-import LearnMoreCard from "../components/learn-more-card.astro";
-import ShowcaseLayout from "@site/src/layouts/showcase.astro";
-import Section from "../components/section.astro";
-import SectionedLayout from "../components/sectioned-layout.astro";
-import UseCaseOverview from "../components/use-case-overview.astro";
-import { Links } from "../constants";
+import { Code, TabItem } from "@astrojs/starlight/components";
+import validationDecoratorsTsp from "@site/src/assets/tsp-samples/data-validation/validation-decorators.tsp?raw";
+import extensionsTsp from "@site/src/assets/tsp-samples/json-schema/extensions/main.tsp?raw";
+import extensionsYaml from "@site/src/assets/tsp-samples/json-schema/extensions/out/output.yaml?raw";
 import multiFileTsp from "@site/src/assets/tsp-samples/json-schema/multi-file/main.tsp?raw";
 import multiFileAddress from "@site/src/assets/tsp-samples/json-schema/multi-file/out/Address.yaml?raw";
 import multiFileCar from "@site/src/assets/tsp-samples/json-schema/multi-file/out/Car.yaml?raw";
 import multiFilePerson from "@site/src/assets/tsp-samples/json-schema/multi-file/out/Person.yaml?raw";
-import extensionsTsp from "@site/src/assets/tsp-samples/json-schema/extensions/main.tsp?raw";
-import extensionsYaml from "@site/src/assets/tsp-samples/json-schema/extensions/out/output.yaml?raw";
-import { Code, TabItem } from "@astrojs/starlight/components";
-import validationDecoratorsTsp from "@site/src/assets/tsp-samples/data-validation/validation-decorators.tsp?raw";
-import IllustrationCard from "../components/illustration-card.astro";
-import DataValidationHeroIllustration from "../components/homepage/data-validation-hero-illustration.astro";
+import ShowcaseLayout from "@site/src/layouts/showcase.astro";
 import EditorTabs from "@typespec/astro-utils/components/editor-tabs.astro";
+import DataValidationHeroIllustration from "../components/homepage/data-validation-hero-illustration.astro";
+import IllustrationCard from "../components/illustration-card.astro";
+import LearnMoreCard from "../components/learn-more-card.astro";
+import Section from "../components/section.astro";
+import SectionedLayout from "../components/sectioned-layout.astro";
+import UseCaseOverview from "../components/use-case-overview.astro";
+import { Links } from "../constants";
 ---
 
 <ShowcaseLayout>

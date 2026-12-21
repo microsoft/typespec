@@ -107,7 +107,7 @@ function BusinessLogicMethod(props: BusinessLogicMethodProps): Children {
   const { $ } = useTsp();
   const successType = getSuccessReturnType($.program, props.operation.returnType);
   const returnType = successType
-    ? code`Task<${(<TypeExpression type={successType} />)}>`
+    ? code`Task<${<TypeExpression type={successType} />}>`
     : code`Task`;
 
   // Check if this is a multipart request
