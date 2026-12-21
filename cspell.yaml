@@ -52,6 +52,7 @@ words:
   - Cbrown
   - clid
   - clsx
+  - cmder
   - cobertura
   - codehaus
   - codeql
@@ -267,6 +268,7 @@ words:
   - rstrip
   - rtype
   - rushx
+  - rxvt
   - safeint
   - SCME
   - sdkcore
@@ -277,9 +279,11 @@ words:
   - setuppy
   - sfixed
   - shiki
+  - sindre
   - sint
   - slnx
   - snakeyaml
+  - sorhus
   - srnagar
   - ssdlrs
   - sses

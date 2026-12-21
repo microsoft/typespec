@@ -282,9 +282,6 @@ catalogs:
     happy-dom:
       specifier: ^21.0.4
       version: 21.0.4
-    is-unicode-supported:
-      specifier: ^2.1.0
-      version: 2.1.0
     log-symbols:
       specifier: ^7.0.1
       version: 7.0.1
@@ -765,9 +762,6 @@ importers:
       env-paths:
         specifier: 'catalog:'
         version: 4.0.0
-      is-unicode-supported:
-        specifier: 'catalog:'
-        version: 2.1.0
       mustache:
         specifier: 'catalog:'
         version: 4.2.0

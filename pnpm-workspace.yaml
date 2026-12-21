@@ -116,7 +116,6 @@ catalog:
   fast-xml-parser: ^5.12.1
   graphql: ^17.1.0
   happy-dom: ^21.0.4
-  is-unicode-supported: ^2.1.0
   log-symbols: ^7.0.1
   lzutf8: 0.6.3
   micromatch: ^4.0.8
