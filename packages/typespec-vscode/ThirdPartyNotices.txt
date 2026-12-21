@@ -8,8 +8,8 @@ original copyright notices and the licenses under which Microsoft received such
 components are set forth below. Microsoft reserves all rights not expressly
 granted herein, whether by implication, estoppel or otherwise.
 
-1. @babel/code-frame version 8.0.6 (https://github.com/babel/babel)
-2. @babel/helper-validator-identifier version 8.0.6 (https://github.com/babel/babel)
+1. @babel/code-frame version 8.1.5 (https://github.com/babel/babel)
+2. @babel/helper-validator-identifier version 8.1.5 (https://github.com/babel/babel)
 3. @isaacs/nonrecursive-glob-match version 1.1.0 (https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match)
 4. ajv version 8.20.0 (ajv-validator/ajv)
 5. balanced-match version 4.0.4 (https://github.com/juliangruber/balanced-match)
