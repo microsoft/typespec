@@ -11,6 +11,7 @@ Use this skill any time formatting is required in the TypeSpec repo. Do not assu
 
 - Command must run from the repository root (where `package.json` and `pnpm-workspace.yaml` live).
 - Dependencies must be installed.
+- `pnpm format` runs oxfmt and then `tsp format` for `.tsp` files, which needs the compiler to be built. If `packages/compiler/dist` is missing, run `pnpm --filter "@typespec/compiler..." build` first.
 
 ## Steps
 

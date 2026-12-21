@@ -1,28 +1,12 @@
 {
-  "arrowParens": "always",
-  "bracketSpacing": true,
-  "endOfLine": "lf",
   "printWidth": 100,
-  "semi": true,
-  "singleQuote": false,
-  "tabWidth": 2,
-  "plugins": [
-    "./packages/prettier-plugin-typespec/dist/index.js",
-    "./node_modules/prettier-plugin-organize-imports/index.js",
-    "prettier-plugin-astro",
-    "prettier-plugin-sh"
-  ],
+  "endOfLine": "lf",
+  "plugins": ["./packages/prettier-plugin-typespec/dist/index.js"],
   "overrides": [
     {
       "files": "*.tsp",
       "options": {
         "parser": "typespec"
-      }
-    },
-    {
-      "files": "*.astro",
-      "options": {
-        "parser": "astro"
       }
     }
   ]

@@ -60,7 +60,7 @@
     "test:ci": "vitest run --coverage --reporter=junit --reporter=default",
     "lint": "oxlint src/ test/ --deny-warnings",
     "lint:fix": "oxlint . --fix",
-    "format": "prettier .  --write",
-    "format:check": "prettier --check ."
+    "format": "pnpm -w format:dir packages/http-client",
+    "format:check": "pnpm -w format:dir --check packages/http-client"
   }
 }
