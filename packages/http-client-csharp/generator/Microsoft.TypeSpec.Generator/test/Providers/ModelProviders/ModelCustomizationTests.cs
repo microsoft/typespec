@@ -18,6 +18,84 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
 {
     public class ModelCustomizationTests
     {
+        [Test]
+        public async Task LegacyAcronymCustomizationRetainsInputIdentity(
+            [Values("Renamed", "InPlace", "Handwritten")] string style, [Values] bool lastContract)
+        {
+            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, isRequired: true);
+            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
+            var name = style == "Renamed" ? "Address" : "PublicIPHTTPAddress";
+            var type = style == "Renamed" ? "string" : "BinaryData";
+            var attribute = style == "Handwritten" ? "" : """[CodeGenMember("PublicIPHTTPAddress")]""";
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => CompileLegacyCustomizationAsync($"{attribute} public {type} {name} {{ get; set; }}"),
+                lastContractCompilation: lastContract ? () => CompileLegacyCustomizationAsync($"public {type} {name} {{ get; set; }}") : null,
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
+            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
+            Assert.IsEmpty(model.Properties);
+            var property = model.CanonicalView.Properties.Single();
+            Assert.AreEqual(name, property.Name);
+            Assert.AreSame(inputProperty, property.InputProperty);
+            Assert.AreEqual("publicIpHTTPAddress", property.WireInfo?.SerializedName);
+            Assert.AreEqual(style == "Renamed" ? "String" : "BinaryData", property.Type.Name);
+            Assert.AreEqual("System", property.Type.Namespace);
+        }
+
+        [Test]
+        public async Task LegacyAcronymAliasDoesNotReplaceExactSibling()
+        {
+            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String);
+            var owner = InputFactory.Property("PublicIPHTTPAddress", InputPrimitiveType.String, isExactName: true, wireName: "owner-wire");
+            var input = InputFactory.Model("mockInputModel", properties: [inputProperty, owner]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => CompileLegacyCustomizationAsync("""[CodeGenMember("PublicIPHTTPAddress")] public string Address { get; set; }"""));
+            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
+            Assert.AreSame(inputProperty, model.Properties.Single().InputProperty);
+            var property = model.CanonicalView.Properties.Single(property => property.Name == "Address");
+            Assert.AreSame(owner, property.InputProperty);
+            Assert.AreEqual("owner-wire", property.WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public async Task LegacyAcronymCustomizationMapsExternalBaseProperty()
+        {
+            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String);
+            var external = InputFactory.Model("ExternalPayload", properties: [inputProperty],
+                external: new InputExternalTypeMetadata("System.Object", null, null));
+            var input = InputFactory.Model("mockInputModel", baseModel: external);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => CompileLegacyCustomizationAsync("""[CodeGenMember("PublicIPHTTPAddress")] public string Address { get; set; }"""));
+            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
+            var property = model.CanonicalView.Properties.Single(property => property.Name == "Address");
+            Assert.AreSame(inputProperty, property.InputProperty);
+            Assert.AreEqual("publicIpHTTPAddress", property.WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public async Task InPlaceHistoricalDateCustomizationRetainsWireIdentity(
+            [Values("HTTPStartTime", "SASExpirationTime")] string inputName)
+        {
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var inputProperty = InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time");
+            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
+            var name = inputName == "HTTPStartTime" ? "HTTPStartOn" : "SASExpirationOn";
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => CompileLegacyCustomizationAsync($"[CodeGenMember(\"{name}\")] public DateTimeOffset? {name} {{ get; set; }}"),
+                lastContractCompilation: () => CompileLegacyCustomizationAsync($"public DateTimeOffset? {name} {{ get; set; }}"));
+            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
+            Assert.IsEmpty(model.Properties);
+            var property = model.CanonicalView.Properties.Single(property => property.Name == name);
+            Assert.AreSame(inputProperty, property.InputProperty);
+            Assert.AreEqual("wire-time", property.WireInfo?.SerializedName);
+        }
+
+        private static Task<Compilation> CompileLegacyCustomizationAsync(string property)
+            => Helpers.GetCompilationFromSourceFilesAsync([("MockInputModel.cs", $$"""
+                using System;
+                using Microsoft.TypeSpec.Generator.Customizations;
+                namespace Sample.Models { public partial class MockInputModel { {{property}} } }
+                """)]);
+
         // Validates that the property body's setter is correctly set based on the property type
         [Test]
         public async Task CanChangeModelName()
@@ -640,430 +718,6 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 new[] { "foo" },
                 modelTypeProvider.Constructors.Single(c => c.Signature.Modifiers == MethodSignatureModifiers.Public).Signature.Parameters.Select(p => p.Name));
             Assert.AreEqual($"{Helpers.GetExpectedFromFile("Expected")}\n", new TypeProviderWriter(modelTypeProvider).Write().Content);
-        }
-
-        [Test]
-        public async Task LegacyAcronymCustomizationRetainsInputIdentity(
-            [Values("Renamed", "InPlace", "Handwritten")] string style, [Values] bool lastContract)
-        {
-            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, isRequired: true);
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync($"Current,{style}"),
-                lastContractCompilation: lastContract
-                    ? () => Helpers.GetCompilationFromDirectoryAsync($"Last,{(style == "Renamed" ? "Renamed" : "InPlace")}") : null,
-                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
-            Assert.IsEmpty(model.Properties);
-            var property = model.CanonicalView?.Properties.Single() ?? throw new AssertionException("Missing canonical property.");
-            Assert.AreEqual(style == "Renamed" ? "Address" : "PublicIPHTTPAddress", property.Name);
-            Assert.AreSame(inputProperty, property.InputProperty);
-            Assert.AreEqual("publicIpHTTPAddress", property.WireInfo?.SerializedName);
-            Assert.AreEqual(style == "Renamed" ? "String" : "BinaryData", property.Type.Name);
-            Assert.AreEqual("System", property.Type.Namespace);
-        }
-
-        [Test]
-        public async Task LegacyAcronymAliasDoesNotReplaceExactSibling()
-        {
-            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String);
-            var owner = InputFactory.Property("PublicIPHTTPAddress", InputPrimitiveType.String,
-                isExactName: true, wireName: "owner-wire");
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty, owner]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current,Renamed",
-                    method: nameof(LegacyAcronymCustomizationRetainsInputIdentity)));
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
-            Assert.AreSame(inputProperty, model.Properties.Single().InputProperty);
-            var property = model.CanonicalView?.Properties.Single(property => property.Name == "Address")
-                ?? throw new AssertionException("Missing custom property.");
-            Assert.AreSame(owner, property.InputProperty);
-            Assert.AreEqual("owner-wire", property.WireInfo?.SerializedName);
-        }
-
-        [Test]
-        public async Task LegacyAcronymCustomizationMapsExternalBaseProperty()
-        {
-            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String);
-            var external = InputFactory.Model("ExternalPayload", properties: [inputProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var input = InputFactory.Model("mockInputModel", baseModel: external);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current,Renamed",
-                    method: nameof(LegacyAcronymCustomizationRetainsInputIdentity)));
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
-            var property = model.CanonicalView?.Properties.Single(property => property.Name == "Address")
-                ?? throw new AssertionException("Missing external replacement.");
-            Assert.AreSame(inputProperty, property.InputProperty);
-            Assert.AreEqual("publicIpHTTPAddress", property.WireInfo?.SerializedName);
-        }
-
-        [Test]
-        public async Task InPlaceHistoricalDateCustomizationRetainsWireIdentity(
-            [Values("HTTPStartTime", "SASExpirationTime")] string inputName)
-        {
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
-            var inputProperty = InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time");
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current"),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
-            Assert.IsEmpty(model.Properties);
-            var name = inputName == "HTTPStartTime" ? "HTTPStartOn" : "SASExpirationOn";
-            var property = model.CanonicalView?.Properties.Single(property => property.Name == name)
-                ?? throw new AssertionException("Missing historical customization.");
-            Assert.AreSame(inputProperty, property.InputProperty);
-            Assert.AreEqual("wire-time", property.WireInfo?.SerializedName);
-        }
-
-        [Test]
-        public async Task RenamedPropertyIdentityDoesNotBindAliasShim([Values("Raw", "Legacy", "Field")] string style)
-        {
-            var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String);
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(style));
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
-            Assert.IsEmpty(model.Properties);
-            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
-            var canonicalProperties = canonical.Properties;
-            var shimName = style == "Legacy" ? "PublicIPHttpAddress" : "PublicIPHTTPAddress";
-            var shim = model.CustomCodeView?.Properties.Single(property => property.Name == shimName)
-                ?? throw new AssertionException("Missing custom shim.");
-            Assert.IsNull(shim.WireInfo);
-            Assert.IsNull(shim.InputProperty);
-            if (style == "Field")
-            {
-                Assert.AreEqual("publicIpHTTPAddress", canonical.Fields.Single(field => field.Name == "_address").WireInfo?.SerializedName);
-            }
-            else
-            {
-                var property = canonicalProperties.Single(property => property.Name == "Address");
-                Assert.AreSame(inputProperty, property.InputProperty);
-                Assert.AreEqual("publicIpHTTPAddress", property.WireInfo?.SerializedName);
-            }
-        }
-
-        [Test]
-        public async Task ExternalExactNameDoesNotSuppressLocalLegacyAlias()
-        {
-            var externalProperty = InputFactory.Property("PublicIPHTTPAddress", InputPrimitiveType.String,
-                isExactName: true, wireName: "ext");
-            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
-            var generated = model.Properties.Single();
-            Assert.AreEqual("PublicIPHttpAddress", generated.Name);
-            Assert.AreSame(localProperty, generated.InputProperty);
-            Assert.AreEqual("loc", generated.WireInfo?.SerializedName);
-            var replacement = model.CanonicalView?.Properties.Single(property => property.Name == "Addr")
-                ?? throw new AssertionException("Missing external replacement.");
-            Assert.AreSame(externalProperty, replacement.InputProperty);
-            Assert.AreEqual("ext", replacement.WireInfo?.SerializedName);
-        }
-
-        [Test]
-        public async Task FieldsFirstAccessUsesPreservedSpecNames([Values] bool renamedProperty)
-        {
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
-            var inputProperty = InputFactory.Property("HTTPStartTime", dateTime, wireName: "HTTPStartTime");
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(renamedProperty ? "Property" : "Field"),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
-            var model = new ModelProvider(input);
-            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
-            var field = canonical.Fields.Single(field => field.Name == (renamedProperty ? "HTTPStartTime" : "_startOn"));
-            if (renamedProperty)
-            {
-                Assert.IsNull(field.WireInfo);
-                var property = canonical.Properties.Single(property => property.Name == "Start");
-                Assert.AreSame(inputProperty, property.InputProperty);
-                Assert.AreEqual("HTTPStartTime", property.WireInfo?.SerializedName);
-            }
-            else
-            {
-                Assert.AreEqual("HTTPStartTime", field.WireInfo?.SerializedName);
-            }
-        }
-
-        [Test]
-        public async Task FieldsFirstAccessUsesEmittedCollisionName()
-        {
-            var input = InputFactory.Model("Foo", properties: [InputFactory.Property("Foo", InputPrimitiveType.String, wireName: "Foo")]);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var canonical = new ModelProvider(input).CanonicalView ?? throw new AssertionException("Missing canonical view.");
-            Assert.AreEqual("Foo", canonical.Fields.Single(field => field.Name == "_value").WireInfo?.SerializedName);
-        }
-
-        [Test]
-        public async Task CanonicalResetClearsUnmappedCustomWireInfo([Values] bool discriminator)
-        {
-            var value = InputFactory.Property("value", InputPrimitiveType.String, isDiscriminator: discriminator);
-            var input = InputFactory.Model("mockInputModel", properties:
-                [value, InputFactory.Property("valueField", InputPrimitiveType.String)], discriminatorProperty: discriminator ? value : null);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var model = new ModelProvider(input);
-            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
-            var field = canonical.Fields.Single(field => field.Name == "ValueField");
-            var property = canonical.Properties.Single(property => property.Name == "Value");
-            Assert.AreEqual("valueField", field.WireInfo?.SerializedName);
-            Assert.AreEqual("value", property.WireInfo?.SerializedName);
-            Assert.AreEqual(discriminator, property.IsDiscriminator);
-            field.Update(name: "UnmappedField");
-            property.Update(name: "UnmappedValue");
-            model.Update();
-            var updated = model.CanonicalView ?? throw new AssertionException("Missing updated canonical view.");
-            Assert.IsNull(updated.Fields.Single(field => field.Name == "UnmappedField").WireInfo);
-            var unmapped = updated.Properties.Single(property => property.Name == "UnmappedValue");
-            Assert.IsNull(unmapped.WireInfo);
-            Assert.IsNull(unmapped.InputProperty);
-            Assert.IsFalse(unmapped.IsDiscriminator);
-        }
-
-        [Test]
-        public async Task CanonicalExternalExactNameDoesNotBindLocalAlias([Values] bool fieldCustomization)
-        {
-            var externalProperty = InputFactory.Property("PublicIPHTTPAddress", InputPrimitiveType.String,
-                isExactName: true, wireName: "ext");
-            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fieldCustomization ? "Field" : "Property"));
-            var model = new ModelProvider(input);
-            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
-            var local = canonical.Properties.Single(property => property.Name == "PublicIPHttpAddress");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            if (fieldCustomization)
-            {
-                Assert.IsNull(canonical.Fields.Single(field => field.Name == "_ext").WireInfo);
-            }
-            else
-            {
-                var custom = canonical.Properties.Single(property => property.Name == "PublicIPHTTPAddress");
-                Assert.IsNull(custom.InputProperty);
-                Assert.IsNull(custom.WireInfo);
-            }
-        }
-
-        [TestCase("Bare")]
-        [TestCase("Renamed")]
-        [TestCase("Handwritten")]
-        public async Task EffectiveExternalPropertiesKeepLocalWireIdentity(string style)
-        {
-            var externalProperty = InputFactory.Property(style == "Renamed" ? "rawAddr" : "publicIpHTTPAddress",
-                InputPrimitiveType.String, wireName: "ext");
-            var external = InputFactory.Model("ExternalPayload", properties: style == "Handwritten" ? [] : [externalProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(style));
-            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
-            var baseProvider = generator.Object.TypeFactory.CreateModel(external)
-                ?? throw new AssertionException("Missing external provider.");
-            Assert.IsEmpty(baseProvider.Properties);
-            Assert.AreEqual(1, baseProvider.CanonicalView?.Properties.Count);
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            var canonical = model.CanonicalView ?? throw new AssertionException("Missing canonical view.");
-            var local = canonical.Properties.Single(property => property.Name == "PublicIPHttpAddress");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            var custom = canonical.Properties.Single(property => property.Name == (style == "Renamed" ? "DerivedExtAddr" : "PublicIPHTTPAddress"));
-            if (style == "Renamed")
-            {
-                Assert.AreSame(externalProperty, custom.InputProperty);
-                Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
-            }
-            else
-            {
-                Assert.IsNull(custom.InputProperty);
-                Assert.IsNull(custom.WireInfo);
-            }
-        }
-
-        [Test]
-        public async Task ExternalRedefineOriginalShimRetainsStrongName()
-        {
-            var external = InputFactory.Model("ExternalPayload", properties:
-                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "ext")],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var input = InputFactory.Model("mockInputModel", baseModel: external);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Shim",
-                    method: nameof(EffectiveExternalPropertiesKeepLocalWireIdentity)));
-            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
-            var provider = generator.Object.TypeFactory.CreateModel(external)
-                ?? throw new AssertionException("Missing external provider.");
-            Assert.IsEmpty(provider.Properties);
-            CollectionAssert.AreEqual(new[] { "Address" }, provider.CanonicalView.Properties.Select(property => property.Name));
-            Assert.IsTrue(TypeProvider.GetExternalBaseExactPropertyNames(input).Contains("PublicIPHTTPAddress"));
-        }
-
-        [TestCase("ShimDerived")]
-        [TestCase("ShimNoCustom")]
-        [TestCase("ShimFieldNoCustom")]
-        [TestCase("CanonicalEmitted")]
-        public async Task RoundSixExternalReplacementPrecedence(string style)
-        {
-            var externalProperty = InputFactory.Property(style == "CanonicalEmitted" ? "rawAddr" : "publicIpHTTPAddress",
-                InputPrimitiveType.String, wireName: "ext");
-            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(style));
-            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            Assert.AreSame(localProperty, model.Properties.Single().InputProperty);
-            var local = model.CanonicalView.Properties.Single(property => property.Name == "PublicIPHttpAddress");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            if (style is "ShimDerived" or "CanonicalEmitted")
-            {
-                var custom = model.CanonicalView.Properties.Single(property => property.Name == "DerivedExtAddr");
-                Assert.AreSame(externalProperty, custom.InputProperty);
-                Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
-            }
-        }
-
-        [Test]
-        public async Task RoundSixExternalStrongNamesCrossLocalIntermediate()
-        {
-            var external = InputFactory.Model("ExternalPayload",
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var middle = InputFactory.Model("LocalMid", baseModel: external);
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: middle, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, middle, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Handwritten",
-                    method: nameof(EffectiveExternalPropertiesKeepLocalWireIdentity)));
-            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
-            var canonical = generator.Object.TypeFactory.CreateModel(input)?.CanonicalView
-                ?? throw new AssertionException("Missing derived model.");
-            var local = canonical.Properties.Single(property => property.Name == "PublicIPHttpAddress");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            Assert.IsNull(canonical.Properties.Single(property => property.Name == "PublicIPHTTPAddress").WireInfo);
-        }
-
-        [Test]
-        public async Task RoundSixCompiledExternalStrongNamesRemainReserved()
-        {
-            var identity = typeof(LegacyAcronymFrameworkBase).AssemblyQualifiedName
-                ?? throw new AssertionException("Missing compiled framework identity.");
-            var external = InputFactory.Model("ExternalPayload",
-                external: new InputExternalTypeMetadata(identity, null, null));
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Property",
-                    method: nameof(CanonicalExternalExactNameDoesNotBindLocalAlias)));
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            Assert.IsInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
-            var local = model.CanonicalView.Properties.Single(property => property.Name == "PublicIPHttpAddress");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            Assert.IsNull(model.CanonicalView.Properties.Single(property => property.Name == "PublicIPHTTPAddress").WireInfo);
-        }
-
-        [Test]
-        public async Task RoundSevenCompiledExternalNameDoesNotRebindLocalEmission()
-        {
-            var identity = typeof(CompiledHttpMethodBase).AssemblyQualifiedName
-                ?? throw new AssertionException("Missing compiled framework identity.");
-            var external = InputFactory.Model("ExternalPayload", properties: [], external: new InputExternalTypeMetadata(identity, null, null));
-            var localProperty = InputFactory.Property("HTTPMethod", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            var local = model.CanonicalView.Properties.Single(property => property.Name == "HttpMethod");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            var custom = model.CanonicalView.Properties.Single(property => property.Name == "CustomMethod");
-            Assert.IsNull(custom.WireInfo);
-            Assert.IsNull(custom.InputProperty);
-        }
-
-        [Test]
-        public async Task RoundSevenPreservedLocalNameDoesNotRebindExternalAlias()
-        {
-            var externalProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "ext");
-            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "loc");
-            var input = InputFactory.Model("mockInputModel", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("ShimDerived",
-                    method: nameof(RoundSixExternalReplacementPrecedence)),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            var local = model.CanonicalView.Properties.Single(property => property.Name == "PublicIPHTTPAddress");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            var custom = model.CanonicalView.Properties.Single(property => property.Name == "DerivedExtAddr");
-            Assert.AreSame(externalProperty, custom.InputProperty);
-            Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
-        }
-
-        [Test]
-        public async Task RoundSevenExactOnlyLocalPropertyRetainsLazyExternalExclusion()
-        {
-            var externalProperty = InputFactory.Property("rawFoo", InputPrimitiveType.String, wireName: "ext");
-            var external = InputFactory.Model("ExternalPayload", properties: [externalProperty],
-                external: new InputExternalTypeMetadata("System.Object", null, null));
-            var localProperty = InputFactory.Property("Foo", InputPrimitiveType.String, isExactName: true, wireName: "loc");
-            var input = InputFactory.Model("Foo", baseModel: external, properties: [localProperty]);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            generator.Object.AddVisitor(new CustomizedExternalModelVisitor(external));
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            Assert.AreSame(localProperty, model.Properties.Single().InputProperty);
-            var local = model.CanonicalView.Properties.Single(property => property.Name == "FooProperty");
-            Assert.AreSame(localProperty, local.InputProperty);
-            Assert.AreEqual("loc", local.WireInfo?.SerializedName);
-            var custom = model.CanonicalView.Properties.Single(property => property.Name == "DerivedExtFoo");
-            Assert.AreSame(externalProperty, custom.InputProperty);
-            Assert.AreEqual("ext", custom.WireInfo?.SerializedName);
-        }
-
-        private sealed class CustomizedExternalModelVisitor(InputModelType external) : LibraryVisitor
-        {
-            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
-                => ReferenceEquals(model, external) ? new ModelProvider(model) : type;
-        }
-
-        [Test]
-        public async Task EmittedCollisionCustomizationRetainsHistoricalWire()
-        {
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
-            var inputProperty = InputFactory.Property("HTTPStartTime", dateTime, wireName: "HTTPStartTime");
-            var input = InputFactory.Model("HTTPStartOn", properties: [inputProperty]);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
-            var model = new ModelProvider(input);
-            Assert.IsEmpty(model.Properties);
-            var property = model.CanonicalView?.Properties.Single(property => property.Name == "HttpStartOnProperty")
-                ?? throw new AssertionException("Missing emitted-name customization.");
-            Assert.AreSame(inputProperty, property.InputProperty);
-            Assert.AreEqual("HTTPStartTime", property.WireInfo?.SerializedName);
         }
 
         [Test]

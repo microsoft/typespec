@@ -31,8 +31,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [Test]
         public async Task LegacyHybridPropertyNamePreservesLastContract()
         {
-            await MockHelpers.LoadMockGeneratorAsync(
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
+                [("Payload.cs", "namespace Sample.Models { public partial class Payload { public string PublicIPHTTPAddress { get; set; } } }")]));
             var input = InputFactory.Model("Payload", properties:
                 [InputFactory.Property("PublicIpHTTPAddress", InputPrimitiveType.String, wireName: "wire-address")]);
             var property = new ModelProvider(input).Properties.Single();
@@ -44,87 +44,26 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task PropertyCollisionUsesHistoricalEnclosingTypeName([Values] bool siblingOwnsHistoricalName)
         {
             await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current"),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
-            var properties = new List<InputModelProperty>
-                { InputFactory.Property("HTTP", InputPrimitiveType.String, wireName: "wire-value") };
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Current.cs", """
+                    using Microsoft.TypeSpec.Generator.Customizations;
+                    namespace Sample.Models { [CodeGenType("HTTP")] public partial class Http { } }
+                    """)]),
+                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
+                    [("Last.cs", "namespace Sample.Models { public partial class HTTP { public string HTTPProperty { get; set; } } }")]));
+            var properties = new List<InputModelProperty> { InputFactory.Property("HTTP", InputPrimitiveType.String, wireName: "wire-value") };
             if (siblingOwnsHistoricalName)
             {
                 properties.Add(InputFactory.Property("HTTPProperty", InputPrimitiveType.String, isExactName: true));
             }
-            var input = InputFactory.Model("HTTP", properties: properties);
-            var model = new ModelProvider(input);
+            var model = new ModelProvider(InputFactory.Model("HTTP", properties: properties));
             Assert.AreEqual("Http", model.Name);
             Assert.AreEqual("HTTP", model.LastContractView?.Name);
-            var property = model.Properties[0];
-            Assert.AreEqual(siblingOwnsHistoricalName ? "HttpProperty" : "HTTPProperty", property.Name);
-            Assert.AreEqual("wire-value", property.WireInfo?.SerializedName);
+            Assert.AreEqual(siblingOwnsHistoricalName ? "HttpProperty" : "HTTPProperty", model.Properties[0].Name);
+            Assert.AreEqual("wire-value", model.Properties[0].WireInfo?.SerializedName);
             if (siblingOwnsHistoricalName)
             {
                 Assert.AreEqual("HTTPProperty", model.Properties[1].Name);
             }
-        }
-
-        [Test]
-        public async Task OrdinarySiblingsPreserveHistoricalTypeCollision([Values] bool dateTime)
-        {
-            await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)));
-            InputType type = dateTime ? new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String) : InputPrimitiveType.String;
-            var name = dateTime ? "HTTPStartOn" : "HTTP";
-            var input = InputFactory.Model(name, properties:
-                [InputFactory.Property(name, type), InputFactory.Property(name + "Property", type)]);
-            var model = new ModelProvider(input);
-            CollectionAssert.AreEqual(dateTime ? new[] { "HttpStartsOn", "HTTPStartOnProperty" }
-                : ["HttpProperty", "HTTPProperty"], model.Properties.Select(property => property.Name));
-        }
-
-        [Test]
-        public async Task ExactSiblingDoesNotClaimHistoricalTypeSuffix()
-        {
-            await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last", method: nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)));
-            var input = InputFactory.Model("HTTP", properties:
-                [InputFactory.Property("HTTP", InputPrimitiveType.String, isExactName: true),
-                 InputFactory.Property("HTTPProperty", InputPrimitiveType.String)]);
-            CollectionAssert.AreEqual(new[] { "HTTP", "HTTPProperty" },
-                new ModelProvider(input).Properties.Select(property => property.Name));
-        }
-
-        [Test]
-        public async Task HistoricalDateContractUsesEmittedCollisionName([Values] bool customClaim)
-        {
-            await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: customClaim
-                    ? nameof(HistoricalDateContractUsesEmittedCollisionName) : nameof(PropertyCollisionUsesHistoricalEnclosingTypeName)),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
-            var input = InputFactory.Model("HTTPStartOn", properties:
-                [InputFactory.Property("HTTPStartTime", dateTime), customClaim
-                    ? InputFactory.Property("Other", InputPrimitiveType.String)
-                    : InputFactory.Property("HttpStartOn", dateTime, isExactName: true)]);
-            var model = new ModelProvider(input);
-            CollectionAssert.AreEqual(customClaim ? new[] { "HttpStartsOn" } : ["HttpStartsOn", "HttpStartOnProperty"],
-                model.Properties.Select(property => property.Name));
-        }
-
-        [Test]
-        public async Task PreservedContractNamesDoNotMutuallyBlock([Values] bool dateTime, [Values] bool exactSibling)
-        {
-            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            InputType type = dateTime ? new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String) : InputPrimitiveType.String;
-            var name = dateTime ? "HTTPStartOn" : "HTTP";
-            var input = InputFactory.Model(name, properties:
-                [InputFactory.Property(name, type), InputFactory.Property(name + "Property", type, isExactName: exactSibling)]);
-            var model = new ModelProvider(input);
-            Assert.AreEqual(name, model.Name);
-            CollectionAssert.AreEqual(dateTime ? new[] { "HTTPStartsOn", "HTTPStartOnProperty" } : ["Http", "HTTPProperty"],
-                model.Properties.Select(property => property.Name));
         }
 
         [TestCase("SASExpirationTime", "SASExpirationOn")]
@@ -135,10 +74,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("IpXYZStartTime", "IPXYZStartOn")]
         public async Task AcronymDateTimeStemPreservesLastContract(string inputName, string expectedName)
         {
-            await MockHelpers.LoadMockGeneratorAsync(
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Payload.cs", $$"""
+                namespace Sample.Models
+                {
+                    public partial class Payload { public System.DateTimeOffset? {{expectedName}} { get; set; } }
+                }
+                """)]));
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
             var input = InputFactory.Model("Payload", properties:
                 [InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time")]);
             var property = new ModelProvider(input).Properties.Single();

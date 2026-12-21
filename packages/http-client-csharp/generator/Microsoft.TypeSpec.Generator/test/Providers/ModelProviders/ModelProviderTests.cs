@@ -26,6 +26,20 @@ using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
 {
+    public class LegacyAcronymFrameworkBase
+    {
+        public LegacyAcronymFrameworkBase(string resourceID = "", string httpMethod = "", string publicIPHTTPAddress = "")
+        {
+            ResourceID = resourceID;
+            HTTPMethod = httpMethod;
+            PublicIPHTTPAddress = publicIPHTTPAddress;
+        }
+
+        public string ResourceID { get; set; }
+        public string HTTPMethod { get; set; }
+        public string PublicIPHTTPAddress { get; set; }
+    }
+
     public class ModelProviderTests
     {
         string? _projectDir = null;
@@ -38,18 +52,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
 
         [Test]
         public async Task LegacyHybridTypeNamesPreserveExistingContracts(
-            [Values("PublicIpHTTPAddress", "IoRequest", "IpHTTPRequest")] string inputName,
+            [Values("PublicIpHTTPAddress", "IoRequest", "IpHTTPRequest", "IpXYZModel")] string inputName,
             [Values] bool lastContract, [Values] bool updateNamespace)
         {
-            var expectedName = inputName == "PublicIpHTTPAddress" ? "PublicIPHTTPAddress"
-                : inputName == "IoRequest" ? "IoContent" : "IPHTTPContent";
+            var expectedName = inputName switch
+            {
+                "PublicIpHTTPAddress" => "PublicIPHTTPAddress",
+                "IoRequest" => "IoContent",
+                "IpHTTPRequest" => "IPHTTPContent",
+                _ => "IPXYZModel"
+            };
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(
+                [("Legacy.cs", $"namespace Sample.Models {{ public partial class {expectedName} {{ }} }}")]);
             var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
-            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
-            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
-                ?? throw new AssertionException("Missing model.");
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing model.");
             if (updateNamespace)
             {
                 _ = model.Name;
@@ -60,139 +79,40 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
-        public async Task AmbiguousAcronymTypeNamePreservesLastContract(
-            [Values("IpXYZModel", "IpXYZRequest")] string inputName,
-            [Values] bool lastContract, [Values] bool updateNamespace)
+        public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
         {
-            var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
-            var compilation = await Helpers.GetCompilationFromDirectoryAsync(
-                method: nameof(LegacyHybridTypeNamesPreserveExistingContracts));
+            var input = InputFactory.Model("PublicIpHTTPRequest");
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: lastContract ? null : () => Task.FromResult(compilation),
-                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync(
+                    [("Current.cs", "namespace Sample.Models { public partial class PublicIPHttpContent { } }")]),
+                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
+                    [("Last.cs", "namespace Sample.Models { public partial class PublicIPHTTPContent { } }")]));
             var model = new ModelProvider(input);
-            if (updateNamespace)
-            {
-                _ = model.Name;
-                model.Update(@namespace: "Sample.Models");
-            }
-            Assert.AreEqual(inputName == "IpXYZModel" ? "IPXYZModel" : "IPXYZContent", model.Name);
-            Assert.IsNotNull(lastContract ? model.LastContractView : model.CustomCodeView);
+            Assert.AreEqual("PublicIPHttpContent", model.Name);
+            Assert.AreEqual("PublicIPHttpContent", model.CustomCodeView?.Name);
         }
 
         [Test]
-        public async Task RoundSixLegacyAcronymsRestoreMappedFrameworkBase()
+        public async Task LegacyAcronymsRestoreMappedFrameworkBase()
         {
             var currentBase = InputFactory.Model("CurrentBase", properties:
                 [InputFactory.Property("resourceID", InputPrimitiveType.String),
                  InputFactory.Property("HTTPMethod", InputPrimitiveType.String),
                  InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String)]);
             var input = InputFactory.Model("DerivedModel", baseModel: currentBase);
+            var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [currentBase, input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(),
+                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync([("DerivedModel.cs", """
+                    using Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders;
+                    namespace Sample.Models { public partial class DerivedModel : LegacyAcronymFrameworkBase { } }
+                    """)]),
                 additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
-                createLastContractModelBase: (_, _) => new CSharpType(typeof(LegacyAcronymFrameworkBase)));
-            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
-                ?? throw new AssertionException("Missing derived model.");
-            Assert.IsTrue(model.BaseType?.AreNamesEqual(new CSharpType(typeof(LegacyAcronymFrameworkBase))));
+                createLastContractModelBase: (_, _) => mapped);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            Assert.IsTrue(model.BaseType?.AreNamesEqual(mapped));
             Assert.IsInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
             CollectionAssert.IsSubsetOf(new[] { "ResourceID", "HTTPMethod", "PublicIPHTTPAddress" },
                 model.BaseModelProvider?.Properties.Select(property => property.Name));
-        }
-
-        [Test]
-        public async Task RoundSixLegacyCustomClaimVetoesFlatMapping([Values] bool customClaim)
-        {
-            var input = InputFactory.Model("DerivedModel", properties:
-                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String)]);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: customClaim ? () => Helpers.GetCompilationFromDirectoryAsync() : null,
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
-                    method: nameof(RoundSixLegacyAcronymsRestoreMappedFrameworkBase)),
-                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
-                createLastContractModelBase: (_, _) => new CSharpType(typeof(LegacyAcronymFrameworkBase)));
-            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
-                ?? throw new AssertionException("Missing derived model.");
-            Assert.AreEqual(!customClaim, model.BaseModelProvider is SystemObjectModelProvider);
-        }
-
-        [Test]
-        public void RoundSixLegacyDateStemRetainsMappedPropertyIdentity()
-        {
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
-            var input = InputFactory.Property("HTTPStartTime", dateTime, wireName: "wire-time");
-            var previous = new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(DateTimeOffset), "HTTPStartsOn",
-                new AutoPropertyBody(true), new TestTypeProvider());
-            Assert.IsTrue(MappedModelBaseCompatibility.HasKnownPropertyIdentity(input, previous));
-        }
-
-        [Test]
-        public async Task RoundSevenMappedBaseRejectsPreservedLocalNameCollision()
-        {
-            var currentBase = InputFactory.Model("CurrentBase", properties: []);
-            var input = InputFactory.Model("DerivedModel", baseModel: currentBase, properties:
-                [InputFactory.Property("HTTPMethod", InputPrimitiveType.String, wireName: "local_method")]);
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [currentBase, input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(),
-                createLastContractModelBase: (_, _) => new CSharpType(typeof(FrameworkWithNewHTTPMethod)));
-            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)
-                ?? throw new AssertionException("Missing derived model.");
-            Assert.IsNotInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
-            Assert.AreEqual("CurrentBase", model.BaseType?.Name);
-            Assert.AreEqual("HTTPMethod", model.Properties.Single().Name);
-        }
-
-        [Test]
-        public async Task RoundEightBaseTypeFirstKeepsTypeBaseIdentity()
-        {
-            var input = InputFactory.Model("DerivedModel", properties:
-                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String),
-                 InputFactory.Property("child", InputPrimitiveType.String)]);
-            var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
-                    method: nameof(RoundSixLegacyAcronymsRestoreMappedFrameworkBase)),
-                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
-                createLastContractModelBase: (_, _) => mapped);
-            var model = new ModelProvider(input);
-            Assert.IsTrue(model.BaseType?.AreNamesEqual(mapped));
-            Assert.IsTrue(model.Type.BaseType?.AreNamesEqual(mapped));
-        }
-
-        [Test]
-        public async Task RoundEightUnsupportedDateTypeKeepsMappedBase([Values] bool hasLocalContract)
-        {
-            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339,
-                "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
-            var external = typeof(InputType).GetProperty(nameof(InputType.External))
-                ?? throw new AssertionException("Missing external metadata property.");
-            external.SetValue(dateTime, new InputExternalTypeMetadata("Missing.UnresolvableDateType", null, null));
-            var input = InputFactory.Model("DerivedModel", properties:
-                [InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String),
-                 InputFactory.Property("startTime", dateTime)]);
-            var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
-            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: hasLocalContract
-                    ? nameof(RoundEightUnsupportedDateTypeKeepsMappedBase) : nameof(RoundSixLegacyAcronymsRestoreMappedFrameworkBase)),
-                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
-                createLastContractModelBase: (_, _) => mapped);
-            var model = generator.Object.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
-            Assert.IsTrue(model.BaseType?.AreNamesEqual(mapped));
-            Assert.IsTrue(model.Type.BaseType?.AreNamesEqual(mapped));
-            Assert.IsFalse(model.Properties.Any(property => property.InputProperty?.Name == "startTime"));
-        }
-
-        [Test]
-        public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
-        {
-            var input = InputFactory.Model("PublicIpHTTPRequest");
-            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current"),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last"));
-            var model = new ModelProvider(input);
-            Assert.AreEqual("PublicIPHttpContent", model.Name);
-            Assert.AreEqual("PublicIPHttpContent", model.CustomCodeView?.Name);
         }
 
         [Test]

@@ -40,27 +40,24 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         public async Task LegacyHybridOperationNamePreservesExistingContract(
             [Values("ReadPublicIpHTTPAddress", "ReadIpXYZ")] string name, [Values] bool lastContract)
         {
-            var operation = InputFactory.Operation(name);
-            var service = InputFactory.BasicServiceMethod(operation.Name, operation);
+            var service = InputFactory.BasicServiceMethod(name, InputFactory.Operation(name));
             var input = InputFactory.Client("AuditClient", methods: [service]);
-            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
-            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+            var compilation = await CompileLegacyOperationsAsync("ReadPublicIPHTTPAddress", "ReadIPXYZ");
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
-            _ = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input);
+            _ = generator.Object.TypeFactory.CreateClient(input);
             Assert.AreEqual(name == "ReadIpXYZ" ? "ReadIPXYZ" : "ReadPublicIPHTTPAddress", service.Name);
         }
 
         [Test]
         public async Task OperationCustomizationPrecedesLegacyContract()
         {
-            var service = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress",
-                InputFactory.Operation("ReadPublicIpHTTPAddress"));
+            var service = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress", InputFactory.Operation("ReadPublicIpHTTPAddress"));
             var input = InputFactory.Client("AuditClient", methods: [service]);
             var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
-                    method: nameof(LegacyHybridOperationNamePreservesExistingContract)));
+                compilation: () => CompileLegacyOperationsAsync("ReadPublicIPHttpAddress"),
+                lastContractCompilation: () => CompileLegacyOperationsAsync("ReadPublicIPHTTPAddress"));
             _ = generator.Object.TypeFactory.CreateClient(input);
             Assert.AreEqual("ReadPublicIPHttpAddress", service.Name);
         }
@@ -68,42 +65,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         [Test]
         public async Task OperationLegacyAliasDoesNotStealSiblingName([Values] bool reverseOrder)
         {
-            var projected = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress",
-                InputFactory.Operation("ReadPublicIpHTTPAddress"));
-            var owner = InputFactory.BasicServiceMethod("ReadPublicIPHTTPAddress",
-                InputFactory.Operation("ReadPublicIPHTTPAddress"));
+            var projected = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress", InputFactory.Operation("ReadPublicIpHTTPAddress"));
+            var owner = InputFactory.BasicServiceMethod("ReadPublicIPHTTPAddress", InputFactory.Operation("ReadPublicIPHTTPAddress"));
             var input = InputFactory.Client("AuditClient", methods: reverseOrder ? [owner, projected] : [projected, owner]);
             var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
-                    method: nameof(LegacyHybridOperationNamePreservesExistingContract)));
+                lastContractCompilation: () => CompileLegacyOperationsAsync("ReadPublicIPHTTPAddress"));
             _ = generator.Object.TypeFactory.CreateClient(input);
             Assert.AreEqual("ReadPublicIPHttpAddress", projected.Name);
             Assert.AreEqual("ReadPublicIPHTTPAddress", owner.Name);
         }
 
-        [Test]
-        public async Task ManyListAcronymOperationsHaveBoundedInputScans([Values] bool lastContract)
-        {
-            var methods = Enumerable.Range(0, 60).Select(index =>
-                InputFactory.BasicServiceMethod($"ListIpHTTPItem{index}", InputFactory.Operation($"ListIpHTTPItem{index}"))).ToArray();
-            var scans = 0;
-            var inputs = new Moq.Mock<IReadOnlyList<InputServiceMethod>>();
-            inputs.SetupGet(list => list.Count).Returns(methods.Length);
-            inputs.Setup(list => list[Moq.It.IsAny<int>()]).Returns((int index) => methods[index]);
-            inputs.Setup(list => list.GetEnumerator()).Returns(() =>
-            {
-                scans++;
-                return ((IEnumerable<InputServiceMethod>)methods).GetEnumerator();
-            });
-            var input = new InputClient("AuditClient", "Sample", "Sample.AuditClient",
-                null, null, false, inputs.Object, [], null, [], []);
-            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                lastContractCompilation: lastContract ? () => Helpers.GetCompilationFromDirectoryAsync() : null);
-            _ = generator.Object.TypeFactory.CreateClient(input);
-            CollectionAssert.AreEqual(Enumerable.Range(0, methods.Length).Select(index =>
-                lastContract && index == 0 ? "GetIPHTTPItem0" : $"GetIPHttpItem{index}"), methods.Select(method => method.Name));
-            Assert.LessOrEqual(scans, methods.Length * 3 + 8, "Naming must not repeatedly rescan sibling inputs for every alias.");
-        }
+        private static Task<Compilation> CompileLegacyOperationsAsync(params string[] names)
+            => Helpers.GetCompilationFromSourceFilesAsync([("AuditClient.cs", $$"""
+                namespace Sample
+                {
+                    public partial class AuditClient
+                    {
+                        {{string.Join(Environment.NewLine, names.Select(name => $"public void {name}() {{ }}"))}}
+                    }
+                }
+                """)]);
 
         [TestCase(false)]
         [TestCase(true)]

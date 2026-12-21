@@ -29,12 +29,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task LegacyHybridEnumMemberPreservesExistingContract([Values] bool lastContract)
         {
             MockHelpers.LoadMockGenerator();
-            var compilation = await Helpers.GetCompilationFromDirectoryAsync();
+            var compilation = await CompileLegacyEnumAsync();
             await MockHelpers.LoadMockGeneratorAsync(
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
-            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire-value")], isExtensible: true);
-            var value = EnumProvider.Create(input).EnumValues.Single();
+            var value = EnumProvider.Create(InputFactory.StringEnum("Choice",
+                [("PublicIpHTTPAddress", "wire-value")], isExtensible: true)).EnumValues.Single();
             Assert.AreEqual("PublicIPHTTPAddress", value.Name);
             Assert.AreEqual("wire-value", value.Value);
         }
@@ -43,8 +43,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task LegacyEnumAliasesDoNotStealOtherMembers([Values] bool hybrid, [Values] bool lastContract)
         {
             MockHelpers.LoadMockGenerator();
-            var compilation = await Helpers.GetCompilationFromDirectoryAsync(
-                method: nameof(LegacyHybridEnumMemberPreservesExistingContract));
+            var compilation = await CompileLegacyEnumAsync();
             await MockHelpers.LoadMockGeneratorAsync(
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
@@ -61,14 +60,26 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task LegacyEnumCustomizationTakesPrecedenceOverDirectContract()
         {
             await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => Helpers.GetCompilationFromDirectoryAsync(
-                    method: nameof(LegacyHybridEnumMemberPreservesExistingContract)),
-                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
-            var input = InputFactory.StringEnum("Choice", [("PublicIpHTTPAddress", "wire-value")], isExtensible: true);
-            var value = EnumProvider.Create(input).EnumValues.Single();
+                compilation: () => CompileLegacyEnumAsync(),
+                lastContractCompilation: () => CompileLegacyEnumAsync("PublicIpHTTPAddress"));
+            var value = EnumProvider.Create(InputFactory.StringEnum("Choice",
+                [("PublicIpHTTPAddress", "wire-value")], isExtensible: true)).EnumValues.Single();
             Assert.AreEqual("PublicIPHTTPAddress", value.Name);
             Assert.AreEqual("wire-value", value.Value);
         }
+
+        private static Task<Compilation> CompileLegacyEnumAsync(string? singleMember = null)
+            => Helpers.GetCompilationFromSourceFilesAsync([("Choice.cs", $$"""
+                namespace Sample.Models
+                {
+                    public readonly partial struct Choice
+                    {
+                        {{string.Join(Environment.NewLine, (singleMember is null
+                            ? new[] { "Ip", "IP", "PublicIPHTTPAddress" } : [singleMember])
+                            .Select(name => $"public static Choice {name} {{ get; }}"))}}
+                    }
+                }
+                """)]);
 
         [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(
