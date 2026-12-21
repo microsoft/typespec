@@ -108,7 +108,7 @@ async function installPackageManager(
   );
   let extractResult: ExtractedTarballResult;
   try {
-    extractResult = await downloadAndExtractPackage(manifest, tempDir, spec.hash?.algorithm);
+    extractResult = await downloadAndExtractPackage(manifest, tempDir, spec.hash);
   } catch (error) {
     if (error instanceof NpmRegistryError) {
       throw new InstallDependenciesError(
@@ -116,13 +116,6 @@ async function installPackageManager(
       );
     }
     throw error;
-  }
-  if (spec.hash) {
-    if (spec.hash.value !== extractResult.hash.value) {
-      throw new InstallDependenciesError(
-        `Mismatch hash for package manager. (${spec.hash.algorithm})\n  Expected: ${spec.hash.value}\n  Actual:   ${extractResult.hash}`,
-      );
-    }
   }
   await mkdir(getDirectoryPath(installDir), { recursive: true });
   tracer.trace(

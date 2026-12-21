@@ -122,7 +122,6 @@
     "picocolors": "catalog:",
     "prettier": "catalog:",
     "semver": "catalog:",
-    "tar": "catalog:",
     "temporal-polyfill": "catalog:",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:",

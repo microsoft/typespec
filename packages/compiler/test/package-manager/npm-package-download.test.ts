@@ -1,10 +1,11 @@
+import { execFileSync } from "child_process";
 import { createHash } from "crypto";
+import { existsSync } from "fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import * as http from "http";
 import type { AddressInfo } from "net";
 import { tmpdir } from "os";
 import { join } from "path";
-import * as tar from "tar";
 import { afterEach, expect, it, vi } from "vitest";
 import { downloadAndExtractPackage } from "../../src/package-manger/npm-package-download.js";
 import type { NpmPackageVersion } from "../../src/package-manger/npm-registry.js";
@@ -32,7 +33,7 @@ it("extracts a package and hashes the entire downloaded tarball", async () => {
     await mkdir(source);
     await mkdir(dest);
     await writeFile(join(source, "package.json"), '{"name":"example"}');
-    await tar.c({ cwd: root, file: archive, gzip: true }, ["package"]);
+    execFileSync("tar", ["-czf", archive, "-C", root, "package"]);
 
     const bytes = Buffer.concat([await readFile(archive), Buffer.alloc(256 * 1024)]);
     let offset = 0;
@@ -49,13 +50,14 @@ it("extracts a package and hashes the entire downloaded tarball", async () => {
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
 
-    const result = await downloadAndExtractPackage(manifest, dest, "sha256");
+    const expectedHash = {
+      algorithm: "sha256",
+      value: createHash("sha256").update(bytes).digest("hex"),
+    };
+    const result = await downloadAndExtractPackage(manifest, dest, expectedHash);
 
     expect(await readFile(join(dest, "package.json"), "utf8")).toBe('{"name":"example"}');
-    expect(result).toEqual({
-      dest,
-      hash: { algorithm: "sha256", value: createHash("sha256").update(bytes).digest("hex") },
-    });
+    expect(result).toEqual({ dest, hash: expectedHash });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -94,8 +96,49 @@ it("reports tarball response stream failures", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
 
   await expect(downloadAndExtractPackage(manifest, "/tmp")).rejects.toThrow(
-    `Failed to extract package from ${tarballUrl}: connection interrupted`,
+    `Failed to download package from ${tarballUrl}: connection interrupted`,
   );
+});
+
+it("rejects tarballs that do not match the expected hash before extracting them", async () => {
+  const root = await mkdtemp(join(tmpdir(), "tsp-pm-download-"));
+  try {
+    const archive = join(root, "package.tgz");
+    await mkdir(join(root, "package"));
+    await writeFile(join(root, "package", "package.json"), "{}");
+    execFileSync("tar", ["-czf", archive, "-C", root, "package"]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await readFile(archive))));
+    const dest = join(root, "extracted");
+
+    await expect(
+      downloadAndExtractPackage(manifest, dest, { algorithm: "sha512", value: "abc" }),
+    ).rejects.toThrow(`Mismatch hash for ${tarballUrl}. (sha512)`);
+    expect(existsSync(dest)).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("rejects oversized compressed tarballs and cancels the response", async () => {
+  const chunk = new Uint8Array(1024 * 1024);
+  let chunks = 0;
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (chunks++ === 70) {
+        controller.close();
+      } else {
+        controller.enqueue(chunk);
+      }
+    },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+
+  await expect(downloadAndExtractPackage(manifest, "/tmp/test")).rejects.toThrow(
+    "Compressed tarball exceeds the maximum size",
+  );
+  expect(cancel).toHaveBeenCalledOnce();
 });
 
 it("reports invalid tarball streams", async () => {

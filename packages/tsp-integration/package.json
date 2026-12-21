@@ -32,7 +32,6 @@
     "pathe": "catalog:",
     "picocolors": "catalog:",
     "simple-git": "catalog:",
-    "tar": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
