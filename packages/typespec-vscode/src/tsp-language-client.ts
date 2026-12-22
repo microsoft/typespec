@@ -184,7 +184,11 @@ export class TspLanguageClient {
         );
       }
     } catch (e) {
-      logger.error("Error restarting TypeSpec server", [e]);
+      // The client's own "couldn't create connection" popup is suppressed, so report launch
+      // failures here as well; other errors are only logged, as before.
+      if (!this.reportLaunchFailure(e)) {
+        logger.error("Error restarting TypeSpec server", [e]);
+      }
     }
   }
 
@@ -211,16 +215,7 @@ export class TspLanguageClient {
         logger.warning("TypeSpec server is already started");
       }
     } catch (e) {
-      if (typeof e === "string" && e.startsWith("Launching server using command")) {
-        const workspaceFolder = workspace.workspaceFolders?.[0]?.uri?.fsPath ?? "";
-
-        reportServerLaunchFailure({
-          command: this.exe.command,
-          startupIssue: this.startupIssue,
-          workspaceFolder,
-        });
-        logger.error("Error detail", [e]);
-      } else {
+      if (!this.reportLaunchFailure(e)) {
         logger.error("Unexpected error when starting TypeSpec server", [e], {
           showOutput: false,
           showPopup: true,
@@ -230,6 +225,21 @@ export class TspLanguageClient {
         error: `Error when starting TypeSpec server: ${inspect(e)}`,
       });
     }
+  }
+
+  /** Reports `e` once if it is a failure to launch the server. Returns whether it was one. */
+  private reportLaunchFailure(e: unknown): boolean {
+    if (typeof e !== "string" || !e.startsWith("Launching server using command")) {
+      return false;
+    }
+    const workspaceFolder = workspace.workspaceFolders?.[0]?.uri?.fsPath ?? "";
+    reportServerLaunchFailure({
+      command: this.exe.command,
+      startupIssue: this.startupIssue,
+      workspaceFolder,
+    });
+    logger.error("Error detail", [e]);
+    return true;
   }
 
   async dispose(): Promise<void> {
