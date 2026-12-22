@@ -2516,6 +2516,33 @@ model Pet {}
     });
   });
 
+  it("does not add a blank line after a comment above a union used as a function call argument", async () => {
+    const expected = `
+const a = foo.bar(
+  // The pet kinds
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+);
+`;
+    await assertFormat({
+      code: `
+const a = foo.bar(
+  // The pet kinds
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+);
+`,
+      expected,
+    });
+    // Formatting the output again must not change it.
+    await assertFormat({ code: expected, expected });
+  });
+
   it("keeps leading | and indent for a union used as the only template argument", async () => {
     await assertFormat({
       code: `
