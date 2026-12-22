@@ -1,8 +1,9 @@
 name: "python / emitter diff"
 
 # Diffs generated code between this PR's emitter and the merge-base baseline.
-# Informational only: reports a job summary + HTML artifact, and relays comment
-# data to a privileged listener. Fails only on a tool/build error. See eng/emitter-diff.
+# Informational only. PR runs upload the HTML report for the privileged publisher
+# workflow to attach to the PR's Artifacts tab; manual runs report in the job
+# summary + HTML artifact. Fails only on a tool/build error. See eng/emitter-diff.
 #
 # The tool runs `npm run regenerate` verbatim in each tree. It auto-prepares the
 # baseline tree it fetches from GitHub (via the preset's --setup: install +
@@ -15,7 +16,7 @@ on:
       - "packages/http-client-python/**"
       - "eng/emitter-diff/**"
       - ".github/workflows/ci-emitter-diff-python.yml"
-      - ".github/workflows/ci-emitter-diff-python-commenter.yml"
+      - ".github/workflows/ci-emitter-diff-python-publisher.yml"
   workflow_dispatch:
     inputs:
       baseline:
@@ -85,6 +86,7 @@ jobs:
         working-directory: packages/http-client-python
         env:
           BASELINE_REF: ${{ steps.baseline.outputs.ref }}
+          EVENT_NAME: ${{ github.event_name }}
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set +e
@@ -94,57 +96,26 @@ jobs:
             --ci \
             --baseline "$BASELINE_REF" \
             --html "$RUNNER_TEMP/emitter-diff.html" \
-            --md "$RUNNER_TEMP/emitter-diff.md" \
-            | tee "$RUNNER_TEMP/emitter-diff.log"
-          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
-          # Reuse the tool's own summary line (strip ANSI) instead of re-parsing.
-          summary="$(sed -r 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/emitter-diff.log" \
-            | grep -oE 'Diff summary: [0-9]+ file\(s\), \+[0-9]+ / -[0-9]+' | head -1)"
-          echo "summary=${summary:-No changes to generated output.}" >> "$GITHUB_OUTPUT"
-          # Render the diff inline on the run page.
-          if [ -f "$RUNNER_TEMP/emitter-diff.md" ]; then
+            --md "$RUNNER_TEMP/emitter-diff.md"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          # PR runs are reviewed only in the PR's Artifacts tab (see the publisher
+          # workflow); manual runs have no PR, so render the report on the run page.
+          if [ "$EVENT_NAME" != "pull_request" ] && [ -f "$RUNNER_TEMP/emitter-diff.md" ]; then
             cat "$RUNNER_TEMP/emitter-diff.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # PR runs: transport only — the read-only producer can't write to the PR, so
+      # ci-emitter-diff-python-publisher.yml downloads this and publishes it to the
+      # PR's Artifacts tab. Manual runs: this is the standalone report. archive: false
+      # keeps it unzipped (artifact name = file name, emitter-diff.html).
       - name: Upload HTML diff
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: emitter-diff-html
           path: ${{ runner.temp }}/emitter-diff.html
+          archive: false
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Save comment artifact
-        if: always() && github.event_name == 'pull_request'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          BASELINE: ${{ steps.baseline.outputs.ref }}
-          STATUS: ${{ steps.diff.outputs.status }}
-          SUMMARY: ${{ steps.diff.outputs.summary }}
-        with:
-          script: |
-            const fs = require('node:fs');
-            const path = require('node:path');
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const { STATUS, SUMMARY, BASELINE } = process.env;
-            let body = `### Python emitter diff\nBaseline \`${BASELINE || "unavailable"}\` vs this PR.\n\n`;
-            body += STATUS !== "0"
-              ? `⚠️ **emitter-diff failed** (exit \`${STATUS || "unavailable"}\`) — tool/build error, not a diff. See the [run](${runUrl}).\n`
-              : `${SUMMARY}\n\nRendered diff: inline on the [run summary](${runUrl}), or the **emitter-diff-html** artifact.\n`;
-            body += `\n_Informational check (eng/emitter-diff); does not block the PR._`;
-            const commentDir = path.join(process.env.RUNNER_TEMP, 'emitter-diff-comment');
-            fs.mkdirSync(commentDir, { recursive: true });
-            fs.writeFileSync(path.join(commentDir, 'comment.json'), JSON.stringify({ body }));
-
-      - name: Upload comment artifact
-        if: always() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: emitter-diff-python-comment
-          path: ${{ runner.temp }}/emitter-diff-comment/comment.json
-          if-no-files-found: error
-          retention-days: 1
 
       - name: Fail on tool error
         if: always()
