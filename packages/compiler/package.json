@@ -116,7 +116,6 @@
     "@inquirer/select": "catalog:",
     "ajv": "catalog:",
     "change-case": "catalog:",
-    "env-paths": "catalog:",
     "is-unicode-supported": "catalog:",
     "mustache": "catalog:",
     "picocolors": "catalog:",
