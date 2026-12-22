@@ -138,6 +138,14 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 return;
             }
 
+            for (var declaringType = type.DeclaringType; declaringType is not null; declaringType = declaringType.DeclaringType)
+            {
+                foreach (var argument in declaringType.Arguments)
+                {
+                    CollectUnavailableTypes(argument, unavailableTypes);
+                }
+            }
+
             foreach (var argument in type.Arguments)
             {
                 CollectUnavailableTypes(argument, unavailableTypes);
@@ -163,11 +171,14 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 return;
             }
 
-            var declaringTypeName = type.DeclaringType?.Name;
+            // Resolve by the CLR metadata name: generic types (including those defined in referenced
+            // assemblies, e.g. DataFactoryElement<T>) are only found with their arity suffix (`N), and
+            // nested types are found through their declaring type's metadata name chain.
+            var name = type.IsGenericType ? $"{type.Name}`{type.Arguments.Count}" : type.Name;
             if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 type.Namespace,
-                type.Name,
-                declaringTypeName,
+                name,
+                type.DeclaringType?.ClrMetadataName,
                 includeReferencedAssemblies: true) != null)
             {
                 return;

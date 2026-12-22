@@ -1,6 +1,7 @@
 import { fork } from "child_process";
-import envPaths from "env-paths";
 import { mkdir, rename, rm } from "fs/promises";
+import { homedir } from "os";
+import { join } from "path";
 import type { CliCompilerHost } from "../core/cli/types.js";
 import { DiagnosticError } from "../core/diagnostic-error.js";
 import { createDiagnosticCollector } from "../core/diagnostics.js";
@@ -33,8 +34,20 @@ interface SpawnError {
   spawnArgs: string[];
 }
 
-const paths = envPaths("typespec", { suffix: "" });
-const pmDir = joinPaths(paths.cache, "pm");
+const pmDir = joinPaths(getCacheDir("typespec"), "pm");
+
+/** Resolve the platform's conventional per-user cache directory for an app. */
+function getCacheDir(name: string): string {
+  const home = homedir();
+  switch (process.platform) {
+    case "darwin":
+      return join(home, "Library", "Caches", name);
+    case "win32":
+      return join(process.env.LOCALAPPDATA || join(home, "AppData", "Local"), name, "Cache");
+    default:
+      return join(process.env.XDG_CACHE_HOME || join(home, ".cache"), name);
+  }
+}
 
 export class InstallDependenciesError extends DiagnosticError {
   constructor(message: string) {
