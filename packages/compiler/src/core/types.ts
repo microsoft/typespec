@@ -21,7 +21,7 @@ Value extends StringValue ? string
   : Value extends EnumValue ? EnumMember
   : Value extends NullValue ? null
   : Value extends ScalarValue ? Value
-  : Value
+  : Value;
 
 /** Type or primitive argument accepted by legacy decorator implementations. */
 export type DecoratorArgumentValue = Type | number | string | boolean;
