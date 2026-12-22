@@ -2543,6 +2543,31 @@ const a = foo.bar(
     await assertFormat({ code: expected, expected });
   });
 
+  it.each([
+    ["a tuple", "alias T = [", "", "];", "  "],
+    ["an array literal", 'const c = #[\n  "before",', ',\n  "after"', "];", "  "],
+    ["a tuple in a decorator argument", "@d(\n  [", "", "  ]\n)\nmodel Pet {}", "    "],
+  ])("keeps a commented union stable in %s", async (_, start, suffix, end, indent) => {
+    const variants = [
+      "alpha",
+      "bravo",
+      "charlie",
+      "delta",
+      "echo",
+      "foxtrot",
+      "golf",
+      "hotel",
+      "india",
+    ].map((variant) => `"${variant}"`);
+    const code = `${start}\n${indent}// kinds\n${indent}${variants.join(" | ")}${suffix}\n${end}\n`;
+    const lines = variants.map((variant) => `${indent}| ${variant}`).join("\n");
+    const expected = `${start}\n${indent}// kinds\n${lines}${suffix}\n${end}\n`;
+
+    const formatted = await format(code);
+    strictEqual(formatted, expected);
+    strictEqual(await format(formatted), formatted);
+  });
+
   it("keeps leading | and indent for a union used as the only template argument", async () => {
     await assertFormat({
       code: `
