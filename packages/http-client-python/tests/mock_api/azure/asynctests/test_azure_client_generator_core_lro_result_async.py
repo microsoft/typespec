@@ -6,6 +6,7 @@
 import pytest
 import pytest_asyncio
 from azure.core.exceptions import HttpResponseError
+from azure.core.polling import AsyncLROPoller
 from specs.azure.clientgenerator.core.lro.result import models
 from specs.azure.clientgenerator.core.lro.result.aio import ResultClient
 
@@ -23,6 +24,7 @@ async def test_lro_result_create_default(client):
         resource=models.Job(status="Running"),
         polling_interval=0,
     )
+    assert type(poller) is AsyncLROPoller
     result = await poller.result()
 
     assert result.id == "default"
