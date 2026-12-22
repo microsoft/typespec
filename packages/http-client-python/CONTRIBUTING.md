@@ -94,7 +94,7 @@ After editing `emitter/src/`, run `npm run build` before regeneration, emitter t
 
 Batch regeneration reads `generator/pygen/` from the checkout, so Python-only changes do not require a TypeScript rebuild. Normal external-spec compilation uses the generator installed in `venv/`; run `npm run install` after Python changes to refresh that copy rather than assuming an editable install.
 
-Regenerate affected packages **before testing template or generated-runtime changes**. Some unit tests import generated packages, such as `specialwords._utils.model_base`, and the test runner installs existing generated output without regenerating it.
+Regenerate **before testing template or generated-runtime changes**. Some unit tests import generated packages, such as `specialwords._utils.model_base`, and the test runner installs existing generated output without regenerating it.
 
 ### Targeted Regeneration
 
@@ -105,7 +105,11 @@ npm run regenerate -- --flavor unbranded --name type/array
 npm run regenerate -- --flavor azure --name authentication/api-key
 ```
 
-The `--name` filter matches slash-separated spec paths, not generated package names. For example, `authentication-api-key` does not match `authentication/api-key/main.tsp`. Run full `npm run regenerate` for both flavors before finalizing generator changes.
+The `--name` filter matches slash-separated spec paths, not generated package names. For example, `authentication-api-key` does not match `authentication/api-key/main.tsp`.
+
+**Every regeneration run first deletes ignored and untracked output for both flavors**, while preserving tracked hand-authored fixtures. Filtered runs replace generated output rather than accumulating packages; the examples above are independent.
+
+Run full `npm run regenerate` for both flavors before the Python test and generated-package check commands below, including filtered tests. The test runner's `--name` option passes a pytest `-k` filter, but pytest still imports unrelated test modules during collection. Missing SDK packages can therefore cause collection failures even with `--name=array`.
 
 ### Generated Output and Fixtures
 
@@ -129,7 +133,10 @@ Python unit tests also inherit the autouse Spector server fixture from `tests/co
 # TypeScript emitter unit tests
 npm run test:emitter
 
-# Python generator unit tests; regenerate required packages first
+# Restore all generated packages for both flavors before Python tests and checks
+npm run regenerate
+
+# Python generator unit tests
 npm run test:generator -- --env=unittest
 
 # Targeted Spector tests; --name is a pytest -k pattern here
