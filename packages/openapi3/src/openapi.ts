@@ -1685,7 +1685,8 @@ function createOAPIEmitter(
       if (specVersion === "3.0.0") {
         // In OpenAPI 3.0, $ref cannot have sibling properties.
         if ("$ref" in schema) {
-          schema = { allOf: [{ $ref: schema.$ref }] };
+          const { $ref, ...siblings } = schema;
+          schema = { allOf: [{ $ref }], ...siblings };
         }
         schema.example = examples[0];
       } else {

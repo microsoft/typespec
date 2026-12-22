@@ -1231,6 +1231,27 @@ worksFor(supportedVersions, ({ openApiFor, version }) => {
       }
     });
 
+    it("referenced schema with constraints on the parameter", async () => {
+      const res: OpenAPI3Document = await openApiFor(
+        `
+        scalar Id extends string;
+        op read(@query @minLength(3) @summary("Item id") @example("abcd") id: Id): void;
+        `,
+      );
+      const param = res.paths["/"].get?.parameters[0] as OpenAPI3Parameter;
+      const ref = { $ref: "#/components/schemas/Id" };
+      expect(param.schema).toEqual(
+        withExamples(
+          {
+            ...(version === "3.0.0" ? { allOf: [ref] } : ref),
+            minLength: 3,
+            title: "Item id",
+          },
+          ["abcd"],
+        ),
+      );
+    });
+
     it.each(["utcDateTime", "offsetDateTime"])(
       "serialize the example with the encoding of the parameter (%s header)",
       async (scalar) => {
