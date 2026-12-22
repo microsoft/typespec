@@ -90,9 +90,13 @@ npm run ci
 
 After editing `emitter/src/`, run `npm run build` before regeneration, emitter tests, or documentation generation. These commands read the compiled `dist/` output.
 
+Use `npm run watch` for continuous TypeScript compilation while editing.
+
 ### Generator Changes (Python)
 
 Batch regeneration reads `generator/pygen/` from the checkout, so Python-only changes do not require a TypeScript rebuild. Normal external-spec compilation uses the generator installed in `venv/`; run `npm run install` after Python changes to refresh that copy rather than assuming an editable install.
+
+Template changes in `generator/pygen/codegen/templates/` (`.jinja2` files) follow the same workflow. Inspect the regenerated SDK files under `tests/generated/` to verify the emitted Python code.
 
 Regenerate **before testing template or generated-runtime changes**. Some unit tests import generated packages, such as `specialwords._utils.model_base`, and the test runner installs existing generated output without regenerating it.
 
@@ -177,8 +181,10 @@ If you edit `lib.ts` but skip `npm run build`, `regen-docs` will regenerate from
 
 ### Debugging
 
+- Use VS Code's TypeScript debugger with breakpoints in `emitter/src/` for emitter changes.
 - Inspect the YAML code model before Python runs with `--option "@typespec/http-client-python.emit-yaml-only=true"`.
 - Inspect upstream TCGC output (`SdkPackage`) by compiling with `--emit @azure-tools/typespec-client-generator-core`.
+- For generator changes, inspect enhanced YAML after preprocessing and the generated SDK files. Add Python breakpoints or temporary logging in the generator code used by the reproduction.
 - To compile an external spec with the local emitter, pass `--emit <path-to-packages/http-client-python>` and prefix option keys with `@typespec/http-client-python.`.
 - Omitting `flavor` does not guarantee unbranded output. A resolved root namespace containing `azure` (case-insensitive) selects Azure flavor, even if another flavor was requested. Otherwise, `flavor=azure` selects Azure and other values default to unbranded.
 - Preserve the spec's namespace configuration. Avoid adding a `namespace` override unless needed for the reproduction; let TCGC resolve `@clientNamespace` decorators.
