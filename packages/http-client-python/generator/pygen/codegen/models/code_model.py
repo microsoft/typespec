@@ -3,6 +3,8 @@
 # Licensed under the MIT License. See License.txt in the project root for
 # license information.
 # --------------------------------------------------------------------------
+import builtins
+import logging
 from pathlib import Path
 from typing import Any, Union, Literal, Optional, cast
 
@@ -14,10 +16,46 @@ from .primitive_types import ExternalType
 from .client import Client
 from .request_builder import RequestBuilder, OverloadedRequestBuilder
 from .operation_group import OperationGroup
+from .lro_operation import LROOperationBase
+from .response import LROResponse
 from .utils import NamespaceType
 from .._utils import DEFAULT_HEADER_TEXT, DEFAULT_LICENSE_DESCRIPTION
 from ... import OptionsDict
 from ...utils import is_typeddict_only
+
+_LOGGER = logging.getLogger(__name__)
+
+# Module-level names in the generated `_polling.py`. A poller class with one of these names would
+# shadow them (for example `T` or `AsyncLROPoller`) and break the module.
+_POLLING_MODULE_NAMES = frozenset(
+    {
+        "logging",
+        "re",
+        "Any",
+        "Callable",
+        "Mapping",
+        "Optional",
+        "TypeVar",
+        "unquote",
+        "urlsplit",
+        "Self",
+        "LROPoller",
+        "AsyncLROPoller",
+        "LROBasePolling",
+        "AsyncLROBasePolling",
+        "ARMPolling",
+        "AsyncARMPolling",
+        "T",
+        "_MISSING",
+        "_LOGGER",
+        "_read_property",
+        "_LroMetadata",
+        "_MetadataPolling",
+        "_AsyncMetadataPolling",
+        "_MetadataLROPoller",
+        "_AsyncMetadataLROPoller",
+    }
+) | frozenset(dir(builtins))
 
 
 def _is_legacy(options) -> bool:
@@ -90,6 +128,9 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
         self.clients: list[Client] = [
             Client.from_yaml(client_yaml_data, self) for client_yaml_data in yaml_data["clients"]
         ]
+        self._metadata_poller_operation_id_properties: dict[str, Optional[str]] = {}
+        self._metadata_poller_exported: dict[str, bool] = {}
+        self._metadata_poller_names = self._assign_metadata_poller_names()
         if (self.options["models-mode"] or self.generate_typeddict_only) and self.model_types:
             self.sort_model_types()
         self.named_unions: list[CombinedType] = [
@@ -294,6 +335,73 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
             for og in client.operation_groups
             for op in og.operations
         )
+
+    def _assign_metadata_poller_names(self) -> list[str]:
+        # Both variants are defined in the same module and exported next to the SDK's clients.
+        used_names = set(_POLLING_MODULE_NAMES)
+        used_names.add("models")
+        used_names.update(client.name for client in self.clients if client.client_namespace == self.namespace)
+        assigned: dict[tuple[str, Optional[str]], str] = {}
+        operation_names: list[tuple[LROOperationBase, str]] = []
+        names = []
+        for client in self.clients:
+            for operation in client.lro_operations:
+                if not isinstance(operation, LROOperationBase) or not operation.lro_metadata or operation.abstract:
+                    continue
+                configured = operation.lro_metadata.get("pollerName")
+                requested = configured or "MetadataLROPoller"
+                key = (requested, operation.operation_id_property)
+                if key not in assigned:
+                    stem = requested.removesuffix("LROPoller")
+                    suffix = requested[len(stem) :]
+                    name = requested
+                    index = 2
+                    while name in used_names or LROResponse.metadata_poller_class_name(name, True) in used_names:
+                        name = f"{stem}{index}{suffix}"
+                        index += 1
+                    if configured and name != requested:
+                        _LOGGER.warning(
+                            "LRO poller name %r for operation %r is already used by another export or by a "
+                            "poller with a different lroOperationIdProperty; generating %r instead.",
+                            requested,
+                            operation.name,
+                            name,
+                        )
+                    used_names.update((name, LROResponse.metadata_poller_class_name(name, True)))
+                    assigned[key] = name
+                    names.append(name)
+                    self._metadata_poller_operation_id_properties[name] = operation.operation_id_property
+                    self._metadata_poller_exported[name] = False
+                if not operation.internal:
+                    # Only export pollers that a public operation returns.
+                    self._metadata_poller_exported[assigned[key]] = True
+                has_operation_id = operation.operation_id_path or operation.lro_metadata.get("operationIdUri")
+                if has_operation_id and "operation_id" in dict(operation.status_metadata):
+                    _LOGGER.warning(
+                        "Selected status property 'operation_id' on operation %r is replaced by the operation ID "
+                        "in the poller's details. Rename it with @clientName to keep both.",
+                        operation.name,
+                    )
+                operation_names.append((operation, assigned[key]))
+        for operation, name in operation_names:
+            operation.set_metadata_poller_name(name, exported=self._metadata_poller_exported[name])
+        return names
+
+    def get_metadata_poller_names(self, async_mode: bool, *, public_only: bool = False) -> list[str]:
+        return [
+            LROResponse.metadata_poller_class_name(name, async_mode)
+            for name in self._metadata_poller_names
+            if not public_only or self._metadata_poller_exported[name]
+        ]
+
+    def get_metadata_pollers(self, async_mode: bool) -> list[dict[str, Optional[str]]]:
+        return [
+            {
+                "name": LROResponse.metadata_poller_class_name(name, async_mode),
+                "operation_id_property": self._metadata_poller_operation_id_properties[name],
+            }
+            for name in self._metadata_poller_names
+        ]
 
     def need_utils_utils(self, async_mode: bool, client_namespace: str) -> bool:
         return (

@@ -2433,6 +2433,116 @@ model Picked is PickProperties<
     });
   });
 
+  it("does not add a blank line or extra indent for a union used as a decorator argument", async () => {
+    await assertFormat({
+      code: `
+@doc("alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel" | "india")
+model Pet {}
+`,
+      expected: `
+@doc(
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+  | "india"
+)
+model Pet {}
+`,
+    });
+  });
+
+  it.each([
+    ["line comment", "// The pet kinds"],
+    ["block comment", "/* The pet kinds */"],
+  ])(
+    "does not add a blank line after a %s above a union used as a decorator argument",
+    async (_, comment) => {
+      const expected = `
+@doc(
+  ${comment}
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+)
+model Pet {}
+`;
+      await assertFormat({
+        code: `
+@doc(
+  ${comment}
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+)
+model Pet {}
+`,
+        expected,
+      });
+      // Formatting the output again must not change it.
+      await assertFormat({ code: expected, expected });
+    },
+  );
+
+  it("does not add a blank line after a comment above a union used as an augment decorator argument", async () => {
+    await assertFormat({
+      code: `
+@@doc(Pet,
+  // The pet kinds
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+);
+`,
+      expected: `
+@@doc(
+  Pet,
+  // The pet kinds
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+);
+`,
+    });
+  });
+
+  it("does not add a blank line after a comment above a union used as a function call argument", async () => {
+    const expected = `
+const a = foo.bar(
+  // The pet kinds
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+);
+`;
+    await assertFormat({
+      code: `
+const a = foo.bar(
+  // The pet kinds
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+);
+`,
+      expected,
+    });
+    // Formatting the output again must not change it.
+    await assertFormat({ code: expected, expected });
+  });
+
   it("keeps leading | and indent for a union used as the only template argument", async () => {
     await assertFormat({
       code: `
