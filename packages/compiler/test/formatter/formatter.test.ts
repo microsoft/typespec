@@ -1736,6 +1736,21 @@ model Foo {}
         `enum Foo {\n  bar: /** first */\n    // second\n    1,\n  baz: 2,\n}`,
         `enum Foo {\n  bar /** first */\n    // second\n    : 1,\n  baz: 2,\n}`,
       ],
+      [
+        "block comment followed by a doc comment",
+        `model Foo {\n  bar: /* first */ /** second */ string;\n}`,
+        `model Foo {\n  bar /* first */ /** second */: string;\n}`,
+      ],
+      [
+        "doc comment followed by a block comment on its own line",
+        `model Foo {\n  bar: /** first */\n    /* second */\n    string;\n}`,
+        `model Foo {\n  bar /** first */\n    /* second */: string;\n}`,
+      ],
+      [
+        "comment followed by a doc comment on its own line",
+        `model Foo {\n  bar: // first\n    /** second */\n    string;\n}`,
+        `model Foo {\n  bar // first\n    /** second */: string;\n}`,
+      ],
     ])("%s", async (_, code, expected) => {
       await assertFormat({ code, expected });
       // Formatting the output again must not change it.

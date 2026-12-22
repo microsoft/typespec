@@ -162,7 +162,8 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
  * - A doc comment (starting with `/**`) stays after the member name: above the member or before a
  *   declaration expression value it would become documentation.
  * - A comment followed by a comment on a later line goes above the member with it, so their order
- *   is kept. After a doc comment it stays after the member name with the doc comment instead.
+ *   is kept.
+ * - When the group has a doc comment, every comment in it stays after the member name, in order.
  */
 function addCommentAfterMemberNameWith(
   { comment, text }: CommentContext,
@@ -183,10 +184,7 @@ function addCommentAfterMemberNameWith(
   const goesAboveMember =
     !attach ||
     others.some((c) => c.pos > comment.pos && text.slice(comment.end, c.pos).includes("\n"));
-  if (
-    isDocComment(comment) ||
-    (goesAboveMember && others.some((c) => c.pos < comment.pos && isDocComment(c)))
-  ) {
+  if (isDocComment(comment) || others.some(isDocComment)) {
     util.addDanglingComment(member, comment, undefined);
   } else if (goesAboveMember) {
     util.addLeadingComment(member, comment);
