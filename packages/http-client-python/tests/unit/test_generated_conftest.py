@@ -34,12 +34,11 @@ def test_generated_conftest(azure_arm, async_mode, monkeypatch):
     )
     source = ConftestSerializer(code_model, env, async_mode=async_mode).serialize_conftest()
     tree = ast.parse(source)
-    imports = [
-        alias.name
-        for node in tree.body
-        if isinstance(node, ast.ImportFrom) and node.module == "devtools_testutils"
-        for alias in node.names
+    testutils_imports = [
+        node for node in tree.body if isinstance(node, ast.ImportFrom) and node.module == "devtools_testutils"
     ]
+    assert len(testutils_imports) == 1
+    imports = [alias.name for alias in testutils_imports[0].names]
     assert imports.count("ignore_api_version") == int(azure_arm)
     helper_calls = [
         node

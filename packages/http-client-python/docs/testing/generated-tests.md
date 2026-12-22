@@ -7,11 +7,9 @@ Those utilities are not emitter-owned APIs.
 ## Prerequisites
 
 Use an Azure SDK for Python checkout with the test dependencies required by the generated tests.
-For management-plane tests, `devtools_testutils` must export `ignore_api_version()`, introduced
-by [Azure/azure-sdk-for-python#50466](https://github.com/Azure/azure-sdk-for-python/issues/50466).
+For management-plane tests, use a version of `devtools_testutils` that exports `ignore_api_version()`.
 
 Do not regenerate or adopt this management-plane setup with older test utilities.
-The helper must be available before the emitter change is released.
 
 ## Generated setup and scope
 
@@ -75,4 +73,4 @@ Run live validation when service behavior changes.
 - [Documentation index](../README.md)
 - [Generated fixture template](../../generator/pygen/codegen/templates/conftest.py.jinja2)
 - [Fixture generation tests](../../tests/unit/test_generated_conftest.py)
-- [Shared helper design](https://github.com/Azure/azure-sdk-for-python/issues/50466)
+- [Shared API-version matching guide](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/dev/tests.md#ignore-api-version-differences-during-playback)
