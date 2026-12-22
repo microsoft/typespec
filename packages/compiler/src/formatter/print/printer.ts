@@ -1647,10 +1647,16 @@ export function printUnion(
   const inMultiTemplateArgumentList = isInMultiTemplateArgumentList(path);
   const types = path.map((typePath) => align(2, print(typePath)), "options");
 
-  // A union that is a decorator or function argument doesn't either: the argument list breaks
-  // and indents each argument, so a start line printed a blank line after the opening parenthesis
-  // (or after a comment above the union) and indented the variants one level too far.
-  const startsOnOwnLine = inMultiTemplateArgumentList || isInArgumentPosition(path);
+  // A union that is a decorator or function argument, or a tuple or array literal element, doesn't
+  // either: the list breaks and indents each item, so a start line printed a blank line after the
+  // opening parenthesis or bracket (or after a comment above the union) and indented the variants
+  // one level too far.
+  const parentKind = (path.getParentNode() as Node | null)?.kind;
+  const startsOnOwnLine =
+    inMultiTemplateArgumentList ||
+    isInArgumentPosition(path) ||
+    parentKind === SyntaxKind.TupleExpression ||
+    parentKind === SyntaxKind.ArrayLiteral;
   const code = [ifBreak([startsOnOwnLine ? "" : line, "| "], ""), join([line, "| "], types)];
   return startsOnOwnLine ? group(code) : group(indent(code));
 }

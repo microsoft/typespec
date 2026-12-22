@@ -2543,6 +2543,64 @@ const a = foo.bar(
     await assertFormat({ code: expected, expected });
   });
 
+  it.each([
+    ["line comment", "a tuple", "alias T = [", "// The pet kinds"],
+    ["block comment", "a tuple", "alias T = [", "/* The pet kinds */"],
+    ["line comment", "an array literal", "const c = #[", "// The pet kinds"],
+    ["block comment", "an array literal", "const c = #[", "/* The pet kinds */"],
+  ])("does not add a blank line after a %s above a union in %s", async (_, __, open, comment) => {
+    const expected = `
+${open}
+  ${comment}
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+];
+`;
+    await assertFormat({
+      code: `
+${open}
+  ${comment}
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+];
+`,
+      expected,
+    });
+    await assertFormat({ code: expected, expected });
+  });
+
+  it("does not add a blank line after a comment above a union that is not the first tuple element", async () => {
+    const expected = `
+alias T = [
+  "x",
+  // The pet kinds
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+];
+`;
+    await assertFormat({
+      code: `
+alias T = ["x",
+  // The pet kinds
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+];
+`,
+      expected,
+    });
+    await assertFormat({ code: expected, expected });
+  });
+
   it("keeps leading | and indent for a union used as the only template argument", async () => {
     await assertFormat({
       code: `
