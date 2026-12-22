@@ -1,6 +1,7 @@
 import pc from "picocolors";
 import type { Colors, Formatter } from "picocolors/types.js";
-import { createScanner, isComment, isKeyword, Token, type TokenFlags } from "../scanner.js";
+import type { Scanner, TokenFlags } from "../scanner.js";
+import { createScanner, isComment, isKeyword, Token } from "../scanner.js";
 import type { SourceFile } from "../types.js";
 
 /** @internal */
@@ -28,44 +29,53 @@ export function getHighlightedLines(file: SourceFile, colors: HighlightColors = 
 
 function highlightTypeSpec(file: SourceFile, colors: HighlightColors): string {
   const scanner = createScanner(file, () => {});
-  // Template expressions (`${...}`) are scanned as regular tokens; track brace depth to know
-  // when the closing `}` resumes the enclosing string template.
-  const templates: { flags: TokenFlags; braceDepth: number }[] = [];
-  let braceDepth = 0;
-  let isDirectiveOrDecoratorName = false;
+  const scanToken = createTemplateTokenScanner(scanner);
+  let afterAnnotationPrefix = false;
   let output = file.text.slice(0, scanner.position);
 
-  while (scanner.scan() !== Token.EndOfFile) {
-    let token = scanner.token;
-    if (token === Token.OpenBrace || token === Token.HashBrace) {
-      braceDepth++;
-    } else if (token === Token.CloseBrace) {
-      const template = templates.at(-1);
-      if (template && template.braceDepth === braceDepth) {
-        token = scanner.reScanStringTemplate(template.flags);
-        if (token === Token.StringTemplateTail) {
-          templates.pop();
-        }
-      } else {
-        braceDepth--;
-      }
-    }
-    if (token === Token.StringTemplateHead) {
-      templates.push({ flags: scanner.tokenFlags, braceDepth });
-    }
-
-    const style = getStyle(token, isDirectiveOrDecoratorName, colors);
-    output += style ? stylePerLine(scanner.getTokenText(), style) : scanner.getTokenText();
-    isDirectiveOrDecoratorName = token === Token.At || token === Token.AtAt || token === Token.Hash;
+  for (let token = scanToken(); token !== Token.EndOfFile; token = scanToken()) {
+    const text = scanner.getTokenText();
+    const style = getStyle(token, afterAnnotationPrefix, colors);
+    output += style ? stylePerLine(text, style) : text;
+    afterAnnotationPrefix = token === Token.At || token === Token.AtAt || token === Token.Hash;
   }
   return output;
 }
 
-function getStyle(
-  token: Token,
-  isDirectiveOrDecoratorName: boolean,
-  colors: HighlightColors,
-): Formatter | undefined {
+function createTemplateTokenScanner(scanner: Scanner): () => Token {
+  // Template expressions (`${...}`) are scanned as regular tokens; track brace depth to know
+  // when the closing `}` resumes the enclosing string template.
+  const templates: { flags: TokenFlags; braceDepth: number }[] = [];
+  let braceDepth = 0;
+
+  return function scanToken() {
+    const token = scanner.scan();
+    switch (token) {
+      case Token.OpenBrace:
+      case Token.HashBrace:
+        braceDepth++;
+        break;
+      case Token.CloseBrace: {
+        const template = templates.at(-1);
+        if (template?.braceDepth === braceDepth) {
+          const templateToken = scanner.reScanStringTemplate(template.flags);
+          if (templateToken === Token.StringTemplateTail) {
+            templates.pop();
+          }
+          return templateToken;
+        }
+        braceDepth--;
+        break;
+      }
+      case Token.StringTemplateHead:
+        templates.push({ flags: scanner.tokenFlags, braceDepth });
+        break;
+    }
+    return token;
+  };
+}
+
+function getStyle(token: Token, afterAnnotationPrefix: boolean, colors: HighlightColors) {
   switch (token) {
     case Token.StringLiteral:
     case Token.StringTemplateHead:
@@ -79,13 +89,13 @@ function getStyle(
     case Token.Hash:
       return colors.yellow;
     case Token.Identifier:
-      return isDirectiveOrDecoratorName ? colors.yellow : undefined;
+      return afterAnnotationPrefix ? colors.yellow : undefined;
     default:
       if (isComment(token)) {
         return colors.gray;
       }
       if (isKeyword(token)) {
-        return isDirectiveOrDecoratorName ? colors.yellow : colors.cyan;
+        return afterAnnotationPrefix ? colors.yellow : colors.cyan;
       }
       return undefined;
   }

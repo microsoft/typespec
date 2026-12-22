@@ -156,15 +156,19 @@ function formatSourcePreview(options: FormatLogOptions, location: SourceLocation
     const displayLine = displayLines[lineNumber - 1] ?? "";
     const markerStart = lineNumber === start.line ? start.column - 1 : 0;
     const markerEnd = lineNumber === end.line ? end.column - 1 : line.length;
-    // Keep tabs so the marker stays aligned with tab-indented source.
-    const markerSpacing = line.slice(0, markerStart).replace(/[^\t]/g, " ");
-    const marker = pc.red(pc.bold("^".repeat(Math.max(markerEnd - markerStart, 1))));
     const gutter = pc.gray(` ${lineNumber.toString().padStart(lineNumberWidth)} |`);
 
     result.push(`${pc.red(pc.bold(">"))}${gutter}${line ? ` ${displayLine}` : ""}`);
-    result.push(`${markerGutter} ${markerSpacing}${marker}`);
+    result.push(`${markerGutter} ${formatSourceMarker(line, markerStart, markerEnd)}`);
   }
   return `\n${result.join("\n")}`;
+}
+
+function formatSourceMarker(line: string, start: number, end: number): string {
+  // Keep tabs so the marker stays aligned with tab-indented source.
+  const spacing = line.slice(0, start).replace(/[^\t]/g, " ");
+  const carets = "^".repeat(Math.max(end - start, 1));
+  return spacing + pc.red(pc.bold(carets));
 }
 
 function indent(code: string) {
