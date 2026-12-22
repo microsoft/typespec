@@ -13,6 +13,7 @@ export interface ObjectBuilder<T> extends Record<string, any> {}
  * Properties live on the builder itself; use `setProperty` when generated keys
  * could shadow methods. Direct property assignments do not subscribe to placeholders.
  */
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class ObjectBuilder<T> {
   /** Symbol key for the placeholder-aware setter, unaffected by named output properties. */
   public static SET = setSym;

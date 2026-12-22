@@ -33,6 +33,12 @@ public class JavaFileFactory {
         return javaFile;
     }
 
+    final JavaFile createSourceFileWithDefaultLicense(String packageName, String fileNameWithoutExtension) {
+        JavaFile javaFile = createEmptySourceFile(packageName, fileNameWithoutExtension);
+        addCommentAndPackage(javaFile, packageName, settings.getFileHeaderTextOrMitLicense());
+        return javaFile;
+    }
+
     public final JavaFile createSampleFile(String packageKeyword, String fileNameWithoutExtension) {
         String folderPath
             = Paths.get("src", "samples", "java", packageKeyword.replace('.', File.separatorChar)).toString();
@@ -64,7 +70,10 @@ public class JavaFileFactory {
     }
 
     private void addCommentAndPackage(JavaFile javaFile, String packageName) {
-        String headerComment = settings.getFileHeaderText();
+        addCommentAndPackage(javaFile, packageName, settings.getFileHeaderText());
+    }
+
+    private static void addCommentAndPackage(JavaFile javaFile, String packageName, String headerComment) {
         if (headerComment != null && !headerComment.isEmpty()) {
             javaFile.lineComment(comment -> comment.line(headerComment));
             javaFile.line();

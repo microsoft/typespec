@@ -11,6 +11,8 @@ using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Tests.Common;
+using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
@@ -2345,6 +2347,122 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.That(modelContent, Does.Contain("public partial class MockInputModel : global::System.Exception"));
             Assert.That(modelContent, Does.Not.Contain("SpecBaseModel"));
             Assert.That(modelContent, Does.Not.Contain("public string Message"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MatchingCustomExternalBaseUsesItsInputModel(bool reverseOrder)
+        {
+            var external = new InputExternalTypeMetadata("System.Exception", null, null);
+            var itemType = InputFactory.StringEnum("ItemType", [("ItemReference", "item_reference")], isExtensible: true);
+            var fieldType = InputFactory.StringEnum("ItemFieldType", [("Message", "message")], isExtensible: true);
+            var item = InputFactory.Model("Item",
+                properties: [InputFactory.Property("type", itemType, isRequired: true, isDiscriminator: true)],
+                external: external);
+            var field = InputFactory.Model("ItemField",
+                properties: [InputFactory.Property("type", fieldType, isRequired: true, isDiscriminator: true)],
+                external: external);
+            var itemReference = InputFactory.Model("ItemReference", baseModel: item, discriminatedKind: "item_reference", properties: []);
+            var fieldMessage = InputFactory.Model("ItemFieldMessage", baseModel: field, discriminatedKind: "message", properties: []);
+
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [item, field, itemReference, fieldMessage],
+                inputEnumTypes: [itemType, fieldType],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var factory = generator.Object.TypeFactory;
+            var first = factory.CreateModel(reverseOrder ? field : item);
+            var second = factory.CreateModel(reverseOrder ? item : field);
+            Assert.IsNotNull(first);
+            Assert.IsNotNull(second);
+            Assert.AreNotSame(first, second);
+
+            var itemProvider = factory.CreateModel(item);
+            var fieldProvider = factory.CreateModel(field);
+            var itemChildProvider = factory.CreateModel(itemReference)!;
+            var fieldChildProvider = factory.CreateModel(fieldMessage)!;
+            Assert.IsNotNull(itemChildProvider.CustomCodeView?.BaseType);
+            Assert.IsNotNull(fieldChildProvider.CustomCodeView?.BaseType);
+            Assert.AreSame(itemProvider, itemChildProvider.BaseModelProvider);
+            Assert.AreSame(fieldProvider, fieldChildProvider.BaseModelProvider);
+            Assert.That(itemChildProvider.Constructors.SelectMany(c => c.Signature.Initializer?.Arguments ?? [])
+                .Select(a => a.ToDisplayString()), Has.Some.EndsWith("ItemType.ItemReference"));
+            Assert.That(fieldChildProvider.Constructors.SelectMany(c => c.Signature.Initializer?.Arguments ?? [])
+                .Select(a => a.ToDisplayString()), Has.Some.EndsWith("ItemFieldType.Message"));
+            Assert.AreEqual(Helpers.GetExpectedFromFile("ItemReference"), new TypeProviderWriter(itemChildProvider).Write().Content);
+            Assert.AreEqual(Helpers.GetExpectedFromFile("ItemFieldMessage"), new TypeProviderWriter(fieldChildProvider).Write().Content);
+        }
+
+        [Test]
+        public async Task DifferentCustomBaseWinsOverExternalInputBase()
+        {
+            var inputBase = InputFactory.Model("ExternalBase", properties: [],
+                external: new InputExternalTypeMetadata("System.Exception", null, null));
+            var child = InputFactory.Model("MockInputModel", baseModel: inputBase, properties: []);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputBase, child],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            var externalProvider = generator.Object.TypeFactory.CreateModel(inputBase);
+            var childProvider = generator.Object.TypeFactory.CreateModel(child)!;
+
+            Assert.IsInstanceOf<SystemObjectModelProvider>(externalProvider);
+            Assert.IsNotNull(childProvider.CustomCodeView?.BaseType);
+            Assert.AreEqual("System", childProvider.BaseType!.Namespace);
+            Assert.AreEqual("InvalidOperationException", childProvider.BaseType.Name);
+            Assert.IsNull(childProvider.BaseModelProvider);
+            Assert.IsInstanceOf<NamedTypeSymbolProvider>(childProvider.BaseTypeProvider);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(childProvider).Write().Content);
+        }
+
+        [TestCase("Widget", false)]
+        [TestCase("Other.Widget", true)]
+        public async Task CustomBaseWithSameNameAsExternalBaseUsesMatchingNamespace(string externalIdentity, bool sameBase)
+        {
+            var inputBase = InputFactory.Model("ExternalBase",
+                properties: [InputFactory.Property("externalOnly", InputPrimitiveType.String, isRequired: true)],
+                external: new InputExternalTypeMetadata(externalIdentity, null, null));
+            var child = InputFactory.Model("MockInputModel", baseModel: inputBase, properties: []);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputBase, child],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+            Mock.Get(generator.Object.TypeFactory).Protected()
+                .Setup<Type?>("CreateFrameworkType", ItExpr.IsAny<string>())
+                .Returns((string name) => name switch
+                {
+                    "Widget" => typeof(global::Other.Widget),
+                    "Other.Widget" => typeof(global::Other.Widget),
+                    _ => Type.GetType(name)
+                });
+            if (!sameBase)
+            {
+                generator.Object.AddVisitor(new GlobalExternalBaseVisitor(inputBase));
+            }
+
+            var externalProvider = generator.Object.TypeFactory.CreateModel(inputBase);
+            var childProvider = generator.Object.TypeFactory.CreateModel(child)!;
+
+            Assert.IsInstanceOf<SystemObjectModelProvider>(externalProvider);
+            Assert.AreEqual(sameBase ? "Other" : "", externalProvider!.Type.Namespace);
+            Assert.AreEqual("Widget", externalProvider.Type.Name);
+            Assert.AreEqual("Other", childProvider.BaseType!.Namespace);
+            Assert.AreEqual("Widget", childProvider.BaseType.Name);
+            if (sameBase)
+            {
+                Assert.AreSame(externalProvider, childProvider.BaseModelProvider);
+            }
+            else
+            {
+                Assert.IsNull(childProvider.BaseModelProvider);
+                Assert.IsInstanceOf<NamedTypeSymbolProvider>(childProvider.BaseTypeProvider);
+                Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(childProvider).Write().Content);
+            }
+        }
+
+        private class GlobalExternalBaseVisitor(InputModelType inputBase) : LibraryVisitor
+        {
+            protected internal override ModelProvider? PreVisitModel(InputModelType model, ModelProvider? type)
+                => model == inputBase
+                    ? new SystemObjectModelProvider(new CSharpType("Widget", "", false, false, null, [], true, false), model)
+                    : type;
         }
 
         [Test]

@@ -31,7 +31,7 @@ final class PollingUtils {
         = new TypeReference<Map<String, Object>>() {
         };
 
-    public static final HttpHeaderName OPERATION_LOCATION_HEADER = HttpHeaderName.fromString("Operation-Location");
+    public static final HttpHeaderName OPERATION_LOCATION_HEADER = HttpHeaderName.OPERATION_LOCATION;
 
     public static final String HTTP_METHOD = "httpMethod";
     public static final String REQUEST_URL = "requestURL";
@@ -91,8 +91,8 @@ final class PollingUtils {
         return value;
     }
 
-    private static final HttpHeaderName RETRY_AFTER_MS_HEADER = HttpHeaderName.fromString("retry-after-ms");
-    private static final HttpHeaderName X_MS_RETRY_AFTER_MS_HEADER = HttpHeaderName.fromString("x-ms-retry-after-ms");
+    private static final HttpHeaderName RETRY_AFTER_MS_HEADER = HttpHeaderName.RETRY_AFTER_MS;
+    private static final HttpHeaderName X_MS_RETRY_AFTER_MS_HEADER = HttpHeaderName.X_MS_RETRY_AFTER_MS;
 
     public static Duration getRetryAfterFromHeaders(HttpHeaders headers, Supplier<OffsetDateTime> nowSupplier) {
         // Found 'x-ms-retry-after-ms' header, use a Duration of milliseconds based on the value.

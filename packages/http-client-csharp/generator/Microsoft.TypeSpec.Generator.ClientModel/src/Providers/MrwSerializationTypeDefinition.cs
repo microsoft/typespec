@@ -140,6 +140,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildName() => _model.Name;
 
+        protected override bool IsSiblingPartial => true;
+
         protected override CSharpType? BuildBaseType() => _model.BaseType;
 
         protected override IReadOnlyList<CSharpType> BuildHelperDependencyTypes() => _rawDataField != null || _additionalProperties.Value.Length > 0

@@ -32,6 +32,101 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             MockHelpers.LoadMockGenerator(includeXmlDocs: true);
         }
 
+        [Test]
+        public void GetUnavailableTypesChecksArrayElementIdentity()
+        {
+            var inputModel = InputFactory.Model("Item");
+            MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            var item = CodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!.Type;
+            var missing = new CSharpType("Missing", item.Namespace, false, false, null, [], true, false);
+            var outer = new CSharpType("Outer", item.Namespace, false, false, null, [], true, false);
+            var missingNestedItem = new CSharpType("Item", item.Namespace, false, false, outer, [], true, false);
+
+            var availableList = new CSharpType(typeof(List<>), item).MakeArrayType();
+            var missingList = new CSharpType(typeof(List<>), missing).MakeArrayType(2).MakeArrayType();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(BackCompatHelper.GetUnavailableTypes([availableList]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([new CSharpType(typeof(string[,]))]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([missingList]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
+                Assert.That(BackCompatHelper.GetUnavailableTypes([missingNestedItem.MakeArrayType()]),
+                    Is.EqualTo(new[] { missingNestedItem.FullyQualifiedName }));
+            });
+        }
+
+        [Test]
+        public void GetUnavailableTypesEnumeratesInputOnceAndRechecksLazyModels()
+        {
+            var inputModel = InputFactory.Model("Available");
+            MockHelpers.LoadMockGenerator(inputModelTypes: [inputModel]);
+            var available = new CSharpType("Available", "Sample.Models", false, false, null, [], true, false);
+            var missingA = new CSharpType("MissingA", "Sample.Models", false, false, null, [], true, false);
+            var missingZ = new CSharpType("MissingZ", "Sample.Models", false, false, null, [], true, false);
+            var enumerated = false;
+
+            IEnumerable<CSharpType> Types()
+            {
+                Assert.That(enumerated, Is.False);
+                enumerated = true;
+                yield return missingZ;
+                yield return available;
+                yield return missingA;
+                yield return missingZ;
+            }
+
+            Assert.That(BackCompatHelper.GetUnavailableTypes(Types()),
+                Is.EqualTo(new[] { missingA.FullyQualifiedName, missingZ.FullyQualifiedName }));
+            Assert.That(BackCompatHelper.GetUnavailableTypes([]), Is.Empty);
+        }
+
+        // Generic types defined in a referenced assembly (e.g. DataFactoryElement<T>) are resolved by their
+        // metadata name, which carries the generic arity suffix, so they must not be reported as unavailable.
+        [Test]
+        public async Task GetUnavailableTypesResolvesGenericTypesFromReferencedAssemblies()
+        {
+            string source = File.ReadAllText(Path.Combine(Helpers.GetAssetFileOrDirectoryPath(false), "External.cs"));
+            var external = CSharpCompilation.Create(
+                "External",
+                [CSharpSyntaxTree.ParseText(source)],
+                [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            using var dll = new MemoryStream();
+            var emitted = external.Emit(dll);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var customization = CSharpCompilation.Create(
+                "Custom",
+                references: [.. external.References, MetadataReference.CreateFromImage(dll.ToArray())]);
+            await MockHelpers.LoadMockGeneratorAsync(compilation: () => Task.FromResult<Compilation>(customization));
+
+            var stringSymbol = customization.GetSpecialType(SpecialType.System_String);
+            var intSymbol = customization.GetSpecialType(SpecialType.System_Int32);
+            var element = customization.GetTypeByMetadataName("External.Element`1")!.Construct(stringSymbol).GetCSharpType();
+            var pair = customization.GetTypeByMetadataName("External.Pair`2")!.Construct(stringSymbol, intSymbol).GetCSharpType();
+            var item = customization.GetTypeByMetadataName("External.Container+Item`1")!.Construct(intSymbol).GetCSharpType();
+            var stringType = new CSharpType(typeof(string));
+            var outer = new CSharpType("Outer", "External", false, false, null, [stringType], true, false);
+            var inner = new CSharpType("Inner", "External", false, false, outer, [], true, false);
+            var missing = new CSharpType("Missing", "External", false, false, null, [stringType], true, false);
+            var wrongArity = new CSharpType("Element", "External", false, false, null, [stringType, stringType], true, false);
+            var outerWithMissingArgument = new CSharpType("Outer", "External", false, false, null, [missing], true, false);
+            var innerWithMissingOuterArgument = new CSharpType("Inner", "External", false, false, outerWithMissingArgument, [], true, false);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(element.Name, Is.EqualTo("Element"));
+                Assert.That(element.IsFrameworkType, Is.False);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([element]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([new CSharpType(typeof(IList<>), element)]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([pair]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([item]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([inner]), Is.Empty);
+                Assert.That(BackCompatHelper.GetUnavailableTypes([innerWithMissingOuterArgument]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
+                Assert.That(BackCompatHelper.GetUnavailableTypes([missing]), Is.EqualTo(new[] { missing.FullyQualifiedName }));
+                Assert.That(BackCompatHelper.GetUnavailableTypes([wrongArity]), Is.EqualTo(new[] { wrongArity.FullyQualifiedName }));
+            });
+        }
+
         // Detection: a nullable value-type parameter that became non-nullable qualifies.
         [Test]
         public void HasRelaxedNullableValueTypeParametersOnlyMatchesNullableToNonNullableValueType()

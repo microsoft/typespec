@@ -402,11 +402,14 @@ public class ClientMapper implements IMapper<CodeModel, Client> {
             builder.liveTests(LiveTestsMapper.getInstance().map(codeModel.getTestModel()));
         }
 
-        builder.graalVmConfig(Mappers.getGraalVmConfigMapper()
-            .map(new GraalVmConfigMapper.ServiceAndModel(serviceClientsMap.keySet(), exceptions, clientModels.stream()
-                .filter(model -> !model.hasUsage(
-                    com.microsoft.typespec.http.client.generator.core.model.clientmodel.ImplementationDetails.Usage.SSE))
-                .collect(Collectors.toList()), enumTypes)));
+        if (settings.isGenerateGraalVmConfig()) {
+            builder.graalVmConfig(Mappers.getGraalVmConfigMapper()
+                .map(new GraalVmConfigMapper.ServiceAndModel(serviceClientsMap.keySet(), exceptions, clientModels
+                    .stream()
+                    .filter(model -> !model.hasUsage(
+                        com.microsoft.typespec.http.client.generator.core.model.clientmodel.ImplementationDetails.Usage.SSE))
+                    .collect(Collectors.toList()), enumTypes)));
+        }
 
         return builder.build();
     }

@@ -171,7 +171,7 @@ def _serialize_json_model_body(body_parameter: BodyParameter, parameters: list[P
             retval.append(f"    if {p.client_name} is _Unset:")
             retval.append(f"            raise TypeError('missing required argument: {p.client_name}')")
     parameter_string = ", \n".join(
-        f'"{property_name}": {parameter_name}'
+        f"{python_string_literal(property_name)}: {parameter_name}"
         for property_name, parameter_name in body_parameter.property_to_parameter_name.items()
     )
     model_type = cast(ModelType, body_parameter.type)
@@ -191,7 +191,7 @@ def _serialize_multipart_body(builder: BuilderType) -> list[str]:
     retval.append("# Construct form data")
     retval.append(f"_{body_param.client_name} = {{")
     for param in body_param.entries:
-        retval.append(f'    "{param.wire_name}": {param.client_name},')
+        retval.append(f"    {python_string_literal(param.wire_name)}: {param.client_name},")
     retval.append("}")
     return retval
 
@@ -1850,6 +1850,58 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
 
     def return_lro_poller(self, builder: LROOperationType) -> list[str]:
         retval = []
+        metadata_argument = "lro_metadata=lro_metadata," if builder.lro_metadata else ""
+        if builder.lro_metadata:
+            retval.extend(["lro_metadata = _LroMetadata(", "    status_metadata={"])
+            for name, path in builder.status_metadata:
+                retval.append(f"        {name!r}: {path!r},")
+            deserialize = "value"
+            deserialize_comment = ""
+            if (
+                (builder.status_metadata or builder.operation_id_path)
+                and builder.status_monitor_type
+                and builder.metadata_uses_models
+            ):
+                if self.code_model.options["models-mode"] == "msrest":
+                    serialization_type = builder.status_monitor_type.serialization_type(
+                        serialize_namespace=self.serialize_namespace
+                    )
+                    # The msrest deserializer looks public models up by name; an internal model is
+                    # passed as the class itself, as the paging deserializer does.
+                    monitor_type = builder.status_monitor_type
+                    if isinstance(monitor_type, ModelType) and monitor_type.internal:
+                        deserialize_comment = "  # pylint: disable=protected-access"
+                    else:
+                        serialization_type = repr(serialization_type)
+                    deserialize = f"self._deserialize({serialization_type}, value)"
+                elif self.code_model.options["models-mode"] == "dpg":
+                    annotation = builder.status_monitor_type.type_annotation(
+                        serialize_namespace=self.serialize_namespace, is_operation_file=True
+                    )
+                    deserialize = f"_deserialize({annotation}, value)"
+                    if isinstance(builder.status_monitor_type, ModelType) and builder.status_monitor_type.internal:
+                        deserialize_comment = "  # pylint: disable=protected-access"
+            retval.extend(
+                [
+                    "    },",
+                    f"    deserialize_monitor=lambda value: {deserialize},{deserialize_comment}",
+                    f"    operation_id_path={builder.operation_id_path!r},",
+                    *(
+                        [
+                            "    status_wire_paths={",
+                            *[f"        {name!r}: {path!r}," for name, path in builder.status_wire_paths],
+                            "    },",
+                            f"    operation_id_wire_path={builder.operation_id_wire_path!r},",
+                        ]
+                        if builder.metadata_uses_models
+                        and (builder.status_wire_paths or builder.operation_id_wire_path)
+                        else []
+                    ),
+                    f"    operation_id_uri={builder.lro_metadata.get('operationIdUri')!r},",
+                    f"    initial_response_is_monitor={builder.lro_metadata['initialResponseIsMonitor']!r},",
+                    ")",
+                ]
+            )
         lro_options_str = (
             "lro_options={'final-state-via': '" + builder.lro_options["final-state-via"] + "'},"
             if builder.lro_options
@@ -1867,6 +1919,7 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
                 + f"= cast({builder.get_base_polling_method(self.async_mode)}, "
                 f"{builder.get_polling_method(self.async_mode)}(",
                 "        lro_delay,",
+                f"        {metadata_argument}",
                 f"        {lro_options_str}",
                 f"        {path_format_arguments_str}",
                 "        **kwargs",
@@ -1883,10 +1936,23 @@ class _LROOperationSerializer(_OperationSerializer[LROOperationType]):
         retval.append("        polling_method=polling_method,")
         retval.append("        continuation_token=cont_token,")
         retval.append("        client=self._client,")
-        retval.append("        deserialization_callback=get_long_running_output")
+        retval.append("        deserialization_callback=get_long_running_output" + ("," if metadata_argument else ""))
+        if metadata_argument:
+            retval.append(f"        {metadata_argument}")
         retval.append("    )")
         retval.append(f"return {builder.get_poller_with_response_type(self.async_mode)}(")
-        retval.append("    self._client, raw_result, get_long_running_output, polling_method  # type: ignore")
+        if metadata_argument:
+            retval.extend(
+                [
+                    "    self._client,",
+                    "    raw_result,  # type: ignore",
+                    "    get_long_running_output,",
+                    "    polling_method,",
+                    f"    {metadata_argument}",
+                ]
+            )
+        else:
+            retval.append("    self._client, raw_result, get_long_running_output, polling_method  # type: ignore")
         retval.append("    )")
         return retval
 

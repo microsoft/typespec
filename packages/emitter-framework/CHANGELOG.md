@@ -1,5 +1,12 @@
 # Changelog - @typespec/emitter-framework
 
+## 0.23.0
+
+### Breaking Changes
+
+- [#12495](https://github.com/microsoft/typespec/pull/12495) Make language-specific Alloy peer dependencies optional so emitters only need to install the language packages they use, while keeping Alloy core and the TypeSpec compiler required. The TypeScript-specific `Experimental_CustomTypeToProps` type is exported from the TypeScript entry point rather than the root entry point.
+
+
 ## 0.22.0
 
 ### Breaking Changes

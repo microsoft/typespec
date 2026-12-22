@@ -119,6 +119,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             IsMultiServiceClient = _inputClient.IsMultiServiceClient;
             CleanOperationNames(inputClient);
 
+            // Reported here because the client is created once, while its methods can be rebuilt.
+            foreach (var serviceMethod in inputClient.Methods)
+            {
+                RestClientProvider.ReportOptionalBagsWithRequiredParameters(serviceMethod);
+            }
+
             _inputAuth = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.Auth;
             _endpointParameter = BuildClientEndpointParameter();
             _subClientEndpointParameter = BuildSubClientEndpointParameter();
@@ -585,7 +591,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 if (param is InputEndpointParameter endpointParameter && endpointParameter.IsEndpoint)
                 {
                     //this will be the beginning of the url string so we will skip it when creating the uri builder
-                    return $"{{{param.Name}}}";
+                    return $"{{{param.SerializedName}}}";
                 }
             }
             return null;
@@ -1960,6 +1966,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (!paramsByName.ContainsKey(_endpointParameter.Name))
             {
                 paramsByName[_endpointParameter.Name] = _endpointParameter;
+            }
+
+            // The server template references the endpoint by its wire name, which may differ from the client name
+            if (_inputEndpointParam?.SerializedName is { } endpointSerializedName)
+            {
+                paramsByName[endpointSerializedName] = _endpointParameter;
             }
 
             // Also add fields from _additionalClientFields

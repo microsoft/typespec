@@ -1,5 +1,15 @@
 # Changelog - @typespec/http-client-js
 
+## 0.16.5
+
+### Bug Fixes
+
+- [#12371](https://github.com/microsoft/typespec/pull/12371) Prevent reporting spurious `unknown-encoding` warnings for raw `bytes` body with `none` encoding (e.g. binary content types such as `application/octet-stream`).
+- [#12708](https://github.com/microsoft/typespec/pull/12708) Select the response branch by comparing the `content-type` media type exactly and case-insensitively, ignoring parameters, instead of substring matching. A response such as `application/json-patch+json` is no longer handled by the `application/json` branch.
+- [#12446](https://github.com/microsoft/typespec/pull/12446) Generate client option properties from optional server URL parameters instead of always declaring an `endpoint` option.
+- [#12388](https://github.com/microsoft/typespec/pull/12388) Do not treat optional single-literal headers as having an automatic default.
+
+
 ## 0.16.4
 
 ### Bug Fixes

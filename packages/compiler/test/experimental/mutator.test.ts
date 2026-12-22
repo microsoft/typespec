@@ -6,7 +6,13 @@ import {
   mutateSubgraphWithNamespace,
   MutatorFlow,
 } from "../../src/experimental/mutators.js";
-import type { Model, ModelProperty, Namespace, Operation } from "../../src/index.js";
+import {
+  getDocData,
+  type Model,
+  type ModelProperty,
+  type Namespace,
+  type Operation,
+} from "../../src/index.js";
 import { mockFile, t } from "../../src/testing/index.js";
 import { expectTypeEquals } from "../../src/testing/test-utils.js";
 import { Tester } from "../tester.js";
@@ -36,6 +42,31 @@ it("works", async () => {
   expect(Foo.properties.size).toBe(2);
   expect(Foo.properties.get("x")).toBeDefined();
   expect(Foo.properties.get("y")).toBeDefined();
+});
+
+it("preserves documentation source targets when cloning generated decorators", async () => {
+  const { Foo, program } = await Tester.compile(t.code`
+    /** @prop name Property documentation */
+    model ${t.model("Foo")} { name: string; }
+  `);
+  const sourceProperty = Foo.properties.get("name")!;
+  const sourceTarget = getDocData(program, sourceProperty)?.sourceTarget;
+  expect(sourceTarget).toBeDefined();
+
+  const mutator: Mutator = {
+    name: "test",
+    ModelProperty: {
+      mutate: (_source, clone) => {
+        clone.optional = true;
+      },
+    },
+  };
+  const cloneProperty = mutateSubgraph(program, [mutator], sourceProperty).type as ModelProperty;
+
+  expect(cloneProperty).not.toBe(sourceProperty);
+  expect(cloneProperty.decorators?.[0]).not.toBe(sourceProperty.decorators?.[0]);
+  expect(cloneProperty.optional).toBe(true);
+  expect(getDocData(program, cloneProperty)?.sourceTarget).toBe(sourceTarget);
 });
 
 it("reuses cached clones across top-level calls within a program", async () => {

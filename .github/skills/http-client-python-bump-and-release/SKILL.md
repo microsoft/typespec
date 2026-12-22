@@ -3,11 +3,19 @@ name: http-client-python-bump-and-release
 description: Create a PR to bump TypeSpec/Azure Tools dependencies, update peer dependencies, or release a new version of the http-client-python package.
 ---
 
+<!-- cspell:words isort -->
+
 # HTTP Client Python Bump and Release
 
 Create a PR to bump dependencies and release a new version of the http-client-python package.
 
 > **Note:** `{REPO}` refers to the root folder of the `microsoft/typespec` repository.
+>
+> **Local execution only (not Copilot cloud agent):** Run this skill locally for now rather than in GitHub Copilot cloud agent. It is not currently compatible with Copilot cloud agent because:
+>
+> - It requires the Azure Artifacts CFS feed (`pkgs.dev.azure.com`), which is not in Copilot cloud agent's default firewall allowlist.
+> - It creates and pushes a custom `publish/python-release-{MM-DD}` branch, opens a ready-for-review PR with an empty body, and runs `gh` PR commands, whereas cloud agent only pushes to its own `copilot/*` draft PR.
+> - `.github/workflows/copilot-setup-steps.yml` does not provision the required Node `>=22`, `pnpm`, `npm-check-updates`, or workspace dependencies (`chronus` and `pnpm format`).
 
 ## Prerequisites
 
@@ -25,7 +33,7 @@ npm install -g npm-check-updates
 
 The version script also requires pnpm and the repository's workspace dependencies, even though the emitter uses npm. Verify that `pnpm --version` and `pnpm exec chronus --version` work from `{REPO}`. If pnpm is missing, install the version declared in the root `package.json`'s `packageManager` field. If Chronus is missing, run `pnpm install --frozen-lockfile` from `{REPO}` before continuing.
 
-Use the CFS feed `https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-js/npm/registry/` for dependency queries and installation. From the package directory, verify that `npm config get registry` reports this feed; it is configured in the package's `.npmrc`. Do not silently fall back to npmjs.org if the feed is unavailable.
+Use the CFS feed `https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-js/npm/registry/` for dependency queries and installation. Check `npm config get registry` from the package directory, but do not assume `.npmrc` selects CFS: the verified checkout contained only `engine-strict=true` and inherited a different registry. Pass the explicit CFS `--registry` argument shown below even when the effective default differs. Do not modify global npm configuration or silently fall back to npmjs.org if the feed is unavailable.
 
 ## Workflow
 
@@ -100,9 +108,13 @@ Use the CFS feed `https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-s
    npm run test:emitter
    ```
 
+   `npm install` prepares generator development requirements, not the CI requirements. If lint fails with `No module named pylint`, install the Pylint version declared in `eng/scripts/ci/dev_requirements.txt` into this package's `venv`, then rerun lint; do not use a global Pylint installation. In the verified Windows run, CFS returned HTTP 404 for `isort` 9.0.2 wheel metadata. Installing `pylint==4.0.9` with the compatible `isort==6.0.1` through the virtual environment's `python -m pip install` restored linting. Keep such compatibility pins confined to the validation environment, not the release manifests.
+
    Run formatting from `{REPO}` using the `pnpm-format` skill. If `packages/prettier-plugin-typespec/dist/index.js` is missing, build the formatter first with `pnpm -r --filter '@typespec/prettier-plugin-typespec...' build`, then run `pnpm format`. Do not repeat dependency installation or build the entire monorepo for this missing-plugin error.
 
    Verify that `package-lock.json` and its root package entry match the manifest version, peer dependencies, and development dependencies. Review `git diff --check` and the changed-file list; stage only the release manifest, lockfile, changelog, and consumed Python change files. Commit using a conventional message such as `chore(python): bump version to <version>` and the required co-author trailer.
+
+   Chronus can leave trailing spaces on blank lines in generated changelog code blocks. Root formatting ignores `CHANGELOG.md`, so remove only the newly generated whitespace reported by `git diff --check`.
 
    Check the lockfile diff for registry changes: preserve existing CFS URLs and resolve new or updated packages through CFS, without migrating unrelated pre-existing npmjs.org entries. Changing the registry and rerunning `npm install --package-lock-only` did not repair existing npmjs.org URLs in the release run. If correcting such a lockfile, obtain the exact CFS tarball URLs from feed metadata and verify their contents against the lockfile integrity hashes before replacing URLs; do not blindly rewrite hosts or change package versions.
 
