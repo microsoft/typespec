@@ -294,6 +294,290 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         }
 
         [Test]
+        public async Task CustomizedAdditionalPropertiesUsesDeclaredVariableInDeserialization()
+        {
+            var inputModel = InputFactory.Model(
+                "TestModel",
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String, isRequired: true)],
+                additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            Assert.IsNotNull(model.CustomCodeView?.Properties.SingleOrDefault(p => p.Name == "AdditionalProperties"));
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var body = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(body, Does.Contain("global::System.Collections.Generic.IDictionary<string, global::System.BinaryData> additionalProperties ="));
+                Assert.That(body, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(body, Does.Contain("return new global::Sample.Models.TestModel(name, additionalProperties);"));
+                Assert.That(body, Does.Not.Contain("additionalBinaryDataProperties.Add(prop.Name"));
+            });
+        }
+
+        [Test]
+        public async Task CustomizedAdditionalPropertiesAreIncludedInWireFormat()
+        {
+            var inputModel = InputFactory.Model(
+                "TestModel",
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String, isRequired: true)],
+                additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(CustomizedAdditionalPropertiesUsesDeclaredVariableInDeserialization)));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Not.Contain("if ((options.Format != \"W\"))"));
+                Assert.That(write, Does.Contain("this.AdditionalProperties"));
+                Assert.That(write, Does.Not.Contain("options.Format != \"W\""));
+            });
+        }
+
+        [Test]
+        public async Task RenamedAdditionalPropertiesUsesCustomMemberForWriting()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(write, Does.Contain("this.CustomProperties"));
+                Assert.That(write, Does.Not.Contain("options.Format != \"W\""));
+            });
+        }
+
+        [Test]
+        public async Task ExplicitlyMappedAdditionalPropertiesTakePrecedenceOverSameName()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var customProperties = model.CustomCodeView!.Properties;
+            Assert.That(customProperties.Select(p => p.Name), Is.EqualTo(new[] { "AdditionalProperties", "CustomProperties" }));
+            Assert.That(customProperties[0].OriginalName, Is.Null);
+            Assert.That(customProperties[1].OriginalName, Is.EqualTo("AdditionalProperties"));
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write, Does.Contain("this.CustomProperties"));
+        }
+
+        [Test]
+        public async Task SameNameAdditionalPropertiesWithoutAttributeIsRecognized()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(write, Does.Contain("this.AdditionalProperties"));
+            });
+        }
+
+        [Test]
+        public async Task PropertyNamedAdditionalPropertiesMappedElsewhereDoesNotHideTheBag()
+        {
+            var inputModel = InputFactory.Model("TestModel",
+                properties: [InputFactory.Property("Other", InputPrimitiveType.String, isRequired: true)],
+                additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("global::System.Collections.Generic.IDictionary<string, global::System.BinaryData> additionalProperties0 ="));
+                Assert.That(read, Does.Contain("additionalProperties0.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(read, Does.Contain("return new global::Sample.Models.TestModel(additionalProperties, additionalProperties0);"));
+                Assert.That(read, Does.Not.Contain("additionalBinaryDataProperties.Add(prop.Name"));
+                Assert.That(write, Does.Contain("_additionalBinaryDataProperties"));
+                Assert.That(write, Does.Contain("global::System.Array.Empty<"));
+                Assert.That(write, Does.Not.Contain("options.Format != \"W\""));
+            });
+        }
+
+        [TestCase("Enumerable", "CustomProperties")]
+        [TestCase("Array", "CustomProperties")]
+        [TestCase("PatternOnly", "CustomProperties")]
+        [TestCase("Scalar", "_additionalBinaryDataProperties")]
+        [TestCase("WrongValue", "_additionalBinaryDataProperties")]
+        [TestCase("RefIncompatible", "_additionalBinaryDataProperties")]
+        public async Task CustomizedAdditionalPropertiesUseCompatibleGetterOrBackingField(string kind, string writerMember)
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(parameters: kind));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(write, Does.Contain("foreach (var item in "));
+                Assert.That(write, Does.Contain(kind is "Enumerable" or "Array" or "PatternOnly" ? $"this.{writerMember}" : writerMember));
+                if (kind is "Scalar" or "WrongValue" or "RefIncompatible")
+                {
+                    Assert.That(write, Does.Contain("global::System.Array.Empty<"));
+                }
+                Assert.That(write, Does.Not.Contain("options.Format != \"W\""));
+            });
+        }
+
+        [Test]
+        public async Task ExperimentalEnumeratorSuppressesOnlySelectedMembers()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(write, Does.Contain("#pragma warning disable ENUM001"));
+                Assert.That(write, Does.Contain("#pragma warning disable MOVE001"));
+                Assert.That(write, Does.Contain("#pragma warning disable CURRENT001"));
+                Assert.That(write, Does.Not.Contain("UNUSED001"));
+            });
+        }
+
+        [Test]
+        public async Task ExperimentalIncompatibleEnumeratorIsNotReferencedOrSuppressed()
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(CustomizedAdditionalPropertiesUseCompatibleGetterOrBackingField), parameters: "RefIncompatible"));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write, Does.Contain("_additionalBinaryDataProperties"));
+            Assert.That(write, Does.Contain("global::System.Array.Empty<"));
+            Assert.That(write, Does.Not.Contain("SKIP001"));
+        }
+
+        [TestCase("Compatible", true)]
+        [TestCase("Incompatible", false)]
+        public async Task ExperimentalCustomizedGetterIsSuppressedOnlyWhenUsed(string kind, bool usesGetter)
+        {
+            var inputModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(parameters: kind));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write.Contains("#pragma warning disable BAG001"), Is.EqualTo(usesGetter));
+            Assert.That(write.Contains("this.CustomProperties"), Is.EqualTo(usesGetter));
+        }
+
+        [Test]
+        public async Task CustomizedObjectAdditionalPropertiesAllowNullGetterAndBackingDictionary()
+        {
+            var inputModel = InputFactory.Model("TestModel",
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String, isRequired: true)],
+                additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(CustomizedObjectAdditionalPropertiesUseCompatibleGetterOrBackingField), parameters: "Compatible"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(TestBuildDeserializationMethod_WithObjectAdditionalPropertiesBackwardCompatibility)));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.That(write, Does.Contain("global::System.Array.Empty<global::System.Collections.Generic.KeyValuePair<string, object>>()"));
+        }
+
+        [TestCase("Compatible", "CustomProperties")]
+        [TestCase("Nullable", "CustomProperties")]
+        [TestCase("Incompatible", "_additionalBinaryDataProperties")]
+        public async Task CustomizedObjectAdditionalPropertiesUseCompatibleGetterOrBackingField(string kind, string writerMember)
+        {
+            var inputModel = InputFactory.Model("TestModel",
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String, isRequired: true)],
+                additionalProperties: InputPrimitiveType.Any);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(parameters: kind),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(TestBuildDeserializationMethod_WithObjectAdditionalPropertiesBackwardCompatibility)));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(inputModel)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetObject())"));
+                Assert.That(write, Does.Contain(kind is "Compatible" or "Nullable" ? $"this.{writerMember}" : writerMember));
+                Assert.That(write, Does.Contain("global::System.Array.Empty<"));
+                Assert.That(write, Does.Contain("writer.WriteObjectValue<object>(item.Value, options)"));
+            });
+        }
+
+        [Test]
+        public async Task InheritedCustomizedAdditionalPropertiesUseConstructorLocal()
+        {
+            var baseModel = InputFactory.Model("TestModel", additionalProperties: InputPrimitiveType.Any);
+            var derived = InputFactory.Model("Derived", baseModel: baseModel);
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [baseModel, derived],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(
+                    method: nameof(CustomizedAdditionalPropertiesUsesDeclaredVariableInDeserialization)));
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(derived)!;
+            var serialization = (MrwSerializationTypeDefinition)model.SerializationProviders.Single();
+            var read = serialization.BuildDeserializationMethod().BodyStatements!.ToDisplayString();
+            var write = serialization.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read, Does.Contain("additionalProperties.Add(prop.Name, prop.Value.GetUtf8Bytes());"));
+                Assert.That(read, Does.Not.Contain("additionalBinaryDataProperties.Add(prop.Name"));
+                Assert.That(write, Does.Contain("base.JsonModelWriteCore(writer, options)"));
+                Assert.That(write, Does.Not.Contain("this.AdditionalProperties"));
+            });
+        }
+
+        [Test]
         public async Task TestBuildDeserializationMethod_WithObjectAdditionalPropertiesBackwardCompatibility()
         {
             // Create a model with unknown additional properties
