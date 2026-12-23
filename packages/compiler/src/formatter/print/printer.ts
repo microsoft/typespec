@@ -858,11 +858,15 @@ function printEnumBlock(
   print: PrettierChildPrint,
 ) {
   const node = path.node;
-  if (node.members.length === 0) {
+  const nodeHasComments = hasComments(node, CommentCheckFlags.Dangling);
+  if (node.members.length === 0 && !nodeHasComments) {
     return "{}";
   }
 
-  const body = joinMembersInBlock(path, "members", options, print, ",", hardline);
+  const body = [joinMembersInBlock(path, "members", options, print, ",", hardline)];
+  if (nodeHasComments) {
+    body.push(printDanglingComments(path, options, { sameIndent: true }));
+  }
   return group(["{", indent(body), hardline, "}"]);
 }
 
