@@ -1,4 +1,3 @@
-import { codeFrameColumns } from "@babel/code-frame";
 import pc from "picocolors";
 import type { Formatter } from "picocolors/types.js";
 import { getRelatedLocations, getSourceLocation } from "../diagnostics.js";
@@ -12,6 +11,7 @@ import type {
   TrackActionTask,
 } from "../types.js";
 import { DynamicTask } from "./dynamic-task.js";
+import { getHighlightedLines } from "./highlight.js";
 import { supportsHyperlink } from "./support-hyperlinks.js";
 /** @internal */
 export interface FormatLogOptions {
@@ -132,36 +132,43 @@ function formatSourceLocation(options: FormatLogOptions, location: SourceLocatio
 }
 
 /**
- * Create a preview of where the log location is.
+ * Create a preview of where the log location is, underlining the target on every line it spans.
  *
  * ----------------------------------------------
- *   4 |
- *   5 | @route("/alpha/{id}")
  * > 6 | op doAlpha(@path id: string): abc;
- *     |                               ^
- *   7 |
- *   8 | @route("/beta/{id}")
- *   9 | op doBeta(@path id: string): string;
+ *     |                               ^^^
  */
 function formatSourcePreview(options: FormatLogOptions, location: SourceLocation) {
   if (!options.pretty || location.isSynthetic) {
     return "";
   }
-  const { start, end } = getLineAndColumn(location);
+  const { start, end = start } = getLineAndColumn(location);
+  const lines = location.file.text.split(/\r\n|[\r\n]/);
+  const displayLines = location.file.path.endsWith(".tsp")
+    ? getHighlightedLines(location.file)
+    : lines;
+  const lineNumberWidth = end.line.toString().length;
+  const markerGutter = pc.gray(`${" ".repeat(lineNumberWidth + 2)} |`);
 
-  // `@babel/code-frame` expects 0-based columns, unlike the 1-based ones used for the `file:line:column` header.
-  const result = codeFrameColumns(
-    location.file.text,
-    {
-      start: { line: start.line, column: start.column - 1 },
-      end: end && { line: end.line, column: end.column - 1 },
-    },
-    {
-      linesAbove: 0,
-      linesBelow: 0,
-    },
-  );
-  return `\n${result}`;
+  const result: string[] = [];
+  for (let lineNumber = start.line; lineNumber <= end.line; lineNumber++) {
+    const line = lines[lineNumber - 1] ?? "";
+    const displayLine = displayLines[lineNumber - 1] ?? "";
+    const markerStart = lineNumber === start.line ? start.column - 1 : 0;
+    const markerEnd = lineNumber === end.line ? end.column - 1 : line.length;
+    const gutter = pc.gray(` ${lineNumber.toString().padStart(lineNumberWidth)} |`);
+
+    result.push(`${pc.red(pc.bold(">"))}${gutter}${line ? ` ${displayLine}` : ""}`);
+    result.push(`${markerGutter} ${formatSourceMarker(line, markerStart, markerEnd)}`);
+  }
+  return `\n${result.join("\n")}`;
+}
+
+function formatSourceMarker(line: string, start: number, end: number): string {
+  // Keep tabs so the marker stays aligned with tab-indented source.
+  const spacing = line.slice(0, start).replace(/[^\t]/g, " ");
+  const carets = "^".repeat(Math.max(end - start, 1));
+  return spacing + pc.red(pc.bold(carets));
 }
 
 function indent(code: string) {

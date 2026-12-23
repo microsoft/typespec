@@ -38,7 +38,6 @@ catalog:
   "@astrojs/starlight": ^0.43.2
   "@azure/identity": ^4.14.1
   "@azure/storage-blob": ^12.34.0
-  "@babel/code-frame": ^8.0.6
   "@babel/core": ^8.1.4
   "@chronus/chronus": ^1.5.1
   "@chronus/github": ^1.2.1

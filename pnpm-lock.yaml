@@ -48,9 +48,6 @@ catalogs:
     '@azure/storage-blob':
       specifier: ^12.34.0
       version: 12.34.0
-    '@babel/code-frame':
-      specifier: ^8.0.6
-      version: 8.0.6
     '@babel/core':
       specifier: ^8.1.4
       version: 8.1.4
@@ -738,9 +735,6 @@ importers:
 
   packages/compiler:
     dependencies:
-      '@babel/code-frame':
-        specifier: 'catalog:'
-        version: 8.0.6
       '@inquirer/checkbox':
         specifier: 'catalog:'
         version: 5.3.1(@types/node@26.6.11)
