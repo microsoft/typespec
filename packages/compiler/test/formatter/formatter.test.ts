@@ -1663,6 +1663,17 @@ model Foo {}
         `op foo(bar: // note\n  string): void;`,
         `op foo(\n  bar: string, // note\n): void;`,
       ],
+      // At the end of the line the comment would be after the opening triple quotes, which is invalid.
+      [
+        "model property with a triple-quoted default",
+        `model Foo {\n  bar: // note\n    string = """\n    text\n    """;\n}`,
+        `model Foo {\n  // note\n  bar: string = """\n    text\n    """;\n}`,
+      ],
+      [
+        "model property with comments before the value and before a triple-quoted default",
+        `model Foo {\n  bar: // first\n    string // second\n    = """\n    text\n    """;\n  baz: int32;\n}`,
+        `model Foo {\n  // first\n  // second\n  bar: string = """\n    text\n    """;\n\n  baz: int32;\n}`,
+      ],
       ["enum member", `enum Foo {\n  bar: // note\n    1,\n}`, `enum Foo {\n  bar: 1, // note\n}`],
       [
         "union variant",

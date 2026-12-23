@@ -19,6 +19,7 @@ export const commentHandler: Printer<Node>["handleComments"] = {
       addEmptyDeclarationComment,
       addCommentBetweenAnnotationsAndNode,
       addOwnLineCommentAfterMemberName,
+      addLineCommentBeforeMultilineDefault,
       handleOnlyComments,
     ].some((x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment })),
   remaining: (comment, text, options, ast, isLastComment) =>
@@ -26,8 +27,8 @@ export const commentHandler: Printer<Node>["handleComments"] = {
       x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
     ),
   endOfLine: (comment, text, options, ast, isLastComment) =>
-    [addCommentAfterMemberName, handleOnlyComments].some((x) =>
-      x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
+    [addCommentAfterMemberName, addLineCommentBeforeMultilineDefault, handleOnlyComments].some(
+      (x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
     ),
 };
 
@@ -163,6 +164,8 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
  *   declaration expression value it would become documentation.
  * - A comment followed by a comment on a later line goes above the member with it, so their order
  *   is kept.
+ * - A line comment before a multi-line default goes above the member, see
+ *   `isLineCommentBeforeMultilineDefault`.
  * - When the group has a doc comment, every comment in it stays after the member name, in order.
  */
 function addCommentAfterMemberNameWith(
@@ -183,6 +186,7 @@ function addCommentAfterMemberNameWith(
     .filter((c) => c.pos !== comment.pos);
   const goesAboveMember =
     !attach ||
+    isLineCommentBeforeMultilineDefault(comment, text) ||
     others.some((c) => c.pos > comment.pos && text.slice(comment.end, c.pos).includes("\n"));
   if (isDocComment(comment) || others.some(isDocComment)) {
     util.addDanglingComment(member, comment, undefined);
@@ -234,6 +238,36 @@ function addInlineCommentAfterMemberName(context: CommentContext) {
  */
 function addOwnLineCommentAfterMemberName(context: CommentContext) {
   return addCommentAfterMemberNameWith(context);
+}
+
+/**
+ * A line comment is printed at the end of the line, so before a multi-line default it would end up
+ * inside the default. After opening triple quotes that is invalid.
+ */
+function isLineCommentBeforeMultilineDefault({ kind, enclosingNode }: CommentNode, text: string) {
+  return (
+    kind === SyntaxKind.LineComment &&
+    enclosingNode?.kind === SyntaxKind.ModelProperty &&
+    enclosingNode.default !== undefined &&
+    text.slice(enclosingNode.default.pos, enclosingNode.default.end).includes("\n")
+  );
+}
+
+/**
+ * Print a line comment between the type of a model property and its multi-line default before the
+ * property.
+ */
+function addLineCommentBeforeMultilineDefault({ comment, text }: CommentContext) {
+  const { enclosingNode, precedingNode } = comment;
+  if (
+    enclosingNode?.kind === SyntaxKind.ModelProperty &&
+    precedingNode === enclosingNode.value &&
+    isLineCommentBeforeMultilineDefault(comment, text)
+  ) {
+    util.addLeadingComment(enclosingNode, comment);
+    return true;
+  }
+  return false;
 }
 
 function handleOnlyComments({ comment, ast, isLastComment }: CommentContext) {
