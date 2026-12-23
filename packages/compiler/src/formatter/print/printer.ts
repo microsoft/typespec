@@ -858,11 +858,15 @@ function printEnumBlock(
   print: PrettierChildPrint,
 ) {
   const node = path.node;
-  if (node.members.length === 0) {
+  const nodeHasComments = hasComments(node, CommentCheckFlags.Dangling);
+  if (node.members.length === 0 && !nodeHasComments) {
     return "{}";
   }
 
-  const body = joinMembersInBlock(path, "members", options, print, ",", hardline);
+  const body = [joinMembersInBlock(path, "members", options, print, ",", hardline)];
+  if (nodeHasComments) {
+    body.push(printDanglingComments(path, options, { sameIndent: true }));
+  }
   return group(["{", indent(body), hardline, "}"]);
 }
 
@@ -1647,9 +1651,16 @@ export function printUnion(
   const inMultiTemplateArgumentList = isInMultiTemplateArgumentList(path);
   const types = path.map((typePath) => align(2, print(typePath)), "options");
 
-  const shouldAddStartLine = !inMultiTemplateArgumentList;
-  const code = [ifBreak([shouldAddStartLine ? line : "", "| "], ""), join([line, "| "], types)];
-  return inMultiTemplateArgumentList ? group(code) : group(indent(code));
+  // Call arguments and tuple/array elements also get an indented line from
+  // their list. Another lead line would add a blank line and indent the variants twice.
+  const parentKind = (path.getParentNode() as Node | null)?.kind;
+  const startsOnOwnLine =
+    inMultiTemplateArgumentList ||
+    isInArgumentPosition(path) ||
+    parentKind === SyntaxKind.TupleExpression ||
+    parentKind === SyntaxKind.ArrayLiteral;
+  const code = [ifBreak([startsOnOwnLine ? "" : line, "| "], ""), join([line, "| "], types)];
+  return startsOnOwnLine ? group(code) : group(indent(code));
 }
 
 /** Whether the node is a direct argument of a template reference with more than one argument. */
