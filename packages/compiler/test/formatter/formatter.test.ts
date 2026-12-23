@@ -1203,6 +1203,38 @@ scalar foo {
     });
   });
 
+  it("format empty enum with comment inside", async () => {
+    await assertFormat({
+      code: `
+enum Foo {
+  // empty enum
+
+  
+}
+`,
+      expected: `
+enum Foo {
+  // empty enum
+}
+`,
+    });
+  });
+
+  it("format empty interface with extends and comment inside", async () => {
+    await assertFormat({
+      code: `
+interface Foo extends Bar {
+  // empty interface
+}
+`,
+      expected: `
+interface Foo extends Bar {
+  // empty interface
+}
+`,
+    });
+  });
+
   it("format empty anonymous model with comment inside", async () => {
     await assertFormat({
       code: `
