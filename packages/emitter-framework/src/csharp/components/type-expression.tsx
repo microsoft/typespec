@@ -51,7 +51,7 @@ function TypeExpressionBody(props: TypeExpressionProps): Children {
     case "Union": {
       const innerType = getNullableUnionInnerType(type);
       if (innerType) {
-        return code`${(<TypeExpression type={innerType} />)}?`;
+        return code`${<TypeExpression type={innerType} />}?`;
       }
       break; // Named unions are declarations; anything else falls through.
     }
@@ -59,7 +59,7 @@ function TypeExpressionBody(props: TypeExpressionProps): Children {
     // C# has no tuple-of-values type; an array of the element type is the closest match.
     case "Tuple":
       return type.values.length > 0
-        ? code`${(<TypeExpression type={type.values[0]} />)}[]`
+        ? code`${<TypeExpression type={type.values[0]} />}[]`
         : code`object[]`;
 
     case "StringTemplate":
@@ -78,9 +78,9 @@ function TypeExpressionBody(props: TypeExpressionProps): Children {
   if ($.scalar.is(type)) {
     return getScalarIntrinsicExpression($, type);
   } else if ($.array.is(type)) {
-    return code`${(<TypeExpression type={type.indexer.value} />)}[]`;
+    return code`${<TypeExpression type={type.indexer.value} />}[]`;
   } else if ($.record.is(type)) {
-    return code`IDictionary<string, ${(<TypeExpression type={type.indexer.value} />)}>`;
+    return code`IDictionary<string, ${<TypeExpression type={type.indexer.value} />}>`;
   } else if ($.literal.isString(type)) {
     // c# doesn't have literal types, so we map them to their corresponding C# types in general
     return code`string`;

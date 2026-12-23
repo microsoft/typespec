@@ -169,7 +169,7 @@ type InferParameter<P extends DecoratorParamDefinition<TypeKind>> = P["optional"
 // prettier-ignore
 type InferParameterKind<P extends TypeKind | readonly TypeKind[]> =
   P extends readonly (infer T extends TypeKind)[] ? InferredTypeSpecValue<T>
-  : P extends TypeKind ? InferredTypeSpecValue<P> : never
+  : P extends TypeKind ? InferredTypeSpecValue<P> : never;
 
 /** Validation callback contract whose target and argument types are inferred from decorator definitions. */
 export interface DecoratorValidator<

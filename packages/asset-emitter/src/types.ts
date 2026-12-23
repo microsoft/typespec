@@ -276,7 +276,13 @@ export type AssetTagFactory = {
 
 /** Types accepted by the declaration-naming callback, including intrinsic types. */
 export type TypeSpecDeclaration =
-  Model | Interface | Union | Operation | Enum | Scalar | IntrinsicType;
+  | Model
+  | Interface
+  | Union
+  | Operation
+  | Enum
+  | Scalar
+  | IntrinsicType;
 
 /** Separate context channels maintained while traversing lexical contents and references. */
 export interface ContextState {

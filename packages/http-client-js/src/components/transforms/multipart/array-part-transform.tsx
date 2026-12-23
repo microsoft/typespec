@@ -30,7 +30,7 @@ export function ArrayPartTransform(props: ArrayPartTransformProps) {
   return (
     <>
       {inputExpression}.map({mapCallbackSignature}{" "}
-      {code`=> (${(<HttpPartTransform itemRef={null} part={partElement} />)})`} )
+      {code`=> (${<HttpPartTransform itemRef={null} part={partElement} />})`} )
     </>
   );
 }

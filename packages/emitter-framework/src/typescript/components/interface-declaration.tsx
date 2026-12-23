@@ -26,7 +26,8 @@ export interface TypedInterfaceDeclarationProps extends Omit<ts.InterfaceDeclara
 
 /** Selects TypeSpec-derived interface contents or an ordinary Alloy interface declaration. */
 export type InterfaceDeclarationProps =
-  TypedInterfaceDeclarationProps | ts.InterfaceDeclarationProps;
+  | TypedInterfaceDeclarationProps
+  | ts.InterfaceDeclarationProps;
 
 /**
  * Declares a TypeScript interface from a model or TypeSpec interface, appending `children`

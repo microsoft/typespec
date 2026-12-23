@@ -1,6 +1,6 @@
 ---
-import { link } from "../utils/link";
 import type { HTMLAttributes } from "astro/types";
+import { link } from "../utils/link";
 
 export interface LinkProps extends HTMLAttributes<"a"> {}
 const { href, children, ...props } = Astro.props;

@@ -63,7 +63,9 @@ export type Captures<Scope extends string = string> = Record<
  * Pattern lists refer to these objects directly rather than to repository-key strings.
  */
 export type Rule<Scope extends string = string> =
-  MatchRule<Scope> | BeginEndRule<Scope> | IncludeRule<Scope>;
+  | MatchRule<Scope>
+  | BeginEndRule<Scope>
+  | IncludeRule<Scope>;
 
 /** Applies a scope to a single regex match, optionally refining its capture groups. */
 export interface MatchRule<Scope extends string = string> extends RuleScope<Scope>, RuleKey {

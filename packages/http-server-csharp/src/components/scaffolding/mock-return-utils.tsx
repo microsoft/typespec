@@ -18,7 +18,7 @@ export function getMockReturnStatement(program: Program, returnType: Type): Chil
   }
 
   if (successType.kind === "Model" && successType.indexer) {
-    return code`return Task.FromResult<${(<TypeExpression type={successType} />)}>([]);`;
+    return code`return Task.FromResult<${<TypeExpression type={successType} />}>([]);`;
   }
 
   if (successType.kind === "Scalar") {
@@ -26,14 +26,14 @@ export function getMockReturnStatement(program: Program, returnType: Type): Chil
       // Empty string is the simplest non-null default for string scalars in mock implementations
       return `return Task.FromResult("");`;
     }
-    return code`return Task.FromResult<${(<TypeExpression type={successType} />)}>(default);`;
+    return code`return Task.FromResult<${<TypeExpression type={successType} />}>(default);`;
   }
 
   if (successType.kind === "Model") {
-    return code`return Task.FromResult(_initializer.Initialize<${(<TypeExpression type={successType} />)}>());`;
+    return code`return Task.FromResult(_initializer.Initialize<${<TypeExpression type={successType} />}>());`;
   }
 
-  return code`return Task.FromResult<${(<TypeExpression type={successType} />)}>(default);`;
+  return code`return Task.FromResult<${<TypeExpression type={successType} />}>(default);`;
 }
 
 /** Get body property names to filter for GET operations. */

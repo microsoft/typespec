@@ -15,8 +15,8 @@ This readme demonstrates how to implement `OAuth2TokenCredential` using popular 
 The following sample illustrates using `@auth0/auth0-spa-js` to acquire the access token for authorization code flow. The credential created is passed into the constructor of the `SampleTypeSpecClient` and the client will set the appropriate authentication policy using the information provided. The method `getOAuth2Token` will be called to get the token to authenticate the request.
 
 ```ts
-import { OAuth2TokenCredential, AuthorizationCodeFlow } from "@typespec/ts-http-runtime";
 import { Auth0Client } from "@auth0/auth0-spa-js";
+import { OAuth2TokenCredential, AuthorizationCodeFlow } from "@typespec/ts-http-runtime";
 import { SampleTypeSpecClient } from "SampleTypeSpecSDK";
 
 // Create an OAuth2 credential that implements authorization code flow

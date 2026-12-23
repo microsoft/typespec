@@ -36,11 +36,11 @@ if (argv.values.help) {
 ${pc.bold("Usage:")} tsx format.ts [options]
 
 ${pc.bold("Description:")}
-  Format code using Prettier (TypeScript) and Black (Python).
+  Format code using oxfmt (TypeScript) and Black (Python).
 
 ${pc.bold("Options:")}
   ${pc.cyan("-e, --emitter")}
-      Format TypeScript emitter code with Prettier.
+      Format TypeScript emitter code with oxfmt.
 
   ${pc.cyan("-g, --generator")}
       Format Python generator source code (pygen) with Black.
@@ -74,7 +74,7 @@ ${pc.bold("Examples:")}
 }
 
 function runCommand(command: string, args: string[]): Promise<boolean> {
-  // Add node_modules/.bin directories to PATH so commands like prettier can be found
+  // Add node_modules/.bin directories to PATH so commands like oxfmt can be found
   const pathSep = process.platform === "win32" ? ";" : ":";
   const binPaths = [
     join(root, "node_modules", ".bin"),
@@ -113,28 +113,18 @@ function runCommand(command: string, args: string[]): Promise<boolean> {
 
 async function formatEmitter(check: boolean): Promise<boolean> {
   console.log(`\n${pc.bold("=== Formatting TypeScript Emitter ===")}\n`);
-  // Use prettier directly - it's available via node_modules/.bin in PATH
+  // oxfmt is provided by the monorepo root node_modules/.bin in PATH
   // Exclude CHANGELOG.md as it's managed by chronus changelog tool
-  const args = check
-    ? [
-        "--check",
-        "emitter/",
-        "eng/scripts/",
-        "*.json",
-        "README.md",
-        "CONTRIBUTING.md",
-        "ARCHITECTURE.md",
-      ]
-    : [
-        "--write",
-        "emitter/",
-        "eng/scripts/",
-        "*.json",
-        "README.md",
-        "CONTRIBUTING.md",
-        "ARCHITECTURE.md",
-      ];
-  return runCommand("prettier", args);
+  const args = [
+    ...(check ? ["--check"] : []),
+    "emitter/",
+    "eng/scripts/",
+    "*.json",
+    "README.md",
+    "CONTRIBUTING.md",
+    "ARCHITECTURE.md",
+  ];
+  return runCommand("oxfmt", args);
 }
 
 async function formatPygenSource(check: boolean): Promise<boolean> {

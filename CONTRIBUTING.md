@@ -133,7 +133,7 @@ Tests use [vitest](https://vitest.dev/) with the `createTester` API from `@types
 ### Recommended extensions
 
 1. [Vitest Test Explorer](https://marketplace.visualstudio.com/items?itemName=vitest.explorer): Run tests from the IDE.
-2. [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode): Automatically keep code formatted correctly on save.
+2. [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode): Automatically keep code formatted correctly on save (oxfmt) and show lint errors (oxlint).
 3. [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint): Show eslint errors in warnings in UI.
 4. [Code Spell Checker](https://marketplace.visualstudio.com/items?itemName=streetsidesoftware.code-spell-checker): Show spell check errors in document.
 

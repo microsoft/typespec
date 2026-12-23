@@ -139,7 +139,6 @@
     "picocolors": "~1.1.1",
     "rimraf": "~6.1.2",
     "typescript": "~5.9.2",
-    "vitest": "^4.0.15",
-    "prettier": "^3.9.5"
+    "vitest": "^4.0.15"
   }
 }

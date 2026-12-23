@@ -40,6 +40,7 @@ The report includes:
 
 :::note[Since TypeSpec 1.9.0]
 :::
+
 Emitters can report their own performance statistics, which are displayed alongside the compiler metrics in the same report.
 
 Use the `EmitContext.perf` API to instrument your emitter code. The API provides several methods depending on your use case.

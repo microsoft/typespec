@@ -429,7 +429,13 @@ export const $resource: ResourceDecorator = (
 
 /** Resource lifecycle roles used to select a default HTTP verb for an operation. */
 export type ResourceOperations =
-  "read" | "create" | "createOrReplace" | "createOrUpdate" | "update" | "delete" | "list";
+  | "read"
+  | "create"
+  | "createOrReplace"
+  | "createOrUpdate"
+  | "update"
+  | "delete"
+  | "list";
 
 /** Resource lifecycle metadata recorded on an operation by a resource operation decorator. */
 export interface ResourceOperation {

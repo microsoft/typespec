@@ -1784,7 +1784,8 @@ describe("code model characterization", () => {
       for (const operation of operations) {
         const name = operation.language.default.name;
         const pageable = operation.extensions?.["x-ms-pageable"] as
-          { continuationToken?: PageableContinuationToken; nextLinkName?: string } | undefined;
+          | { continuationToken?: PageableContinuationToken; nextLinkName?: string }
+          | undefined;
         assert.isDefined(pageable?.continuationToken);
         const token = pageable.continuationToken;
         expect(token.includeContinuationTokenParameter).toBe(

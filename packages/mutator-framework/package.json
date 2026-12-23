@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "clean": "rimraf ./dist",
-    "format": "prettier . --write",
+    "format": "pnpm -w format:dir packages/mutator-framework",
     "watch": "tsc -p tsconfig.build.json --watch",
     "test": "vitest run",
     "test:ui": "vitest --ui",
@@ -39,7 +39,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@typespec/compiler": "workspace:^",
-    "concurrently": "catalog:",
-    "prettier": "catalog:"
+    "concurrently": "catalog:"
   }
 }

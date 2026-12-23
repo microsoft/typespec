@@ -77,7 +77,7 @@ export function HttpRequestSend(props: HttpRequestSendProps) {
             requestOptionsVarRefkey={requestOptionsVarRefkey}
             requestOptionsParamRefkey={optionsRefkey}
           />
-          {code`return await client.pathUnchecked(${(<Reference refkey={operationUrlRefkey} />)}).${verb}(${(<Reference refkey={requestOptionsVarRefkey} />)});`}
+          {code`return await client.pathUnchecked(${<Reference refkey={operationUrlRefkey} />}).${verb}(${<Reference refkey={requestOptionsVarRefkey} />});`}
         </StatementList>
       </List>
     </FunctionDeclaration>
