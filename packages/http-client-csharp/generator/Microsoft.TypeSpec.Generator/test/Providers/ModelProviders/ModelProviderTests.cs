@@ -93,6 +93,21 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task RequestContractTakesPrecedenceOverContentCustomization()
+        {
+            var input = InputFactory.Model("WidgetRequest", properties: []);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync(
+                    [("Current.cs", "namespace Sample.Models { public partial class WidgetContent { } }")]),
+                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
+                    [("Last.cs", "namespace Sample.Models { public partial class WidgetRequest { } }")]));
+            var model = new ModelProvider(input);
+            Assert.AreEqual("WidgetRequest", model.Name);
+            Assert.AreEqual("WidgetRequest", model.LastContractView?.Name);
+            Assert.IsNull(model.CustomCodeView);
+        }
+
+        [Test]
         public async Task LegacyAcronymsRestoreMappedFrameworkBase()
         {
             var currentBase = InputFactory.Model("CurrentBase", properties:

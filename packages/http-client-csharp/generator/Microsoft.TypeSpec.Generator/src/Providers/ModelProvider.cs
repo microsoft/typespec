@@ -483,28 +483,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             var typeNamespace = BuildNamespace();
             var sourceInputModel = CodeModelGenerator.Instance.SourceInputModel;
+            if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, normalizedName, DeclaringTypeName) is not null ||
+                sourceInputModel.FindForTypeInLastContract(typeNamespace, normalizedName, DeclaringTypeName) is not null)
+            {
+                return normalizedName;
+            }
+
             var legacyName = RenameModelSuffix(name.NormalizeLegacyCSharpAcronyms());
-            if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, renamedName, DeclaringTypeName) is not null)
+            if (legacyName != renamedName)
             {
-                return renamedName;
-            }
-            if (legacyName != renamedName &&
-                sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null)
-            {
-                return legacyName;
-            }
-            if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, normalizedName, DeclaringTypeName) is not null)
-            {
-                return normalizedName;
-            }
-            if (legacyName != renamedName &&
-                sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null)
-            {
-                return legacyName;
-            }
-            if (sourceInputModel.FindForTypeInLastContract(typeNamespace, normalizedName, DeclaringTypeName) is not null)
-            {
-                return normalizedName;
+                if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, renamedName, DeclaringTypeName) is not null)
+                {
+                    return renamedName;
+                }
+                if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null ||
+                    sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null)
+                {
+                    return legacyName;
+                }
             }
 
             return renamedName;
