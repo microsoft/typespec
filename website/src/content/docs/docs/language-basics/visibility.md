@@ -307,9 +307,9 @@ In this example, the `invisible` property has _no_ visibility modifiers enabled 
 
 ## Visibility filters
 
-The `@withVisibilityFilter` decorator allows you to transform a model by applying a visibility filter to it. A
-visibility filter is an object that defines constraints on which visibility modifiers must be enabled/disabled for a
-property to be visible. For example:
+The `FilterVisibility<Model, Filter, NameTemplate>` template transforms a model by applying a visibility filter to it
+(replacing the deprecated `@withVisibilityFilter` decorator). A visibility filter is an object that defines constraints
+on which visibility modifiers must be enabled or disabled for a property to be visible. For example:
 
 ```typespec
 model Example {
@@ -323,31 +323,34 @@ model Example {
   description: string;
 }
 
-@withVisibilityFilter(#{ all: [Lifecycle.Create, Lifecycle.Read] })
-model CreateAndReadExample {
-  ...Example;
-}
+alias CreateAndReadExample = FilterVisibility<
+  Example,
+  #{ all: #[Lifecycle.Create, Lifecycle.Read] },
+  "CreateAndRead{name}"
+>;
 
-@withVisibilityFilter(#{ any: [Lifecycle.Create, Lifecycle.Update] })
-model CreateOrUpdateExample {
-  ...Example;
-}
+alias CreateOrUpdateExample = FilterVisibility<
+  Example,
+  #{ any: #[Lifecycle.Create, Lifecycle.Update] },
+  "CreateOrUpdate{name}"
+>;
 
-@withVisibilityFilter(#{ none: [Lifecycle.Update] })
-model NonUpdateExample {
-  ...Example;
-}
+alias NonUpdateExample = FilterVisibility<
+  Example,
+  #{ none: #[Lifecycle.Update] },
+  "NonUpdate{name}"
+>;
 ```
 
-In the above example, the `CreateAndReadExample` model is a copy of the `Example` model with only the the properties
-that have _BOTH_ the `Create` and `Read` visibility modifiers enabled (i.e. only the `name` property). The
-`CreateOrUpdateExample` model is a copy of the `Example` model with only the properties that have _EITHER_ the `Create`
-or `Update` visibility modifiers enabled (i.e. the `id` and `name` properties). The `NonUpdateExample` model is a copy
-of the `Example` model with only the properties that _do not_ have the `Update` visibility modifier enabled (i.e. the
-`id` and `name` properties).
+In the above example, `CreateAndReadExample` includes only properties with _BOTH_ `Create` and `Read` enabled (`name`).
+`CreateOrUpdateExample` includes properties with _EITHER_ `Create` or `Update` enabled (`id`, `name`, and `description`).
+`NonUpdateExample` includes properties that _do not_ have `Update` enabled (`id` and `name`).
+
+- **Visibility modifiers for filtered classes are stripped by design:** `FilterVisibility` (and lifecycle templates such as `Read` and `Create`) resets visibility modifiers for the visibility class(es) referenced in the filter on transformed properties so later implicit filters do not re-transform the result. Applying a second filter over the same visibility class will not re-select stripped markers.
+- **Avoid name collisions with `model ... is`:** `FilterVisibility` is an alias that produces a named model using `NameTemplate`. Prefer `alias` when naming a filtered view directly; if you write `model Foo is FilterVisibility<Bar, ..., NameTemplate>`, ensure `NameTemplate` does not expand to `Foo` or the compiler will report a duplicate type name.
 
 **Note**: For `Lifecycle` visibility, you should ordinarily use the `Create`, `Read`, `Update`, and `CreateOrUpdate`
-templates instead of `@withVisibilityFilter` directly, but you can use `@withVisibilityFilter` to create custom "views"
+templates instead of `FilterVisibility` directly, but you can use `FilterVisibility` to create custom "views"
 of a model that use visibility classes other than `Lifecycle` or custom filter logic.
 
 ## Visibility classes
@@ -387,5 +390,5 @@ default.
 programmed to do so. You can leverage custom visibility classes in your own emitters, but they will have no effect on
 the standard emitters unless those emitters choose to adopt and recognize those visibility classes as meaningful. The
 `Lifecycle` visibility class is a standard visibility class that is recognized by several emitters. You can, however,
-use your own visibility classes with the built in `@withVisibilityFilter` decorator to transform your models in whatever
+use your own visibility classes with the built-in `FilterVisibility` template to transform your models in whatever
 ways you see fit.
