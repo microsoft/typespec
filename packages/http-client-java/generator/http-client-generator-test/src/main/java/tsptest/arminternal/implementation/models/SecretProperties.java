@@ -7,7 +7,6 @@ package tsptest.arminternal.implementation.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import tsptest.arminternal.models.ResourceProvisioningState;
@@ -81,12 +80,8 @@ public final class SecretProperties implements JsonSerializable<SecretProperties
      * @throws IOException If an error occurs while reading the SecretProperties.
      */
     public static SecretProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            SecretProperties deserializedSecretProperties = new SecretProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.arminternal.implementation.ResourceManagerUtils.readObject(jsonReader, SecretProperties::new,
+            (deserializedSecretProperties, fieldName, reader) -> {
                 if ("provisioningState".equals(fieldName)) {
                     deserializedSecretProperties.provisioningState
                         = ResourceProvisioningState.fromString(reader.getString());
@@ -95,9 +90,6 @@ public final class SecretProperties implements JsonSerializable<SecretProperties
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedSecretProperties;
-        });
+            });
     }
 }

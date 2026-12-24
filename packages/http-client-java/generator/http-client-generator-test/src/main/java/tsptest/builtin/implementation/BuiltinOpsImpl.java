@@ -101,6 +101,8 @@ public final class BuiltinOpsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The read operation.
      * <p><strong>Query Parameters</strong></p>
@@ -178,9 +180,8 @@ public final class BuiltinOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readWithResponseAsync(String queryParam, String queryParamEncoded,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.read(this.client.getEndpoint(), queryParam, queryParamEncoded,
-            accept, requestOptions, context));
+            APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -260,9 +261,8 @@ public final class BuiltinOpsImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readWithResponse(String queryParam, String queryParamEncoded,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.readSync(this.client.getEndpoint(), queryParam, queryParamEncoded, accept, requestOptions,
-            Context.NONE);
+        return service.readSync(this.client.getEndpoint(), queryParam, queryParamEncoded, APPLICATION_JSON,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -324,9 +324,8 @@ public final class BuiltinOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> writeWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.write(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.write(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -388,7 +387,6 @@ public final class BuiltinOpsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> writeWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.writeSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.writeSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

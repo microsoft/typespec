@@ -135,7 +135,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/duration/property/default");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -165,7 +165,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/duration/property/iso8601");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -195,7 +195,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/int32-seconds");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -225,7 +225,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float-seconds");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -255,7 +255,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float64-seconds");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -285,7 +285,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/int32-milliseconds");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -315,7 +315,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float-milliseconds");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -345,7 +345,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float64-milliseconds");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -375,7 +375,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float-seconds-array");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -406,7 +406,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float-milliseconds-array");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -437,7 +437,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/int32-seconds-larger-unit");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -468,7 +468,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float-seconds-larger-unit");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -499,7 +499,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/int32-milliseconds-larger-unit");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -531,7 +531,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/duration/property/float-milliseconds-larger-unit");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -569,6 +569,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The defaultMethod operation.
      * 
@@ -584,9 +586,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.default", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.defaultMethod(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.defaultMethod(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -605,9 +606,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.iso8601", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.iso8601(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.iso8601(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -626,9 +626,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.int32Seconds", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.int32Seconds(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.int32Seconds(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -647,9 +646,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.floatSeconds", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.floatSeconds(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.floatSeconds(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -668,9 +666,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.float64Seconds", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.float64Seconds(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.float64Seconds(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -689,9 +686,8 @@ public final class PropertiesImpl {
         int32MillisecondsWithResponse(Int32MillisecondsDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.int32Milliseconds", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.int32Milliseconds(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.int32Milliseconds(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -710,9 +706,8 @@ public final class PropertiesImpl {
         floatMillisecondsWithResponse(FloatMillisecondsDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.floatMilliseconds", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.floatMilliseconds(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.floatMilliseconds(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -731,9 +726,7 @@ public final class PropertiesImpl {
         float64MillisecondsWithResponse(Float64MillisecondsDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.float64Milliseconds",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.float64Milliseconds(this.client.getEndpoint(), contentType, accept, body,
+                return service.float64Milliseconds(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
                     updatedContext);
             });
     }
@@ -753,9 +746,8 @@ public final class PropertiesImpl {
         floatSecondsArrayWithResponse(FloatSecondsDurationArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.floatSecondsArray", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.floatSecondsArray(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.floatSecondsArray(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -774,10 +766,8 @@ public final class PropertiesImpl {
         floatMillisecondsArrayWithResponse(FloatMillisecondsDurationArrayProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.floatMillisecondsArray",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.floatMillisecondsArray(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.floatMillisecondsArray(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+                    body, updatedContext);
             });
     }
 
@@ -796,10 +786,8 @@ public final class PropertiesImpl {
         int32SecondsLargerUnitWithResponse(Int32SecondsLargerUnitDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.int32SecondsLargerUnit",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.int32SecondsLargerUnit(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.int32SecondsLargerUnit(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+                    body, updatedContext);
             });
     }
 
@@ -818,10 +806,8 @@ public final class PropertiesImpl {
         floatSecondsLargerUnitWithResponse(FloatSecondsLargerUnitDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.floatSecondsLargerUnit",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.floatSecondsLargerUnit(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.floatSecondsLargerUnit(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+                    body, updatedContext);
             });
     }
 
@@ -840,10 +826,8 @@ public final class PropertiesImpl {
         Int32MillisecondsLargerUnitDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.int32MillisecondsLargerUnit",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.int32MillisecondsLargerUnit(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.int32MillisecondsLargerUnit(this.client.getEndpoint(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 
@@ -862,10 +846,8 @@ public final class PropertiesImpl {
         FloatMillisecondsLargerUnitDurationProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Duration.Property.floatMillisecondsLargerUnit",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.floatMillisecondsLargerUnit(this.client.getEndpoint(), contentType, accept, body,
-                    updatedContext);
+                return service.floatMillisecondsLargerUnit(this.client.getEndpoint(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }

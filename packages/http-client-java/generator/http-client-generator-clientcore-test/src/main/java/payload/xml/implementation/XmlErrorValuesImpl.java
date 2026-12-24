@@ -80,7 +80,7 @@ public final class XmlErrorValuesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/payload/xml/error");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -112,6 +112,8 @@ public final class XmlErrorValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -125,8 +127,7 @@ public final class XmlErrorValuesImpl {
     public Response<SimpleModel> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.XmlErrorValue.get", requestContext,
             updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@typespec/http-canonicalization",
-  "version": "0.16.5",
+  "version": "0.16.6",
   "type": "module",
   "main": "dist/src/index.js",
   "repository": {

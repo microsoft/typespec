@@ -91,7 +91,7 @@ public final class XmlPaginationsImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "marker", true, marker, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(uriBuilder.toString());
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -114,7 +114,7 @@ public final class XmlPaginationsImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/payload/pageable/xml/list-with-next-link");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -136,7 +136,7 @@ public final class XmlPaginationsImpl {
             String accept, RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(nextLink);
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -166,6 +166,8 @@ public final class XmlPaginationsImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The listWithContinuation operation.
      * 
@@ -179,9 +181,8 @@ public final class XmlPaginationsImpl {
     public PagedResponse<XmlPet> listWithContinuationSinglePage(String marker) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.XmlPagination.listWithContinuation",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/xml";
                 Response<XmlPetListResult> res
-                    = service.listWithContinuation(this.client.getEndpoint(), marker, accept, updatedContext);
+                    = service.listWithContinuation(this.client.getEndpoint(), marker, APPLICATION_XML, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(),
                     res.getValue().getNextMarker() != null ? res.getValue().getNextMarker() : null, null, null, null,
@@ -203,9 +204,8 @@ public final class XmlPaginationsImpl {
     public PagedResponse<XmlPet> listWithContinuationSinglePage(String marker, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.XmlPagination.listWithContinuation",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
                 Response<XmlPetListResult> res
-                    = service.listWithContinuation(this.client.getEndpoint(), marker, accept, updatedContext);
+                    = service.listWithContinuation(this.client.getEndpoint(), marker, APPLICATION_XML, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(),
                     res.getValue().getNextMarker() != null ? res.getValue().getNextMarker() : null, null, null, null,
@@ -294,9 +294,8 @@ public final class XmlPaginationsImpl {
     public PagedResponse<XmlPet> listWithNextLinkSinglePage() {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.XmlPagination.listWithNextLink",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/xml";
                 Response<XmlPetListResultWithNextLink> res
-                    = service.listWithNextLink(this.client.getEndpoint(), accept, updatedContext);
+                    = service.listWithNextLink(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null,
                     res.getValue().getNextLink() != null ? res.getValue().getNextLink() : null, null, null, null);
@@ -316,9 +315,8 @@ public final class XmlPaginationsImpl {
     public PagedResponse<XmlPet> listWithNextLinkSinglePage(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.XmlPagination.listWithNextLink",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
                 Response<XmlPetListResultWithNextLink> res
-                    = service.listWithNextLink(this.client.getEndpoint(), accept, updatedContext);
+                    = service.listWithNextLink(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null,
                     res.getValue().getNextLink() != null ? res.getValue().getNextLink() : null, null, null, null);
@@ -379,9 +377,8 @@ public final class XmlPaginationsImpl {
     public PagedResponse<XmlPet> listWithNextLinkNextSinglePage(String nextLink) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.XmlPagination.listWithNextLink",
             RequestContext.none(), updatedContext -> {
-                final String accept = "application/xml";
-                Response<XmlPetListResultWithNextLink> res
-                    = service.listWithNextLinkNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                Response<XmlPetListResultWithNextLink> res = service.listWithNextLinkNext(nextLink,
+                    this.client.getEndpoint(), APPLICATION_XML, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null,
                     res.getValue().getNextLink() != null ? res.getValue().getNextLink() : null, null, null, null);
@@ -402,9 +399,8 @@ public final class XmlPaginationsImpl {
     public PagedResponse<XmlPet> listWithNextLinkNextSinglePage(String nextLink, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Pageable.XmlPagination.listWithNextLink",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
-                Response<XmlPetListResultWithNextLink> res
-                    = service.listWithNextLinkNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                Response<XmlPetListResultWithNextLink> res = service.listWithNextLinkNext(nextLink,
+                    this.client.getEndpoint(), APPLICATION_XML, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null,
                     res.getValue().getNextLink() != null ? res.getValue().getNextLink() : null, null, null, null);

@@ -90,7 +90,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/boolean/property/true-lower");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -120,7 +120,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/boolean/property/false-lower");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -150,7 +150,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/boolean/property/true-upper");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -180,7 +180,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/boolean/property/false-mixed");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -217,6 +217,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The trueLower operation.
      * 
@@ -232,9 +234,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Boolean.Property.trueLower", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.trueLower(this.client.getEndpoint(), contentType, accept, value, updatedContext);
+                return service.trueLower(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+                    updatedContext);
             });
     }
 
@@ -253,9 +254,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Boolean.Property.falseLower", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.falseLower(this.client.getEndpoint(), contentType, accept, value, updatedContext);
+                return service.falseLower(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+                    updatedContext);
             });
     }
 
@@ -274,9 +274,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Boolean.Property.trueUpper", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.trueUpper(this.client.getEndpoint(), contentType, accept, value, updatedContext);
+                return service.trueUpper(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+                    updatedContext);
             });
     }
 
@@ -295,9 +294,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Boolean.Property.falseMixed", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.falseMixed(this.client.getEndpoint(), contentType, accept, value, updatedContext);
+                return service.falseMixed(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+                    updatedContext);
             });
     }
 }

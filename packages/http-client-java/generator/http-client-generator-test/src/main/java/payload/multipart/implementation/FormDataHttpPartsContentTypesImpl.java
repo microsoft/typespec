@@ -125,6 +125,8 @@ public final class FormDataHttpPartsContentTypesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data.
      * 
@@ -139,9 +141,8 @@ public final class FormDataHttpPartsContentTypesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> imageJpegContentTypeWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(context -> service.imageJpegContentType(this.client.getEndpoint(), contentType,
-            body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.imageJpegContentType(this.client.getEndpoint(),
+            MULTIPART_FORM_DATA, body, requestOptions, context));
     }
 
     /**
@@ -157,8 +158,7 @@ public final class FormDataHttpPartsContentTypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> imageJpegContentTypeWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.imageJpegContentTypeSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.imageJpegContentTypeSync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, requestOptions,
             Context.NONE);
     }
 
@@ -176,9 +176,8 @@ public final class FormDataHttpPartsContentTypesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> requiredContentTypeWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(context -> service.requiredContentType(this.client.getEndpoint(), contentType, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.requiredContentType(this.client.getEndpoint(),
+            MULTIPART_FORM_DATA, body, requestOptions, context));
     }
 
     /**
@@ -194,8 +193,7 @@ public final class FormDataHttpPartsContentTypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> requiredContentTypeWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.requiredContentTypeSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.requiredContentTypeSync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, requestOptions,
             Context.NONE);
     }
 
@@ -213,9 +211,8 @@ public final class FormDataHttpPartsContentTypesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> optionalContentTypeWithResponseInternalAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return FluxUtil.withContext(context -> service.optionalContentType(this.client.getEndpoint(), contentType, body,
-            requestOptions, context));
+        return FluxUtil.withContext(context -> service.optionalContentType(this.client.getEndpoint(),
+            MULTIPART_FORM_DATA, body, requestOptions, context));
     }
 
     /**
@@ -231,8 +228,7 @@ public final class FormDataHttpPartsContentTypesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> optionalContentTypeWithResponseInternal(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "multipart/form-data";
-        return service.optionalContentTypeSync(this.client.getEndpoint(), contentType, body, requestOptions,
+        return service.optionalContentTypeSync(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, requestOptions,
             Context.NONE);
     }
 }

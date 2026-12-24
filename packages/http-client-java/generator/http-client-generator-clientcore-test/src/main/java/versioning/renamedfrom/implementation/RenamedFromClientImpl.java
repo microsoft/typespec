@@ -152,7 +152,7 @@ public final class RenamedFromClientImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "newQuery", true, newQuery, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST).setUri(uriBuilder.toString());
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -189,6 +189,8 @@ public final class RenamedFromClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The newOp operation.
      * 
@@ -204,10 +206,8 @@ public final class RenamedFromClientImpl {
     public Response<NewModel> newOpWithResponse(String newQuery, NewModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.RenamedFrom.newOp", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.newOp(this.getEndpoint(), this.getServiceVersion().getVersion(), newQuery, contentType,
-                    accept, body, updatedContext);
+                return service.newOp(this.getEndpoint(), this.getServiceVersion().getVersion(), newQuery,
+                    APPLICATION_JSON, APPLICATION_JSON, body, updatedContext);
             });
     }
 }

@@ -96,6 +96,8 @@ public final class RelativeModelInOperationsImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Expected query parameter: name="Madge"
      * Expected response body:
@@ -132,9 +134,8 @@ public final class RelativeModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> operationWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(
-            context -> service.operation(this.client.getEndpoint(), name, accept, requestOptions, context));
+            context -> service.operation(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -172,8 +173,7 @@ public final class RelativeModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> operationWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.operationSync(this.client.getEndpoint(), name, accept, requestOptions, Context.NONE);
+        return service.operationSync(this.client.getEndpoint(), name, APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -207,9 +207,8 @@ public final class RelativeModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> discriminatorWithResponseAsync(String kind, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.discriminator(this.client.getEndpoint(), kind, accept, requestOptions, context));
+        return FluxUtil.withContext(context -> service.discriminator(this.client.getEndpoint(), kind, APPLICATION_JSON,
+            requestOptions, context));
     }
 
     /**
@@ -242,7 +241,7 @@ public final class RelativeModelInOperationsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> discriminatorWithResponse(String kind, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.discriminatorSync(this.client.getEndpoint(), kind, accept, requestOptions, Context.NONE);
+        return service.discriminatorSync(this.client.getEndpoint(), kind, APPLICATION_JSON, requestOptions,
+            Context.NONE);
     }
 }

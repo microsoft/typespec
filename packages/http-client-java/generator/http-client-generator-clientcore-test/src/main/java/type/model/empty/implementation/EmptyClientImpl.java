@@ -146,7 +146,7 @@ public final class EmptyClientImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/type/model/empty/alone");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -169,7 +169,7 @@ public final class EmptyClientImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/type/model/empty/round-trip");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -206,6 +206,8 @@ public final class EmptyClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The putEmpty operation.
      * 
@@ -220,8 +222,7 @@ public final class EmptyClientImpl {
     public Response<Void> putEmptyWithResponse(EmptyInput input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Empty.putEmpty", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.putEmpty(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putEmpty(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -238,8 +239,7 @@ public final class EmptyClientImpl {
     public Response<EmptyOutput> getEmptyWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Empty.getEmpty", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.getEmpty(this.getEndpoint(), accept, updatedContext);
+                return service.getEmpty(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -258,9 +258,8 @@ public final class EmptyClientImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Empty.postRoundTripEmpty", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.postRoundTripEmpty(this.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.postRoundTripEmpty(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 }

@@ -99,6 +99,8 @@ public final class ModelClientsImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The client operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -121,9 +123,8 @@ public final class ModelClientsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> clientWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.client(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.client(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -148,8 +149,7 @@ public final class ModelClientsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> clientWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.clientSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.clientSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 
     /**
@@ -174,9 +174,8 @@ public final class ModelClientsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> languageWithResponseAsync(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.language(this.client.getEndpoint(), contentType, body, requestOptions, context));
+            context -> service.language(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, context));
     }
 
     /**
@@ -201,7 +200,6 @@ public final class ModelClientsImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> languageWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.languageSync(this.client.getEndpoint(), contentType, body, requestOptions, Context.NONE);
+        return service.languageSync(this.client.getEndpoint(), APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

@@ -83,7 +83,7 @@ public final class ModelWithUnwrappedArrayValuesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/payload/xml/modelWithUnwrappedArray");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -138,6 +138,8 @@ public final class ModelWithUnwrappedArrayValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -151,8 +153,7 @@ public final class ModelWithUnwrappedArrayValuesImpl {
     public Response<ModelWithUnwrappedArray> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithUnwrappedArrayValue.get",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 
@@ -170,8 +171,7 @@ public final class ModelWithUnwrappedArrayValuesImpl {
     public Response<Void> putWithResponse(ModelWithUnwrappedArray input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithUnwrappedArrayValue.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/xml";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_XML, input, updatedContext);
             });
     }
 }

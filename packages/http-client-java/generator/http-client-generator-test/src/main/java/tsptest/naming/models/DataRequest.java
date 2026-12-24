@@ -8,7 +8,6 @@ import com.azure.core.annotation.Fluent;
 import com.azure.core.annotation.Generated;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -75,20 +74,13 @@ public final class DataRequest implements JsonSerializable<DataRequest> {
      */
     @Generated
     public static DataRequest fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            DataRequest deserializedDataRequest = new DataRequest();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.naming.implementation.ClientUtils.readObject(jsonReader, DataRequest::new,
+            (deserializedDataRequest, fieldName, reader) -> {
                 if ("parameters".equals(fieldName)) {
                     deserializedDataRequest.parameters = RequestParameters.fromJson(reader);
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedDataRequest;
-        });
+            });
     }
 }

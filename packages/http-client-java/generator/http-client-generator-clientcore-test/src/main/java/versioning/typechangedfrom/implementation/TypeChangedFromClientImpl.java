@@ -137,7 +137,7 @@ public final class TypeChangedFromClientImpl {
             GeneratedCodeUtils.addQueryParameter(uriBuilder, "param", true, param, true);
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST).setUri(uriBuilder.toString());
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -174,6 +174,8 @@ public final class TypeChangedFromClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The test operation.
      * 
@@ -189,10 +191,8 @@ public final class TypeChangedFromClientImpl {
     public Response<TestModel> testWithResponse(String param, TestModel body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.TypeChangedFrom.test", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), param, contentType,
-                    accept, body, updatedContext);
+                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), param, APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }

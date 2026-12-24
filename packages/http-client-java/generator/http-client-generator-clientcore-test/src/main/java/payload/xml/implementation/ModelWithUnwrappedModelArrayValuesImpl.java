@@ -84,7 +84,7 @@ public final class ModelWithUnwrappedModelArrayValuesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/payload/xml/modelWithUnwrappedModelArray");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -139,6 +139,8 @@ public final class ModelWithUnwrappedModelArrayValuesImpl {
         }
     }
 
+    private static final String APPLICATION_XML = "application/xml";
+
     /**
      * The get operation.
      * 
@@ -152,8 +154,7 @@ public final class ModelWithUnwrappedModelArrayValuesImpl {
     public Response<ModelWithUnwrappedModelArray> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithUnwrappedModelArrayValue.get",
             requestContext, updatedContext -> {
-                final String accept = "application/xml";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_XML, updatedContext);
             });
     }
 
@@ -171,8 +172,7 @@ public final class ModelWithUnwrappedModelArrayValuesImpl {
     public Response<Void> putWithResponse(ModelWithUnwrappedModelArray input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.Xml.ModelWithUnwrappedModelArrayValue.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/xml";
-                return service.put(this.client.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_XML, input, updatedContext);
             });
     }
 }

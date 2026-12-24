@@ -66,7 +66,7 @@ import {
 } from "@typespec/compiler";
 import { $ } from "@typespec/compiler/typekit";
 import type { Authentication, HttpStatusCodeRange, HttpStatusCodesEntry } from "@typespec/http";
-import { Visibility, getAuthentication, getHeaderFieldName } from "@typespec/http";
+import { Visibility, getAuthentication } from "@typespec/http";
 import type {} from "@typespec/http-client/typekit";
 import { getSegment } from "@typespec/rest";
 import { getAddedOnVersions } from "@typespec/versioning";
@@ -303,6 +303,7 @@ export class CodeModelBuilder {
   private namespace: string;
   private baseJavaNamespace!: string;
   private sdkContext!: SdkContext;
+  private includeOperationExamples = false;
   private options: Partial<EmitterOptionsDev>;
   private codeModel: CodeModel;
   private emitterContext: EmitContext<EmitterOptions>;
@@ -399,6 +400,12 @@ export class CodeModelBuilder {
     sdkContextOptions.additionalDecorators = ["Azure\\.ClientGenerator\\.Core\\.@override"];
     this.sdkContext = await createSdkContext(this.emitterContext, LIB_NAME, sdkContextOptions);
     this.program.reportDiagnostics(this.sdkContext.diagnostics);
+    // Samples and tests consume examples only in the Azure data-plane and management generators.
+    // Missing options default to enabled in the Java launcher.
+    this.includeOperationExamples =
+      (this.sdkContext.arm || this.isAzureV1()) &&
+      (optionBoolean(this.options["generate-samples"]) !== false ||
+        optionBoolean(this.options["generate-tests"]) !== false);
 
     // metadata
     if (this.sdkContext.sdkPackage.metadata.apiVersions) {
@@ -441,6 +448,10 @@ export class CodeModelBuilder {
     if (this.sdkContext.arm) {
       // ARM
       this.codeModel.arm = true;
+      const resourceProviders = this.sdkContext.sdkPackage.metadata.resourceProviders;
+      if (resourceProviders) {
+        this.codeModel.resourceProviders = resourceProviders;
+      }
       this.options["group-etag-headers"] = false;
     }
 
@@ -1100,7 +1111,9 @@ export class CodeModelBuilder {
     const httpOperation = sdkMethod.operation;
     const operationId = groupName ? `${groupName}_${operationName}` : `${operationName}`;
 
-    const operationExamples = this.getOperationExample(sdkMethod);
+    const operationExamples = this.includeOperationExamples
+      ? this.getOperationExample(sdkMethod)
+      : undefined;
     const codeModelOperation = createOperation(operationName, sdkMethod.doc ?? "", {
       operationId: operationId,
       summary: sdkMethod.summary,
@@ -1837,8 +1850,8 @@ export class CodeModelBuilder {
   private getLroPollingHeaderName(lroMetadata: SdkLroServiceMetadata): string | undefined {
     const step = lroMetadata.statusMonitorStep;
     const link = step?.kind === "nextOperationReference" ? step.target.link : step?.target;
-    if (link?.location === "ResponseHeader" && link.property.__raw) {
-      const headerName = getHeaderFieldName(this.program, link.property.__raw).toLowerCase();
+    if (link?.location === "ResponseHeader") {
+      const headerName = link.property.serializedName.toLowerCase();
       return headerName === "operation-location" ? undefined : headerName;
     }
     return undefined;
@@ -1865,16 +1878,14 @@ export class CodeModelBuilder {
               : statusMonitorStep?.operation
             : undefined;
         const source = selection.source;
-        const header = source.property.__raw;
         if (
           statusMonitorOperation &&
           source.location === "ResponseHeader" &&
-          header &&
           statusMonitorOperation.path.includes(`{${selection.pathParameter.serializedName}}`)
         ) {
           operationId.pathTemplate = statusMonitorOperation.path;
           operationId.pathParameterSerializedName = selection.pathParameter.serializedName;
-          operationId.pollingHeaderName = getHeaderFieldName(this.program, header).toLowerCase();
+          operationId.pollingHeaderName = source.property.serializedName.toLowerCase();
         } else {
           reportDiagnostic(this.program, {
             code: "generator-warning",
@@ -3276,12 +3287,13 @@ export class CodeModelBuilder {
   }
 
   private processBooleanSchema(type: SdkBuiltInType, name: string): BooleanSchema {
-    return addSchema(
-      this.codeModel.schemas,
-      createBooleanSchema(name, type.doc ?? "", {
-        summary: type.summary,
-      }),
-    );
+    const schema = createBooleanSchema(name, type.doc ?? "", {
+      summary: type.summary,
+    });
+    if (type.encode === "string") {
+      schema.encode = type.encode;
+    }
+    return addSchema(this.codeModel.schemas, schema);
   }
 
   private processArraySchema(type: SdkArrayType, name: string): ArraySchema {

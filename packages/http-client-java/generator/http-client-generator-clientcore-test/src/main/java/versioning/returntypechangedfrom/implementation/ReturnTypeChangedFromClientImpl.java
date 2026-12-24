@@ -133,7 +133,7 @@ public final class ReturnTypeChangedFromClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/versioning/return-type-changed-from/api-version:" + version + "/test");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -170,6 +170,8 @@ public final class ReturnTypeChangedFromClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The test operation.
      * 
@@ -184,10 +186,8 @@ public final class ReturnTypeChangedFromClientImpl {
     public Response<String> testWithResponse(String body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Versioning.ReturnTypeChangedFrom.test", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), contentType, accept,
-                    body, updatedContext);
+                return service.test(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
+                    APPLICATION_JSON, body, updatedContext);
             });
     }
 }

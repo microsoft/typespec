@@ -23,7 +23,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.rest.RequestOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
@@ -171,6 +170,10 @@ public final class RepeatabilityHeadersImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String APPLICATION_MERGE_PATCH_JSON = "application/merge-patch+json";
+
     /**
      * Resource read operation template.
      * <p><strong>Response Body Schema</strong></p>
@@ -196,9 +199,8 @@ public final class RepeatabilityHeadersImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.get(this.client.getEndpoint(),
-            this.client.getServiceVersion().getVersion(), name, accept, requestOptions, context));
+            this.client.getServiceVersion().getVersion(), name, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -226,9 +228,8 @@ public final class RepeatabilityHeadersImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name, accept,
-            requestOptions, Context.NONE);
+        return service.getSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -288,25 +289,26 @@ public final class RepeatabilityHeadersImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> putWithResponseAsync(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
         return FluxUtil
             .withContext(context -> service.put(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
-                name, contentType, accept, resource, requestOptionsLocal, context));
+                name, APPLICATION_JSON, APPLICATION_JSON, resource, requestOptionsLocal, context));
     }
 
     /**
@@ -365,24 +367,25 @@ public final class RepeatabilityHeadersImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> putWithResponse(String name, BinaryData resource, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
         return service.putSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name,
-            contentType, accept, resource, requestOptionsLocal, Context.NONE);
+            APPLICATION_JSON, APPLICATION_JSON, resource, requestOptionsLocal, Context.NONE);
     }
 
     /**
@@ -427,23 +430,25 @@ public final class RepeatabilityHeadersImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> postWithResponseAsync(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
         return FluxUtil.withContext(context -> service.post(this.client.getEndpoint(),
-            this.client.getServiceVersion().getVersion(), name, accept, requestOptionsLocal, context));
+            this.client.getServiceVersion().getVersion(), name, APPLICATION_JSON, requestOptionsLocal, context));
     }
 
     /**
@@ -488,23 +493,25 @@ public final class RepeatabilityHeadersImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> postWithResponse(String name, RequestOptions requestOptions) {
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return service.postSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name, accept,
-            requestOptionsLocal, Context.NONE);
+        return service.postSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name,
+            APPLICATION_JSON, requestOptionsLocal, Context.NONE);
     }
 
     /**
@@ -556,25 +563,26 @@ public final class RepeatabilityHeadersImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> createLroWithResponseAsync(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
         return FluxUtil.withContext(
             context -> service.createLro(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name,
-                contentType, accept, resource, requestOptionsLocal, context));
+                APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, resource, requestOptionsLocal, context));
     }
 
     /**
@@ -626,24 +634,25 @@ public final class RepeatabilityHeadersImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createLroWithResponse(String name, BinaryData resource,
         RequestOptions requestOptions) {
-        final String contentType = "application/merge-patch+json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_REQUEST_ID,
+                        CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT)
+                == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(TsptestSpecialheadersCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
         return service.createLroSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(), name,
-            contentType, accept, resource, requestOptionsLocal, Context.NONE);
+            APPLICATION_MERGE_PATCH_JSON, APPLICATION_JSON, resource, requestOptionsLocal, Context.NONE);
     }
 
     /**

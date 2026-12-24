@@ -134,7 +134,7 @@ public final class SingleDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/single-discriminator/model");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -180,7 +180,7 @@ public final class SingleDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/single-discriminator/recursivemodel");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -227,7 +227,7 @@ public final class SingleDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/single-discriminator/missingdiscriminator");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -249,7 +249,7 @@ public final class SingleDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/single-discriminator/wrongdiscriminator");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -271,7 +271,7 @@ public final class SingleDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/single-discriminator/legacy-model");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -293,7 +293,7 @@ public final class SingleDiscriminatorClientImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/model/inheritance/single-discriminator/no-subtypes/model");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -348,6 +348,8 @@ public final class SingleDiscriminatorClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getModel operation.
      * 
@@ -362,8 +364,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Bird> getModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.SingleDiscriminator.getModel",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getModel(this.getEndpoint(), accept, updatedContext);
+                return service.getModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -381,8 +382,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Void> putModelWithResponse(Bird input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.SingleDiscriminator.putModel",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -400,8 +400,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Bird> getRecursiveModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.SingleDiscriminator.getRecursiveModel", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getRecursiveModel(this.getEndpoint(), accept, updatedContext);
+                return service.getRecursiveModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -419,8 +418,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Void> putRecursiveModelWithResponse(Bird input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.SingleDiscriminator.putRecursiveModel", requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putRecursiveModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putRecursiveModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -438,8 +436,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Bird> getMissingDiscriminatorWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.SingleDiscriminator.getMissingDiscriminator", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getMissingDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getMissingDiscriminator(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -457,8 +454,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Bird> getWrongDiscriminatorWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.SingleDiscriminator.getWrongDiscriminator", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getWrongDiscriminator(this.getEndpoint(), accept, updatedContext);
+                return service.getWrongDiscriminator(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -475,8 +471,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Dinosaur> getLegacyModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.SingleDiscriminator.getLegacyModel",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getLegacyModel(this.getEndpoint(), accept, updatedContext);
+                return service.getLegacyModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -493,8 +488,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Fish> getNoSubtypesModelWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.SingleDiscriminator.getNoSubtypesModel", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.getNoSubtypesModel(this.getEndpoint(), accept, updatedContext);
+                return service.getNoSubtypesModel(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -512,8 +506,7 @@ public final class SingleDiscriminatorClientImpl {
     public Response<Void> putNoSubtypesModelWithResponse(Fish input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Type.Model.Inheritance.SingleDiscriminator.putNoSubtypesModel", requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.putNoSubtypesModel(this.getEndpoint(), contentType, input, updatedContext);
+                return service.putNoSubtypesModel(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 }

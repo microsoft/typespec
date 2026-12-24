@@ -193,7 +193,7 @@ def build_browser_wheels(context):
 
 def main(playground=False):
     venv_context = create_venv_with_package_manager(_ROOT_DIR / "venv_build_wheel")
-    packages = ["build", "wheel", "setuptools==83.0.0", "pip==26.2.2"] if playground else ["build"]
+    packages = ["build", "wheel", "setuptools==84.2.1", "pip==26.2.2"] if playground else ["build"]
     install_packages(packages, venv_context)
     python_run(venv_context, "build", ["--wheel"], additional_dir="generator")
     if playground:

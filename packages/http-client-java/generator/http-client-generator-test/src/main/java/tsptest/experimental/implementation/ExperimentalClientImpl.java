@@ -182,6 +182,8 @@ public final class ExperimentalClientImpl {
             Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The read operation.
      * <p><strong>Query Parameters</strong></p>
@@ -259,10 +261,8 @@ public final class ExperimentalClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> readWithResponseAsync(
         @Preview(warningText = Preview.WARNING_TEXT) BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil.withContext(
-            context -> service.read(this.getEndpoint(), contentType, accept, body, requestOptions, context));
+        return FluxUtil.withContext(context -> service.read(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+            body, requestOptions, context));
     }
 
     /**
@@ -342,9 +342,8 @@ public final class ExperimentalClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> readWithResponse(@Preview(warningText = Preview.WARNING_TEXT) BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.readSync(this.getEndpoint(), contentType, accept, body, requestOptions, Context.NONE);
+        return service.readSync(this.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            Context.NONE);
     }
 
     /**

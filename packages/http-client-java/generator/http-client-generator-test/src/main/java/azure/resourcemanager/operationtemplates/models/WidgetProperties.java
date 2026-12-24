@@ -7,7 +7,6 @@ package azure.resourcemanager.operationtemplates.models;
 import com.azure.core.annotation.Fluent;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 
@@ -106,12 +105,8 @@ public final class WidgetProperties implements JsonSerializable<WidgetProperties
      * @throws IOException If an error occurs while reading the WidgetProperties.
      */
     public static WidgetProperties fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            WidgetProperties deserializedWidgetProperties = new WidgetProperties();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return azure.resourcemanager.operationtemplates.implementation.ResourceManagerUtils.readObject(jsonReader,
+            WidgetProperties::new, (deserializedWidgetProperties, fieldName, reader) -> {
                 if ("name".equals(fieldName)) {
                     deserializedWidgetProperties.name = reader.getString();
                 } else if ("description".equals(fieldName)) {
@@ -121,9 +116,6 @@ public final class WidgetProperties implements JsonSerializable<WidgetProperties
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedWidgetProperties;
-        });
+            });
     }
 }

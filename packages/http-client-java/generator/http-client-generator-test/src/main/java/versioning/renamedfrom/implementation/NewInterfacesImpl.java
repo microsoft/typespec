@@ -91,6 +91,8 @@ public final class NewInterfacesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The newOpInNewInterface operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -128,10 +130,9 @@ public final class NewInterfacesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> newOpInNewInterfaceWithResponseAsync(BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.newOpInNewInterface(this.client.getEndpoint(),
-            this.client.getServiceVersion().getVersion(), contentType, accept, body, requestOptions, context));
+            this.client.getServiceVersion().getVersion(), APPLICATION_JSON, APPLICATION_JSON, body, requestOptions,
+            context));
     }
 
     /**
@@ -170,9 +171,7 @@ public final class NewInterfacesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> newOpInNewInterfaceWithResponse(BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.newOpInNewInterfaceSync(this.client.getEndpoint(), this.client.getServiceVersion().getVersion(),
-            contentType, accept, body, requestOptions, Context.NONE);
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptions, Context.NONE);
     }
 }

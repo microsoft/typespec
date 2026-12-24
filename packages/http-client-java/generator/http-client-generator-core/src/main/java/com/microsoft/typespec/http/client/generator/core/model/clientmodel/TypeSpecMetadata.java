@@ -21,6 +21,7 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
     private final String artifactId;
     private final String flavor;
     private final Map<String, String> apiVersions;
+    private final List<ResourceProviderMetadata> resourceProviders;
     private final Map<String, String> crossLanguageDefinitions;
     private final List<String> generatedFiles;
     private final String crossLanguagePackageId;
@@ -28,10 +29,11 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
 
     TypeSpecMetadata(String artifactId, String flavor, Map<String, String> apiVersions,
         Map<String, String> crossLanguageDefinitions, List<String> generatedFiles, String crossLanguagePackageId,
-        String crossLanguageVersion) {
+        String crossLanguageVersion, List<ResourceProviderMetadata> resourceProviders) {
         this.artifactId = artifactId;
         this.flavor = flavor;
         this.apiVersions = apiVersions;
+        this.resourceProviders = resourceProviders;
         this.crossLanguageDefinitions = crossLanguageDefinitions;
         this.generatedFiles = generatedFiles;
         this.crossLanguagePackageId = crossLanguagePackageId;
@@ -42,6 +44,7 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
         private String artifactId;
         private String flavor;
         private Map<String, String> apiVersions;
+        private List<ResourceProviderMetadata> resourceProviders;
         private Map<String, String> crossLanguageDefinitions;
         private List<String> generatedFiles;
         private String crossLanguagePackageId;
@@ -59,6 +62,11 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
 
         public Builder apiVersions(Map<String, String> apiVersions) {
             this.apiVersions = apiVersions;
+            return this;
+        }
+
+        public Builder resourceProviders(List<ResourceProviderMetadata> resourceProviders) {
+            this.resourceProviders = resourceProviders;
             return this;
         }
 
@@ -84,7 +92,7 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
 
         public TypeSpecMetadata build() {
             return new TypeSpecMetadata(artifactId, flavor, apiVersions, crossLanguageDefinitions, generatedFiles,
-                crossLanguagePackageId, crossLanguageVersion);
+                crossLanguagePackageId, crossLanguageVersion, resourceProviders);
         }
     }
 
@@ -132,6 +140,9 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
                 writer.writeString(element);
             }
         });
+        if (resourceProviders != null) {
+            jsonWriter.writeArrayField("resourceProviders", resourceProviders, JsonWriter::writeJson);
+        }
         if (crossLanguagePackageId != null) {
             jsonWriter.writeStringField("crossLanguagePackageId", crossLanguagePackageId);
         }
@@ -166,6 +177,8 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
                     builder.flavor(reader.getString());
                 } else if ("apiVersions".equals(fieldName)) {
                     builder.apiVersions(reader.readMap(JsonReader::getString));
+                } else if ("resourceProviders".equals(fieldName)) {
+                    builder.resourceProviders(reader.readArray(ResourceProviderMetadata::fromJson));
                 } else if ("crossLanguageDefinitions".equals(fieldName)) {
                     builder.crossLanguageDefinitions(reader.readMap(JsonReader::getString));
                 } else if ("generatedFiles".equals(fieldName)) {
@@ -180,5 +193,64 @@ public final class TypeSpecMetadata implements JsonSerializable<TypeSpecMetadata
             }
             return builder.build();
         });
+    }
+
+    public static final class ResourceProviderMetadata implements JsonSerializable<ResourceProviderMetadata> {
+        private String providerNamespace;
+        private String apiVersion;
+        private List<String> resourceTypes;
+
+        public String getProviderNamespace() {
+            return providerNamespace;
+        }
+
+        public void setProviderNamespace(String providerNamespace) {
+            this.providerNamespace = providerNamespace;
+        }
+
+        public String getApiVersion() {
+            return apiVersion;
+        }
+
+        public void setApiVersion(String apiVersion) {
+            this.apiVersion = apiVersion;
+        }
+
+        public List<String> getResourceTypes() {
+            return resourceTypes;
+        }
+
+        public void setResourceTypes(List<String> resourceTypes) {
+            this.resourceTypes = resourceTypes;
+        }
+
+        @Override
+        public JsonWriter toJson(JsonWriter jsonWriter) throws IOException {
+            jsonWriter.writeStartObject().writeStringField("providerNamespace", providerNamespace);
+            if (apiVersion != null) {
+                jsonWriter.writeStringField("apiVersion", apiVersion);
+            }
+            return jsonWriter.writeArrayField("resourceTypes", resourceTypes, JsonWriter::writeString).writeEndObject();
+        }
+
+        private static ResourceProviderMetadata fromJson(JsonReader jsonReader) throws IOException {
+            return jsonReader.readObject(reader -> {
+                ResourceProviderMetadata provider = new ResourceProviderMetadata();
+                while (reader.nextToken() != JsonToken.END_OBJECT) {
+                    String fieldName = reader.getFieldName();
+                    reader.nextToken();
+                    if ("providerNamespace".equals(fieldName)) {
+                        provider.providerNamespace = reader.getString();
+                    } else if ("apiVersion".equals(fieldName)) {
+                        provider.apiVersion = reader.getString();
+                    } else if ("resourceTypes".equals(fieldName)) {
+                        provider.resourceTypes = reader.readArray(JsonReader::getString);
+                    } else {
+                        reader.skipChildren();
+                    }
+                }
+                return provider;
+            });
+        }
     }
 }

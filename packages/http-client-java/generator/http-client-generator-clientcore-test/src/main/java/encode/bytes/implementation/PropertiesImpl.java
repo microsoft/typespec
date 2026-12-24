@@ -93,7 +93,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/bytes/property/default");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -123,7 +123,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/bytes/property/base64");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -153,7 +153,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/bytes/property/base64url");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -183,7 +183,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/encode/bytes/property/base64url-array");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -220,6 +220,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The defaultMethod operation.
      * 
@@ -235,9 +237,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.Property.default", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.defaultMethod(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.defaultMethod(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -255,9 +256,8 @@ public final class PropertiesImpl {
     public Response<Base64BytesProperty> base64WithResponse(Base64BytesProperty body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.Property.base64", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.base64(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.base64(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -276,9 +276,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.Property.base64url", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.base64url(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.base64url(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 
@@ -297,9 +296,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Bytes.Property.base64urlArray", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.base64urlArray(this.client.getEndpoint(), contentType, accept, body, updatedContext);
+                return service.base64urlArray(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, body,
+                    updatedContext);
             });
     }
 }

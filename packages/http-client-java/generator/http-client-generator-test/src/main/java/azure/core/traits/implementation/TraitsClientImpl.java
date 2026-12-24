@@ -22,7 +22,6 @@ import com.azure.core.exception.ClientAuthenticationException;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceModifiedException;
 import com.azure.core.exception.ResourceNotFoundException;
-import com.azure.core.http.HttpHeaderName;
 import com.azure.core.http.HttpPipeline;
 import com.azure.core.http.HttpPipelineBuilder;
 import com.azure.core.http.policy.RetryPolicy;
@@ -193,6 +192,8 @@ public final class TraitsClientImpl {
             @BodyParam("application/json") BinaryData body, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a resource, sending and receiving headers.
      * <p><strong>Header Parameters</strong></p>
@@ -242,9 +243,8 @@ public final class TraitsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> smokeTestWithResponseAsync(int id, String foo, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.smokeTest(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), id, foo, accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), id, foo, APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -295,9 +295,8 @@ public final class TraitsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> smokeTestWithResponse(int id, String foo, RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.smokeTestSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, foo, accept,
-            requestOptions, Context.NONE);
+        return service.smokeTestSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, foo,
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -351,24 +350,23 @@ public final class TraitsClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> repeatableActionWithResponseAsync(int id, BinaryData body,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_REQUEST_ID) == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_REQUEST_ID, CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_FIRST_SENT) == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return FluxUtil.withContext(context -> service.repeatableAction(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), id, contentType, accept, body, requestOptionsLocal, context));
+        return FluxUtil
+            .withContext(context -> service.repeatableAction(this.getEndpoint(), this.getServiceVersion().getVersion(),
+                id, APPLICATION_JSON, APPLICATION_JSON, body, requestOptionsLocal, context));
     }
 
     /**
@@ -421,23 +419,21 @@ public final class TraitsClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> repeatableActionWithResponse(int id, BinaryData body, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         RequestOptions requestOptionsLocal = requestOptions == null ? new RequestOptions() : requestOptions;
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-request-id")) == null) {
+            if (requestLocal.getHeaders().get(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_REQUEST_ID) == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-request-id"), CoreUtils.randomUuid().toString());
+                    .set(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_REQUEST_ID, CoreUtils.randomUuid().toString());
             }
         });
         requestOptionsLocal.addRequestCallback(requestLocal -> {
-            if (requestLocal.getHeaders().get(HttpHeaderName.fromString("repeatability-first-sent")) == null) {
+            if (requestLocal.getHeaders().get(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_FIRST_SENT) == null) {
                 requestLocal.getHeaders()
-                    .set(HttpHeaderName.fromString("repeatability-first-sent"),
+                    .set(AzureCoreTraitsCustomHeaderNames.REPEATABILITY_FIRST_SENT,
                         DateTimeRfc1123.toRfc1123String(OffsetDateTime.now()));
             }
         });
-        return service.repeatableActionSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id, contentType,
-            accept, body, requestOptionsLocal, Context.NONE);
+        return service.repeatableActionSync(this.getEndpoint(), this.getServiceVersion().getVersion(), id,
+            APPLICATION_JSON, APPLICATION_JSON, body, requestOptionsLocal, Context.NONE);
     }
 }

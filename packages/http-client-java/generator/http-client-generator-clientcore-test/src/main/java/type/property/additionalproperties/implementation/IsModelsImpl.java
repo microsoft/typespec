@@ -83,7 +83,7 @@ public final class IsModelsImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET)
                 .setUri(endpoint + "/type/property/additionalProperties/isRecordModel");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -138,6 +138,8 @@ public final class IsModelsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get call.
      * 
@@ -151,8 +153,7 @@ public final class IsModelsImpl {
     public Response<IsModelAdditionalProperties> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.AdditionalProperties.IsModel.get",
             requestContext, updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.client.getEndpoint(), accept, updatedContext);
+                return service.get(this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 
@@ -170,8 +171,7 @@ public final class IsModelsImpl {
     public Response<Void> putWithResponse(IsModelAdditionalProperties body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Property.AdditionalProperties.IsModel.put",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.put(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
             });
     }
 }

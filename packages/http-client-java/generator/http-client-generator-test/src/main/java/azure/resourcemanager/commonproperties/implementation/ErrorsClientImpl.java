@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.commonproperties.implementation;
 
+import static azure.resourcemanager.commonproperties.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.commonproperties.fluent.ErrorsClient;
 import azure.resourcemanager.commonproperties.fluent.models.ConfidentialResourceInner;
 import azure.resourcemanager.commonproperties.models.ApiErrorException;
@@ -25,7 +27,6 @@ import com.azure.core.http.rest.Response;
 import com.azure.core.http.rest.RestProxy;
 import com.azure.core.management.exception.ManagementException;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import reactor.core.publisher.Mono;
 
 /**
@@ -100,6 +101,8 @@ public final class ErrorsClientImpl implements ErrorsClient {
             @BodyParam("application/json") ConfidentialResourceInner resource, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Get a ConfidentialResource.
      * 
@@ -113,11 +116,9 @@ public final class ErrorsClientImpl implements ErrorsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ConfidentialResourceInner>> getByResourceGroupWithResponseAsync(String resourceGroupName,
         String confidentialResourceName) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
-                this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), this.client.getApiVersion(),
+            this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -141,9 +142,8 @@ public final class ErrorsClientImpl implements ErrorsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ConfidentialResourceInner> getByResourceGroupWithResponse(String resourceGroupName,
         String confidentialResourceName, Context context) {
-        final String accept = "application/json";
         return service.getByResourceGroupSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName, accept, context);
+            this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -167,13 +167,9 @@ public final class ErrorsClientImpl implements ErrorsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<ConfidentialResourceInner>> createForUserDefinedErrorWithResponseAsync(
         String resourceGroupName, String confidentialResourceName, ConfidentialResourceInner resource) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createForUserDefinedError(this.client.getEndpoint(),
-                this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName,
-                confidentialResourceName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createForUserDefinedError(this.client.getEndpoint(),
+            this.client.getApiVersion(), this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -199,11 +195,9 @@ public final class ErrorsClientImpl implements ErrorsClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<ConfidentialResourceInner> createForUserDefinedErrorWithResponse(String resourceGroupName,
         String confidentialResourceName, ConfidentialResourceInner resource, Context context) {
-        final String contentType = "application/json";
-        final String accept = "application/json";
         return service.createForUserDefinedErrorSync(this.client.getEndpoint(), this.client.getApiVersion(),
-            this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName, contentType, accept, resource,
-            context);
+            this.client.getSubscriptionId(), resourceGroupName, confidentialResourceName, APPLICATION_JSON,
+            APPLICATION_JSON, resource, context);
     }
 
     @Override

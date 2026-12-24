@@ -80,7 +80,7 @@ public final class RetrievesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/streaming/sse/retrieve/stream");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (request != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -102,6 +102,10 @@ public final class RetrievesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The stream operation.
      * 
@@ -116,9 +120,8 @@ public final class RetrievesImpl {
     public Response<BinaryData> streamWithResponse(RetrievalRequest request, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Retrieve.stream", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "text/event-stream";
-                return service.stream(this.client.getEndpoint(), contentType, accept, request, updatedContext);
+                return service.stream(this.client.getEndpoint(), APPLICATION_JSON, TEXT_EVENT_STREAM, request,
+                    updatedContext);
             });
     }
 }

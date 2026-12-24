@@ -78,7 +78,7 @@ public final class BasicsImpl {
             RequestContext requestContext) {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/streaming/jsonl/basic/send");
-            httpRequest.getHeaders().add(HttpHeaderName.fromString("Content-Length"), String.valueOf(contentLength));
+            httpRequest.getHeaders().add(HttpHeaderName.CONTENT_LENGTH, String.valueOf(contentLength));
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
                 if (body.getLength() != null) {
@@ -103,7 +103,7 @@ public final class BasicsImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/streaming/jsonl/basic/receive");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -117,6 +117,8 @@ public final class BasicsImpl {
             return networkResponse;
         }
     }
+
+    private static final String APPLICATION_JSONL = "application/jsonl";
 
     /**
      * The send operation.
@@ -133,8 +135,7 @@ public final class BasicsImpl {
     public Response<Void> sendWithResponse(BinaryData body, long contentLength, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Jsonl.Basic.send", requestContext,
             updatedContext -> {
-                final String contentType = "application/jsonl";
-                return service.send(this.client.getEndpoint(), contentType, body, contentLength, updatedContext);
+                return service.send(this.client.getEndpoint(), APPLICATION_JSONL, body, contentLength, updatedContext);
             });
     }
 
@@ -151,8 +152,7 @@ public final class BasicsImpl {
     public Response<BinaryData> receiveWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Jsonl.Basic.receive", requestContext,
             updatedContext -> {
-                final String accept = "application/jsonl";
-                return service.receive(this.client.getEndpoint(), accept, updatedContext);
+                return service.receive(this.client.getEndpoint(), APPLICATION_JSONL, updatedContext);
             });
     }
 }

@@ -11,7 +11,6 @@ import com.azure.core.util.CoreUtils;
 import com.azure.core.util.DateTimeRfc1123;
 import com.azure.json.JsonReader;
 import com.azure.json.JsonSerializable;
-import com.azure.json.JsonToken;
 import com.azure.json.JsonWriter;
 import java.io.IOException;
 import java.time.Duration;
@@ -417,12 +416,8 @@ public final class Encoded implements JsonSerializable<Encoded> {
      */
     @Generated
     public static Encoded fromJson(JsonReader jsonReader) throws IOException {
-        return jsonReader.readObject(reader -> {
-            Encoded deserializedEncoded = new Encoded();
-            while (reader.nextToken() != JsonToken.END_OBJECT) {
-                String fieldName = reader.getFieldName();
-                reader.nextToken();
-
+        return tsptest.builtin.implementation.ClientUtils.readObject(jsonReader, Encoded::new,
+            (deserializedEncoded, fieldName, reader) -> {
                 if ("timeInSeconds".equals(fieldName)) {
                     deserializedEncoded.timeInSeconds = reader.getNullable(JsonReader::getLong);
                 } else if ("timeInSecondsFraction".equals(fieldName)) {
@@ -457,9 +452,6 @@ public final class Encoded implements JsonSerializable<Encoded> {
                 } else {
                     reader.skipChildren();
                 }
-            }
-
-            return deserializedEncoded;
-        });
+            });
     }
 }

@@ -88,7 +88,7 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.POST)
                 .setUri(endpoint + "/payload/pageable/server-driven-pagination/link/initial-post");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (body != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, "application/json");
@@ -117,7 +117,7 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
             RequestContext requestContext) {
             HttpRequest httpRequest = new HttpRequest().setMethod(HttpMethod.GET).setUri(nextLink);
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -147,6 +147,8 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The post operation.
      * 
@@ -161,8 +163,8 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
         return this.instrumentation.instrumentWithResponse(
             "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb.post", RequestContext.none(),
             updatedContext -> {
-                final String accept = "application/json";
-                Response<PostResponse> res = service.post(this.client.getEndpoint(), accept, body, updatedContext);
+                Response<PostResponse> res
+                    = service.post(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -183,8 +185,8 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
     public PagedResponse<Pet> postSinglePage(Filter body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb.post", requestContext, updatedContext -> {
-                final String accept = "application/json";
-                Response<PostResponse> res = service.post(this.client.getEndpoint(), accept, body, updatedContext);
+                Response<PostResponse> res
+                    = service.post(this.client.getEndpoint(), APPLICATION_JSON, body, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -287,9 +289,8 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
         return this.instrumentation.instrumentWithResponse(
             "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb.post", RequestContext.none(),
             updatedContext -> {
-                final String accept = "application/json";
                 Response<PostResponse> res
-                    = service.postNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.postNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);
@@ -310,9 +311,8 @@ public final class ServerDrivenPaginationAlternateInitialVerbsImpl {
     public PagedResponse<Pet> postNextSinglePage(String nextLink, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse(
             "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb.post", requestContext, updatedContext -> {
-                final String accept = "application/json";
                 Response<PostResponse> res
-                    = service.postNext(nextLink, this.client.getEndpoint(), accept, updatedContext);
+                    = service.postNext(nextLink, this.client.getEndpoint(), APPLICATION_JSON, updatedContext);
                 return new PagedResponse<>(res.getRequest(), res.getStatusCode(), res.getHeaders(),
                     res.getValue().getPets(), null, res.getValue().getNext() != null ? res.getValue().getNext() : null,
                     null, null, null);

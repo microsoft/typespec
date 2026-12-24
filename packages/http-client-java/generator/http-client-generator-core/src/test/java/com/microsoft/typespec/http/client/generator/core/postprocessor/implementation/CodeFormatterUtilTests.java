@@ -138,6 +138,33 @@ public class CodeFormatterUtilTests {
         assertEquals(formatted, CodeFormatterUtil.formatCode(Map.of("Example.java", formatted)).get(0));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "\n", "\r\n" })
+    public void separatesStaticAndOrdinaryImportsAfterSortingAndRemovingUnusedImports(String newline) {
+        String source = String.join(newline, "package test;", "import java.util.Set;",
+            "import static java.util.Collections.emptySet;", "import java.util.List;",
+            "import static java.util.Collections.emptyList;", "class Example { List<String> values = emptyList(); }",
+            "");
+
+        String formatted = CodeFormatterUtil.formatCode(Map.of("Example.java", source)).get(0);
+
+        assertTrue(formatted.contains("import static java.util.Collections.emptyList;\n\nimport java.util.List;"));
+        assertFalse(formatted.contains("import java.util.Set;"));
+        assertFalse(formatted.contains("import static java.util.Collections.emptySet;"));
+        assertEquals(formatted, CodeFormatterUtil.formatCode(Map.of("Example.java", formatted)).get(0));
+    }
+
+    @Test
+    public void retainsCommentsBetweenStaticAndOrdinaryImportsWithoutAddingBlankLinesOnEachPass() {
+        String source = String.join("\n", "package test;", "import static java.util.Collections.emptyList;", "",
+            "// List import", "import java.util.List;", "class Example { List<String> values = emptyList(); }", "");
+
+        String formatted = CodeFormatterUtil.formatCode(Map.of("Example.java", source)).get(0);
+
+        assertTrue(formatted.contains("// List import"));
+        assertEquals(formatted, CodeFormatterUtil.formatCode(Map.of("Example.java", formatted)).get(0));
+    }
+
     @Test
     public void preservesCommentsBetweenSortedImports() {
         String source = String.join("\r\n", "package test;", "import java.util.Set;", "", "import java.time.Instant;",

@@ -89,7 +89,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/numeric/property/safeint");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -119,7 +119,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/numeric/property/uint32");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -149,7 +149,7 @@ public final class PropertiesImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.POST).setUri(endpoint + "/encode/numeric/property/uint8");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             if (value != null) {
                 httpRequest.getHeaders().set(HttpHeaderName.CONTENT_TYPE, contentType);
@@ -186,6 +186,8 @@ public final class PropertiesImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The safeintAsString operation.
      * 
@@ -201,9 +203,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Numeric.Property.safeintAsString", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.safeintAsString(this.client.getEndpoint(), contentType, accept, value, updatedContext);
+                return service.safeintAsString(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+                    updatedContext);
             });
     }
 
@@ -222,10 +223,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Numeric.Property.uint32AsStringOptional",
             requestContext, updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.uint32AsStringOptional(this.client.getEndpoint(), contentType, accept, value,
-                    updatedContext);
+                return service.uint32AsStringOptional(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON,
+                    value, updatedContext);
             });
     }
 
@@ -244,9 +243,8 @@ public final class PropertiesImpl {
         RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Encode.Numeric.Property.uint8AsString", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                final String accept = "application/json";
-                return service.uint8AsString(this.client.getEndpoint(), contentType, accept, value, updatedContext);
+                return service.uint8AsString(this.client.getEndpoint(), APPLICATION_JSON, APPLICATION_JSON, value,
+                    updatedContext);
             });
     }
 }

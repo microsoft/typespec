@@ -1,3 +1,4 @@
+import { resolveVirtualPath } from "@typespec/compiler/testing";
 import { beforeEach, expect, it } from "vitest";
 import { ApiTester, compileAndDiagnose, getStandardService } from "./test-host.js";
 
@@ -20,6 +21,41 @@ it("uses deterministic default ports for project files", async () => {
   expect(launchSettings).toBeDefined();
   expect(launchSettings).toContain("https://localhost:7000;http://localhost:5000");
   expect(launchSettings).toContain("http://localhost:5000");
+});
+
+it("emits a .gitignore for build output with the project files", async () => {
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-and-project-files",
+    "skip-format": true,
+  });
+
+  const gitignore = [...result.fs.fs.entries()].find(([path]) => path.endsWith("/.gitignore"))?.[1];
+
+  expect(gitignore).toBeDefined();
+  expect(gitignore).toContain("bin/");
+  expect(gitignore).toContain("obj/");
+});
+
+it("does not emit a .gitignore when it does not emit the project files", async () => {
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-only",
+    "skip-format": true,
+  });
+
+  expect([...result.fs.fs.keys()].some((path) => path.endsWith("/.gitignore"))).toBe(false);
+});
+
+it("does not replace an existing .gitignore even with the overwrite option", async () => {
+  const gitignorePath = resolveVirtualPath("@typespec", "http-server-csharp", ".gitignore");
+  tester.fs.fs.set(gitignorePath, "node_modules/\n");
+
+  const [result] = await compileAndDiagnose(tester, getStandardService("op read(): string;"), {
+    "emit-mocks": "mocks-and-project-files",
+    "skip-format": true,
+    overwrite: true,
+  });
+
+  expect(result.fs.fs.get(gitignorePath)).toBe("node_modules/\n");
 });
 
 it("uses C# type names for generated type files", async () => {

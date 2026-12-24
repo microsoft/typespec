@@ -4,6 +4,8 @@
 
 package azure.resourcemanager.multiservice.combined.implementation;
 
+import static azure.resourcemanager.multiservice.combined.implementation.ResourceManagerUtils.withContext;
+
 import azure.resourcemanager.multiservice.combined.fluent.DisksClient;
 import azure.resourcemanager.multiservice.combined.fluent.models.DiskInner;
 import com.azure.core.annotation.BodyParam;
@@ -26,7 +28,6 @@ import com.azure.core.management.exception.ManagementException;
 import com.azure.core.management.polling.PollResult;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
-import com.azure.core.util.FluxUtil;
 import com.azure.core.util.polling.PollerFlux;
 import com.azure.core.util.polling.SyncPoller;
 import java.nio.ByteBuffer;
@@ -100,6 +101,10 @@ public final class DisksClientImpl implements DisksClient {
             @BodyParam("application/json") DiskInner resource, Context context);
     }
 
+    private static final String TWO_ZERO_TWO_FIVE_ZERO_ONE_ZERO_TWO = "2025-01-02";
+
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * Gets information about a disk.
      * 
@@ -112,12 +117,10 @@ public final class DisksClientImpl implements DisksClient {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<DiskInner>> getByResourceGroupWithResponseAsync(String resourceGroupName, String diskName) {
-        final String apiVersion = "2025-01-02";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getByResourceGroup(this.client.getEndpoint(), apiVersion,
-                this.client.getSubscriptionId(), resourceGroupName, diskName, accept, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(
+            context -> service.getByResourceGroup(this.client.getEndpoint(), TWO_ZERO_TWO_FIVE_ZERO_ONE_ZERO_TWO,
+                this.client.getSubscriptionId(), resourceGroupName, diskName, APPLICATION_JSON, context),
+            () -> this.client.getContext());
     }
 
     /**
@@ -140,10 +143,8 @@ public final class DisksClientImpl implements DisksClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<DiskInner> getByResourceGroupWithResponse(String resourceGroupName, String diskName,
         Context context) {
-        final String apiVersion = "2025-01-02";
-        final String accept = "application/json";
-        return service.getByResourceGroupSync(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-            resourceGroupName, diskName, accept, context);
+        return service.getByResourceGroupSync(this.client.getEndpoint(), TWO_ZERO_TWO_FIVE_ZERO_ONE_ZERO_TWO,
+            this.client.getSubscriptionId(), resourceGroupName, diskName, APPLICATION_JSON, context);
     }
 
     @Override
@@ -166,13 +167,9 @@ public final class DisksClientImpl implements DisksClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<Flux<ByteBuffer>>> createOrUpdateWithResponseAsync(String resourceGroupName, String diskName,
         DiskInner resource) {
-        final String apiVersion = "2025-01-02";
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.createOrUpdate(this.client.getEndpoint(), apiVersion,
-                this.client.getSubscriptionId(), resourceGroupName, diskName, contentType, accept, resource, context))
-            .contextWrite(context -> context.putAll(FluxUtil.toReactorContext(this.client.getContext()).readOnly()));
+        return withContext(context -> service.createOrUpdate(this.client.getEndpoint(),
+            TWO_ZERO_TWO_FIVE_ZERO_ONE_ZERO_TWO, this.client.getSubscriptionId(), resourceGroupName, diskName,
+            APPLICATION_JSON, APPLICATION_JSON, resource, context), () -> this.client.getContext());
     }
 
     /**
@@ -207,11 +204,9 @@ public final class DisksClientImpl implements DisksClient {
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> createOrUpdateWithResponse(String resourceGroupName, String diskName,
         DiskInner resource, Context context) {
-        final String apiVersion = "2025-01-02";
-        final String contentType = "application/json";
-        final String accept = "application/json";
-        return service.createOrUpdateSync(this.client.getEndpoint(), apiVersion, this.client.getSubscriptionId(),
-            resourceGroupName, diskName, contentType, accept, resource, context);
+        return service.createOrUpdateSync(this.client.getEndpoint(), TWO_ZERO_TWO_FIVE_ZERO_ONE_ZERO_TWO,
+            this.client.getSubscriptionId(), resourceGroupName, diskName, APPLICATION_JSON, APPLICATION_JSON, resource,
+            context);
     }
 
     /**

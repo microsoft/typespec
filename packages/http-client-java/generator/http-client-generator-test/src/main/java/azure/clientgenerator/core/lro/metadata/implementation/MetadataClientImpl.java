@@ -255,6 +255,8 @@ public final class MetadataClientImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getContentAnalysisStatus operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -288,9 +290,8 @@ public final class MetadataClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getContentAnalysisStatusWithResponseAsync(String operationId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getContentAnalysisStatus(this.getEndpoint(), operationId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -326,9 +327,8 @@ public final class MetadataClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getContentAnalysisStatusWithResponse(String operationId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return service.getContentAnalysisStatusSync(this.getEndpoint(), operationId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, Context.NONE);
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -531,9 +531,8 @@ public final class MetadataClientImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getLanguageJobStatusWithResponseAsync(String jobId,
         RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.getLanguageJobStatus(this.getEndpoint(), jobId,
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -592,9 +591,8 @@ public final class MetadataClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getLanguageJobStatusWithResponse(String jobId, RequestOptions requestOptions) {
-        final String accept = "application/json";
         return service.getLanguageJobStatusSync(this.getEndpoint(), jobId, this.getServiceVersion().getVersion(),
-            accept, requestOptions, Context.NONE);
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -652,9 +650,8 @@ public final class MetadataClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> analyzeJobWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.analyzeJob(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -712,9 +709,8 @@ public final class MetadataClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> analyzeJobWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.analyzeJobSync(this.getEndpoint(), this.getServiceVersion().getVersion(), accept, requestOptions,
-            Context.NONE);
+        return service.analyzeJobSync(this.getEndpoint(), this.getServiceVersion().getVersion(), APPLICATION_JSON,
+            requestOptions, Context.NONE);
     }
 
     /**
@@ -1043,9 +1039,8 @@ public final class MetadataClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Mono<Response<BinaryData>> analyzeJobWithFailureWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(context -> service.analyzeJobWithFailure(this.getEndpoint(),
-            this.getServiceVersion().getVersion(), accept, requestOptions, context));
+            this.getServiceVersion().getVersion(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -1103,9 +1098,8 @@ public final class MetadataClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     private Response<BinaryData> analyzeJobWithFailureWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.analyzeJobWithFailureSync(this.getEndpoint(), this.getServiceVersion().getVersion(), accept,
-            requestOptions, Context.NONE);
+        return service.analyzeJobWithFailureSync(this.getEndpoint(), this.getServiceVersion().getVersion(),
+            APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**

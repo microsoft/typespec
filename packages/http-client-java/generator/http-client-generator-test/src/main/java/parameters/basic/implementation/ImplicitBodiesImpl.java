@@ -79,6 +79,8 @@ public final class ImplicitBodiesImpl {
             RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The simple operation.
      * <p><strong>Request Body Schema</strong></p>
@@ -102,9 +104,8 @@ public final class ImplicitBodiesImpl {
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> simpleWithResponseInternalAsync(BinaryData simpleRequest,
         RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil.withContext(
-            context -> service.simple(this.client.getEndpoint(), contentType, simpleRequest, requestOptions, context));
+        return FluxUtil.withContext(context -> service.simple(this.client.getEndpoint(), APPLICATION_JSON,
+            simpleRequest, requestOptions, context));
     }
 
     /**
@@ -129,7 +130,7 @@ public final class ImplicitBodiesImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> simpleWithResponseInternal(BinaryData simpleRequest, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.simpleSync(this.client.getEndpoint(), contentType, simpleRequest, requestOptions, Context.NONE);
+        return service.simpleSync(this.client.getEndpoint(), APPLICATION_JSON, simpleRequest, requestOptions,
+            Context.NONE);
     }
 }

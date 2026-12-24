@@ -115,7 +115,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             Name = type.IsGenericType ? type.Name.Substring(0, type.Name.IndexOf('`')) : type.Name;
             IsValueType = type.IsValueType;
             Namespace = type.Namespace ?? string.Empty;
-            IsPublic = type.IsPublic && arguments.All(t => t.IsPublic);
+            IsPublic = (type.IsPublic || type.IsNestedPublic) && arguments.All(t => t.IsPublic);
             // open generic parameter such as the `T` in `List<T>` is considered as declared inside the `List<T>` type as well, but we just want this to be the pure nested type, therefore here we exclude the open generic parameter scenario
             // for a closed generic parameter such as the `string` in `List<string>`, it is just an ordinary type without a `DeclaringType`.
             DeclaringType = type.DeclaringType is not null && !type.IsGenericParameter ? new CSharpType(type.DeclaringType) : null;
@@ -123,7 +123,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             Arguments = arguments;
             IsNullable = isNullable;
 
-            IsStruct = type.IsValueType;
+            // A C# enum is a value type, but it is a fixed enum, not an extensible (struct) one.
+            IsStruct = type.IsValueType && !type.IsEnum;
             BaseType = type.BaseType ?? (CSharpType?)null;
             _underlyingType = type.IsEnum ? Enum.GetUnderlyingType(type) : null;
         }
@@ -541,7 +542,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             }
 
             return Name == type.Name && Namespace == type.Namespace && IsValueType == type.IsValueType && AreArgumentsEqual(Arguments, type.GetGenericArguments())
-                && IsEnum == type.IsEnum && IsStruct == type.IsValueType && IsPublic == type.IsPublic
+                && IsEnum == type.IsEnum && IsStruct == (type.IsValueType && !type.IsEnum) && IsPublic == type.IsPublic
                 && ((type.IsEnum && _underlyingType! == type.GetEnumUnderlyingType()) || !type.IsEnum);
         }
 
@@ -720,8 +721,50 @@ namespace Microsoft.TypeSpec.Generator.Primitives
                 return Name == other.Name;
             }
 
+            if (GetFullyQualifiedNameLength() != other.GetFullyQualifiedNameLength())
+            {
+                return false;
+            }
+
+            var leftName = Name.AsSpan();
+            var rightName = other.Name.AsSpan();
+            if (DeclaringType is null && other.DeclaringType is null)
+            {
+                if (leftName.Length == rightName.Length)
+                {
+                    return leftName.SequenceEqual(rightName) &&
+                        Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
+                }
+
+                // Equal total length with different simple-name lengths can only match if the
+                // longer simple name has '.' at the shorter type's namespace separator boundary.
+                var diff = leftName.Length - rightName.Length;
+                var boundaryChar = diff > 0 ? leftName[diff - 1] : rightName[-diff - 1];
+                if (boundaryChar != '.')
+                {
+                    return false;
+                }
+            }
+            else if (DeclaringType is not null && other.DeclaringType is not null)
+            {
+                var leftDeclaring = DeclaringType.Name.AsSpan();
+                var rightDeclaring = other.DeclaringType.Name.AsSpan();
+                if (leftName.Length == rightName.Length && leftDeclaring.Length == rightDeclaring.Length)
+                {
+                    return leftName.SequenceEqual(rightName) &&
+                        leftDeclaring.SequenceEqual(rightDeclaring) &&
+                        Namespace.AsSpan().SequenceEqual(other.Namespace.AsSpan());
+                }
+            }
+
             return FullyQualifiedName == other.FullyQualifiedName;
         }
+
+        private int GetFullyQualifiedNameLength() =>
+            (Namespace?.Length ?? 0) +
+            1 +
+            (DeclaringType is null ? 0 : (DeclaringType.Name?.Length ?? 0) + 1) +
+            (Name?.Length ?? 0);
 
         /// <summary>
         /// This function is used to create a new CSharpType instance with a literal value.

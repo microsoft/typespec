@@ -174,6 +174,7 @@ const diagnostics = {
       noInstance: `Cannot reference template instances.`,
       noModelExpression: `Cannot augment model expressions.`,
       noUnionExpression: `Cannot augment union expressions.`,
+      noTemplateParameter: `Cannot augment a template parameter.`,
     },
   },
   "duplicate-decorator": {

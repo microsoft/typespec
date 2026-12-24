@@ -100,6 +100,8 @@ public final class FormDataHttpPartsNonStringsImpl {
         }
     }
 
+    private static final String MULTIPART_FORM_DATA = "multipart/form-data";
+
     /**
      * Test content-type: multipart/form-data for non string.
      * 
@@ -114,8 +116,7 @@ public final class FormDataHttpPartsNonStringsImpl {
     public Response<Void> floatMethodWithResponse(FloatRequest body, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Payload.MultiPart.FormData.HttpParts.NonString.float",
             requestContext, updatedContext -> {
-                final String contentType = "multipart/form-data";
-                return service.floatMethod(this.client.getEndpoint(), contentType, body, updatedContext);
+                return service.floatMethod(this.client.getEndpoint(), MULTIPART_FORM_DATA, body, updatedContext);
             });
     }
 }

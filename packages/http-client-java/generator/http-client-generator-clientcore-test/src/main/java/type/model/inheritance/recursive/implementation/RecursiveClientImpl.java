@@ -140,7 +140,7 @@ public final class RecursiveClientImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/type/model/inheritance/recursive");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -170,6 +170,8 @@ public final class RecursiveClientImpl {
         }
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The put operation.
      * 
@@ -184,8 +186,7 @@ public final class RecursiveClientImpl {
     public Response<Void> putWithResponse(Extension input, RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.Recursive.put", requestContext,
             updatedContext -> {
-                final String contentType = "application/json";
-                return service.put(this.getEndpoint(), contentType, input, updatedContext);
+                return service.put(this.getEndpoint(), APPLICATION_JSON, input, updatedContext);
             });
     }
 
@@ -202,8 +203,7 @@ public final class RecursiveClientImpl {
     public Response<Extension> getWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Type.Model.Inheritance.Recursive.get", requestContext,
             updatedContext -> {
-                final String accept = "application/json";
-                return service.get(this.getEndpoint(), accept, updatedContext);
+                return service.get(this.getEndpoint(), APPLICATION_JSON, updatedContext);
             });
     }
 }

@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.Extensions.Configuration;
+using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
@@ -171,6 +173,51 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         }
 
         internal IReadOnlyDictionary<EnumProvider, PropertyProvider>? VersionProperties => field ??= BuildVersionProperties();
+
+        /// <summary>
+        /// Whether the generated <see cref="IConfigurationSection"/> constructor that binds <see cref="VersionProperties"/>
+        /// is emitted. Custom code replaces it by declaring a constructor with the same signature, or removes it with
+        /// <c>CodeGenSuppress</c>; the version keys read from configuration are then unknown.
+        /// </summary>
+        internal bool BindsVersionPropertiesFromConfiguration => _bindsVersionPropertiesFromConfiguration ??= BuildBindsVersionPropertiesFromConfiguration();
+        private bool? _bindsVersionPropertiesFromConfiguration;
+
+        private bool BuildBindsVersionPropertiesFromConfiguration() =>
+            VersionProperties != null &&
+            Constructors.Any(c => c.Signature.Parameters.Any(p => p.Type.Equals(ClientSettingsProvider.IConfigurationSectionType)));
+
+        /// <summary>
+        /// Gets the service version strings of <paramref name="serviceVersionEnum"/>, or <c>null</c> if any of them is unknown.
+        /// A version declared only in custom code has no version string in the input, so the generator falls back to the
+        /// member's C# name (e.g. <c>V2022_05_13</c>), which is not a valid service version.
+        /// </summary>
+        internal IReadOnlyList<string>? GetKnownServiceVersionValues(EnumProvider serviceVersionEnum)
+        {
+            var inputValues = new HashSet<string>(StringComparer.Ordinal);
+            if (_serviceVersionsEnums.Value is { } serviceVersionsEnums)
+            {
+                foreach (var (inputEnum, enumProvider) in serviceVersionsEnums)
+                {
+                    if (enumProvider == serviceVersionEnum)
+                    {
+                        inputValues.UnionWith(inputEnum.Values.Select(v => v.Value).OfType<string>());
+                    }
+                }
+            }
+
+            var values = new List<string>(serviceVersionEnum.EnumValues.Count);
+            foreach (var member in serviceVersionEnum.EnumValues)
+            {
+                if (member.Value is not string value ||
+                    (value == member.Name && !inputValues.Contains(value)))
+                {
+                    return null;
+                }
+                values.Add(value);
+            }
+
+            return values;
+        }
 
         private Dictionary<EnumProvider, PropertyProvider>? BuildVersionProperties()
         {
@@ -426,7 +473,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // if (section is null || !section.Exists()) { return; }
-            var guardCondition = sectionParam.Is(Null).Or(Not(sectionParam.Invoke("Exists")));
+            var guardCondition = sectionParam.Is(Null).Or(Not(sectionParam.As<IConfigurationSection>().Exists()));
             var guardStatement = new IfStatement(guardCondition) { Return() };
 
             body.Add(guardStatement);

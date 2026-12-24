@@ -75,7 +75,7 @@ public final class UnnamedsImpl {
             HttpRequest httpRequest
                 = new HttpRequest().setMethod(HttpMethod.GET).setUri(endpoint + "/streaming/sse/unnamed/receive");
             if (accept != null) {
-                httpRequest.getHeaders().add(HttpHeaderName.fromString("Accept"), accept);
+                httpRequest.getHeaders().add(HttpHeaderName.ACCEPT, accept);
             }
             httpRequest.setContext(requestContext);
             httpRequest.getContext().getRequestCallback().accept(httpRequest);
@@ -90,6 +90,8 @@ public final class UnnamedsImpl {
         }
     }
 
+    private static final String TEXT_EVENT_STREAM = "text/event-stream";
+
     /**
      * The receive operation.
      * 
@@ -103,8 +105,7 @@ public final class UnnamedsImpl {
     public Response<BinaryData> receiveWithResponse(RequestContext requestContext) {
         return this.instrumentation.instrumentWithResponse("Streaming.Sse.Unnamed.receive", requestContext,
             updatedContext -> {
-                final String accept = "text/event-stream";
-                return service.receive(this.client.getEndpoint(), accept, updatedContext);
+                return service.receive(this.client.getEndpoint(), TEXT_EVENT_STREAM, updatedContext);
             });
     }
 }

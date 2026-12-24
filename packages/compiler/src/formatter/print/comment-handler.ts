@@ -56,7 +56,14 @@ function addEmptyDeclarationComment({ comment }: CommentContext) {
   switch (enclosingNode.kind) {
     case SyntaxKind.InterfaceStatement:
       isEmptyDeclarationBody =
-        enclosingNode.operations.length === 0 && precedingNode.kind === SyntaxKind.Identifier;
+        enclosingNode.operations.length === 0 &&
+        (precedingNode.kind === SyntaxKind.Identifier ||
+          (enclosingNode.extends as readonly Node[]).includes(precedingNode));
+      break;
+    case SyntaxKind.EnumStatement:
+    case SyntaxKind.EnumDeclarationExpression:
+      isEmptyDeclarationBody =
+        enclosingNode.members.length === 0 && precedingNode === enclosingNode.id;
       break;
     case SyntaxKind.ModelStatement:
     case SyntaxKind.ModelDeclarationExpression:

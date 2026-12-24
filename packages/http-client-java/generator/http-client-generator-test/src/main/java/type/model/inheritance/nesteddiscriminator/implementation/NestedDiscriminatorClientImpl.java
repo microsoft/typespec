@@ -240,6 +240,8 @@ public final class NestedDiscriminatorClientImpl {
             @HeaderParam("Accept") String accept, RequestOptions requestOptions, Context context);
     }
 
+    private static final String APPLICATION_JSON = "application/json";
+
     /**
      * The getModel operation.
      * <p><strong>Response Body Schema</strong></p>
@@ -263,8 +265,8 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getModelWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil.withContext(context -> service.getModel(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil
+            .withContext(context -> service.getModel(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -290,8 +292,7 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getModelWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getModelSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getModelSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -317,9 +318,8 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return FluxUtil
-            .withContext(context -> service.putModel(this.getEndpoint(), contentType, input, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.putModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -345,8 +345,7 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -372,9 +371,8 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getRecursiveModelWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getRecursiveModel(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getRecursiveModel(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -400,8 +398,7 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getRecursiveModelWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getRecursiveModelSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getRecursiveModelSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -427,9 +424,8 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<Void>> putRecursiveModelWithResponseAsync(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
         return FluxUtil.withContext(
-            context -> service.putRecursiveModel(this.getEndpoint(), contentType, input, requestOptions, context));
+            context -> service.putRecursiveModel(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, context));
     }
 
     /**
@@ -455,8 +451,7 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<Void> putRecursiveModelWithResponse(BinaryData input, RequestOptions requestOptions) {
-        final String contentType = "application/json";
-        return service.putRecursiveModelSync(this.getEndpoint(), contentType, input, requestOptions, Context.NONE);
+        return service.putRecursiveModelSync(this.getEndpoint(), APPLICATION_JSON, input, requestOptions, Context.NONE);
     }
 
     /**
@@ -482,9 +477,8 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getMissingDiscriminatorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
         return FluxUtil.withContext(
-            context -> service.getMissingDiscriminator(this.getEndpoint(), accept, requestOptions, context));
+            context -> service.getMissingDiscriminator(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -510,8 +504,7 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getMissingDiscriminatorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getMissingDiscriminatorSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getMissingDiscriminatorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 
     /**
@@ -537,9 +530,8 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Mono<Response<BinaryData>> getWrongDiscriminatorWithResponseAsync(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return FluxUtil
-            .withContext(context -> service.getWrongDiscriminator(this.getEndpoint(), accept, requestOptions, context));
+        return FluxUtil.withContext(
+            context -> service.getWrongDiscriminator(this.getEndpoint(), APPLICATION_JSON, requestOptions, context));
     }
 
     /**
@@ -565,7 +557,6 @@ public final class NestedDiscriminatorClientImpl {
      */
     @ServiceMethod(returns = ReturnType.SINGLE)
     public Response<BinaryData> getWrongDiscriminatorWithResponse(RequestOptions requestOptions) {
-        final String accept = "application/json";
-        return service.getWrongDiscriminatorSync(this.getEndpoint(), accept, requestOptions, Context.NONE);
+        return service.getWrongDiscriminatorSync(this.getEndpoint(), APPLICATION_JSON, requestOptions, Context.NONE);
     }
 }
