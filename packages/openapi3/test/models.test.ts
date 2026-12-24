@@ -926,6 +926,19 @@ worksFor(supportedVersions, ({ diagnoseOpenApiFor, oapiForModel, openApiFor, ver
     expectDiagnostics(diagnostics, [{ code: "@typespec/openapi3/inline-cycle" }]);
   });
 
+  it("detects cycles in model expression", async () => {
+    const diagnostics = await diagnoseOpenApiFor(
+      `
+      model Test {
+        nested: { b: string; parent?: Test.nested::type };
+      }
+      op get(): Test;
+      `,
+    );
+
+    expectDiagnostics(diagnostics, [{ code: "@typespec/openapi3/inline-cycle" }]);
+  });
+
   it("excludes properties with type 'never'", async () => {
     const res = await oapiForModel(
       "Bar",

@@ -7,6 +7,7 @@ import {
   type EmitterOutput,
   ObjectBuilder,
   Placeholder,
+  type ReferenceCycle,
   type Scope,
   type SourceFile,
   type SourceFileScope,
@@ -508,6 +509,22 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
     const schema = new ObjectBuilder(refSchema.value);
     this.#applyConstraints(property, schema);
     return schema;
+  }
+
+  circularReference(
+    target: EmitEntity<Record<string, any>>,
+    scope: Scope<Record<string, any>> | undefined,
+    cycle: ReferenceCycle,
+  ): Record<string, any> | EmitEntity<Record<string, any>> {
+    if (!cycle.containsDeclaration) {
+      reportDiagnostic(this.emitter.getProgram(), {
+        code: "inline-cycle",
+        format: { type: cycle.toString() },
+        target: cycle.first.type,
+      });
+      return {};
+    }
+    return super.circularReference(target, scope, cycle);
   }
 
   reference(
