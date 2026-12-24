@@ -2623,11 +2623,16 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       });
 
       symbolLinks.type = type;
+      // Apply the merged symbol's augment decorators once, after all inline decorators.
+      const lastDeclaration = mergedSymbol.declarations.findLast(
+        (declaration) => declaration.kind === SyntaxKind.NamespaceStatement,
+      );
       for (const sourceNode of mergedSymbol.declarations) {
-        // namespaces created from TypeSpec scripts don't have decorators
         if (sourceNode.kind !== SyntaxKind.NamespaceStatement) continue;
         type.decorators = type.decorators.concat(
-          checkDecorators(CheckContext.DEFAULT, type, sourceNode),
+          checkDecorators(CheckContext.DEFAULT, type, sourceNode, {
+            includeAugmentDecorators: sourceNode === lastDeclaration,
+          }),
         );
       }
       finishType(type);
@@ -7501,13 +7506,16 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     ctx: CheckContext,
     targetType: Type,
     node: Node & { decorators: readonly DecoratorExpressionNode[] },
+    { includeAugmentDecorators = true } = {},
   ) {
     const sym = isMemberNode(node)
       ? (getSymbolForMember(node) ?? node.symbol)
       : getMergedSymbol(node.symbol);
     const decorators: DecoratorApplication[] = [];
 
-    const augmentDecoratorNodes = resolver.getAugmentDecoratorsForSym(sym);
+    const augmentDecoratorNodes = includeAugmentDecorators
+      ? resolver.getAugmentDecoratorsForSym(sym)
+      : [];
     const decoratorNodes = [
       ...augmentDecoratorNodes, // the first decorator will be executed at last, so augmented decorator should be placed at first.
       ...node.decorators,
