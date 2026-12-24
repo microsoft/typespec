@@ -1696,6 +1696,16 @@ model Foo {}
         `union Foo {\n  bar: string, // note\n}`,
       ],
       [
+        "block comment after a quoted union variant name",
+        `union Foo {\n  "bar" /* note */: string,\n}`,
+        `union Foo {\n  bar: /* note */ string,\n}`,
+      ],
+      [
+        "line comment after a quoted union variant name",
+        `union Foo {\n  "bar" // note\n    : string,\n}`,
+        `union Foo {\n  bar: string, // note\n}`,
+      ],
+      [
         "object literal property",
         `const foo = #{ bar: // note\n 1 };`,
         `const foo = #{\n  bar: 1, // note\n};`,

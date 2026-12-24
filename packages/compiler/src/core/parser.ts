@@ -818,6 +818,8 @@ function createParser(code: string | SourceFile, options: ParseOptions = {}): Pa
           kind: SyntaxKind.Identifier,
           sv: idOrExpr.value,
           ...finishNode(idOrExpr.pos),
+          // The colon is already parsed and is not part of the name.
+          end: idOrExpr.end,
         };
       } else {
         const target = idOrExpr.target;
