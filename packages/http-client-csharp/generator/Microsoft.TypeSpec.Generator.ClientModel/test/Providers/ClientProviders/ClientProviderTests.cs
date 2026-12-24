@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP IPXYZ
 
 using System;
 using System.ClientModel;

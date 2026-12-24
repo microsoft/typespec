@@ -1,3 +1,5 @@
+<!-- cspell:ignore IPHTTP -->
+
 # Automatic naming conversions
 
 The C# HTTP client emitter converts TypeSpec names into C# identifiers and applies additional .NET
