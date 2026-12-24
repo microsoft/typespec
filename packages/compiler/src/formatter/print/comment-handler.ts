@@ -19,16 +19,16 @@ export const commentHandler: Printer<Node>["handleComments"] = {
       addEmptyDeclarationComment,
       addCommentBetweenAnnotationsAndNode,
       addOwnLineCommentAfterMemberName,
-      addLineCommentBeforeMultilineDefault,
+      addCommentBeforeMultilineDefault,
       handleOnlyComments,
     ].some((x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment })),
   remaining: (comment, text, options, ast, isLastComment) =>
-    [addInlineCommentAfterMemberName, handleOnlyComments].some((x) =>
-      x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
+    [addInlineCommentAfterMemberName, addCommentBeforeMultilineDefault, handleOnlyComments].some(
+      (x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
     ),
   endOfLine: (comment, text, options, ast, isLastComment) =>
-    [addCommentAfterMemberName, addLineCommentBeforeMultilineDefault, handleOnlyComments].some(
-      (x) => x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
+    [addCommentAfterMemberName, addCommentBeforeMultilineDefault, handleOnlyComments].some((x) =>
+      x({ comment, text, options, ast: ast as TypeSpecScriptNode, isLastComment }),
     ),
 };
 
@@ -157,6 +157,35 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
   return undefined;
 }
 
+/** Find the comments in a range that has only punctuation, whitespace and comments. */
+function findComments(text: string, pos: number, end: number): TextRange[] {
+  return [...text.slice(pos, end).matchAll(/\/\/.*|\/\*[\s\S]*?\*\//g)].map((m) => ({
+    pos: pos + m.index,
+    end: pos + m.index + m[0].length,
+  }));
+}
+
+function isDocComment(comment: TextRange, text: string) {
+  return text.startsWith("/**", comment.pos);
+}
+
+/**
+ * Returns the comments between the type of a model property and its multi-line default, when one
+ * of them is a line comment. That one can't stay there, see `isLineCommentBeforeMultilineDefault`,
+ * so every comment from the property name to the default moves with it to keep their order.
+ */
+function getCommentsMovedFromMultilineDefault(member: Node, text: string): TextRange[] {
+  if (
+    member.kind !== SyntaxKind.ModelProperty ||
+    member.default === undefined ||
+    !text.slice(member.default.pos, member.default.end).includes("\n")
+  ) {
+    return [];
+  }
+  const comments = findComments(text, member.value.end, member.default.pos);
+  return comments.some((c) => text.startsWith("//", c.pos)) ? comments : [];
+}
+
 /**
  * Attach a comment between a member name and its value with `attach` (above the member when
  * omitted), unless the comment would change meaning or order there:
@@ -165,7 +194,7 @@ function getMemberWithCommentAfterName({ precedingNode, enclosingNode }: Comment
  * - A comment followed by a comment on a later line goes above the member with it, so their order
  *   is kept.
  * - A line comment before a multi-line default goes above the member, see
- *   `isLineCommentBeforeMultilineDefault`.
+ *   `isLineCommentBeforeMultilineDefault`. The comments before it go with it.
  * - When the group has a doc comment, every comment in it stays after the member name, in order.
  */
 function addCommentAfterMemberNameWith(
@@ -179,16 +208,16 @@ function addCommentAfterMemberNameWith(
   const value = member.value;
   // The comment follows the member name, so it is the preceding node.
   const nameEnd = comment.precedingNode?.end ?? comment.pos;
-  const isDocComment = (c: TextRange) => text.startsWith("/**", c.pos);
-  // Only `?`, `:`, whitespace and comments are between the name and the value.
-  const others = [...text.slice(nameEnd, value.pos).matchAll(/\/\/.*|\/\*[\s\S]*?\*\//g)]
-    .map((m) => ({ pos: nameEnd + m.index, end: nameEnd + m.index + m[0].length }))
-    .filter((c) => c.pos !== comment.pos);
+  const moved = getCommentsMovedFromMultilineDefault(member, text);
+  const others = [...findComments(text, nameEnd, value.pos), ...moved].filter(
+    (c) => c.pos !== comment.pos,
+  );
   const goesAboveMember =
     !attach ||
+    moved.length > 0 ||
     isLineCommentBeforeMultilineDefault(comment, text) ||
     others.some((c) => c.pos > comment.pos && text.slice(comment.end, c.pos).includes("\n"));
-  if (isDocComment(comment) || others.some(isDocComment)) {
+  if ([comment, ...others].some((c) => isDocComment(c, text))) {
     util.addDanglingComment(member, comment, undefined);
   } else if (goesAboveMember) {
     util.addLeadingComment(member, comment);
@@ -254,20 +283,25 @@ function isLineCommentBeforeMultilineDefault({ kind, enclosingNode }: CommentNod
 }
 
 /**
- * Print a line comment between the type of a model property and its multi-line default before the
- * property.
+ * Print the comments between the type of a model property and its multi-line default before the
+ * property, or after its name when one of the property's comments is a doc comment.
  */
-function addLineCommentBeforeMultilineDefault({ comment, text }: CommentContext) {
+function addCommentBeforeMultilineDefault({ comment, text }: CommentContext) {
   const { enclosingNode, precedingNode } = comment;
-  if (
-    enclosingNode?.kind === SyntaxKind.ModelProperty &&
-    precedingNode === enclosingNode.value &&
-    isLineCommentBeforeMultilineDefault(comment, text)
-  ) {
-    util.addLeadingComment(enclosingNode, comment);
-    return true;
+  if (enclosingNode?.kind !== SyntaxKind.ModelProperty || precedingNode !== enclosingNode.value) {
+    return false;
   }
-  return false;
+  const moved = getCommentsMovedFromMultilineDefault(enclosingNode, text);
+  if (!moved.some((c) => c.pos === comment.pos)) {
+    return false;
+  }
+  const group = [...findComments(text, enclosingNode.id.end, enclosingNode.value.pos), ...moved];
+  if (group.some((c) => isDocComment(c, text))) {
+    util.addDanglingComment(enclosingNode, comment, undefined);
+  } else {
+    util.addLeadingComment(enclosingNode, comment);
+  }
+  return true;
 }
 
 function handleOnlyComments({ comment, ast, isLastComment }: CommentContext) {

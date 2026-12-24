@@ -1674,6 +1674,21 @@ model Foo {}
         `model Foo {\n  bar: // first\n    string // second\n    = """\n    text\n    """;\n  baz: int32;\n}`,
         `model Foo {\n  // first\n  // second\n  bar: string = """\n    text\n    """;\n\n  baz: int32;\n}`,
       ],
+      [
+        "model property with a block comment before the value and a line comment before a triple-quoted default",
+        `model Foo {\n  bar: /* first */ string // second\n    = """\n    text\n    """;\n}`,
+        `model Foo {\n  /* first */ // second\n  bar: string = """\n    text\n    """;\n}`,
+      ],
+      [
+        "model property with a doc comment before the value and a line comment before a triple-quoted default",
+        `model Foo {\n  bar: /** first */ string // second\n    = """\n    text\n    """;\n}`,
+        `model Foo {\n  bar /** first */ // second\n    : string = """\n    text\n    """;\n}`,
+      ],
+      [
+        "model property with a block and a line comment before a triple-quoted default",
+        `model Foo {\n  bar: string /* first */ // second\n    = """\n    text\n    """;\n}`,
+        `model Foo {\n  /* first */ // second\n  bar: string = """\n    text\n    """;\n}`,
+      ],
       ["enum member", `enum Foo {\n  bar: // note\n    1,\n}`, `enum Foo {\n  bar: 1, // note\n}`],
       [
         "union variant",
