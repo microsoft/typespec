@@ -248,6 +248,7 @@ it("resolvePath", () => {
   strictEqual(resolvePath("/./"), "/");
   strictEqual(resolvePath("/.//a"), "/a");
   strictEqual(resolvePath("//server/share/./a"), "//server/share/a");
+  strictEqual(resolvePath("\\\\.\\pipe\\x"), "//./pipe/x");
   strictEqual(resolvePath("/../"), "/");
   strictEqual(resolvePath("/a"), "/a");
   strictEqual(resolvePath("/a/"), "/a/");

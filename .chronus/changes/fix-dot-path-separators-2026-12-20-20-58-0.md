@@ -4,4 +4,4 @@ packages:
   - "@typespec/compiler"
 ---
 
-Fix `normalizePath` and `resolvePath` turning relative paths such as `.//models` into absolute paths.
+Preserve the root when `normalizePath` and `resolvePath` handle relative paths such as `.//models` and Windows device paths such as `//./pipe/x`.

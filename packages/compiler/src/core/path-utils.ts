@@ -386,15 +386,16 @@ export function normalizePath(path: string): string {
   if (!relativePathSegmentRegExp.test(path)) {
     return path;
   }
-  // Consume all separators after "." so leftover slashes cannot change the root.
-  const simplified = path.replace(/\/\.\/+/g, "/").replace(/^\.\/+/, "");
-  if (simplified !== path) {
-    path = simplified;
-    if (!relativePathSegmentRegExp.test(path)) {
-      return path;
-    }
+  // Some paths only require cleanup of `/./` or leading `./`
+  const simplified = path.replace(/\/\.\//g, "/").replace(/^\.\//, "");
+  if (
+    simplified !== path &&
+    !relativePathSegmentRegExp.test(simplified) &&
+    getRootLength(simplified) === getRootLength(path)
+  ) {
+    return simplified;
   }
-  // Other paths require full normalization
+  // Normalize the original path because removing a dot can change the root (e.g. .// or //./).
   const normalized = getPathFromPathComponents(reducePathComponents(getPathComponents(path)));
   return normalized && hasTrailingDirectorySeparator(path)
     ? ensureTrailingDirectorySeparator(normalized)
