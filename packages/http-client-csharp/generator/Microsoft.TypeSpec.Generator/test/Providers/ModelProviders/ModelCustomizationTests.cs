@@ -74,6 +74,43 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         }
 
         [Test]
+        public async Task ExternalBaseCustomizationPreservesWireSlots([Values] bool field, [Values] bool distinctWire)
+        {
+            var baseProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: "ext");
+            var external = InputFactory.Model("ExternalPayload", properties: [baseProperty], usage: InputModelTypeUsage.Input,
+                external: new InputExternalTypeMetadata("Sample.Models.ExternalPayload", null, null));
+            var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: distinctWire ? "loc" : "ext");
+            var input = InputFactory.Model("mockInputModel", properties: [localProperty], baseModel: external, usage: InputModelTypeUsage.Input);
+            var source = $$"""
+                using Microsoft.TypeSpec.Generator.Customizations;
+                namespace Sample.Models { public partial class ExternalPayload {
+                    [CodeGenMember("publicIpHTTPAddress")] public string PublicIPHTTPAddress{{(field ? ";" : " { get; set; }")}}
+                } }
+                """;
+            var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
+                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Custom.cs", source)]));
+            var model = generator.Object.TypeFactory.CreateModel(input)!;
+            model.Update(constructors: []);
+            var output = new TypeProviderWriter(model).Write().Content;
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync([("Custom.cs", source), ("Generated.cs", output)]);
+            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
+                Path.IsPathRooted(tree.FilePath) && !Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal)));
+            Assert.IsEmpty(compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error), output);
+            Assert.AreEqual(distinctWire ? 1 : 0, model.Properties.Count);
+            model.Reset();
+            model.EnsureBuilt();
+            Assert.AreEqual(distinctWire ? 1 : 0, model.CanonicalView.Properties.Count);
+            if (distinctWire)
+            {
+                var property = model.CanonicalView.Properties.Single();
+                Assert.AreSame(localProperty, property.InputProperty);
+                Assert.AreEqual("loc", property.WireInfo?.SerializedName);
+                Assert.That(output, Does.Contain("PublicIPHttpAddress"));
+                Assert.That(output, field ? Does.Not.Contain("base.PublicIPHTTPAddress") : Does.Contain("base.PublicIPHTTPAddress"));
+            }
+        }
+
+        [Test]
         public async Task InPlaceHistoricalDateCustomizationRetainsWireIdentity(
             [Values("HTTPStartTime", "SASExpirationTime")] string inputName)
         {

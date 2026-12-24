@@ -600,9 +600,30 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 AddCustomizedMemberName(customField.Name, customField.OriginalName);
             }
 
+            HashSet<(string OriginalName, string? SerializedName)>? customizedBaseSlots = null;
+            if (CustomCodeView?.BaseType is null)
+            {
+                HashSet<TypeProvider> visited = [this];
+                for (var baseTypeProvider = BaseTypeProvider; baseTypeProvider is not null && visited.Add(baseTypeProvider);
+                    baseTypeProvider = baseTypeProvider.BaseTypeProvider)
+                {
+                    if (baseTypeProvider._inputType is InputModelType { External: not null } &&
+                        baseTypeProvider.CustomCodeView is not null)
+                    {
+                        customizedBaseSlots ??= [];
+                        foreach (var specProperty in baseTypeProvider._canonicalView.Value.GetCustomizedSpecProperties())
+                        {
+                            customizedBaseSlots.Add((specProperty.OriginalName, specProperty.SerializedName));
+                        }
+                    }
+                }
+            }
+
             foreach (var property in propertiesToFilter)
             {
-                if (ShouldGenerate(property, customProperties))
+                if (ShouldGenerate(property, customProperties) &&
+                    !(property.InputProperty is InputModelProperty inputProperty &&
+                        customizedBaseSlots?.Contains((inputProperty.OriginalName, inputProperty.SerializedName)) == true))
                 {
                     properties.Add(property);
                 }

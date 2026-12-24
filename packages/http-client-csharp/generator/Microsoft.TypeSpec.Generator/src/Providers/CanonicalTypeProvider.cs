@@ -182,6 +182,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private protected override CanonicalTypeProvider BuildCanonicalView() => this;
 
+        internal override TypeProvider? BaseTypeProvider => _generatedTypeProvider.BaseTypeProvider;
+
         protected internal override ConstructorProvider[] BuildConstructors()
         {
             return [.. FilterCustomizedConstructors(_generatedTypeProvider.Constructors), .. _generatedTypeProvider.CustomCodeView?.Constructors ?? []];
@@ -216,6 +218,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
             PopulateRenamedSpecProperties();
             _emittedSpecPropertiesMerged = true;
+        }
+
+        internal IEnumerable<InputModelProperty> GetCustomizedSpecProperties()
+        {
+            EnsureEmittedSpecProperties();
+            foreach (var property in _generatedTypeProvider.CustomCodeView?.Properties ?? [])
+            {
+                if (TryGetSpecProperty(property, out var specProperty))
+                {
+                    yield return specProperty;
+                }
+            }
+            foreach (var field in _generatedTypeProvider.CustomCodeView?.Fields ?? [])
+            {
+                if (TryGetSpecProperty(field, out var specProperty))
+                {
+                    yield return specProperty;
+                }
+            }
         }
 
         protected internal override PropertyProvider[] BuildProperties()

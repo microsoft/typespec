@@ -1075,10 +1075,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                     if (baseProperties.TryGetValue(property.OriginalName, out var baseProperty))
                     {
-                        var baseOutputProperty = outputProperty.Type.IsCollection
-                            ? EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
-                                .FirstOrDefault(candidate => candidate.InputProperty == baseProperty)
-                            : CodeModelGenerator.Instance.TypeFactory.CreateProperty(baseProperty, BaseModelProvider!);
+                        var baseOutput = EnumerateBaseModelProviders()
+                            .SelectMany(model => model.CanonicalView.Properties.Select(candidate => (Model: model, Property: candidate)))
+                            .FirstOrDefault(candidate => candidate.Property.InputProperty == baseProperty &&
+                                !candidate.Property.Modifiers.HasFlag(MethodSignatureModifiers.Private));
+                        var baseOutputProperty = baseOutput.Property;
                         if (DomainEqual(baseProperty, property))
                         {
                             if (outputProperty.Type.IsCollection && baseOutputProperty?.BackingField is { } collectionField
@@ -1089,9 +1090,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             var hasDifferentBaseAccessors = EnumerateBaseModels().Any(model => model.Properties.Any(p =>
                                 p.OriginalName == property.OriginalName && DomainEqual(p, property) && p.IsReadOnly != property.IsReadOnly));
                             var hasDifferentName = baseOutputProperty is not null && baseOutputProperty.Name != outputProperty.Name;
+                            var canOverrideBaseProperty = baseOutputProperty is not null &&
+                                (!(baseOutput.Model is SystemObjectModelProvider ||
+                                    baseOutput.Model.CustomCodeView?.Properties.Contains(baseOutputProperty) == true) ||
+                                (!baseOutputProperty.Modifiers.HasFlag(MethodSignatureModifiers.Sealed) &&
+                                    (baseOutputProperty.Modifiers & (MethodSignatureModifiers.Virtual | MethodSignatureModifiers.Override | MethodSignatureModifiers.Abstract)) != 0));
                             if (outputProperty.BackingField is not null)
                             {
-                                if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                                if (HasAccessibleBaseMember(outputProperty.Name))
                                 {
                                     outputProperty.Modifiers |= MethodSignatureModifiers.New;
                                 }
@@ -1101,11 +1107,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             {
                                 if (!hasDifferentName)
                                 {
-                                    outputProperty.Modifiers |= baseProperty.IsReadOnly != property.IsReadOnly
+                                    outputProperty.Modifiers |= baseProperty.IsReadOnly != property.IsReadOnly || !canOverrideBaseProperty
                                         ? MethodSignatureModifiers.New
                                         : MethodSignatureModifiers.Override;
                                 }
-                                else if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                                else if (HasAccessibleBaseMember(outputProperty.Name))
                                 {
                                     outputProperty.Modifiers |= MethodSignatureModifiers.New;
                                 }
@@ -1118,14 +1124,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                                     ? new MethodPropertyBody(Return(getter), setter?.Terminate(), setterModifiers)
                                     : new ExpressionPropertyBody(getter, setter);
                             }
-                            else
+                            else if (baseOutputProperty is not null)
                             {
-                                outputProperty.Modifiers |= MethodSignatureModifiers.Override;
+                                outputProperty.Modifiers |= canOverrideBaseProperty ? MethodSignatureModifiers.Override : MethodSignatureModifiers.New;
+                            }
+                            else if (HasAccessibleBaseMember(outputProperty.Name))
+                            {
+                                outputProperty.Modifiers |= MethodSignatureModifiers.New;
                             }
                         }
                         else
                         {
-                            if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                            if (HasAccessibleBaseMember(outputProperty.Name))
                             {
                                 outputProperty.Modifiers |= MethodSignatureModifiers.New;
                             }
@@ -1159,6 +1169,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             return [.. properties];
         }
+
+        private bool HasAccessibleBaseMember(string name) => EnumerateBaseModelProviders().Any(model =>
+            model.CanonicalView.Properties.Any(property => property.Name == name && !property.Modifiers.HasFlag(MethodSignatureModifiers.Private)) ||
+            model.CanonicalView.Fields.Any(field => field.Name == name && !field.Modifiers.HasFlag(FieldModifiers.Private)));
 
         private IEnumerable<InputModelType> EnumerateBaseModels()
             => EnumerateBaseModelProviders().Select(model => model._inputModel);
