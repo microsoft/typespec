@@ -11,6 +11,7 @@ import com.microsoft.typespec.http.client.generator.core.model.clientmodel.Clien
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientBuilder;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientBuilderTrait;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.ClientBuilderTraitMethod;
+import com.microsoft.typespec.http.client.generator.core.model.clientmodel.EnumType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PipelinePolicyDetails;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.PrimitiveType;
 import com.microsoft.typespec.http.client.generator.core.model.clientmodel.SecurityInfo;
@@ -56,6 +57,8 @@ public class ServiceClientBuilderTemplate implements IJavaTemplate<ClientBuilder
         JavaSettings settings = JavaSettings.getInstance();
         ServiceClient serviceClient = clientBuilder.getServiceClient();
         String serviceClientBuilderName = clientBuilder.getClassName();
+        EnumType audience
+            = serviceClient.getSecurityInfo() == null ? null : serviceClient.getSecurityInfo().getAudience();
 
         ArrayList<ServiceClientProperty> commonProperties
             = addCommonClientProperties(settings, serviceClient.getSecurityInfo());
@@ -69,6 +72,9 @@ public class ServiceClientBuilderTemplate implements IJavaTemplate<ClientBuilder
 
         Set<String> imports = new LinkedHashSet<>();
         serviceClient.addImportsTo(imports, false, true, settings);
+        if (audience != null) {
+            audience.addImportsTo(imports, false);
+        }
         commonProperties.forEach(p -> p.addImportsTo(imports, false));
         imports.add("java.util.List");
         imports.add("java.util.Map");
@@ -169,6 +175,26 @@ public class ServiceClientBuilderTemplate implements IJavaTemplate<ClientBuilder
                     addGeneratedAnnotation(classBlock);
                     classBlock.privateStaticFinalVariable(
                         String.format("String[] DEFAULT_SCOPES = new String[] {%s}", String.join(", ", scopes)));
+                }
+
+                if (audience != null) {
+                    addGeneratedAnnotation(classBlock);
+                    classBlock.privateMemberVariable("String[] scopes = DEFAULT_SCOPES");
+                    classBlock.javadocComment(comment -> {
+                        comment.description("Sets the audience used to authenticate with Microsoft Entra ID. "
+                            + "Passing null resets the token scopes to their defaults.");
+                        comment.param("audience",
+                            "the resource identifier, not a scope. The builder appends " + "{@code /.default}.");
+                        comment.methodReturns("the " + serviceClientBuilderName);
+                    });
+                    addGeneratedAnnotation(classBlock);
+                    classBlock.publicMethod(serviceClientBuilderName + " audience(" + audience.getName() + " audience)",
+                        function -> {
+                            // A trailing slash can be part of the resource identifier; preserve it.
+                            function.line("this.scopes = audience == null ? DEFAULT_SCOPES "
+                                + ": new String[] { audience.getValue() + \"/.default\" };");
+                            function.methodReturn("this");
+                        });
                 }
 
                 // properties for sdk name and version
@@ -335,7 +361,8 @@ public class ServiceClientBuilderTemplate implements IJavaTemplate<ClientBuilder
                     = mergeClientPropertiesWithTraits(clientProperties, clientBuilder.getBuilderTraits());
                 addValidateClientMethod(classBlock, allProperties);
 
-                addCreateHttpPipelineMethod(settings, classBlock, serviceClient.getDefaultCredentialScopes(),
+                addCreateHttpPipelineMethod(settings, classBlock,
+                    audience == null ? serviceClient.getDefaultCredentialScopes() : "scopes",
                     serviceClient.getSecurityInfo(), serviceClient.getPipelinePolicyDetails());
             }
 
