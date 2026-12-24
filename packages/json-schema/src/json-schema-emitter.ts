@@ -1235,6 +1235,14 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
     return this.#newFileScope(union);
   }
 
+  unionInstantiationContext(union: Union, name: string | undefined): Context {
+    if (name === undefined) {
+      return {};
+    } else {
+      return this.#newFileScope(union);
+    }
+  }
+
   scalarDeclarationContext(scalar: Scalar): Context {
     if (this.#isStdType(scalar)) {
       return {};

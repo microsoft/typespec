@@ -365,4 +365,77 @@ describe("union templates", () => {
       },
     ]);
   });
+
+  it("emits an instantiation with a model as its own schema", async () => {
+    const schemas = await emitSchema(`
+      union Result<T> { ok: T, err: string }
+      model Leaf { v: string }
+      model Holder { r: Result<Leaf> }
+    `);
+
+    expect(schemas["Holder.json"].properties.r).toEqual({ $ref: "ResultLeaf.json" });
+    expect(schemas["ResultLeaf.json"]).toMatchObject({
+      $id: "ResultLeaf.json",
+      anyOf: [{ $ref: "Leaf.json" }, { type: "string" }],
+    });
+  });
+
+  it("emits an instantiation with a scalar as its own schema", async () => {
+    const schemas = await emitSchema(`
+      union Result<T> { ok: T, err: boolean }
+      model Holder { r: Result<string> }
+    `);
+
+    expect(schemas["Holder.json"].properties.r).toEqual({ $ref: "ResultString.json" });
+    expect(schemas["ResultString.json"].type).toEqual(["string", "boolean"]);
+  });
+
+  it("emits a separate schema for each instantiation", async () => {
+    const schemas = await emitSchema(`
+      union Result<T> { ok: T, err: string }
+      model Leaf { v: string }
+      model Branch { leaves: Leaf[] }
+      model Holder { a: Result<Leaf>; b: Result<Branch>; c: Result<Leaf> }
+    `);
+
+    expect(schemas["Holder.json"].properties).toEqual({
+      a: { $ref: "ResultLeaf.json" },
+      b: { $ref: "ResultBranch.json" },
+      c: { $ref: "ResultLeaf.json" },
+    });
+    expect(schemas["ResultLeaf.json"].anyOf[0]).toEqual({ $ref: "Leaf.json" });
+    expect(schemas["ResultBranch.json"].anyOf[0]).toEqual({ $ref: "Branch.json" });
+  });
+
+  it("supports an instantiation referencing itself", async () => {
+    const schemas = await emitSchema(`
+      union Nested<T> { T, Nested<T>[] }
+      model Leaf { v: string }
+      model Holder { n: Nested<Leaf> }
+    `);
+
+    expect(schemas["NestedLeaf.json"].anyOf).toEqual([
+      { $ref: "Leaf.json" },
+      { type: "array", items: { $ref: "NestedLeaf.json" } },
+    ]);
+  });
+
+  it("bundles an instantiation that is not a json schema declaration", async () => {
+    const schemas = await emitSchema(
+      `
+      union Result<T> { ok: T, err: string }
+      model Leaf { v: string }
+      @jsonSchema model Holder { r: Result<Leaf> }
+      `,
+      {},
+      { emitNamespace: false },
+    );
+
+    expect(Object.keys(schemas)).toEqual(["Holder.json"]);
+    expect(schemas["Holder.json"].properties.r).toEqual({ $ref: "#/$defs/ResultLeaf" });
+    expect(schemas["Holder.json"].$defs.ResultLeaf.anyOf).toEqual([
+      { $ref: "#/$defs/Leaf" },
+      { type: "string" },
+    ]);
+  });
 });
