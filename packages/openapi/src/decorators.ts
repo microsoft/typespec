@@ -127,6 +127,17 @@ function serializeNumeric(program: Program, value: Numeric): unknown {
   return serializeValueAsJson(program, numericValue, numericValue.type);
 }
 
+/** Check for a compiler value, as opposed to an extension object that has the same members. */
+function isRetainedValue(value: object): value is Value {
+  if (!isTypeSpecValue(value)) {
+    return false;
+  }
+  // Object values are marshalled to plain objects, while the types created by the checker have
+  // their own prototype.
+  const type = value.type as Type | null | undefined;
+  return type?.entityKind === "Type" && Object.getPrototypeOf(type) !== Object.prototype;
+}
+
 /** Serialize the `Numeric`s nested in the given metadata and keep everything else as it is. */
 function serializeNestedNumerics(program: Program, value: unknown): unknown {
   if (typeof value !== "object" || value === null) {
@@ -138,9 +149,7 @@ function serializeNestedNumerics(program: Program, value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map((x) => serializeNestedNumerics(program, x));
   }
-  // An extension can be an object with its own `entityKind` member. Only a compiler value, which
-  // links to the type graph through `type`, must not be traversed.
-  if (isTypeSpecValue(value) && (value.type as Type | null)?.entityKind === "Type") {
+  if (isRetainedValue(value)) {
     return value;
   }
   return Object.fromEntries(

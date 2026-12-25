@@ -19,6 +19,10 @@ const entityLikeExtensions = [
     value: `#{ entityKind: "Value", type: null, ids: #[123456789123456789, 42] }`,
     expected: { entityKind: "Value", type: null, ids: [null, 42] },
   },
+  {
+    value: `#{ entityKind: "Value", type: #{ entityKind: "Type" }, ids: #[123456789123456789] }`,
+    expected: { entityKind: "Value", type: { entityKind: "Type" }, ids: [null] },
+  },
 ];
 
 describe("@extension", () => {
