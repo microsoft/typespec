@@ -32,7 +32,7 @@ import { marshalTypeForJs, unmarshalJsToValue } from "./js-marshaller.js";
 import { createDiagnostic } from "./messages.js";
 import { checkModifiers } from "./modifiers.js";
 import type { NameResolver } from "./name-resolver.js";
-import { Numeric, numericAsNumberOrNull } from "./numeric.js";
+import { Numeric } from "./numeric.js";
 import {
   exprIsBareIdentifier,
   getFirstAncestor,
@@ -8725,7 +8725,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       default:
         type = createType({
           kind: "Number",
-          value: numericAsNumberOrNull(value) ?? 0,
+          // Same projection as a literal from source: may be rounded, `numericValue` has the exact value.
+          value: Number(value.toString()),
           valueAsString: value.toString(),
           numericValue: value,
         });

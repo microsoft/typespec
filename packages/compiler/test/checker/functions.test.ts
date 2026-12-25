@@ -1046,6 +1046,34 @@ describe("value marshalling", () => {
       strictEqual(a?.valueKind, "ArrayValue");
       expectNumericValue(a.values[0], "123456789123456789");
     });
+
+    describe("against a literal return constraint", () => {
+      async function diagnoseIdentity(value: string, returnType: string) {
+        const fnTester = createTesterForFn("identity", (_ctx: FunctionContext, v: unknown) => v);
+        return await fnTester.diagnose(`
+          extern fn identity(v: valueof unknown): valueof ${returnType};
+          const X = identity(${value});
+        `);
+      }
+
+      it.each(["123456789123456789", "-123456789123456789", "1e309", "-1e309"])(
+        "accepts %s for the same literal",
+        async (value) => {
+          expectFunctionDiagnosticsEmpty(await diagnoseIdentity(value, value));
+        },
+      );
+
+      it.each([
+        ["123456789123456789", "0"],
+        ["1e309", "0"],
+        ["123456789123456789", "-123456789123456789"],
+        ["-1e309", "1e309"],
+      ])("rejects %s for %s", async (value, returnType) => {
+        expectFunctionDiagnostics(await diagnoseIdentity(value, returnType), {
+          code: "function-return",
+        });
+      });
+    });
   });
 
   it("handles indeterminate entities coerced to values", async () => {
