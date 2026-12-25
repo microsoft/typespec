@@ -82,6 +82,40 @@ describe("isSameConstructor", () => {
 
     expect(tk.client.haveSameConstructor(client, subClient)).toBeTruthy();
   });
+
+  it("should return false for clients using different http auth schemes", async () => {
+    const { BearerClient, BasicClient, program } = await runner.compile(t.code`
+      @service(#{
+        title: "Widget Service",
+      })
+      @test namespace ${t.namespace("DemoService")} {
+        @useAuth(BearerAuth)
+        @test namespace ${t.namespace("BearerClient")} {
+        }
+
+        @useAuth(BasicAuth)
+        @test namespace ${t.namespace("BasicClient")} {
+        }
+      }
+      `);
+    const tk = $(program);
+
+    const bearerClient = tk.client.getClient(BearerClient);
+    const basicClient = tk.client.getClient(BasicClient);
+
+    expect(tk.client.haveSameConstructor(bearerClient, basicClient)).toBeFalsy();
+
+    const getScheme = (client: typeof bearerClient) => {
+      const parameters = tk.operation.getClientSignature(client, tk.client.getConstructor(client));
+      const credential = parameters.find((p) => tk.modelProperty.isCredential(p));
+      ok(credential);
+      const [scheme] = tk.modelProperty.getCredentialAuth(credential)!;
+      ok(scheme.type === "http");
+      return scheme.scheme;
+    };
+    expect(getScheme(bearerClient)).toEqual("Bearer");
+    expect(getScheme(basicClient)).toEqual("Basic");
+  });
 });
 
 describe("getClient", () => {
