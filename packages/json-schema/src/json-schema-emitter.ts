@@ -1063,6 +1063,8 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
 
     const bundleId = this.emitter.getOptions().bundleId;
     if (bundleId) {
+      if (this.emitter.getProgram().hasError()) return;
+
       const content = {
         $schema: "https://json-schema.org/draft/2020-12/schema",
         $id: bundleId,
@@ -1086,9 +1088,7 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
         }
       }
 
-      let hasDuplicatePaths = false;
       for (const [path, types] of paths.entries()) {
-        hasDuplicatePaths = true;
         const file = getRelativePathFromDirectory(
           this.emitter.getOptions().emitterOutputDir,
           path,
@@ -1102,7 +1102,7 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
           });
         }
       }
-      if (hasDuplicatePaths) return;
+      if (this.emitter.getProgram().hasError()) return;
 
       for (const sf of sourceFiles) {
         const emittedSf = await this.emitter.emitSourceFile(sf);

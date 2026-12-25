@@ -1,5 +1,5 @@
 import { expectDiagnostics } from "@typespec/compiler/testing";
-import assert, { strictEqual } from "assert";
+import assert, { deepStrictEqual, strictEqual } from "assert";
 import { it } from "vitest";
 import { emitSchema, emitSchemaWithDiagnostics } from "./utils.js";
 
@@ -222,7 +222,7 @@ it("handles circular refs among non-json schema types", async () => {
 
 // https://github.com/microsoft/typespec/issues/7844
 it("reports a diagnostic for a model expression referencing itself", async () => {
-  const [_, diagnostics] = await emitSchemaWithDiagnostics(`
+  const [schemas, diagnostics] = await emitSchemaWithDiagnostics(`
     model Test {
       nested: {
         b: string;
@@ -234,6 +234,17 @@ it("reports a diagnostic for a model expression referencing itself", async () =>
     code: "@typespec/json-schema/inline-cycle",
     severity: "error",
   });
+  // The cycle cannot be represented so there is no valid schema to write.
+  deepStrictEqual(schemas, {});
+});
+
+it("does not write the bundle when a model expression references itself", async () => {
+  const [schemas, diagnostics] = await emitSchemaWithDiagnostics(
+    `model Test { nested: { parent?: Test.nested::type } }`,
+    { bundleId: "test.json" },
+  );
+  expectDiagnostics(diagnostics, { code: "@typespec/json-schema/inline-cycle" });
+  deepStrictEqual(schemas, {});
 });
 
 it("supports a model expression referencing the model declaring it", async () => {
