@@ -1677,6 +1677,154 @@ model Foo {}
 `,
     });
   });
+
+  describe("comment between a member name and its value", () => {
+    it.each([
+      [
+        "model property",
+        `model Foo {\n  bar: // note\n    string;\n}`,
+        `model Foo {\n  bar: string; // note\n}`,
+      ],
+      [
+        "optional model property",
+        `model Foo {\n  bar?: // note\n    string;\n}`,
+        `model Foo {\n  bar?: string; // note\n}`,
+      ],
+      [
+        "operation parameter",
+        `op foo(bar: // note\n  string): void;`,
+        `op foo(\n  bar: string, // note\n): void;`,
+      ],
+      // At the end of the line the comment would be after the opening triple quotes, which is invalid.
+      [
+        "model property with a triple-quoted default",
+        `model Foo {\n  bar: // note\n    string = """\n    text\n    """;\n}`,
+        `model Foo {\n  // note\n  bar: string = """\n    text\n    """;\n}`,
+      ],
+      [
+        "model property with comments before the value and before a triple-quoted default",
+        `model Foo {\n  bar: // first\n    string // second\n    = """\n    text\n    """;\n  baz: int32;\n}`,
+        `model Foo {\n  // first\n  // second\n  bar: string = """\n    text\n    """;\n\n  baz: int32;\n}`,
+      ],
+      [
+        "model property with a block comment before the value and a line comment before a triple-quoted default",
+        `model Foo {\n  bar: /* first */ string // second\n    = """\n    text\n    """;\n}`,
+        `model Foo {\n  /* first */ // second\n  bar: string = """\n    text\n    """;\n}`,
+      ],
+      [
+        "model property with a doc comment before the value and a line comment before a triple-quoted default",
+        `model Foo {\n  bar: /** first */ string // second\n    = """\n    text\n    """;\n}`,
+        `model Foo {\n  bar /** first */ // second\n    : string = """\n    text\n    """;\n}`,
+      ],
+      [
+        "model property with a block and a line comment before a triple-quoted default",
+        `model Foo {\n  bar: string /* first */ // second\n    = """\n    text\n    """;\n}`,
+        `model Foo {\n  /* first */ // second\n  bar: string = """\n    text\n    """;\n}`,
+      ],
+      ["enum member", `enum Foo {\n  bar: // note\n    1,\n}`, `enum Foo {\n  bar: 1, // note\n}`],
+      [
+        "union variant",
+        `union Foo {\n  bar: // note\n    string,\n}`,
+        `union Foo {\n  bar: string, // note\n}`,
+      ],
+      [
+        "block comment after a quoted union variant name",
+        `union Foo {\n  "bar" /* note */: string,\n}`,
+        `union Foo {\n  bar: /* note */ string,\n}`,
+      ],
+      [
+        "line comment after a quoted union variant name",
+        `union Foo {\n  "bar" // note\n    : string,\n}`,
+        `union Foo {\n  bar: string, // note\n}`,
+      ],
+      [
+        "object literal property",
+        `const foo = #{ bar: // note\n 1 };`,
+        `const foo = #{\n  bar: 1, // note\n};`,
+      ],
+      [
+        "block comment before the colon",
+        `model Foo {\n  bar /* note */: string;\n}`,
+        `model Foo {\n  bar: /* note */ string;\n}`,
+      ],
+      [
+        "block comment after the colon",
+        `model Foo {\n  bar: /* note */ string;\n}`,
+        `model Foo {\n  bar: /* note */ string;\n}`,
+      ],
+      [
+        "comment on its own line",
+        `model Foo {\n  bar:\n    // note\n    string;\n}`,
+        `model Foo {\n  // note\n  bar: string;\n}`,
+      ],
+      [
+        "comment followed by a comment on its own line",
+        `model Foo {\n  bar: // first\n    // second\n    string;\n}`,
+        `model Foo {\n  // first\n  // second\n  bar: string;\n}`,
+      ],
+      // A doc comment above the member or before a declaration expression value would become documentation.
+      [
+        "doc comment on its own line",
+        `model Foo {\n  bar:\n    /** note */\n    string;\n}`,
+        `model Foo {\n  bar /** note */: string;\n}`,
+      ],
+      [
+        "doc comment before the colon of a declaration expression value",
+        `model Foo {\n  bar /** note */: enum { a };\n}`,
+        `model Foo {\n  bar /** note */: enum {\n    a,\n  };\n}`,
+      ],
+      [
+        "doc comment in an enum member",
+        `enum Foo {\n  bar: /** note */ 1,\n}`,
+        `enum Foo {\n  bar /** note */: 1,\n}`,
+      ],
+      [
+        "doc comment in a union variant",
+        `union Foo {\n  bar: /** note */ string,\n}`,
+        `union Foo {\n  bar /** note */: string,\n}`,
+      ],
+      [
+        "doc comment in an object literal property",
+        `const foo = #{ bar: /** note */ 1 };`,
+        `const foo = #{ bar /** note */: 1 };`,
+      ],
+      [
+        "comment followed by a comment after a colon on its own line",
+        `model Foo {\n  bar // first\n    : /* second */ string;\n}`,
+        `model Foo {\n  // first\n  bar: /* second */ string;\n}`,
+      ],
+      // Comments after a doc comment stay with it after the member name, so their order is kept.
+      [
+        "doc comment followed by a comment on its own line",
+        `model Foo {\n  bar: /** first */\n    // second\n    string;\n}`,
+        `model Foo {\n  bar /** first */\n    // second\n    : string;\n}`,
+      ],
+      [
+        "doc comment followed by a comment on its own line in an enum member",
+        `enum Foo {\n  bar: /** first */\n    // second\n    1,\n  baz: 2,\n}`,
+        `enum Foo {\n  bar /** first */\n    // second\n    : 1,\n  baz: 2,\n}`,
+      ],
+      [
+        "block comment followed by a doc comment",
+        `model Foo {\n  bar: /* first */ /** second */ string;\n}`,
+        `model Foo {\n  bar /* first */ /** second */: string;\n}`,
+      ],
+      [
+        "doc comment followed by a block comment on its own line",
+        `model Foo {\n  bar: /** first */\n    /* second */\n    string;\n}`,
+        `model Foo {\n  bar /** first */\n    /* second */: string;\n}`,
+      ],
+      [
+        "comment followed by a doc comment on its own line",
+        `model Foo {\n  bar: // first\n    /** second */\n    string;\n}`,
+        `model Foo {\n  bar // first\n    /** second */: string;\n}`,
+      ],
+    ])("%s", async (_, code, expected) => {
+      await assertFormat({ code, expected });
+      // Formatting the output again must not change it.
+      await assertFormat({ code: expected, expected });
+    });
+  });
 });
 
 describe("alias union", () => {
