@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
@@ -25,15 +26,14 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             [Values("Renamed", "InPlace", "Handwritten")] string style, [Values] bool lastContract)
         {
             var inputProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, isRequired: true);
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
+            var modelName = style == "Renamed" ? "MockInputModel" : $"{style}Model";
+            var input = InputFactory.Model(modelName, properties: [inputProperty]);
             var name = style == "Renamed" ? "Address" : "PublicIPHTTPAddress";
-            var type = style == "Renamed" ? "string" : "BinaryData";
-            var attribute = style == "Handwritten" ? "" : """[CodeGenMember("PublicIPHTTPAddress")]""";
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => CompileLegacyCustomizationAsync($"{attribute} public {type} {name} {{ get; set; }}"),
-                lastContractCompilation: lastContract ? () => CompileLegacyCustomizationAsync($"public {type} {name} {{ get; set; }}") : null,
+                compilation: () => CompileLegacyCustomizationAsync("Renamed"),
+                lastContractCompilation: lastContract ? () => CompileLegacyCustomizationAsync("Last") : null,
                 additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
+            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == modelName);
             Assert.IsEmpty(model.Properties);
             var property = model.CanonicalView.Properties.Single();
             Assert.AreEqual(name, property.Name);
@@ -50,7 +50,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var owner = InputFactory.Property("PublicIPHTTPAddress", InputPrimitiveType.String, isExactName: true, wireName: "owner-wire");
             var input = InputFactory.Model("mockInputModel", properties: [inputProperty, owner]);
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => CompileLegacyCustomizationAsync("""[CodeGenMember("PublicIPHTTPAddress")] public string Address { get; set; }"""));
+                compilation: () => CompileLegacyCustomizationAsync("Renamed"),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
             var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
             Assert.AreSame(inputProperty, model.Properties.Single().InputProperty);
             var property = model.CanonicalView.Properties.Single(property => property.Name == "Address");
@@ -66,7 +67,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 external: new InputExternalTypeMetadata("System.Object", null, null));
             var input = InputFactory.Model("mockInputModel", baseModel: external);
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => CompileLegacyCustomizationAsync("""[CodeGenMember("PublicIPHTTPAddress")] public string Address { get; set; }"""));
+                compilation: () => CompileLegacyCustomizationAsync("Renamed"),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
             var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
             var property = model.CanonicalView.Properties.Single(property => property.Name == "Address");
             Assert.AreSame(inputProperty, property.InputProperty);
@@ -81,21 +83,17 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 external: new InputExternalTypeMetadata("Sample.Models.ExternalPayload", null, null));
             var localProperty = InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String, wireName: distinctWire ? "loc" : "ext");
             var input = InputFactory.Model("mockInputModel", properties: [localProperty], baseModel: external, usage: InputModelTypeUsage.Input);
-            var source = $$"""
-                using Microsoft.TypeSpec.Generator.Customizations;
-                namespace Sample.Models { public partial class ExternalPayload {
-                    [CodeGenMember("publicIpHTTPAddress")] public string PublicIPHTTPAddress{{(field ? ";" : " { get; set; }")}}
-                } }
-                """;
+            Compilation? customCompilation = null;
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [external, input],
-                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Custom.cs", source)]));
+                compilation: async () => customCompilation = await Helpers.GetCompilationFromDirectoryAsync(field ? "Field" : "Property", method: "Wire"));
             var model = generator.Object.TypeFactory.CreateModel(input)!;
             model.Update(constructors: []);
             var output = new TypeProviderWriter(model).Write().Content;
-            var compilation = await Helpers.GetCompilationFromSourceFilesAsync([("Custom.cs", source), ("Generated.cs", output)]);
-            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
-                Path.IsPathRooted(tree.FilePath) && !Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal)));
+            var compilation = customCompilation!.RemoveSyntaxTrees(customCompilation.SyntaxTrees.Where(tree =>
+                Path.GetFileName(tree.FilePath) != "Base.cs" && !Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal)))
+                .AddSyntaxTrees(CSharpSyntaxTree.ParseText(output));
             Assert.IsEmpty(compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error), output);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(method: distinctWire ? "DistinctWire" : "SameWire"), output);
             Assert.AreEqual(distinctWire ? 1 : 0, model.Properties.Count);
             model.Reset();
             model.EnsureBuilt();
@@ -105,8 +103,9 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 var property = model.CanonicalView.Properties.Single();
                 Assert.AreSame(localProperty, property.InputProperty);
                 Assert.AreEqual("loc", property.WireInfo?.SerializedName);
-                Assert.That(output, Does.Contain("PublicIPHttpAddress"));
-                Assert.That(output, field ? Does.Not.Contain("base.PublicIPHTTPAddress") : Does.Contain("base.PublicIPHTTPAddress"));
+                Assert.That(output, Does.Contain("public string PublicIPHttpAddress { get; set; }"));
+                Assert.That(output, Does.Not.Contain("base.PublicIPHTTPAddress").And.Not.Contain("override"));
+                Assert.IsNull(property.BaseProperty);
             }
         }
 
@@ -116,24 +115,22 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         {
             var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
             var inputProperty = InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time");
-            var input = InputFactory.Model("mockInputModel", properties: [inputProperty]);
+            var modelName = inputName == "HTTPStartTime" ? "HttpDates" : "SasDates";
+            var input = InputFactory.Model(modelName, properties: [inputProperty]);
             var name = inputName == "HTTPStartTime" ? "HTTPStartOn" : "SASExpirationOn";
             var generator = await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => CompileLegacyCustomizationAsync($"[CodeGenMember(\"{name}\")] public DateTimeOffset? {name} {{ get; set; }}"),
-                lastContractCompilation: () => CompileLegacyCustomizationAsync($"public DateTimeOffset? {name} {{ get; set; }}"));
-            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == "MockInputModel");
+                compilation: () => CompileLegacyCustomizationAsync("Custom"),
+                lastContractCompilation: () => CompileLegacyCustomizationAsync("Last"),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(BinaryData).Assembly.Location)]);
+            var model = generator.Object.OutputLibrary.TypeProviders.Single(provider => provider.Name == modelName);
             Assert.IsEmpty(model.Properties);
             var property = model.CanonicalView.Properties.Single(property => property.Name == name);
             Assert.AreSame(inputProperty, property.InputProperty);
             Assert.AreEqual("wire-time", property.WireInfo?.SerializedName);
         }
 
-        private static Task<Compilation> CompileLegacyCustomizationAsync(string property)
-            => Helpers.GetCompilationFromSourceFilesAsync([("MockInputModel.cs", $$"""
-                using System;
-                using Microsoft.TypeSpec.Generator.Customizations;
-                namespace Sample.Models { public partial class MockInputModel { {{property}} } }
-                """)]);
+        private static Task<Compilation> CompileLegacyCustomizationAsync(string folder)
+            => Helpers.GetCompilationFromDirectoryAsync(folder, method: "Names");
 
         // Validates that the property body's setter is correctly set based on the property type
         [Test]
@@ -187,7 +184,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual("Prop2", modelTypeProvider.CustomCodeView.Properties[0].Name);
             var wireInfo = modelTypeProvider.CustomCodeView.Properties[0].WireInfo;
             Assert.IsNotNull(wireInfo);
-            Assert.AreEqual("prop1", wireInfo?.SerializedName);
+            Assert.AreEqual("prop1", wireInfo!.SerializedName);
 
             Assert.AreEqual(0, modelTypeProvider.Properties.Count);
 

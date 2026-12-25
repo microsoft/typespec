@@ -29,7 +29,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task LegacyHybridEnumMemberPreservesExistingContract([Values] bool lastContract)
         {
             MockHelpers.LoadMockGenerator();
-            var compilation = await CompileLegacyEnumAsync();
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
             await MockHelpers.LoadMockGeneratorAsync(
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
@@ -43,7 +43,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task LegacyEnumAliasesDoNotStealOtherMembers([Values] bool hybrid, [Values] bool lastContract)
         {
             MockHelpers.LoadMockGenerator();
-            var compilation = await CompileLegacyEnumAsync();
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
             await MockHelpers.LoadMockGeneratorAsync(
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
@@ -60,26 +60,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task LegacyEnumCustomizationTakesPrecedenceOverDirectContract()
         {
             await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => CompileLegacyEnumAsync(),
-                lastContractCompilation: () => CompileLegacyEnumAsync("PublicIpHTTPAddress"));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Direct", method: "Names"));
             var value = EnumProvider.Create(InputFactory.StringEnum("Choice",
                 [("PublicIpHTTPAddress", "wire-value")], isExtensible: true)).EnumValues.Single();
             Assert.AreEqual("PublicIPHTTPAddress", value.Name);
             Assert.AreEqual("wire-value", value.Value);
         }
-
-        private static Task<Compilation> CompileLegacyEnumAsync(string? singleMember = null)
-            => Helpers.GetCompilationFromSourceFilesAsync([("Choice.cs", $$"""
-                namespace Sample.Models
-                {
-                    public readonly partial struct Choice
-                    {
-                        {{string.Join(Environment.NewLine, (singleMember is null
-                            ? new[] { "Ip", "IP", "PublicIPHTTPAddress" } : [singleMember])
-                            .Select(name => $"public static Choice {name} {{ get; }}"))}}
-                    }
-                }
-                """)]);
 
         [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(

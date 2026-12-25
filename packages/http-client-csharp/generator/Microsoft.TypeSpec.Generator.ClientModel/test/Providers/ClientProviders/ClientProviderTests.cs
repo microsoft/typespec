@@ -42,7 +42,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
         {
             var service = InputFactory.BasicServiceMethod(name, InputFactory.Operation(name));
             var input = InputFactory.Client("AuditClient", methods: [service]);
-            var compilation = await CompileLegacyOperationsAsync("ReadPublicIPHTTPAddress", "ReadIPXYZ");
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
             var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
                 lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
@@ -56,8 +56,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var service = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress", InputFactory.Operation("ReadPublicIpHTTPAddress"));
             var input = InputFactory.Client("AuditClient", methods: [service]);
             var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                compilation: () => CompileLegacyOperationsAsync("ReadPublicIPHttpAddress"),
-                lastContractCompilation: () => CompileLegacyOperationsAsync("ReadPublicIPHTTPAddress"));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
             _ = generator.Object.TypeFactory.CreateClient(input);
             Assert.AreEqual("ReadPublicIPHttpAddress", service.Name);
         }
@@ -69,22 +69,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
             var owner = InputFactory.BasicServiceMethod("ReadPublicIPHTTPAddress", InputFactory.Operation("ReadPublicIPHTTPAddress"));
             var input = InputFactory.Client("AuditClient", methods: reverseOrder ? [owner, projected] : [projected, owner]);
             var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
-                lastContractCompilation: () => CompileLegacyOperationsAsync("ReadPublicIPHTTPAddress"));
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
             _ = generator.Object.TypeFactory.CreateClient(input);
             Assert.AreEqual("ReadPublicIPHttpAddress", projected.Name);
             Assert.AreEqual("ReadPublicIPHTTPAddress", owner.Name);
         }
-
-        private static Task<Compilation> CompileLegacyOperationsAsync(params string[] names)
-            => Helpers.GetCompilationFromSourceFilesAsync([("AuditClient.cs", $$"""
-                namespace Sample
-                {
-                    public partial class AuditClient
-                    {
-                        {{string.Join(Environment.NewLine, names.Select(name => $"public void {name}() {{ }}"))}}
-                    }
-                }
-                """)]);
 
         [TestCase(false)]
         [TestCase(true)]

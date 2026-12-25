@@ -31,8 +31,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [Test]
         public async Task LegacyHybridPropertyNamePreservesLastContract()
         {
-            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
-                [("Payload.cs", "namespace Sample.Models { public partial class Payload { public string PublicIPHTTPAddress { get; set; } } }")]));
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
             var input = InputFactory.Model("Payload", properties:
                 [InputFactory.Property("PublicIpHTTPAddress", InputPrimitiveType.String, wireName: "wire-address")]);
             var property = new ModelProvider(input).Properties.Single();
@@ -44,12 +43,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public async Task PropertyCollisionUsesHistoricalEnclosingTypeName([Values] bool siblingOwnsHistoricalName)
         {
             await MockHelpers.LoadMockGeneratorAsync(
-                compilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Current.cs", """
-                    using Microsoft.TypeSpec.Generator.Customizations;
-                    namespace Sample.Models { [CodeGenType("HTTP")] public partial class Http { } }
-                    """)]),
-                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
-                    [("Last.cs", "namespace Sample.Models { public partial class HTTP { public string HTTPProperty { get; set; } } }")]));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last", method: "Names"));
             var properties = new List<InputModelProperty> { InputFactory.Property("HTTP", InputPrimitiveType.String, wireName: "wire-value") };
             if (siblingOwnsHistoricalName)
             {
@@ -74,12 +69,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("IpXYZStartTime", "IPXYZStartOn")]
         public async Task AcronymDateTimeStemPreservesLastContract(string inputName, string expectedName)
         {
-            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync([("Payload.cs", $$"""
-                namespace Sample.Models
-                {
-                    public partial class Payload { public System.DateTimeOffset? {{expectedName}} { get; set; } }
-                }
-                """)]));
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
             var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
             var input = InputFactory.Model("Payload", properties:
                 [InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time")]);

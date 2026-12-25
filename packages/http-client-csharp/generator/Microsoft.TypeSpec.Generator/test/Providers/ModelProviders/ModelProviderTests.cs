@@ -22,6 +22,7 @@ using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using Microsoft.TypeSpec.Generator.Utilities;
 using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
@@ -62,8 +63,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
                 "IpHTTPRequest" => "IPHTTPContent",
                 _ => "IPXYZModel"
             };
-            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(
-                [("Legacy.cs", $"namespace Sample.Models {{ public partial class {expectedName} {{ }} }}")]);
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
             var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
                 compilation: lastContract ? null : () => Task.FromResult(compilation),
@@ -83,10 +83,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         {
             var input = InputFactory.Model("PublicIpHTTPRequest");
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromSourceFilesAsync(
-                    [("Current.cs", "namespace Sample.Models { public partial class PublicIPHttpContent { } }")]),
-                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
-                    [("Last.cs", "namespace Sample.Models { public partial class PublicIPHTTPContent { } }")]));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
             var model = new ModelProvider(input);
             Assert.AreEqual("PublicIPHttpContent", model.Name);
             Assert.AreEqual("PublicIPHttpContent", model.CustomCodeView?.Name);
@@ -97,10 +95,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         {
             var input = InputFactory.Model("WidgetRequest", properties: []);
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
-                compilation: () => Helpers.GetCompilationFromSourceFilesAsync(
-                    [("Current.cs", "namespace Sample.Models { public partial class WidgetContent { } }")]),
-                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync(
-                    [("Last.cs", "namespace Sample.Models { public partial class WidgetRequest { } }")]));
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
             var model = new ModelProvider(input);
             Assert.AreEqual("WidgetRequest", model.Name);
             Assert.AreEqual("WidgetRequest", model.LastContractView?.Name);
@@ -117,10 +113,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             var input = InputFactory.Model("DerivedModel", baseModel: currentBase);
             var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
             await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [currentBase, input],
-                lastContractCompilation: () => Helpers.GetCompilationFromSourceFilesAsync([("DerivedModel.cs", """
-                    using Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders;
-                    namespace Sample.Models { public partial class DerivedModel : LegacyAcronymFrameworkBase { } }
-                    """)]),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Mapped", method: "Names"),
                 additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
                 createLastContractModelBase: (_, _) => mapped);
             var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
@@ -128,6 +121,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.IsInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
             CollectionAssert.IsSubsetOf(new[] { "ResourceID", "HTTPMethod", "PublicIPHTTPAddress" },
                 model.BaseModelProvider?.Properties.Select(property => property.Name));
+        }
+
+        [Test]
+        public void CachedPluginPropertyRetainsBaseOverride()
+        {
+            var parent = InputFactory.Model("BaseModel", properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var input = InputFactory.Model("DerivedModel", baseModel: parent,
+                properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [parent, input]);
+            Mock.Get(generator.Object.TypeFactory).Protected()
+                .Setup<PropertyProvider?>("CreatePropertyCore", ItExpr.IsAny<InputProperty>(), ItExpr.IsAny<TypeProvider>())
+                .Returns((InputProperty _, TypeProvider owner) =>
+                    new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Value", new AutoPropertyBody(true), owner));
+            var property = generator.Object.TypeFactory.CreateModel(input)!.Properties.Single();
+            Assert.IsNull(property.InputProperty);
+            Assert.IsTrue(property.Modifiers.HasFlag(MethodSignatureModifiers.Override));
+            Assert.AreSame(generator.Object.TypeFactory.CreateModel(parent)!.CanonicalView.Properties.Single(), property.BaseProperty);
         }
 
         [Test]
