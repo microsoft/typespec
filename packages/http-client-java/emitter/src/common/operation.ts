@@ -7,6 +7,7 @@ import type {
   ObjectSchema,
   Parameter,
   Response,
+  SseTerminalSentinelMetadata,
 } from "./schemas/model.js";
 import {
   createAspect,
@@ -15,6 +16,8 @@ import {
   initializeMetadata,
   SchemaType,
 } from "./schemas/model.js";
+
+export type { SseTerminalSentinelMetadata } from "./schemas/model.js";
 
 /** represents a single callable endpoint with a discrete set of inputs, and any number of output possibilities (responses or exceptions)  */
 export interface Operation extends Aspect {
@@ -93,6 +96,9 @@ export interface SseMetadata {
 
   /** Supported named event variants. */
   events: SseEventMetadata[];
+
+  /** Optional drop-and-stop literal terminal sentinel (no wrapper class generated). */
+  terminalSentinel?: SseTerminalSentinelMetadata;
 }
 
 export interface ConvenienceApi extends Metadata {

@@ -35,6 +35,21 @@ describe("emitter options", () => {
     await tester.emit(LIB_NAME).compile("");
   });
 
+  it("accepts enable-sse-reconnect as a boolean option", async () => {
+    await tester.emit(LIB_NAME, { "enable-sse-reconnect": true }).compile("");
+    await tester.emit(LIB_NAME, { "enable-sse-reconnect": false }).compile("");
+  });
+
+  it("rejects non-boolean enable-sse-reconnect option values", async () => {
+    const [, diagnostics] = await tester
+      .emit(LIB_NAME, { "enable-sse-reconnect": "not-a-boolean" as unknown as boolean })
+      .compileAndDiagnose("");
+    expectDiagnostics(diagnostics, {
+      code: "invalid-schema",
+      severity: "error",
+    });
+  });
+
   it("does not expose experimental annotations for unbranded clients", async () => {
     const [, diagnostics] = await tester
       .emit(LIB_NAME, {

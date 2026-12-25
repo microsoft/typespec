@@ -480,8 +480,12 @@ public class ModelMapper implements IMapper<ObjectSchema, ClientModel>, NeedsPla
             throw new IllegalStateException("SSE event schema '" + modelType.getFullName() + "' has no base schema.");
         }
         ClassType baseEventType = Mappers.getObjectMapper().map(baseSchema);
+        SseModelMetadata.TerminalSentinel sentinel = metadata.getTerminalSentinel() == null
+            ? null
+            : new SseModelMetadata.TerminalSentinel(metadata.getTerminalSentinel().getEventName(),
+                metadata.getTerminalSentinel().getLiteralValue(), metadata.getTerminalSentinel().getContentType());
         return new SseModelMetadata(metadata.getStreamName(), metadata.getEventName(), metadata.isTerminal(),
-            baseEventType, SseUtil.getSerializerType(baseSchema));
+            baseEventType, SseUtil.getSerializerType(baseSchema), sentinel);
     }
 
     private static class ParentSchemaInfo {

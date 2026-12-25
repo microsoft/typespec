@@ -12,11 +12,18 @@ public final class ClientMethodSseMetadata {
     private final ClassType eventType;
     private final ClassType serializerType;
     private final List<String> terminalEventNames;
+    private final boolean hasTerminalSentinel;
 
     public ClientMethodSseMetadata(ClassType eventType, ClassType serializerType, List<String> terminalEventNames) {
+        this(eventType, serializerType, terminalEventNames, false);
+    }
+
+    public ClientMethodSseMetadata(ClassType eventType, ClassType serializerType, List<String> terminalEventNames,
+        boolean hasTerminalSentinel) {
         this.eventType = eventType;
         this.serializerType = serializerType;
         this.terminalEventNames = List.copyOf(terminalEventNames);
+        this.hasTerminalSentinel = hasTerminalSentinel;
     }
 
     public ClassType getEventType() {
@@ -29,5 +36,9 @@ public final class ClientMethodSseMetadata {
 
     public List<String> getTerminalEventNames() {
         return terminalEventNames;
+    }
+
+    public boolean hasTerminalSentinel() {
+        return hasTerminalSentinel;
     }
 }
