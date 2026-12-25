@@ -23,6 +23,42 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
         private const string ApiVersionsCategory = "WithApiVersions";
 
         [Test]
+        public async Task OptionsDateNamesDoNotInheritConstructorRenames([Values(false, true)] bool previousVersion)
+        {
+            var dateType = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var parameter = InputFactory.MethodParameter("startTime", dateType,
+                defaultValue: new InputConstant(null, dateType), scope: InputParameterScope.Client);
+            var client = InputFactory.Client("TestClient", parameters: [parameter]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [client],
+                lastContractCompilation: previousVersion ? () => Helpers.GetCompilationFromDirectoryAsync() : null);
+            var options = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(client)!.ClientOptions!;
+
+            Assert.AreEqual("StartTime", options.Properties.Single().Name);
+            StringAssert.Contains("StartTime", new TypeProviderWriter(options).Write().Content);
+            Assert.IsFalse(options.Properties.Any(property => property.Name == "StartsOn"));
+        }
+
+        [Test]
+        public async Task OptionsDateProjectionSurvivesParameterBackoff([Values(false, true)] bool previousContract)
+        {
+            var dateType = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var date = InputFactory.MethodParameter("sourceIoStartTime", dateType,
+                defaultValue: new InputConstant(null, dateType), scope: InputParameterScope.Client);
+            var required = InputFactory.MethodParameter("sourceIOStartsOn", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [date, required]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: previousContract ? () => Helpers.GetCompilationFromDirectoryAsync() : null);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var options = client.ClientOptions!;
+
+            Assert.AreEqual("sourceIoStartsOn", client.CreateClientParameter(date)!.Name);
+            Assert.AreEqual(previousContract ? "SourceIoStartTime" : "SourceIOStartTime", options.Properties.Single().Name);
+            Assert.IsFalse(options.Properties.Any(property => property.Name.EndsWith("StartsOn", StringComparison.Ordinal)));
+            Assert.IsNotEmpty(new TypeProviderWriter(options).Write().Content);
+        }
+
+        [Test]
         public async Task ExperimentalServiceVersionDependenciesArePreserved(
             [Values] bool customized,
             [Values] bool previousVersion,
@@ -614,6 +650,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 
             // The name should be based on the InputNamespace (singleton naming)
             Assert.AreEqual("SampleClientOptions", options1!.Name);
+        }
+
+        [Test]
+        public void HoistedDefaultsUseClientSpecificOptions()
+        {
+            var firstParameter = InputFactory.QueryParameter("firstIoStream", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("first"), scope: InputParameterScope.Client);
+            var secondParameter = InputFactory.QueryParameter("secondIoStream", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("second"), scope: InputParameterScope.Client);
+            var firstOperation = InputFactory.Operation("SendFirst", parameters: [firstParameter]);
+            var secondOperation = InputFactory.Operation("SendSecond", parameters: [secondParameter]);
+            var first = InputFactory.Client("FirstClient", methods: [InputFactory.BasicServiceMethod("SendFirst", firstOperation)]);
+            var second = InputFactory.Client("SecondClient", methods: [InputFactory.BasicServiceMethod("SendSecond", secondOperation)]);
+            MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            var firstProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(first)!;
+            var secondProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(second)!;
+
+            Assert.AreNotSame(firstProvider.ClientOptions, secondProvider.ClientOptions);
+            Assert.AreEqual("FirstClientOptions", firstProvider.ClientOptions!.Name);
+            Assert.AreEqual("SecondClientOptions", secondProvider.ClientOptions!.Name);
+            CollectionAssert.Contains(firstProvider.ClientOptions.Properties.Select(property => property.Name), "FirstIOStream");
+            CollectionAssert.Contains(secondProvider.ClientOptions.Properties.Select(property => property.Name), "SecondIOStream");
         }
 
         [Test]

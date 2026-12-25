@@ -18,6 +18,7 @@ using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
+using Microsoft.TypeSpec.Generator.SourceInput;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Utilities;
 using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
@@ -74,6 +75,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private ClientCollectionsProvider? _collectionResultProviders;
         private readonly IReadOnlyList<InputParameter> _allClientParameters;
         private readonly Lazy<IReadOnlyList<FieldProvider>> _additionalClientFields;
+        private Dictionary<string, HashSet<InputParameter>>? _clientParameterNameOwners;
+        private readonly Dictionary<(bool Options, bool Public), Dictionary<string, HashSet<InputParameter>>> _clientPropertyNameOwners = [];
 
         private Dictionary<InputOperation, ScmMethodProviderCollection>? _methodCache;
         private Dictionary<InputOperation, ScmMethodProviderCollection> MethodCache => _methodCache ??= [];
@@ -199,8 +202,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             // Only create the caching field if the subclient can be initialized by parent
             // (InitializedBy is Default meaning default behavior = Parent, or explicitly includes Parent)
-            _canBeInitializedByParent = _inputClient.Parent != null &&
-                (_inputClient.InitializedBy.HasFlag(InputClientInitializedBy.Parent) || _inputClient.InitializedBy == InputClientInitializedBy.Default);
+            _canBeInitializedByParent = CanBeInitializedByParent(_inputClient);
 
             if (_canBeInitializedByParent)
             {
@@ -228,25 +230,67 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ServiceMethod: serviceMethod,
                 OriginalName: GetOperationName(serviceMethod, normalizePublicName: false),
                 UpdatedName: GetOperationName(serviceMethod))).ToArray();
+            var selectedNames = new Dictionary<InputServiceMethod, string>();
 
             foreach (var projectedName in projectedNames)
             {
                 var updatedOperationName = projectedName.UpdatedName;
-                if (updatedOperationName != projectedName.OriginalName &&
-                    projectedNames.Any(other =>
-                        other.OriginalName != projectedName.OriginalName &&
-                        OperationNamesCollide(other.UpdatedName, updatedOperationName)))
+                var correctionConsidered = updatedOperationName != projectedName.OriginalName ||
+                    HasPublicOperation(projectedName.ServiceMethod) &&
+                    projectedName.OriginalName.NormalizeCSharpUrlSuffix().NormalizeCSharpAcronyms() != projectedName.OriginalName;
+                if (!projectedName.ServiceMethod.IsExactName && correctionConsidered &&
+                    HasConflict(updatedOperationName))
                 {
-                    updatedOperationName = projectedName.OriginalName;
+                    updatedOperationName = projectedName.OriginalName.NormalizeCSharpUrlSuffix().NormalizeLegacyCSharpAcronyms();
+                    if (HasConflict(updatedOperationName))
+                    {
+                        updatedOperationName = projectedName.OriginalName;
+                    }
+                    for (int suffix = 1; HasConflict(updatedOperationName); suffix++)
+                    {
+                        updatedOperationName = $"{projectedName.OriginalName}{suffix}";
+                    }
                 }
 
+                selectedNames.Add(projectedName.ServiceMethod, updatedOperationName);
                 projectedName.ServiceMethod.Update(name: updatedOperationName);
                 projectedName.ServiceMethod.Operation.Update(name: updatedOperationName);
+
+                bool HasConflict(string name) => IsClaimedByDeclarationMember(name) || projectedNames.Any(other =>
+                    !ReferenceEquals(other.ServiceMethod, projectedName.ServiceMethod) &&
+                    other.OriginalName != projectedName.OriginalName &&
+                    (OperationNamesCollide(other.UpdatedName, name) ||
+                     OperationNamesCollide(selectedNames.GetValueOrDefault(other.ServiceMethod, other.UpdatedName), name) ||
+                     OperationNamesCollide(other.OriginalName, name)));
             }
         }
 
         private static bool OperationNamesCollide(string firstName, string secondName)
             => firstName == secondName || firstName == $"{secondName}Async" || $"{firstName}Async" == secondName;
+
+        internal bool HasPublicOperation(InputServiceMethod method) => method.Accessibility == "public" &&
+            (method.Operation.GenerateProtocolMethod || method.Operation.GenerateConvenienceMethod) &&
+            MethodSignatureHelper.IsPublicApi(BackCompatProvider.DeclarationModifiers);
+
+        private bool IsClaimedByDeclarationMember(string name)
+        {
+            var owner = BackCompatProvider;
+            var asyncName = name + "Async";
+            return owner.Name == name || owner.Name == asyncName ||
+                owner.CustomCodeView?.Properties.Any(property => property.ExplicitInterface is null &&
+                    (property.Name == name || property.Name == asyncName)) == true ||
+                owner.CustomCodeView?.Fields.Any(field => field.Name == name || field.Name == asyncName) == true ||
+                _inputClient.Children.Where(CanBeInitializedByParent).Any(child =>
+                {
+                    var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+                    var childName = factory.ClientNames.TryGetValue(child, out var allocatedName)
+                        ? allocatedName : GetClientNameCandidate(child).Name;
+                    var childNamespace = string.IsNullOrEmpty(child.Namespace) ? factory.PrimaryNamespace : factory.GetCleanNameSpace(child.Namespace);
+                    var customChild = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(childNamespace, childName);
+                    var accessorName = GetClientAccessorName(customChild?.Name ?? childName);
+                    return accessorName == name || accessorName == asyncName;
+                });
+        }
 
         private string GetOperationName(InputServiceMethod serviceMethod, bool normalizePublicName = true)
         {
@@ -276,7 +320,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             var urlNormalizedName = operationName.NormalizeCSharpUrlSuffix();
-            var normalizedName = urlNormalizedName.NormalizeCSharpAcronyms();
+            var normalizedName = HasPublicOperation(serviceMethod)
+                ? urlNormalizedName.NormalizeCSharpAcronyms()
+                : urlNormalizedName.NormalizeLegacyCSharpAcronyms();
             if (normalizedName == operationName)
             {
                 return operationName;
@@ -291,6 +337,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (urlNormalizedName != operationName && HasExistingName(urlNormalizedName))
             {
                 return urlNormalizedName;
+            }
+
+            var legacyName = urlNormalizedName.NormalizeLegacyCSharpAcronyms();
+            if (legacyName != operationName && HasExistingName(legacyName))
+            {
+                return legacyName;
+            }
+
+            if (normalizedName != urlNormalizedName)
+            {
+                if (IsClaimedByDeclarationMember(normalizedName))
+                {
+                    return urlNormalizedName;
+                }
             }
 
             return normalizedName;
@@ -373,6 +433,34 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return hasStreamingResponse
                 ? [$"{operationName}Async"]
                 : [operationName, $"{operationName}Async"];
+        }
+
+        internal static IEnumerable<string> GetReservedOperationNames(InputClient client)
+        {
+            // Type allocation must reserve operation aliases without constructing a client and reentering that allocation.
+            foreach (var method in client.Methods)
+            {
+                var originalName = method.IsExactName
+                    ? method.Operation.Name
+                    : (method.Operation.OriginalName ?? method.Operation.Name).ToIdentifierName();
+                var names = method.IsExactName ? new[] { originalName } : new[] { originalName, NormalizeName(originalName) };
+                foreach (var name in names)
+                {
+                    var urlName = method.IsExactName ? name : name.NormalizeCSharpUrlSuffix();
+                    var projectedName = !method.IsExactName && method.Accessibility == "public" &&
+                        (method.Operation.GenerateProtocolMethod || method.Operation.GenerateConvenienceMethod)
+                        ? urlName.NormalizeCSharpAcronyms()
+                        : urlName;
+                    var legacyName = method.IsExactName ? name : urlName.NormalizeLegacyCSharpAcronyms();
+                    foreach (var candidate in new[] { name, urlName, projectedName, legacyName }.Distinct())
+                    {
+                        foreach (var methodName in GetProtocolMethodNames(method, candidate))
+                        {
+                            yield return methodName;
+                        }
+                    }
+                }
+            }
         }
 
         private static string NormalizeName(string operationName)
@@ -458,16 +546,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return ns;
         }
 
-        internal static (string Name, string Namespace, string OriginalName) GetNameForCollisionCheck(InputClient inputClient)
+        internal static (string Name, string FinalName, string Namespace, string OriginalName, bool CanRename) GetClientNameCandidate(InputClient inputClient)
         {
             // Constructing a client here can resolve parameter models and reenter the model-name index.
             var typeNamespace = string.IsNullOrEmpty(inputClient.Namespace)
                 ? ScmCodeModelGenerator.Instance.TypeFactory.PrimaryNamespace
                 : ScmCodeModelGenerator.Instance.TypeFactory.GetCleanNameSpace(inputClient.Namespace);
+            var originalName = inputClient.IsExactName ? inputClient.Name : inputClient.Name.ToIdentifierName();
             var name = inputClient.IsExactName ? inputClient.Name : NormalizeTypeNameForNewContract(
-                inputClient.Name.ToIdentifierName(), typeNamespace, null, static name => name.NormalizeCSharpAcronyms());
+                originalName, typeNamespace, null, static name => name.NormalizeCSharpAcronyms());
             var customType = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, name);
-            return (customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, name);
+            return (name, customType?.Name ?? name, customType?.Type.Namespace ?? typeNamespace, originalName,
+                !inputClient.IsExactName && name != originalName && name == originalName.NormalizeCSharpAcronyms());
         }
 
         /// <summary>
@@ -574,7 +664,22 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var parameters = new List<ParameterProvider>(_additionalClientFields.Value.Count);
             foreach (var field in _additionalClientFields.Value)
             {
-                parameters.Add(field.AsParameter);
+                var input = _allClientParameters.FirstOrDefault(p =>
+                    !p.IsApiVersion && field.Name == "_" + p.Name.ToVariableName());
+                var fieldParameter = field.AsParameter;
+                if (input is null)
+                {
+                    parameters.Add(fieldParameter);
+                    continue;
+                }
+                var parameter = CreateClientParameter(input);
+                if (parameter != null)
+                {
+                    parameters.Add(new ParameterProvider(
+                        parameter.Name, parameter.Description, fieldParameter.Type,
+                        field: field, wireInfo: fieldParameter.WireInfo, validation: fieldParameter.Validation,
+                        location: parameter.Location, inputParameter: input));
+                }
             }
             return parameters;
         }
@@ -649,15 +754,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", $"{Name}.cs");
 
-        protected override string BuildName() => _inputClient.IsExactName
-            ? _inputClient.Name
-            : NormalizeTypeNameForNewContract(_inputClient.Name.ToIdentifierName());
+        protected override string BuildName()
+            => ScmCodeModelGenerator.Instance.TypeFactory.ClientNames.TryGetValue(_inputClient, out var name)
+                ? name
+                : _inputClient.IsExactName ? _inputClient.Name : NormalizeTypeNameForNewContract(_inputClient.Name.ToIdentifierName());
 
         protected override string? BuildOriginalName() => _inputClient.IsExactName ? null : _inputClient.Name.ToIdentifierName();
 
         protected override void OnIdentityUpdated(string previousName, string previousNamespace)
         {
             base.OnIdentityUpdated(previousName, previousNamespace);
+            _clientParameterNameOwners = null;
+            _clientPropertyNameOwners.Clear();
             var previousOptionsType = ClientOptions?.Type.WithNullable(true);
             UpdateDependentIdentity(_restClient, string.Empty);
             UpdateDependentIdentity(ClientOptions, "Options");
@@ -727,7 +835,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
         }
 
-        private static string GetClientAccessorName(string name) => name.EndsWith(ClientSuffix, StringComparison.OrdinalIgnoreCase)
+        internal static bool CanBeInitializedByParent(InputClient client) => client.Parent != null &&
+            (client.InitializedBy.HasFlag(InputClientInitializedBy.Parent) || client.InitializedBy == InputClientInitializedBy.Default);
+
+        internal static string GetClientAccessorName(string name) => name.EndsWith(ClientSuffix, StringComparison.OrdinalIgnoreCase)
             ? $"Get{name}"
             : $"Get{name}{ClientSuffix}";
 
@@ -1088,7 +1199,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // other required parameters (non-auth, non-endpoint) in primary constructor order
             foreach (var param in ClientSettings.OtherRequiredParams)
             {
-                var propName = ClientSettings.GetSettingPropertyName(param.Name.ToIdentifierName());
+                var propName = ClientSettings.GetSettingPropertyName(GetClientParameterPropertyName(ClientSettings, param));
                 var propAccess = new MemberExpression(new NullConditionalExpression(settingsParam), propName);
                 // Value types (enums, primitives) need ?? default since null-conditional returns T?
                 ValueExpression arg = param.Type.IsValueType
@@ -1274,13 +1385,186 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private ParameterProvider? CreateParameter(InputParameter parameter)
         {
-            var param = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(parameter);
+            var param = CreateClientParameter(parameter);
             if (param != null)
             {
-                param.Field = Fields.FirstOrDefault(f => f.Name == "_" + parameter.Name);
+                param.Field = Fields.FirstOrDefault(f => f.Name == "_" + parameter.Name.ToVariableName());
             }
 
             return param;
+        }
+
+        internal ParameterProvider? CreateClientParameter(InputParameter input)
+        {
+            var parameter = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(input);
+            if (parameter != null)
+            {
+                NormalizeClientParameter(input, parameter);
+            }
+            return parameter;
+        }
+
+        private void NormalizeClientParameter(InputParameter input, ParameterProvider parameter)
+        {
+            if (!DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public))
+            {
+                return;
+            }
+            if (_inputClient.Parent is { } parent && CanBeInitializedByParent(_inputClient) &&
+                !_inputClient.InitializedBy.HasFlag(InputClientInitializedBy.Individually))
+            {
+                var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+                var parentName = factory.ClientNames.TryGetValue(parent, out var allocatedName)
+                    ? allocatedName : GetClientNameCandidate(parent).Name;
+                var parentNamespace = string.IsNullOrEmpty(parent.Namespace) ? factory.PrimaryNamespace : factory.GetCleanNameSpace(parent.Namespace);
+                var customParent = ScmCodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(parentNamespace, parentName);
+                if (customParent is not null && !MethodSignatureHelper.IsPublicApi(customParent.DeclarationModifiers))
+                {
+                    return;
+                }
+            }
+
+            var projectedName = ProjectClientParameterName(input, parameter.Name);
+            if (projectedName == parameter.Name)
+            {
+                return;
+            }
+
+            _clientParameterNameOwners ??= BuildClientParameterNameOwners();
+            if (HasOtherOwner(_clientParameterNameOwners, projectedName, input))
+            {
+                return;
+            }
+
+            parameter.Update(name: projectedName);
+        }
+
+        private Dictionary<string, HashSet<InputParameter>> BuildClientParameterNameOwners()
+        {
+            var owners = new Dictionary<string, HashSet<InputParameter>>(StringComparer.Ordinal);
+            foreach (var input in GetClientInitializationParameters())
+            {
+                var parameter = ScmCodeModelGenerator.Instance.TypeFactory.CreateParameter(input);
+                if (parameter != null)
+                {
+                    AddNameOwner(owners, parameter.Name, input);
+                    AddNameOwner(owners, ProjectClientParameterName(input, parameter.Name), input);
+                }
+            }
+            return owners;
+        }
+
+        private static string ProjectClientParameterName(InputParameter input, string name)
+        {
+            var originalName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+            return input.IsExactName || name != originalName ? name : originalName.NormalizeCSharpAcronyms(useCamelCase: true);
+        }
+
+        private static void AddNameOwner(Dictionary<string, HashSet<InputParameter>> owners, string name, InputParameter input)
+        {
+            if (!owners.TryGetValue(name, out var inputs))
+            {
+                owners.Add(name, inputs = new HashSet<InputParameter>(ReferenceEqualityComparer.Instance));
+            }
+            inputs.Add(input);
+        }
+
+        private static bool HasOtherOwner(Dictionary<string, HashSet<InputParameter>> owners, string name, InputParameter input)
+            => owners.TryGetValue(name, out var inputs) && (inputs.Count > 1 || !inputs.Contains(input));
+
+        internal string GetClientParameterPropertyName(TypeProvider enclosingType, ParameterProvider parameter)
+        {
+            var name = parameter.Name.ToIdentifierName();
+            if (parameter.InputParameter is not { IsExactName: false } input)
+            {
+                return name;
+            }
+
+            var constructorParameterName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+            bool options = enclosingType is ClientOptionsProvider;
+            if (parameter.Name != constructorParameterName.NormalizeCSharpAcronyms(useCamelCase: true) &&
+                !(options && parameter.Name == constructorParameterName))
+            {
+                return name;
+            }
+
+            var originalParameterName = options ? input.Name : constructorParameterName;
+            var originalName = originalParameterName.ToIdentifierName();
+            name = MethodSignatureHelper.IsPublicApi(enclosingType.DeclarationModifiers)
+                ? originalParameterName.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms()
+                : originalName;
+            var customProperties = enclosingType.CustomCodeView?.Properties ?? [];
+            if (name != originalName)
+            {
+                if (name == enclosingType.Name ||
+                    enclosingType is ClientOptionsProvider clientOptions &&
+                    clientOptions.VersionProperties?.Values.Any(property => property.Name == name) == true ||
+                    enclosingType.CustomCodeView?.Methods.Any(method =>
+                    method.Signature.ExplicitInterface is null && method.Signature.Name == name) == true)
+                {
+                    return originalName;
+                }
+                var key = (Options: options, Public: DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+                if (!_clientPropertyNameOwners.TryGetValue(key, out var owners))
+                {
+                    owners = BuildClientPropertyNameOwners(key.Options);
+                    _clientPropertyNameOwners.Add(key, owners);
+                }
+                if (HasOtherOwner(owners, name, input))
+                {
+                    return originalName;
+                }
+                if (customProperties.Any(p => p.Name == name && p.OriginalName != null &&
+                    p.OriginalName != originalName && p.OriginalName != name) ||
+                    enclosingType.CustomCodeView?.Fields.Any(field => field.Name == name && field.Attributes.Any(attribute =>
+                        attribute.Type.Name == CodeGenAttributes.CodeGenMemberAttributeName &&
+                        attribute.Arguments.FirstOrDefault() is LiteralExpression { Literal: string target } &&
+                        target != originalName && target != name)) == true)
+                {
+                    return originalName;
+                }
+            }
+            if (customProperties.Any(p => p.Name == name || p.OriginalName == name))
+            {
+                return name;
+            }
+            if (customProperties.Any(p => p.Name == originalName || p.OriginalName == originalName) ||
+                enclosingType.LastContractView?.Properties.Any(p =>
+                    p.Name == originalName && MethodSignatureHelper.IsPublicApi(p.Modifiers) &&
+                    p.Type.WithNullable(false).AreNamesEqual(parameter.Type.WithNullable(false))) == true)
+            {
+                return originalName;
+            }
+            return name;
+        }
+
+        private Dictionary<string, HashSet<InputParameter>> BuildClientPropertyNameOwners(bool options)
+        {
+            var owners = new Dictionary<string, HashSet<InputParameter>>(StringComparer.Ordinal);
+            foreach (var input in GetClientInitializationParameters())
+            {
+                if (input.IsApiVersion || (options ? input.DefaultValue is null :
+                    !input.IsRequired && input is not InputEndpointParameter { IsEndpoint: true }))
+                {
+                    continue;
+                }
+                var parameter = CreateClientParameter(input);
+                if (parameter is null)
+                {
+                    continue;
+                }
+                var constructorName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+                var originalName = options ? input.Name : constructorName;
+                bool projected = !input.IsExactName &&
+                    (parameter.Name == constructorName.NormalizeCSharpAcronyms(useCamelCase: true) ||
+                        options && parameter.Name == constructorName);
+                var name = projected ? originalName.ToIdentifierName() : parameter.Name.ToIdentifierName();
+                AddNameOwner(owners, name, input);
+                AddNameOwner(owners, projected
+                    ? originalName.NormalizeCSharpAcronyms(useCamelCase: true).ToIdentifierName().NormalizeCSharpAcronyms()
+                    : name, input);
+            }
+            return owners;
         }
 
         private MethodBodyStatement[] BuildPrimaryConstructorBody(IReadOnlyList<ParameterProvider> primaryConstructorParameters, AuthFields? authFields, ParameterProvider? authPolicyParam, ClientOptionsProvider? clientOptionsProvider, ParameterProvider? clientOptionsParameter, bool addExplicitValidation = false)
@@ -1534,11 +1818,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 // Populate constructor arguments, collecting subclient-specific params for the accessor method signature
                 foreach (var param in subClient._subClientInternalConstructorParams.Value)
                 {
-                    if (parentClientProperties.TryGetValue(param.Name, out var parentProperty))
+                    var sourceName = param.Field?.AsParameter.Name ?? param.Name;
+                    if (parentClientProperties.TryGetValue(sourceName, out var parentProperty))
                     {
                         subClientConstructorArgs.Add(parentProperty);
                     }
-                    else if (parentClientFields.TryGetValue(param.Name, out var parentField))
+                    else if (parentClientFields.TryGetValue(sourceName, out var parentField))
                     {
                         subClientConstructorArgs.Add(parentField);
                     }
@@ -1551,11 +1836,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             subClientConstructorArgs.Add(correspondingApiVersionField.Field);
                         }
                     }
-                    else if (subClientSpecificParamNames.Contains(param.Name))
+                    else if (subClientSpecificParamNames.Contains(param.InputParameter?.Name ?? param.Name))
                     {
                         // This parameter is subclient-specific — expose it as an accessor method parameter.
-                        accessorMethodParams.Add(param);
-                        subClientConstructorArgs.Add(param);
+                        var accessorParameter = param;
+                        if (!MethodSignatureHelper.IsPublicApi(DeclarationModifiers) &&
+                            param.InputParameter is { IsExactName: false } input)
+                        {
+                            var originalName = input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name;
+                            if (param.Name != originalName && param.Name == originalName.NormalizeCSharpAcronyms(useCamelCase: true))
+                            {
+                                subClient._clientParameterNameOwners ??= subClient.BuildClientParameterNameOwners();
+                                if (subClient._clientParameterNameOwners.TryGetValue(originalName, out var owners) && owners.Contains(input))
+                                {
+                                    accessorParameter = new ParameterProvider(originalName, param.Description, param.Type,
+                                        param.DefaultValue, param.IsRef, param.IsOut, param.IsIn, param.IsParams, param.Attributes,
+                                        param.Property, param.Field, param.InitializationValue, param.Location, param.WireInfo,
+                                        param.Validation, input);
+                                }
+                            }
+                        }
+                        accessorMethodParams.Add(accessorParameter);
+                        subClientConstructorArgs.Add(accessorParameter);
                     }
                 }
 
@@ -1909,7 +2211,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             if (endpointParamType.Equals(typeof(string)) && _inputEndpointParam.ServerUrlTemplate != null)
             {
-                return new(_inputEndpointParam);
+                var parameter = new ParameterProvider(_inputEndpointParam);
+                NormalizeClientParameter(_inputEndpointParam, parameter);
+                return parameter;
             }
 
             // Must be a URI endpoint parameter
@@ -2053,17 +2357,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private IReadOnlyList<InputParameter> GetAllClientParameters()
         {
-            var clientParamNames = _effectiveClientParamNames.Value;
-
-            // Get all parameters from the client and its methods, deduplicating by SerializedName to handle renamed parameters.
-            // When @paramAlias is used (via @clientInitialization), an operation parameter may map
-            // to a client parameter via MethodParameterSegments or ParamAlias. Exclude such operation
-            // parameters since the client parameter supersedes them.
-            var parameters = _inputClient.Parameters.Concat(
-                _inputClient.Methods.SelectMany(m => m.Operation.Parameters)
-                    .Where(p => p.Scope == InputParameterScope.Client)
-                    .Where(p => !IsSupersededByClientParameter(p, clientParamNames)))
-                .DistinctBy(p => p.SerializedName ?? p.Name).ToArray();
+            var parameters = GetClientInitializationParameters().ToArray();
 
             foreach (var subClient in _subClients.Value)
             {
@@ -2073,6 +2367,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             return parameters;
+        }
+
+        internal IReadOnlyList<InputParameter> GetClientInitializationParameters()
+            => ScmCodeModelGenerator.Instance.TypeFactory.GetClientInitializationParameters(_inputClient);
+
+        internal static IReadOnlyList<InputParameter> BuildClientInitializationParameters(InputClient client)
+        {
+            var clientParamNames = GetEffectiveParameterNames(client.Parameters);
+            // Initialization aliases supersede operation parameters; deduplicate by wire identity.
+            return client.Parameters.Concat(
+                client.Methods.SelectMany(m => m.Operation.Parameters)
+                    .Where(p => p.Scope == InputParameterScope.Client)
+                    .Where(p => !IsSupersededByClientParameter(p, clientParamNames)))
+                .DistinctBy(p => p.SerializedName ?? p.Name).ToArray();
         }
 
         /// <summary>

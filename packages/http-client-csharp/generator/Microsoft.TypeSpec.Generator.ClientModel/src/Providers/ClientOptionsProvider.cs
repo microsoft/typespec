@@ -114,7 +114,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         /// </summary>
         /// <param name="inputClient">The input client to check.</param>
         /// <returns>True if the client can share the singleton options instance, false otherwise.</returns>
-        private static bool UseSingletonInstance(InputClient inputClient)
+        internal static bool UseSingletonInstance(InputClient inputClient)
         {
             var rootClients = ScmCodeModelGenerator.Instance.InputLibrary.InputNamespace.RootClients;
             if (rootClients.Count <= 1)
@@ -145,7 +145,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
-            foreach (var parameter in inputClient.Parameters)
+            foreach (var parameter in ScmCodeModelGenerator.Instance.TypeFactory.GetClientInitializationParameters(inputClient))
             {
                 // Check if parameter is NOT an ApiVersion or Endpoint parameter
                 if (!parameter.IsApiVersion)
@@ -337,15 +337,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             => modifiers & (TypeSignatureModifiers.Public | TypeSignatureModifiers.Internal | TypeSignatureModifiers.Protected | TypeSignatureModifiers.Private);
 
         protected override string BuildName()
+            => GetGeneratedName(_inputClient, _clientProvider.Name);
+
+        internal static string GetGeneratedName(InputClient inputClient, string clientName)
         {
-            if (UseSingletonInstance(_inputClient))
+            if (UseSingletonInstance(inputClient))
             {
                 // Use namespace-based naming for singleton
                 return $"{ScmCodeModelGenerator.Instance.TypeFactory.ServiceName}ClientOptions";
             }
 
             // Use client-specific naming
-            return $"{_clientProvider.Name}Options";
+            return $"{clientName}Options";
         }
 
         protected override string BuildNamespace() => _clientProvider.Type.Namespace;
@@ -557,7 +560,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ? [.. VersionProperties.Values.OrderBy(p => p.Name)]
                 : new List<PropertyProvider>();
 
-            foreach (var p in _inputClient.Parameters)
+            foreach (var p in _clientProvider.GetClientInitializationParameters())
             {
                 if ((p is not InputEndpointParameter || p is InputEndpointParameter endpointParameter && !endpointParameter.IsEndpoint)
                     && !p.IsApiVersion && p.DefaultValue != null)
@@ -575,11 +578,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         description = $"{parameterDescription}";
                     }
 
+                    var parameter = _clientProvider.CreateClientParameter(p);
+                    if (parameter is null)
+                    {
+                        continue;
+                    }
                     properties.Add(new PropertyProvider(
                         description,
                         MethodSignatureModifiers.Public,
                         type,
-                        p.Name.ToIdentifierName(),
+                        _clientProvider.GetClientParameterPropertyName(this, parameter),
                         new AutoPropertyBody(true),
                         this,
                         suppressions: ExperimentalApiHelpers.GetReferenceSuppressions(p.Type)));

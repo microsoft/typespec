@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+// cspell:ignore Ecdiffie
+
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
@@ -11,7 +13,7 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 {
     internal static class CSharpNameExtensions
     {
-        private static readonly (string Source, string Replacement)[] _acronymRenamingRules =
+        private static readonly (string Source, string Replacement)[] _legacyAcronymRenamingRules =
         [
             ("Ipv4", "IPv4"),
             ("Ipv6", "IPv6"),
@@ -22,14 +24,61 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             ("Os", "OS")
         ];
 
+        private static readonly (string Source, string Replacement)[] _acronymRenamingRules =
+        [
+            .. _legacyAcronymRenamingRules,
+            ("Io", "IO"),
+            ("ID", "Id"),
+            ("VM", "Vm"),
+            ("HTTPS", "Https"),
+            ("HTTP", "Http"),
+            ("XML", "Xml"),
+            ("JSON", "Json"),
+            ("SQL", "Sql"),
+            ("URI", "Uri"),
+            ("URL", "Url"),
+            ("TLS", "Tls"),
+            ("SSL", "Ssl"),
+            ("CPU", "Cpu"),
+            ("GPU", "Gpu"),
+            ("DNS", "Dns"),
+            ("TCP", "Tcp"),
+            ("UDP", "Udp"),
+            ("SAS", "Sas"),
+            ("AKS", "Aks"),
+            ("ACL", "Acl"),
+            ("API", "Api"),
+            ("AES", "Aes"),
+            ("ECDSA", "ECDsa"),
+            ("Ecdsa", "ECDsa"),
+            ("EcDsa", "ECDsa"),
+            ("ECDH", "ECDiffieHellman"),
+            ("Ecdh", "ECDiffieHellman"),
+            ("EcdiffieHellman", "ECDiffieHellman"),
+            ("EcDiffieHellman", "ECDiffieHellman")
+        ];
+
         public static string NormalizeCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
+            => NormalizeAcronyms(name, normalizeDateTimeSuffix, useCamelCase, useLegacyRules: false);
+
+        // Historical spellings are lookup aliases, never the default projection for a new API.
+        internal static string NormalizeLegacyCSharpAcronyms(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
+            => NormalizeAcronyms(name, normalizeDateTimeSuffix, useCamelCase, useLegacyRules: true);
+
+        private static string NormalizeAcronyms(string name, bool normalizeDateTimeSuffix, bool useCamelCase, bool useLegacyRules)
         {
             name = normalizeDateTimeSuffix ? name.NormalizeDateTimeSuffix() : name;
             StringBuilder? normalizedName = null;
             int segmentStart = 0;
             for (int index = 0; index < name.Length - 1; index++)
             {
-                foreach (var rule in _acronymRenamingRules)
+                // Do not split an unfamiliar run of capitals into guessed acronym words.
+                if (!useLegacyRules && index > 0 && char.IsUpper(name[index - 1]) && !char.IsLower(name[index + 1]))
+                {
+                    continue;
+                }
+
+                foreach (var rule in useLegacyRules ? _legacyAcronymRenamingRules : _acronymRenamingRules)
                 {
                     var isLeadingParameterAcronym = useCamelCase && index == 0;
                     if (!name.AsSpan(index).StartsWith(rule.Source,
@@ -39,15 +88,25 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                     }
 
                     int boundaryIndex = index + rule.Source.Length;
-                    if (boundaryIndex < name.Length && !char.IsUpper(name[boundaryIndex]))
+                    if (boundaryIndex < name.Length &&
+                        (!char.IsUpper(name[boundaryIndex]) ||
+                         (!useLegacyRules && char.IsUpper(name[boundaryIndex - 1]) &&
+                          (boundaryIndex + 1 == name.Length || !char.IsLower(name[boundaryIndex + 1]))) ||
+                         (!useLegacyRules && char.IsLower(name[boundaryIndex - 1]) &&
+                          Array.IndexOf(_legacyAcronymRenamingRules, rule) < 0 &&
+                          !StartsSeparateToken(name, boundaryIndex))))
                     {
                         continue;
                     }
 
-                    normalizedName ??= new StringBuilder(name.Length);
-                    normalizedName.Append(name, segmentStart, index - segmentStart);
-                    normalizedName.Append(isLeadingParameterAcronym ? rule.Replacement.ToVariableName() : rule.Replacement);
-                    segmentStart = boundaryIndex;
+                    var replacement = isLeadingParameterAcronym ? rule.Replacement.ToVariableName() : rule.Replacement;
+                    if (!name.AsSpan(index, rule.Source.Length).SequenceEqual(replacement))
+                    {
+                        normalizedName ??= new StringBuilder(name.Length);
+                        normalizedName.Append(name, segmentStart, index - segmentStart);
+                        normalizedName.Append(replacement);
+                        segmentStart = boundaryIndex;
+                    }
                     index = boundaryIndex - 1;
                     break;
                 }
@@ -60,6 +119,41 @@ namespace Microsoft.TypeSpec.Generator.Utilities
 
             normalizedName.Append(name, segmentStart, name.Length - segmentStart);
             return normalizedName.ToString();
+        }
+
+        private static bool StartsSeparateToken(string name, int start)
+        {
+            if (start + 1 < name.Length && char.IsLower(name[start + 1]))
+            {
+                return true;
+            }
+            // A trailing capital can belong to a mixed-case token, not a separate word (for example IoT).
+            foreach (var rule in _acronymRenamingRules)
+            {
+                if (MatchesToken(rule.Source) || MatchesToken(rule.Replacement))
+                {
+                    return true;
+                }
+            }
+            return false;
+
+            bool MatchesToken(string token)
+            {
+                int end = start + token.Length;
+                return name.AsSpan(start).StartsWith(token, StringComparison.Ordinal) &&
+                    (end == name.Length || end + 1 < name.Length && char.IsUpper(name[end]) && char.IsLower(name[end + 1]));
+            }
+        }
+
+        internal static string NormalizeModelNameSuffix(this string name, bool isError)
+        {
+            const string requestSuffix = "Request";
+            const string responseSuffix = "Response";
+            if (name.EndsWith(requestSuffix, StringComparison.Ordinal))
+            {
+                return $"{name[..^requestSuffix.Length]}Content";
+            }
+            return !isError && name.EndsWith(responseSuffix, StringComparison.Ordinal) ? $"{name[..^responseSuffix.Length]}Result" : name;
         }
 
         public static string NormalizeDateTimeSuffix(this string name)

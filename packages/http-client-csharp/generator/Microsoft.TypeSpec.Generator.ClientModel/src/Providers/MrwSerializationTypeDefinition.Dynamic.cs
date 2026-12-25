@@ -604,7 +604,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     // can be resolved via serialization of the CLR collection.
                     if (propagateGet && isFirstLevel && IsDirectDynamicListProperty(property))
                     {
-                        string tryResolveMethodName = $"TryResolve{property.Name}Array";
+                        string tryResolveMethodName = GetDynamicCollectionHelperName(property, active: false);
                         VariableExpression valueVar = valueParameter;
                         statements.Add(new IfStatement(ReadOnlySpanSnippets.IsEmpty(currentSlice))
                         {
@@ -724,7 +724,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var valueParameter = new ParameterProvider("value", $"", typeof(JsonPatch.EncodedValue), isOut: true);
 
             var signature = new MethodSignature(
-                $"TryResolve{property.Name}Array",
+                GetDynamicCollectionHelperName(property, active: false),
                 $"",
                 MethodSignatureModifiers.Private,
                 typeof(bool),
@@ -733,7 +733,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var dataDeclStatement = Declare("data", typeof(BinaryData),
                 ModelReaderWriterSnippets.Write(
-                    new InvokeMethodExpression(null, $"Active{property.Name}", []),
+                    new InvokeMethodExpression(null, GetDynamicCollectionHelperName(property, active: true), []),
                     ModelReaderWriterOptionsSnippets.JsonFormatProperty),
                 out var dataVar);
 
@@ -765,7 +765,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var returnType = new CSharpType(typeof(IEnumerable<>), elementType);
 
             var signature = new MethodSignature(
-                $"Active{property.Name}",
+                GetDynamicCollectionHelperName(property, active: true),
                 $"",
                 MethodSignatureModifiers.Private,
                 returnType,
@@ -819,6 +819,50 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 _model,
                 suppressions: ExperimentalApiHelpers.MergeSuppressions(
                     [ScmModelProvider.JsonPatchSuppression], ExperimentalApiHelpers.GetMemberSuppressions(property)));
+        }
+
+        private Dictionary<(PropertyProvider Property, bool Active), string>? _dynamicCollectionHelperNames;
+
+        private string GetDynamicCollectionHelperName(PropertyProvider property, bool active)
+        {
+            if (_dynamicCollectionHelperNames is null)
+            {
+                var properties = GetQualifyingDynamicListProperties();
+                var originalNames = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var value in properties)
+                {
+                    originalNames.Add($"TryResolve{value.Name}Array");
+                    originalNames.Add($"Active{value.Name}");
+                }
+                var reservedNames = _model.CanonicalView.Properties.Select(value => value.Name)
+                    .Concat(_model.CanonicalView.Fields.Select(value => value.Name))
+                    .Concat(_model.CustomCodeView?.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                        .Select(method => method.Signature.Name) ?? [])
+                    .Concat(GetReservedMemberNames(_inputModel, _model.Name))
+                    .Append(_model.Name).ToHashSet(StringComparer.Ordinal);
+                _dynamicCollectionHelperNames = [];
+                foreach (var value in properties)
+                {
+                    Allocate(value, false, $"TryResolve{value.Name}Array");
+                    Allocate(value, true, $"Active{value.Name}");
+                }
+
+                void Allocate(PropertyProvider value, bool activeHelper, string preferredName)
+                {
+                    if (!_dynamicCollectionHelperNames.TryAdd((value, activeHelper), preferredName))
+                    {
+                        return;
+                    }
+                    var name = preferredName;
+                    for (int suffix = 1; reservedNames.Contains(name) || name != preferredName && originalNames.Contains(name); suffix++)
+                    {
+                        name = $"{preferredName}{suffix}";
+                    }
+                    reservedNames.Add(name);
+                    _dynamicCollectionHelperNames[(value, activeHelper)] = name;
+                }
+            }
+            return _dynamicCollectionHelperNames[(property, active)];
         }
 
         /// <summary>

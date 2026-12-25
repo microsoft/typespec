@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+// cspell:ignore IPHTTP IPIO
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -25,6 +27,223 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 {
     public class ScmModelProviderTests
     {
+        [TestCase("JSONModelWriteCore", false, InputModelTypeUsage.Json, "JSONModelWriteCore", "Payload")]
+        [TestCase("JSONModelWriteCore", true, InputModelTypeUsage.Json, "JSONModelWriteCore", "Payload")]
+        [TestCase("JSONModelCreateCore", false, InputModelTypeUsage.Json, "JSONModelCreateCore", "Payload")]
+        [TestCase("JSONModelCreateCore", true, InputModelTypeUsage.Json, "JSONModelCreateCore", "Payload")]
+        [TestCase("XMLModelWriteCore", false, InputModelTypeUsage.Xml, "XMLModelWriteCore", "Payload")]
+        [TestCase("XMLModelWriteCore", true, InputModelTypeUsage.Xml, "XMLModelWriteCore", "Payload")]
+        [TestCase("JSONModelWriteCore", false, InputModelTypeUsage.Xml, "JsonModelWriteCore", "Payload")]
+        [TestCase("XMLModelWriteCore", false, InputModelTypeUsage.Json, "XmlModelWriteCore", "Payload")]
+        [TestCase("DeserializeHTTPModel", false, InputModelTypeUsage.Json, "DeserializeHTTPModel", "HTTPModel")]
+        [TestCase("DeserializeHTTPModel", false, InputModelTypeUsage.Xml, "DeserializeHTTPModel", "HTTPModel")]
+        public async Task AcronymCorrectionsReserveSerializationMembers(
+            string name, bool typeName, InputModelTypeUsage format, string expectedName, string modelName)
+        {
+            var property = InputFactory.Property(typeName ? "value" : name, InputPrimitiveType.String, wireName: "wire-value");
+            var input = InputFactory.Model(typeName ? name : modelName, properties: [property],
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | format);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var generator = ScmCodeModelGenerator.Instance;
+            var model = generator.TypeFactory.CreateModel(input)!;
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual(typeName ? expectedName : modelName == "HTTPModel" ? "HttpModel" : modelName, model.Name);
+            Assert.AreEqual(typeName ? "Value" : expectedName, model.Properties.Single(property => property.WireInfo?.SerializedName == "wire-value").Name);
+            Assert.AreSame(model, generator.TypeFactory.CSharpTypeMap[model.Type]);
+            Assert.AreEqual("wire-value", property.SerializedName);
+        }
+
+        [TestCase("ActiveHTTPItems", "ActiveHttpItems")]
+        [TestCase("TryResolveHTTPItemsArray", "TryResolveHttpItemsArray")]
+        [TestCase("OtherHTTPValue", "OtherHttpValue")]
+        public async Task DynamicCollectionHelpersReserveCorrectedProperties(string name, string expectedName)
+        {
+            var item = InputFactory.Model("Item", isDynamicModel: true,
+                properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var model = InputFactory.Model("Payload", isDynamicModel: true, properties:
+            [
+                InputFactory.Property("HttpItems", InputFactory.Array(item)),
+                InputFactory.Property(name, InputPrimitiveType.String, wireName: "wire-value")
+            ]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [item, model]);
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(model)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == expectedName && property.WireInfo?.SerializedName == "wire-value"));
+            var serialization = provider.SerializationProviders.OfType<MrwSerializationTypeDefinition>().Single();
+            var identifiers = serialization.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                .Select(method => method.Signature.Name).ToArray();
+            Assert.IsFalse(identifiers.Contains(expectedName));
+            Assert.IsTrue(identifiers.Any(value => value.StartsWith("ActiveHttpItems", StringComparison.Ordinal)));
+            Assert.IsTrue(identifiers.Any(value => value.StartsWith("TryResolveHttpItemsArray", StringComparison.Ordinal)));
+        }
+
+        [Test]
+        public async Task PropertyFallbackReservesEveryCandidate([Values(false, true)] bool legacyTaken)
+        {
+            var property = InputFactory.Property("sourceIpHTTPAddress", InputPrimitiveType.String, wireName: "source");
+            var properties = new List<InputModelProperty>
+            {
+                property,
+                InputFactory.Property("SourceIpHTTPAddress", InputPrimitiveType.String, isExactName: true, wireName: "original"),
+                InputFactory.Property("SourceIPHttpAddress", InputPrimitiveType.String, isExactName: true, wireName: "canonical")
+            };
+            if (legacyTaken)
+            {
+                properties.Add(InputFactory.Property("SourceIPHTTPAddress", InputPrimitiveType.String, isExactName: true, wireName: "legacy"));
+            }
+            var input = InputFactory.Model("Payload", properties: properties);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual(legacyTaken ? "SourceIpHTTPAddress1" : "SourceIPHTTPAddress",
+                model.Properties.Single(value => value.WireInfo?.SerializedName == "source").Name);
+            CollectionAssert.AllItemsAreUnique(model.Properties.Select(value => value.Name).ToArray());
+            CollectionAssert.AreEquivalent(properties.Select(value => value.SerializedName),
+                model.Properties.Where(value => value.WireInfo is not null).Select(value => value.WireInfo!.SerializedName));
+        }
+
+        [TestCase(InputModelTypeUsage.Json)]
+        [TestCase(InputModelTypeUsage.Xml)]
+        public async Task TypeCorrectionReservesUnchangedSerializerProperty(InputModelTypeUsage format)
+        {
+            var input = InputFactory.Model("HTTPModel", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | format,
+                properties: [InputFactory.Property("DeserializeHttpModel", InputPrimitiveType.String, wireName: "value")]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var provider = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual("HTTPModel", provider.Name);
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "DeserializeHttpModel"));
+        }
+
+        [Test]
+        public async Task ModelFallbackRechecksTypeDependentSerializationNames([Values(false, true)] bool reverseOrder)
+        {
+            var input = InputFactory.Model("ECDHRequest", properties:
+                [InputFactory.Property("DeserializeECDiffieHellmanRequest", InputPrimitiveType.String, wireName: "value")]);
+            var other = InputFactory.Model("ECDiffieHellmanContent", properties: []);
+            MockHelpers.LoadMockGenerator(inputModels: () => reverseOrder ? [other, input] : [input, other]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var model = factory.CreateModel(input)!;
+            var sibling = factory.CreateModel(other)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual("ECDiffieHellmanRequest1", model.Name);
+            Assert.AreEqual("ECDiffieHellmanContent", sibling.Name);
+            Assert.AreNotEqual(model.Type, sibling.Type);
+            Assert.AreSame(model, factory.CSharpTypeMap[model.Type]);
+            Assert.IsTrue(model.Properties.Any(property =>
+                property.Name == "DeserializeECDiffieHellmanRequest" && property.WireInfo?.SerializedName == "value"));
+        }
+
+        [Test]
+        public async Task DirectModelMappingPrecedesProjectedClient([Values(false, true)] bool clientFirst)
+        {
+            var input = InputFactory.Model("IpAddress", @namespace: "Sample",
+                properties: [InputFactory.Property("value", InputPrimitiveType.String, isRequired: true)]);
+            var inputClient = InputFactory.Client("HTTPClient");
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => [input], clients: () => [inputClient],
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync());
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = clientFirst ? factory.CreateClient(inputClient)! : null;
+            var model = factory.CreateModel(input)!;
+            client ??= factory.CreateClient(inputClient)!;
+
+            Assert.AreEqual("HttpClient", model.Name);
+            Assert.IsNotNull(model.CustomCodeView);
+            Assert.IsNull(client.CustomCodeView);
+            Assert.AreNotEqual(model.Type, client.Type);
+            Assert.AreSame(model, factory.CSharpTypeMap[model.Type]);
+            Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
+            await CompileSerializationOutputAsync(customization!.SyntaxTrees.Where(tree =>
+                tree.FilePath.EndsWith("HttpClient.cs", StringComparison.Ordinal)));
+        }
+
+        [Test]
+        public async Task PublishedDeclarationsPrecedeProvisionalClientNames(
+            [Values(false, true)] bool enumType, [Values(false, true)] bool clientFirst)
+        {
+            var modelInput = InputFactory.Model("IpIOStream", @namespace: "Sample",
+                properties: [InputFactory.Property("PublishedValue", InputPrimitiveType.String)]);
+            var enumInput = InputFactory.StringEnum("IpIOStream", [("PublishedValue", "published")],
+                clientNamespace: "Sample");
+            var clientInput = InputFactory.Client("IPIoStream");
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => enumType ? [] : [modelInput],
+                inputEnums: () => enumType ? [enumInput] : [], clients: () => [clientInput],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(enumType ? "Enum" : "Model"));
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = clientFirst ? factory.CreateClient(clientInput) : null;
+            TypeProvider declaration = enumType ? factory.CreateEnum(enumInput)! : factory.CreateModel(modelInput)!;
+            client ??= factory.CreateClient(clientInput)!;
+
+            await CompileSerializationOutputAsync([CSharpSyntaxTree.ParseText(Helpers.GetExpectedFromFile(enumType ? "Enum" : "Model"))]);
+
+            Assert.AreEqual("IPIOStream", declaration.Name);
+            Assert.AreEqual("IPIoStream", client.Name);
+            Assert.IsNotNull(declaration.LastContractView);
+            Assert.IsNull(client.LastContractView);
+            Assert.AreNotEqual(declaration.Type, client.Type);
+            Assert.AreSame(declaration, factory.CSharpTypeMap[declaration.Type]);
+            Assert.AreSame(client, factory.CSharpTypeMap[client.Type]);
+        }
+
+        [Test]
+        public async Task NewDeclarationsDoNotClaimPublishedClientNames(
+            [Values(false, true)] bool enumType, [Values(false, true)] bool clientFirst)
+        {
+            var modelInput = InputFactory.Model("IPIoStream", @namespace: "Sample", properties: []);
+            var enumInput = InputFactory.StringEnum("IPIoStream", [("Value", "value")], clientNamespace: "Sample");
+            var clientInput = InputFactory.Client("IPIOStream", isExactName: true);
+            await MockHelpers.LoadMockGeneratorAsync(inputModels: () => enumType ? [] : [modelInput],
+                inputEnums: () => enumType ? [enumInput] : [], clients: () => [clientInput],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var client = clientFirst ? factory.CreateClient(clientInput) : null;
+            TypeProvider declaration = enumType ? factory.CreateEnum(enumInput)! : factory.CreateModel(modelInput)!;
+            client ??= factory.CreateClient(clientInput)!;
+
+            await CompileSerializationOutputAsync();
+
+            Assert.AreEqual("IPIoStream1", declaration.Name);
+            Assert.AreEqual("IPIOStream", client.Name);
+            Assert.IsNull(declaration.LastContractView);
+            Assert.IsNotNull(client.LastContractView);
+            Assert.AreNotEqual(declaration.Type, client.Type);
+        }
+
+        private static async Task CompileSerializationOutputAsync(IEnumerable<SyntaxTree>? customization = null)
+        {
+            var files = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders
+                .Where(provider => provider is not Utf8JsonBinaryContentDefinition and not BinaryContentHelperDefinition)
+                .SelectMany(provider => new[] { provider }.Concat(provider.SerializationProviders)).Distinct()
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            var compilation = await Helpers.GetCompilationFromSourceFilesAsync(files.Select(file => (file.Name, file.Content)));
+            var references = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
+            compilation = compilation.RemoveSyntaxTrees(compilation.SyntaxTrees.Where(tree =>
+                !files.Any(file => file.Name == tree.FilePath))).WithReferences(references).AddSyntaxTrees(customization ?? []);
+            var sourceGenerators = System.Reflection.Assembly.Load("System.ClientModel.SourceGeneration").GetTypes()
+                .Where(type => type.IsDefined(typeof(GeneratorAttribute), inherit: false))
+                .Select(type => Activator.CreateInstance(type))
+                .Select(sourceGenerator => sourceGenerator is ISourceGenerator legacy
+                    ? legacy : ((IIncrementalGenerator)sourceGenerator!).AsSourceGenerator());
+            CSharpGeneratorDriver.Create(sourceGenerators).RunGeneratorsAndUpdateCompilation(compilation,
+                out var generatedCompilation, out var diagnostics);
+            Assert.IsEmpty(diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+            using var stream = new System.IO.MemoryStream();
+            var emitted = generatedCompilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+        }
+
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Output, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Input | InputModelTypeUsage.Output, "WidgetContent")]

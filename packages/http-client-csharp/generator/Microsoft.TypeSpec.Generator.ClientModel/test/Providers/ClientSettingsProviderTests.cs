@@ -13,6 +13,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.TypeSpec.Generator.EmitterRpc;
 using Microsoft.TypeSpec.Generator.ClientModel.Providers;
 using Microsoft.TypeSpec.Generator.Input;
+using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
@@ -24,13 +25,237 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
 {
     public class ClientSettingsProviderTests
     {
-        [TestCase("sourceIpAddress", "SourceIpAddress")]
-        [TestCase("targetDbName", "TargetDbName")]
-        [TestCase("guestOsType", "GuestOsType")]
-        public void ClientScopedAcronymsPreserveConstructorAndSettingsNames(string name, string propertyName)
+        [TestCase(false, "Settings")]
+        [TestCase(true, "Options")]
+        public async Task InitializationPropertiesReserveCustomMethods(bool options, string fixture)
+        {
+            var parameter = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String, isRequired: !options,
+                defaultValue: options ? InputFactory.Constant.String("default") : null, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [parameter]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == "SourceIoStream"));
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == "SourceIOStream"));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public void FallbackClientNamesReserveInitializationProperties([Values(false, true)] bool options)
+        {
+            var parameter = InputFactory.MethodParameter(options ? "HTTPClient1Options" : "HTTPClient1Settings",
+                InputPrimitiveType.String, isRequired: !options, isExactName: true,
+                defaultValue: options ? InputFactory.Constant.String("default") : null, scope: InputParameterScope.Client);
+            var first = InputFactory.Client("HTTPClient", parameters: [parameter]);
+            var second = InputFactory.Client("HttpClient");
+            MockHelpers.LoadMockGenerator(clients: () => [first, second]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(first)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.AreEqual("HTTPClient2", client.Name);
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == parameter.Name));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public void FactoryInitializationNamesReserveEnclosingTypes([Values(false, true)] bool options,
+            [Values(false, true)] bool modelType)
+        {
+            var model = InputFactory.Model("Payload");
+            InputType type = modelType ? model : InputPrimitiveType.String;
+            var parameter = InputFactory.MethodParameter("tenant", type, isRequired: !options,
+                defaultValue: options ? new InputConstant(null, type) : null, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("HTTPClient", parameters: [parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input], inputModels: () => modelType ? [model] : [],
+                createParameterCore: value => ReferenceEquals(value, parameter)
+                    ? new ParameterProvider(options ? "httpClientOptions" : "httpClientSettings", $"Custom value.",
+                        ScmCodeModelGenerator.Instance.TypeFactory.CreateCSharpType(value.Type)!, inputParameter: value)
+                    : new ParameterProvider(value));
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            Assert.IsTrue(client.Name.StartsWith("HTTPClient", StringComparison.Ordinal));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public void ClientCorrectionReservesUnchangedInitializationProperties([Values(false, true)] bool options)
+        {
+            var parameter = InputFactory.MethodParameter(options ? "httpClientOptions" : "httpClientSettings",
+                InputPrimitiveType.String, isRequired: !options,
+                defaultValue: options ? InputFactory.Constant.String("default") : null, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("HTTPClient", parameters: [parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            Assert.IsTrue(client.Name.StartsWith("HTTPClient", StringComparison.Ordinal));
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
+        }
+
+        [Test]
+        public void InitializationPropertyCorrectionsReserveEnclosingType([Values(false, true)] bool options)
+        {
+            var inputName = options ? "sourceECDHClientOptions" : "sourceECDHClientSettings";
+            var parameter = InputFactory.MethodParameter(inputName, InputPrimitiveType.String,
+                isRequired: !options, defaultValue: options ? InputFactory.Constant.String("default") : null,
+                scope: InputParameterScope.Client);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client("SourceECDiffieHellmanClient", parameters: [endpoint, parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            TypeProvider provider = options ? client.ClientOptions! : client.ClientSettings!;
+            var expectedName = options ? "SourceECDHClientOptions" : "SourceECDHClientSettings";
+
+            Assert.IsTrue(provider.Properties.Any(property => property.Name == expectedName));
+            Assert.IsFalse(provider.Properties.Any(property => property.Name == provider.Name));
+            var output = new TypeProviderWriter(provider).Write().Content;
+            StringAssert.Contains(expectedName, output);
+            if (!options)
+            {
+                StringAssert.Contains(expectedName, new TypeProviderWriter(client).Write().Content);
+            }
+        }
+
+        [Test]
+        public async Task AlreadyProjectedSettingsPreserveOriginalOwnership()
+        {
+            var first = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var second = InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client("TestClient", parameters: [endpoint, first, second]);
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var settings = client.ClientSettings!;
+            var names = settings.CanonicalView.Properties.Select(property => property.Name).ToArray();
+
+            CollectionAssert.IsSubsetOf(new[] { "SourceIoStream", "SourceIOStream" }, names);
+            Assert.AreEqual(names.Length, names.Distinct().Count());
+            var syntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(settings).Write().Content).GetRoot();
+            var binding = syntax.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "BindCore");
+            var targets = binding.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                .Select(assignment => assignment.Left).OfType<MemberAccessExpressionSyntax>()
+                .Select(member => member.Name.Identifier.ValueText).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "SourceIoStream", "SourceIOStream" }, targets);
+            var clientSyntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(client).Write().Content).GetRoot();
+            var constructor = clientSyntax.DescendantNodes().OfType<ConstructorDeclarationSyntax>()
+                .Single(declaration => declaration.ParameterList.Parameters.Any(parameter => parameter.Identifier.ValueText == "settings"));
+            StringAssert.EndsWith("SourceIoStream", constructor.Initializer!.ArgumentList.Arguments[2].Expression.ToString());
+            StringAssert.EndsWith("SourceIOStream", constructor.Initializer.ArgumentList.Arguments[3].Expression.ToString());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OptionsCorrectionsPreserveCustomFieldOwnership(bool reverseOrder)
+        {
+            var source = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("source-default"), scope: InputParameterScope.Client);
+            var tenant = InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                defaultValue: InputFactory.Constant.String("tenant-default"), scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: reverseOrder ? [tenant, source] : [source, tenant]);
+            Compilation? customCompilation = null;
+            await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: async () => customCompilation = await Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var options = client.ClientOptions!;
+
+            CollectionAssert.AreEqual(new[] { "SourceIoStream" }, options.Properties.Select(property => property.Name));
+            Assert.AreEqual("Tenant", options.CustomCodeView!.Fields.Single().OriginalName);
+            Assert.AreEqual("sourceIoStream", source.Name);
+            Assert.AreEqual("tenant", tenant.Name);
+            var files = new TypeProvider[] { options, new ArgumentDefinition() }
+                .Select(provider => new TypeProviderWriter(provider).Write()).ToArray();
+            var sourceTrees = customCompilation!.SyntaxTrees.Where(tree =>
+                Path.GetFileName(tree.FilePath).StartsWith("CodeGen", StringComparison.Ordinal) ||
+                tree.FilePath.EndsWith("TestClientOptions.cs", StringComparison.Ordinal));
+            var references = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
+                .Append(MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.Configuration.IConfigurationSection).Assembly.Location));
+            var compilation = customCompilation.RemoveAllSyntaxTrees().WithReferences(references).AddSyntaxTrees(sourceTrees)
+                .AddSyntaxTrees(files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.Name)));
+            using var stream = new MemoryStream();
+            var emitted = compilation.Emit(stream);
+            Assert.IsTrue(emitted.Success, string.Join(Environment.NewLine, emitted.Diagnostics));
+            var type = Assembly.Load(stream.ToArray()).GetType("Sample.TestClientOptions")!;
+            var instance = Activator.CreateInstance(type)!;
+            var property = type.GetProperty("SourceIoStream")!;
+            var field = type.GetField("SourceIOStream")!;
+            property.SetValue(instance, "source-value");
+            field.SetValue(instance, "tenant-value");
+            Assert.AreEqual("source-value", property.GetValue(instance));
+            Assert.AreEqual("tenant-value", field.GetValue(instance));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ProjectedSettingsPropertiesPreserveDistinctNames(bool factoryRename)
+        {
+            var first = InputFactory.MethodParameter("ipAddress", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var second = InputFactory.MethodParameter("tenant", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var input = InputFactory.Client("TestClient", parameters: [first, second]);
+            if (factoryRename)
+            {
+                MockHelpers.LoadMockGenerator(clients: () => [input], createParameterCore: p =>
+                {
+                    var parameter = new ParameterProvider(p);
+                    if (ReferenceEquals(p, second))
+                    {
+                        parameter.Update(name: "iPAddress");
+                    }
+                    return parameter;
+                });
+            }
+            else
+            {
+                await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                    compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            }
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var settings = client.ClientSettings!;
+            var names = settings.CanonicalView.Properties.Select(property => property.Name).ToArray();
+
+            CollectionAssert.IsSubsetOf(new[] { "IpAddress", "IPAddress" }, names);
+            Assert.AreEqual(names.Length, names.Distinct().Count());
+            var syntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(settings).Write().Content).GetRoot();
+            var binding = syntax.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "BindCore");
+            var targets = binding.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                .Select(assignment => assignment.Left).OfType<MemberAccessExpressionSyntax>()
+                .Select(member => member.Name.Identifier.ValueText).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "IpAddress", "IPAddress" }, targets);
+        }
+
+        [TestCase("sourceIpAddress", "sourceIPAddress", "SourceIPAddress", false)]
+        [TestCase("targetDbName", "targetDBName", "TargetDBName", false)]
+        [TestCase("guestOsType", "guestOSType", "GuestOSType", false)]
+        [TestCase("ioStream", "ioStream", "IOStream", false)]
+        [TestCase("HTTPClient", "httpClient", "HttpClient", false)]
+        [TestCase("AESKey", "aesKey", "AesKey", false)]
+        [TestCase("ECDSAKey", "ecDsaKey", "ECDsaKey", false)]
+        [TestCase("ECDHKey", "ecDiffieHellmanKey", "ECDiffieHellmanKey", false)]
+        [TestCase("sourceECDHKey", "sourceECDiffieHellmanKey", "SourceECDiffieHellmanKey", false)]
+        [TestCase("ECDHKey", "ECDHKey", "ECDHKey", true)]
+        [TestCase("resourceID", "resourceId", "ResourceId", false)]
+        [TestCase("sourceIpAddress", "sourceIpAddress", "SourceIpAddress", true)]
+        [TestCase("ioStream", "ioStream", "IoStream", true)]
+        [TestCase("HTTPClient", "HTTPClient", "HTTPClient", true)]
+        public void ClientScopedAcronymsUsePublicConstructorAndSettingsNames(
+            string name, string expectedName, string propertyName, bool isExactName)
         {
             var parameter = InputFactory.MethodParameter(
-                name, InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client);
+                name, InputPrimitiveType.String, isRequired: true, scope: InputParameterScope.Client, isExactName: isExactName);
             var inputClient = InputFactory.Client("TestClient", parameters: [parameter]);
             MockHelpers.LoadMockGenerator(clients: () => [inputClient]);
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)!;
@@ -41,12 +266,177 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotEmpty(constructors);
             foreach (var constructor in constructors)
             {
-                Assert.AreEqual(name, constructor.Signature.Parameters.Single(candidate =>
-                    ReferenceEquals(candidate.InputParameter, parameter)).Name);
+                var generated = constructor.Signature.Parameters.Single(candidate =>
+                    ReferenceEquals(candidate.InputParameter, parameter));
+                Assert.AreEqual(isExactName ? name : expectedName, generated.Name);
+                Assert.AreEqual(isExactName ? name : expectedName, generated.AsVariable().Declaration.RequestedName);
+                Assert.AreEqual("_" + name.ToVariableName(), generated.Field!.Name);
+                Assert.AreEqual(name, generated.WireInfo.SerializedName);
             }
             var settings = client.ClientSettings!;
-            Assert.AreEqual(name, settings.OtherRequiredParams.Single().Name);
-            Assert.IsTrue(settings.Properties.Any(property => property.Name == propertyName));
+            Assert.AreEqual(isExactName ? name : expectedName, settings.OtherRequiredParams.Single().Name);
+            Assert.IsTrue(settings.Properties.Any(property =>
+                property.Name == (isExactName ? name.ToIdentifierName() : propertyName)));
+            Assert.AreEqual(name, parameter.Name);
+
+            var syntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(client).Write().Content).GetRoot();
+            var declarations = syntax.DescendantNodes().OfType<ConstructorDeclarationSyntax>().Where(constructor =>
+                constructor.Modifiers.Any(modifier => modifier.ValueText == "public") &&
+                constructor.ParameterList.Parameters.Any(p => p.Identifier.ValueText == (isExactName ? name : expectedName)));
+            Assert.AreEqual(constructors.Length, declarations.Count());
+            var assignments = syntax.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(assignment =>
+                assignment.Left.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+                    .Any(identifier => identifier.Identifier.ValueText == "_" + name.ToVariableName())).ToArray();
+            Assert.IsNotEmpty(assignments);
+            foreach (var assignment in assignments)
+            {
+                Assert.AreEqual(isExactName ? name : expectedName, ((IdentifierNameSyntax)assignment.Right).Identifier.ValueText);
+            }
+
+            var settingsSyntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(settings).Write().Content).GetRoot();
+            var bindingAssignments = settingsSyntax.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "BindCore")
+                .DescendantNodes().OfType<AssignmentExpressionSyntax>();
+            Assert.IsTrue(bindingAssignments.Any(assignment =>
+                assignment.Left is MemberAccessExpressionSyntax member &&
+                member.Name.Identifier.ValueText == (isExactName ? name.ToIdentifierName() : propertyName)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClientScopedAcronymsNormalizeOptionsProperties(bool isExactName)
+        {
+            var parameter = InputFactory.MethodParameter(
+                "ioStream", InputPrimitiveType.String, scope: InputParameterScope.Client,
+                defaultValue: InputFactory.Constant.String("default"), isExactName: isExactName);
+            var input = InputFactory.Client("TestClient", parameters: [parameter]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+
+            Assert.IsTrue(client.ClientOptions!.Properties.Any(property =>
+                property.Name == (isExactName ? "IoStream" : "IOStream")));
+            Assert.AreEqual("ioStream", parameter.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClientScopedAcronymsKeepDistinctParametersAndSettingsProperties(bool hoistedFromOperation)
+        {
+            var parameters = new[]
+            {
+                InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                    isRequired: true, scope: InputParameterScope.Client),
+                InputFactory.MethodParameter("sourceIOStream", InputPrimitiveType.String,
+                    isRequired: true, scope: InputParameterScope.Client)
+            };
+            var operation = InputFactory.Operation("Send", parameters: parameters);
+            var input = InputFactory.Client("TestClient", parameters: hoistedFromOperation ? [] : parameters,
+                methods: hoistedFromOperation ? [InputFactory.BasicServiceMethod("Send", operation)] : []);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+
+            foreach (var constructor in client.Constructors.Where(c =>
+                c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                c.Signature.Parameters.Any(p => p.InputParameter != null)))
+            {
+                CollectionAssert.AreEqual(parameters.Select(p => p.Name),
+                    constructor.Signature.Parameters.Where(p => p.InputParameter != null).Select(p => p.Name));
+            }
+            CollectionAssert.IsSubsetOf(new[] { "SourceIoStream", "SourceIOStream" },
+                client.ClientSettings!.Properties.Select(property => property.Name));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public async Task ClientScopedAcronymsPreservePublishedOrCustomizedNames(bool customCode, bool isExactName)
+        {
+            var required = InputFactory.MethodParameter(
+                isExactName ? "sourceIOStream" : "sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client, isExactName: isExactName);
+            var optional = InputFactory.MethodParameter(
+                "defaultIoStream", InputPrimitiveType.String, scope: InputParameterScope.Client,
+                defaultValue: InputFactory.Constant.String("default"));
+            var endpoint = InputFactory.EndpointParameter("endpoint", InputPrimitiveType.Url, isRequired: true);
+            var input = InputFactory.Client("TestClient", parameters: [endpoint, required, optional]);
+            await MockHelpers.LoadMockGeneratorAsync(
+                clients: () => [input],
+                compilation: customCode ? () => Helpers.GetCompilationFromDirectoryAsync("Custom") : null,
+                lastContractCompilation: customCode ? null : () => Helpers.GetCompilationFromDirectoryAsync());
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            client.ProcessTypeForBackCompatibility();
+
+            var constructors = client.Constructors.Concat(client.CustomCodeView?.Constructors ?? [])
+                .Where(c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                    c.Signature.Parameters.Any(p => p.Type.Equals(typeof(string)))).ToArray();
+            Assert.IsNotEmpty(constructors);
+            foreach (var constructor in constructors)
+            {
+                Assert.AreEqual(isExactName ? "sourceIOStream" : "sourceIoStream", constructor.Signature.Parameters.Single(p =>
+                    p.Type.Equals(typeof(string))).Name);
+            }
+            var settingsPropertyName = customCode ? "CustomIoStream" : isExactName ? "SourceIOStream" : "SourceIoStream";
+            CollectionAssert.Contains(client.ClientSettings!.CanonicalView.Properties.Select(p => p.Name), settingsPropertyName);
+            CollectionAssert.Contains(client.ClientOptions!.CanonicalView.Properties.Select(p => p.Name),
+                customCode ? "CustomDefaultIoStream" : "DefaultIoStream");
+
+            var settingsSyntax = CSharpSyntaxTree.ParseText(new TypeProviderWriter(client.ClientSettings).Write().Content).GetRoot();
+            Assert.IsTrue(settingsSyntax.DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(assignment =>
+                assignment.Left is MemberAccessExpressionSyntax member &&
+                member.Name.Identifier.ValueText == settingsPropertyName));
+        }
+
+        [Test]
+        public void ClientScopedAcronymsRespectFactoryCustomization()
+        {
+            var input = InputFactory.MethodParameter("sourceIoStream", InputPrimitiveType.String,
+                isRequired: true, scope: InputParameterScope.Client);
+            var inputClient = InputFactory.Client("TestClient", parameters: [input]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], createParameterCore: parameter =>
+            {
+                var result = new ParameterProvider(parameter);
+                if (ReferenceEquals(parameter, input))
+                {
+                    result.Update(name: "customIoStream");
+                }
+                return result;
+            });
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)!;
+
+            var constructors = client.Constructors.Where(c =>
+                c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                c.Signature.Parameters.Any(p => ReferenceEquals(p.InputParameter, input))).ToArray();
+            Assert.IsNotEmpty(constructors);
+            foreach (var constructor in constructors)
+            {
+                var parameter = constructor.Signature.Parameters.Single(p => ReferenceEquals(p.InputParameter, input));
+                Assert.AreEqual("customIoStream", parameter.Name);
+                Assert.AreEqual("_sourceIoStream", parameter.Field!.Name);
+            }
+            CollectionAssert.Contains(client.ClientSettings!.Properties.Select(p => p.Name), "CustomIoStream");
+        }
+
+        [Test]
+        public void ClientScopedAcronymsNormalizeTemplatedEndpoint()
+        {
+            var endpoint = InputFactory.EndpointParameter("sourceIpAddress", InputPrimitiveType.String,
+                isRequired: true, serverUrlTemplate: "https://{sourceIpAddress}.test");
+            var input = InputFactory.Client("TestClient", parameters: [endpoint]);
+            MockHelpers.LoadMockGenerator(clients: () => [input]);
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(input)!;
+            var constructors = client.Constructors.Where(c =>
+                c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public) &&
+                c.Signature.Parameters.Any(p => ReferenceEquals(p.InputParameter, endpoint))).ToArray();
+
+            Assert.IsNotEmpty(constructors);
+            foreach (var constructor in constructors)
+            {
+                Assert.AreEqual("sourceIPAddress", constructor.Signature.Parameters.Single(p =>
+                    ReferenceEquals(p.InputParameter, endpoint)).Name);
+            }
+            Assert.AreEqual("SourceIPAddress", client.ClientSettings!.EndpointProperty!.Name);
+            Assert.AreEqual("sourceIpAddress", endpoint.Name);
+            Assert.AreEqual("https://{sourceIpAddress}.test", endpoint.ServerUrlTemplate);
         }
 
         [TestCase(false)]

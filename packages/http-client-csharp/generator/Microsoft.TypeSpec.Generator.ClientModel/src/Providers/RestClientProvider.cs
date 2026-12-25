@@ -293,6 +293,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 }
             }
 
+            // Wire aliases must not claim another parameter's primary input identity.
+            foreach (var parameter in parameters)
+            {
+                if (parameter.InputParameter is { Scope: InputParameterScope.Client } inputParameter)
+                {
+                    paramMap.AddInputName(inputParameter.SerializedName, parameter);
+                }
+            }
+
             // The generated names act as fallback aliases for lookups without a matching input parameter.
             foreach (var parameter in parameters)
             {
@@ -840,7 +849,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private IReadOnlyList<MethodBodyStatement> AppendPathParameters(ScopedApi uri, InputOperation operation, ParameterProviderMap paramMap)
         {
-            Dictionary<string, InputParameter> inputParamMap = operation.Parameters.ToDictionary(p => p.SerializedName);
+            Dictionary<string, InputParameter> inputParamMap = operation.Parameters
+                .Where(parameter => parameter is InputPathParameter or InputEndpointParameter)
+                .ToDictionary(parameter => parameter.SerializedName);
             List<MethodBodyStatement> statements = new(operation.Parameters.Count);
 
             // Only process operation.Uri segments that come AFTER the endpoint parameter
@@ -938,16 +949,16 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 /* when the parameter is in operation.uri, it is client parameter
                  * It is not operation parameter and not in inputParamHash list.
                  */
-                var isClientParameter = ClientProvider.ClientParameters.Any(p => string.Equals(p.Name, paramName, StringComparison.OrdinalIgnoreCase))
-                    || _inputClient.Parameters.Any(p => p is InputMethodParameter { ParamAlias: string alias } && string.Equals(alias, paramName, StringComparison.OrdinalIgnoreCase));
+                var clientParameter = FindClientUriParameter(paramName);
                 CSharpType? type;
                 SerializationFormat? serializationFormat;
                 ValueExpression? valueExpression;
                 InputParameter? inputParam = null;
-                if (isClientParameter)
+                if (!inputParamMap.ContainsKey(paramName) && clientParameter != null)
                 {
-                    GetParamInfo(paramMap[paramName], out type, out serializationFormat, out valueExpression);
+                    GetParamInfo(clientParameter, out type, out serializationFormat, out valueExpression);
                 }
+
                 else
                 {
                     inputParam = inputParamMap[paramName];
@@ -998,6 +1009,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
                 pathSpan = pathSpan.Slice(paramEndIndex + 1);
             }
+        }
+
+        private ParameterProvider? FindClientUriParameter(string name)
+        {
+            var parameters = ClientProvider.ClientParameters;
+            var exact = parameters.FirstOrDefault(parameter => parameter.WireInfo.SerializedName == name)
+                ?? parameters.FirstOrDefault(parameter => MatchesInputName(parameter, name, StringComparison.Ordinal));
+            if (exact != null)
+            {
+                return exact;
+            }
+            var matches = parameters.Where(parameter =>
+                string.Equals(parameter.WireInfo.SerializedName, name, StringComparison.OrdinalIgnoreCase) ||
+                MatchesInputName(parameter, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
+
+            static bool MatchesInputName(ParameterProvider parameter, string name, StringComparison comparison)
+                => string.Equals(parameter.InputParameter?.Name ?? parameter.Name, name, comparison) ||
+                    string.Equals(parameter.InputParameter?.OriginalName, name, comparison) ||
+                    parameter.InputParameter is InputMethodParameter { ParamAlias: string alias } &&
+                    string.Equals(alias, name, comparison);
         }
 
         private static void AppendLiteralSegment(ScopedApi uri, string literal, List<MethodBodyStatement> statements)
@@ -1325,6 +1357,17 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     continue;
                 }
 
+                if (!inputParam.IsExactName && !client.HasPublicOperation(serviceMethod))
+                {
+                    var originalName = inputParam.Type.IsDateTimeInputType()
+                        ? inputParam.Name.NormalizeDateTimeSuffix()
+                        : inputParam.Name;
+                    if (parameter.Name == originalName.NormalizeCSharpAcronyms(useCamelCase: true))
+                    {
+                        parameter.Update(name: originalName.NormalizeLegacyCSharpAcronyms(useCamelCase: true));
+                    }
+                }
+
                 if (methodType is ScmMethodKind.Convenience && parameter.Location == ParameterLocation.Body &&
                     DiscriminatedUnionSerialization.RequiresEnvelope(inputParam.Type) &&
                     !DiscriminatedUnionSerialization.UsesJsonRequest(operation))
@@ -1435,6 +1478,44 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             List<ParameterProvider> result = [.. sortedParams.Values];
+            var projectedNames = result.Select(parameter => parameter.Name).ToArray();
+            var originalNames = result.Select(parameter => parameter.InputParameter is { IsExactName: false } input
+                ? input.Type.IsDateTimeInputType() ? input.Name.NormalizeDateTimeSuffix() : input.Name
+                : parameter.Name).ToArray();
+            for (int i = 0; i < result.Count; i++)
+            {
+                if (projectedNames[i] == originalNames[i] ||
+                    projectedNames[i] != originalNames[i].NormalizeCSharpAcronyms(useCamelCase: true))
+                {
+                    continue;
+                }
+                if (!HasConflict(projectedNames[i]))
+                {
+                    continue;
+                }
+                var candidate = originalNames[i].NormalizeLegacyCSharpAcronyms(useCamelCase: true);
+                if (HasConflict(candidate))
+                {
+                    candidate = originalNames[i];
+                }
+                for (int suffix = 1; HasConflict(candidate); suffix++)
+                {
+                    candidate = $"{originalNames[i]}{suffix}";
+                }
+                result[i].Update(name: candidate);
+
+                bool HasConflict(string name)
+                {
+                    for (int j = 0; j < result.Count; j++)
+                    {
+                        if (i != j && (name == projectedNames[j] || name == originalNames[j] || name == result[j].Name))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            }
             if (hasRequiredLocationlessParameter && methodType is ScmMethodKind.Convenience or ScmMethodKind.Protocol)
             {
                 MoveRequiredLocationlessParametersBeforeOptional(result);

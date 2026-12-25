@@ -99,6 +99,16 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("sourceIpAddress", "sourceIPAddress")]
+        [TestCase("IOStream", "ioStream")]
+        [TestCase("HTTPClient", "httpClient")]
+        [TestCase("AESKey", "aesKey")]
+        [TestCase("ECDSAKey", "ecDsaKey")]
+        [TestCase("ECDHKey", "ecDiffieHellmanKey")]
+        [TestCase("sourceAESKey", "sourceAesKey")]
+        [TestCase("sourceECDSAKey", "sourceECDsaKey")]
+        [TestCase("sourceECDHKey", "sourceECDiffieHellmanKey")]
+        [TestCase("resourceID", "resourceId")]
+        [TestCase("VMName", "vmName")]
         [TestCase("targetDbName", "targetDBName")]
         [TestCase("guestOsType", "guestOSType")]
         [TestCase("ipV4Address", "ipv4Address")]
@@ -145,6 +155,12 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("sourceIpAddress")]
+        [TestCase("HTTPClient")]
+        [TestCase("AESKey")]
+        [TestCase("ECDSAKey")]
+        [TestCase("ECDHKey")]
+        [TestCase("sourceECDHKey")]
+        [TestCase("resourceID")]
         [TestCase("targetDbName")]
         [TestCase("guestOsType")]
         [TestCase("iPv4Address")]

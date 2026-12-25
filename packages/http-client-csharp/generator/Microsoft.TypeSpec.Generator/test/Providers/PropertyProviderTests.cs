@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP
 
 using System;
 using System.Collections.Generic;
@@ -161,6 +161,13 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         }
 
         [TestCase("IpAddress", false, "IPAddress")]
+        [TestCase("IoStream", false, "IOStream")]
+        [TestCase("HTTPClient", false, "HttpClient")]
+        [TestCase("AESKey", false, "AesKey")]
+        [TestCase("ECDSAKey", false, "ECDsaKey")]
+        [TestCase("ECDHKey", false, "ECDiffieHellmanKey")]
+        [TestCase("ResourceID", false, "ResourceId")]
+        [TestCase("VMName", false, "VmName")]
         [TestCase("CosmosDbAccount", false, "CosmosDBAccount")]
         [TestCase("OsProfile", false, "OSProfile")]
         [TestCase("IpDbOsIpAddressDb", false, "IPDBOSIPAddressDB")]
@@ -170,6 +177,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         [TestCase("IPV4AddressIPV6", false, "IPV4AddressIPV6")]
         [TestCase("OsloIpsumOsmosisDbz", false, "OsloIpsumOsmosisDbz")]
         [TestCase("IpAddress", true, "IpAddress")]
+        [TestCase("HTTPClient", true, "HTTPClient")]
+        [TestCase("AESKey", true, "AESKey")]
+        [TestCase("ECDSAKey", true, "ECDSAKey")]
+        [TestCase("ECDHKey", true, "ECDHKey")]
         public void TestPropertyNameNormalizesAcronymCasing(string inputName, bool isExactName, string expectedName)
         {
             var inputProperty = InputFactory.Property(
@@ -182,6 +193,70 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var property = new PropertyProvider(inputProperty, new TestTypeProvider());
 
             Assert.AreEqual(expectedName, property.Name);
+            Assert.AreEqual(inputName.ToVariableName(), property.WireInfo?.SerializedName);
+            Assert.AreEqual(inputName, inputProperty.Name);
+        }
+
+        [Test]
+        public void AcronymCasingWritesPublicProperties()
+        {
+            var inputProperties = new[]
+            {
+                InputFactory.Property("IoStream", InputPrimitiveType.String, isRequired: true, wireName: "io_stream"),
+                InputFactory.Property("HTTPClient", InputPrimitiveType.String, isRequired: true, wireName: "http_client"),
+                InputFactory.Property("ResourceID", InputPrimitiveType.String, isRequired: true, wireName: "resource_id"),
+                InputFactory.Property("VMName", InputPrimitiveType.String, isRequired: true, wireName: "vm_name"),
+                InputFactory.Property("SQLValue", InputPrimitiveType.String, isRequired: true, isExactName: true),
+                InputFactory.Property("AESKey", InputPrimitiveType.String, isRequired: true, wireName: "aes_key"),
+                InputFactory.Property("ECDSAKey", InputPrimitiveType.String, isRequired: true, wireName: "ecdsa_key"),
+                InputFactory.Property("ECDHKey", InputPrimitiveType.String, isRequired: true, wireName: "ecdh_key"),
+                InputFactory.Property("ExactECDHKey", InputPrimitiveType.String, isRequired: true,
+                    wireName: "exact_ecdh_key", isExactName: true)
+            };
+            InputFactory.Model("Acronyms", properties: inputProperties);
+            var type = new TestTypeProvider(name: "Acronyms");
+            var properties = inputProperties.Select(input => new PropertyProvider(input, type)).ToArray();
+            type.Update(properties: properties);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), new TypeProviderWriter(type).Write().Content);
+            CollectionAssert.AreEqual(
+                new[] { "io_stream", "http_client", "resource_id", "vm_name", "sqlValue",
+                    "aes_key", "ecdsa_key", "ecdh_key", "exact_ecdh_key" },
+                properties.Select(property => property.WireInfo!.SerializedName));
+        }
+
+        [Test]
+        public void InternalDiscriminatorPreservesAcronymCasing()
+        {
+            var input = InputFactory.Property("HTTPKind", InputPrimitiveType.String, isDiscriminator: true);
+            InputFactory.Model("TestModel", properties: [input]);
+            var property = new PropertyProvider(input, new TestTypeProvider());
+
+            Assert.AreEqual(MethodSignatureModifiers.Internal, property.Modifiers);
+            Assert.AreEqual("HTTPKind", property.Name);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ExpandedAlgorithmPropertiesPreserveDistinctNames(bool exactCanonicalName)
+        {
+            var inputs = new[]
+            {
+                InputFactory.Property("sourceECDHKey", InputPrimitiveType.String, wireName: "ecdh"),
+                InputFactory.Property("SourceECDiffieHellmanKey", InputPrimitiveType.String,
+                    wireName: "canonical", isExactName: exactCanonicalName)
+            };
+            InputFactory.Model("Keys", properties: inputs);
+            var type = new TestTypeProvider(name: "Keys");
+            var properties = inputs.Select(input => new PropertyProvider(input, type)).ToArray();
+            type.Update(properties: properties);
+
+            CollectionAssert.AreEqual(new[] { "SourceECDHKey", "SourceECDiffieHellmanKey" },
+                properties.Select(property => property.Name));
+            CollectionAssert.AreEqual(new[] { "ecdh", "canonical" }, properties.Select(property => property.WireInfo!.SerializedName));
+            var syntax = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(new TypeProviderWriter(type).Write().Content).GetRoot();
+            Assert.AreEqual(2, syntax.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>()
+                .Select(property => property.Identifier.ValueText).Distinct().Count());
         }
 
         [TestCaseSource(nameof(DateTimePropertyNameTestCases))]
@@ -251,6 +326,43 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var actual = new TypeProviderWriter(modelProvider).Write().Content;
 
             Assert.AreEqual(Helpers.GetExpectedFromFile("Expected"), actual);
+        }
+
+        [Test]
+        public async Task LegacyPropertyCustomizationRetainsWireIdentity([Values(false, true)] bool literalOwner)
+        {
+            var first = InputFactory.Property("PublicIpHTTPValue", InputPrimitiveType.String, wireName: "first");
+            var literal = InputFactory.Property("PublicIPHTTPValue", InputPrimitiveType.String, wireName: "literal");
+            var input = InputFactory.Model("LegacyModel", @namespace: "Sample.Models",
+                properties: literalOwner ? [first, literal] : [first]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync());
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var properties = model.CanonicalView.Properties;
+            var custom = properties.Single(property => property.Name == "CustomValue");
+
+            Assert.AreSame(literalOwner ? literal : first, custom.InputProperty);
+            Assert.AreEqual(literalOwner ? "literal" : "first", custom.WireInfo!.SerializedName);
+            Assert.AreEqual(literalOwner ? 2 : 1, properties.Count);
+            if (literalOwner)
+            {
+                Assert.AreEqual("first", properties.Single(property => property.Name == "PublicIPHttpValue").WireInfo!.SerializedName);
+            }
+        }
+
+        [TestCase(false, "Method")]
+        [TestCase(true, "Explicit")]
+        public async Task PropertyCorrectionsReserveCustomMethods(bool explicitInterface, string fixture)
+        {
+            var input = InputFactory.Model("MethodModel", properties: [InputFactory.Property("IoStream", InputPrimitiveType.String, wireName: "wire")]);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync(fixture));
+            var provider = CodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+            var property = provider.Properties.Single();
+
+            Assert.AreEqual(explicitInterface ? "IOStream" : "IoStream", property.Name);
+            Assert.AreEqual("wire", property.WireInfo!.SerializedName);
+            Assert.IsNotEmpty(new TypeProviderWriter(provider).Write().Content);
         }
 
         [Test]

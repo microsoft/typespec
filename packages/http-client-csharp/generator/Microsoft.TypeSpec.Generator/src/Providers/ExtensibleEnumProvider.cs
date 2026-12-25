@@ -58,9 +58,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected override IReadOnlyList<EnumTypeMember> BuildEnumValues()
         {
-            var lastContractNames = LastContractView?.Properties.Select(p => p.Name).ToArray() ?? [];
+            var lastContract = LastContractView;
+            // A plugin can project extensible input as a fixed enum; the contract's shape owns the published names.
+            var lastContractNames = lastContract?.IsEnum == true
+                ? lastContract.Fields.Where(field => field.Modifiers.HasFlag(FieldModifiers.Public | FieldModifiers.Static | FieldModifiers.Const))
+                    .Select(field => field.Name).ToArray()
+                : lastContract?.Properties.Select(property => property.Name).ToArray() ?? [];
             var generatedNames = GetGeneratedValueNames(_allowedValues, lastContractNames);
             var values = new EnumTypeMember[_allowedValues.Count];
+            var reservedNames = GetReservedBackingFieldNames(generatedNames, lastContractNames);
 
             for (int i = 0; i < _allowedValues.Count; i++)
             {
@@ -70,6 +76,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // the fields for extensible enums are private and const, storing the underlying values, therefore we need to append the word `Value` to the name
                 var valueName = GetBackCompatibleName(generatedNames[i], generatedNames, lastContractNames, inputValue.IsExactName);
                 var name = $"{valueName}Value";
+                if (name == Name)
+                {
+                    var originalName = name;
+                    int suffix = 1;
+                    do
+                    {
+                        name = $"{originalName}{suffix++}";
+                    } while (reservedNames.Contains(name));
+                }
+                reservedNames.Add(name);
                 // for initializationValue, if the enum is extensible, we always need it
                 var initializationValue = Literal(inputValue.Value);
                 var field = new FieldProvider(
@@ -84,6 +100,24 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             return values;
+        }
+
+        private HashSet<string> GetReservedBackingFieldNames(IReadOnlyList<string> generatedNames, IReadOnlyList<string> lastContractNames)
+        {
+            var names = new HashSet<string>(generatedNames, StringComparer.Ordinal) { Name };
+            names.UnionWith(lastContractNames);
+            foreach (var name in generatedNames)
+            {
+                names.Add(name + "Value");
+            }
+            if (CustomCodeView is { } custom)
+            {
+                names.UnionWith(custom.Properties.Select(property => property.Name));
+                names.UnionWith(custom.Fields.Select(field => field.Name));
+                names.UnionWith(custom.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                    .Select(method => method.Signature.Name));
+            }
+            return names;
         }
 
         protected internal override CSharpType[] BuildImplements()

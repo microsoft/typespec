@@ -15,6 +15,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
     public abstract class EnumProvider : TypeProvider
     {
         private readonly InputEnumType? _inputType;
+        private InputEnumType InputEnum => _inputType ?? throw new InvalidOperationException("Enum input is required for name allocation and emission.");
 
         public static EnumProvider Create(InputEnumType input, TypeProvider? declaringType = null)
         {
@@ -43,6 +44,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         public string? InputNamespace { get; }
 
         public bool IsExtensible { get; }
+        private bool HasBackingFields => this is ExtensibleEnumProvider;
         private bool? _isIntValue;
         internal bool IsIntValueType => _isIntValue ??= EnumUnderlyingType.Equals(typeof(int)) || EnumUnderlyingType.Equals(typeof(long));
         private bool? _isFloatValue;
@@ -54,19 +56,52 @@ namespace Microsoft.TypeSpec.Generator.Providers
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Models", $"{Name}.cs");
 
         protected override string BuildName()
+            => CodeModelGenerator.Instance.TypeFactory.EnumNames.TryGetValue(InputEnum, out var name)
+                ? name
+                : BuildNameWithoutCollisionCheck();
+
+        private string BuildNameWithoutCollisionCheck()
         {
-            if (_inputType!.IsExactName)
+            if (InputEnum.IsExactName)
             {
-                return _inputType.Name;
+                return InputEnum.Name;
             }
 
-            return NormalizeTypeNameForNewContract(_inputType.Name.ToIdentifierName());
+            return NormalizeTypeNameForNewContract(InputEnum.Name.ToIdentifierName());
         }
-        protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(_inputType!.Summary, _inputType.Doc) ?? FormattableStringHelpers.Empty;
+
+        private protected override string NormalizeTypeName(string name)
+        {
+            var normalizedName = base.NormalizeTypeName(name);
+            return normalizedName != name && InputEnum.Values.Any(value =>
+            {
+                var memberName = GetGeneratedValueName(value, []);
+                return memberName == normalizedName || HasBackingFields && memberName + "Value" == normalizedName;
+            }) ? name : normalizedName;
+        }
+
+        internal TypeNameCandidate GetNameForCollisionCheck()
+        {
+            var name = BuildNameWithoutCollisionCheck();
+            var originalName = InputEnum.IsExactName ? InputEnum.Name : InputEnum.Name.ToIdentifierName();
+            var typeNamespace = BuildNamespace();
+            var customType = base.BuildCustomCodeView(name, typeNamespace);
+            var canRename = !InputEnum.IsExactName && name != originalName && name == NormalizeTypeName(originalName);
+            return new(name, customType?.Name ?? name, originalName, originalName, typeNamespace,
+                customType?.Type.Namespace ?? typeNamespace, canRename,
+                CodeModelGenerator.Instance.SourceInputModel.HasTypeMapping(typeNamespace, name, DeclaringTypeName))
+            {
+                DirectName = InputEnum.IsExactName ? originalName : NormalizeTypeName(originalName),
+                HasLastContract = name == NormalizeLegacyTypeName(originalName) &&
+                    CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        customType?.Type.Namespace ?? typeNamespace, customType?.Name ?? name, DeclaringTypeName) is not null
+            };
+        }
+        protected override FormattableString BuildDescription() => DocHelpers.GetFormattableDescription(InputEnum.Summary, InputEnum.Doc) ?? FormattableStringHelpers.Empty;
 
         protected override TypeProvider[] BuildSerializationProviders()
         {
-            return [.. CodeModelGenerator.Instance.TypeFactory.CreateSerializations(_inputType!, this)];
+            return [.. CodeModelGenerator.Instance.TypeFactory.CreateSerializations(InputEnum, this)];
         }
         protected override string BuildNamespace() => string.IsNullOrEmpty(_inputType?.Namespace) ?
             // TODO - this should not be necessary as every enum should have a namespace https://github.com/Azure/typespec-azure/issues/2210
@@ -87,9 +122,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return [];
             }
 
-            return IsExtensible
+            var members = HasBackingFields
                 ? CustomCodeView.Properties.Select(p => p.Name)
                 : CustomCodeView.Fields.Select(f => f.Name);
+            return members.Concat(CustomCodeView.Methods.Where(method => method.Signature.ExplicitInterface is null)
+                .Select(method => method.Signature.Name));
         }
 
         private protected string GetBackCompatibleName(
@@ -136,7 +173,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // exists in custom code, keep the generated name so the custom member is preserved
             // rather than duplicated or removed.
             if (!backCompatName.Equals(generatedName, StringComparison.Ordinal)
-                && CustomMemberNames.Contains(backCompatName))
+                && (CustomMemberNames.Contains(backCompatName) ||
+                    HasBackingFields && CustomMemberNames.Contains(backCompatName + "Value")))
             {
                 return generatedName;
             }
@@ -159,12 +197,95 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                var normalizedName = name.NormalizeCSharpAcronyms();
+                var normalizedName = MethodSignatureHelper.IsPublicApi(DeclarationModifiers)
+                    ? name.NormalizeCSharpAcronyms()
+                    : name.NormalizeLegacyCSharpAcronyms();
+                var legacyName = name.NormalizeLegacyCSharpAcronyms();
+                if (IsCustomizedValueName(legacyName))
+                {
+                    normalizedNames[i] = legacyName;
+                    continue;
+                }
                 normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
                     ? name
+                    : lastContractNames.Contains(legacyName, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
+                    ? legacyName
                     : normalizedName;
             }
+            var projectedNames = normalizedNames.ToArray();
+            var nameComparer = this is FixedEnumProvider && lastContractNames.Count > 0
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal;
+            for (int i = 0; i < normalizedNames.Length; i++)
+            {
+                if (projectedNames[i] == previousNames[i])
+                {
+                    continue;
+                }
+                if (!HasConflict(projectedNames[i]))
+                {
+                    continue;
+                }
+                var candidate = previousNames[i].NormalizeLegacyCSharpAcronyms();
+                if (HasConflict(candidate))
+                {
+                    candidate = previousNames[i];
+                }
+                for (int suffix = 1; HasConflict(candidate); suffix++)
+                {
+                    candidate = $"{previousNames[i]}{suffix}";
+                }
+                normalizedNames[i] = candidate;
+
+                bool HasConflict(string name)
+                {
+                    if (name == Name || HasBackingFields && name + "Value" == Name ||
+                        IsClaimedByCustomMember(name, previousNames[i], previousNames))
+                    {
+                        return true;
+                    }
+                    for (int j = 0; j < projectedNames.Length; j++)
+                    {
+                        if (i != j && (Matches(previousNames[j]) || Matches(projectedNames[j]) || Matches(normalizedNames[j])))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+
+                    bool Matches(string otherName) => nameComparer.Equals(name, otherName) ||
+                        HasBackingFields && (nameComparer.Equals(name + "Value", otherName) || nameComparer.Equals(name, otherName + "Value"));
+                }
+            }
             return normalizedNames;
+        }
+
+        private bool IsClaimedByCustomMember(string projectedName, string originalName, IReadOnlyList<string> memberNames)
+        {
+            return CustomCodeView?.Methods.Any(method => method.Signature.ExplicitInterface is null &&
+                (method.Signature.Name == projectedName || HasBackingFields && method.Signature.Name == projectedName + "Value")) == true ||
+                CustomCodeView?.Properties.Any(property => IsClaimed(property.Name, property.OriginalName) ||
+                    HasBackingFields && property.ExplicitInterface is null && property.Name == projectedName + "Value") == true ||
+                CustomCodeView?.Fields.Any(field => IsClaimed(field.Name, field.OriginalName)) == true;
+
+            bool IsClaimed(string name, string? target)
+            {
+                if (target is null)
+                {
+                    return false;
+                }
+                if (name == projectedName)
+                {
+                    return target != originalName && target != projectedName && TargetsOtherMember(target);
+                }
+                return HasBackingFields && name == projectedName + "Value" &&
+                    target != originalName + "Value" && target != projectedName + "Value" && TargetsOtherMember(target);
+            }
+
+            bool TargetsOtherMember(string target) => memberNames.Any(member => member != originalName &&
+                (target == member || target == member.NormalizeCSharpAcronyms() || target == member.NormalizeLegacyCSharpAcronyms() ||
+                    HasBackingFields && (target == member + "Value" || target == member.NormalizeCSharpAcronyms() + "Value" ||
+                        target == member.NormalizeLegacyCSharpAcronyms() + "Value")));
         }
 
         private protected virtual bool IsCustomizedValueName(string name) =>
@@ -189,6 +310,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         protected override bool GetIsEnum() => true;
-        protected override CSharpType BuildEnumUnderlyingType() => CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(_inputType!.ValueType) ?? throw new InvalidOperationException($"Failed to create CSharpType for {_inputType.ValueType}");
+        protected override CSharpType BuildEnumUnderlyingType() => CodeModelGenerator.Instance.TypeFactory.CreateCSharpType(InputEnum.ValueType) ?? throw new InvalidOperationException($"Failed to create CSharpType for {InputEnum.ValueType}");
     }
 }

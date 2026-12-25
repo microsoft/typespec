@@ -1,5 +1,7 @@
 # Automatic naming conversions
 
+<!-- cspell:ignore IOIP XHTTP Ecdiffie IPHTTP -->
+
 The C# HTTP client emitter converts TypeSpec names into C# identifiers and applies additional .NET
 naming conventions. These conversions affect generated API names, not HTTP parameter names, JSON
 property names, or enum values on the wire.
@@ -29,7 +31,7 @@ property-derived constructor or model-factory parameters use camelCase.
 | `pet-name`  | `PetName`             | `petName`            |
 | `Tls_1_0`   | `Tls10`               | `tls10`              |
 | `OSProfile` | `OSProfile`           | `osProfile`          |
-| `DNS`       | `DNS`                 | `dns`                |
+| `DNS`       | `Dns`                 | `dns`                |
 | `123Name`   | `_123Name`            | `_123Name`           |
 
 Underscores and characters that are not valid identifier parts act as word separators: they are
@@ -46,24 +48,203 @@ example a parameter named `class` becomes `@class`. The `@` is C# syntax, not pa
 The following replacements apply to new model, enum, and client type names, model properties, enum
 members, and public operation names:
 
+Internal input model/enum declarations and their members, internal discriminator properties, and
+internal operations/parameters do not receive the new acronym corrections. Effective type visibility
+includes handwritten `CodeGenType` partials, even when input access is omitted; the pre-existing
+IP/DB/OS and date/time conversions remain compatible with the baseline. Framework and third-party types
+are referenced using their existing C# identities, not renamed. Private implementation helpers do
+not receive independent acronym corrections; names derived from a public declaration can follow that
+declaration so generated references remain consistent.
+Visibility is evaluated when names are projected. A downstream visitor that later changes a public
+declaration to internal does not cause a second naming pass.
+An operation with no emitted public protocol or convenience overload keeps its legacy spelling,
+even when its input accessibility says public. Child initialization also checks the actual accessor
+or constructor visibility, including handwritten internal parent clients.
+Effective internal client partials retain legacy operation and method-parameter spellings, and
+effective internal options keep their original property spelling, factory overrides, and date/time
+convention rather than receiving public acronym corrections.
+
 | Input sequence   | Replacement | Example                                     |
 | ---------------- | ----------- | ------------------------------------------- |
 | `Ipv4` or `IpV4` | `IPv4`      | `Ipv4Address` becomes `IPv4Address`         |
 | `Ipv6` or `IpV6` | `IPv6`      | `IpV6Address` becomes `IPv6Address`         |
+| `Io`             | `IO`        | `IoStream` becomes `IOStream`               |
 | `Ip`             | `IP`        | `PublicIpAddress` becomes `PublicIPAddress` |
-| `Db`             | `DB`        | `DbAccount` becomes `DBAccount`             |
+| `Db`             | `DB`        | `CosmosDbAccount` becomes `CosmosDBAccount` |
 | `Os`             | `OS`        | `OsProfile` becomes `OSProfile`             |
+| `ID`             | `Id`        | `ResourceID` becomes `ResourceId`           |
+| `VM`             | `Vm`        | `VMName` becomes `VmName`                   |
 
-A replacement requires the input sequence to end the name or be followed by an uppercase character.
-Matching is case-sensitive, except for an acronym at the beginning of a method parameter name.
-For example, `IpAddress` changes, but `Ipaddress` does not. There is no general rule to uppercase
-other acronyms.
+The canonical dictionary also recognizes these longer acronyms: `Http`, `Https`, `Xml`, `Json`,
+`Sql`, `Uri`, `Url`, `Tls`, `Ssl`, `Cpu`, `Gpu`, `Dns`, `Tcp`, `Udp`, `Sas`, `Aks`, `Acl`, and `Api`.
+Their all-uppercase tokens become PascalCase: `HTTPClient` becomes `HttpClient`, `XMLDocument`
+becomes `XmlDocument`, and `SQLDatabase` becomes `SqlDatabase`. Already-correct `Http`, `Sql`,
+`Uri`, and the other PascalCase spellings are not violations and are not uppercased.
 
-Method parameters retain camelCase: `dbAccount` stays `dbAccount`, `publicIpAddress` becomes
-`publicIPAddress`, and a leading IPv4/IPv6 acronym is written as `ipv4`/`ipv6`, for example
-`IPv6Address` becomes `ipv6Address`. Client-initialization parameters do not run through the same
-method-parameter acronym normalization. Parameters derived from model properties use the generated
-property name converted to camelCase.
+Matching uses identifier-token boundaries, not arbitrary substrings. A recognized token must end
+the name or precede another uppercase-starting word. An uppercase run ends before the capital
+starting a lowercase word: `HTTPClient` contains `HTTP` and `Client`. The emitter does not split
+an unfamiliar uppercase run into guessed dictionary entries: `HTTPXMLClient`, `IOIP`, and
+`XHTTPClient` are left unchanged. Already-separated input such as `HttpIpAddress` becomes
+`HttpIPAddress`. `Identity`, `Position`, `Ionic`, and `Ipaddress` remain unchanged. Matching is
+case-sensitive except at the beginning of a method parameter.
+A new lowercase-ending correction also needs a distinct following word or complete known token:
+`IoStream` and `IoIP` are separated, whereas `IoT`, `AzureIoTConnectionString`, and `IoXYZConnection`
+retain their mixed or ambiguous spelling rather than interpreting only their `Io` prefix.
+
+If an acronym correction would merge distinct sibling properties or enum members, the emitter
+retains their pre-correction spelling. For example, `sourceECDHKey` stays `SourceECDHKey` when
+`SourceECDiffieHellmanKey` already exists. Initialization settings/options use the same collision
+decision for declarations and references, including explicit property customizations.
+An explicitly mapped custom field also owns its name: a field named `SourceIOStream` targeting
+`Tenant` cannot consume a separate `sourceIoStream` option, which retains `SourceIoStream`.
+Property, enum-member, and operation fallbacks are checked too: a free legacy spelling is preferred when the
+canonical name is occupied, and a numeric fallback is checked if both legacy and original names
+are taken. Operation checks reserve both synchronous and `Async` forms at every step.
+REST method parameters also check every legacy, original, and numeric fallback against effective
+factory-provided parameter names. Fixed enum member projections with a previous contract use the
+same case-insensitive name comparison as their compatibility processing; extensible members and
+declarations without that compatibility index retain case-sensitive comparison.
+Generated options version properties also retain their identifiers: a multi-service `FooApiVersion`
+property cannot be taken by correcting a separate `fooAPIVersion` option.
+Model and enum type names share one declaration index, retaining the pre-acronym identity so
+distinct declarations cannot share a generated file. Client names are allocated before their
+request/options/settings providers are built, reserving the settings and options declarations that
+will actually be generated (including shared options). When retaining the original spelling still conflicts
+on a case-insensitive file system, numeric filename disambiguation applies.
+An existing model or enum contract's legacy identity takes precedence over a provisional client
+correction. A new declaration whose corrected spelling merely matches another type's published
+name does not acquire that contract's ownership.
+Fixed-enum serialization helpers also reserve their C# type identities in the corresponding
+namespace. A client cannot be corrected onto its own shared options declaration, and initialization
+properties cannot be corrected onto their enclosing settings/options class name.
+An enclosing type correction is also skipped or disambiguated when an unchanged property would
+collide with the new class name. Inherited effective property names participate in sibling ownership,
+while genuine overrides retain their shared identity. Canonical direct inputs own explicit type
+mappings before suffix aliases; client allocation reserves customized model/enum identities too.
+Literal input names retain mapping ownership before both canonical and historical suffix aliases;
+an alias-only match can fall back without attaching the literal input's partial to another model.
+An explicit direct-input model mapping also takes precedence over a provisional client projection;
+the client backs off rather than capturing the model's handwritten partial.
+Synthesized unknown discriminator variants participate in the same reservation, even when they are
+not listed as top-level input models.
+Model type and property corrections also reserve non-explicit generated serialization methods for
+the model's formats, such as `JsonModelWriteCore`, `JsonModelCreateCore`, `XmlModelWriteCore`, and
+the model-specific deserializer. Formats not emitted for that model do not reserve those methods.
+A proposed type correction must also keep its generated deserializer distinct from unchanged
+properties; the property need not itself be renamed to introduce that collision.
+The same type-dependent checks apply to every model fallback candidate, not just the first correction.
+Dynamic collection helper methods are private implementation details. When `Active{property}` or
+`TryResolve{property}Array` conflicts with an effective model member, the helper and all its calls
+receive a distinct name without backing off the public property or changing its wire identity.
+Projecting an input property already declared by a base model again retains that input identity even
+when a downstream provider omits `PropertyProvider.InputProperty`; it is not a competing inherited
+member. This keeps date-time projections such as `createdDate` -> `CreatedOn` from becoming duplicate
+same-wire properties in derived models.
+Factory-provided initialization names are checked before accepting client corrections, including
+model-typed inputs. An original options/settings customization keeps its associated client identity
+when a rename would disconnect that companion. Historical contract lookup runs before accepting
+an enclosing-name backoff, so collision protection does not discard an existing published type.
+Companion-only customizations and contracts also reserve the historical acronym family, such as
+`PublicIPHTTPClientOptions` and `PublicIPHTTPClientSettings`. A literal client input owns that family
+before an alias; otherwise the associated client retains the historical spelling to keep its companion.
+Backing-symbol checks follow the effective enum provider, including fixed enums customized into
+structs. A client fallback ignores only its own provisional projections; other input owners and
+already allocated names still block it, preserving case-only companion customizations safely.
+Every numeric client fallback is checked against its own effective initialization properties.
+Client type corrections and numeric fallbacks also reserve synchronous and `Async` operation aliases,
+including unchanged and list-normalized operation names, without merging the input operations.
+Child accessors reserve their names within the parent, including sibling accessor aliases and parent
+operations. Distinct child types cannot be corrected onto the same parameterless accessor or change
+which parent operation a call selects.
+Non-explicit handwritten parent properties and fields also own accessor names; explicit interface
+properties do not prevent an otherwise valid accessor correction.
+Parent type names and child accessors reserve each other in both directions, including original,
+corrected, and allocated fallback names.
+Operation corrections also reserve unchanged child accessors, so a no-argument call cannot start
+selecting a child factory instead of the operation's optional-parameter overload.
+When a customized enum struct must keep its type name, a conflicting private backing-field name is
+disambiguated independently, preserving the public member, wire value, and partial customization.
+Model/enum fallback candidates are checked against their own member identities too, including
+exact enum names and the model property's enclosing-name `Property` suffix.
+Operation corrections reserve both synchronous and `Async` names against the enclosing type and
+handwritten properties/fields while preserving intentional custom method replacements. Enum private
+backing fields also reserve unannotated handwritten properties, not just explicitly renamed members.
+Non-explicit handwritten method names also own their C# member identifiers, including enum
+backing-field names. Explicit interface methods do not block an unrelated generated property.
+This reservation also applies when allocating numeric private backing-field fallbacks.
+
+Method parameters retain camelCase: `IOStream` becomes `ioStream`, `HTTPClient` becomes `httpClient`,
+`dbAccount` stays `dbAccount`, `sourceIpAddress` becomes `sourceIPAddress`, and `resourceID` becomes
+`resourceId`. A leading IPv4/IPv6 acronym is written as `ipv4`/`ipv6`, for example `IPv6Address`
+becomes `ipv6Address`. Public client constructors and child-client accessors apply these rules too.
+Their options/settings properties use the corresponding PascalCase acronym spelling: `ioStream`
+is exposed as `IOStream`, and `sourceIoStream` becomes a `sourceIOStream` parameter and
+`SourceIOStream` property. Private backing fields and wire names keep their existing spelling.
+Parameters derived from model properties use the generated property name converted to camelCase.
+
+Method-parameter corrections are skipped when they would merge distinct parameters. Forwarding
+matches the retained input identity before comparing generated names; exact case-distinct names
+remain distinct. An operation's path-parameter identity also takes precedence over client wire aliases.
+Client URI placeholders are resolved within the client-parameter scope independently of operation
+query/header names. Settings ownership checks use the spelling before parameter projection, and
+enum corrections reserve the enclosing type and generated backing-field names as well as siblings.
+Type corrections also retain the original enum spelling when an unchanged member would collide with
+the new enclosing name. Explicit custom-member targets retain ownership of their generated symbols.
+
+Client initialization preserves exact names and factory-provided parameter customizations, including
+factory spellings that happen to match the automatic canonical spelling. Matching
+handwritten or previously published constructors and options/settings properties retain their chosen
+names. A client-parameter correction is skipped when it would collapse distinct initialization
+parameters onto the same name; all constructor, accessor, and settings references use that decision.
+Compatibility lookup includes the spelling produced by the previous acronym rules, for example
+`PublicIpHTTPAddress` previously emitted `PublicIPHTTPAddress`. Constructor permutations match original
+input identity before restoring published names so equal-typed arguments keep their own values.
+Constructor name restoration validates the complete proposed name set before mutating parameters.
+If an exact override forces a current name to remain and the combined proposal is ambiguous, the
+constructor keeps its current names and reports why the published-name restoration was skipped.
+It also skips a positional guess when surviving input matches contradict that order, rather than
+assigning a surviving stream input's name or value to a different parameter.
+Historical spellings remain customization aliases as well; exact input names take precedence over
+these aliases so an old `CodeGenMember` target cannot claim an unrelated literal input.
+Published enum member names are read from the actual previous C# representation. An extensible
+input projected through a fixed-enum plugin can still have a fixed-enum contract: its public literal
+fields, not nonexistent struct properties, own the old member names. Struct backing fields and
+unrelated constants are not treated as published enum values; new members still follow the new rules.
+
+Unknown acronyms are not expanded or assigned a guessed meaning. Digits do not establish an acronym
+boundary: `Ip2Address` and `TLS12` are retained, and this rule never inserts version underscores.
+Casing alone does not turn `CallbackUrl` into `CallbackUri`. The separate, pre-existing
+[final `Url` rule](#url-suffix) still applies on its documented surfaces.
+
+The generator also implements the explicit .NET algorithm spellings described by management-plane
+naming guidance:
+
+| Known input token  | Canonical spelling | Member/type example                    | Leading parameter example              |
+| ------------------ | ------------------ | -------------------------------------- | -------------------------------------- |
+| `AES`              | `Aes`              | `AESKey` becomes `AesKey`              | `AESKey` becomes `aesKey`              |
+| `ECDSA` or `Ecdsa` | `ECDsa`            | `ECDSAKey` becomes `ECDsaKey`          | `ECDSAKey` becomes `ecDsaKey`          |
+| `ECDH` or `Ecdh`   | `ECDiffieHellman`  | `ECDHKey` becomes `ECDiffieHellmanKey` | `ECDHKey` becomes `ecDiffieHellmanKey` |
+
+`EcDsa`, `EcdiffieHellman`, and `EcDiffieHellman` are corrected to `ECDsa` or `ECDiffieHellman`;
+these forms can also arise when turning a camelCase initialization parameter into a property.
+Already-correct `Aes`, `ECDsa`, and
+`ECDiffieHellman` are preserved. Internal parameter tokens keep their canonical spelling:
+`sourceECDHKey` becomes `sourceECDiffieHellmanKey`.
+
+These are documented algorithm exceptions, not guessed expansions of unfamiliar acronyms. The
+shared input model has no management/data-plane discriminator, so the current generator applies
+this explicit dictionary at its existing public naming step rather than guessing the plane from
+a namespace or wire name. Exact overrides, customizations, existing contracts, and nonpublic
+exclusions still apply. Ambiguous runs such as `ECDSAECDHKey`, unfamiliar `ECDHXYZKey`, and
+digit-adjacent `ECDH256Key` are not rewritten. No separate generator change is required.
+
+Adopt these conversions incrementally for new or intentionally renamed APIs. Supply a previous
+published contract and review the generated API diff before regenerating a released SDK; use
+C#-scoped exact names for intentional exceptions. Historical scans that counted correct `Sql`,
+`Uri`, `Http`, or `Json` names as violations are not valid rollout estimates. A broad SDK rollout
+requires a fresh assessment of effective generated public/protected names, including customizations,
+collisions, and previous-contract preservation; no cross-SDK impact count is implied here.
 
 ## Date and time names
 
@@ -71,6 +252,11 @@ Model properties and parameters with an SDK date-time type, or `plainDate`, norm
 suffixes to `On`. Nullable wrappers receive the same treatment. The conversion is based on the input
 SDK type, not just the spelling of the name or a custom C# type mapping. A string named `startTime`
 does not receive a date-time rename.
+Client options retain their existing property-name convention: a date-time `startTime` option remains
+`StartTime`, even though the corresponding constructor parameter is named `startsOn`. Acronym casing
+does not introduce date-time renames on that surface.
+If constructor acronym casing backs off because another parameter owns its name, options still
+project from the original options spelling and retain matching previous-contract properties.
 
 The recognized suffixes are `Timestamp`, `TimeStamp`, `DateTime`, `Time`, `Date`, `On`, and `At`.
 Suffix matching is case-sensitive, except for standalone `date` and `timestamp` spellings, which are
@@ -344,7 +530,12 @@ using Azure.ClientGenerator.Core;
 model Widget {
   @clientName(exact("CreationTime"), "csharp")
   creationTime: utcDateTime;
+
+  ioStream: string;
 }
+
+// In client.tsp, preserve an intentional C# spelling without changing the wire name.
+@@clientName(Widget.ioStream, exact("IoStream"), "csharp");
 ```
 
 The property is named `CreationTime` rather than `CreatedOn`. Directly named model/enum types,
