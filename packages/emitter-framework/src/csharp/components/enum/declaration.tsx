@@ -48,7 +48,11 @@ function EnumDeclarationBody(props: EnumDeclarationProps): Children {
     reportDiagnostic($.program, { code: "type-declaration-missing-name", target: props.type });
   }
   const refkeys = declarationRefkeys(props.refkey, props.type)[0]; // TODO: support multiple refkeys for declarations in alloy
-  const name = props.name ?? cs.useCSharpNamePolicy().getName(props.type.name!, "enum");
+  const name =
+    props.name ??
+    cs
+      .useCSharpNamePolicy()
+      .getName(props.type.name ? $.type.getName(props.type as any) : "", "enum");
   const members = Array.from(type.members.entries());
 
   return (
@@ -60,7 +64,7 @@ function EnumDeclarationBody(props: EnumDeclarationProps): Children {
               <>
                 <cs.DocWhen doc={getDocComments($, value)} />
                 <cs.EnumMember
-                  name={cs.useCSharpNamePolicy().getName(key, "enum-member")}
+                  name={cs.useCSharpNamePolicy().getName($.type.getName(value), "enum-member")}
                   refkey={
                     $.union.is(props.type)
                       ? efRefkey(props.type.variants.get(key))

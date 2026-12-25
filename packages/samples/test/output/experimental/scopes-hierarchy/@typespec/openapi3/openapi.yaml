@@ -1,0 +1,37 @@
+openapi: 3.0.0
+info:
+  title: (title)
+  version: 0.0.0
+tags:
+  - name: common
+paths:
+  /:
+    get:
+      operationId: getWidget
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Widget'
+      tags:
+        - common
+components:
+  schemas:
+    AzureScopes:
+      type: string
+      enum:
+        - csharp
+        - management
+        - provisioning
+        - python
+    Widget:
+      type: object
+      required:
+        - user_id
+      properties:
+        user_id:
+          type: string
+      description: Shared widget documentation.

@@ -20,7 +20,7 @@ export interface InterfaceMemberProps {
 export function InterfaceMember(props: InterfaceMemberProps) {
   const { $ } = useTsp();
   const namer = ts.useTSNamePolicy();
-  const name = namer.getName(props.type.name, "object-member-getter");
+  const name = namer.getName($.type.getName(props.type), "object-member-getter");
   const doc = props.doc ?? getDoc($, props.type);
 
   if ($.modelProperty.is(props.type)) {

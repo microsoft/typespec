@@ -50,7 +50,7 @@ function ClassDeclarationBody(props: ClassDeclarationProps): Children {
   const { $ } = useTsp();
 
   const namePolicy = cs.useCSharpNamePolicy();
-  const className = props.name ?? namePolicy.getName(props.type.name, "class");
+  const className = props.name ?? namePolicy.getName($.type.getName(props.type), "class");
 
   const refkeys = declarationRefkeys(props.refkey, props.type)[0]; // TODO: support multiple refkeys for declarations in alloy
 

@@ -21,6 +21,80 @@ test.describe("playground UI tests", () => {
     await expect(page.getByText(`title: Widget Service`)).toBeVisible();
   });
 
+  test("explores scoped metadata, concrete parent hierarchy and versioning composition", async ({
+    page,
+  }) => {
+    const shape = page.getByLabel("Selected type shape", { exact: true });
+    const open = async (sample: string) => {
+      await page.goto(`${host}/?${new URLSearchParams({ sample, v: "scope-views" })}`);
+      await expect(page.getByRole("heading", { name: "Scope explorer" })).toBeVisible();
+    };
+
+    await open("Conditional scopes: versioning composition");
+    await page.getByLabel("Scope: Example.Versions").selectOption("v1");
+    await page.getByLabel("Scope: Example.Clients").selectOption("csharp");
+    await expect(shape).toContainText("CsharpWidget /* wire: Widget */");
+    await expect(shape).toContainText("CurrentValue /* wire: oldValue */: int32;");
+    await page.getByLabel("Scope: Example.Versions").selectOption("v2");
+    await page.getByLabel("Scope: Example.Clients").selectOption("provisioning");
+    await expect(shape).toContainText("ProvisioningWidget /* wire: Widget */");
+    await expect(shape).toContainText("CurrentValue /* wire: value */?: string;");
+    await page.getByLabel("Scope: Example.Clients").selectOption("python");
+    await expect(shape).toContainText("model Widget");
+    await expect(shape).toContainText("value?: string;");
+
+    await open("Conditional scopes: hierarchy");
+    await page.getByRole("tab", { name: "Scoped metadata", exact: true }).click();
+    const metadata = page.getByLabel("Resolved readonly metadata");
+    await page.getByLabel("Graph view", { exact: true }).selectOption("base");
+    expect(JSON.parse(await metadata.innerText())["Widget @clientName"]).toBeUndefined();
+    await page.getByLabel("Scope: AzureScopes").selectOption("csharp");
+    await expect(metadata).toContainText("CsharpWidget");
+    await page.getByLabel("Scope: AzureScopes").selectOption("provisioning");
+    await expect(metadata).toContainText("ProvisioningWidget");
+  });
+
+  test("keeps the selected scope on edits and reports errors in unselected scopes", async ({
+    page,
+  }) => {
+    const storage = createUrlStateStorage<{
+      content: string;
+      tspconfig: string;
+      selectedViewer: string;
+    }>({
+      content: { queryParam: "c", compress: "lz-base64" },
+      tspconfig: { queryParam: "tspconfig", compress: "lz-base64" },
+      selectedViewer: { queryParam: "v" },
+    });
+    const params = storage.resolveSearchParams({
+      content: `
+        enum Clients { csharp, python }
+        enum Stages { preview, stable }
+        @Scopes.name("CsharpWidget") when Clients.csharp
+        model Widget { id: string; }
+      `,
+      tspconfig: "kind: project\nfeatures:\n  - scoped-decorators\nemit: []\n",
+      selectedViewer: "scope-views",
+    });
+    await page.goto(`${host}/?${params}`);
+    const clients = page.getByLabel("Scope: Clients");
+    await clients.selectOption("csharp");
+    await expect(page.getByLabel("Selected type shape", { exact: true })).toContainText(
+      "CsharpWidget",
+    );
+    await page.locator(".monaco-editor").first().click();
+    await page.keyboard.press(`${ctrlOrCmd}+End`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(
+      `@doc("a") when Clients.csharp @doc("b") when Stages.preview model Bad {}`,
+    );
+    const errors = page.getByRole("button", { name: /1 error/ });
+    await errors.click();
+    await expect(page.getByText(/Ambiguous '@TypeSpec\.doc' application/).first()).toBeVisible();
+    await expect(clients).toHaveValue("csharp");
+    await expect(page.getByLabel("Declaration", { exact: true })).toHaveValue("Widget");
+  });
+
   test("Monaco workers respond for source and JSON output", async ({ page }) => {
     await page.addInitScript(() => {
       const workers: { url: string; receivedMessage: boolean }[] = [];
@@ -50,7 +124,7 @@ test.describe("playground UI tests", () => {
     });
     await page.goto(`${host}/?${params}`);
 
-    await expect(page.getByText("WorkerTest.json", { exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "WorkerTest.json", exact: true })).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => Reflect.get(window, "monacoWorkers")))
       .toEqual(
