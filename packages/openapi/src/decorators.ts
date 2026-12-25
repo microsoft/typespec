@@ -2,6 +2,7 @@ import type {
   DecoratorContext,
   Model,
   Namespace,
+  Numeric,
   Operation,
   Program,
   Type,
@@ -97,9 +98,7 @@ function convertRemainingValuesToExtensions(program: Program, value: unknown): u
       }
 
       if (isNumeric(value)) {
-        // The value does not fit in a JS number.
-        const numericValue = $(program).value.createNumeric(value);
-        return serializeValueAsJson(program, numericValue, numericValue.type);
+        return serializeNumeric(program, value);
       }
 
       if (isTypeSpecValue(value)) {
@@ -120,6 +119,33 @@ function convertRemainingValuesToExtensions(program: Program, value: unknown): u
 
 function isTypeSpecValue(value: object): value is Value {
   return "entityKind" in value && value.entityKind === "Value";
+}
+
+/** Serialize a number that was kept as a `Numeric` because it does not fit in a JS number. */
+function serializeNumeric(program: Program, value: Numeric): unknown {
+  const numericValue = $(program).value.createNumeric(value);
+  return serializeValueAsJson(program, numericValue, numericValue.type);
+}
+
+/** Serialize the `Numeric`s nested in the given metadata and keep everything else as it is. */
+function serializeNestedNumerics(program: Program, value: unknown): unknown {
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  if (isNumeric(value)) {
+    return serializeNumeric(program, value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((x) => serializeNestedNumerics(program, x));
+  }
+  // An extension can be an object with its own `entityKind` member. Only a compiler value, which
+  // links to the type graph through `type`, must not be traversed.
+  if (isTypeSpecValue(value) && (value.type as Type | null)?.entityKind === "Type") {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, val]) => [key, serializeNestedNumerics(program, val)]),
+  );
 }
 
 /**
@@ -293,11 +319,7 @@ export const $info: InfoDecorator = (
     return;
   }
 
-  setInfo(
-    context.program,
-    entity,
-    convertRemainingValuesToExtensions(context.program, data) as typeof data,
-  );
+  setInfo(context.program, entity, serializeNestedNumerics(context.program, data) as typeof data);
 };
 
 /**
@@ -440,7 +462,7 @@ export const tagMetadataDecorator: TagMetadataDecorator = (
     setTagsMetadata(
       context.program,
       entity,
-      convertRemainingValuesToExtensions(context.program, name) as TagMetadataWithName[],
+      serializeNestedNumerics(context.program, name) as TagMetadataWithName[],
     );
   } else {
     // Inline form: @tagMetadata("tag-name", #{...})
@@ -497,7 +519,7 @@ export const tagMetadataDecorator: TagMetadataDecorator = (
     // Update the tags metadata with the new tag
     tags.push({
       name,
-      ...(convertRemainingValuesToExtensions(context.program, resolvedMetadata) as TagMetadata),
+      ...(serializeNestedNumerics(context.program, resolvedMetadata) as TagMetadata),
     });
     setTagsMetadata(context.program, entity, tags);
   }

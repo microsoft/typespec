@@ -11,6 +11,16 @@ import {
 } from "../src/decorators.js";
 import { Tester } from "./test-host.js";
 
+/** Extension objects with the same `entityKind` member as the compiler's own values and types. */
+const entityLikeExtensions = [
+  { value: `#{ entityKind: "Value" }`, expected: { entityKind: "Value" } },
+  { value: `#{ entityKind: "Type" }`, expected: { entityKind: "Type" } },
+  {
+    value: `#{ entityKind: "Value", type: null, ids: #[123456789123456789, 42] }`,
+    expected: { entityKind: "Value", type: null, ids: [null, 42] },
+  },
+];
+
 describe("@extension", () => {
   it("apply extension on model", async () => {
     const { program, Foo } = await Tester.compile(t.code`
@@ -357,6 +367,26 @@ describe("@info", () => {
     deepStrictEqual(getInfo(program, Service), { title: "My API", "x-id": null });
   });
 
+  it.each(entityLikeExtensions)("keeps the extension object $value", async (testCase) => {
+    const { program, Service } = await Tester.compile(t.code`
+      @info(#{ title: "My API", \`x-data\`: ${testCase.value} })
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    deepStrictEqual(getInfo(program, Service), { title: "My API", "x-data": testCase.expected });
+  });
+
+  it("keeps a scalar value next to a number that does not fit in a JS number", async () => {
+    const { program, Service } = await Tester.compile(t.code`
+      @info(#{ title: "My API", \`x-date\`: plainDate.fromISO("2026-12-25"), \`x-id\`: 1e309 })
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    const info: any = getInfo(program, Service);
+    strictEqual(info["x-date"].valueKind, "ScalarValue");
+    strictEqual(info["x-id"], null);
+  });
+
   it("setInfo() function for setting info object directly", async () => {
     const { program, Service } = await Tester.compile(t.code`
       namespace ${t.namespace("Service")} {}
@@ -534,6 +564,23 @@ describe("@tagMetadata", () => {
     `);
 
     deepStrictEqual(getTagsMetadata(program, Service), [{ name: "tag1", "x-id": null }]);
+  });
+
+  describe.each([
+    ["inline form", (value: string) => `"tag1", #{ \`x-data\`: ${value} }`],
+    ["array form", (value: string) => `#[#{ name: "tag1", \`x-data\`: ${value} }]`],
+  ])("%s", (_, getArgs) => {
+    it.each(entityLikeExtensions)("keeps the extension object $value", async (testCase) => {
+      const { program, Service } = await Tester.compile(t.code`
+        @service
+        @tagMetadata(${getArgs(testCase.value)})
+        namespace ${t.namespace("Service")} {}
+      `);
+
+      deepStrictEqual(getTagsMetadata(program, Service), [
+        { name: "tag1", "x-data": testCase.expected },
+      ]);
+    });
   });
 
   it("emit diagnostic if externalDocs.url is not a valid url", async () => {
