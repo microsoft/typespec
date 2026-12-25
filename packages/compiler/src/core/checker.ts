@@ -8728,7 +8728,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       default:
         type = createType({
           kind: "Number",
-          value: value.asNumber() ?? 0,
+          // Same projection as a literal from source: may be rounded, `numericValue` has the exact value.
+          value: Number(value.toString()),
           valueAsString: value.toString(),
           numericValue: value,
         });

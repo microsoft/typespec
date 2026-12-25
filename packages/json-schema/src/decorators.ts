@@ -1,6 +1,7 @@
 import {
   type DecoratorContext,
   type Enum,
+  isNumeric,
   isTemplateDeclaration,
   isType,
   type Model,
@@ -15,6 +16,7 @@ import {
   type Union,
   type Value,
 } from "@typespec/compiler";
+import { $ } from "@typespec/compiler/typekit";
 import { useStateMap, useStateSet } from "@typespec/compiler/utils";
 import type { ValidatesRawJsonDecorator } from "../generated-defs/TypeSpec.JsonSchema.Private.js";
 import type {
@@ -322,6 +324,12 @@ function convertRemainingValuesToExtensions(program: Program, value: unknown): u
       }
       if (Array.isArray(value)) {
         return value.map((x) => convertRemainingValuesToExtensions(program, x));
+      }
+
+      if (isNumeric(value)) {
+        // The value does not fit in a JS number.
+        const numericValue = $(program).value.createNumeric(value);
+        return serializeValueAsJson(program, numericValue, numericValue.type);
       }
 
       if (isTypeSpecValue(value)) {

@@ -1,5 +1,6 @@
 import { deepStrictEqual, fail, ok, strictEqual } from "assert";
 import { beforeEach, describe, expect, it } from "vitest";
+import { Numeric } from "../../src/core/numeric.js";
 import type {
   Diagnostic,
   FunctionContext,
@@ -1007,6 +1008,72 @@ describe("value marshalling", () => {
     ok(nullP);
     strictEqual(nullP.entityKind, "Value");
     strictEqual(nullP.valueKind, "NullValue");
+  });
+
+  describe("round trip of a numeric value that is not a safe JS number", () => {
+    async function callIdentity(type: string, value: string): Promise<Value | undefined> {
+      const fnTester = createTesterForFn("identity", (_ctx: FunctionContext, v: unknown) => v);
+      const [{ p }, diagnostics] = await fnTester.compileAndDiagnose(t.code`
+        extern fn identity(v: ${type}): ${type};
+        const X = identity(${value});
+
+        model Observer {
+          ${t.modelProperty("p")}: unknown = X;
+        }
+      `);
+      expectFunctionDiagnosticsEmpty(diagnostics);
+      return p.defaultValue;
+    }
+
+    function expectNumericValue(value: Value | undefined, expected: string) {
+      strictEqual(value?.valueKind, "NumericValue");
+      strictEqual(value.value.toString(), Numeric(expected).toString());
+    }
+
+    it.each([
+      ["valueof unknown", "123456789123456789"],
+      ["valueof unknown", "1e309"],
+      ["valueof unknown", "-1e309"],
+      ["valueof int64", "123456789123456789"],
+    ])("%s keeps %s", async (type, value) => {
+      expectNumericValue(await callIdentity(type, value), value);
+    });
+
+    it("keeps a value nested in an object and an array", async () => {
+      const value = await callIdentity("valueof unknown", "#{a: #[123456789123456789]}");
+      strictEqual(value?.valueKind, "ObjectValue");
+      const a = value.properties.get("a")?.value;
+      strictEqual(a?.valueKind, "ArrayValue");
+      expectNumericValue(a.values[0], "123456789123456789");
+    });
+
+    describe("against a literal return constraint", () => {
+      async function diagnoseIdentity(value: string, returnType: string) {
+        const fnTester = createTesterForFn("identity", (_ctx: FunctionContext, v: unknown) => v);
+        return await fnTester.diagnose(`
+          extern fn identity(v: valueof unknown): valueof ${returnType};
+          const X = identity(${value});
+        `);
+      }
+
+      it.each(["123456789123456789", "-123456789123456789", "1e309", "-1e309"])(
+        "accepts %s for the same literal",
+        async (value) => {
+          expectFunctionDiagnosticsEmpty(await diagnoseIdentity(value, value));
+        },
+      );
+
+      it.each([
+        ["123456789123456789", "0"],
+        ["1e309", "0"],
+        ["123456789123456789", "-123456789123456789"],
+        ["-1e309", "1e309"],
+      ])("rejects %s for %s", async (value, returnType) => {
+        expectFunctionDiagnostics(await diagnoseIdentity(value, returnType), {
+          code: "function-return",
+        });
+      });
+    });
   });
 
   it("handles indeterminate entities coerced to values", async () => {
