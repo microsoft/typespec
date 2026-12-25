@@ -386,6 +386,7 @@
       "apiVersions": [],
       "namespace": "Type.Dictionary",
       "crossLanguageDefinitionId": "Type.Dictionary.InnerModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "doc": "Dictionary inner model",
       "decorators": [],

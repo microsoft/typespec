@@ -46,6 +46,7 @@
       "apiVersions": [],
       "namespace": "_Specs_.Azure.ClientGenerator.Core.ResponseReplacement",
       "crossLanguageDefinitionId": "_Specs_.Azure.ClientGenerator.Core.ResponseReplacement.Widget",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {

@@ -1423,6 +1423,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
                 external: new InputExternalTypeMetadata("System.Uri", null, null));
             var hostedAgentDefinition = InputFactory.Model(
                 "HostedAgentDefinition",
+                isExactName: true,
                 properties:
                 [
                     InputFactory.Property("Tool", externalTool)
@@ -1454,6 +1455,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
                 external: new InputExternalTypeMetadata("System.Uri", null, null));
             var hostedAgentDefinition = InputFactory.Model(
                 "HostedAgentDefinition",
+                isExactName: true,
                 properties:
                 [
                     InputFactory.Property("Tools", InputFactory.Array(externalTool))
@@ -1553,7 +1555,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         [Test]
         public async Task BackCompatibility_SkipsMethodWithUnavailableReturnType()
         {
-            var hostedAgentDefinition = InputFactory.Model("HostedAgentDefinition");
+            var hostedAgentDefinition = InputFactory.Model("HostedAgentDefinition", isExactName: true);
 
             _instance = (await MockHelpers.LoadMockGeneratorAsync(
                 inputNamespaceName: "Sample.Namespace",

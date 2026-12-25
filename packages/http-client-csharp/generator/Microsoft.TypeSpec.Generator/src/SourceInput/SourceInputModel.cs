@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
+using Microsoft.TypeSpec.Generator.Primitives;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Utilities;
 
@@ -70,6 +71,44 @@ namespace Microsoft.TypeSpec.Generator.SourceInput
 
         internal bool HasTypeMapping(string ns, string name, string? declaringTypeName = null)
             => _nameMap.Value.TryGetValue(name, out var type) && IsContainingTypeMatch(type, ns, declaringTypeName);
+
+        internal bool HasTypeDerivedFrom(string ns, string name, string baseTypeMetadataName)
+        {
+            var type = Customization?.GetTypeByMetadataName($"{ns}.{name}");
+            var baseType = Customization?.GetTypeByMetadataName(baseTypeMetadataName);
+            if (type is null || baseType is null)
+            {
+                return false;
+            }
+
+            var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            for (var current = type.BaseType; current is not null && visited.Add(current); current = current.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, baseType))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal bool HasTypeDerivedFrom(CSharpType type, string baseTypeMetadataName)
+        {
+            if (Customization?.GetTypeByMetadataName(baseTypeMetadataName) is null)
+            {
+                return false;
+            }
+
+            var visited = new HashSet<CSharpType>(CSharpType.IgnoreNullableComparer);
+            for (var current = type.BaseType; current is not null && visited.Add(current); current = current.BaseType)
+            {
+                if (GetFullyQualifiedMetadataName(current.Namespace, current.ClrMetadataName, null) == baseTypeMetadataName)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         public TypeProvider? FindForTypeInLastContract(string ns, string name, string? declaringTypeName = null)
         {

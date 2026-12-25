@@ -11,5 +11,6 @@ namespace Microsoft.TypeSpec.Generator.Utilities
         public const string UnavailableBackcompatType = "unavailable-backcompat-type";
         public const string IncompatibleBackcompatBaseType = "incompatible-backcompat-base-type";
         public const string MalformedXmlDocumentation = "malformed-xml-documentation";
+        public const string UnnecessaryDefinitionSuffix = "unnecessary-definition-suffix";
     }
 }

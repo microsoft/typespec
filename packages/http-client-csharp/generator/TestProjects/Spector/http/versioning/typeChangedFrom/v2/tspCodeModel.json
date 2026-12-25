@@ -109,6 +109,7 @@
       ],
       "namespace": "Versioning.TypeChangedFrom",
       "crossLanguageDefinitionId": "Versioning.TypeChangedFrom.TestModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

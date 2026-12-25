@@ -454,6 +454,7 @@
       "apiVersions": [],
       "namespace": "Encode.Bytes",
       "crossLanguageDefinitionId": "Encode.Bytes.DefaultBytesProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -500,6 +501,7 @@
       "apiVersions": [],
       "namespace": "Encode.Bytes",
       "crossLanguageDefinitionId": "Encode.Bytes.Base64BytesProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -546,6 +548,7 @@
       "apiVersions": [],
       "namespace": "Encode.Bytes",
       "crossLanguageDefinitionId": "Encode.Bytes.Base64urlBytesProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -592,6 +595,7 @@
       "apiVersions": [],
       "namespace": "Encode.Bytes",
       "crossLanguageDefinitionId": "Encode.Bytes.Base64urlArrayBytesProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
