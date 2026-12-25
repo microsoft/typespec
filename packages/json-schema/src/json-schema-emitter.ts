@@ -7,6 +7,7 @@ import {
   type EmitterOutput,
   ObjectBuilder,
   Placeholder,
+  type ReferenceCycle,
   type Scope,
   type SourceFile,
   type SourceFileScope,
@@ -508,6 +509,22 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
     const schema = new ObjectBuilder(refSchema.value);
     this.#applyConstraints(property, schema);
     return schema;
+  }
+
+  circularReference(
+    target: EmitEntity<Record<string, any>>,
+    scope: Scope<Record<string, any>> | undefined,
+    cycle: ReferenceCycle,
+  ): Record<string, any> | EmitEntity<Record<string, any>> {
+    if (!cycle.containsDeclaration) {
+      reportDiagnostic(this.emitter.getProgram(), {
+        code: "inline-cycle",
+        format: { type: cycle.toString() },
+        target: cycle.first.type,
+      });
+      return {};
+    }
+    return super.circularReference(target, scope, cycle);
   }
 
   reference(
@@ -1046,6 +1063,8 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
 
     const bundleId = this.emitter.getOptions().bundleId;
     if (bundleId) {
+      if (this.emitter.getProgram().hasError()) return;
+
       const content = {
         $schema: "https://json-schema.org/draft/2020-12/schema",
         $id: bundleId,
@@ -1069,9 +1088,7 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
         }
       }
 
-      let hasDuplicatePaths = false;
       for (const [path, types] of paths.entries()) {
-        hasDuplicatePaths = true;
         const file = getRelativePathFromDirectory(
           this.emitter.getOptions().emitterOutputDir,
           path,
@@ -1085,7 +1102,7 @@ export class JsonSchemaEmitter extends TypeEmitter<Record<string, any>, JSONSche
           });
         }
       }
-      if (hasDuplicatePaths) return;
+      if (this.emitter.getProgram().hasError()) return;
 
       for (const sf of sourceFiles) {
         const emittedSf = await this.emitter.emitSourceFile(sf);
