@@ -1,7 +1,7 @@
 import { $ } from "../typekit/index.js";
 import { compilerAssert } from "./diagnostics.js";
 import { numericRanges } from "./numeric-ranges.js";
-import { Numeric } from "./numeric.js";
+import { Numeric, numericAsNumberOrNull } from "./numeric.js";
 import type { Program } from "./program.js";
 import type {
   ArrayValue,
@@ -80,7 +80,7 @@ function isUnconstrained(type: Type | undefined): boolean {
 function numericValueToJs(type: NumericValue, valueConstraint: Type | undefined): number | Numeric {
   const canBeANumber = canNumericConstraintBeJsNumber(valueConstraint);
   if (canBeANumber) {
-    const asNumber = type.value.asNumber();
+    const asNumber = numericAsNumberOrNull(type.value);
     // `unknown` (or no constraint) does not promise a JS number, so keep the exact value.
     if (asNumber === null && isUnconstrained(valueConstraint)) {
       return type.value;

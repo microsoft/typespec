@@ -40,6 +40,31 @@ describe("@example", () => {
       expect(examples[0].value.valueKind).toBe("NumericValue");
     });
 
+    it.each(["1e309", "-1e309"])(
+      "serializes %s, which overflows a JS number, as null",
+      async (value) => {
+        const { program, examples, target } = await getExamplesFor(`
+      model test {
+        @example(${value})
+        /*test*/b: numeric;
+      }
+    `);
+        expect(examples).toHaveLength(1);
+        expect(serializeValueAsJson(program, examples[0].value, target)).toBeNull();
+      },
+    );
+
+    it("serializes an overflowing value encoded as string without losing it", async () => {
+      const { program, examples, target } = await getExamplesFor(`
+      model test {
+        @encode(string)
+        @example(1e309)
+        /*test*/b: integer;
+      }
+    `);
+      expect(serializeValueAsJson(program, examples[0].value, target)).toBe(`1${"0".repeat(309)}`);
+    });
+
     it("valid", async () => {
       const { program, examples, target } = await getExamplesFor(`
       @example(#{ a: 1, b: 2 })

@@ -813,6 +813,16 @@ describe("compiler: checker: decorators", () => {
           const arg = await testCallDecorator("valueof unknown", "#{a: #[123456789123456789]}");
           deepStrictEqual(arg, { a: [Numeric("123456789123456789")] });
         });
+
+        it.each(["1e309", "-1e309"])("keeps Numeric for %s, which overflows", async (value) => {
+          const arg = await testCallDecorator("valueof unknown", value);
+          deepStrictEqual(arg, Numeric(value));
+        });
+
+        it("keeps Numeric for an overflowing value nested in an object", async () => {
+          const arg = await testCallDecorator("valueof unknown", "#{a: #[1e309]}");
+          deepStrictEqual(arg, { a: [Numeric("1e309")] });
+        });
       });
 
       describe("passing a boolean literal", () => {
