@@ -10,7 +10,7 @@ using System.ClientModel.Primitives;
 
 namespace SampleTypeSpec
 {
-    /// <summary></summary>
+    /// <summary> The UnionExtends sub-client. </summary>
     public partial class UnionExtends
     {
         private static PipelineMessageClassifier _pipelineMessageClassifier200;
