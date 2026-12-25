@@ -365,75 +365,13 @@ Two model generation modes:
 
 ## Development Guide
 
-### Prerequisites
+This document describes the architecture. Use the [Contributing Guide](./CONTRIBUTING.md) for development procedures:
 
-- Supported Node.js LTS and npm
-- Python 3.10+
-- pnpm (for monorepo management)
-
-### Setup
-
-```bash
-# Clone repository
-git clone https://github.com/microsoft/typespec.git
-cd typespec/packages/http-client-python
-
-# Install dependencies
-npm install
-
-# Build
-npm run build
-```
-
-### Making Changes
-
-#### Emitter Changes (TypeScript)
-
-1. Edit files in `emitter/src/`
-2. Build: `npm run build` or `npm run watch`
-3. Test: `npm run test:emitter`
-
-#### Generator Changes (Python)
-
-1. Edit files in `generator/pygen/`
-2. Regenerate samples: `npm run regenerate`
-3. Test: `npm run test:generator`
-
-#### Template Changes
-
-1. Edit `.jinja2` files in `generator/pygen/codegen/templates/`
-2. Regenerate: `npm run regenerate`
-3. Verify output in test directories
-
-### Testing
-
-```bash
-# Run all tests
-npm run ci
-
-# Run emitter tests only
-npm run test:emitter
-
-# Run generator tests only
-npm run test:generator
-
-# Regenerate test outputs
-npm run regenerate
-```
-
-### Debugging
-
-**Emitter debugging**:
-
-- Use VS Code debugger with TypeScript
-- Add breakpoints in `emitter/src/`
-- Inspect YAML output in temp directory
-
-**Generator debugging**:
-
-- Add Python breakpoints or print statements
-- Inspect enhanced YAML after preprocessing
-- Check generated files in output directory
+- [Prerequisites](./CONTRIBUTING.md#prerequisites) and [environment setup](./CONTRIBUTING.md#getting-started).
+- [Emitter, generator, and template changes](./CONTRIBUTING.md#development-workflow).
+- [Regeneration](./CONTRIBUTING.md#targeted-regeneration) and [tracked fixtures](./CONTRIBUTING.md#generated-output-and-fixtures).
+- [Testing and validation](./CONTRIBUTING.md#testing-and-validation).
+- [Debugging](./CONTRIBUTING.md#debugging).
 
 ## Additional Resources
 
