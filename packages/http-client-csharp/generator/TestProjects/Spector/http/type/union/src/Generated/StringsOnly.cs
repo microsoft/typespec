@@ -14,7 +14,7 @@ namespace _Type.Union
     {
         protected StringsOnly() => throw null;
 
-        internal StringsOnly(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal StringsOnly(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

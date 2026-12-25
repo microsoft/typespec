@@ -29,6 +29,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         protected ClientProvider Client { get; }
         protected FieldProvider ClientField { get; }
 
+        /// <summary>
+        /// Gets the field holding the client's <see cref="ModelReaderWriterOptions"/>, or <c>null</c> when the client
+        /// doesn't carry model proxies or the result doesn't read the page model.
+        /// </summary>
+        protected internal FieldProvider? ModelReaderWriterOptionsField { get; }
+
         protected InputOperation Operation { get; }
         protected InputPagingServiceMetadata Paging { get; }
 
@@ -106,6 +112,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             NextPageLocation = Paging.NextLink?.ResponseLocation ?? Paging.ContinuationToken?.ResponseLocation;
             NextPagePropertySegments = Paging.NextLink?.ResponseSegments ?? Paging.ContinuationToken?.ResponseSegments ?? [];
+
+            // Results read the page model to get its items, or the next link or continuation token from the body. Protocol
+            // results with a single page, or with the next page in a header, never read it, so they don't take the options.
+            ModelReaderWriterOptionsField = Client.ModelReaderWriterOptionsField != null
+                && (itemModelType != null || NextPageLocation == InputResponseLocation.Body)
+                && MrwSerializationTypeDefinition.HasConversion(ResponseModelType, ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels)
+                ? new FieldProvider(
+                    FieldModifiers.Private | FieldModifiers.ReadOnly,
+                    typeof(ModelReaderWriterOptions),
+                    "_modelReaderWriterOptions",
+                    this)
+                : null;
 
             NextPagePropertyType = GetNextPagePropertyType();
 
@@ -259,7 +277,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return dependencies;
         }
 
-        protected override FieldProvider[] BuildFields() => [ClientField, .. RequestFields];
+        protected override FieldProvider[] BuildFields()
+            => ModelReaderWriterOptionsField != null
+                ? [ClientField, ModelReaderWriterOptionsField, .. RequestFields]
+                : [ClientField, .. RequestFields];
 
         protected override CSharpType[] BuildImplements() =>
          (_modelType: ItemModelType, IsAsync) switch
@@ -276,6 +297,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 "client",
                 $"The {Client.Type.Name} client used to send requests.",
                 Client.Type);
+            // The options come last and are optional, so code that constructs the collection result without them still compiles
+            // and reads the pages with the shared wire options.
+            var modelReaderWriterOptionsParameter = ModelReaderWriterOptionsField != null
+                ? new ParameterProvider(
+                    "modelReaderWriterOptions",
+                    $"The options used to read the pages, including the model proxies configured on the client options.",
+                    typeof(ModelReaderWriterOptions),
+                    defaultValue: Null)
+                : null;
             return
             [
                 new ConstructorProvider(
@@ -283,18 +313,31 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         Type,
                         $"Initializes a new instance of {Name}, which is used to iterate over the pages of a collection.",
                         MethodSignatureModifiers.Public,
-                        [
-                            clientParameter,
-                            .. CreateRequestParameters
-                        ]),
-                    BuildConstructorBody(clientParameter),
+                        modelReaderWriterOptionsParameter != null
+                            ? [clientParameter, .. CreateRequestParameters, modelReaderWriterOptionsParameter]
+                            : [clientParameter, .. CreateRequestParameters]),
+                    BuildConstructorBody(clientParameter, modelReaderWriterOptionsParameter),
                     this)
             ];
         }
 
         private ValueExpression GetPropertyExpression(IReadOnlyList<string> segments, ValueExpression response)
         {
-            return BuildGetPropertyExpression(segments, response.CastTo(ResponseModelType));
+            return BuildGetPropertyExpression(segments, ToResponseModel(response));
+        }
+
+        // Pages, including their next link or continuation token, are read through the client's proxies, so a proxy that
+        // adapts the page model also drives paging; FromClientResult falls back to the model's deserializer when none apply.
+        // Clients whose pipeline doesn't carry model proxies, and response models without a generated FromClientResult,
+        // keep the cast operator.
+        private ValueExpression ToResponseModel(ValueExpression response)
+        {
+            if (ModelReaderWriterOptionsField != null)
+            {
+                return Static(ResponseModelType).Invoke(MrwSerializationTypeDefinition.FromResponseMethodName, [response, ModelReaderWriterOptionsField]);
+            }
+
+            return response.CastTo(ResponseModelType);
         }
 
         protected ValueExpression BuildGetPropertyExpression(IReadOnlyList<string> segments, ValueExpression responseModel)
@@ -302,11 +345,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return ResponseModel.GetPropertyExpression(responseModel, segments);
         }
 
-        private MethodBodyStatement[] BuildConstructorBody(ParameterProvider clientParameter)
+        private MethodBodyStatement[] BuildConstructorBody(ParameterProvider clientParameter, ParameterProvider? modelReaderWriterOptionsParameter)
         {
-            var statements = new List<MethodBodyStatement>(CreateRequestParameters.Count + 1);
+            var statements = new List<MethodBodyStatement>(CreateRequestParameters.Count + 2);
 
             statements.Add(ClientField.Assign(clientParameter).Terminate());
+            if (ModelReaderWriterOptionsField != null && modelReaderWriterOptionsParameter != null)
+            {
+                statements.Add(ModelReaderWriterOptionsField.Assign(modelReaderWriterOptionsParameter.NullCoalesce(ModelSerializationExtensionsSnippets.Wire)).Terminate());
+            }
 
             for (int parameterNumber = 0; parameterNumber < CreateRequestParameters.Count; parameterNumber++)
             {
@@ -524,7 +571,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     MethodBodyStatement.EmptyLine,
 
                     // Assign nextLinkUri from the result and check if it is null
-                    AssignAndCheckNextPageVariable(result, result.CastTo(ResponseModelType), nextPageVariable),
+                    AssignAndCheckNextPageVariable(result, ToResponseModel(result), nextPageVariable),
 
                     // Update message for next iteration
                     message.Assign(InvokeCreateRequestForNextLink(nextPageVariable)).Terminate()
@@ -559,7 +606,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     MethodBodyStatement.EmptyLine,
 
                     // Assign nextLinkUri from the result and check if it is null
-                    AssignAndCheckNextPageVariable(result, result.CastTo(ResponseModelType), nextTokenVariable),
+                    AssignAndCheckNextPageVariable(result, ToResponseModel(result), nextTokenVariable),
 
                     // Update message for next iteration
                     message.Assign(InvokeCreateRequestForContinuationToken(nextTokenVariable)).Terminate()

@@ -12,6 +12,7 @@ namespace SampleNamespace
     public partial class TestClient
     {
         private readonly global::System.Uri _endpoint;
+        private readonly global::System.ClientModel.Primitives.ModelReaderWriterOptions _modelReaderWriterOptions = global::Sample.ModelSerializationExtensions.WireOptions;
         private readonly bool _enableRetry;
 
         protected TestClient()
@@ -38,6 +39,7 @@ namespace SampleNamespace
             {
                 Pipeline = global::System.ClientModel.Primitives.ClientPipeline.Create(options, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>(), new global::System.ClientModel.Primitives.PipelinePolicy[] { new global::System.ClientModel.Primitives.UserAgentPolicy(typeof(global::SampleNamespace.TestClient).Assembly) }, Array.Empty<global::System.ClientModel.Primitives.PipelinePolicy>());
             }
+            _modelReaderWriterOptions = options.ToWireOptions();
         }
 
         public TestClient(global::System.Uri endpoint, bool enableRetry, global::SampleNamespace.TestClientOptions options) : this(null, endpoint, enableRetry, options)

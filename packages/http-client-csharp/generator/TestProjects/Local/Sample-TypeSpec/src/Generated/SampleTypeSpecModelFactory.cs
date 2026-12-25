@@ -180,6 +180,17 @@ namespace SampleTypeSpec
             return new ReturnsAnonymousModelResult(additionalBinaryDataProperties: null);
         }
 
+        /// <summary> A page of things whose model is public, so model proxies registered for it apply to paging. </summary>
+        /// <param name="things"></param>
+        /// <param name="next"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ThingPage"/> instance for mocking. </returns>
+        public static ThingPage ThingPage(IEnumerable<Thing> things = default, Uri next = default)
+        {
+            things ??= new ChangeTrackingList<Thing>();
+
+            return new ThingPage(things.ToList(), next, additionalBinaryDataProperties: null);
+        }
+
         /// <summary> The ModelWithEmbeddedNonBodyParameters. </summary>
         /// <param name="name"> name of the ModelWithEmbeddedNonBodyParameters. </param>
         /// <param name="requiredHeader"> required header parameter. </param>
@@ -297,8 +308,9 @@ namespace SampleTypeSpec
         /// <param name="dictionaryOfDictionaryFoo"></param>
         /// <param name="dictionaryListFoo"></param>
         /// <param name="listOfDictionaryFoo"></param>
+        /// <param name="tree"> A nested model that also supports JSON and derives from another model. </param>
         /// <returns> A new <see cref="SampleTypeSpec.XmlAdvancedModel"/> instance for mocking. </returns>
-        public static XmlAdvancedModel XmlAdvancedModel(string name = default, int age = default, bool enabled = default, float score = default, string optionalString = default, int? optionalInt = default, string nullableString = default, string id = default, int version = default, bool isActive = default, string originalName = default, string xmlIdentifier = default, string content = default, IEnumerable<string> unwrappedStrings = default, IEnumerable<int> unwrappedCounts = default, IEnumerable<XmlItem> unwrappedItems = default, IEnumerable<string> wrappedColors = default, IEnumerable<XmlItem> items = default, XmlNestedModel nestedModel = default, XmlNestedModel optionalNestedModel = default, IDictionary<string, string> metadata = default, DateTimeOffset createdOn = default, TimeSpan duration = default, BinaryData data = default, IDictionary<string, BinaryData> optionalRecordUnknown = default, StringFixedEnum fixedEnum = default, StringExtensibleEnum extensibleEnum = default, IntFixedEnum? optionalFixedEnum = default, IntExtensibleEnum? optionalExtensibleEnum = default, string label = default, int daysUsed = default, IEnumerable<string> fooItems = default, XmlNestedModel anotherModel = default, IEnumerable<XmlModelWithNamespace> modelsWithNamespaces = default, IEnumerable<XmlModelWithNamespace> unwrappedModelsWithNamespaces = default, IEnumerable<IList<XmlItem>> listOfListFoo = default, IDictionary<string, XmlItem> dictionaryFoo = default, IDictionary<string, IDictionary<string, XmlItem>> dictionaryOfDictionaryFoo = default, IDictionary<string, IList<XmlItem>> dictionaryListFoo = default, IEnumerable<IDictionary<string, XmlItem>> listOfDictionaryFoo = default)
+        public static XmlAdvancedModel XmlAdvancedModel(string name = default, int age = default, bool enabled = default, float score = default, string optionalString = default, int? optionalInt = default, string nullableString = default, string id = default, int version = default, bool isActive = default, string originalName = default, string xmlIdentifier = default, string content = default, IEnumerable<string> unwrappedStrings = default, IEnumerable<int> unwrappedCounts = default, IEnumerable<XmlItem> unwrappedItems = default, IEnumerable<string> wrappedColors = default, IEnumerable<XmlItem> items = default, XmlNestedModel nestedModel = default, XmlNestedModel optionalNestedModel = default, IDictionary<string, string> metadata = default, DateTimeOffset createdOn = default, TimeSpan duration = default, BinaryData data = default, IDictionary<string, BinaryData> optionalRecordUnknown = default, StringFixedEnum fixedEnum = default, StringExtensibleEnum extensibleEnum = default, IntFixedEnum? optionalFixedEnum = default, IntExtensibleEnum? optionalExtensibleEnum = default, string label = default, int daysUsed = default, IEnumerable<string> fooItems = default, XmlNestedModel anotherModel = default, IEnumerable<XmlModelWithNamespace> modelsWithNamespaces = default, IEnumerable<XmlModelWithNamespace> unwrappedModelsWithNamespaces = default, IEnumerable<IList<XmlItem>> listOfListFoo = default, IDictionary<string, XmlItem> dictionaryFoo = default, IDictionary<string, IDictionary<string, XmlItem>> dictionaryOfDictionaryFoo = default, IDictionary<string, IList<XmlItem>> dictionaryListFoo = default, IEnumerable<IDictionary<string, XmlItem>> listOfDictionaryFoo = default, Tree tree = default)
         {
             unwrappedStrings ??= new ChangeTrackingList<string>();
             unwrappedCounts ??= new ChangeTrackingList<int>();
@@ -356,7 +368,8 @@ namespace SampleTypeSpec
                 dictionaryFoo,
                 dictionaryOfDictionaryFoo,
                 dictionaryListFoo,
-                listOfDictionaryFoo.ToList());
+                listOfDictionaryFoo.ToList(),
+                tree);
         }
 
         /// <summary> An item model for XML array testing. </summary>
@@ -384,6 +397,40 @@ namespace SampleTypeSpec
         public static XmlModelWithNamespace XmlModelWithNamespace(string foo = default)
         {
             return new XmlModelWithNamespace(foo);
+        }
+
+        /// <summary> Tree is a specific type of plant. </summary>
+        /// <param name="id"> The unique identifier of the plant. </param>
+        /// <param name="height"> The height of the plant in centimeters. </param>
+        /// <param name="age"> The age of the tree in years. </param>
+        /// <param name="nullableText"></param>
+        /// <param name="nullableLabels"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.Tree"/> instance for mocking. </returns>
+        public static Tree Tree(string id = default, int height = default, int age = default, string nullableText = default, IDictionary<string, string> nullableLabels = default)
+        {
+            nullableLabels ??= new ChangeTrackingDictionary<string, string>();
+
+            return new Tree(
+                "tree",
+                id,
+                height,
+                additionalBinaryDataProperties: null,
+                age,
+                nullableText,
+                nullableLabels);
+        }
+
+        /// <summary>
+        /// Base plant with discriminator
+        /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="SampleTypeSpec.Tree"/>.
+        /// </summary>
+        /// <param name="species"> The species of plant. </param>
+        /// <param name="id"> The unique identifier of the plant. </param>
+        /// <param name="height"> The height of the plant in centimeters. </param>
+        /// <returns> A new <see cref="SampleTypeSpec.Plant"/> instance for mocking. </returns>
+        public static Plant Plant(string species = default, string id = default, int height = default)
+        {
+            return new UnknownPlant(species, id, height, additionalBinaryDataProperties: null);
         }
 
         /// <summary> The Cat. </summary>
@@ -525,40 +572,6 @@ namespace SampleTypeSpec
         public static Dog Dog(string name = default, bool trained = default, string breed = default)
         {
             return new Dog("pet", name, additionalBinaryDataProperties: null, trained, breed);
-        }
-
-        /// <summary> Tree is a specific type of plant. </summary>
-        /// <param name="id"> The unique identifier of the plant. </param>
-        /// <param name="height"> The height of the plant in centimeters. </param>
-        /// <param name="age"> The age of the tree in years. </param>
-        /// <param name="nullableText"></param>
-        /// <param name="nullableLabels"></param>
-        /// <returns> A new <see cref="SampleTypeSpec.Tree"/> instance for mocking. </returns>
-        public static Tree Tree(string id = default, int height = default, int age = default, string nullableText = default, IDictionary<string, string> nullableLabels = default)
-        {
-            nullableLabels ??= new ChangeTrackingDictionary<string, string>();
-
-            return new Tree(
-                "tree",
-                id,
-                height,
-                additionalBinaryDataProperties: null,
-                age,
-                nullableText,
-                nullableLabels);
-        }
-
-        /// <summary>
-        /// Base plant with discriminator
-        /// Please note this is the abstract base class. The derived classes available for instantiation are: <see cref="SampleTypeSpec.Tree"/>.
-        /// </summary>
-        /// <param name="species"> The species of plant. </param>
-        /// <param name="id"> The unique identifier of the plant. </param>
-        /// <param name="height"> The height of the plant in centimeters. </param>
-        /// <returns> A new <see cref="SampleTypeSpec.Plant"/> instance for mocking. </returns>
-        public static Plant Plant(string species = default, string id = default, int height = default)
-        {
-            return new UnknownPlant(species, id, height, additionalBinaryDataProperties: null);
         }
 
         /// <summary> The GetWidgetMetricsResult. </summary>

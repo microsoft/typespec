@@ -14,7 +14,7 @@ namespace Service.MultipleServices.ServiceB
     {
         protected BOperations() => throw null;
 
-        internal BOperations(ClientPipeline pipeline, Uri endpoint, string apiVersion) => throw null;
+        internal BOperations(ClientPipeline pipeline, Uri endpoint, string apiVersion, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

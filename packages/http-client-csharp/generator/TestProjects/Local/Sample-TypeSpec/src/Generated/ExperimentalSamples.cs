@@ -19,6 +19,7 @@ namespace SampleTypeSpec
     public partial class ExperimentalSamples
     {
         private readonly Uri _endpoint;
+        private readonly ModelReaderWriterOptions _modelReaderWriterOptions = ModelSerializationExtensions.WireOptions;
 
         /// <summary> Initializes a new instance of ExperimentalSamples for mocking. </summary>
         protected ExperimentalSamples()
@@ -28,10 +29,12 @@ namespace SampleTypeSpec
         /// <summary> Initializes a new instance of ExperimentalSamples. </summary>
         /// <param name="pipeline"> The HTTP pipeline for sending and receiving REST requests and responses. </param>
         /// <param name="endpoint"> Service endpoint. </param>
-        internal ExperimentalSamples(ClientPipeline pipeline, Uri endpoint)
+        /// <param name="modelReaderWriterOptions"> The options used to read and write models, including the model proxies configured on the client options. </param>
+        internal ExperimentalSamples(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null)
         {
             _endpoint = endpoint;
             Pipeline = pipeline;
+            _modelReaderWriterOptions = modelReaderWriterOptions ?? ModelSerializationExtensions.WireOptions;
         }
 
         /// <summary> The HTTP pipeline for sending and receiving REST requests and responses. </summary>
@@ -77,7 +80,7 @@ namespace SampleTypeSpec
         public virtual ClientResult<LifecycleModel> Read(CancellationToken cancellationToken = default)
         {
             ClientResult result = Read(cancellationToken.ToRequestOptions());
-            return ClientResult.FromValue((LifecycleModel)result, result.GetRawResponse());
+            return ClientResult.FromValue(LifecycleModel.FromClientResult(result, _modelReaderWriterOptions), result.GetRawResponse());
         }
 
         /// <summary> Read. </summary>
@@ -86,7 +89,7 @@ namespace SampleTypeSpec
         public virtual async Task<ClientResult<LifecycleModel>> ReadAsync(CancellationToken cancellationToken = default)
         {
             ClientResult result = await ReadAsync(cancellationToken.ToRequestOptions()).ConfigureAwait(false);
-            return ClientResult.FromValue((LifecycleModel)result, result.GetRawResponse());
+            return ClientResult.FromValue(LifecycleModel.FromClientResult(result, _modelReaderWriterOptions), result.GetRawResponse());
         }
 
         /// <summary>
@@ -127,7 +130,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual CollectionResult<PreviewDetails> GetAll(CancellationToken cancellationToken = default)
         {
-            return new GetAllCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new GetAllCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
 
@@ -137,7 +140,7 @@ namespace SampleTypeSpec
 #pragma warning disable SAMPLE0003 // This generated code depends on experimental functionality.
         public virtual AsyncCollectionResult<PreviewDetails> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            return new GetAllAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions());
+            return new GetAllAsyncCollectionResultOfT(this, cancellationToken.ToRequestOptions(), _modelReaderWriterOptions);
         }
 #pragma warning restore SAMPLE0003 // This generated code depends on experimental functionality.
     }

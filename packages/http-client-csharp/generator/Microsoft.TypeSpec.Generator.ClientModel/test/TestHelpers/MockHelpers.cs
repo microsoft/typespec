@@ -81,7 +81,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
             bool includeXmlDocs = false,
             Func<InputType, bool>? createCSharpTypeCoreFallback = null,
             Func<InputModelType, ModelProvider?>? createModelCore = null,
-            string? outputPath = null)
+            string? outputPath = null,
+            HttpResponseApi? httpResponseApi = null)
         {
             IReadOnlyList<string> inputNsApiVersions = apiVersions?.Invoke() ?? [];
             IReadOnlyList<InputLiteralType> inputNsLiterals = inputLiterals?.Invoke() ?? [];
@@ -179,6 +180,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
             if (httpRequestApi is not null)
             {
                 mockTypeFactory.Setup(p => p.HttpRequestApi).Returns(httpRequestApi);
+            }
+
+            if (httpResponseApi is not null)
+            {
+                mockTypeFactory.Setup(p => p.HttpResponseApi).Returns(httpResponseApi);
             }
 
             if (requestContentApi is not null)

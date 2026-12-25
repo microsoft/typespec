@@ -14,7 +14,7 @@ namespace _Type.Property.AdditionalProperties
     {
         protected SpreadDifferentString() => throw null;
 
-        internal SpreadDifferentString(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal SpreadDifferentString(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

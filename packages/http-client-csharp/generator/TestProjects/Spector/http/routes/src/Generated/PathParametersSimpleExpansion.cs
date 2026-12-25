@@ -13,7 +13,7 @@ namespace Routes._PathParameters.SimpleExpansion
     {
         protected PathParametersSimpleExpansion() => throw null;
 
-        internal PathParametersSimpleExpansion(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal PathParametersSimpleExpansion(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

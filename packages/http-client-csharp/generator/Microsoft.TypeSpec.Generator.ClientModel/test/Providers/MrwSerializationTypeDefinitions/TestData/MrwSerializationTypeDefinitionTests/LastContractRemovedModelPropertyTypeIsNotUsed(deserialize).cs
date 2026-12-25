@@ -12,7 +12,7 @@ foreach (var prop in element.EnumerateObject())
         {
             continue;
         }
-        contentFilterConfiguration = global::Sample.Models.ContentSafetyConfiguration.DeserializeContentSafetyConfiguration(prop.Value, options);
+        contentFilterConfiguration = options.ShouldReadThroughProxy<global::Sample.Models.ContentSafetyConfiguration>(global::Sample.SampleContext.Default) ? global::System.ClientModel.Primitives.ModelReaderWriter.Read<global::Sample.Models.ContentSafetyConfiguration>(prop.Value.GetUtf8Bytes(), options, global::Sample.SampleContext.Default) : global::Sample.Models.ContentSafetyConfiguration.DeserializeContentSafetyConfiguration(prop.Value, options);
         continue;
     }
     if ((options0.Format != "W"))

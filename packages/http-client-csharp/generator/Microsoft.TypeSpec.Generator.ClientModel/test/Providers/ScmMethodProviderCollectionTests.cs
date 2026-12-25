@@ -394,8 +394,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 method.Signature.Parameters.All(parameter => parameter.Name != "content"));
             Assert.IsTrue(convenienceMethod.Signature.Parameters[0].Type.IsIAsyncEnumerableOfT);
             StringAssert.Contains(
-                "using global::System.ClientModel.BinaryContent content = new global::Sample.JsonLinesBinaryContent<global::Sample.Models.Info>(stream);",
-                convenienceMethod.BodyStatements!.ToDisplayString());
+                "using global::System.ClientModel.BinaryContent content = new global::Sample.JsonLinesBinaryContent<global::Sample.Models.Info>(stream, _modelReaderWriterOptions);",
+                convenienceMethod.BodyStatements?.ToDisplayString());
             StringAssert.Contains(
                 "return await this.SendAsync(content, cancellationToken.ToRequestOptions()).ConfigureAwait(false);",
                 convenienceMethod.BodyStatements!.ToDisplayString());
@@ -800,8 +800,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                 method.Signature.Name == "SendAsync" &&
                 method.Signature.Parameters.All(parameter => parameter.Name != "content"));
             StringAssert.Contains(
-                "(stream == null) ? null : new global::Sample.JsonLinesBinaryContent<string>(stream)",
-                convenienceMethod.BodyStatements!.ToDisplayString());
+                "(stream == null) ? null : new global::Sample.JsonLinesBinaryContent<string>(stream, _modelReaderWriterOptions)",
+                convenienceMethod.BodyStatements?.ToDisplayString());
         }
 
         // Validate that the default method collection consists of the expected method kind(s)
@@ -1735,12 +1735,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
                         invocation.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == request.Signature.Name).ArgumentList.Arguments
                     : syntax.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Single(construction =>
                         construction.Type.ToString().Contains("CollectionResult", StringComparison.Ordinal)).ArgumentList!.Arguments;
+                IEnumerable<ArgumentSyntax> requestArguments = isStreaming ? arguments : arguments.Skip(1).Take(3);
                 CollectionAssert.AreEqual(
                     new[] { omitPathParameter ? "null" : "targetDBName", "sourceIPAddress", "cancellationToken.ToRequestOptions()" },
-                    arguments.Skip(isStreaming ? 0 : 1).Select(argument => argument.Expression.ToString()));
+                    requestArguments.Select(argument => argument.Expression.ToString()));
                 CollectionAssert.AreEqual(
                     omitPathParameter ? new[] { "targetDBName", "sourceIPAddress", "options" } : new string?[] { null, null, null },
-                    arguments.Skip(isStreaming ? 0 : 1).Select(argument => argument.NameColon?.Name.Identifier.ValueText));
+                    requestArguments.Select(argument => argument.NameColon?.Name.Identifier.ValueText));
+                if (!isStreaming)
+                {
+                    CollectionAssert.AreEqual(
+                        new[] { "this", "_modelReaderWriterOptions" },
+                        new[] { arguments.First(), arguments.Last() }.Select(argument => argument.Expression.ToString()));
+                }
             }
         }
 
@@ -2631,12 +2638,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             if (inputType is InputArrayType)
             {
                 Assert.IsTrue(convenienceMethod!.BodyStatements!.ToDisplayString()
-                    .Contains("using global::System.ClientModel.BinaryContent content = global::Sample.BinaryContentHelper.FromEnumerable(message);"));
+                    .Contains("using global::System.ClientModel.BinaryContent content = global::Sample.BinaryContentHelper.FromEnumerable(message, _modelReaderWriterOptions);"));
             }
             else if (inputType is InputDictionaryType)
             {
                 Assert.IsTrue(convenienceMethod!.BodyStatements!.ToDisplayString()
-                    .Contains("using global::System.ClientModel.BinaryContent content = global::Sample.BinaryContentHelper.FromDictionary(message);"));
+                    .Contains("using global::System.ClientModel.BinaryContent content = global::Sample.BinaryContentHelper.FromDictionary(message, _modelReaderWriterOptions);"));
             }
             else
             {
@@ -2673,7 +2680,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsNotNull(convenienceMethod);
 
             Assert.IsTrue(convenienceMethod!.BodyStatements!.ToDisplayString()
-                .Contains("using global::System.ClientModel.BinaryContent content = global::Sample.BinaryContentHelper.FromEnumerable(data.Span);"));
+                .Contains("using global::System.ClientModel.BinaryContent content = global::Sample.BinaryContentHelper.FromEnumerable(data.Span, _modelReaderWriterOptions);"));
         }
 
         [Test]
@@ -2743,12 +2750,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             if (inputType is InputArrayType)
             {
                 Assert.IsTrue(convenienceMethod!.BodyStatements!.ToDisplayString()
-                    .Contains("using global::Microsoft.TypeSpec.Generator.ClientModel.Tests.TestRequestContent content = global::Sample.BinaryContentHelper.FromEnumerable(message);"));
+                    .Contains("using global::Microsoft.TypeSpec.Generator.ClientModel.Tests.TestRequestContent content = global::Sample.BinaryContentHelper.FromEnumerable(message, _modelReaderWriterOptions);"));
             }
             else if (inputType is InputDictionaryType)
             {
                 Assert.IsTrue(convenienceMethod!.BodyStatements!.ToDisplayString()
-                    .Contains("using global::Microsoft.TypeSpec.Generator.ClientModel.Tests.TestRequestContent content = global::Sample.BinaryContentHelper.FromDictionary(message);"));
+                    .Contains("using global::Microsoft.TypeSpec.Generator.ClientModel.Tests.TestRequestContent content = global::Sample.BinaryContentHelper.FromDictionary(message, _modelReaderWriterOptions);"));
             }
             else
             {
@@ -4880,7 +4887,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             var serviceMethod = InputFactory.BasicServiceMethod("UpdateModel", operation, parameters: [methodBodyParam]);
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
 
-            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [dualFormatModel]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [dualFormatModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
             var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
@@ -4913,7 +4920,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             var serviceMethod = InputFactory.BasicServiceMethod("UpdateModel", operation, parameters: [methodBodyParam]);
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
 
-            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [dualFormatModel]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [dualFormatModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
             var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
@@ -4946,7 +4953,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             var serviceMethod = InputFactory.BasicServiceMethod("UpdateModel", operation, parameters: [methodBodyParam]);
             var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
 
-            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [jsonOnlyModel]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [jsonOnlyModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
 
             var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient);
             var methodCollection = new ScmMethodProviderCollection(serviceMethod, client!);
@@ -4960,6 +4967,136 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             var expectedMethodBody = Helpers.GetExpectedFromFile();
 
             Assert.AreEqual(expectedMethodBody, methodBody);
+        }
+
+        // With model proxies on the client options, convenience methods convert request bodies and responses with the
+        // client's options because the cast operators can't take them.
+        [TestCase(InputModelTypeUsage.Json, "application/json")]
+        [TestCase(InputModelTypeUsage.Json | InputModelTypeUsage.Xml, "application/json")]
+        [TestCase(InputModelTypeUsage.Json | InputModelTypeUsage.Xml, "application/xml")]
+        [TestCase(InputModelTypeUsage.Xml, "application/xml")]
+        public void ConvenienceMethod_ModelProxies_ConvertsWithClientOptions(InputModelTypeUsage format, string contentType)
+        {
+            var model = InputFactory.Model("TestModel", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | format);
+            var bodyParam = InputFactory.BodyParameter("body", model, isRequired: true);
+            var methodBodyParam = InputFactory.MethodParameter("body", model, isRequired: true, location: InputRequestLocation.Body);
+
+            var operation = InputFactory.Operation(
+                "UpdateModel",
+                parameters: [bodyParam],
+                requestMediaTypes: [contentType],
+                responses: [InputFactory.OperationResponse([200], bodytype: model, contentTypes: [contentType])]);
+
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "UpdateModel",
+                operation,
+                parameters: [methodBodyParam],
+                response: InputFactory.ServiceMethodResponse(model, null));
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [model]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var methodCollection = new ScmMethodProviderCollection(serviceMethod, client);
+
+            var convenienceMethod = methodCollection.FirstOrDefault(m =>
+                m.Signature.Parameters.All(p => p.Name != "options") &&
+                m.Signature.Name == "UpdateModel");
+
+            Assert.IsNotNull(convenienceMethod);
+            var methodBody = convenienceMethod?.BodyStatements?.ToDisplayString();
+            var parameters = $"{format.ToString().Replace(", ", ",")},{contentType.Substring("application/".Length)}";
+            Assert.AreEqual(Helpers.GetExpectedFromFile(parameters), methodBody);
+        }
+
+        // An optional body of a model that supports both JSON and XML converts to null content when it's null, as the
+        // implicit operator does, with or without model proxies.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ConvenienceMethod_DualFormatOptionalBodyConvertsNullSafe(bool supportsModelProxies)
+        {
+            var model = InputFactory.Model("TestModel", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json | InputModelTypeUsage.Xml);
+            var operation = InputFactory.Operation(
+                "Update",
+                parameters: [InputFactory.BodyParameter("body", model, isRequired: false)],
+                requestMediaTypes: ["application/xml"]);
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "Update",
+                operation,
+                parameters: [InputFactory.MethodParameter("body", model, isRequired: false, location: InputRequestLocation.Body)]);
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+
+            MockHelpers.LoadMockGenerator(
+                clients: () => [inputClient],
+                inputModels: () => [model],
+                clientPipelineApi: supportsModelProxies ? null : ClientPipelineWithoutModelProxies.Instance);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client).Single(m =>
+                m.Kind == ScmMethodKind.Convenience && m.Signature.Name == "Update");
+            using var writer = new CodeWriter();
+            writer.WriteMethod(convenienceMethod);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(supportsModelProxies.ToString()), writer.ToString(false));
+        }
+
+        // Collection bodies written by BinaryContentHelper pass the client's options so its proxies apply to model items.
+        // BinaryData items are written by their own overloads, which don't take options.
+        [TestCase("ModelList")]
+        [TestCase("ModelDictionary")]
+        [TestCase("BinaryDataList")]
+        public void ConvenienceMethod_ModelProxies_PassClientOptionsToBinaryContentHelper(string bodyKind)
+        {
+            var item = InputFactory.Model("Item", usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json);
+            InputType bodyType = bodyKind switch
+            {
+                "ModelList" => InputFactory.Array(item),
+                "ModelDictionary" => InputFactory.Dictionary(item),
+                _ => InputFactory.Array(InputPrimitiveType.Any)
+            };
+            var operation = InputFactory.Operation(
+                "Upload",
+                parameters: [InputFactory.BodyParameter("body", bodyType, isRequired: true)],
+                requestMediaTypes: ["application/json"],
+                responses: [InputFactory.OperationResponse([204])]);
+            var serviceMethod = InputFactory.BasicServiceMethod(
+                "Upload",
+                operation,
+                parameters: [InputFactory.MethodParameter("body", bodyType, isRequired: true, location: InputRequestLocation.Body)]);
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [item]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client).Single(m =>
+                m.Signature.Parameters.All(p => p.Name != "options") && m.Signature.Name == "Upload");
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(bodyKind), convenienceMethod.BodyStatements?.ToDisplayString());
+        }
+
+        // List and dictionary responses read each model item through the client's proxies from the item's own bytes,
+        // not from the whole response.
+        [TestCase("List")]
+        [TestCase("Dictionary")]
+        public void ConvenienceMethod_ModelProxies_ReadCollectionResponseItems(string responseKind)
+        {
+            var item = InputFactory.Model("Item", usage: InputModelTypeUsage.Output | InputModelTypeUsage.Json);
+            InputType responseType = responseKind == "List" ? InputFactory.Array(item) : InputFactory.Dictionary(item);
+            var operation = InputFactory.Operation(
+                "GetItems",
+                responses: [InputFactory.OperationResponse([200], responseType)]);
+            var serviceMethod = InputFactory.BasicServiceMethod("GetItems", operation);
+            var inputClient = InputFactory.Client("TestClient", methods: [serviceMethod]);
+            MockHelpers.LoadMockGenerator(clients: () => [inputClient], inputModels: () => [item]);
+
+            var client = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(inputClient)
+                ?? throw new AssertionException("Expected the test client to be created.");
+            var convenienceMethod = new ScmMethodProviderCollection(serviceMethod, client).Single(m =>
+                m.Signature.Parameters.All(p => p.Name != "options") && m.Signature.Name == "GetItems");
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(responseKind), convenienceMethod.BodyStatements?.ToDisplayString());
         }
 
         [Test]
@@ -5103,7 +5240,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             var methodBody = convenienceMethod!.BodyStatements!.ToDisplayString();
 
             // Ensure the method body uses the standard JSON FromEnumerable (no rootNameHint/childNameHint)
-            Assert.IsTrue(methodBody.Contains("BinaryContentHelper.FromEnumerable(body)"));
+            Assert.IsTrue(methodBody.Contains("BinaryContentHelper.FromEnumerable(body, _modelReaderWriterOptions)"));
             Assert.IsFalse(methodBody.Contains("rootNameHint"));
             Assert.IsFalse(methodBody.Contains("childNameHint"));
         }

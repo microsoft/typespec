@@ -3,6 +3,7 @@
 
 using System;
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.Collections.Generic;
 using System.IO;
 using System.Xml;
@@ -28,12 +29,41 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private readonly MethodSignatureModifiers _methodModifiers = MethodSignatureModifiers.Public | MethodSignatureModifiers.Static;
 
+        // Clients whose options carry model proxies pass their options so the proxies apply to the items written here.
+        // The parameter is optional so existing callers, such as custom code, keep writing with the wire options. The
+        // helpers that write models share it.
+        private readonly ParameterProvider? _optionsParameter;
+
+        // The options the helpers write models with: the options parameter, or the wire options when there's none.
+        private readonly ScopedApi<ModelReaderWriterOptions> _options;
+
+        // options ??= ModelSerializationExtensions.WireOptions;
+        private readonly MethodBodyStatement _defaultOptions;
+
+        public BinaryContentHelperDefinition()
+        {
+            if (ScmCodeModelGenerator.Instance.TypeFactory.ClientPipelineApi.ClientPipelineOptionsSupportsModelProxies)
+            {
+                _optionsParameter = new ParameterProvider("options", FormattableStringHelpers.Empty, typeof(ModelReaderWriterOptions), defaultValue: Null);
+                _options = _optionsParameter.As<ModelReaderWriterOptions>();
+                _defaultOptions = _optionsParameter.Assign(ModelSerializationExtensionsSnippets.Wire, nullCoalesce: true).Terminate();
+            }
+            else
+            {
+                _options = ModelSerializationExtensionsSnippets.Wire;
+                _defaultOptions = MethodBodyStatement.Empty;
+            }
+        }
+
         protected override string BuildName() => "BinaryContentHelper";
 
         protected override string BuildRelativeFilePath() => Path.Combine("src", "Generated", "Internal", $"{Name}.cs");
 
         protected override IReadOnlyList<CSharpType> BuildBodyDependencyTypes() =>
             [ScmCodeModelGenerator.Instance.ModelSerializationExtensionsDefinition.Type];
+
+        private ParameterProvider[] WithOptions(params ParameterProvider[] parameters)
+            => _optionsParameter is null ? parameters : [.. parameters, _optionsParameter];
 
         protected override MethodProvider[] BuildMethods()
         {
@@ -64,7 +94,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var signature = new MethodSignature(
                 Name: _fromEnumerableName,
                 Modifiers: _methodModifiers,
-                Parameters: [enumerableParameter],
+                Parameters: WithOptions(enumerableParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [tType],
                 GenericParameterConstraints: [Where.NotNull(tType)],
@@ -73,6 +103,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var body = new List<MethodBodyStatement>
             {
+                _defaultOptions,
                 Declare("content", New.Instance<Utf8JsonBinaryContentDefinition>(), out var content)
             };
             var writer = content.JsonWriter();
@@ -81,7 +112,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 writer.WriteStartArray(),
                 new ForEachStatement("item", enumerableParameter.As(enumerableParameter.Type), out var item)
                 {
-                    writer.WriteObjectValue(item.As(tType), ModelSerializationExtensionsSnippets.Wire)
+                    writer.WriteObjectValue(item.As(tType), _options)
                 },
                 writer.WriteEndArray(),
                 MethodBodyStatement.EmptyLine,
@@ -133,7 +164,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var signature = new MethodSignature(
                 Name: _fromEnumerableName,
                 Modifiers: _methodModifiers,
-                Parameters: [spanParameter],
+                Parameters: WithOptions(spanParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [tType],
                 GenericParameterConstraints: [Where.NotNull(tType)],
@@ -142,6 +173,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var body = new List<MethodBodyStatement>
             {
+                _defaultOptions,
                 Declare("content", New.Instance<Utf8JsonBinaryContentDefinition>(), out var content)
             };
             var writer = content.JsonWriter();
@@ -151,7 +183,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 Declare("i", Int(0), out var i),
                 new ForStatement(null, i.LessThan(spanParameter.Property(nameof(ReadOnlySpan<byte>.Length))), i.Increment())
                 {
-                    writer.WriteObjectValue(new IndexerExpression(spanParameter, i).As(tType), ModelSerializationExtensionsSnippets.Wire)
+                    writer.WriteObjectValue(new IndexerExpression(spanParameter, i).As(tType), _options)
                 },
                 writer.WriteEndArray(),
                 MethodBodyStatement.EmptyLine,
@@ -169,7 +201,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var signature = new MethodSignature(
                 Name: _fromDictionaryName,
                 Modifiers: _methodModifiers,
-                Parameters: [dictionaryParameter],
+                Parameters: WithOptions(dictionaryParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [valueType],
                 GenericParameterConstraints: [Where.NotNull(valueType)],
@@ -178,6 +210,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
             var body = new List<MethodBodyStatement>
             {
+                _defaultOptions,
                 Declare("content", New.Instance<Utf8JsonBinaryContentDefinition>(), out var content)
             };
             var writer = content.JsonWriter();
@@ -187,7 +220,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 new ForEachStatement("item", dictionaryParameter.As(dictionaryParameter.Type), out var item)
                 {
                     writer.WritePropertyName(item.Property("Key")),
-                    writer.WriteObjectValue(item.Property("Value").As(valueType), ModelSerializationExtensionsSnippets.Wire)
+                    writer.WriteObjectValue(item.Property("Value").As(valueType), _options)
                 },
                 writer.WriteEndObject(),
                 MethodBodyStatement.EmptyLine,
@@ -288,7 +321,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             var signature = new MethodSignature(
                 Name: _fromEnumerableName,
                 Modifiers: _methodModifiers,
-                Parameters: [enumerableParameter, rootNameHintParameter, childNameHintParameter],
+                Parameters: WithOptions(enumerableParameter, rootNameHintParameter, childNameHintParameter),
                 ReturnType: _requestBodyType,
                 GenericArguments: [tType],
                 GenericParameterConstraints: [Where.NotNull(tType)],
@@ -304,7 +337,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 xmlWriter.WriteStartElement(rootNameHintParameter),
                 new ForEachStatement("item", enumerableParameter.As(enumerableParameter.Type), out var item)
                 {
-                    xmlWriter.WriteObjectValue(item.As(tType), ModelSerializationExtensionsSnippets.Wire, childNameHintParameter)
+                    xmlWriter.WriteObjectValue(item.As(tType), _options, childNameHintParameter)
                 },
                 xmlWriter.WriteEndElement(),
             ]);
@@ -319,7 +352,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             [Int(0), streamVar.Property(nameof(MemoryStream.Position)).CastTo(typeof(int))])))))
             ]);
 
-            var body = new MethodBodyStatement[] { outerUsing };
+            var body = new MethodBodyStatement[] { _defaultOptions, outerUsing };
 
             return new MethodProvider(signature, body, this);
         }
