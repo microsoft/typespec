@@ -18,9 +18,9 @@ op foo(@header contentType: "application/octet-stream", @body value: bytes): {
 ```ts src/api/testClientOperations.ts function foo
 export async function foo(
   client: TestClientContext,
-  value: Uint8Array,
+  value: Uint8Array<ArrayBuffer>,
   options?: FooOptions,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const path = parse("/default").expand({});
   const httpRequestOptions = {
     headers: {
