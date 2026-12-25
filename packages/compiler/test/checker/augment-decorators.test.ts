@@ -225,6 +225,28 @@ describe("augment types", () => {
 
   it("namespace", () => expectTarget(`@test("target") namespace Foo {}`, "Foo"));
 
+  it("applies an augment decorator once after the decorators on merged namespace declarations", async () => {
+    const calls: string[] = [];
+    const { program } = await Tester.files({
+      "test.js": mockFile.js({
+        $record(_: any, target: Type, label: StringLiteral) {
+          strictEqual(target.kind, "Namespace");
+          calls.push(label.value);
+        },
+      }),
+      "other.tsp": `@record("other") namespace Example;`,
+    }).import("./test.js").compile(`
+      import "./other.tsp";
+
+      @record("main") namespace Example {}
+      @@record(Example, "augment");
+    `);
+
+    deepStrictEqual(calls.slice(0, -1).sort(), ["main", "other"]);
+    strictEqual(calls.at(-1), "augment");
+    strictEqual(program.getGlobalNamespaceType().namespaces.get("Example")?.decorators.length, 3);
+  });
+
   it("global namespace", () => expectTarget(`@@test(global, "target");`, "global"));
 
   it("model", () => expectTarget(`@test("target") model Foo {}`, "Foo"));
