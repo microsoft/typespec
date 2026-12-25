@@ -16,22 +16,39 @@ export interface JsonUnionTransformProps {
   target: "transport" | "application";
 }
 
-function findExtensibleSupertype($: Typekit, union: Union): Type | undefined {
-  const variants = [...union.variants.values()];
-  for (let i = 0; i < variants.length; i++) {
-    const candidate = variants[i].type;
-    // The union itself must not be chosen: transforming through it recurses.
-    if (candidate === union) {
-      continue;
-    }
-    const isSupertype = variants.every(
-      (other, j) => i === j || $.type.isAssignableTo(other.type, candidate),
-    );
-    if (isSupertype) {
-      return candidate;
-    }
+function includesUnion(union: Union, target: Union, visited = new Set<Union>()): boolean {
+  if (visited.has(union)) {
+    return false;
   }
-  return undefined;
+  visited.add(union);
+  return [...union.variants.values()].some(
+    ({ type }) =>
+      type === target || (type.kind === "Union" && includesUnion(type, target, visited)),
+  );
+}
+
+/**
+ * Types a union can be transformed through. A nested union that leads back to `root` is replaced
+ * with its own variants: transforming through it would call the transform of `root` again.
+ */
+function getCandidates(root: Union, union = root, visited = new Set([root])): Type[] {
+  return [...union.variants.values()].flatMap(({ type }) => {
+    if (type.kind !== "Union" || !includesUnion(type, root)) {
+      return [type];
+    }
+    if (visited.has(type)) {
+      return [];
+    }
+    visited.add(type);
+    return getCandidates(root, type, visited);
+  });
+}
+
+function findExtensibleSupertype($: Typekit, union: Union): Type | undefined {
+  const candidates = getCandidates(union);
+  return candidates.find((candidate) =>
+    candidates.every((other) => $.type.isAssignableTo(other, candidate)),
+  );
 }
 
 export function JsonUnionTransform(props: JsonUnionTransformProps) {

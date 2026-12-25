@@ -6,8 +6,8 @@
 @service(#{ title: "Test Service" })
 namespace Test;
 union Loop {
-  text: string,
   self: Loop,
+  text: string,
 }
 model Wrapper {
   loop: Loop;
