@@ -819,6 +819,21 @@ describe("compiler: checker: decorators", () => {
           deepStrictEqual(arg, Numeric(value));
         });
 
+        it.each([
+          "(valueof unknown) | (valueof string)",
+          "(valueof unknown) | string",
+          "valueof (unknown | string)",
+          "valueof (string | (int32 | unknown))",
+        ])("`%s` receives a Numeric", async (type) => {
+          const arg = await testCallDecorator(type, "123456789123456789");
+          deepStrictEqual(arg, Numeric("123456789123456789"));
+        });
+
+        it("a union containing unknown still casts a safe value to a JS number", async () => {
+          const arg = await testCallDecorator("(valueof unknown) | (valueof string)", "123");
+          strictEqual(arg, 123);
+        });
+
         it("keeps Numeric for an overflowing value nested in an object", async () => {
           const arg = await testCallDecorator("valueof unknown", "#{a: #[1e309]}");
           deepStrictEqual(arg, { a: [Numeric("1e309")] });

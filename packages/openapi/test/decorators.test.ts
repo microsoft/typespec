@@ -77,6 +77,8 @@ describe("@extension", () => {
     { value: `#["foo"]`, expected: ["foo"] },
     { value: `true`, expected: true },
     { value: `42`, expected: 42 },
+    { value: `123456789123456789`, expected: null },
+    { value: `#{ items: #[1e309] }`, expected: { items: [null] } },
     { value: `"hi"`, expected: "hi" },
     { value: `null`, expected: null },
   ])("treats value $value as raw value", async ({ value, expected }) => {
@@ -346,6 +348,15 @@ describe("@info", () => {
     deepStrictEqual(resolveInfo(program, Service), {});
   });
 
+  it("sets an extension that does not fit in a JS number to null", async () => {
+    const { program, Service } = await Tester.compile(t.code`
+      @info(#{ title: "My API", \`x-id\`: 123456789123456789 })
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    deepStrictEqual(getInfo(program, Service), { title: "My API", "x-id": null });
+  });
+
   it("setInfo() function for setting info object directly", async () => {
     const { program, Service } = await Tester.compile(t.code`
       namespace ${t.namespace("Service")} {}
@@ -510,6 +521,19 @@ describe("@tagMetadata", () => {
         },
       ]);
     });
+  });
+
+  it.each([
+    ["inline form", `"tag1", #{ \`x-id\`: 123456789123456789 }`],
+    ["array form", `#[#{ name: "tag1", \`x-id\`: 123456789123456789 }]`],
+  ])("sets an extension that does not fit in a JS number to null (%s)", async (_, args) => {
+    const { program, Service } = await Tester.compile(t.code`
+      @service
+      @tagMetadata(${args})
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    deepStrictEqual(getTagsMetadata(program, Service), [{ name: "tag1", "x-id": null }]);
   });
 
   it("emit diagnostic if externalDocs.url is not a valid url", async () => {

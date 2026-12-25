@@ -158,6 +158,8 @@ describe("values", () => {
   it.each([
     ["string", `"foo"`, "foo"],
     ["number", `42`, 42],
+    ["number that does not fit in a JS number", `123456789123456789`, null],
+    ["number that overflows in object", `#{ items: #[1e309] }`, { items: [null] }],
     ["boolean", `true`, true],
     ["null", `null`, null],
     ["array", `#["foo", 42, true]`, ["foo", 42, true]],

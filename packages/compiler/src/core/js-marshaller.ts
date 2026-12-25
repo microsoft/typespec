@@ -1,7 +1,7 @@
 import { $ } from "../typekit/index.js";
 import { compilerAssert } from "./diagnostics.js";
 import { numericRanges } from "./numeric-ranges.js";
-import { Numeric, numericAsNumberOrNull } from "./numeric.js";
+import { isNumeric, Numeric, numericAsNumberOrNull } from "./numeric.js";
 import type { Program } from "./program.js";
 import type {
   ArrayValue,
@@ -74,7 +74,15 @@ export function canNumericConstraintBeJsNumber(type: Type | undefined): boolean 
 }
 
 function isUnconstrained(type: Type | undefined): boolean {
-  return type === undefined || (type.kind === "Intrinsic" && type.name === "unknown");
+  if (type === undefined) return true;
+  switch (type.kind) {
+    case "Intrinsic":
+      return type.name === "unknown";
+    case "Union":
+      return [...type.variants.values()].some((x) => isUnconstrained(x.type));
+    default:
+      return false;
+  }
 }
 
 function numericValueToJs(type: NumericValue, valueConstraint: Type | undefined): number | Numeric {
@@ -144,14 +152,14 @@ export function unmarshalJsToValue(
       type: string,
       scalar: string,
     };
-  } else if (typeof value === "number") {
-    const numeric = Numeric(String(value));
+  } else if (typeof value === "number" || isNumeric(value)) {
+    const numeric = typeof value === "number" ? Numeric(String(value)) : value;
     const numericType = program.checker.getStdType("numeric");
     return {
       entityKind: "Value",
       valueKind: "NumericValue",
       value: numeric,
-      type: $(program).literal.create(value),
+      type: $(program).literal.createNumeric(value),
       scalar: numericType,
     };
   } else if (Array.isArray(value)) {

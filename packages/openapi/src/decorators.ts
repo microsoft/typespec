@@ -13,9 +13,11 @@ import {
   getService,
   getSummary,
   isErrorModel,
+  isNumeric,
   isType,
   serializeValueAsJson,
 } from "@typespec/compiler";
+import { $ } from "@typespec/compiler/typekit";
 import { useStateMap, useStateSet } from "@typespec/compiler/utils";
 import * as http from "@typespec/http";
 import type {
@@ -92,6 +94,12 @@ function convertRemainingValuesToExtensions(program: Program, value: unknown): u
       }
       if (Array.isArray(value)) {
         return value.map((x) => convertRemainingValuesToExtensions(program, x));
+      }
+
+      if (isNumeric(value)) {
+        // The value does not fit in a JS number.
+        const numericValue = $(program).value.createNumeric(value);
+        return serializeValueAsJson(program, numericValue, numericValue.type);
       }
 
       if (isTypeSpecValue(value)) {
@@ -285,7 +293,11 @@ export const $info: InfoDecorator = (
     return;
   }
 
-  setInfo(context.program, entity, data);
+  setInfo(
+    context.program,
+    entity,
+    convertRemainingValuesToExtensions(context.program, data) as typeof data,
+  );
 };
 
 /**
@@ -425,7 +437,11 @@ export const tagMetadataDecorator: TagMetadataDecorator = (
     }
 
     setTagsMetadataArrayFormUsed(context.program, entity);
-    setTagsMetadata(context.program, entity, [...name]);
+    setTagsMetadata(
+      context.program,
+      entity,
+      convertRemainingValuesToExtensions(context.program, name) as TagMetadataWithName[],
+    );
   } else {
     // Inline form: @tagMetadata("tag-name", #{...})
     // Check if array form was already used
@@ -479,7 +495,10 @@ export const tagMetadataDecorator: TagMetadataDecorator = (
     }
 
     // Update the tags metadata with the new tag
-    tags.push({ name, ...resolvedMetadata });
+    tags.push({
+      name,
+      ...(convertRemainingValuesToExtensions(context.program, resolvedMetadata) as TagMetadata),
+    });
     setTagsMetadata(context.program, entity, tags);
   }
 };
