@@ -5,6 +5,7 @@ import type {
   Refable,
   SupportedOpenAPISchema,
 } from "../../../../types.js";
+import { unwrapSingleAnyOfOneOf } from "../transforms/transform-component-schemas.js";
 import type { Context } from "../utils/context.js";
 import {
   getDecoratorsForSchema,
@@ -294,7 +295,7 @@ export class SchemaToExpressionGenerator {
     context?: Context,
   ): string {
     const required: string[] = [];
-    const properties: Record<string, Refable<SupportedOpenAPISchema>> = {};
+    let properties: SchemaProperties = {};
     const references: string[] = [];
 
     // The properties next to `allOf` are part of the type too
@@ -303,7 +304,7 @@ export class SchemaToExpressionGenerator {
         // If it's a $ref, process it as inheritance/extension and add to the list
         references.push(member.$ref);
       } else if (member.properties) {
-        Object.assign(properties, member.properties);
+        properties = mergeProperties(properties, member.properties);
       }
       if ("required" in member && member.required) {
         required.push(...member.required);
@@ -317,7 +318,15 @@ export class SchemaToExpressionGenerator {
       const overridden = Object.keys(properties).filter((name) =>
         inherited.some((s) => s.properties && Object.hasOwn(s.properties, name)),
       );
-      // Overriding a property doesn't make it optional
+      // Overriding a property doesn't remove its constraints or make it optional
+      for (const { properties: inheritedProperties } of inherited) {
+        properties = mergeProperties(
+          Object.fromEntries(
+            Object.entries(inheritedProperties ?? {}).filter(([name]) => overridden.includes(name)),
+          ),
+          properties,
+        );
+      }
       required.push(...inherited.flatMap((s) => s.required ?? []));
       return overridden.length > 0
         ? `OmitProperties<${type}, ${overridden.map(stringLiteral).join(" | ")}>`
@@ -549,6 +558,43 @@ export class SchemaToExpressionGenerator {
   }
 }
 
+type SchemaProperties = Record<string, Refable<SupportedOpenAPISchema>>;
+
+/** Combines the properties of two schemas that both apply. */
+function mergeProperties(base: SchemaProperties, properties: SchemaProperties): SchemaProperties {
+  return {
+    ...base,
+    ...Object.fromEntries(
+      Object.entries(properties).map(([name, schema]) => [
+        name,
+        Object.hasOwn(base, name) ? mergeSchemas(base[name], schema) : schema,
+      ]),
+    ),
+  };
+}
+
+/** Combines two schemas that both apply. The second one wins if both have the same keyword or if their types differ. */
+function mergeSchemas(
+  base: Refable<SupportedOpenAPISchema>,
+  schema: Refable<SupportedOpenAPISchema>,
+): Refable<SupportedOpenAPISchema> {
+  if ("$ref" in base || "$ref" in schema) return schema;
+  if (base.type && schema.type && String(base.type) !== String(schema.type)) return schema;
+
+  const merged = { ...base, ...schema } as SupportedOpenAPISchema;
+  if ("nullable" in base && !("nullable" in schema)) {
+    // The value has to match both schemas
+    delete (merged as { nullable?: boolean }).nullable;
+  }
+  if (base.required && schema.required) {
+    merged.required = [...base.required, ...schema.required];
+  }
+  if (base.properties && schema.properties) {
+    merged.properties = mergeProperties(base.properties, schema.properties) as any;
+  }
+  return merged;
+}
+
 /** Resolves a schema into the list of inline schemas that it is made of through references and `allOf`. */
 function flattenAllOf(
   schema: Refable<SupportedOpenAPISchema>,
@@ -559,7 +605,10 @@ function flattenAllOf(
     if (visitedRefs.has(schema.$ref)) return [];
     visitedRefs.add(schema.$ref);
     const target = context?.getSchemaByRef(schema.$ref);
-    return target ? flattenAllOf(target, context, visitedRefs) : [];
+    if (!target) return [];
+    // The model of a component is generated from the unwrapped schema
+    const modelSchema = "$ref" in target ? target : unwrapSingleAnyOfOneOf(target);
+    return flattenAllOf(modelSchema, context, visitedRefs);
   }
   return [
     schema,
