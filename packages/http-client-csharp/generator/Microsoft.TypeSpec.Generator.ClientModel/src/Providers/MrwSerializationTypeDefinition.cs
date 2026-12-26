@@ -2205,6 +2205,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
 
             // Check for custom serialization hooks
+            bool hasSerializationHook = false;
             foreach (var attribute in _model.CustomCodeView?.Attributes
                          .Where(a => a.Type.Name == CodeGenAttributes.CodeGenSerializationAttributeName) ?? [])
             {
@@ -2216,6 +2217,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         out _,
                         out _) && name == propertyName && serializationHook != null)
                 {
+                    hasSerializationHook = true;
                     serializationStatement = This.Invoke(
                             serializationHook,
                             _utf8JsonWriterSnippet,
@@ -2239,7 +2241,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 propertyIsReadOnly,
                 propertyIsNullable,
                 writePropertySerializationStatements,
-                presence);
+                presence,
+                hasSerializationHook);
 
             return wrapInIsDefinedStatement;
         }
@@ -2252,7 +2255,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             bool propertyIsReadOnly,
             bool propertyIsNullable,
             MethodBodyStatement writePropertySerializationStatement,
-            FieldProvider? presence)
+            FieldProvider? presence,
+            bool hasSerializationHook)
         {
 #pragma warning disable SCME0001 // Type is for evaluation purposes only and is subject to change or removal in future updates.
             ScopedApi<bool>? patchCheck = _jsonPatchProperty != null
@@ -2285,7 +2289,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 jsonSerializedName,
                 patchCheck,
                 writePropertySerializationStatement,
-                presence);
+                presence,
+                hasSerializationHook);
         }
 
         /// <summary>
@@ -2652,7 +2657,10 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 var t when t == typeof(IPAddress) =>
                     utf8JsonWriter.WriteStringValue(value.InvokeToString()),
                 var t when t == typeof(Uri) =>
-                    utf8JsonWriter.WriteStringValue(new MemberExpression(value, nameof(Uri.AbsoluteUri))),
+                    utf8JsonWriter.WriteStringValue(new TernaryConditionalExpression(
+                        new MemberExpression(value, nameof(Uri.IsAbsoluteUri)),
+                        new MemberExpression(value, nameof(Uri.AbsoluteUri)),
+                        new MemberExpression(value, nameof(Uri.OriginalString)))),
                 var t when t == typeof(BinaryData) =>
                     SerializeBinaryData(frameworkType, serializationFormat, value, utf8JsonWriter),
                 var t when t == typeof(Stream) =>
@@ -2863,7 +2871,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             string serializedName,
             ValueExpression? patchCheck,
             MethodBodyStatement writePropertySerializationStatement,
-            FieldProvider? presence)
+            FieldProvider? presence,
+            bool hasSerializationHook)
         {
             ScopedApi<bool> condition;
             bool shouldCheckJsonPath = patchCheck != null && (propertyType.IsList || propertyType.IsArray);
@@ -2873,6 +2882,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 condition = patchCheck != null
                     ? _isNotEqualToWireConditionSnippet.And(patchCheck)
                     : _isNotEqualToWireConditionSnippet;
+
+                // Model factories can leave required read-only Uri values null, which the default writer cannot serialize.
+                if (!hasSerializationHook && propertyType is { IsFrameworkType: true, IsNullable: false } && propertyType.FrameworkType == typeof(Uri))
+                {
+                    condition = condition.And(propertyMemberExpression.NotEqual(Null));
+                }
 
                 // add an if / else if statement to first check if the patch property contains the json collection
                 if (shouldCheckJsonPath)
