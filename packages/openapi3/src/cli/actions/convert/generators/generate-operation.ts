@@ -1,4 +1,4 @@
-import type { Refable } from "../../../../types.js";
+import type { Refable, SupportedOpenAPISchema } from "../../../../types.js";
 import type {
   TypeSpecOperation,
   TypeSpecOperationParameter,
@@ -115,16 +115,31 @@ function generateRequestBodyParameters(
     if (isMultipart) {
       definitions.push(`${doc}@multipartBody body: ${body}`);
     } else {
-      // Several content types can share the same schema, but the body can only have one default value
-      const defaultValues = new Set(
-        bodySchemas.map((r) => context.generateDefaultValue(r.schema!, [])),
+      const defaultValue = generateBodyDefaultValue(
+        bodySchemas.map((r) => r.schema!),
+        context,
       );
-      const defaultValue = defaultValues.size === 1 ? [...defaultValues][0] : "";
       definitions.push(`${doc}@body body: ${body}${defaultValue}`);
     }
   }
 
   return definitions;
+}
+
+/** Several content types can have the same default value, but the body can only have one. */
+function generateBodyDefaultValue(
+  schemas: Refable<SupportedOpenAPISchema>[],
+  context: Context,
+): string {
+  const expressions = new Set(schemas.map((schema) => context.generateDefaultValue(schema, [])));
+  if (expressions.size > 1) {
+    // The same value is written in different ways for different types, such as an enum and a string
+    const [value, ...otherValues] = new Set(
+      schemas.map((schema) => JSON.stringify((schema as { default?: unknown }).default)),
+    );
+    if (value === undefined || otherValues.length > 0) return "";
+  }
+  return [...expressions].find((expression) => expression !== "") ?? "";
 }
 
 function supportsOnlyJson(contentTypes: string[]) {

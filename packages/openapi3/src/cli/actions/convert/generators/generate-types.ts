@@ -401,7 +401,14 @@ export class SchemaToExpressionGenerator {
   }
 }
 
-/** Whether the type generated for a schema includes `null`. */
+/** Whether a schema has no keyword that determines a type, so that an inline type for it is `unknown`. */
+function isUnconstrained(schema: Refable<SupportedOpenAPISchema>): boolean {
+  return ["$ref", "type", "const", "enum", "anyOf", "oneOf", "allOf"]
+    .concat("items", "properties", "additionalProperties")
+    .every((keyword) => (schema as Record<string, unknown>)[keyword] === undefined);
+}
+
+/** Whether `null` can be assigned to the type generated for a schema. */
 function acceptsNull(
   schema: Refable<SupportedOpenAPISchema>,
   context: Context,
@@ -410,11 +417,17 @@ function acceptsNull(
   if ("$ref" in schema) {
     if (visitedRefs.has(schema.$ref)) return false;
     const target = context.getSchemaByRef(schema.$ref);
-    return !target || acceptsNull(target, context, new Set([...visitedRefs, schema.$ref]));
+    if (!target) return true;
+    // A component without any keyword becomes a scalar, which is not `unknown`
+    return (
+      !isUnconstrained(target) &&
+      acceptsNull(target, context, new Set([...visitedRefs, schema.$ref]))
+    );
   }
   const memberAcceptsNull = (member: Refable<SupportedOpenAPISchema>) =>
     acceptsNull(member, context, visitedRefs);
   return (
+    isUnconstrained(schema) ||
     ("nullable" in schema && schema.nullable === true) ||
     (Array.isArray(schema.type) ? schema.type.includes("null") : (schema.type as any) === "null") ||
     schema.const === null ||

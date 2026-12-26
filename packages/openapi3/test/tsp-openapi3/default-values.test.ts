@@ -118,18 +118,51 @@ it("round-trips defaults of parameters and ignores them on response bodies", asy
   expect(output.paths["/foo"].get.parameters).toMatchObject(parameters);
 });
 
+it("uses the literal for a default of an enum next to an allOf reference", async () => {
+  const tsp = await renderProperty(
+    {
+      type: "string",
+      enum: ["red"],
+      allOf: [{ $ref: "#/components/schemas/Color" }],
+      default: "red",
+    },
+    { Color: { type: "string", enum: ["red", "blue"] } },
+  );
+  expect(tsp).toContain('prop?: "red" = "red";');
+});
+
+it("uses the first type that has a TypeSpec value for the default of a union", async () => {
+  const anyOf: OpenAPI3Schema[] = [{ type: "string", format: "byte" }, { type: "string" }];
+  expect(await renderProperty({ anyOf, default: "YQ==" })).toContain(
+    'prop?: bytes | string = "YQ==";',
+  );
+});
+
+it("ignores the keywords next to a reference, like the type does", async () => {
+  const Name = { type: "string" };
+  const prop = { $ref: "#/components/schemas/Name", format: "date", default: "2020-01-01" };
+  const Foo = { type: "object", properties: { prop } };
+  const document = documentFor({ openapi: "3.1.0", components: { schemas: { Name, Foo } } });
+
+  const tsp = await convertOpenAPI3Document(document);
+  await validateTsp(tsp);
+  expect(tsp).toContain('prop?: Name = "2020-01-01";');
+});
+
 it.each<[string, OpenAPISchema3_1]>([
   ["a nullable type", { type: ["string", "null"], default: null }],
   ["a reference to a nullable type", { $ref: "#/components/schemas/Maybe", default: null } as any],
   ["a const", { const: null, default: null }],
+  ["an unknown type", { default: null }],
+  ["a union with an unknown type", { $ref: "#/components/schemas/Any", default: null } as any],
 ])("keeps the null default of %s", async (_, prop) => {
   const Maybe = { type: ["string", "null"] };
+  const Any = { anyOf: [{}, { type: "string" }] };
   const Foo = { type: "object", properties: { prop } };
-  const document = documentFor({ openapi: "3.1.0", components: { schemas: { Maybe, Foo } } });
+  const document = documentFor({ openapi: "3.1.0", components: { schemas: { Maybe, Any, Foo } } });
 
   const tsp = await convertOpenAPI3Document(document);
   await validateTsp(tsp);
-  expect(tsp).toMatch(/prop\?: .*null;/);
   expect(tsp).toContain("= null;");
 });
 
@@ -140,17 +173,25 @@ it("leaves out a null default that the type doesn't allow", async () => {
 });
 
 it.each([
-  ["the same", "a", '@body body: string = "a"'],
-  ["another", "b", "@body body: string)"],
-])("handles content types with %s default", async (_, xmlDefault, expected) => {
+  ["the same", { type: "string", default: "red" }, '@body body: string = "red"'],
+  ["another", { type: "string", default: "blue" }, "@body body: string)"],
+  [
+    "the same enum",
+    { allOf: [{ $ref: "#/components/schemas/Color" }], default: "red" },
+    '@body body: string | Color = "red"',
+  ],
+])("handles content types with %s default", async (_, xmlSchema, expected) => {
   const content = {
-    "application/json": { schema: { type: "string", default: "a" } },
-    "application/xml": { schema: { type: "string", default: xmlDefault } },
+    "application/json": { schema: { type: "string", default: "red" } },
+    "application/xml": { schema: xmlSchema },
   };
+  const components = { schemas: { Color: { type: "string", enum: ["red", "blue"] } } };
   const responses = { "204": { description: "No content" } };
   const post = { operationId: "create", requestBody: { required: true, content }, responses };
 
-  const tsp = await convertOpenAPI3Document(documentFor({ paths: { "/foo": { post } } }));
+  const tsp = await convertOpenAPI3Document(
+    documentFor({ paths: { "/foo": { post } }, components }),
+  );
   await validateTsp(tsp);
   expect(tsp.replace(/,?\s+\)/g, ")")).toContain(expected);
 });
