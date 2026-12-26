@@ -5360,10 +5360,10 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     parentModel: Model,
     property: ModelProperty,
     diagnosticTarget: Node,
-  ) {
+  ): string | undefined {
     const indexer = findIndexer(parentModel);
     if (indexer === undefined) {
-      return;
+      return undefined;
     }
     return checkPropertyCompatibleWithIndexer(indexer, property, diagnosticTarget);
   }
@@ -5372,7 +5372,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     indexer: ModelIndexer,
     property: ModelProperty,
     diagnosticTarget: Node,
-  ) {
+  ): string | undefined {
     if (indexer.key.name === "integer") {
       reportCheckerDiagnostics([
         createDiagnostic({
@@ -5380,23 +5380,28 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           target: diagnosticTarget,
         }),
       ]);
-      return;
+      return undefined;
     }
 
-    checkTypeCompatibleWithIndexer(indexer, property.type, diagnosticTarget);
+    return reportIncompatibleIndexer(indexer, property.type, diagnosticTarget);
   }
 
-  function checkTypeCompatibleWithIndexer(
+  function reportIncompatibleIndexer(
     indexer: ModelIndexer,
     type: Type,
     diagnosticTarget: Node,
-  ): boolean {
+    suppressedMessages?: Set<string>,
+  ): string | undefined {
     const [valid, diagnostics] = relation.isTypeAssignableTo(type, indexer.value, diagnosticTarget);
-    if (!valid) {
+    if (valid) {
+      return undefined;
+    }
+    const message = diagnostics.map((x) => `  ${x.message}`).join("\n");
+    if (!suppressedMessages?.has(message)) {
       reportCheckerDiagnostic(
         createDiagnostic({
           code: "incompatible-indexer",
-          format: { message: diagnostics.map((x) => `  ${x.message}`).join("\n") },
+          format: { message },
           target:
             diagnosticTarget.kind === SyntaxKind.ModelProperty
               ? diagnosticTarget.value
@@ -5404,7 +5409,118 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
         }),
       );
     }
-    return valid;
+    return message;
+  }
+
+  interface SpreadIndexerEntry {
+    prop: Node;
+    indexer: ModelIndexer;
+    propertyMessages?: Set<string>;
+  }
+
+  function createSpreadIndexer(entries: readonly SpreadIndexerEntry[]): ModelIndexer {
+    return {
+      key: entries[0].indexer.key,
+      value:
+        entries.length === 1
+          ? entries[0].indexer.value
+          : createUnion(entries.map((entry) => entry.indexer.value)),
+    };
+  }
+
+  function resolveInheritedSpreadIndexer(
+    parentModel: Model,
+    inheritedIndexer: ModelIndexer,
+    spreadIndexers: readonly SpreadIndexerEntry[],
+    diagnosticNode: Node,
+  ): ModelIndexer | undefined {
+    const candidateIndexer = createSpreadIndexer(spreadIndexers);
+    const previousIndexer = parentModel.indexer;
+    try {
+      if (spreadIndexers.length === 1) {
+        const { prop, indexer, propertyMessages } = spreadIndexers[0];
+        parentModel.indexer = candidateIndexer;
+        return reportIncompatibleIndexer(
+          inheritedIndexer,
+          indexer.value,
+          prop,
+          propertyMessages,
+        ) === undefined
+          ? candidateIndexer
+          : undefined;
+      }
+
+      // Check the complete combined candidate first so spreads whose union is assignable
+      // as a whole (e.g. recursive self-reference + sibling) succeed without splitting.
+      parentModel.indexer = candidateIndexer;
+      if (
+        relation.isTypeAssignableTo(
+          candidateIndexer.value,
+          inheritedIndexer.value,
+          diagnosticNode,
+        )[0]
+      ) {
+        return candidateIndexer;
+      }
+
+      // Pass 1: exclude independently incompatible spreads so they do not contaminate
+      // valid recursive sibling spreads.
+      const candidates: SpreadIndexerEntry[] = [];
+      for (const entry of spreadIndexers) {
+        parentModel.indexer = entry.indexer;
+        if (
+          reportIncompatibleIndexer(
+            inheritedIndexer,
+            entry.indexer.value,
+            entry.prop,
+            entry.propertyMessages,
+          ) === undefined
+        ) {
+          candidates.push(entry);
+        }
+      }
+      if (candidates.length === 0) {
+        return undefined;
+      }
+      if (candidates.length === 1) {
+        return candidates[0].indexer;
+      }
+
+      // Pass 2: re-check remaining candidates as a combined union, falling back to
+      // per-spread diagnostics in the combined context if the union is still incompatible.
+      const remainingIndexer =
+        candidates.length === spreadIndexers.length
+          ? candidateIndexer
+          : createSpreadIndexer(candidates);
+      parentModel.indexer = remainingIndexer;
+      if (
+        candidates.length < spreadIndexers.length &&
+        relation.isTypeAssignableTo(
+          remainingIndexer.value,
+          inheritedIndexer.value,
+          diagnosticNode,
+        )[0]
+      ) {
+        return remainingIndexer;
+      }
+
+      const validEntries: SpreadIndexerEntry[] = [];
+      for (const entry of candidates) {
+        if (
+          reportIncompatibleIndexer(
+            inheritedIndexer,
+            entry.indexer.value,
+            entry.prop,
+            entry.propertyMessages,
+          ) === undefined
+        ) {
+          validEntries.push(entry);
+        }
+      }
+      return validEntries.length > 0 ? createSpreadIndexer(validEntries) : undefined;
+    } finally {
+      parentModel.indexer = previousIndexer;
+    }
   }
 
   function checkModelProperties(
@@ -5413,7 +5529,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     properties: Map<string, ModelProperty>,
     parentModel: Model,
   ) {
-    let spreadIndexers: ModelIndexer[] | undefined;
+    let spreadIndexers: SpreadIndexerEntry[] | undefined;
     for (const prop of node.properties!) {
       if ("id" in prop) {
         const newProp = checkModelProperty(ctx, prop);
@@ -5442,28 +5558,16 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           continue;
         }
 
-        let suppressedIndexer: ModelIndexer | undefined;
+        let spreadEntry: SpreadIndexerEntry | undefined;
         if (additionalIndexer) {
-          const inheritedIndexer = parentModel.baseModel
-            ? findIndexer(parentModel.baseModel)
-            : undefined;
-          const isIndexerCompatible =
-            !inheritedIndexer ||
-            checkTypeCompatibleWithIndexer(inheritedIndexer, additionalIndexer.value, prop);
-          if (isIndexerCompatible) {
-            (spreadIndexers ??= []).push(additionalIndexer);
-          } else {
-            suppressedIndexer = inheritedIndexer;
-          }
+          spreadEntry = { prop, indexer: additionalIndexer };
+          (spreadIndexers ??= []).push(spreadEntry);
         }
         for (const newProp of newProperties) {
           linkIndirectMember(ctx, node, newProp);
-          if (
-            !suppressedIndexer ||
-            newProp.type !== additionalIndexer?.value ||
-            findIndexer(parentModel)?.value !== suppressedIndexer.value
-          ) {
-            checkPropertyCompatibleWithModelIndexer(parentModel, newProp, prop);
+          const errorMessage = checkPropertyCompatibleWithModelIndexer(parentModel, newProp, prop);
+          if (errorMessage && spreadEntry) {
+            (spreadEntry.propertyMessages ??= new Set()).add(errorMessage);
           }
           defineProperty(properties, newProp, prop);
         }
@@ -5471,14 +5575,15 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
 
     if (spreadIndexers) {
-      const value =
-        spreadIndexers.length === 1
-          ? spreadIndexers[0].value
-          : createUnion(spreadIndexers.map((i) => i.value));
-      parentModel.indexer = {
-        key: spreadIndexers[0].key,
-        value: value,
-      };
+      const inheritedIndexer = parentModel.baseModel
+        ? findIndexer(parentModel.baseModel)
+        : undefined;
+      const resolvedIndexer = inheritedIndexer
+        ? resolveInheritedSpreadIndexer(parentModel, inheritedIndexer, spreadIndexers, node)
+        : createSpreadIndexer(spreadIndexers);
+      if (resolvedIndexer) {
+        parentModel.indexer = resolvedIndexer;
+      }
     }
   }
 

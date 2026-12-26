@@ -1230,12 +1230,12 @@ describe("spread", () => {
       {
         code: "incompatible-indexer",
         message:
-          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+          "Property is incompatible with indexer:\n  Type 'boolean' is not assignable to type 'string'",
       },
       {
         code: "incompatible-indexer",
         message:
-          "Property is incompatible with indexer:\n  Type 'boolean' is not assignable to type 'string'",
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
       },
     ]);
 
@@ -1258,14 +1258,213 @@ describe("spread", () => {
       {
         code: "incompatible-indexer",
         message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type '\"ok\"'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+    ]);
+  });
+
+  it("avoids duplicate diagnostics when spread model has equivalent anonymous union property and Record", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model Source {
+        x: int32 | boolean;
+        ...Record<int32 | boolean>;
+      }
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ~~~...Source~~~;
+      }
+    `);
+    const diagnostics = await Tester.diagnose(source);
+    expectDiagnostics(diagnostics, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'int32 | boolean' is not assignable to type 'string'",
+      pos,
+      end,
+    });
+  });
+
+  it("preserves identical property diagnostics from a spread model with a compatible Record", async () => {
+    const withCompatibleRecord = await Tester.diagnose(`
+      model Source {
+        x: int32;
+        y: int32;
+        ...Record<string>;
+      }
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ...Source;
+      }
+    `);
+    expectDiagnostics(withCompatibleRecord, [
+      {
+        code: "incompatible-indexer",
+        message:
           "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
       },
       {
         code: "incompatible-indexer",
         message:
-          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type '\"ok\"'",
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
       },
     ]);
+
+    const separateSpreads = await Tester.diagnose(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ...Record<int32>;
+        ...Record<int32>;
+      }
+    `);
+    expectDiagnostics(separateSpreads, [
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+    ]);
+  });
+
+  it("allows recursive self-referential Record spread in derived model", async () => {
+    const { B } = await Tester.compile(t.code`
+      model A {
+        ...Record<A>;
+      }
+      model ${t.model("B")} extends A {
+        ...Record<B>;
+      }
+    `);
+    ok(isRecordModelType(B));
+    strictEqual(B.indexer?.value, B);
+  });
+
+  it("validates recursive Record spread with required property on target regardless of declaration order", async () => {
+    for (const body of ["z: string; ...Record<B | string>;", "...Record<B | string>; z: string;"]) {
+      const diagnostics = await Tester.diagnose(`
+        model Target {
+          z: string;
+        }
+        model A {
+          ...Record<Target | string>;
+        }
+        model B extends A {
+          ${body}
+        }
+      `);
+      expectDiagnosticEmpty(diagnostics);
+    }
+  });
+
+  it("does not reject valid recursive Record spread when sibling spread is incompatible", async () => {
+    for (const body of [
+      "...Record<B>; ~~~...Record<int32>~~~;",
+      "~~~...Record<int32>~~~; ...Record<B>;",
+    ]) {
+      const { source, pos, end } = extractSquiggles(`
+        model A {
+          ...Record<A>;
+        }
+        model B extends A {
+          ${body}
+        }
+      `);
+      const diagnostics = await Tester.diagnose(source);
+      expectDiagnostics(diagnostics, {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'A'",
+        pos,
+        end,
+      });
+    }
+  });
+
+  it("rejects combined recursive Record spread when sibling spread makes model unassignable to parent", async () => {
+    for (const body of [
+      "~~~...Record<Derived>~~~; ...Record<string>;",
+      "...Record<string>; ~~~...Record<Derived>~~~;",
+    ]) {
+      const { source, pos, end } = extractSquiggles(`
+        model Leaf {
+          ...Record<Leaf>;
+        }
+        model Base {
+          ...Record<Leaf | string>;
+        }
+        model Derived extends Base {
+          ${body}
+        }
+      `);
+      const diagnostics = await Tester.diagnose(source);
+      expectDiagnostics(diagnostics, {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'Derived' is not assignable to type 'Leaf | string'",
+        pos,
+        end,
+      });
+    }
+  });
+
+  it("allows combined recursive Record spread when parent accepts union", async () => {
+    for (const body of [
+      "...Record<Derived>; ...Record<string>;",
+      "...Record<string>; ...Record<Derived>;",
+      "...Record<Derived | string>;",
+    ]) {
+      const { Base, Derived, program } = await Tester.compile(t.code`
+        model ${t.model("Base")} {
+          ...Record<Base | string>;
+        }
+        model ${t.model("Derived")} extends Base {
+          ${body}
+        }
+      `);
+      ok(isRecordModelType(Derived));
+      strictEqual(Derived.indexer?.value.kind, "Union");
+      ok(
+        program.checker.isTypeAssignableTo(Derived.indexer!.value, Base.indexer!.value, Derived)[0],
+      );
+    }
+  });
+
+  it("validates three spread contributions with recursive, compatible, and incompatible spreads", async () => {
+    for (const body of [
+      "...Record<Derived>; ...Record<string>; ...Record<int32>;",
+      "...Record<int32>; ...Record<string>; ...Record<Derived>;",
+    ]) {
+      const diagnostics = await Tester.diagnose(`
+        model Leaf {
+          ...Record<Leaf>;
+        }
+        model Base {
+          ...Record<Leaf | string>;
+        }
+        model Derived extends Base {
+          ${body}
+        }
+      `);
+      strictEqual(diagnostics.length, 2);
+      ok(diagnostics.every((d) => d.code === "incompatible-indexer"));
+      ok(diagnostics.some((d) => d.message.includes("Type 'int32' is not assignable")));
+      ok(diagnostics.some((d) => d.message.includes("Type 'Derived' is not assignable")));
+    }
   });
 });
 
