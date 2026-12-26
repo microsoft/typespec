@@ -66,7 +66,7 @@ function generateOperationParameter(
   definitions.push(...generateDecorators(parameter.decorators));
 
   definitions.push(
-    `${parameter.name}${parameter.isOptional ? "?" : ""}: ${context.generateTypeFromRefableSchema(parameter.schema, operation.scope)}`,
+    `${parameter.name}${parameter.isOptional ? "?" : ""}: ${context.generateTypeFromRefableSchema(parameter.schema, operation.scope)}${context.generateDefaultValue(parameter.schema, operation.scope)}`,
   );
 
   const preambleStr = preamble.join("\n");
@@ -98,11 +98,12 @@ function generateRequestBodyParameters(
   // Check if any content type is multipart
   const isMultipart = requestBodies.some((r) => r.contentType.startsWith("multipart/"));
   // Get the set of referenced types
+  const bodySchemas = requestBodies.filter((r) => !!r.schema);
   const body = Array.from(
     new Set(
-      requestBodies
-        .filter((r) => !!r.schema)
-        .map((r) => context.generateTypeFromRefableSchema(r.schema!, [], isMultipart, r.encoding)),
+      bodySchemas.map((r) =>
+        context.generateTypeFromRefableSchema(r.schema!, [], isMultipart, r.encoding),
+      ),
     ),
   ).join(" | ");
 
@@ -114,7 +115,9 @@ function generateRequestBodyParameters(
     if (isMultipart) {
       definitions.push(`${doc}@multipartBody body: ${body}`);
     } else {
-      definitions.push(`${doc}@body body: ${body}`);
+      const defaultValue =
+        bodySchemas.length === 1 ? context.generateDefaultValue(bodySchemas[0].schema!, []) : "";
+      definitions.push(`${doc}@body body: ${body}${defaultValue}`);
     }
   }
 

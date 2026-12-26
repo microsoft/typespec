@@ -1,15 +1,7 @@
 import { printIdentifier } from "@typespec/compiler";
-import type {
-  OpenAPI3Encoding,
-  OpenAPISchema3_2,
-  Refable,
-  SupportedOpenAPISchema,
-} from "../../../../types.js";
+import type { OpenAPI3Encoding, Refable, SupportedOpenAPISchema } from "../../../../types.js";
 import type { Context } from "../utils/context.js";
-import {
-  getDecoratorsForSchema,
-  normalizeObjectValueToTSValueExpression,
-} from "../utils/decorators.js";
+import { getDecoratorsForSchema, getValueExpression } from "../utils/decorators.js";
 import { getScopeAndName } from "../utils/get-scope-and-name.js";
 import { getStringType } from "./common.js";
 import { generateDecorators } from "./generate-decorators.js";
@@ -26,25 +18,7 @@ export class SchemaToExpressionGenerator {
   ): string {
     const hasRef = "$ref" in schema;
     if (hasRef) {
-      // In JSON Schema 2020-12 (used in OpenAPI 3.1+), sibling keywords alongside $ref are allowed
-      // Check if there's a default value alongside the $ref
-      let type = this.getRefName(schema.$ref, callingScope);
-
-      // Cast to allow access to sibling properties
-      const schemaWithSiblings = schema as SupportedOpenAPISchema & { $ref: string };
-      if (schemaWithSiblings.default !== undefined) {
-        const defaultValue = this.generateDefaultValueForRef(
-          schemaWithSiblings,
-          schema.$ref,
-          callingScope,
-          context,
-        );
-        if (defaultValue) {
-          type += ` = ${defaultValue}`;
-        }
-      }
-
-      return type;
+      return this.getRefName(schema.$ref, callingScope);
     }
     return this.getTypeFromSchema(schema, callingScope, isHttpPart, encoding, context);
   }
@@ -185,107 +159,37 @@ export class SchemaToExpressionGenerator {
       type += ` | null`;
     }
 
-    // Check for default value - either at top level or from union members
-    if (schema.default || schema.anyOf?.length || schema.oneOf?.length) {
-      const defaultValue = this.generateDefaultValue(schema, callingScope, context);
-      if (defaultValue) {
-        type += ` = ${defaultValue}`;
-      }
-    }
-
     return type;
   }
 
-  private generateDefaultValue(
-    schema: SupportedOpenAPISchema,
-    callingScope: string[],
-    context?: Context,
-  ): string | undefined {
-    if (schema.default && typeof schema.default === "object") {
-      return normalizeObjectValueToTSValueExpression(schema.default);
-    }
-
-    // If this schema has a top-level default, use it
-    // Check if this is a union type (anyOf or oneOf) with a default value that might match an enum member
-    if (context && schema.default && (schema.anyOf?.length || schema.oneOf?.length)) {
-      const unionMembers = schema.anyOf || schema.oneOf || [];
-
-      // Try to find an enum reference that contains this default value
-      for (const member of unionMembers) {
-        if ("$ref" in member) {
-          const refSchema = context.getSchemaByRef(member.$ref);
-          // This is an enum type, check if the default value matches any enum member
-          if (
-            refSchema?.enum &&
-            refSchema.type === "string" &&
-            refSchema.enum.includes(schema.default)
-          ) {
-            const enumRefName = this.getRefName(member.$ref, callingScope);
-            // Convert the default value to a valid identifier for the enum member
-            const memberName = printIdentifier(schema.default as string, "disallow-reserved");
-            return `${enumRefName}.${memberName}`;
-          }
-        }
-      }
-    }
-
-    // If this is a union type without a top-level default, find the first default from members
-    if (schema.anyOf?.length || schema.oneOf?.length) {
-      const unionMembers = schema.anyOf || schema.oneOf || [];
-
-      for (const member of unionMembers) {
-        if ("$ref" in member === false && member.default) {
-          // Found a member with a default value, use it for the union
-          if (member.default && typeof member.default === "object") {
-            return normalizeObjectValueToTSValueExpression(member.default);
-          }
-          return JSON.stringify(member.default);
-        }
-      }
-    }
-
-    // Fallback if no default found - return a sentinel value to indicate no default
-    if (schema.default) {
-      return JSON.stringify(schema.default);
-    }
-    return undefined; // Return undefined to indicate no default found
-  }
-
   /**
-   * Generate a default value for a schema that has a $ref and a sibling default keyword.
-   * This handles the case where a schema references another schema but overrides the default value.
+   * Generates the ` = value` part of a property or parameter, or an empty string if it has no default value.
+   * Only properties and parameters can have a default value in TypeSpec, types cannot.
    */
-  private generateDefaultValueForRef(
-    schema: SupportedOpenAPISchema & { $ref: string },
-    ref: string,
+  public generateDefaultValue(
+    schema: Refable<SupportedOpenAPISchema>,
     callingScope: string[],
-    context?: Context,
-  ): string | undefined {
-    if (schema.default === undefined) {
-      return undefined;
+    context: Context,
+  ): string {
+    // Sibling keywords alongside $ref are allowed in OpenAPI 3.1+
+    let schemaWithDefault: Refable<SupportedOpenAPISchema> & { default?: unknown } = schema;
+    if (schemaWithDefault.default === undefined && !("$ref" in schema)) {
+      // A union without its own default value uses the first one of its members
+      schemaWithDefault =
+        (schema.anyOf ?? schema.oneOf)?.find(
+          (member) => !("$ref" in member) && member.default !== undefined,
+        ) ?? schema;
     }
 
-    if (typeof schema.default === "object") {
-      return normalizeObjectValueToTSValueExpression(schema.default);
+    const value = schemaWithDefault.default;
+    if (value === undefined || (value === null && !acceptsNull(schema))) {
+      return "";
     }
-
-    // Check if the referenced schema is an enum
-    if (context) {
-      const refSchema = context.getSchemaByRef(ref);
-      if (
-        refSchema?.enum &&
-        refSchema.type === "string" &&
-        refSchema.enum.includes(schema.default)
-      ) {
-        const enumRefName = this.getRefName(ref, callingScope);
-        // Convert the default value to a valid identifier for the enum member
-        const memberName = printIdentifier(schema.default as string, "disallow-reserved");
-        return `${enumRefName}.${memberName}`;
-      }
-    }
-
-    // For non-enum types, just use JSON.stringify
-    return JSON.stringify(schema.default);
+    const expression = getValueExpression(value, schemaWithDefault, context, {
+      callingScope,
+      description: "default value",
+    });
+    return expression === undefined ? "" : ` = ${expression}`;
   }
 
   private getAllOfType(
@@ -319,7 +223,10 @@ export class SchemaToExpressionGenerator {
         undefined,
         context,
       );
-      props.push(`${printIdentifier(name)}${isOptional}: ${type}`);
+      const defaultValue = context
+        ? this.generateDefaultValue(properties[name], callingScope, context)
+        : "";
+      props.push(`${printIdentifier(name)}${isOptional}: ${type}${defaultValue}`);
     }
 
     if (baseTypes.length > 0 && props.length > 0) {
@@ -334,60 +241,6 @@ export class SchemaToExpressionGenerator {
     }
   }
 
-  private stripDefaultsFromSchema(
-    schema: Refable<SupportedOpenAPISchema>,
-  ): Refable<SupportedOpenAPISchema> {
-    if ("$ref" in schema) {
-      return schema;
-    }
-
-    const strippedSchema = { ...schema };
-    delete strippedSchema.default;
-
-    // Recursively strip defaults from nested structures
-    if (strippedSchema.items) {
-      strippedSchema.items = this.stripDefaultsFromSchema(strippedSchema.items);
-    }
-
-    // in the next blocks the casts are ugly but safe because the stripped schema is going to be the same as the original one
-    if (strippedSchema.anyOf) {
-      strippedSchema.anyOf = strippedSchema.anyOf.map((item) =>
-        this.stripDefaultsFromSchema(item),
-      ) as unknown as OpenAPISchema3_2[];
-    }
-
-    if (strippedSchema.oneOf) {
-      strippedSchema.oneOf = strippedSchema.oneOf.map((item) =>
-        this.stripDefaultsFromSchema(item),
-      ) as unknown as OpenAPISchema3_2[];
-    }
-
-    if (strippedSchema.allOf) {
-      strippedSchema.allOf = strippedSchema.allOf.map((item) =>
-        this.stripDefaultsFromSchema(item),
-      ) as unknown as OpenAPISchema3_2[];
-    }
-
-    if (strippedSchema.properties) {
-      const strippedProperties: Record<string, Refable<SupportedOpenAPISchema>> = {};
-      for (const [key, prop] of Object.entries(strippedSchema.properties)) {
-        strippedProperties[key] = this.stripDefaultsFromSchema(prop);
-      }
-      strippedSchema.properties = strippedProperties as unknown as Record<string, OpenAPISchema3_2>;
-    }
-
-    if (
-      strippedSchema.additionalProperties &&
-      typeof strippedSchema.additionalProperties === "object"
-    ) {
-      strippedSchema.additionalProperties = this.stripDefaultsFromSchema(
-        strippedSchema.additionalProperties,
-      );
-    }
-
-    return strippedSchema;
-  }
-
   private getUnionType(
     members: Refable<SupportedOpenAPISchema>[],
     callingScope: string[],
@@ -396,16 +249,8 @@ export class SchemaToExpressionGenerator {
     const definitions: string[] = [];
 
     for (const item of members) {
-      // Generate type without defaults for union members by recursively stripping all defaults
-      const itemWithoutDefaults = this.stripDefaultsFromSchema(item);
       definitions.push(
-        this.generateTypeFromRefableSchema(
-          itemWithoutDefaults,
-          callingScope,
-          false,
-          undefined,
-          context,
-        ),
+        this.generateTypeFromRefableSchema(item, callingScope, false, undefined, context),
       );
     }
 
@@ -423,12 +268,11 @@ export class SchemaToExpressionGenerator {
     if (!isHttpPart) {
       return propType;
     }
-    const propTypeWithoutDefault = propType.replace(/ = .*/, "");
-    const propTypeWithoutNull = propTypeWithoutDefault.replace(/ \| null/g, "");
+    const propTypeWithoutNull = propType.replace(/ \| null/g, "");
     const encodingForProperty = encoding?.[name];
     const filePartType =
       encodingForProperty?.contentType &&
-      this.shouldUpgradeToFileDefinition(propTypeWithoutDefault, encodingForProperty.contentType)
+      this.shouldUpgradeToFileDefinition(propType, encodingForProperty.contentType)
         ? `File<"${encodingForProperty.contentType}">`
         : undefined;
     const contentTypeHeader =
@@ -441,7 +285,7 @@ export class SchemaToExpressionGenerator {
       !isEnumType
         ? ` & { @header contentType: "${encodingForProperty.contentType}" }`
         : "";
-    return `HttpPart<${filePartType ?? propTypeWithoutDefault}${contentTypeHeader}>`;
+    return `HttpPart<${filePartType ?? propType}${contentTypeHeader}>`;
   }
 
   private isInlineUnionType(partType: string): boolean {
@@ -527,8 +371,12 @@ export class SchemaToExpressionGenerator {
           .map((d) => `${d}\n`)
           .join("");
         const isOptional = !requiredProps.includes(name) ? "?" : "";
+        const defaultValue =
+          context && !isHttpPart
+            ? this.generateDefaultValue(originalPropSchema, callingScope, context)
+            : "";
         props.push(
-          `${decorators}${printIdentifier(name)}${isOptional}: ${this.getPartType(propType, name, isHttpPart, encoding, isEnumType, isUnionType)}`,
+          `${decorators}${printIdentifier(name)}${isOptional}: ${this.getPartType(propType, name, isHttpPart, encoding, isEnumType, isUnionType)}${defaultValue}`,
         );
       }
     }
@@ -551,6 +399,15 @@ export class SchemaToExpressionGenerator {
     }
     return objectBody;
   }
+}
+
+function acceptsNull(schema: Refable<SupportedOpenAPISchema>): boolean {
+  if ("$ref" in schema) return false;
+  return (
+    ("nullable" in schema && schema.nullable === true) ||
+    (Array.isArray(schema.type) ? schema.type.includes("null") : (schema.type as any) === "null") ||
+    [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].some(acceptsNull)
+  );
 }
 
 export function isReferencedEnumType(

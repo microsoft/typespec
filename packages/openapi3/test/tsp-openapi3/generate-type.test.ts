@@ -23,7 +23,7 @@ function generateScenarioName(scenario: TestScenario): string {
 const testScenarios: TestScenario[] = [
   // boolean
   { schema: { type: "boolean" }, expected: "boolean" },
-  { schema: { type: "boolean", default: false }, expected: "boolean" },
+  { schema: { type: "boolean", default: false }, expected: "boolean = false" },
   { schema: { type: "boolean", nullable: true }, expected: "boolean | null" },
   // integers
   { schema: { type: "integer" }, expected: "integer" },
@@ -47,7 +47,7 @@ const testScenarios: TestScenario[] = [
   },
   // numerics
   { schema: { type: "number" }, expected: "numeric" },
-  { schema: { type: "number", default: 0 }, expected: "numeric" },
+  { schema: { type: "number", default: 0 }, expected: "numeric = 0" },
   { schema: { type: "number", default: 123 }, expected: "numeric = 123" },
   { schema: { type: "number", default: 123, nullable: true }, expected: "numeric | null = 123" },
   { schema: { type: "number", format: "decimal" }, expected: "decimal" },
@@ -78,10 +78,10 @@ const testScenarios: TestScenario[] = [
     schema: { type: "string", default: "foo" },
     expected: 'string = "foo"',
   },
-  { schema: { type: "string", default: "" }, expected: "string" },
+  { schema: { type: "string", default: "" }, expected: 'string = ""' },
   {
     schema: { type: "string", default: null as unknown as string, nullable: true },
-    expected: "string | null",
+    expected: "string | null = null",
   },
   { schema: { type: "string", format: "binary" }, expected: "bytes" },
   { schema: { type: "string", format: "byte" }, expected: "bytes" },
@@ -339,7 +339,9 @@ describe("tsp-openapi: generate-type", () => {
   });
   testScenarios.forEach((t) =>
     it(`${generateScenarioName(t)}`, async () => {
-      const type = context.generateTypeFromRefableSchema(t.schema, []);
+      const type =
+        context.generateTypeFromRefableSchema(t.schema, []) +
+        context.generateDefaultValue(t.schema, []);
       const wrappedType = await formatWrappedType(type);
       const wrappedExpected = await formatWrappedType(t.expected);
       strictEqual(wrappedType, wrappedExpected);
