@@ -63,9 +63,10 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 var normalizedToken = token;
                 var knownToken = (index != 0 || useCamelCase || !char.IsLower(token[0])) &&
                     TryNormalizeAcronymToken(token, out normalizedToken, useCamelCase && index == 0);
-                // An unfamiliar capital run, including the T in IoT, is not a known word boundary.
-                bool ambiguousInitial = previousUnknownInitial || (nextEnd > end && char.IsUpper(name[nextEnd - 1]) &&
-                    !TryNormalizeAcronymToken(name[end..nextEnd], out _));
+                // IP versions have explicit boundaries; Io alone remains ambiguous before unknown abbreviations.
+                bool ambiguousInitial = !TryGetIpVersionSpellingLength(name, index, useCamelCase && index == 0, out _) &&
+                    (previousUnknownInitial || (token.Equals("Io", StringComparison.OrdinalIgnoreCase) &&
+                        IsAmbiguousIoFollowup(name, end, nextEnd)));
                 previousUnknownInitial = token.Length == 1 && char.IsUpper(token[0]) && !knownToken;
                 // Ambiguity prevents an acronym rewrite, not the existing initial camel casing.
                 if (ambiguousInitial)
@@ -76,6 +77,19 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 index = end;
             }
             return normalizedName.ToString();
+        }
+
+        private static bool IsAmbiguousIoFollowup(string name, int end, int nextEnd)
+        {
+            if (nextEnd <= end)
+            {
+                return false;
+            }
+            if (name[end] == 'T' && (end + 1 == name.Length || !char.IsLower(name[end + 1])))
+            {
+                return true;
+            }
+            return char.IsUpper(name[nextEnd - 1]) && !TryNormalizeAcronymToken(name[end..nextEnd], out _);
         }
 
         private static int GetTokenEnd(string name, int start)

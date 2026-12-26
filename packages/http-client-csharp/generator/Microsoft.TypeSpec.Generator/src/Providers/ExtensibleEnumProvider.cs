@@ -43,13 +43,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private readonly FieldProvider _valueField;
 
-        private protected override bool IsCustomizedValueName(string name)
+        private protected override bool IsExplicitlyCustomizedValueName(string name)
         {
             var fieldName = name + "Value";
-            return base.IsCustomizedValueName(name) || base.IsCustomizedValueName(fieldName) ||
-                CustomCodeView?.Properties.Any(p => p.Name == name || p.OriginalName == name) == true ||
+            return base.IsExplicitlyCustomizedValueName(name) || base.IsExplicitlyCustomizedValueName(fieldName) ||
+                CustomCodeView?.Properties.Any(p => p.OriginalName == name) == true ||
                 CustomCodeView?.Fields.Any(f => f.Name == fieldName || f.OriginalName == fieldName) == true;
         }
+
+        private protected override bool IsCustomizedValueName(string name) => IsExplicitlyCustomizedValueName(name) ||
+            CustomCodeView?.Properties.Any(p => p.Name == name) == true;
 
         protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringType;
         private readonly TypeProvider? _declaringType;

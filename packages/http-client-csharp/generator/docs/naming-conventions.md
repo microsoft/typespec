@@ -1,4 +1,4 @@
-<!-- cspell:ignore IPHTTP -->
+<!-- cspell:ignore IPHTTP IPVPN DBRU OSSKU -->
 
 # Automatic naming conversions
 
@@ -68,7 +68,12 @@ Matching respects identifier boundaries: `IpAddress` changes, but `Ipaddress` do
 Leading lowercase tokens are recognized only in method-parameter mode:
 `"ip".NormalizeCSharpAcronyms()` stays `"ip"`, while parameter names such as `ipAddress` and
 `ipv4Address` retain their initial camel casing. Unknown uppercase runs and ambiguous mixed
-spellings such as `IoT` and `IoTHub` are preserved rather than rewritten as `IOT`.
+spellings such as `IoT`, `IoTHub`, and `IoT2Hub` are preserved rather than rewritten as `IOT`.
+The `Io` exception does not affect ordinary words: `IoTask` becomes `IOTask` and `IoHTTP` becomes
+`IOHttp`. `Ip`, `Db`, and `Os` still normalize before unknown uppercase abbreviations:
+`PublicIpVPN` becomes `PublicIPVPN`, `CosmosDbRUMongo` becomes `CosmosDBRUMongo`, and `OsSKU` becomes
+`OSSKU`. Explicit IP-version tokens normalize even after an unknown initial or before an uppercase
+abbreviation: `XIpv4Address` becomes `XIPv4Address` and `Ipv6CIDR` becomes `IPv6CIDR`.
 
 Adjacent uppercase acronyms are split only when the entire run consists of known tokens.
 `HTTPXMLClient` becomes `HttpXmlClient`, `HTTPSQLClient` becomes `HttpSqlClient`, and `HTTPSASKey`
@@ -254,6 +259,11 @@ constant named `<MemberName>Value`.
 When a previous enum has a uniquely matching member after ignoring underscores and case, the
 generator can retain its published spelling, for example `Tls_1_0`. Ambiguous matches or names
 already claimed by custom members are not automatically reassigned.
+
+Explicit member customizations and suppressions take precedence over published acronym spelling.
+An unattributed casing alias does not replace a published member: custom `Uri => URI` can coexist
+with the generated GA `URI` member. Without a previous contract, an unattributed custom declaration
+can still claim the normalized or historical name.
 
 API-version enums use a separate convention:
 
