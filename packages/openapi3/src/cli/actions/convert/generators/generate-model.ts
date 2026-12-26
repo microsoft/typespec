@@ -330,12 +330,12 @@ function generateUnion(union: TypeSpecUnion, context: Context): string {
     const primitiveType = getTypeSpecPrimitiveFromSchema(schema);
     if (primitiveType) {
       definitions.push(`${primitiveType},`);
-    } else if (schema.type === "array" || schema.items) {
-      // For arrays, we'll create a non-nullable schema and let the union itself handle
-      // the nullability of the schema overall.
-      const schemaWithoutNullable = { ...schema, nullable: undefined };
-      const arrayType = context.generateTypeFromRefableSchema(schemaWithoutNullable, union.scope);
-      definitions.push(`${arrayType},`);
+    } else {
+      // For arrays and objects, we'll create a non-nullable schema and let the union itself handle
+      // the nullability of the schema overall. A union cannot have a default value.
+      const schemaWithoutNullable = { ...schema, nullable: undefined, default: undefined };
+      const type = context.generateTypeFromRefableSchema(schemaWithoutNullable, union.scope);
+      definitions.push(`${type},`);
     }
   }
 
