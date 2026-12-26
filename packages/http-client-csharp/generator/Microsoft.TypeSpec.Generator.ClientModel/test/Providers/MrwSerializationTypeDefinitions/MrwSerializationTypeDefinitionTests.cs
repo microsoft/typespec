@@ -1238,6 +1238,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         }
 
         [Test]
+        public void TestRequiredReadOnlyNullableUriWritesNullWhenNull()
+        {
+            MockHelpers.LoadMockGenerator();
+            var inputModel = InputFactory.Model("TestModel", properties:
+            [
+                InputFactory.Property("link", new InputNullableType(InputPrimitiveType.Url), isRequired: true, isReadOnly: true)
+            ]);
+
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+            var method = serialization.BuildJsonModelWriteCoreMethod();
+            var body = string.Join("\n", method.BodyStatements!.Select(s => s.ToDisplayString()));
+
+            Assert.IsTrue(body.Contains("Link != null"));
+            Assert.IsTrue(body.Contains("writer.WriteNull(\"link\"u8)"));
+        }
+
+        [Test]
         public void ModelPropertiesAreNotEvaluatedInConstructor()
         {
             MockHelpers.LoadMockGenerator();

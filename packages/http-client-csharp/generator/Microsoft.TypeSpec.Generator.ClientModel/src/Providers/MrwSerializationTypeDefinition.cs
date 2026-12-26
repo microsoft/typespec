@@ -2884,9 +2884,19 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     : _isNotEqualToWireConditionSnippet;
 
                 // Model factories can leave required read-only Uri values null, which the default writer cannot serialize.
-                if (!hasSerializationHook && propertyType is { IsFrameworkType: true, IsNullable: false } && propertyType.FrameworkType == typeof(Uri))
+                if (!hasSerializationHook && propertyType is { IsFrameworkType: true } && propertyType.FrameworkType == typeof(Uri))
                 {
-                    condition = condition.And(propertyMemberExpression.NotEqual(Null));
+                    if (isNullable || propertyType.IsNullable)
+                    {
+                        // The reader accepts null for nullable Uri properties, so write an explicit null.
+                        writePropertySerializationStatement = new IfElseStatement(
+                            new IfStatement(propertyMemberExpression.NotEqual(Null)) { writePropertySerializationStatement },
+                            _utf8JsonWriterSnippet.WriteNull(serializedName));
+                    }
+                    else
+                    {
+                        condition = condition.And(propertyMemberExpression.NotEqual(Null));
+                    }
                 }
 
                 // add an if / else if statement to first check if the patch property contains the json collection
