@@ -54,17 +54,25 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 typeName,
                 _declaringTypeName.Value);
             var originalName = BuildOriginalName();
-            if (customCodeView is not null || originalName is null ||
-                typeName == originalName || typeName != originalName.NormalizeCSharpAcronyms())
+            if (customCodeView is not null || originalName is null)
             {
                 return customCodeView;
             }
 
+            var normalizedOriginalName = originalName.NormalizeCSharpAcronyms();
+            var legacyOriginalName = originalName.NormalizeLegacyCSharpAcronyms();
+            if (typeName != normalizedOriginalName ||
+                (normalizedOriginalName == originalName && legacyOriginalName == originalName))
+            {
+                return null;
+            }
+
             // Namespace updates can reveal custom code after the generated name was normalized.
-            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
-                typeNamespace,
-                originalName,
-                _declaringTypeName.Value);
+            return (originalName == typeName ? null : CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                typeNamespace, originalName, _declaringTypeName.Value)) ??
+                (legacyOriginalName != typeName && legacyOriginalName != originalName
+                    ? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                        typeNamespace, legacyOriginalName, _declaringTypeName.Value) : null);
         }
 
         private protected virtual TypeProvider? BuildLastContractView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
@@ -82,15 +90,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
 
             var normalizedOriginalName = originalName.NormalizeCSharpAcronyms();
-            if (normalizedOriginalName == originalName || typeName != normalizedOriginalName)
+            var legacyOriginalName = originalName.NormalizeLegacyCSharpAcronyms();
+            if (typeName != normalizedOriginalName ||
+                (normalizedOriginalName == originalName && legacyOriginalName == originalName))
             {
                 return null;
             }
 
-            return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
-                typeNamespace,
-                originalName,
-                _declaringTypeName.Value);
+            return (originalName == typeName ? null : CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                typeNamespace, originalName, _declaringTypeName.Value)) ??
+                (legacyOriginalName != typeName && legacyOriginalName != originalName
+                    ? CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                        typeNamespace, legacyOriginalName, _declaringTypeName.Value) : null);
         }
 
         private static string? GetDeclaringTypeName(TypeProvider? declaringTypeProvider)
@@ -129,7 +140,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     allCustomProperties.AddRange(baseTypeProvider.Properties);
                 }
 
-                if (baseTypeProvider.CustomCodeView is { } customCodeView)
+                if ((includeBaseProviderMembers || baseTypeProvider._inputType is not InputModelType { External: not null }) &&
+                    baseTypeProvider.CustomCodeView is { } customCodeView)
                 {
                     allCustomProperties.AddRange(customCodeView.Properties);
                 }
@@ -156,7 +168,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     allCustomFields.AddRange(baseTypeProvider.Fields);
                 }
 
-                if (baseTypeProvider.CustomCodeView is { } customCodeView)
+                if ((includeBaseProviderMembers || baseTypeProvider._inputType is not InputModelType { External: not null }) &&
+                    baseTypeProvider.CustomCodeView is { } customCodeView)
                 {
                     allCustomFields.AddRange(customCodeView.Fields);
                 }
@@ -241,6 +254,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         // during provider discovery, where building Type would also build BaseType and could re-enter
         // the discovery operation or mutate provider caches while they are being inspected.
         internal CSharpType? CachedType => _type;
+        internal string EffectiveName => _type?.Name ?? CustomCodeView?.Name ?? BuildName();
 
         private CSharpType[]? _arguments;
         public CSharpType Type => _type ??=
@@ -493,7 +507,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal PropertyProvider[] FilterCustomizedProperties(
             IEnumerable<PropertyProvider> specProperties,
-            IReadOnlyDictionary<string, PropertyProvider>? knownSpecProperties = null)
+            IReadOnlyDictionary<string, PropertyProvider>? knownSpecProperties = null,
+            IReadOnlySet<string>? externalExactNames = null)
         {
             var propertiesToFilter = specProperties as IReadOnlyList<PropertyProvider> ?? [.. specProperties];
             var activeProperties = new HashSet<PropertyProvider>(
@@ -513,6 +528,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 var exactNames = new HashSet<string>(StringComparer.Ordinal);
                 var normalizedNames = new List<(string Name, PropertyProvider Property)>();
+                var legacyNames = new List<(string Name, PropertyProvider Property)>();
                 foreach (var specProperty in propertiesToFilter)
                 {
                     var inputProperty = specProperty.InputProperty;
@@ -532,16 +548,34 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // collision keeps the established first-wins behavior.
                     AddExactName(inputProperty.Name, specProperty);
                     AddExactName(identifierName, specProperty);
-                    normalizedNames.Add((
-                        identifierName.NormalizeCSharpAcronyms(inputProperty.Type.IsDateTimeInputType()),
-                        specProperty));
+                    var isDateTime = inputProperty.Type.IsDateTimeInputType();
+                    var normalizedName = identifierName.NormalizeCSharpAcronyms(isDateTime);
+                    normalizedNames.Add((normalizedName, specProperty));
+                    var legacyName = identifierName.NormalizeLegacyCSharpAcronyms(isDateTime);
+                    if (legacyName != normalizedName)
+                    {
+                        legacyNames.Add((legacyName, specProperty));
+                    }
                 }
 
-                // Canonical names are aliases. Add them only after all exact names have been registered so an
-                // alias such as startTime -> StartsOn cannot shadow a separate startsOn property.
-                foreach (var (name, property) in normalizedNames)
+                if (normalizedNames.Count > 0 || legacyNames.Count > 0)
                 {
-                    _generatedPropertiesBySpecName.TryAdd(name, property);
+                    externalExactNames ??= GetExternalBaseExactPropertyNames(_inputType as InputModelType);
+                    // Canonical names are aliases. Register them after all exact names so they cannot shadow a separate property.
+                    foreach (var (name, property) in normalizedNames)
+                    {
+                        if (!externalExactNames.Contains(name))
+                        {
+                            _generatedPropertiesBySpecName.TryAdd(name, property);
+                        }
+                    }
+                    foreach (var (name, property) in legacyNames)
+                    {
+                        if (!externalExactNames.Contains(name))
+                        {
+                            _generatedPropertiesBySpecName.TryAdd(name, property);
+                        }
+                    }
                 }
 
                 void AddExactName(string name, PropertyProvider property)
@@ -558,23 +592,97 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             foreach (var customProperty in BuildAllCustomProperties())
             {
-                AddCustomName(customProperties, customProperty.Name, customProperty.OriginalName, _generatedPropertiesBySpecName, activeProperties);
+                AddCustomizedMemberName(customProperty.Name, customProperty.OriginalName);
             }
 
             foreach (var customField in BuildAllCustomFields())
             {
-                AddCustomName(customProperties, customField.Name, customField.OriginalName, _generatedPropertiesBySpecName, activeProperties);
+                AddCustomizedMemberName(customField.Name, customField.OriginalName);
+            }
+
+            HashSet<(string OriginalName, string? SerializedName)>? customizedBaseSlots = null;
+            if (CustomCodeView?.BaseType is null)
+            {
+                HashSet<TypeProvider> visited = [this];
+                for (var baseTypeProvider = BaseTypeProvider; baseTypeProvider is not null && visited.Add(baseTypeProvider);
+                    baseTypeProvider = baseTypeProvider.BaseTypeProvider)
+                {
+                    if (baseTypeProvider._inputType is InputModelType { External: not null } &&
+                        baseTypeProvider.CustomCodeView is not null)
+                    {
+                        customizedBaseSlots ??= [];
+                        foreach (var specProperty in baseTypeProvider._canonicalView.Value.GetCustomizedSpecProperties())
+                        {
+                            customizedBaseSlots.Add((specProperty.OriginalName, specProperty.SerializedName));
+                        }
+                    }
+                }
             }
 
             foreach (var property in propertiesToFilter)
             {
-                if (ShouldGenerate(property, customProperties))
+                if (ShouldGenerate(property, customProperties) &&
+                    !(property.InputProperty is InputModelProperty inputProperty &&
+                        customizedBaseSlots?.Contains((inputProperty.OriginalName, inputProperty.SerializedName)) == true))
                 {
                     properties.Add(property);
                 }
             }
 
             return [.. properties];
+
+            void AddCustomizedMemberName(string name, string? originalName)
+            {
+                if (originalName is not null && !_generatedPropertiesBySpecName.ContainsKey(originalName) &&
+                    (externalExactNames ??= GetExternalBaseExactPropertyNames(_inputType as InputModelType)).Contains(originalName))
+                {
+                    customProperties.Add(name);
+                    return;
+                }
+                AddCustomName(customProperties, name, originalName, _generatedPropertiesBySpecName, activeProperties);
+            }
+        }
+
+        internal static HashSet<string> GetExternalBaseExactPropertyNames(InputModelType? inputModel)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var visited = new HashSet<InputModelType>(ReferenceEqualityComparer.Instance);
+            if (inputModel is not null)
+            {
+                visited.Add(inputModel);
+            }
+            for (var baseModel = inputModel?.BaseModel; baseModel is not null && visited.Add(baseModel); baseModel = baseModel.BaseModel)
+            {
+                if (baseModel.External is null)
+                {
+                    continue;
+                }
+                foreach (var property in baseModel.Properties)
+                {
+                    names.Add(property.Name);
+                    names.Add(property.IsExactName ? property.Name : property.Name.ToIdentifierName());
+                }
+                if (CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModel) is { } baseModelProvider)
+                {
+                    if (baseModelProvider is SystemObjectModelProvider systemBase)
+                    {
+                        names.UnionWith(systemBase.GetFrameworkPublicApiPropertyNames());
+                    }
+                    foreach (var property in baseModelProvider.CanonicalView.Properties)
+                    {
+                        names.Add(property.Name);
+                    }
+                    foreach (var property in baseModelProvider.CustomCodeView?.Properties ?? [])
+                    {
+                        names.Add(property.Name);
+                    }
+                    foreach (var property in baseModelProvider.Properties)
+                    {
+                        names.Add(property.Name);
+                    }
+                }
+            }
+            return names;
         }
 
         private static void AddCustomName(
@@ -830,13 +938,20 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return name;
             }
 
+            var legacyName = name.NormalizeLegacyCSharpAcronyms();
+            if (legacyName != name && CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+                typeNamespace, legacyName, declaringTypeName) is not null)
+            {
+                return legacyName;
+            }
+
             var normalizedName = normalizeTypeName(name);
-            if (normalizedName == name)
+            if (normalizedName == name && legacyName == name)
             {
                 return name;
             }
 
-            if (CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
+            if (normalizedName != name && CodeModelGenerator.Instance.SourceInputModel.FindForTypeInCurrentCompilation(
                 typeNamespace, normalizedName, declaringTypeName) is not null)
             {
                 return normalizedName;
@@ -846,7 +961,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 typeNamespace,
                 name,
                 declaringTypeName);
-            return lastContractType is null ? normalizedName : name;
+            return lastContractType is not null ? name
+                : legacyName != name && CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
+                    typeNamespace, legacyName, declaringTypeName) is not null ? legacyName : normalizedName;
         }
 
         private protected virtual string NormalizeTypeName(string name) => name.NormalizeCSharpAcronyms();

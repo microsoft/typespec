@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP IPXYZ
 
 using System;
 using System.Collections.Generic;
@@ -23,10 +23,25 @@ using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
 using Microsoft.TypeSpec.Generator.Utilities;
 using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
 {
+    public class LegacyAcronymFrameworkBase
+    {
+        public LegacyAcronymFrameworkBase(string resourceID = "", string httpMethod = "", string publicIPHTTPAddress = "")
+        {
+            ResourceID = resourceID;
+            HTTPMethod = httpMethod;
+            PublicIPHTTPAddress = publicIPHTTPAddress;
+        }
+
+        public string ResourceID { get; set; }
+        public string HTTPMethod { get; set; }
+        public string PublicIPHTTPAddress { get; set; }
+    }
+
     public class ModelProviderTests
     {
         string? _projectDir = null;
@@ -35,6 +50,95 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         public void Setup()
         {
             MockHelpers.LoadMockGenerator();
+        }
+
+        [Test]
+        public async Task LegacyHybridTypeNamesPreserveExistingContracts(
+            [Values("PublicIpHTTPAddress", "IoRequest", "IpHTTPRequest", "IpXYZModel")] string inputName,
+            [Values] bool lastContract, [Values] bool updateNamespace)
+        {
+            var expectedName = inputName switch
+            {
+                "PublicIpHTTPAddress" => "PublicIPHTTPAddress",
+                "IoRequest" => "IoContent",
+                "IpHTTPRequest" => "IPHTTPContent",
+                _ => "IPXYZModel"
+            };
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
+            var input = InputFactory.Model(inputName, @namespace: updateNamespace ? "Sample" : "Sample.Models");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing model.");
+            if (updateNamespace)
+            {
+                _ = model.Name;
+                model.Update(@namespace: "Sample.Models");
+            }
+            Assert.AreEqual(expectedName, model.Name);
+            Assert.IsNotNull(lastContract ? model.LastContractView : model.CustomCodeView);
+        }
+
+        [Test]
+        public async Task ModelSuffixCustomizationTakesPrecedenceOverLegacyContract()
+        {
+            var input = InputFactory.Model("PublicIpHTTPRequest");
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
+            var model = new ModelProvider(input);
+            Assert.AreEqual("PublicIPHttpContent", model.Name);
+            Assert.AreEqual("PublicIPHttpContent", model.CustomCodeView?.Name);
+        }
+
+        [Test]
+        public async Task RequestContractTakesPrecedenceOverContentCustomization()
+        {
+            var input = InputFactory.Model("WidgetRequest", properties: []);
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
+            var model = new ModelProvider(input);
+            Assert.AreEqual("WidgetRequest", model.Name);
+            Assert.AreEqual("WidgetRequest", model.LastContractView?.Name);
+            Assert.IsNull(model.CustomCodeView);
+        }
+
+        [Test]
+        public async Task LegacyAcronymsRestoreMappedFrameworkBase()
+        {
+            var currentBase = InputFactory.Model("CurrentBase", properties:
+                [InputFactory.Property("resourceID", InputPrimitiveType.String),
+                 InputFactory.Property("HTTPMethod", InputPrimitiveType.String),
+                 InputFactory.Property("publicIpHTTPAddress", InputPrimitiveType.String)]);
+            var input = InputFactory.Model("DerivedModel", baseModel: currentBase);
+            var mapped = new CSharpType(typeof(LegacyAcronymFrameworkBase));
+            await MockHelpers.LoadMockGeneratorAsync(inputModelTypes: [currentBase, input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Mapped", method: "Names"),
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(LegacyAcronymFrameworkBase).Assembly.Location)],
+                createLastContractModelBase: (_, _) => mapped);
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(input) ?? throw new AssertionException("Missing derived model.");
+            Assert.IsTrue(model.BaseType?.AreNamesEqual(mapped));
+            Assert.IsInstanceOf<SystemObjectModelProvider>(model.BaseModelProvider);
+            CollectionAssert.IsSubsetOf(new[] { "ResourceID", "HTTPMethod", "PublicIPHTTPAddress" },
+                model.BaseModelProvider?.Properties.Select(property => property.Name));
+        }
+
+        [Test]
+        public void CachedPluginPropertyRetainsBaseOverride()
+        {
+            var parent = InputFactory.Model("BaseModel", properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var input = InputFactory.Model("DerivedModel", baseModel: parent,
+                properties: [InputFactory.Property("value", InputPrimitiveType.String)]);
+            var generator = MockHelpers.LoadMockGenerator(inputModelTypes: [parent, input]);
+            Mock.Get(generator.Object.TypeFactory).Protected()
+                .Setup<PropertyProvider?>("CreatePropertyCore", ItExpr.IsAny<InputProperty>(), ItExpr.IsAny<TypeProvider>())
+                .Returns((InputProperty _, TypeProvider owner) =>
+                    new PropertyProvider(null, MethodSignatureModifiers.Public, typeof(string), "Value", new AutoPropertyBody(true), owner));
+            var property = generator.Object.TypeFactory.CreateModel(input)!.Properties.Single();
+            Assert.IsNull(property.InputProperty);
+            Assert.IsTrue(property.Modifiers.HasFlag(MethodSignatureModifiers.Override));
+            Assert.AreSame(generator.Object.TypeFactory.CreateModel(parent)!.CanonicalView.Properties.Single(), property.BaseProperty);
         }
 
         [Test]

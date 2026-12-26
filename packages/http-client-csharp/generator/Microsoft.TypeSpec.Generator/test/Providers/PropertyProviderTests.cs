@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP IPXYZ
 
 using System;
 using System.Collections.Generic;
@@ -26,6 +26,56 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
         public void SetUp()
         {
             MockHelpers.LoadMockGenerator();
+        }
+
+        [Test]
+        public async Task LegacyHybridPropertyNamePreservesLastContract()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property("PublicIpHTTPAddress", InputPrimitiveType.String, wireName: "wire-address")]);
+            var property = new ModelProvider(input).Properties.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", property.Name);
+            Assert.AreEqual("wire-address", property.WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public async Task PropertyCollisionUsesHistoricalEnclosingTypeName([Values] bool siblingOwnsHistoricalName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Last", method: "Names"));
+            var properties = new List<InputModelProperty> { InputFactory.Property("HTTP", InputPrimitiveType.String, wireName: "wire-value") };
+            if (siblingOwnsHistoricalName)
+            {
+                properties.Add(InputFactory.Property("HTTPProperty", InputPrimitiveType.String, isExactName: true));
+            }
+            var model = new ModelProvider(InputFactory.Model("HTTP", properties: properties));
+            Assert.AreEqual("Http", model.Name);
+            Assert.AreEqual("HTTP", model.LastContractView?.Name);
+            Assert.AreEqual(siblingOwnsHistoricalName ? "HttpProperty" : "HTTPProperty", model.Properties[0].Name);
+            Assert.AreEqual("wire-value", model.Properties[0].WireInfo?.SerializedName);
+            if (siblingOwnsHistoricalName)
+            {
+                Assert.AreEqual("HTTPProperty", model.Properties[1].Name);
+            }
+        }
+
+        [TestCase("SASExpirationTime", "SASExpirationOn")]
+        [TestCase("HTTPStartTime", "HTTPStartOn")]
+        [TestCase("VMCreationTime", "VMCreationOn")]
+        [TestCase("IDDeletionTime", "IDDeletionOn")]
+        [TestCase("PublicIpHTTPStartTime", "PublicIPHTTPStartOn")]
+        [TestCase("IpXYZStartTime", "IPXYZStartOn")]
+        public async Task AcronymDateTimeStemPreservesLastContract(string inputName, string expectedName)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
+            var dateTime = new InputDateTimeType(DateTimeKnownEncoding.Rfc3339, "utcDateTime", "TypeSpec.utcDateTime", InputPrimitiveType.String);
+            var input = InputFactory.Model("Payload", properties:
+                [InputFactory.Property(inputName, dateTime, isRequired: true, wireName: "wire-time")]);
+            var property = new ModelProvider(input).Properties.Single();
+            Assert.AreEqual(expectedName, property.Name);
+            Assert.AreEqual("wire-time", property.WireInfo?.SerializedName);
         }
 
         [Test]

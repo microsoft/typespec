@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOS IPDBOSIP
+// cspell:ignore DBOS IPDBOSIP IPHTTP IPXYZ
 
 using System;
 using System.ClientModel;
@@ -36,6 +36,45 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ClientProvide
 {
     public class ClientProviderTests
     {
+        [Test]
+        public async Task LegacyHybridOperationNamePreservesExistingContract(
+            [Values("ReadPublicIpHTTPAddress", "ReadIpXYZ")] string name, [Values] bool lastContract)
+        {
+            var service = InputFactory.BasicServiceMethod(name, InputFactory.Operation(name));
+            var input = InputFactory.Client("AuditClient", methods: [service]);
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            _ = generator.Object.TypeFactory.CreateClient(input);
+            Assert.AreEqual(name == "ReadIpXYZ" ? "ReadIPXYZ" : "ReadPublicIPHTTPAddress", service.Name);
+        }
+
+        [Test]
+        public async Task OperationCustomizationPrecedesLegacyContract()
+        {
+            var service = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress", InputFactory.Operation("ReadPublicIpHTTPAddress"));
+            var input = InputFactory.Client("AuditClient", methods: [service]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Current", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
+            _ = generator.Object.TypeFactory.CreateClient(input);
+            Assert.AreEqual("ReadPublicIPHttpAddress", service.Name);
+        }
+
+        [Test]
+        public async Task OperationLegacyAliasDoesNotStealSiblingName([Values] bool reverseOrder)
+        {
+            var projected = InputFactory.BasicServiceMethod("ReadPublicIpHTTPAddress", InputFactory.Operation("ReadPublicIpHTTPAddress"));
+            var owner = InputFactory.BasicServiceMethod("ReadPublicIPHTTPAddress", InputFactory.Operation("ReadPublicIPHTTPAddress"));
+            var input = InputFactory.Client("AuditClient", methods: reverseOrder ? [owner, projected] : [projected, owner]);
+            var generator = await MockHelpers.LoadMockGeneratorAsync(clients: () => [input],
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync(method: "Names"));
+            _ = generator.Object.TypeFactory.CreateClient(input);
+            Assert.AreEqual("ReadPublicIPHttpAddress", projected.Name);
+            Assert.AreEqual("ReadPublicIPHTTPAddress", owner.Name);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task ExperimentalPolyfilledCustomDeclarationsCompile(bool sourceAnnotated)

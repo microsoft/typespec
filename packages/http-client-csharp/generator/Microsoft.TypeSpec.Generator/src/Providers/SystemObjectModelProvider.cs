@@ -458,7 +458,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             }
         }
 
-        internal IEnumerable<string> GetFrameworkPublicApiMemberNames()
+        internal IEnumerable<string> GetFrameworkPublicApiPropertyNames()
         {
             if (!SystemType.IsFrameworkType)
             {
@@ -474,6 +474,23 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 {
                     yield return property.Name;
                 }
+            }
+        }
+
+        internal IEnumerable<string> GetFrameworkPublicApiMemberNames()
+        {
+            foreach (var name in GetFrameworkPublicApiPropertyNames())
+            {
+                yield return name;
+            }
+            if (!SystemType.IsFrameworkType)
+            {
+                yield break;
+            }
+            const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Instance |
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (var type in EnumerateFrameworkHierarchy())
+            {
                 foreach (var method in type.GetMethods(flags).Where(IsPublicOrProtected))
                 {
                     yield return method.Name;
