@@ -115,8 +115,11 @@ function generateRequestBodyParameters(
     if (isMultipart) {
       definitions.push(`${doc}@multipartBody body: ${body}`);
     } else {
-      const defaultValue =
-        bodySchemas.length === 1 ? context.generateDefaultValue(bodySchemas[0].schema!, []) : "";
+      // Several content types can share the same schema, but the body can only have one default value
+      const defaultValues = new Set(
+        bodySchemas.map((r) => context.generateDefaultValue(r.schema!, [])),
+      );
+      const defaultValue = defaultValues.size === 1 ? [...defaultValues][0] : "";
       definitions.push(`${doc}@body body: ${body}${defaultValue}`);
     }
   }

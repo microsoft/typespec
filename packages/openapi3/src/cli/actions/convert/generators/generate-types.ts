@@ -182,7 +182,7 @@ export class SchemaToExpressionGenerator {
     }
 
     const value = schemaWithDefault.default;
-    if (value === undefined || (value === null && !acceptsNull(schema))) {
+    if (value === undefined || (value === null && !acceptsNull(schema, context))) {
       return "";
     }
     const expression = getValueExpression(value, schemaWithDefault, context, {
@@ -401,12 +401,26 @@ export class SchemaToExpressionGenerator {
   }
 }
 
-function acceptsNull(schema: Refable<SupportedOpenAPISchema>): boolean {
-  if ("$ref" in schema) return false;
+/** Whether the type generated for a schema includes `null`. */
+function acceptsNull(
+  schema: Refable<SupportedOpenAPISchema>,
+  context: Context,
+  visitedRefs: ReadonlySet<string> = new Set(),
+): boolean {
+  if ("$ref" in schema) {
+    if (visitedRefs.has(schema.$ref)) return false;
+    const target = context.getSchemaByRef(schema.$ref);
+    return !target || acceptsNull(target, context, new Set([...visitedRefs, schema.$ref]));
+  }
+  const memberAcceptsNull = (member: Refable<SupportedOpenAPISchema>) =>
+    acceptsNull(member, context, visitedRefs);
   return (
     ("nullable" in schema && schema.nullable === true) ||
     (Array.isArray(schema.type) ? schema.type.includes("null") : (schema.type as any) === "null") ||
-    [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].some(acceptsNull)
+    schema.const === null ||
+    (schema.enum as unknown[] | undefined)?.includes(null) === true ||
+    [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].some(memberAcceptsNull) ||
+    (schema.allOf?.length === 1 && memberAcceptsNull(schema.allOf[0]))
   );
 }
 

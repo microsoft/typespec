@@ -2,7 +2,12 @@ import { expect, it, vi } from "vitest";
 import { transformComponentSchemas } from "../../src/cli/actions/convert/transforms/transform-component-schemas.js";
 import { createContext } from "../../src/cli/actions/convert/utils/context.js";
 import { convertOpenAPI3Document } from "../../src/index.js";
-import type { OpenAPI3Document, OpenAPI3Schema, Refable } from "../../src/types.js";
+import type {
+  OpenAPI3Document,
+  OpenAPI3Schema,
+  OpenAPISchema3_1,
+  Refable,
+} from "../../src/types.js";
 import { ApiTester } from "../test-host.js";
 import { renderTypeSpecForOpenAPI3, validateTsp } from "./utils/tsp-for-openapi3.js";
 
@@ -111,4 +116,41 @@ it("round-trips defaults of parameters and ignores them on response bodies", asy
   }).compile(tsp);
   const output = JSON.parse(outputs["openapi.json"]);
   expect(output.paths["/foo"].get.parameters).toMatchObject(parameters);
+});
+
+it.each<[string, OpenAPISchema3_1]>([
+  ["a nullable type", { type: ["string", "null"], default: null }],
+  ["a reference to a nullable type", { $ref: "#/components/schemas/Maybe", default: null } as any],
+  ["a const", { const: null, default: null }],
+])("keeps the null default of %s", async (_, prop) => {
+  const Maybe = { type: ["string", "null"] };
+  const Foo = { type: "object", properties: { prop } };
+  const document = documentFor({ openapi: "3.1.0", components: { schemas: { Maybe, Foo } } });
+
+  const tsp = await convertOpenAPI3Document(document);
+  await validateTsp(tsp);
+  expect(tsp).toMatch(/prop\?: .*null;/);
+  expect(tsp).toContain("= null;");
+});
+
+it("leaves out a null default that the type doesn't allow", async () => {
+  expect(await renderProperty({ type: "string", default: null as any })).toContain(
+    "prop?: string;",
+  );
+});
+
+it.each([
+  ["the same", "a", '@body body: string = "a"'],
+  ["another", "b", "@body body: string)"],
+])("handles content types with %s default", async (_, xmlDefault, expected) => {
+  const content = {
+    "application/json": { schema: { type: "string", default: "a" } },
+    "application/xml": { schema: { type: "string", default: xmlDefault } },
+  };
+  const responses = { "204": { description: "No content" } };
+  const post = { operationId: "create", requestBody: { required: true, content }, responses };
+
+  const tsp = await convertOpenAPI3Document(documentFor({ paths: { "/foo": { post } } }));
+  await validateTsp(tsp);
+  expect(tsp.replace(/,?\s+\)/g, ")")).toContain(expected);
 });
