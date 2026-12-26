@@ -42,6 +42,23 @@ it.each<[string, OpenAPI3Schema]>([
   expect(await roundTrip(schema)).toEqual(schema);
 });
 
+it("keeps the properties next to the allOf of a nullable component schema", async () => {
+  const street: OpenAPI3Schema = { type: "string", minLength: 1 };
+  const result = await roundTrip({
+    type: "object",
+    nullable: true,
+    allOf: [{ $ref: "#/components/schemas/Base" }],
+    required: ["street"],
+    properties: { street },
+  });
+  expect(result).toEqual({
+    type: "object",
+    nullable: true,
+    required: ["id", "street"],
+    properties: { ...Base.properties, street },
+  });
+});
+
 it("ignores the default value of a nullable component schema", async () => {
   const schema: OpenAPI3Schema = {
     type: "object",
