@@ -78,85 +78,42 @@ function setTypedProptotype<T extends object, P extends object>(obj: T, prototyp
 }
 
 function parse(original: string): InternalData {
-  let stringValue = original;
-  let start = 0;
-  let sign: 1 | -1 = 1;
-  let n: bigint;
-  let exp: number | undefined;
-  let decimal: number | undefined = undefined;
-  if (stringValue[0] === "-") {
-    start = 1;
-    sign = -1;
-  }
-  const second = stringValue[start + 1]?.toLowerCase();
-  if (stringValue[start] === "0" && (second === "b" || second === "x" || second === "o")) {
-    try {
-      n = BigInt(stringValue.slice(start));
-      exp = n.toString().length;
+  const sign = original[0] === "-" ? -1 : 1;
+  const stringValue = original.replace(/^[+-]/, "");
+
+  try {
+    if (/^0[box]/i.test(stringValue)) {
+      const n = BigInt(stringValue);
+      return { n, e: n.toString().length, s: sign, d: 0 };
+    }
+
+    // Digits are optional as the scanner already reported an error for literals like `1e` or `1.`
+    const match = stringValue.match(/^(\d*)\.?(\d*)(?:e([+-]?\d*))?$/i);
+    if (match === null) {
+      throw new InvalidNumericError(`Invalid numeric value: ${original}`);
+    }
+
+    // The value is `digits / 10^decimal`.
+    const [, integer, fraction, exponent] = match;
+    let digits = integer + fraction;
+    let decimal = fraction.length - (Number(exponent) || 0);
+    if (decimal < 0) {
+      digits += "0".repeat(-decimal); // add remaining zeros for cases like 3e30
       decimal = 0;
-    } catch {
-      throw new InvalidNumericError(`Invalid numeric value: ${original}`);
     }
-  } else {
-    // Skip leading 0.
-    while (stringValue[start] === "0") {
-      start++;
-    }
-    const decimalPointIndex = stringValue.indexOf(".");
-    const adjustedPointIndex = decimalPointIndex - start;
-    // Decimal point?
-    if (decimalPointIndex !== -1) {
-      exp = adjustedPointIndex;
-      stringValue = stringValue.replace(".", "");
+    // Remove trailing zeros after the decimal point so the same value always has the same data.
+    while (decimal > 0 && digits.endsWith("0")) {
+      digits = digits.slice(0, -1);
+      decimal--;
     }
 
-    let i: number;
-
-    if ((i = stringValue.search(/e/i)) > 0) {
-      // Determine exponent.
-      if (exp === undefined) {
-        exp = i - start;
-      }
-      exp += Number(stringValue.slice(i + 1));
-      stringValue = stringValue.slice(start, i);
-      decimal = Math.max(stringValue.length - exp, 0);
-    } else if (exp === undefined) {
-      // Integer.
-      exp = stringValue.length - start;
-      stringValue = stringValue.slice(start);
-    } else {
-      stringValue = stringValue.slice(start);
-    }
-
-    let end = stringValue.length;
-    while (stringValue[end - 1] === "0" && end > adjustedPointIndex) {
-      end--;
-    }
-
-    // Only if there is 0 before the decimal point, keeps checking how many 0 there is after it and update the exponent accordingly.
-    if (start === adjustedPointIndex + 1) {
-      let cur = adjustedPointIndex;
-      while (stringValue[cur] === "0" && cur < end) {
-        cur++;
-        exp--;
-      }
-    }
-
-    try {
-      stringValue = stringValue.slice(0, end);
-      stringValue = stringValue + "0".repeat(Math.max(exp - stringValue.length, 0)); // add remaining zeros for cases like 3e30
-      n = BigInt(stringValue);
-      if (n === 0n) {
-        decimal = 0;
-      } else if (decimal === undefined) {
-        decimal = Math.max(stringValue.length - Math.max(exp, 0), 0);
-      }
-    } catch {
-      throw new InvalidNumericError(`Invalid numeric value: ${original}`);
-    }
+    const n = BigInt(digits);
+    return n === 0n
+      ? { n, e: 0, s: sign, d: 0 }
+      : { n, e: n.toString().length - decimal, s: sign, d: decimal };
+  } catch {
+    throw new InvalidNumericError(`Invalid numeric value: ${original}`);
   }
-
-  return { n, e: exp, s: sign, d: decimal };
 }
 
 function stringify(value: InternalData): string {
