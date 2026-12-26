@@ -1448,15 +1448,19 @@ describe("spread", () => {
     for (const body of [
       "...Record<Derived>; ...Record<string>; ...Record<int32>;",
       "...Record<int32>; ...Record<string>; ...Record<Derived>;",
+      "...Record<Derived>; ...Record<int32>; ...Record<string>;",
+      "...Record<string>; ...Record<Derived>; ...Record<int32>;",
+      "...Record<string>; ...Record<int32>; ...Record<Derived>;",
+      "...Record<int32>; ...Record<Derived>; ...Record<string>;",
     ]) {
-      const diagnostics = await Tester.diagnose(`
+      const [{ Derived }, diagnostics] = await Tester.compileAndDiagnose(t.code`
         model Leaf {
           ...Record<Leaf>;
         }
         model Base {
           ...Record<Leaf | string>;
         }
-        model Derived extends Base {
+        model ${t.model("Derived")} extends Base {
           ${body}
         }
       `);
@@ -1464,7 +1468,641 @@ describe("spread", () => {
       ok(diagnostics.every((d) => d.code === "incompatible-indexer"));
       ok(diagnostics.some((d) => d.message.includes("Type 'int32' is not assignable")));
       ok(diagnostics.some((d) => d.message.includes("Type 'Derived' is not assignable")));
+      strictEqual(Derived.indexer?.value.kind, "Scalar");
+      strictEqual(Derived.indexer.value.name, "string");
     }
+  });
+
+  it("preserves compatible recursive union spreads when an incompatible sibling spread is present", async () => {
+    const spreads = ["...Record<Derived>;", "...Record<string>;", "~~~...Record<int32>~~~;"];
+    const permutations = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (const perm of permutations) {
+      const body = perm.map((i) => spreads[i]).join(" ");
+      const { source, pos, end } = extractSquiggles(`
+        model Base {
+          ...Record<Base | string>;
+        }
+        model Derived extends Base {
+          ${body}
+        }
+        model Sub extends Derived {
+          x: Derived;
+        }
+      `);
+      const diagnostics = await Tester.diagnose(source);
+      expectDiagnostics(diagnostics, {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'Base | string'",
+        pos,
+        end,
+      });
+    }
+
+    for (const perm of permutations) {
+      const rawSpreads = ["...Record<Derived>;", "...Record<string>;", "...Record<int32>;"];
+      const body = perm.map((i) => rawSpreads[i]).join(" ");
+      const [{ Base, Derived, program }] = await Tester.compileAndDiagnose(t.code`
+        model ${t.model("Base")} {
+          ...Record<Base | string>;
+        }
+        model ${t.model("Derived")} extends Base {
+          ${body}
+        }
+        model Sub extends Derived {
+          x: Derived;
+        }
+      `);
+      strictEqual(Derived.indexer?.value.kind, "Union");
+      const variantTypes = [...Derived.indexer.value.variants.values()].map((v) => v.type);
+      strictEqual(variantTypes.length, 2);
+      ok(variantTypes.includes(Derived));
+      ok(variantTypes.some((v) => v.kind === "Scalar" && v.name === "string"));
+      ok(
+        program.checker.isTypeAssignableTo(Derived.indexer.value, Base.indexer!.value, Derived)[0],
+      );
+    }
+  });
+
+  it("validates derived Record spread when base model references derived model across declaration and member orders", async () => {
+    const declAFirst = (aBody: string, bBody: string) => `
+      model A { ${aBody} }
+      model B extends A { ${bBody} }
+    `;
+    const declBFirst = (aBody: string, bBody: string) => `
+      model B extends A { ${bBody} }
+      model A { ${aBody} }
+    `;
+    for (const mkCode of [declAFirst, declBFirst]) {
+      for (const aBody of ["...Record<string>; b: B;", "b: B; ...Record<string>;"]) {
+        const { source, pos, end } = extractSquiggles(mkCode(aBody, "~~~...Record<int32>~~~;"));
+        const diagnostics = await Tester.diagnose(source);
+        expectDiagnostics(diagnostics, {
+          code: "incompatible-indexer",
+          message:
+            "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+          pos,
+          end,
+        });
+
+        const validDiags = await Tester.diagnose(mkCode(aBody, '...Record<"ok">;'));
+        expectDiagnosticEmpty(validDiags);
+      }
+    }
+
+    const [{ B }, narrowedDiags] = await Tester.compileAndDiagnose(t.code`
+      model A { ...Record<string>; b: B; }
+      model ${t.model("B")} extends A { ...Record<"ok">; }
+    `);
+    expectDiagnosticEmpty(narrowedDiags);
+    strictEqual(B.indexer?.value.kind, "String");
+    strictEqual(B.indexer.value.value, "ok");
+
+    // Downstream error recovery and genuine property check
+    const [{ B: B2 }, downstreamValidDiags] = await Tester.compileAndDiagnose(t.code`
+      model A { ...Record<string>; b: B; }
+      model ${t.model("B")} extends A { ...Record<int32>; }
+      model C extends B { x: "hello"; }
+    `);
+    strictEqual(B2.indexer, undefined);
+    expectDiagnostics(downstreamValidDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+    });
+
+    const downstreamInvalidDiags = await Tester.diagnose(`
+      model A { ...Record<string>; b: B; }
+      model B extends A { ...Record<int32>; }
+      model C extends B { x: int32; }
+    `);
+    expectDiagnostics(downstreamInvalidDiags, [
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+    ]);
+
+    // Unfinished intermediate base must take precedence over finished grandparent
+    const nestedDiags = await Tester.diagnose(`
+      model GrandBase { ...Record<string | B>; }
+      model Base extends GrandBase { b: B; ...Record<"ok">; }
+      model B extends Base { ...Record<string>; }
+    `);
+    expectDiagnostics(nestedDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'string' is not assignable to type '\"ok\"'",
+    });
+  });
+
+  it("validates derived Record spread when referenced source or target model is mutually recursive", async () => {
+    for (const sourceProps of ["link: Derived; name: string;", "name: string; link: Derived;"]) {
+      const [{ Derived, Source }, diags] = await Tester.compileAndDiagnose(t.code`
+        model Expected { name: string; }
+        model ${t.model("Source")} { ${sourceProps} }
+        model Base { ...Record<Expected>; }
+        model ${t.model("Derived")} extends Base { ...Record<Source>; }
+      `);
+      expectDiagnosticEmpty(diags);
+      strictEqual(Derived.indexer?.value, Source);
+    }
+
+    const mismatchDiags = await Tester.diagnose(`
+      model Expected { name: string; }
+      model Source { link: Derived; name: int32; }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+    `);
+    expectDiagnostics(mismatchDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'Source' is not assignable to type 'Expected'\n  Types of property 'name' are incompatible\n    Type 'int32' is not assignable to type 'string'",
+    });
+
+    for (const expectedProps of ["link: Derived; name: string;", "name: string; link: Derived;"]) {
+      const { source, pos, end } = extractSquiggles(`
+        model Expected { ${expectedProps} }
+        model Source { link: Derived; }
+        model Base { ...Record<Expected>; }
+        model Derived extends Base { ~~~...Record<Source>~~~; }
+      `);
+      const diags = await Tester.diagnose(source);
+      expectDiagnostics(diags, {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'Source' is not assignable to type 'Expected'\n  Property 'name' is missing on type 'Source' but required in 'Expected'",
+        pos,
+        end,
+      });
+
+      const emptySourceDiags = await Tester.diagnose(`
+        model Expected { ${expectedProps} }
+        model Source {}
+        model Base { ...Record<Expected>; }
+        model Derived extends Base { ...Record<Source>; }
+      `);
+      expectDiagnostics(emptySourceDiags, {
+        code: "incompatible-indexer",
+        message: /Property '(link|name)' is missing on type 'Source' but required in 'Expected'/,
+      });
+    }
+  });
+
+  it("propagates pending narrowed or recursive indexers to model is and spread consumers", async () => {
+    const [{ B: BCopy, Copy: Copy1 }, copyDiags] = await Tester.compileAndDiagnose(t.code`
+      model A {
+        ...Record<string>;
+        b: B;
+        copy: Copy;
+      }
+      model ${t.model("B")} extends A {
+        ...Record<"ok">;
+      }
+      model ${t.model("Copy")} is B {}
+      model Downstream extends Copy {
+        valid: "ok";
+        invalid: "other";
+      }
+    `);
+    strictEqual(BCopy.indexer?.value.kind, "String");
+    strictEqual(Copy1.indexer?.value, BCopy.indexer?.value);
+    expectDiagnostics(copyDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type '\"other\"' is not assignable to type '\"ok\"'",
+    });
+
+    const [{ B: BSpread, Spread: Spread1 }, spreadDiags] = await Tester.compileAndDiagnose(t.code`
+      model A {
+        ...Record<string>;
+        b: B;
+        s: Spread;
+      }
+      model ${t.model("B")} extends A {
+        ...Record<"ok">;
+      }
+      model ${t.model("Spread")} {
+        ...B;
+      }
+      model Downstream extends Spread {
+        valid: "ok";
+        invalid: "other";
+      }
+    `);
+    strictEqual(BSpread.indexer?.value.kind, "String");
+    strictEqual(Spread1.indexer?.value, BSpread.indexer?.value);
+    expectDiagnostics(spreadDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type '\"other\"' is not assignable to type '\"ok\"'",
+    });
+
+    const [{ Source, Derived, Copy: Copy2, Spread: Spread2 }, refDiags] =
+      await Tester.compileAndDiagnose(t.code`
+        model Expected { name: string; }
+        model ${t.model("Source")} {
+          link: Derived;
+          copy: Copy;
+          s: Spread;
+          name: string;
+        }
+        model Base { ...Record<Expected>; }
+        model ${t.model("Derived")} extends Base { ...Record<Source>; }
+        model ${t.model("Copy")} is Derived {}
+        model ${t.model("Spread")} { ...Derived; }
+      `);
+    expectDiagnosticEmpty(refDiags);
+    strictEqual(Derived.indexer?.value, Source);
+    strictEqual(Copy2.indexer?.value, Source);
+    strictEqual(Spread2.indexer?.value, Source);
+  });
+
+  it("validates downstream models reached through unfinished referenced models against final pending indexer", async () => {
+    const {
+      source: propSrc,
+      pos: propPos,
+      end: propEnd,
+    } = extractSquiggles(`
+      model Expected { name: string; }
+      model Source {
+        link: Derived;
+        sub: Sub;
+        name: string;
+      }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Sub extends Derived {
+        x: ~~~Expected~~~;
+      }
+    `);
+    const propDiags = await Tester.diagnose(propSrc);
+    expectDiagnostics(propDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'Expected' is not assignable to type 'Source'\n  Property 'link' is missing on type 'Expected' but required in 'Source'",
+      pos: propPos,
+      end: propEnd,
+    });
+
+    const validPropDiags = await Tester.diagnose(`
+      model Expected { name: string; }
+      model Source {
+        link: Derived;
+        sub: Sub;
+        name: string;
+      }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Sub extends Derived {
+        x: Source;
+      }
+    `);
+    expectDiagnosticEmpty(validPropDiags);
+
+    const {
+      source: spreadSrc,
+      pos: spreadPos,
+      end: spreadEnd,
+    } = extractSquiggles(`
+      model Expected { name: string; }
+      model Source {
+        link: Derived;
+        sub: Sub;
+        name: string;
+      }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Sub extends Derived {
+        ~~~...Record<Expected>~~~;
+      }
+    `);
+    const spreadDiags = await Tester.diagnose(spreadSrc);
+    expectDiagnostics(spreadDiags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'Expected' is not assignable to type 'Source'\n  Property 'link' is missing on type 'Expected' but required in 'Source'",
+      pos: spreadPos,
+      end: spreadEnd,
+    });
+
+    const validSpreadDiags = await Tester.diagnose(`
+      model Expected { name: string; }
+      model Source {
+        link: Derived;
+        sub: Sub;
+        name: string;
+      }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Sub extends Derived {
+        ...Record<Source>;
+      }
+    `);
+    expectDiagnosticEmpty(validSpreadDiags);
+  });
+
+  it("propagates existing but pending indexers to model is and spread consumers", async () => {
+    const [{ Source, Derived, Mid, ViaIs, ViaSpread }, diags] =
+      await Tester.compileAndDiagnose(t.code`
+        model Expected { name: string; }
+        model ${t.model("Source")} {
+          link: Derived;
+          viaIs: ViaIs;
+          viaSpread: ViaSpread;
+          name: string;
+        }
+        model Base { ...Record<Expected>; }
+        model ${t.model("Derived")} extends Base { ...Record<Source>; }
+        model Original { ...Record<string>; }
+        model ${t.model("Mid")} is Original { ...Derived; }
+        model ${t.model("ViaIs")} is Mid {}
+        model ${t.model("ViaSpread")} { ...Mid; }
+      `);
+    expectDiagnosticEmpty(diags);
+    strictEqual(Derived.indexer?.value, Source);
+    strictEqual(Mid.indexer?.value, Source);
+    strictEqual(ViaIs.indexer?.value, Source);
+    strictEqual(ViaSpread.indexer?.value, Source);
+  });
+
+  it("validates spreads and properties whose referenced indexer value models have pending indexers", async () => {
+    const [{ Child: B1Child }, b1Diags] = await Tester.compileAndDiagnose(t.code`
+      model Expected { name: string; }
+      model Source { link: Derived; child: Child; name: string; }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Empty {}
+      model Holder { ...Record<Derived>; }
+      model ${t.model("Child")} extends Holder { ...Record<Empty>; }
+    `);
+    expectDiagnostics(b1Diags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'Empty' is not assignable to type 'Derived'\n  Index signature for type 'string' is missing in type 'Empty'.",
+    });
+    strictEqual(B1Child.indexer, undefined);
+
+    const [{ Derived: B2Derived, Child: B2Child }, b2Diags] =
+      await Tester.compileAndDiagnose(t.code`
+        model Expected { name: string; }
+        model Source { link: Derived; child: Child; name: string; }
+        model Base { ...Record<Expected>; }
+        model ${t.model("Derived")} extends Base { ...Record<Source>; }
+        model Holder { ...Record<Base>; }
+        model ${t.model("Child")} extends Holder { ...Record<Derived>; }
+      `);
+    expectDiagnosticEmpty(b2Diags);
+    strictEqual(B2Child.indexer?.value, B2Derived);
+
+    const b3Diags = await Tester.diagnose(`
+      model Expected { name: string; }
+      model Source { link: Derived; child: Child; name: string; }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Empty {}
+      model Holder { ...Record<Derived>; }
+      model Child extends Holder { x: Empty; }
+    `);
+    expectDiagnostics(b3Diags, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'Empty' is not assignable to type 'Derived'\n  Index signature for type 'string' is missing in type 'Empty'.",
+    });
+
+    const b4Diags = await Tester.diagnose(`
+      model Expected { name: string; }
+      model Source { link: Derived; child: Child; name: string; }
+      model Base { ...Record<Expected>; }
+      model Derived extends Base { ...Record<Source>; }
+      model Holder { ...Record<Base>; }
+      model Child extends Holder { x: Derived; }
+    `);
+    expectDiagnosticEmpty(b4Diags);
+  });
+
+  it("validates pending indexer relations and consumers regardless of callback registration order", async () => {
+    for (const first of ["link", "child"] as const) {
+      const members =
+        first === "link" ? "link: Derived; child: Child;" : "child: Child; link: Derived;";
+      for (const form of ["spread", "property"] as const) {
+        const body = form === "spread" ? "...Record<Source>;" : "x: Source;";
+        const [{ Source, Derived, Child, Target, program }, validDiags] =
+          await Tester.compileAndDiagnose(t.code`
+            model Expected { name: string; }
+            model ${t.model("Source")} { ${members} name: string; }
+            model Base { ...Record<Expected>; }
+            model ${t.model("Derived")} extends Base { ...Record<Source>; }
+            model ${t.model("Target")} { link: Base; }
+            model Holder { ...Record<Target>; }
+            model ${t.model("Child")} extends Holder { ${body} }
+          `);
+        strictEqual(Derived.indexer?.value, Source);
+        ok(program.checker.isTypeAssignableTo(Source, Target, Child)[0]);
+        expectDiagnosticEmpty(validDiags);
+        if (form === "spread") {
+          strictEqual(Child.indexer?.value, Source);
+        }
+
+        const invalidBody = form === "spread" ? "...Record<Candidate>;" : "x: Candidate;";
+        const [{ Source: S2, Derived: D2, Child: C2, Candidate, program: p2 }, invalidDiags] =
+          await Tester.compileAndDiagnose(t.code`
+            model Expected { name: string; }
+            model ${t.model("Source")} { ${members} name: string; }
+            model Base { ...Record<Expected>; }
+            model ${t.model("Derived")} extends Base { ...Record<Source>; }
+            model Empty {}
+            model ${t.model("Candidate")} { link: Empty; child: Child; name: string; }
+            model Holder { ...Record<Source>; }
+            model ${t.model("Child")} extends Holder { ${invalidBody} }
+          `);
+        strictEqual(D2.indexer?.value, S2);
+        strictEqual(p2.checker.isTypeAssignableTo(Candidate, S2, C2)[0], false);
+        expectDiagnostics(invalidDiags, { code: "incompatible-indexer" });
+        if (form === "spread") {
+          strictEqual(C2.indexer, undefined);
+        }
+      }
+    }
+
+    for (const first of ["link", "gate"] as const) {
+      const members =
+        first === "link" ? "link: Derived; gate: Gate;" : "gate: Gate; link: Derived;";
+      const [{ Source, Derived, Copy, Spread }, gateDiags] = await Tester.compileAndDiagnose(t.code`
+        model Expected { name: string; }
+        model ${t.model("Source")} { ${members} name: string; }
+        model Gate { ...Source; c: Copy; s: Spread; }
+        model Base { ...Record<Expected>; }
+        model ${t.model("Derived")} extends Base { ...Record<Source>; }
+        model ${t.model("Copy")} is Derived {}
+        model ${t.model("Spread")} { ...Derived; }
+      `);
+      expectDiagnosticEmpty(gateDiags);
+      strictEqual(Derived.indexer?.value, Source);
+      strictEqual(Copy.indexer?.value, Source);
+      strictEqual(Spread.indexer?.value, Source);
+    }
+  });
+
+  it("validates source unions, tuples, and extra properties against unfinished models in both member orders", async () => {
+    for (const order of ["child first", "name first"] as const) {
+      const members =
+        order === "child first" ? "child: Child; name: string;" : "name: string; child: Child;";
+      for (const form of ["spread", "property"] as const) {
+        const spread = form === "spread";
+
+        const [{ Source, Expected, Child: UnionChild, program: p1 }, unionDiags] =
+          await Tester.compileAndDiagnose(t.code`
+            model ${t.model("Expected")} { name: string; }
+            model ${t.model("Source")} { ${members} }
+            model Holder { ...Record<Expected>; }
+            model ${t.model("Child")} extends Holder { ${spread ? "...Record<Source | Expected>;" : "x: Source | Expected;"} }
+          `);
+        ok(p1.checker.isTypeAssignableTo(Source, Expected, UnionChild)[0]);
+        expectDiagnosticEmpty(unionDiags);
+        const unionVal = spread ? UnionChild.indexer?.value : UnionChild.properties.get("x")?.type;
+        strictEqual(unionVal?.kind, "Union");
+
+        const {
+          source: badSrc,
+          pos: badPos,
+          end: badEnd,
+        } = extractSquiggles(`
+          model Source { ${members} }
+          model Wrapper { nested: Source; }
+          model Empty {}
+          model Bad { nested: Empty; }
+          model Holder { ...Record<Wrapper>; }
+          model Child extends Holder { ${spread ? "~~~...Record<Bad | Wrapper>~~~;" : "x: ~~~Bad | Wrapper~~~;"} }
+        `);
+        const badDiags = await Tester.diagnose(badSrc);
+        expectDiagnostics(badDiags, {
+          code: "incompatible-indexer",
+          pos: badPos,
+          end: badEnd,
+        });
+
+        const [{ Source: TupleSrc, Child: TupleChild }, tupleDiags] =
+          await Tester.compileAndDiagnose(t.code`
+            model Expected { name: string; }
+            model ${t.model("Source")} { ${members} }
+            model Holder { ...Record<Expected[]>; }
+            model ${t.model("Child")} extends Holder { ${spread ? "...Record<[Source]>;" : "x: [Source];"} }
+          `);
+        expectDiagnosticEmpty(tupleDiags);
+        const tupleVal = spread ? TupleChild.indexer?.value : TupleChild.properties.get("x")?.type;
+        strictEqual(tupleVal?.kind, "Tuple");
+        ok(tupleVal.values[0] === TupleSrc);
+
+        const [{ Payload, Child: ExtraChild }, extraDiags] = await Tester.compileAndDiagnose(t.code`
+          model Expected { name: string; }
+          model Source { ${members} }
+          model ${t.model("Payload")} { extra: Source; ...Record<Expected>; }
+          model Bag { ...Record<Expected>; }
+          model Holder { ...Record<Bag>; }
+          model ${t.model("Child")} extends Holder { ${spread ? "...Record<Payload>;" : "x: Payload;"} }
+        `);
+        expectDiagnosticEmpty(extraDiags);
+        const extraVal = spread ? ExtraChild.indexer?.value : ExtraChild.properties.get("x")?.type;
+        strictEqual(extraVal, Payload);
+      }
+    }
+  });
+
+  it("checks deferred properties against the inherited or copied indexer when a local spread replaces it", async () => {
+    for (const mode of ["extends", "is"] as const) {
+      const copy = mode === "is";
+      const original = copy ? "Narrow" : "Expected";
+      const replacement = copy ? "Expected" : "Narrow";
+      for (const first of ["Source", "Child"] as const) {
+        for (const spreadField of [false, true]) {
+          for (const localFirst of [false, true]) {
+            const rawField = spreadField ? "~~~...Fields~~~;" : "x: ~~~Source~~~;";
+            const field = copy ? rawField : spreadField ? "...Fields;" : "x: Source;";
+            const local = `...Record<${replacement}>;`;
+            const body = localFirst ? `${local} ${field}` : `${field} ${local}`;
+            const template =
+              first === "Source"
+                ? `
+                  model Expected { name: string; }
+                  model Source { name: string; child: Child; }
+                  model Narrow { name: string; extra: string; }
+                  model Holder { ...Record<${original}>; }
+                  model Fields { x: Source; }
+                  model Child ${mode} Holder { ${body} }
+                `
+                : `
+                  model Expected { name: string; }
+                  model Child ${mode} Holder { ${body} }
+                  model Narrow { name: string; extra: string; }
+                  model Holder { ...Record<${original}>; }
+                  model Fields { x: Source; }
+                  model Source { name: string; child: Child; }
+                `;
+            const { source, pos, end } = copy
+              ? extractSquiggles(template)
+              : { source: template, pos: 0, end: 0 };
+            const [{ program }, diagnostics] = await Tester.compileAndDiagnose(source);
+            const Child = program.resolveTypeReference("Child")[0] as Model;
+            const Source = program.resolveTypeReference("Source")[0] as Model;
+            const Narrow = program.resolveTypeReference("Narrow")[0] as Model;
+            const Expected = program.resolveTypeReference("Expected")[0] as Model;
+            strictEqual(Child.properties.get("x")?.type, Source);
+            strictEqual(program.checker.isTypeAssignableTo(Source, Expected, Child)[0], true);
+            strictEqual(program.checker.isTypeAssignableTo(Source, Narrow, Child)[0], false);
+            strictEqual(Child.indexer?.value, copy ? Expected : Narrow);
+            if (copy) {
+              expectDiagnostics(diagnostics, {
+                code: "incompatible-indexer",
+                message: /Type 'Source' is not assignable to type 'Narrow'/,
+                pos,
+                end,
+              });
+            } else {
+              expectDiagnosticEmpty(diagnostics);
+            }
+          }
+        }
+      }
+    }
+
+    const [{ Child: CopiedChild, Narrow: CopiedNarrow }, copiedDiags] =
+      await Tester.compileAndDiagnose(t.code`
+        model Expected { name: string; }
+        model ${t.model("Narrow")} { name: string; extra: string; }
+        model Source { name: string; child: Child; }
+        model Base { ...Record<Expected>; }
+        model Mid extends Base { m: Expected; }
+        model ${t.model("Child")} is Mid { x: Source; ...Record<Narrow>; }
+      `);
+    expectDiagnosticEmpty(copiedDiags);
+    strictEqual(CopiedChild.indexer?.value, CopiedNarrow);
+
+    const [{ Child: RecoveredChild }, recoveryDiags] = await Tester.compileAndDiagnose(t.code`
+      model Expected { name: string; }
+      model Bad { other: int32; }
+      model Source { name: string; child: Child; }
+      model Base { ...Record<Expected>; }
+      model ${t.model("Child")} extends Base { x: Source; ...Record<Bad>; }
+    `);
+    expectDiagnostics(recoveryDiags, {
+      code: "incompatible-indexer",
+      message: /Type 'Bad' is not assignable to type 'Expected'/,
+    });
+    strictEqual(RecoveredChild.indexer, undefined);
   });
 });
 
