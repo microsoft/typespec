@@ -1341,6 +1341,292 @@ describe("spread", () => {
     ]);
   });
 
+  it("retains mutually recursive record spreads in either order during recovery", async () => {
+    for (const extra of ["", "...Record<int32>;"]) {
+      const a = `model A extends Base { ...Record<B>; ${extra} }`;
+      const b = "model B extends Base { ...Record<A>; }";
+      for (const declarations of [a + b, b + a]) {
+        const [{ Root }, diagnostics] = await Tester.compileAndDiagnose(t.code`
+          model Base { ...Record<Base>; }
+          ${declarations}
+          model ${t.model("Root")} { a: A; b: B; }
+        `);
+        if (extra) {
+          expectDiagnostics(diagnostics, { code: "incompatible-indexer", message: /int32/ });
+        } else {
+          expectDiagnosticEmpty(diagnostics);
+        }
+        const first = Root.properties.get("a")!.type as Model;
+        const second = Root.properties.get("b")!.type as Model;
+        ok(first.indexer?.value === second, "first.indexer?.value should reference second");
+        ok(second.indexer?.value === first, "second.indexer?.value should reference first");
+      }
+    }
+  });
+
+  it("exposes a self-referential record indexer to decorators and finish callbacks", async () => {
+    const seen: (Type | undefined)[] = [];
+    const { Derived } = await Tester.files({
+      "observe.js": mockFile.js({
+        $observe(_: unknown, target: Model) {
+          seen.push(target.indexer?.value);
+          return {
+            onTargetFinish() {
+              seen.push(target.indexer?.value);
+              return [];
+            },
+          };
+        },
+      }),
+    }).import("./observe.js").compile(t.code`
+      model Base { ...Record<Base>; }
+      @observe model ${t.model("Derived")} extends Base { ...Record<Derived>; }
+    `);
+    strictEqual(seen.length, 2);
+    ok(seen[0] === Derived, "seen[0] should reference Derived");
+    ok(seen[1] === Derived, "seen[1] should reference Derived");
+  });
+
+  it("exposes pending indexers to decorators and finish callbacks on copies, spreads, and derived models", async () => {
+    const observeAndCheck = async (
+      code: string,
+      expectedTargets: Record<string, string>,
+      expectInvalid = false,
+    ) => {
+      const seen: { phase: string; target: string; valueName: string | undefined }[] = [];
+      const [{ program }, diagnostics] = await Tester.files({
+        "observe.js": mockFile.js({
+          $observe(_: unknown, target: Model) {
+            const getName = () =>
+              target.indexer?.value.kind === "Model" || target.indexer?.value.kind === "Scalar"
+                ? target.indexer.value.name
+                : undefined;
+            seen.push({ phase: "decorator", target: target.name, valueName: getName() });
+            return {
+              onTargetFinish() {
+                seen.push({ phase: "onTargetFinish", target: target.name, valueName: getName() });
+                return [];
+              },
+            };
+          },
+        }),
+      })
+        .import("./observe.js")
+        .compileAndDiagnose(code);
+
+      if (expectInvalid) {
+        expectDiagnostics(diagnostics, { code: "incompatible-indexer" });
+      } else {
+        expectDiagnosticEmpty(diagnostics);
+      }
+
+      for (const [name, expected] of Object.entries(expectedTargets)) {
+        const obs = seen.filter((s) => s.target === name);
+        strictEqual(obs.length, 2, `expected 2 observations for ${name}`);
+        deepStrictEqual(
+          obs.map((s) => s.phase),
+          ["decorator", "onTargetFinish"],
+          `callback phases for ${name}`,
+        );
+        strictEqual(obs[0].valueName, expected, `decorator for ${name}`);
+        strictEqual(obs[1].valueName, expected, `onTargetFinish for ${name}`);
+        const finalModel = program.resolveTypeReference(name)[0] as Model;
+        if (expectInvalid) {
+          strictEqual(finalModel.indexer, undefined, `final ${name}.indexer should recover`);
+        } else {
+          ok(
+            finalModel.indexer?.value.kind === "Model" ||
+              finalModel.indexer?.value.kind === "Scalar",
+          );
+          strictEqual(finalModel.indexer.value.name, expected, `final ${name}.indexer`);
+        }
+      }
+    };
+
+    // Pending derived model consumed via `is` and spread across Source member and declaration orders
+    for (const code of [
+      `
+        model Source { link: Derived; copy: Copy; }
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Source>; }
+        @observe model Copy is Derived {}
+      `,
+      `
+        model Source { copy: Copy; link: Derived; }
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Source>; }
+        @observe model Copy is Derived {}
+      `,
+      `
+        model Source { link: Derived; spread: Spread; }
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Source>; }
+        @observe model Spread { ...Derived; }
+      `,
+      `
+        model Source { link: Derived; copy: Copy; spread: Spread; }
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Source>; }
+        @observe model Copy is Derived {}
+        @observe model Spread { ...Derived; }
+      `,
+      `
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Source>; }
+        @observe model Copy is Derived {}
+        @observe model Spread { ...Derived; }
+        model Source { link: Derived; copy: Copy; spread: Spread; }
+      `,
+    ]) {
+      const targets: Record<string, string> = {};
+      if (code.includes("model Copy")) targets.Copy = "Source";
+      if (code.includes("model Spread")) targets.Spread = "Source";
+      await observeAndCheck(code, targets);
+    }
+
+    // Derived model checked while its base model is unfinished in either member order
+    for (const baseDecl of [
+      "model Base { ...Record<unknown>; ref: Derived; }",
+      "model Base { ref: Derived; ...Record<unknown>; }",
+    ]) {
+      await observeAndCheck(
+        `
+          ${baseDecl}
+          @observe model Derived extends Base { ...Record<string>; }
+        `,
+        { Derived: "string" },
+      );
+    }
+
+    // Pending derived model consumed through an intersection alias in both operand and declaration orders
+    for (const shapeForm of ["Derived & {}", "{} & Derived"]) {
+      for (const sourceFirst of [true, false]) {
+        const sourceDecl = "model Source { link: Derived; copy: Copy; spread: Spread; }";
+        const body = `
+          ${sourceFirst ? sourceDecl : ""}
+          model Base { ...Record<unknown>; }
+          model Derived extends Base { ...Record<Source>; }
+          alias Shape = ${shapeForm};
+          model Mid { ...Shape; }
+          @observe model Copy is Mid {}
+          @observe model Spread { ...Shape; }
+          ${sourceFirst ? "" : sourceDecl}
+        `;
+        await observeAndCheck(body, { Copy: "Source", Spread: "Source" });
+      }
+
+      // Invalid derived spread clears provisional indexers on intersection-alias consumers
+      await observeAndCheck(
+        `
+          model Source { link: Derived; copy: Copy; spread: Spread; }
+          model Base { ...Record<string>; }
+          model Derived extends Base { ...Record<Source>; }
+          alias Shape = ${shapeForm};
+          model Mid { ...Shape; }
+          @observe model Copy is Mid {}
+          @observe model Spread { ...Shape; }
+        `,
+        { Copy: "Source", Spread: "Source" },
+        true,
+      );
+    }
+
+    // Non-pending intersection-alias control
+    await observeAndCheck(
+      `
+        model Target { x: string; }
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Target>; }
+        alias Shape = Derived & {};
+        model Mid { ...Shape; }
+        @observe model Copy is Mid {}
+        @observe model Spread { ...Shape; }
+      `,
+      { Copy: "Target", Spread: "Target" },
+    );
+
+    // Invalid Derived rejects incompatible spread and recovers Copy/Spread to undefined
+    await observeAndCheck(
+      `
+        model Source { link: Derived; copy: Copy; spread: Spread; }
+        model Base { ...Record<string>; }
+        model Derived extends Base { ...Record<Source>; }
+        @observe model Copy is Derived {}
+        @observe model Spread { ...Derived; }
+      `,
+      { Copy: "Source", Spread: "Source" },
+      true,
+    );
+  });
+
+  it("uses the final spread indexer for intersections, including after recovery", async () => {
+    for (const valid of [true, false]) {
+      const [{ Source }, diagnostics] = await Tester.compileAndDiagnose(t.code`
+        model ${t.model("Source")} { link: Derived; result: Derived & {}; }
+        model Base { ...Record<${valid ? "unknown" : "string"}>; }
+        model Derived extends Base { ...Record<Source>; }
+      `);
+      const result = Source.properties.get("result")!.type as Model;
+      if (valid) {
+        expectDiagnosticEmpty(diagnostics);
+        ok(result.indexer?.value === Source, "result.indexer?.value should reference Source");
+      } else {
+        expectDiagnostics(diagnostics, { code: "incompatible-indexer" });
+        ok(!result.indexer, "The intersection should discard an invalid indexer");
+      }
+    }
+  });
+
+  it("checks chained nested multi-indexer intersections against resolved pending indexer values", async () => {
+    const [{ Source, Consumer }, okDiags] = await Tester.compileAndDiagnose(t.code`
+      model Base { ...Record<unknown>; }
+      model V1 extends Base { a: Source; ...Record<Source>; }
+      model V2 extends Base { b: Source; ...Record<Source>; }
+      model D1 { ...Record<V1>; }
+      model D2 { ...Record<V2>; }
+      model OkHolder { a: Source; b: Source; extra: Source; ...Record<Source>; }
+      model C { h: OkHolder; }
+      alias Inter12 = D1 & D2;
+      alias Chained = Inter12 & C;
+      model ${t.model("Consumer")} { ...Chained; }
+      model ${t.model("Source")} { req: string; link1: V1; link2: V2; chained: Chained; }
+    `);
+    expectDiagnosticEmpty(okDiags);
+    ok(Consumer.indexer?.value.kind === "Model");
+    ok(Consumer.indexer.value.indexer?.value === Source);
+
+    const [, badDiags] = await Tester.compileAndDiagnose(`
+      model Base { ...Record<unknown>; }
+      model V1 extends Base { a: Source; ...Record<Source>; }
+      model V2 extends Base { b: Source; ...Record<Source>; }
+      model D1 { ...Record<V1>; }
+      model D2 { ...Record<V2>; }
+      model BadHolder { a: Source; b: Source; ...Record<int32>; }
+      model C { h: BadHolder; }
+      alias Inter12 = D1 & D2;
+      alias Chained1 = Inter12 & C;
+      alias Chained2 = C & (D2 & D1);
+      model Source { req: string; link1: V1; link2: V2; c1: Chained1; c2: Chained2; }
+    `);
+    expectDiagnostics(badDiags, [
+      { code: "incompatible-indexer", message: /Type 'int32' is not assignable to type 'Source'/ },
+      { code: "incompatible-indexer", message: /Type 'int32' is not assignable to type 'Source'/ },
+    ]);
+  });
+
+  it("rejects pending record spreads into arrays without replacing the array indexer", async () => {
+    for (const kind of ["is", "extends"]) {
+      const [{ Child }, diagnostics] = await Tester.compileAndDiagnose(t.code`
+        model Source { link: Derived; child: Child; }
+        model Base { ...Record<unknown>; }
+        model Derived extends Base { ...Record<Source>; }
+        model ${t.model("Child")} ${kind} Array<Source> { ...Derived; }
+      `);
+      expectDiagnostics(diagnostics, { code: "no-array-properties" });
+      strictEqual((Child.indexer ?? Child.baseModel?.indexer)?.key.name, "integer");
+    }
+  });
+
   it("allows recursive self-referential Record spread in derived model", async () => {
     const { B } = await Tester.compile(t.code`
       model A {

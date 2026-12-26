@@ -2477,7 +2477,6 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   ) {
     const properties = intersection.properties;
 
-    const indexers: ModelIndexer[] = [];
     const modelOptions: [Node, Model][] = options.filter((entry): entry is [Node, Model] => {
       const [optionNode, option] = entry;
       if (option.kind === "TemplateParameter" || option.kind === "TemplateParameterAccess") {
@@ -2491,21 +2490,6 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       }
       return true;
     });
-    for (const [optionNode, option] of modelOptions) {
-      if (option.indexer) {
-        if (option.indexer.key.name === "integer") {
-          reportCheckerDiagnostic(
-            createDiagnostic({
-              code: "intersect-invalid-index",
-              messageId: "array",
-              target: optionNode,
-            }),
-          );
-        } else {
-          indexers.push(option.indexer);
-        }
-      }
-    }
     for (const [optionNode, option] of modelOptions) {
       intersection.sourceModels.push({ usage: "intersection", model: option, node: optionNode });
       const allProps = walkPropertiesInherited(option);
@@ -2531,27 +2515,83 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           : cloneType(prop, overrides);
         properties.set(prop.name, newPropType);
         linkIndirectMember(ctx, node, newPropType);
-
-        for (const indexer of indexers.filter((x) => x !== option.indexer)) {
-          checkPropertyCompatibleWithIndexer(indexer, prop, node);
-        }
       }
     }
 
-    if (indexers.length === 1) {
-      intersection.indexer = indexers[0];
-    } else if (indexers.length > 1) {
-      intersection.indexer = {
-        key: indexers[0].key,
-        value: mergeModelTypes(
+    // Other models may need the properties to finish resolving an operand's indexer.
+    // Only the indexer merge and the cross-operand checks depend on those indexers.
+    let mergedIndexerValue: Model | undefined;
+    resolveModelIndexer(intersection, () => {
+      let pendingOption: Model | undefined;
+      const indexers: ModelIndexer[] = [];
+      let arrayOptions: Node[] | undefined;
+      for (const [optionNode, option] of modelOptions) {
+        if (!pendingOption && isPendingIndexerFor(option, intersection)) {
+          pendingOption = option;
+        }
+        if (option.indexer) {
+          if (option.indexer.key.name === "integer") {
+            (arrayOptions ??= []).push(optionNode);
+          } else {
+            indexers.push(option.indexer);
+          }
+        }
+      }
+
+      if (pendingOption) {
+        // Expose a single provisional indexer to downstream copies/spreads while pending;
+        // defer multi-indexer merges, array diagnostics, and cross-operand checks until final.
+        intersection.indexer = indexers.length === 1 ? indexers[0] : undefined;
+        return pendingOption;
+      }
+
+      if (indexers.length === 0) {
+        intersection.indexer = undefined;
+      } else if (indexers.length === 1) {
+        intersection.indexer = indexers[0];
+      } else {
+        mergedIndexerValue ??= mergeModelTypes(
           ctx,
           undefined,
           node,
           indexers.map((x) => [x.value.node!, x.value]),
           initModel(node),
-        ),
-      };
-    }
+        );
+        intersection.indexer = {
+          key: indexers[0].key,
+          value: mergedIndexerValue,
+        };
+        if (isPendingIndexerFor(mergedIndexerValue, intersection)) {
+          return mergedIndexerValue;
+        }
+      }
+
+      if (arrayOptions) {
+        for (const optionNode of arrayOptions) {
+          reportCheckerDiagnostic(
+            createDiagnostic({
+              code: "intersect-invalid-index",
+              messageId: "array",
+              target: optionNode,
+            }),
+          );
+        }
+      }
+
+      if (indexers.length > 0) {
+        for (const [, option] of modelOptions) {
+          for (const prop of walkPropertiesInherited(option)) {
+            if (properties.get(prop.name)?.sourceProperty !== prop) continue;
+            for (const indexer of indexers) {
+              if (indexer !== option.indexer) {
+                checkPropertyCompatibleWithIndexer(indexer, prop, node);
+              }
+            }
+          }
+        }
+      }
+      return undefined;
+    });
     linkMapper(intersection, ctx.mapper);
     return finishType(intersection);
   }
@@ -5297,23 +5337,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           type.namespace?.models.set(type.name, type);
         }
 
-        // Evaluate the properties after
-        const hasPendingSpreads = checkModelProperties(ctx, node, type.properties, type);
-
-        if (isBase && !hasPendingSpreads && pendingIndexerWaiters.has(isBase)) {
-          const syncIsBaseIndexer = () => {
-            pendingWaitTarget.delete(type);
-            if (isPendingIndexerFor(isBase, type)) {
-              awaitIndexerDependency(type, isBase, syncIsBaseIndexer);
-              return;
-            }
-            if (isBase.indexer) {
-              type.indexer = isBase.indexer;
-            }
-            finishPendingIndexer(type);
-          };
-          syncIsBaseIndexer();
-        }
+        checkModelProperties(ctx, node, type.properties, type);
 
         decorators.push(...checkDecorators(ctx, type, node));
 
@@ -5640,20 +5664,24 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return undefined;
   }
 
-  function awaitIndexerDependency(model: Model, target: Type, callback: () => void) {
-    pendingWaitTarget.set(model, target);
-    pendingIndexerWaiters.get(model) ?? pendingIndexerWaiters.set(model, []);
-    awaitDependency(target, model, callback);
-  }
-
-  function finishPendingIndexer(model: Model) {
-    const waiters = pendingIndexerWaiters.get(model);
-    pendingIndexerWaiters.delete(model);
-    if (waiters) {
-      for (const waiter of waiters) {
-        waiter();
+  /** Retry when the returned dependency is ready. Notify consumers only after the final write. */
+  function resolveModelIndexer(model: Model, resolve: () => Type | undefined) {
+    function retry() {
+      pendingWaitTarget.delete(model);
+      const dependency = resolve();
+      if (dependency) {
+        pendingWaitTarget.set(model, dependency);
+        if (!pendingIndexerWaiters.has(model)) pendingIndexerWaiters.set(model, []);
+        awaitDependency(dependency, model, retry);
+        return;
+      }
+      const waiters = pendingIndexerWaiters.get(model);
+      if (waiters) {
+        pendingIndexerWaiters.delete(model);
+        for (const waiter of waiters) waiter();
       }
     }
+    retry();
   }
 
   function awaitDependency(dep: Type, awaitingModel: Model, callback: () => void) {
@@ -5800,42 +5828,6 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     return visitPair(source, target);
   }
 
-  function findCreatingSpreadDependency(
-    parentModel: Model,
-    spreadEntries: readonly PendingSpreadEntry[],
-  ): Type | undefined {
-    const creatingBase = findCreatingBase(parentModel);
-    if (creatingBase) {
-      return creatingBase;
-    }
-
-    for (const entry of spreadEntries) {
-      if (entry.sourceModel && isPendingIndexerFor(entry.sourceModel, parentModel)) {
-        return entry.sourceModel;
-      }
-    }
-
-    const inheritedIndexer = parentModel.baseModel ? findIndexer(parentModel.baseModel) : undefined;
-    if (!inheritedIndexer) {
-      return undefined;
-    }
-
-    for (const entry of spreadEntries) {
-      const indexer = entry.indexer ?? entry.sourceModel?.indexer;
-      if (indexer) {
-        const entryCreating = findPendingRelationDependency(
-          indexer.value,
-          inheritedIndexer.value,
-          parentModel,
-        );
-        if (entryCreating) {
-          return entryCreating;
-        }
-      }
-    }
-    return undefined;
-  }
-
   function onTypeResolved(type: Type, awaitingType: Type, callback: () => void) {
     const existing = waitingForResolution.get(type);
     if (existing) {
@@ -5884,7 +5876,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     node: ModelExpressionNode | ModelStatementNode | ModelDeclarationExpressionNode,
     properties: Map<string, ModelProperty>,
     parentModel: Model,
-  ): boolean {
+  ): void {
     let spreadEntries: PendingSpreadEntry[] | undefined;
     for (const prop of node.properties!) {
       if ("id" in prop) {
@@ -5901,10 +5893,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           parentModel,
         );
 
-        if (
-          findIndexer(parentModel)?.key.name === "integer" &&
-          (newProperties.length > 0 || additionalIndexer !== undefined)
-        ) {
+        if (newProperties.length > 0 && findIndexer(parentModel)?.key.name === "integer") {
           reportCheckerDiagnostic(
             createDiagnostic({
               code: "no-array-properties",
@@ -5939,46 +5928,94 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       }
     }
 
-    if (spreadEntries) {
-      const previousIndexer = parentModel.indexer;
-      let isPending = false;
-      const validateSpreadIndexers = () => {
-        pendingWaitTarget.delete(parentModel);
-        const pending = findCreatingSpreadDependency(parentModel, spreadEntries!);
-        if (pending) {
-          isPending = true;
-          awaitIndexerDependency(parentModel, pending, validateSpreadIndexers);
-          return;
+    const source = parentModel.sourceModel;
+    if (!spreadEntries && (!source || !pendingIndexerWaiters.has(source))) return;
+
+    const entries = spreadEntries ?? [];
+    const previousIndexer = parentModel.indexer;
+    function setProvisionalIndexer(
+      inherited: ModelIndexer | undefined,
+      spreads: readonly SpreadIndexerEntry[],
+      fallback: ModelIndexer | undefined,
+      isPending: (entry: SpreadIndexerEntry) => boolean,
+    ) {
+      if (!inherited) {
+        parentModel.indexer = spreads.length > 0 ? createSpreadIndexer(spreads) : fallback;
+        return;
+      }
+      const provisional = spreads.filter(
+        (other) =>
+          isPending(other) ||
+          findPendingRelationDependency(other.indexer.value, inherited.value, parentModel) ||
+          relation.isTypeAssignableTo(other.indexer.value, inherited.value, other.prop)[0],
+      );
+      parentModel.indexer = provisional.length > 0 ? createSpreadIndexer(provisional) : fallback;
+    }
+
+    resolveModelIndexer(parentModel, () => {
+      let pending = findCreatingBase(parentModel);
+      const pendingSourceEntries = new Set<Node>();
+      for (const entry of entries) {
+        if (entry.sourceModel && isPendingIndexerFor(entry.sourceModel, parentModel)) {
+          pending ??= entry.sourceModel;
+          pendingSourceEntries.add(entry.prop);
         }
-        const spreadIndexers: SpreadIndexerEntry[] = [];
-        for (const entry of spreadEntries!) {
-          const indexer = entry.indexer ?? entry.sourceModel?.indexer;
-          if (indexer) {
-            spreadIndexers.push({
-              prop: entry.prop,
-              indexer,
-              propertyMessages: entry.propertyMessages,
-            });
+      }
+
+      const fallback = source?.indexer ?? previousIndexer;
+      const inherited = parentModel.baseModel ? findIndexer(parentModel.baseModel) : undefined;
+      const array = (fallback ?? inherited)?.key.name === "integer";
+
+      const spreads: SpreadIndexerEntry[] = [];
+      for (const entry of entries) {
+        const indexer = entry.indexer ?? entry.sourceModel?.indexer;
+        if (!indexer) continue;
+        if (array) {
+          if (!pending) {
+            reportCheckerDiagnostic(
+              createDiagnostic({ code: "no-array-properties", target: entry.prop }),
+            );
+          }
+        } else {
+          spreads.push({ prop: entry.prop, indexer, propertyMessages: entry.propertyMessages });
+        }
+      }
+
+      if (pending) {
+        // Publish provisional indexers before returning so decorators, finish callbacks,
+        // and mutually recursive peers observe them without reporting early diagnostics.
+        parentModel.indexer = fallback;
+        if (!array && spreads.length > 0) {
+          setProvisionalIndexer(inherited, spreads, fallback, (entry) =>
+            pendingSourceEntries.has(entry.prop),
+          );
+        }
+        return pending;
+      }
+
+      if (!spreads.length) {
+        parentModel.indexer = fallback;
+      } else if (!inherited) {
+        parentModel.indexer = createSpreadIndexer(spreads);
+      } else {
+        for (const entry of spreads) {
+          const dependency = findPendingRelationDependency(
+            entry.indexer.value,
+            inherited.value,
+            parentModel,
+          );
+          if (dependency) {
+            // A recursive peer or decorator needs the shape before validation finishes.
+            // Exclude already incompatible siblings so they don't invalidate a cycle.
+            setProvisionalIndexer(inherited, spreads, fallback, (other) => other === entry);
+            return dependency;
           }
         }
-        if (spreadIndexers.length > 0) {
-          const inheritedIndexer = parentModel.baseModel
-            ? findIndexer(parentModel.baseModel)
-            : undefined;
-          const resolvedIndexer = inheritedIndexer
-            ? resolveInheritedSpreadIndexer(parentModel, inheritedIndexer, spreadIndexers, node)
-            : createSpreadIndexer(spreadIndexers);
-          parentModel.indexer =
-            resolvedIndexer ?? parentModel.sourceModel?.indexer ?? previousIndexer;
-        } else if (parentModel.sourceModel && !pendingIndexerWaiters.has(parentModel.sourceModel)) {
-          parentModel.indexer = parentModel.sourceModel.indexer ?? previousIndexer;
-        }
-        finishPendingIndexer(parentModel);
-      };
-      validateSpreadIndexers();
-      return isPending;
-    }
-    return false;
+        parentModel.indexer =
+          resolveInheritedSpreadIndexer(parentModel, inherited, spreads, node) ?? fallback;
+      }
+      return undefined;
+    });
   }
 
   function checkObjectValue(
