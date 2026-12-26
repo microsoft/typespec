@@ -14,6 +14,11 @@ export function stringLiteral(value: string): string {
   return `"${escaped.replaceAll('"', '\\"')}"`;
 }
 
+/** Render a JSON literal, such as a `const` or an `enum` value, as a TypeSpec literal type. */
+export function literalType(value: unknown): string {
+  return typeof value === "string" ? stringLiteral(value) : JSON.stringify(value);
+}
+
 export function getStringType(schema: SupportedOpenAPISchema): string {
   if ("contentEncoding" in schema && schema.contentEncoding === "base64") {
     return "bytes";

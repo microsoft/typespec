@@ -12,6 +12,7 @@ import type {
 import type { Context } from "../utils/context.js";
 import { getDecoratorsForSchema } from "../utils/decorators.js";
 import { generateDocs } from "../utils/docs.js";
+import { literalType } from "./common.js";
 import { generateDecorators, generateDirectives } from "./generate-decorators.js";
 import {
   getTypeSpecPrimitiveFromSchema,
@@ -59,7 +60,7 @@ function generateEnum(tsEnum: TypeSpecEnum): string {
   const schema = tsEnum.schema;
 
   if (schema.enum) {
-    definitions.push(...schema.enum.map((e) => `${JSON.stringify(e)},`));
+    definitions.push(...schema.enum.map((e) => `${printIdentifier(`${e}`, "disallow-reserved")},`));
   }
 
   definitions.push("}");
@@ -281,7 +282,7 @@ function generateUnion(union: TypeSpecUnion, context: Context): string {
     return value ? `${printIdentifier(`${value}`, "disallow-reserved")}: ` : "";
   };
   if (schema.enum) {
-    definitions.push(...schema.enum.map((e) => `${JSON.stringify(e)},`));
+    definitions.push(...schema.enum.map((e) => `${literalType(e)},`));
   } else if (schema.oneOf) {
     // Check if this is an SSE event union
     const isSSEEventUnion = union.decorators.some(

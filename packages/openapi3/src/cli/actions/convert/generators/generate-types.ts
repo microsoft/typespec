@@ -11,7 +11,7 @@ import {
   normalizeObjectValueToTSValueExpression,
 } from "../utils/decorators.js";
 import { getScopeAndName } from "../utils/get-scope-and-name.js";
-import { getStringType } from "./common.js";
+import { getStringType, literalType } from "./common.js";
 import { generateDecorators } from "./generate-decorators.js";
 
 export class SchemaToExpressionGenerator {
@@ -143,7 +143,7 @@ export class SchemaToExpressionGenerator {
       }
       type = types.join(" | ");
     } else if (schema.const !== undefined) {
-      type = JSON.stringify(schema.const);
+      type = literalType(schema.const);
     } else if (schema.enum) {
       type = getEnum(schema.enum);
     } else if (schema.anyOf?.length) {
@@ -664,5 +664,5 @@ function getNumberType(schema: SupportedOpenAPISchema): string {
 }
 
 function getEnum(schemaEnum: (string | number | boolean | null)[]): string {
-  return schemaEnum.map((e) => JSON.stringify(e)).join(" | ");
+  return schemaEnum.map(literalType).join(" | ");
 }
