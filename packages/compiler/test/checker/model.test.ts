@@ -8,6 +8,7 @@ import {
   expectDiagnosticEmpty,
   expectDiagnostics,
   extractCursor,
+  extractSquiggles,
   mockFile,
   t,
 } from "../../src/testing/index.js";
@@ -1057,6 +1058,214 @@ describe("spread", () => {
       code: "spread-model",
       message: "Cannot spread properties of non-model type.",
     });
+  });
+
+  // https://github.com/microsoft/typespec/issues/6983
+  it("emits a diagnostic when derived model spreads incompatible Record", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ~~~...Record<int32>~~~;
+      }
+    `);
+    const diagnostics = await Tester.diagnose(source);
+    expectDiagnostics(diagnostics, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      pos,
+      end,
+    });
+  });
+
+  it("allows derived model to narrow inherited Record to literal subtype", async () => {
+    const { B } = await Tester.compile(t.code`
+      model A {
+        ...Record<string>;
+      }
+      model ${t.model("B")} extends A {
+        ...Record<"abc">;
+      }
+    `);
+    ok(isRecordModelType(B));
+    strictEqual(B.indexer?.value.kind, "String");
+    strictEqual(B.indexer?.value.value, "abc");
+  });
+
+  it("emits a diagnostic when derived model widens inherited Record", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ~~~...Record<string | int32>~~~;
+      }
+    `);
+    const diagnostics = await Tester.diagnose(source);
+    expectDiagnostics(diagnostics, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'string | int32' is not assignable to type 'string'",
+      pos,
+      end,
+    });
+  });
+
+  it("validates derived Record spread against nearest inherited indexer", async () => {
+    const validDiagnostics = await Tester.diagnose(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ...Record<"a" | "b">;
+      }
+      model C extends B {
+        ...Record<"a">;
+      }
+    `);
+    expectDiagnosticEmpty(validDiagnostics);
+
+    const { source, pos, end } = extractSquiggles(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ...Record<"a" | "b">;
+      }
+      model C extends B {
+        ~~~...Record<"c">~~~;
+      }
+    `);
+    const invalidDiagnostics = await Tester.diagnose(source);
+    expectDiagnostics(invalidDiagnostics, {
+      code: "incompatible-indexer",
+      message:
+        'Property is incompatible with indexer:\n  Type \'"c"\' is not assignable to type \'"a" | "b"\'',
+      pos,
+      end,
+    });
+  });
+
+  it("reports diagnostic on offending spread when derived model has multiple record spreads", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ...Record<"a">;
+        ~~~...Record<int32>~~~;
+      }
+    `);
+    const diagnostics = await Tester.diagnose(source);
+    expectDiagnostics(diagnostics, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      pos,
+      end,
+    });
+  });
+
+  it("does not cascade diagnostics to further-derived models when derived Record spread is invalid", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ~~~...Record<int32>~~~;
+      }
+      model C extends B {
+        x: "hello";
+      }
+    `);
+    const diagnostics = await Tester.diagnose(source);
+    expectDiagnostics(diagnostics, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      pos,
+      end,
+    });
+  });
+
+  it("avoids duplicate diagnostics when spread model has matching incompatible property and Record", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model Source {
+        x: int32;
+        ...Record<int32>;
+      }
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ~~~...Source~~~;
+      }
+    `);
+    const diagnostics = await Tester.diagnose(source);
+    expectDiagnostics(diagnostics, {
+      code: "incompatible-indexer",
+      message:
+        "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      pos,
+      end,
+    });
+  });
+
+  it("reports distinct diagnostics when spread model has different incompatible property or target indexer", async () => {
+    const diffProp = await Tester.diagnose(`
+      model Source {
+        x: boolean;
+        ...Record<int32>;
+      }
+      model A {
+        ...Record<string>;
+      }
+      model B extends A {
+        ...Source;
+      }
+    `);
+    expectDiagnostics(diffProp, [
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'boolean' is not assignable to type 'string'",
+      },
+    ]);
+
+    const diffTarget = await Tester.diagnose(`
+      model Base {
+        ...Record<string>;
+      }
+      model Narrow extends Base {
+        ...Record<"ok">;
+      }
+      model Source {
+        x: int32;
+        ...Record<int32>;
+      }
+      model Copy is Narrow {
+        ...Source;
+      }
+    `);
+    expectDiagnostics(diffTarget, [
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'string'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type '\"ok\"'",
+      },
+    ]);
   });
 });
 

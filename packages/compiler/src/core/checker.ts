@@ -5383,12 +5383,16 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       return;
     }
 
-    const [valid, diagnostics] = relation.isTypeAssignableTo(
-      property.type,
-      indexer.value,
-      diagnosticTarget,
-    );
-    if (!valid)
+    checkTypeCompatibleWithIndexer(indexer, property.type, diagnosticTarget);
+  }
+
+  function checkTypeCompatibleWithIndexer(
+    indexer: ModelIndexer,
+    type: Type,
+    diagnosticTarget: Node,
+  ): boolean {
+    const [valid, diagnostics] = relation.isTypeAssignableTo(type, indexer.value, diagnosticTarget);
+    if (!valid) {
       reportCheckerDiagnostic(
         createDiagnostic({
           code: "incompatible-indexer",
@@ -5399,6 +5403,8 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
               : diagnosticTarget,
         }),
       );
+    }
+    return valid;
   }
 
   function checkModelProperties(
@@ -5436,16 +5442,29 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
           continue;
         }
 
+        let suppressedIndexer: ModelIndexer | undefined;
         if (additionalIndexer) {
-          if (spreadIndexers) {
-            spreadIndexers.push(additionalIndexer);
+          const inheritedIndexer = parentModel.baseModel
+            ? findIndexer(parentModel.baseModel)
+            : undefined;
+          const isIndexerCompatible =
+            !inheritedIndexer ||
+            checkTypeCompatibleWithIndexer(inheritedIndexer, additionalIndexer.value, prop);
+          if (isIndexerCompatible) {
+            (spreadIndexers ??= []).push(additionalIndexer);
           } else {
-            spreadIndexers = [additionalIndexer];
+            suppressedIndexer = inheritedIndexer;
           }
         }
         for (const newProp of newProperties) {
           linkIndirectMember(ctx, node, newProp);
-          checkPropertyCompatibleWithModelIndexer(parentModel, newProp, prop);
+          if (
+            !suppressedIndexer ||
+            newProp.type !== additionalIndexer?.value ||
+            findIndexer(parentModel)?.value !== suppressedIndexer.value
+          ) {
+            checkPropertyCompatibleWithModelIndexer(parentModel, newProp, prop);
+          }
           defineProperty(properties, newProp, prop);
         }
       }
