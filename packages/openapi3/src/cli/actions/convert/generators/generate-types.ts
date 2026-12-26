@@ -11,7 +11,7 @@ import {
   normalizeObjectValueToTSValueExpression,
 } from "../utils/decorators.js";
 import { getScopeAndName } from "../utils/get-scope-and-name.js";
-import { getStringType } from "./common.js";
+import { getStringType, stringLiteral } from "./common.js";
 import { generateDecorators } from "./generate-decorators.js";
 
 export class SchemaToExpressionGenerator {
@@ -293,45 +293,41 @@ export class SchemaToExpressionGenerator {
     callingScope: string[],
     context?: Context,
   ): string {
-    const requiredProps: string[] = schema.required || [];
-    let properties: Record<string, Refable<SupportedOpenAPISchema>> = {};
-    const baseTypes: string[] = [];
+    const required: string[] = [];
+    const properties: Record<string, Refable<SupportedOpenAPISchema>> = {};
+    const references: string[] = [];
 
-    for (const member of schema.allOf || []) {
+    // The properties next to `allOf` are part of the type too
+    for (const member of [...(schema.allOf ?? []), schema]) {
       if ("$ref" in member) {
         // If it's a $ref, process it as inheritance/extension and add to the list
-        baseTypes.push(this.getRefName(member.$ref, callingScope));
+        references.push(member.$ref);
       } else if (member.properties) {
-        properties = { ...properties, ...member.properties };
-        if (member.required) {
-          requiredProps.push(...member.required);
-        }
+        Object.assign(properties, member.properties);
+      }
+      if ("required" in member && member.required) {
+        required.push(...member.required);
       }
     }
 
-    const props: string[] = [];
-    for (const name of Object.keys(properties)) {
-      const isOptional = !requiredProps.includes(name) ? "?" : "";
-      const type = this.generateTypeFromRefableSchema(
-        properties[name],
-        callingScope,
-        false,
-        undefined,
-        context,
+    const types = references.map((ref) => {
+      const type = this.getRefName(ref, callingScope);
+      const inherited = flattenAllOf({ $ref: ref }, context);
+      // An intersection cannot have the same property twice
+      const overridden = Object.keys(properties).filter((name) =>
+        inherited.some((s) => s.properties && Object.hasOwn(s.properties, name)),
       );
-      props.push(`${printIdentifier(name)}${isOptional}: ${type}`);
+      // Overriding a property doesn't make it optional
+      required.push(...inherited.flatMap((s) => s.required ?? []));
+      return overridden.length > 0
+        ? `OmitProperties<${type}, ${overridden.map(stringLiteral).join(" | ")}>`
+        : type;
+    });
+    if (types.length === 0 || Object.keys(properties).length > 0) {
+      const ownSchema = { type: "object", properties, required } as SupportedOpenAPISchema;
+      types.push(this.getObjectType(ownSchema, callingScope, false, undefined, context));
     }
-
-    if (baseTypes.length > 0 && props.length > 0) {
-      // When there are both inherited types and properties
-      return `${baseTypes.join(" & ")} & {${props.join("; ")}}`;
-    } else if (baseTypes.length > 0) {
-      // When there are only inherited types
-      return baseTypes.join(" & ");
-    } else {
-      // When there are only properties
-      return `{${props.join("; ")}}`;
-    }
+    return types.join(" & ");
   }
 
   private stripDefaultsFromSchema(
@@ -551,6 +547,24 @@ export class SchemaToExpressionGenerator {
     }
     return objectBody;
   }
+}
+
+/** Resolves a schema into the list of inline schemas that it is made of through references and `allOf`. */
+function flattenAllOf(
+  schema: Refable<SupportedOpenAPISchema>,
+  context: Context | undefined,
+  visitedRefs = new Set<string>(),
+): SupportedOpenAPISchema[] {
+  if ("$ref" in schema) {
+    if (visitedRefs.has(schema.$ref)) return [];
+    visitedRefs.add(schema.$ref);
+    const target = context?.getSchemaByRef(schema.$ref);
+    return target ? flattenAllOf(target, context, visitedRefs) : [];
+  }
+  return [
+    schema,
+    ...(schema.allOf ?? []).flatMap((member) => flattenAllOf(member, context, visitedRefs)),
+  ];
 }
 
 export function isReferencedEnumType(
