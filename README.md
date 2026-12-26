@@ -32,9 +32,9 @@ tsp vs install
 
 ## [Usage](https://typespec.io/docs#create-first-typespec-project)
 
-### TypeSpec to OpenAPI 3.0 Example
+### TypeSpec to OpenAPI 3.1 Example
 
-This example uses the `@typespec/http`, `@typespec/rest`, and `@typespec/openapi3` libraries to define a basic REST service and generate an OpenAPI 3.0 document from it.
+This example uses the `@typespec/http`, `@typespec/rest`, and `@typespec/openapi3` libraries to define a basic REST service and generate an OpenAPI 3.1 document from it.
 
 Run the following command and select "Generic REST API":
 
@@ -82,13 +82,13 @@ Install the dependencies of main.tsp:
 tsp install
 ```
 
-Compile it to OpenAPI 3.0:
+Compile it to OpenAPI 3.1:
 
 ```
 tsp compile main.tsp --emit @typespec/openapi3
 ```
 
-You can find the emitted OpenAPI output in `./tsp-output/openapi.json`.
+You can find the emitted OpenAPI output in `./tsp-output/schema/openapi.yaml`.
 
 ## Advanced Scenarios
 
