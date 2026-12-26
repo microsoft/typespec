@@ -2579,9 +2579,13 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
       }
 
       if (indexers.length > 0) {
+        const checkedProps = new Set<ModelProperty>();
         for (const [, option] of modelOptions) {
           for (const prop of walkPropertiesInherited(option)) {
-            if (properties.get(prop.name)?.sourceProperty !== prop) continue;
+            if (properties.get(prop.name)?.sourceProperty !== prop || checkedProps.has(prop)) {
+              continue;
+            }
+            checkedProps.add(prop);
             for (const indexer of indexers) {
               if (indexer !== option.indexer) {
                 checkPropertyCompatibleWithIndexer(indexer, prop, node);

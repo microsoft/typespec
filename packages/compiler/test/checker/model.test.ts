@@ -2390,6 +2390,116 @@ describe("spread", () => {
     });
     strictEqual(RecoveredChild.indexer, undefined);
   });
+
+  it("checks inherited intersection properties once against other operand indexers", async () => {
+    const { source, pos, end } = extractSquiggles(`
+      model Val {}
+      model Base { x: int32; }
+      model A extends Base { ...Record<Val>; }
+      model B extends Base { ...Record<Val>; }
+      alias Result = ~~~A & B~~~;
+    `);
+    expectDiagnostics(await Tester.diagnose(source), [
+      { code: "intersect-duplicate-property", pos, end },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'Val'",
+        pos,
+        end,
+      },
+    ]);
+
+    for (const [expr, expectedTarget] of [
+      ["A & B", "V2"],
+      ["B & A", "V1"],
+    ] as const) {
+      const diags = await Tester.diagnose(`
+        model V1 { a: string; }
+        model V2 { b: boolean; }
+        model Base { x: int32; }
+        model A extends Base { ...Record<V1>; }
+        model B extends Base { ...Record<V2>; }
+        alias Result = ${expr};
+      `);
+      expectDiagnostics(diags, [
+        { code: "intersect-duplicate-property" },
+        {
+          code: "incompatible-indexer",
+          message: `Property is incompatible with indexer:\n  Type 'int32' is not assignable to type '${expectedTarget}'`,
+        },
+      ]);
+    }
+
+    const distinctPropsDiags = await Tester.diagnose(`
+      model V1 { a: string; }
+      model V2 { b: boolean; }
+      model A { x: int32; }
+      model B { x: boolean; ...Record<V2>; }
+      model C { ...Record<V1>; }
+      alias Result = A & B & C;
+    `);
+    expectDiagnostics(distinctPropsDiags, [
+      { code: "intersect-duplicate-property" },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'V2'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'V1'",
+      },
+    ]);
+
+    const multiIndexerDiags = await Tester.diagnose(`
+      model V1 { a: string; }
+      model V2 { b: boolean; }
+      model Base { x: int32; }
+      model A extends Base {}
+      model B extends Base { ...Record<V1>; }
+      model C extends Base { ...Record<V2>; }
+      alias Result = A & B & C;
+    `);
+    expectDiagnostics(multiIndexerDiags, [
+      { code: "intersect-duplicate-property" },
+      { code: "intersect-duplicate-property" },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'V1'",
+      },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'V2'",
+      },
+    ]);
+  });
+
+  it("checks inherited intersection properties once when an operand indexer is pending", async () => {
+    const diags = await Tester.diagnose(`
+      model Expected { name: string; }
+      model Mid { name: string; link: Result; }
+      model BaseMid { ...Record<Expected>; }
+      model Holder extends BaseMid { ...Record<Mid>; }
+      model Base { x: int32; }
+      model A extends Base { ...Holder; }
+      model B extends Base { ...Holder; }
+      alias Result = A & B;
+    `);
+    expectDiagnostics(diags, [
+      { code: "intersect-duplicate-property" },
+      { code: "intersect-duplicate-property" },
+      { code: "intersect-duplicate-property" },
+      {
+        code: "incompatible-indexer",
+        message:
+          "Property is incompatible with indexer:\n  Type 'int32' is not assignable to type 'Mid'",
+      },
+    ]);
+  });
 });
 
 describe("property circular references", () => {
