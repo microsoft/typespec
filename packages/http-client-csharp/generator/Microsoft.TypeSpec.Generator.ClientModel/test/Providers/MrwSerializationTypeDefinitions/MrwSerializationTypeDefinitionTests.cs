@@ -1202,6 +1202,59 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
         }
 
         [Test]
+        public void TestUriSerializationStatementSupportsRelativeUri()
+        {
+            MockHelpers.LoadMockGenerator();
+            var statement = MrwSerializationTypeDefinition.SerializeJsonValueCore(
+                typeof(Uri),
+                new VariableExpression(typeof(Uri), "value"),
+                new ScopedApi<Utf8JsonWriter>(new VariableExpression(typeof(Utf8JsonWriter), "writer")),
+                new ScopedApi<ModelReaderWriterOptions>(new VariableExpression(typeof(ModelReaderWriterOptions), "options")),
+                SerializationFormat.Default);
+
+            // AbsoluteUri throws InvalidOperationException for relative Uris, which the generated reader accepts.
+            Assert.AreEqual(
+                "writer.WriteStringValue(value.IsAbsoluteUri ? value.AbsoluteUri : value.OriginalString);\n",
+                statement.ToDisplayString());
+        }
+
+        [TestCase(true, true, true)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        public void TestReadOnlyUriPropertyIsNullCheckedWhenRequired(bool isRequired, bool isReadOnly, bool expectNullCheck)
+        {
+            MockHelpers.LoadMockGenerator();
+            var inputModel = InputFactory.Model("TestModel", properties:
+            [
+                InputFactory.Property("link", InputPrimitiveType.Url, isRequired: isRequired, isReadOnly: isReadOnly)
+            ]);
+
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+            var method = serialization.BuildJsonModelWriteCoreMethod();
+            var body = string.Join("\n", method.BodyStatements!.Select(s => s.ToDisplayString()));
+
+            Assert.AreEqual(expectNullCheck, body.Contains("Link != null"));
+            Assert.IsTrue(body.Contains("Link.IsAbsoluteUri ? Link.AbsoluteUri : Link.OriginalString"));
+        }
+
+        [Test]
+        public void TestRequiredReadOnlyNullableUriWritesNullWhenNull()
+        {
+            MockHelpers.LoadMockGenerator();
+            var inputModel = InputFactory.Model("TestModel", properties:
+            [
+                InputFactory.Property("link", new InputNullableType(InputPrimitiveType.Url), isRequired: true, isReadOnly: true)
+            ]);
+
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+            var method = serialization.BuildJsonModelWriteCoreMethod();
+            var body = string.Join("\n", method.BodyStatements!.Select(s => s.ToDisplayString()));
+
+            Assert.IsTrue(body.Contains("Link != null"));
+            Assert.IsTrue(body.Contains("writer.WriteNull(\"link\"u8)"));
+        }
+
+        [Test]
         public void ModelPropertiesAreNotEvaluatedInConstructor()
         {
             MockHelpers.LoadMockGenerator();
