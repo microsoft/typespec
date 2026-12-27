@@ -243,6 +243,74 @@ describe("imports", () => {
       testCompleteLibrary(` import "~~~@typespec┆~~~"`));
     it("complete in middle of import", () => testCompleteLibrary(` import "~~~@typespec┆libr~~~"`));
 
+    describe("sub-path exports", () => {
+      async function completeLibraryExports(code: string, exports: unknown) {
+        const { source, pos, end } = extractSquiggles(code);
+        const completions = await complete(source, undefined, {
+          "test/package.json": JSON.stringify({ dependencies: { "@typespec/library1": "~0.1.0" } }),
+          "test/node_modules/@typespec/library1/package.json": JSON.stringify({
+            tspMain: "./lib/main.tsp",
+            exports,
+          }),
+          "test/node_modules/@typespec/library1/lib/main.tsp": "",
+          "test/node_modules/@typespec/library1/lib/streams.tsp": "",
+          "test/node_modules/@typespec/library1/dist/index.js": "",
+        });
+        const range = {
+          start: { character: pos, line: 0 },
+          end: { character: end - 1, line: 0 },
+        };
+        const expected = (label: string) => ({
+          label,
+          kind: CompletionItemKind.Module,
+          textEdit: { newText: label, range },
+        });
+        return { completions, expected };
+      }
+
+      it.each([` import "~~~┆~~~"`, ` import "~~~@typespec/library1/┆str~~~"`])(
+        "completes sub-paths TypeSpec can import: %s",
+        async (code) => {
+          const { completions, expected } = await completeLibraryExports(code, {
+            ".": { typespec: "./lib/main.tsp" },
+            "./streams": { typespec: "./lib/streams.tsp", default: "./dist/index.js" },
+            "./nested/streams": { import: "./dist/index.js", typespec: "./lib/streams.tsp" },
+            "./string": "./lib/streams.tsp",
+            "./js": { typespec: "./dist/index.js" },
+          });
+          check(
+            completions,
+            [
+              expected("@typespec/library1"),
+              expected("@typespec/library1/streams"),
+              expected("@typespec/library1/nested/streams"),
+              expected("@typespec/library1/string"),
+              expected("@typespec/library1/js"),
+            ],
+            { allowAdditionalCompletions: false },
+          );
+        },
+      );
+
+      it.each([
+        ["JavaScript only", { "./testing": { default: "./dist/index.js" } }],
+        ["JavaScript only string", { "./testing": "./dist/index.js" }],
+        ["null", { "./internal": null }],
+        ["null condition", { "./internal": { typespec: null } }],
+        ["wildcard", { "./*": { typespec: "./lib/main.tsp" } }],
+        ["missing file", { "./missing": { typespec: "./lib/missing.tsp" } }],
+        ["conditions without sub-paths", { typespec: "./lib/main.tsp" }],
+        ["string without sub-paths", "./lib/main.tsp"],
+        ["null exports", null],
+      ])("completes only the library name: %s", async (_, exports) => {
+        const { completions, expected } = await completeLibraryExports(
+          ` import "~~~┆~~~"`,
+          exports,
+        );
+        check(completions, [expected("@typespec/library1")], { allowAdditionalCompletions: false });
+      });
+    });
+
     it("doesn't include imports when there is no project package.json", async () => {
       const completions = await complete(` import "┆ `);
 

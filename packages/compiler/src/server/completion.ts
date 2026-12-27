@@ -5,6 +5,7 @@ import { getDeprecationDetails } from "../core/deprecation.js";
 import { compilerAssert, getSourceLocation } from "../core/diagnostics.js";
 import { getLocationContext } from "../core/helpers/location-context.js";
 import { printIdentifier } from "../core/helpers/syntax-utils.js";
+import { createResolveModuleHost } from "../core/module-host.js";
 import { getFirstAncestor, positionInRange } from "../core/parser.js";
 import {
   getAnyExtensionFromPath,
@@ -26,6 +27,7 @@ import type {
 } from "../core/types.js";
 import { NodeFlags, SymbolFlags, SyntaxKind } from "../core/types.js";
 
+import { ResolveModuleError, resolveModule } from "../module-resolver/index.js";
 import type { PackageJson } from "../types/package-json.js";
 import { findProjectRoot, loadFile } from "../utils/io.js";
 import { resolveTspMain } from "../utils/misc.js";
@@ -269,11 +271,33 @@ async function loadPackageJson(host: CompilerHost, path: string): Promise<Packag
   const [libPackageJson] = await loadFile(host, path, JSON.parse, () => {});
   return libPackageJson;
 }
-/** Check if the folder given has a package.json which has a tspMain. */
-async function isTspLibraryPackage(host: CompilerHost, dir: string) {
-  const libPackageJson = await loadPackageJson(host, resolvePath(dir, "package.json"));
 
-  return resolveTspMain(libPackageJson) !== undefined;
+/** List the sub-path exports of a library that TypeSpec can import. (e.g. `@typespec/http/streams`) */
+async function listLibrarySubpathImports(
+  host: CompilerHost,
+  baseDir: string,
+  library: string,
+  { exports }: PackageJson,
+): Promise<string[]> {
+  const imports: string[] = [];
+  for (const [subpath, target] of Object.entries(exports ?? {})) {
+    if (!subpath.startsWith("./") || subpath.includes("*")) continue;
+    // A string target has no `typespec` condition so ignore it if it isn't a TypeSpec file.
+    if (typeof target === "string" && !target.endsWith(".tsp")) continue;
+
+    const specifier = library + subpath.slice(1);
+    try {
+      await resolveModule(createResolveModuleHost(host), specifier, {
+        baseDir,
+        conditions: ["typespec"],
+        fallbackOnMissingCondition: true,
+      });
+      imports.push(specifier);
+    } catch (e) {
+      if (!(e instanceof ResolveModuleError)) throw e;
+    }
+  }
+  return imports;
 }
 
 async function addLibraryImportCompletion(
@@ -296,16 +320,28 @@ async function addLibraryImportCompletion(
     }
     for (const dependency of dependencies) {
       const dependencyDir = resolvePath(projectRoot, "node_modules", dependency);
-      if (await isTspLibraryPackage(program.host, dependencyDir)) {
+      const libPackageJson = await loadPackageJson(
+        program.host,
+        resolvePath(dependencyDir, "package.json"),
+      );
+      if (resolveTspMain(libPackageJson) !== undefined) {
         const range = {
           start: file.file.getLineAndCharacterOfPosition(node.pos + 1),
           end: file.file.getLineAndCharacterOfPosition(node.end - 1),
         };
-        completions.items.push({
-          textEdit: TextEdit.replace(range, dependency),
-          label: dependency,
-          kind: CompletionItemKind.Module,
-        });
+        const subpaths = await listLibrarySubpathImports(
+          program.host,
+          projectRoot,
+          dependency,
+          libPackageJson,
+        );
+        for (const label of [dependency, ...subpaths]) {
+          completions.items.push({
+            textEdit: TextEdit.replace(range, label),
+            label,
+            kind: CompletionItemKind.Module,
+          });
+        }
       }
     }
   }
