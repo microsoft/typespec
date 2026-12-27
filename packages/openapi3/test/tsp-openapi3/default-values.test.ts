@@ -167,6 +167,7 @@ it.each<[string, OpenAPISchema3_1]>([
 });
 
 it("leaves out a null default that the type doesn't allow", async () => {
+  expect(await renderProperty({ allOf: [{}], default: null as any })).toContain("prop?: {};");
   expect(await renderProperty({ type: "string", default: null as any })).toContain(
     "prop?: string;",
   );

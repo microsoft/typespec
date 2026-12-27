@@ -433,7 +433,8 @@ function acceptsNull(
     schema.const === null ||
     (schema.enum as unknown[] | undefined)?.includes(null) === true ||
     [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].some(memberAcceptsNull) ||
-    (schema.allOf?.length === 1 && memberAcceptsNull(schema.allOf[0]))
+    // Inline members of `allOf` become an object type
+    (schema.allOf?.length === 1 && "$ref" in schema.allOf[0] && memberAcceptsNull(schema.allOf[0]))
   );
 }
 
