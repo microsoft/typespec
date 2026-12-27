@@ -794,6 +794,21 @@ interface Bar {
       });
     });
 
+    it("moves mixed block and line comments in empty parameter list on their own line", async () => {
+      await assertFormat({
+        code: `
+op foo(/* block */ // line
+): string;
+`,
+        expected: `
+op foo(
+  /* block */
+  // line
+): string;
+`,
+      });
+    });
+
     it("keeps block comment in empty parameter list", async () => {
       await assertFormat({
         code: `
