@@ -766,6 +766,34 @@ op foo(
       });
     });
 
+    it("keeps line comments in empty parameter list on their own line", async () => {
+      await assertFormat({
+        code: `
+op foo(// comment
+): string;
+
+interface Bar {
+  baz(
+      // first
+      // second
+  ): void;
+}
+`,
+        expected: `
+op foo(
+  // comment
+): string;
+
+interface Bar {
+  baz(
+    // first
+    // second
+  ): void;
+}
+`,
+      });
+    });
+
     it("keeps block comment in empty parameter list", async () => {
       await assertFormat({
         code: `
