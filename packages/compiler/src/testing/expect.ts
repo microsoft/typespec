@@ -123,31 +123,38 @@ export function expectDiagnostics(
       return false;
     }
 
+    // Later expectations can still claim diagnostics that would otherwise
+    // be reported as mismatches for the first failed expectation.
+    let firstUnmatched: number | undefined;
     for (let i = 0; i < array.length; i++) {
       if (!tryMatch(i, new Array<boolean>(diagnostics.length).fill(false))) {
-        const expectation = array[i];
-        const candidate =
-          diagnostics.find(
-            (diagnostic, index) =>
-              diagToExp[index] === -1 &&
-              (expectation.code === undefined || diagnostic.code === expectation.code) &&
-              !diagnosticMatches(diagnostic, expectation),
-          ) ??
-          diagnostics.find(
-            (diagnostic) =>
-              diagnostic.code === expectation.code && !diagnosticMatches(diagnostic, expectation),
-          );
-        if (candidate !== undefined) {
-          assertDiagnosticMatch(candidate, expectation, i, diagnostics);
-        }
-        const expected = JSON.stringify(expectation, (_key, value) =>
-          value instanceof RegExp ? value.toString() : value,
-        );
-        const sep = "-".repeat(100);
-        fail(
-          `Expected diagnostic at index ${i} (${expected}) was not found.\nDiagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`,
-        );
+        firstUnmatched ??= i;
       }
+    }
+    if (firstUnmatched !== undefined) {
+      const i = firstUnmatched;
+      const expectation = array[i];
+      const candidate =
+        diagnostics.find(
+          (diagnostic, index) =>
+            diagToExp[index] === -1 &&
+            (expectation.code === undefined || diagnostic.code === expectation.code) &&
+            !diagnosticMatches(diagnostic, expectation),
+        ) ??
+        diagnostics.find(
+          (diagnostic) =>
+            diagnostic.code === expectation.code && !diagnosticMatches(diagnostic, expectation),
+        );
+      if (candidate !== undefined) {
+        assertDiagnosticMatch(candidate, expectation, i, diagnostics, false);
+      }
+      const expected = JSON.stringify(expectation, (_key, value) =>
+        value instanceof RegExp ? value.toString() : value,
+      );
+      const sep = "-".repeat(100);
+      fail(
+        `Expected diagnostic at index ${i} (${expected}) was not found.\nDiagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`,
+      );
     }
     return;
   }
@@ -162,6 +169,7 @@ function assertDiagnosticMatch(
   expectation: DiagnosticMatch,
   i: number,
   diagnostics: readonly Diagnostic[],
+  fixedOrder = true,
 ) {
   const sep = "-".repeat(100);
   const message = `Diagnostics found:\n${sep}\n${formatDiagnostics(diagnostics)}\n${sep}`;
@@ -176,7 +184,7 @@ function assertDiagnosticMatch(
   if (expectation.message !== undefined) {
     matchStrOrRegex(
       diagnostic.message,
-      expectation.message,
+      fixedOrder ? expectation.message : freshPattern(expectation.message),
       `Diagnostic at index ${i} has non matching message.\nExpected: ${expectation.message}\nActual: ${diagnostic.message}\n${message}`,
     );
   }
@@ -202,7 +210,9 @@ function assertDiagnosticMatch(
         source.file.path,
         typeof expectation.file === "string"
           ? resolveVirtualPath(expectation.file)
-          : expectation.file,
+          : fixedOrder
+            ? expectation.file
+            : freshPattern(expectation.file),
         `Diagnostics at index ${i} has non matching file.\n${message}`,
       );
     }
@@ -268,17 +278,19 @@ function diagnosticMatches(diagnostic: Diagnostic, expectation: DiagnosticMatch)
   return true;
 }
 
+function freshPattern<T extends string | RegExp>(value: T): T | RegExp {
+  return value instanceof RegExp && (value.global || value.sticky) ? new RegExp(value) : value;
+}
+
 function strOrRegexMatches(value: string, expectation: string | RegExp): boolean {
   if (typeof expectation === "string") return value === expectation;
-  return (expectation.global || expectation.sticky ? new RegExp(expectation) : expectation).test(
-    value,
-  );
+  return freshPattern(expectation).test(value);
 }
 
 function matchStrOrRegex(value: string, expectation: string | RegExp, assertMessage: string) {
   if (typeof expectation === "string") {
     strictEqual(value, expectation, assertMessage);
   } else {
-    match(value, new RegExp(expectation), assertMessage);
+    match(value, expectation, assertMessage);
   }
 }

@@ -13,10 +13,39 @@ function makeDiagnostic(code: string, message = `Message for ${code}`): Diagnost
 }
 
 describe("compiler: testing: expectDiagnostics", () => {
+  it("reserves matching diagnostics before reporting an unordered mismatch", () => {
+    const one = makeDiagnostic("a", "one");
+    const wrong = makeDiagnostic("a", "wrong");
+    for (const diagnostics of [
+      [one, wrong],
+      [wrong, one],
+    ]) {
+      expect(() =>
+        expectDiagnostics(
+          diagnostics,
+          [
+            { code: "a", message: "two" },
+            { code: "a", message: "one" },
+          ],
+          { fixedOrder: false },
+        ),
+      ).toThrow(/Expected: two\s+Actual: wrong/);
+    }
+  });
+
+  it("respects a sticky regex's starting position in ordered mode", () => {
+    const pattern = /x/y;
+    pattern.lastIndex = 1;
+    expectDiagnostics([makeDiagnostic("a", "ax")], { message: pattern });
+  });
+
   it("reports a same-code mismatch even if a broader expectation matched it", () => {
     const a = makeDiagnostic("a", "actual");
     const b = makeDiagnostic("b", "other");
-    for (const diagnostics of [[a, b], [b, a]]) {
+    for (const diagnostics of [
+      [a, b],
+      [b, a],
+    ]) {
       expect(() =>
         expectDiagnostics(diagnostics, [{}, { code: "a", message: "expected" }], {
           fixedOrder: false,
