@@ -5,7 +5,7 @@ import { getRawTextWithCache } from "../core/helpers/raw-text-cache.js";
 import { printIdentifier } from "../core/helpers/syntax-utils.js";
 import { getEntityName, getTypeName, isStdNamespace } from "../core/helpers/type-name-utils.js";
 import type { Program } from "../core/program.js";
-import { getFullyQualifiedSymbolName } from "../core/type-utils.js";
+import { getFullyQualifiedSymbolName, isErrorType } from "../core/type-utils.js";
 import type {
   AliasStatementNode,
   Decorator,
@@ -46,6 +46,13 @@ export async function getSymbolSignature(
       return fence(`alias ${await getAliasSignature(decl)}`);
   }
   const entity = sym.type ?? (decl ? program.checker.getTypeOrValueForNode(decl) : null);
+  if (entity === null && decl?.kind === SyntaxKind.ConstStatement && decl.type) {
+    // An invalid const has no value, but its declared type is still known.
+    const type = program.checker.getTypeForNode(decl.type);
+    if (!isErrorType(type)) {
+      return fence(`const ${sym.name}: ${getTypeName(type)}`);
+    }
+  }
   return getEntitySignature(sym, entity, options);
 }
 
