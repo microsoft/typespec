@@ -160,6 +160,10 @@ namespace SampleTypeSpec
                 }
                 if (prop.NameEquals("choice"u8))
                 {
+                    if (prop.Value.ValueKind == JsonValueKind.Null)
+                    {
+                        continue;
+                    }
                     choice = new PreviewExtensibleChoice(prop.Value.GetString());
                     continue;
                 }

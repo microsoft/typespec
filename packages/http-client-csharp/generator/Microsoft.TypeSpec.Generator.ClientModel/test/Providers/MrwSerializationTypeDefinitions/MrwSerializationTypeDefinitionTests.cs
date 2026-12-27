@@ -731,6 +731,28 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.ToString(false));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RequiredExtensibleStringEnumDeserializationGuardsJsonNull(bool isRequired)
+        {
+            // A default (unset) extensible string enum struct is written as JSON null, so the reader must
+            // not pass a null string into the enum constructor, which throws ArgumentNullException.
+            var inputEnum = InputFactory.StringEnum(
+                "MyEnum",
+                [("one", "one"), ("two", "two")],
+                isExtensible: true);
+            var property = InputFactory.Property("kind", inputEnum, isRequired: isRequired);
+            var inputModel = InputFactory.Model("mockInputModel", properties: [property]);
+            var (_, serialization) = CreateModelAndSerialization(inputModel);
+
+            var deserializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("Deserialize"));
+            var methodBody = deserializationMethod.BodyStatements!.ToDisplayString();
+
+            Assert.IsTrue(
+                methodBody.Contains("prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null"),
+                $"Extensible enum property should guard against JSON null. Actual:\n{methodBody}");
+        }
+
         [Test]
         public void ReferencedExtensibleEnumUsesInlineConstruction()
         {

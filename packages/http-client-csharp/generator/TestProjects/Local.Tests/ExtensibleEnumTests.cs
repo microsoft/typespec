@@ -68,6 +68,32 @@ namespace TestProjects.Local.Tests
             Assert.AreEqual("ipvFuture", roundTrip.RequiredExtensibleEnum.ToString());
         }
 
+#pragma warning disable SAMPLE0005, SAMPLE0006
+        [Test]
+        public void DefaultRequiredExtensibleEnumFromFactoryRoundTrips()
+        {
+            var model = SampleTypeSpecModelFactory.LifecycleModel();
+
+            var data = ModelReaderWriter.Write(model);
+            using var document = JsonDocument.Parse(data);
+            Assert.AreEqual(JsonValueKind.Null, document.RootElement.GetProperty("choice").ValueKind);
+
+            var roundTrip = ModelReaderWriter.Read<LifecycleModel>(data)!;
+            Assert.AreEqual(default(PreviewExtensibleChoice), roundTrip.Choice);
+        }
+
+        [Test]
+        public void ExplicitRequiredExtensibleEnumFromFactoryRoundTrips()
+        {
+            var model = SampleTypeSpecModelFactory.LifecycleModel(choice: PreviewExtensibleChoice.Two);
+
+            var data = ModelReaderWriter.Write(model);
+            var roundTrip = ModelReaderWriter.Read<LifecycleModel>(data)!;
+
+            Assert.AreEqual(PreviewExtensibleChoice.Two, roundTrip.Choice);
+        }
+#pragma warning restore SAMPLE0005, SAMPLE0006
+
         [TestCase("requiredFixedEnum")]
         [TestCase("fixedUnion")]
         public void UnknownFixedAcronymIsRejected(string propertyName)

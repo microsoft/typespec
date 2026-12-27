@@ -79,6 +79,10 @@ namespace Sample
             {
                 if (prop.NameEquals("status"u8))
                 {
+                    if ((prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null))
+                    {
+                        continue;
+                    }
                     status = new global::Sample.Models.StatusEnum(prop.Value.GetString());
                     continue;
                 }
