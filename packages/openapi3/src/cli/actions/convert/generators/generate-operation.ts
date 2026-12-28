@@ -97,14 +97,15 @@ function generateRequestBodyParameters(
 
   // Check if any content type is multipart
   const isMultipart = requestBodies.some((r) => r.contentType.startsWith("multipart/"));
-  // Get the set of referenced types
-  const body = Array.from(
-    new Set(
-      requestBodies
-        .filter((r) => !!r.schema)
-        .map((r) => context.generateTypeFromRefableSchema(r.schema!, [], isMultipart, r.encoding)),
-    ),
-  ).join(" | ");
+  // One type stays one type when only its descriptions differ. The first variant with descriptions is used.
+  const bodyTypes = new Map<string, string>();
+  for (const { schema, encoding } of requestBodies) {
+    if (!schema) continue;
+    const key = context.generateTypeWithoutDocs(schema, [], isMultipart, encoding);
+    const type = context.generateTypeFromRefableSchema(schema, [], isMultipart, encoding);
+    if ((bodyTypes.get(key) ?? key) === key) bodyTypes.set(key, type);
+  }
+  const body = Array.from(bodyTypes.values()).join(" | ");
 
   if (body) {
     let doc = "";

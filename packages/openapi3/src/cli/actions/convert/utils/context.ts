@@ -13,8 +13,16 @@ export interface Context {
   readonly openApi3Doc: SupportedOpenAPIDocuments;
   readonly rootNamespace: string;
   readonly logger: Logger;
+  readonly skipDocs?: boolean;
 
   generateTypeFromRefableSchema(
+    schema: Refable<SupportedOpenAPISchema>,
+    callingScope: string[],
+    isHttpPart?: boolean,
+    encoding?: Record<string, OpenAPI3Encoding>,
+  ): string;
+  /** Generate a type for comparison without descriptions or repeated warnings. */
+  generateTypeWithoutDocs(
     schema: Refable<SupportedOpenAPISchema>,
     callingScope: string[],
     isHttpPart?: boolean,
@@ -43,7 +51,8 @@ export interface Context {
    * If the property is an http part, it will be wrapped in HttpPart<...>.
    */
   getPartType(
-    propType: string,
+    schema: Refable<SupportedOpenAPISchema>,
+    callingScope: string[],
     name: string,
     isHttpPart: boolean,
     encoding: Record<string, OpenAPI3Encoding> | undefined,
@@ -146,6 +155,15 @@ export function createContext(
         this,
       );
     },
+    generateTypeWithoutDocs(schema, callingScope, isHttpPart, encoding) {
+      return schemaExpressionGenerator.generateTypeFromRefableSchema(
+        schema,
+        callingScope,
+        isHttpPart,
+        encoding,
+        { ...this, skipDocs: true, logger: defaultLogger },
+      );
+    },
     getSchemaByRef(ref) {
       return this.getByRef(ref);
     },
@@ -190,7 +208,8 @@ export function createContext(
       return multipartSchemas.has(ref);
     },
     getPartType(
-      propType: string,
+      schema: Refable<SupportedOpenAPISchema>,
+      callingScope: string[],
       name: string,
       isHttpPart: boolean,
       encoding: Record<string, OpenAPI3Encoding> | undefined,
@@ -198,12 +217,14 @@ export function createContext(
       isUnionType: boolean,
     ): string {
       return schemaExpressionGenerator.getPartType(
-        propType,
+        schema,
+        callingScope,
         name,
         isHttpPart,
         encoding,
         isEnumType,
         isUnionType,
+        this,
       );
     },
     registerSSEEventSchema(ref: string) {

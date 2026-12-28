@@ -5,7 +5,8 @@ export function generateDocs(doc: string): string {
     return ``;
   }
 
-  if (doc.includes("*/")) {
+  // A doc comment cannot hold its own end, or a code span that is still open at the end of a line.
+  if (doc.includes("*/") || hasOpenCodeSpan(doc)) {
     return `@doc(${stringLiteral(doc)})`;
   }
   const split = splitNewlines(doc.replaceAll("@", "\\@").replaceAll("${", "\\${"));
@@ -13,6 +14,10 @@ export function generateDocs(doc: string): string {
     return `/** ${split[0]} */`;
   }
   return `/**\n* ${split.join("\n* ")}\n*/`;
+}
+
+function hasOpenCodeSpan(doc: string): boolean {
+  return splitNewlines(doc).some((line) => line.replaceAll(/```|`[^`]*`/g, "").includes("`"));
 }
 
 function splitNewlines(doc: string | string[]): string[] {

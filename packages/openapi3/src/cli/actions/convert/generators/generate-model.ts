@@ -18,6 +18,7 @@ import {
   isReferencedEnumType,
   isReferencedUnionType,
   SchemaToExpressionGenerator,
+  withoutOwnDefault,
 } from "./generate-types.js";
 
 const SSE_TERMINAL_EVENT_EXTENSION = "x-ms-sse-terminal-event";
@@ -378,7 +379,7 @@ function generateModel(model: TypeSpecModel, context: Context): string {
 
   if (model.additionalProperties) {
     definitions.push(
-      `...Record<${context.generateTypeFromRefableSchema(model.additionalProperties, model.scope)}>;`,
+      `...Record<${context.generateTypeFromRefableSchema(withoutOwnDefault(model.additionalProperties), model.scope)}>;`,
     );
   }
 
@@ -394,7 +395,17 @@ export function generateModelProperty(
   isModelReferencedAsMultipartRequestBody?: boolean,
   encoding?: Record<string, OpenAPI3Encoding>,
 ): string {
-  const propertyType = context.generateTypeFromRefableSchema(prop.schema, containerScope);
+  const isEnumType = isReferencedEnumType(prop.schema, context);
+  const isUnionType = isReferencedUnionType(prop.schema, context);
+  const propertyType = context.getPartType(
+    prop.schema,
+    containerScope,
+    prop.name,
+    isModelReferencedAsMultipartRequestBody ?? false,
+    encoding,
+    isEnumType,
+    isUnionType,
+  );
 
   // Directives come before decorators
   const directives = generateDirectives(prop.directives);
@@ -414,15 +425,12 @@ export function generateModelProperty(
       : [],
   ).join(" ");
 
-  const isEnumType = isReferencedEnumType(prop.schema, context);
-  const isUnionType = isReferencedUnionType(prop.schema, context);
-
   const doc = prop.doc ? generateDocs(prop.doc) : "";
 
   // Format: doc, directives (each on new line), decorators (space separated), property definition
   const directiveLines = directives.length > 0 ? directives.join("\n") + "\n" : "";
 
-  return `${doc}${directiveLines}${decorators} ${prop.name}${prop.isOptional ? "?" : ""}: ${context.getPartType(propertyType, prop.name, isModelReferencedAsMultipartRequestBody ?? false, encoding, isEnumType, isUnionType)};`;
+  return `${doc}${directiveLines}${decorators} ${prop.name}${prop.isOptional ? "?" : ""}: ${propertyType};`;
 }
 
 export function generateModelExpression(

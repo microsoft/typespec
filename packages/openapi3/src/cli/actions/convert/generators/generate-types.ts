@@ -10,9 +10,36 @@ import {
   getDecoratorsForSchema,
   normalizeObjectValueToTSValueExpression,
 } from "../utils/decorators.js";
+import { generateDocs } from "../utils/docs.js";
 import { getScopeAndName } from "../utils/get-scope-and-name.js";
 import { getStringType } from "./common.js";
 import { generateDecorators } from "./generate-decorators.js";
+
+function propertyDocs(schema: Refable<SupportedOpenAPISchema>, context?: Context): string {
+  // In YAML a description can turn out to be a number or a boolean.
+  if (context?.skipDocs || typeof schema.description !== "string") return "";
+  const docs = generateDocs(schema.description);
+  return docs ? `${docs} ` : "";
+}
+
+/**
+ * Drops the default that would follow the type itself, also one that comes from a union member.
+ * TypeSpec has no place for it in an array, a record or an HTTP part. Defaults of nested properties stay.
+ */
+export function withoutOwnDefault(
+  schema: Refable<SupportedOpenAPISchema>,
+): Refable<SupportedOpenAPISchema> {
+  const result = { ...schema, default: undefined };
+  if (!("$ref" in result)) {
+    for (const key of ["anyOf", "oneOf"] as const) {
+      const members = result[key];
+      if (members) {
+        result[key] = members.map((member) => withoutOwnDefault(member)) as typeof members;
+      }
+    }
+  }
+  return result;
+}
 
 export class SchemaToExpressionGenerator {
   constructor(public rootNamespace: string) {}
@@ -64,7 +91,7 @@ export class SchemaToExpressionGenerator {
     }
 
     // Prettier will get rid of the extra parenthesis for us
-    return `(${this.getTypeFromSchema(items, callingScope, false, undefined, context)})[]`;
+    return `(${this.generateTypeFromRefableSchema(withoutOwnDefault(items), callingScope, false, undefined, context)})[]`;
   }
 
   public getRefName(ref: string, callingScope: string[]): string {
@@ -293,7 +320,8 @@ export class SchemaToExpressionGenerator {
     callingScope: string[],
     context?: Context,
   ): string {
-    const requiredProps: string[] = schema.required || [];
+    // A copy, because a type can be generated twice and the list of the document must stay as it is.
+    const requiredProps = [...(schema.required ?? [])];
     let properties: Record<string, Refable<SupportedOpenAPISchema>> = {};
     const baseTypes: string[] = [];
 
@@ -319,7 +347,8 @@ export class SchemaToExpressionGenerator {
         undefined,
         context,
       );
-      props.push(`${printIdentifier(name)}${isOptional}: ${type}`);
+      const docs = propertyDocs(properties[name], context);
+      props.push(`${docs}${printIdentifier(name)}${isOptional}: ${type}`);
     }
 
     if (baseTypes.length > 0 && props.length > 0) {
@@ -413,35 +442,47 @@ export class SchemaToExpressionGenerator {
   }
 
   public getPartType(
-    propType: string,
+    schema: Refable<SupportedOpenAPISchema>,
+    callingScope: string[],
     name: string,
     isHttpPart: boolean,
     encoding: Record<string, OpenAPI3Encoding> | undefined,
     isEnumType: boolean,
     isUnionType: boolean,
+    context?: Context,
   ): string {
     if (!isHttpPart) {
-      return propType;
+      return this.generateTypeFromRefableSchema(schema, callingScope, false, undefined, context);
     }
-    const propTypeWithoutDefault = propType.replace(/ = .*/, "");
-    const propTypeWithoutNull = propTypeWithoutDefault.replace(/ \| null/g, "");
-    const encodingForProperty = encoding?.[name];
-    const filePartType =
-      encodingForProperty?.contentType &&
-      this.shouldUpgradeToFileDefinition(propTypeWithoutDefault, encodingForProperty.contentType)
-        ? `File<"${encodingForProperty.contentType}">`
-        : undefined;
+    const partSchema = withoutOwnDefault(schema);
+    const partType = this.generateTypeFromRefableSchema(
+      partSchema,
+      callingScope,
+      false,
+      undefined,
+      context,
+    );
+    const contentType = encoding?.[name]?.contentType;
+    if (!contentType) {
+      return `HttpPart<${partType}>`;
+    }
+    if (this.shouldUpgradeToFileDefinition(partType, contentType)) {
+      return `HttpPart<File<"${contentType}">>`;
+    }
+    // A description or a default can contain | without making the part a union.
+    const comparableType = (
+      context?.generateTypeWithoutDocs(this.stripDefaultsFromSchema(partSchema), callingScope) ??
+      partType
+    ).replace(/ \| null/g, "");
     const contentTypeHeader =
-      encodingForProperty?.contentType &&
-      !filePartType &&
-      !this.isDefaultPartType(propTypeWithoutNull, encodingForProperty.contentType) &&
-      !this.isInlineUnionType(propTypeWithoutNull) &&
+      !this.isDefaultPartType(comparableType, contentType) &&
+      !this.isInlineUnionType(comparableType) &&
       !isUnionType &&
-      !this.isScalarType(propTypeWithoutNull) &&
+      !this.isScalarType(comparableType) &&
       !isEnumType
-        ? ` & { @header contentType: "${encodingForProperty.contentType}" }`
+        ? ` & { @header contentType: "${contentType}" }`
         : "";
-    return `HttpPart<${filePartType ?? propTypeWithoutDefault}${contentTypeHeader}>`;
+    return `HttpPart<${partType}${contentTypeHeader}>`;
   }
 
   private isInlineUnionType(partType: string): boolean {
@@ -501,7 +542,7 @@ export class SchemaToExpressionGenerator {
       schema.additionalProperties === true
         ? "Record<unknown>"
         : typeof schema.additionalProperties === "object"
-          ? `Record<${this.generateTypeFromRefableSchema(schema.additionalProperties, callingScope, false, undefined, context)}>`
+          ? `Record<${this.generateTypeFromRefableSchema(withoutOwnDefault(schema.additionalProperties), callingScope, false, undefined, context)}>`
           : "";
 
     const requiredProps = schema.required ?? [];
@@ -512,14 +553,18 @@ export class SchemaToExpressionGenerator {
         const originalPropSchema = schema.properties[name];
         const isEnumType = !!context && isReferencedEnumType(originalPropSchema, context);
         const isUnionType = !!context && isReferencedUnionType(originalPropSchema, context);
-        const propType = this.generateTypeFromRefableSchema(
+        const propType = this.getPartType(
           originalPropSchema,
           callingScope,
-          false,
-          undefined,
+          name,
+          isHttpPart,
+          encoding,
+          isEnumType,
+          isUnionType,
           context,
         );
 
+        const docs = propertyDocs(originalPropSchema, context);
         const decorators = generateDecorators(
           getDecoratorsForSchema(originalPropSchema, context),
           isHttpPart ? SchemaToExpressionGenerator.decoratorNamesToExcludeForParts : [],
@@ -527,9 +572,7 @@ export class SchemaToExpressionGenerator {
           .map((d) => `${d}\n`)
           .join("");
         const isOptional = !requiredProps.includes(name) ? "?" : "";
-        props.push(
-          `${decorators}${printIdentifier(name)}${isOptional}: ${this.getPartType(propType, name, isHttpPart, encoding, isEnumType, isUnionType)}`,
-        );
+        props.push(`${docs}${decorators}${printIdentifier(name)}${isOptional}: ${propType}`);
       }
     }
 
