@@ -5,13 +5,24 @@
 import os
 import pytest
 from dotenv import load_dotenv
-from devtools_testutils import test_proxy, add_general_regex_sanitizer, add_body_key_sanitizer, add_header_regex_sanitizer
+from devtools_testutils import (
+    test_proxy,
+    add_general_regex_sanitizer,
+    add_body_key_sanitizer,
+    add_header_regex_sanitizer,
+{% if code_model.options["azure-arm"] %}
+    ignore_api_version,
+{% endif %}
+)
 
 load_dotenv()
 
 # For security, please avoid record sensitive identity information in recordings
 @pytest.fixture(scope="session", autouse=True)
 def add_sanitizers(test_proxy):
+    {% if code_model.options["azure-arm"] %}
+    ignore_api_version()
+    {% endif %}
     {% for test_name in test_names %}
     {% set prefix_upper = "AZURE" if code_model.options["azure-arm"] else test_name.prefix|upper %}
     {% set prefix_lower = test_name.prefix|lower %}
