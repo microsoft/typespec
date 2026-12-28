@@ -87,8 +87,9 @@ function parse(original: string): InternalData {
       return { n, e: n.toString().length, s: sign, d: 0 };
     }
 
-    // Digits are optional as the scanner already reported an error for literals like `1e` or `1.`
-    const match = stringValue.match(/^(\d*)\.?(\d*)(?:e([+-]?\d*))?$/i);
+    // Digits are optional as the scanner already reported an error for literals like `1e` or `1.`,
+    // but an exponent needs a digit before it.
+    const match = stringValue.match(/^(?!\.?e)(\d*)\.?(\d*)(?:e([+-]?\d*))?$/i);
     if (match === null) {
       throw new InvalidNumericError(`Invalid numeric value: ${original}`);
     }

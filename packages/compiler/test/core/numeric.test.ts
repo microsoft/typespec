@@ -25,6 +25,10 @@ describe("parsing", () => {
     it.each(["0babc", "0xGHI", "0o999", "a123", "1d.3", "1.2.3"])("%s", (a) => {
       expect(() => Numeric(a)).toThrow(`Invalid numeric value: ${a}`);
     });
+
+    it.each(["e3", "e-3", "+e3", "-e3", ".e3"])("%s (no digit before the exponent)", (a) => {
+      expect(() => Numeric(a)).toThrow(`Invalid numeric value: ${a}`);
+    });
   });
 
   describe("decimal format", () => {
