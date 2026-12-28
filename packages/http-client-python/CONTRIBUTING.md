@@ -73,6 +73,8 @@ npm run ci
    ```bash
    npm run build
    npm run regenerate
+   npm run test:generator -- --env=unittest
+   npm run typecheck
    npm run ci
    ```
 
@@ -88,13 +90,17 @@ npm run ci
 
 ### Emitter Changes (TypeScript)
 
-After editing `emitter/src/`, run `npm run build` before regeneration, emitter tests, or documentation generation. These commands read the compiled `dist/` output.
+After editing `emitter/src/`, run `npm run build` before regeneration, documentation generation, or external compilation. These commands read the compiled `dist/` output.
+
+Emitter unit tests (`npm run test:emitter`) run Vitest directly against TypeScript sources in `emitter/src/`. They do not require `npm run build` first.
 
 Use `npm run watch` for continuous TypeScript compilation while editing.
 
 ### Generator Changes (Python)
 
-Batch regeneration reads `generator/pygen/` from the checkout, so Python-only changes do not require a TypeScript rebuild. Normal external-spec compilation uses the generator installed in `venv/`; run `npm run install` after Python changes to refresh that copy rather than assuming an editable install.
+Batch regeneration reads `generator/pygen/` from the checkout, so Python-only changes do not require a TypeScript rebuild. Native external-spec compilation uses the generator installed in `venv/`; run `npm run install` after Python changes to refresh that copy rather than assuming an editable install.
+
+External-spec compilation with `use-pyodide=true` loads the generator wheel from `generator/dist/pygen-*.whl`. Run `npm run build` after Python changes to rebuild that wheel; `npm run install` only refreshes the native generator copy.
 
 Template changes in `generator/pygen/codegen/templates/` (`.jinja2` files) follow the same workflow. Inspect the regenerated SDK files under `tests/generated/` to verify the emitted Python code.
 
@@ -152,7 +158,7 @@ npm run test:generator -- --env=lint
 npm run test:generator -- --env=apiview,sphinx
 ```
 
-The test runner accepts `test`, `lint`, `mypy`, `pyright`, `apiview`, `sphinx`, `docs`, `ci`, and `unittest` environments. `npm run ci` checks for tracked differences, runs emitter tests, and runs the generated-package CI checks.
+The test runner accepts `test`, `lint`, `mypy`, `pyright`, `apiview`, `sphinx`, `docs`, `ci`, and `unittest` environments. `npm run ci` checks for tracked differences, runs emitter tests, and runs generated-package checks (`test`, `lint`, `mypy`, `pyright`, `apiview`, and `sphinx`). It does not run Python generator unit tests or generator type checks. Run `npm run test:generator -- --env=unittest` and `npm run typecheck` separately.
 
 ### Code Style and Linting
 
@@ -182,7 +188,7 @@ If you edit `lib.ts` but skip `npm run build`, `regen-docs` will regenerate from
 ### Debugging
 
 - Use VS Code's TypeScript debugger with breakpoints in `emitter/src/` for emitter changes.
-- Inspect the YAML code model before Python runs with `--option "@typespec/http-client-python.emit-yaml-only=true"`.
+- Inspect the YAML code model before Python runs with `--option "@typespec/http-client-python.emit-yaml-only=true"`. This writes a `.tsp-codegen-*.json` pointer file in the emitter output directory, not the YAML itself. Open the YAML file at the pointer's `yamlPath`, under `os.tmpdir()/tsp-codegen/`.
 - Inspect upstream TCGC output (`SdkPackage`) by compiling with `--emit @azure-tools/typespec-client-generator-core`.
 - For generator changes, inspect enhanced YAML after preprocessing and the generated SDK files. Add Python breakpoints or temporary logging in the generator code used by the reproduction.
 - To compile an external spec with the local emitter, pass `--emit <path-to-packages/http-client-python>` and prefix option keys with `@typespec/http-client-python.`.
@@ -195,7 +201,10 @@ If you edit `lib.ts` but skip `npm run build`, `regen-docs` will regenerate from
 
 Before creating a pull request:
 
-- [ ] Ensure all tests pass: `npm run regenerate && npm run ci`
+- [ ] Build and regenerate: `npm run build && npm run regenerate`
+- [ ] Run Python generator unit tests: `npm run test:generator -- --env=unittest`
+- [ ] Check Python generator types: `npm run typecheck`
+- [ ] Run emitter tests and generated-package checks: `npm run ci`
 - [ ] Ensure code is properly formatted: `npm run format`
 - [ ] Ensure code is properly linted: `npm run lint`
 - [ ] Add a changeset: `pnpm change add` (from repo root)
@@ -211,6 +220,8 @@ Before creating a pull request:
 ## Downstream Testing
 
 This package (`@typespec/http-client-python`) is the **unbranded emitter**. It is wrapped by the **branded emitter** (`@azure-tools/typespec-python`), which lives in [Azure/typespec-azure](https://github.com/Azure/typespec-azure/tree/main/packages/typespec-python).
+
+[`eng/scripts/ci/regenerate-common.ts`](./eng/scripts/ci/regenerate-common.ts) contains shared regeneration helpers, types, constants, and spec-specific options. Keep it byte-identical with the branded emitter's copy, which `typespec-python` updates through `pnpm sync`. Keep repository-specific paths, emitter names, command-line handling, and pipeline orchestration in each package's own [`eng/scripts/ci/regenerate.ts`](./eng/scripts/ci/regenerate.ts), passing repository-specific values through `RegenerateContext`.
 
 ### How CI Works
 

@@ -17,7 +17,7 @@ Before making non-trivial changes, read the relevant sections rather than duplic
 ## Critical Guardrails
 
 - Run `npm` commands from this package, which is excluded from the root pnpm workspace. Run changelog commands from the repository root.
-- Build after TypeScript changes before regenerating, testing the emitter, or regenerating docs. For Python changes, follow the [generator workflow](../../packages/http-client-python/CONTRIBUTING.md#generator-changes-python); do not assume an editable install or test stale generated packages.
+- Build after TypeScript changes before regeneration, documentation generation, or external compilation. Emitter unit tests run directly on TypeScript sources and do not require a build. For Python changes, follow the [generator workflow](../../packages/http-client-python/CONTRIBUTING.md#generator-changes-python); do not assume an editable install or test stale generated packages.
 - Preserve tracked hand-authored fixtures under `tests/generated/`. Only ignored generated output is disposable; see [generated output and fixtures](../../packages/http-client-python/CONTRIBUTING.md#generated-output-and-fixtures).
 - Do not edit README emitter options or website reference docs by hand. Update `emitter/src/lib.ts` and follow [Updating Emitter Option Documentation](../../packages/http-client-python/CONTRIBUTING.md#updating-emitter-option-documentation).
 - When reproducing an external spec, preserve its namespace configuration and check flavor inference; see [Debugging](../../packages/http-client-python/CONTRIBUTING.md#debugging).
