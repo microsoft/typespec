@@ -746,11 +746,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             var (_, serialization) = CreateModelAndSerialization(inputModel);
 
             var deserializationMethod = serialization.Methods.Single(m => m.Signature.Name.StartsWith("Deserialize"));
-            var methodBody = deserializationMethod.BodyStatements!.ToDisplayString();
-
-            Assert.IsTrue(
-                methodBody.Contains("prop.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null"),
-                $"Extensible enum property should guard against JSON null. Actual:\n{methodBody}");
+            using var writer = new CodeWriter();
+            writer.WriteMethod(deserializationMethod);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(isRequired.ToString()), writer.ToString(false));
         }
 
         [Test]
