@@ -1,0 +1,65 @@
+name: Prepare release
+
+# Prepares the TypeSpec release on a `publish/*` branch. Creating pull requests from workflows is
+# disabled, so the job summary links to the compare page to open the PR manually.
+on:
+  workflow_dispatch:
+    inputs:
+      ai-release-notes:
+        description: Generate the release notes with Copilot
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency: ${{ github.workflow }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: read
+      copilot-requests: write # Authenticate Copilot CLI requests for the release notes.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Chronus uses the git history to find the PR of each change.
+
+      - uses: ./.github/actions/setup
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Install Copilot CLI
+        if: inputs.ai-release-notes
+        run: npm install -g @github/copilot
+
+      - name: Create publish branch
+        id: branch
+        run: |
+          branch="publish/$(date +%s | xargs printf '%x')"
+          git checkout -b "$branch"
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare release
+        run: node eng/tsp-core/scripts/prepare-release.ts ${{ inputs.ai-release-notes && '--ai-release-notes' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Commit and push
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="github-actions[bot]@users.noreply.github.com" \
+              commit -m "Prepare TypeSpec publish"
+          git push origin "$BRANCH"
+          {
+            echo "### Release branch ready"
+            echo ""
+            echo "[Open the publish PR](https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1)"
+          } >> "$GITHUB_STEP_SUMMARY"
