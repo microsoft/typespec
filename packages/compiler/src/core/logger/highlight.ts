@@ -1,7 +1,15 @@
 import pc from "picocolors";
 import type { Colors, Formatter } from "picocolors/types.js";
 import type { Scanner, TokenFlags } from "../scanner.js";
-import { createScanner, isComment, isKeyword, Token } from "../scanner.js";
+import {
+  createScanner,
+  isComment,
+  isKeyword,
+  isModifier,
+  isReservedKeyword,
+  isTrivia,
+  Token,
+} from "../scanner.js";
 import type { SourceFile } from "../types.js";
 
 /** @internal */
@@ -30,16 +38,38 @@ export function getHighlightedLines(file: SourceFile, colors: HighlightColors = 
 function highlightTypeSpec(file: SourceFile, colors: HighlightColors): string {
   const scanner = createScanner(file, () => {});
   const scanToken = createTemplateTokenScanner(scanner);
-  let afterAnnotationPrefix = false;
+  let annotation: AnnotationState;
   let output = file.text.slice(0, scanner.position);
 
   for (let token = scanToken(); token !== Token.EndOfFile; token = scanToken()) {
     const text = scanner.getTokenText();
-    const style = getStyle(token, afterAnnotationPrefix, colors);
+    const isName = isAnnotationName(token, annotation);
+    const style = isName ? colors.yellow : getStyle(token, colors);
     output += style ? stylePerLine(text, style) : text;
-    afterAnnotationPrefix = token === Token.At || token === Token.AtAt || token === Token.Hash;
+    annotation = advanceAnnotation(token, annotation, isName);
   }
   return output;
+}
+
+type AnnotationState = "decorator-name" | "decorator-separator" | "directive-name" | undefined;
+
+function isAnnotationName(token: Token, state: AnnotationState): boolean {
+  return (
+    (state === "decorator-name" &&
+      (token === Token.Identifier || isModifier(token) || isReservedKeyword(token))) ||
+    (state === "directive-name" && token === Token.Identifier)
+  );
+}
+
+function advanceAnnotation(token: Token, state: AnnotationState, isName: boolean): AnnotationState {
+  if (isTrivia(token)) return state;
+  if (token === Token.At || token === Token.AtAt) return "decorator-name";
+  if (token === Token.Hash) return "directive-name";
+  if (state === "decorator-separator" && (token === Token.Dot || token === Token.ColonColon)) {
+    return "decorator-name";
+  }
+  if (state === "decorator-name" && isName) return "decorator-separator";
+  return undefined;
 }
 
 function createTemplateTokenScanner(scanner: Scanner): () => Token {
@@ -75,7 +105,7 @@ function createTemplateTokenScanner(scanner: Scanner): () => Token {
   };
 }
 
-function getStyle(token: Token, afterAnnotationPrefix: boolean, colors: HighlightColors) {
+function getStyle(token: Token, colors: HighlightColors) {
   switch (token) {
     case Token.StringLiteral:
     case Token.StringTemplateHead:
@@ -88,14 +118,12 @@ function getStyle(token: Token, afterAnnotationPrefix: boolean, colors: Highligh
     case Token.AtAt:
     case Token.Hash:
       return colors.yellow;
-    case Token.Identifier:
-      return afterAnnotationPrefix ? colors.yellow : undefined;
     default:
       if (isComment(token)) {
         return colors.gray;
       }
       if (isKeyword(token)) {
-        return afterAnnotationPrefix ? colors.yellow : colors.cyan;
+        return colors.cyan;
       }
       return undefined;
   }

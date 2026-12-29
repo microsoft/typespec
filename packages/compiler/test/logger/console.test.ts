@@ -1,8 +1,40 @@
 import { stripVTControlCharacters } from "node:util";
-import { expect, it } from "vitest";
-import { formatDiagnostic } from "../../src/core/logger/console-sink.js";
+import pc from "picocolors";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Diagnostic } from "../../src/index.js";
-import { createSourceFile } from "../../src/index.js";
+import { createSourceFile, formatDiagnostic } from "../../src/index.js";
+
+const colors = pc.createColors(true);
+
+afterEach(() => vi.restoreAllMocks());
+
+it.each([
+  {
+    path: "/main.tsp",
+    source: "model Foo {}",
+    highlighted: `${colors.cyan("model")} Foo {}`,
+  },
+  {
+    path: "/tspconfig.yaml",
+    source: 'emit: ["example"]',
+    highlighted: 'emit: ["example"]',
+  },
+])("formats the source preview for $path only in pretty mode", ({ path, source, highlighted }) => {
+  vi.spyOn(pc, "cyan").mockImplementation(colors.cyan);
+  vi.spyOn(pc, "green").mockImplementation(colors.green);
+  const diagnostic: Diagnostic = {
+    code: "test.code",
+    message: "This is a test diagnostic",
+    severity: "error",
+    target: { file: createSourceFile(source, path), pos: 0, end: source.length },
+  };
+
+  const [, preview] = formatDiagnostic(diagnostic, { pretty: true }).split("\n");
+  expect(preview).toBe(`${pc.red(pc.bold(">"))}${pc.gray(" 1 |")} ${highlighted}`);
+  expect(formatDiagnostic(diagnostic, { pretty: false })).toBe(
+    `${path}:1:1 - error test.code: This is a test diagnostic`,
+  );
+});
 
 it("handles synthetic sources", async () => {
   const diagnostic: Diagnostic = {

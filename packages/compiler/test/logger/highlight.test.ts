@@ -23,6 +23,13 @@ describe("compiler: logger: highlight", () => {
     ]);
   });
 
+  it("highlights qualified decorator names across trivia without coloring their arguments", () => {
+    expect(highlight("@ /* note */ Foo . bar(Target)\n@@Foo.bar(Target);")).toEqual([
+      "<decorator>@</decorator> <comment>/* note */</comment> <decorator>Foo</decorator> . <decorator>bar</decorator>(Target)",
+      "<decorator>@@</decorator><decorator>Foo</decorator>.<decorator>bar</decorator>(Target);",
+    ]);
+  });
+
   it("styles each line of a multi-line token separately", () => {
     expect(highlight(`/* a\nb */ model`)).toEqual([
       "<comment>/* a</comment>",
