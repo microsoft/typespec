@@ -38,7 +38,7 @@ pnpm run serve
 #### Update version for release
 
 ```bash
-pnpm change version --only "@typespec/http-specs"
+pnpm run change version --only "@typespec/http-specs"
 ```
 
 Push the changes in branch named after the pattern `publish/xyz`. Once merged, the package will be auto-released.
