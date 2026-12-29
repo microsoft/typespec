@@ -2178,6 +2178,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         [TestCase(EditorBrowsableState.Never, "literal", false, true)]
         [TestCase(EditorBrowsableState.Never, "enumLiteral", false, true)]
         [TestCase(EditorBrowsableState.Never, "roslyn", false, true)]
+        [TestCase(EditorBrowsableState.Never, "cast", false, true)]
+        [TestCase(EditorBrowsableState.Always, "cast", false, false)]
+        [TestCase(EditorBrowsableState.Advanced, "cast", false, false)]
+        [TestCase(EditorBrowsableState.Never, "otherEnumCast", false, false)]
         [TestCase(EditorBrowsableState.Always, "member", false, false)]
         [TestCase(EditorBrowsableState.Advanced, "member", false, false)]
         [TestCase(EditorBrowsableState.Never, "other", false, false)]
@@ -2243,6 +2247,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
                     "literal" => [new AttributeStatement(typeof(EditorBrowsableAttribute), Snippet.Literal((int)state))],
                     "enumLiteral" => [new AttributeStatement(typeof(EditorBrowsableAttribute), Snippet.Literal(state))],
                     "roslyn" => [sourceAttribute],
+                    "cast" => [new AttributeStatement(typeof(EditorBrowsableAttribute),
+                        new CastExpression(Snippet.Literal((int)state), typeof(EditorBrowsableState)))],
+                    "otherEnumCast" => [new AttributeStatement(typeof(EditorBrowsableAttribute),
+                        new CastExpression(Snippet.Literal((int)state), typeof(UriKind)))],
                     "other" => [new AttributeStatement(typeof(ObsoleteAttribute), Snippet.FrameworkEnumValue(state))],
                     _ => [],
                 };
