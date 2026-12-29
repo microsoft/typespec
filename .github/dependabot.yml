@@ -94,8 +94,6 @@ updates:
           - react
           - react-*
           - "@fluentui/*"
-          - storybook
-          - "@storybook/*"
           - prism-react-renderer
           - clsx
       vscode:
