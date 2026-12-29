@@ -28,7 +28,8 @@ extends:
               - task: UseNode@1
                 displayName: Install Node.js
                 inputs:
-                  version: 26.x
+                  # The cached Node 26.15.1 installation on azsdk-pool denies global npm installs.
+                  version: 26.13.x
 
               - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
 
