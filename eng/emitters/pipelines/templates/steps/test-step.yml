@@ -13,7 +13,6 @@ parameters:
   # Node version
   - name: NodeVersion
     type: string
-    default: "26.x"
 
   # Arguments needed to run tests
   - name: TestArgs
