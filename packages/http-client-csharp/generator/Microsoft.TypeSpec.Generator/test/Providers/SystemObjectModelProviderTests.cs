@@ -787,6 +787,105 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
                 "External base models should not be emitted as generated types.");
         }
 
+        // -------------------------------------------------------------------
+        // 10b. Several external base models mapped to the same external type: each derived model
+        //      must resolve the provider created for its own input base model, not whichever
+        //      provider was registered last for the shared CSharpType.
+        // -------------------------------------------------------------------
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ExternalBaseModelsSharingExternalType_ResolveOwnBaseModelProvider(bool reverseOrder)
+        {
+            var external = new InputExternalTypeMetadata("System.Exception", null, null);
+
+            var itemType = InputFactory.StringEnum(
+                "ItemType",
+                [("Message", "message"), ("ItemReference", "item_reference")],
+                isExtensible: true);
+            var itemReference = InputFactory.Model(
+                "ItemReference",
+                discriminatedKind: "item_reference",
+                properties:
+                [
+                    InputFactory.Property("type", itemType, isRequired: true, isDiscriminator: true),
+                    InputFactory.Property("id", InputPrimitiveType.String, isRequired: true),
+                ]);
+            var item = InputFactory.Model(
+                "Item",
+                properties: [InputFactory.Property("type", itemType, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "item_reference", itemReference } },
+                external: external);
+
+            var itemFieldType = InputFactory.StringEnum(
+                "ItemFieldType",
+                [("Message", "message")],
+                isExtensible: true);
+            var itemFieldMessage = InputFactory.Model(
+                "ItemFieldMessage",
+                discriminatedKind: "message",
+                properties:
+                [
+                    InputFactory.Property("type", itemFieldType, isRequired: true, isDiscriminator: true),
+                    InputFactory.Property("content", InputPrimitiveType.String, isRequired: true),
+                ]);
+            var itemField = InputFactory.Model(
+                "ItemField",
+                properties: [InputFactory.Property("type", itemFieldType, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "message", itemFieldMessage } },
+                external: external);
+
+            InputModelType[] models = reverseOrder
+                ? [itemField, itemFieldMessage, item, itemReference]
+                : [item, itemReference, itemField, itemFieldMessage];
+            MockHelpers.LoadMockGenerator(inputModelTypes: models, inputEnumTypes: [itemType, itemFieldType]);
+
+            // Create the providers in input order so that the last external base registered for the
+            // shared CSharpType differs between the test cases.
+            foreach (var model in models)
+            {
+                CodeModelGenerator.Instance.TypeFactory.CreateModel(model);
+            }
+
+            var itemProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(item);
+            var itemFieldProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(itemField);
+            Assert.IsInstanceOf<SystemObjectModelProvider>(itemProvider);
+            Assert.IsInstanceOf<SystemObjectModelProvider>(itemFieldProvider);
+            Assert.AreNotSame(itemProvider, itemFieldProvider);
+            Assert.AreEqual(itemProvider!.Type, itemFieldProvider!.Type);
+
+            var itemReferenceProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(itemReference);
+            var itemFieldMessageProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(itemFieldMessage);
+            Assert.IsNotNull(itemReferenceProvider);
+            Assert.IsNotNull(itemFieldMessageProvider);
+
+            Assert.AreSame(itemProvider, itemReferenceProvider!.BaseModelProvider);
+            Assert.AreSame(itemFieldProvider, itemFieldMessageProvider!.BaseModelProvider);
+
+            // Each derived model forwards a discriminator value from its own base's discriminator enum.
+            AssertForwardsDiscriminator(itemReferenceProvider, "ItemType.ItemReference");
+            AssertForwardsDiscriminator(itemFieldMessageProvider, "ItemFieldType.Message");
+
+            // Building the model factory resolves discriminator values for every derived model.
+            var modelFactory = CodeModelGenerator.Instance.OutputLibrary.ModelFactory.Value;
+            Assert.IsNotNull(modelFactory.Methods.FirstOrDefault(m => m.Signature.Name == "ItemReference"));
+            Assert.IsNotNull(modelFactory.Methods.FirstOrDefault(m => m.Signature.Name == "ItemFieldMessage"));
+
+            static void AssertForwardsDiscriminator(ModelProvider provider, string expectedDiscriminator)
+            {
+                var publicCtor = provider.Constructors.FirstOrDefault(
+                    c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+                Assert.IsNotNull(publicCtor);
+                var initializer = publicCtor!.Signature.Initializer;
+                Assert.IsNotNull(initializer);
+                Assert.IsTrue(initializer!.IsBase);
+                Assert.IsTrue(
+                    initializer.Arguments.Any(a => a.ToDisplayString().EndsWith(expectedDiscriminator, StringComparison.Ordinal)),
+                    $"Expected the base constructor call to forward the discriminator value {expectedDiscriminator}. " +
+                    "Actual arguments: " + string.Join(", ", initializer.Arguments.Select(a => a.ToDisplayString())));
+            }
+        }
+
         [Test]
         public void ImplicitLastContractConstructorMustBeCallableOnMappedTarget()
         {
