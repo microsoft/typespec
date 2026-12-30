@@ -1,7 +1,7 @@
-import { strictEqual } from "assert";
+import { deepStrictEqual, strictEqual, throws } from "assert";
 import { describe, it } from "vitest";
 import type { TypeNameOptions } from "../../src/index.js";
-import { getTypeName } from "../../src/index.js";
+import { getEntityName, getTypeName } from "../../src/index.js";
 import { Tester } from "../tester.js";
 
 async function getNameFor(code: string, options: TypeNameOptions = {}) {
@@ -69,6 +69,85 @@ describe("recursive model expression", () => {
       model Test { /*target*/nested: { one: Shared, two: Shared } }`,
       "{ one: { a: string }, two: { a: string } }",
     ));
+
+  it("elides a reference going through a function type", () =>
+    assertPropertyTypeName(
+      `model Test { /*target*/nested: { f: fn(x: Test.nested::type) => void } }`,
+      "{ f: fn (x: { ... }) => void }",
+    ));
+
+  it("elides a reference going through a function return type", () =>
+    assertPropertyTypeName(
+      `model Test { /*target*/nested: { f: fn() => Test.nested::type } }`,
+      "{ f: fn () => { ... } }",
+    ));
+
+  it("doesn't affect separate calls made from the namespace filter", async () => {
+    const { target } = (await Tester.compile(`
+      namespace Foo { model Child {} }
+      model Test { /*target*/nested: { p: Foo.Child } }
+    `)) as any;
+    const namesInFilter: string[] = [];
+    const name = getTypeName(target.type, {
+      namespaceFilter: () => {
+        namesInFilter.push(getTypeName(target.type));
+        return true;
+      },
+    });
+    strictEqual(name, "{ p: Foo.Child }");
+    deepStrictEqual(namesInFilter, ["{ p: Foo.Child }"]);
+  });
+
+  it("prints the full name again after a filter threw", async () => {
+    const { target } = (await Tester.compile(`
+      namespace Foo { model Child {} }
+      model Test { /*target*/nested: { p: Foo.Child } }
+    `)) as any;
+    throws(() =>
+      getTypeName(target.type, {
+        namespaceFilter: () => {
+          throw new Error("filter failed");
+        },
+      }),
+    );
+    strictEqual(getTypeName(target.type), "{ p: Foo.Child }");
+  });
+});
+
+describe("options apply to nested names", () => {
+  const code = `
+    namespace Foo {
+      model Bar {}
+      enum Kind { a }
+    }
+  `;
+
+  it("function type parameters and return type", async () => {
+    const { target } = (await Tester.compile(`
+      ${code}
+      model Test { /*target*/prop: fn(x: Foo.Bar) => Foo.Bar }
+    `)) as any;
+    strictEqual(getTypeName(target.type), "fn (x: Foo.Bar) => Foo.Bar");
+    strictEqual(getTypeName(target.type, { nameOnly: true }), "fn (x: Bar) => Bar");
+  });
+
+  it("type or value constraint", async () => {
+    const { target } = (await Tester.compile(`
+      ${code}
+      model Test { /*target*/prop: fn(x: Foo.Bar | valueof Foo.Kind) => void }
+    `)) as any;
+    strictEqual(getTypeName(target.type), "fn (x: Foo.Bar | valueof Foo.Kind) => void");
+    strictEqual(getTypeName(target.type, { nameOnly: true }), "fn (x: Bar | valueof Kind) => void");
+  });
+
+  it("enum value", async () => {
+    const { target } = (await Tester.compile(`
+      ${code}
+      model Test { /*target*/prop: Foo.Kind = Foo.Kind.a }
+    `)) as any;
+    strictEqual(getEntityName(target.defaultValue), "Foo.Kind.a");
+    strictEqual(getEntityName(target.defaultValue, { nameOnly: true }), "Kind.a");
+  });
 });
 
 describe("operation parameters", () => {
