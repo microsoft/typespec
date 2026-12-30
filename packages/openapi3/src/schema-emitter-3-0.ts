@@ -266,6 +266,15 @@ export class OpenAPI3SchemaEmitter extends OpenAPI3SchemaEmitterBase<OpenAPI3Sch
     }
 
     if (schemaMembers.length === 1) {
+      if (nullable && schemaMembers[0].type?.kind === "Union") {
+        return new ObjectBuilder({
+          [ofType]: Builders.array([
+            schemaMembers[0].schema,
+            { type: "object", nullable: true, not: { type: "object" } },
+          ]),
+          ...(this.applyConstraints(union, {}) as Partial<OpenAPI3Schema>),
+        });
+      }
       return wrapWithObjectBuilder(schemaMembers[0], { mergeUnionWideConstraints: true });
     }
 

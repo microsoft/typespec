@@ -20,6 +20,8 @@ import {
   getDiscriminatedUnion,
   getDiscriminator,
   getLifecycleVisibilityEnum,
+  isNeverType,
+  isRecordModelType,
   isVisible,
   navigateType,
   resetVisibilityModifiersForClass,
@@ -238,6 +240,8 @@ function createMergePatchMutator(
   const optionalNameTemplate =
     visibilityMode === "CreateOrUpdate" ? nameTemplate : nameTemplate + "OrCreate";
 
+  const sourceUnions = new Map<Union, Union>();
+
   const replaceMutator = bindMutator(replaceFilter, replaceNameTemplate);
   const optionalMutator = bindMutator(optionalFilter, optionalNameTemplate, replaceMutator);
 
@@ -325,6 +329,7 @@ function createMergePatchMutator(
       Union: {
         filter: () => MutatorFlow.DoNotRecur,
         mutate: (union, clone, program) => {
+          sourceUnions.set(clone, union);
           for (const [key, member] of union.variants) {
             overrideDiscriminatedUnionProperty(program, member);
             if (isMergePatchSubject(member.type)) {
@@ -366,15 +371,54 @@ function createMergePatchMutator(
                 model.indexer!.value,
               ).type,
             };
-          } else if ($(realm).record.is(model) && isMergePatchSubject(model.indexer!.value)) {
-            clone.indexer = {
-              key: model.indexer!.key,
-              value: mutateSubgraph(
-                program,
-                [_optionalInteriorMutator ?? self], // records are always CreateOrUpdate
-                model.indexer!.value,
-              ).type,
-            };
+          } else if (isRecordModelType(program, model)) {
+            if (isReplaceMutator()) {
+              if (isMergePatchSubject(model.indexer!.value)) {
+                clone.indexer = {
+                  key: model.indexer!.key,
+                  value: cachedMutateSubgraph(
+                    program,
+                    _replaceInteriorMutator ?? self,
+                    model.indexer!.value,
+                  ).type,
+                };
+              }
+            } else {
+              const value = isMergePatchSubject(model.indexer!.value)
+                ? mutateSubgraph(
+                    program,
+                    [_optionalInteriorMutator ?? self], // records are always CreateOrUpdate
+                    model.indexer!.value,
+                  ).type
+                : model.indexer!.value;
+              const nextValue = isNeverType(model.indexer!.value) ? value : nullable(realm, value);
+              clone.indexer = {
+                key: model.indexer!.key,
+                // A null record value represents deletion of that key in a merge patch,
+                // except for Record<never> which seals the object schema.
+                value: nextValue,
+              };
+              // Keep copied @indexer decorator args in sync so replaying decorators
+              // on `model X is Record<T>` does not restore the non-nullable value type.
+              clone.decorators = clone.decorators.map((d) =>
+                d.args.length === 2 &&
+                d.args[0]?.value === model.indexer!.key &&
+                d.args[1]?.value === model.indexer!.value
+                  ? {
+                      ...d,
+                      args: [d.args[0], { value: nextValue, jsValue: nextValue }],
+                    }
+                  : d,
+              );
+            }
+          }
+
+          if (model.baseModel && hasRecordIndexer(program, model.baseModel)) {
+            clone.baseModel = cachedMutateSubgraph(
+              program,
+              isReplaceMutator() ? (_replaceInteriorMutator ?? self) : self,
+              model.baseModel,
+            ).type as Model;
           }
 
           for (const [key, prop] of model.properties) {
@@ -471,7 +515,35 @@ function createMergePatchMutator(
     return self;
   }
 
-  function nullable(realm: Realm, t: Type): Union {
+  function isNullableType(realm: Realm, type: Type, visited = new Set<Union>()): boolean {
+    if ($(realm).intrinsic.is(type) && type.name === "null") {
+      return true;
+    }
+    if ($(realm).union.is(type)) {
+      if (visited.has(type)) {
+        return false;
+      }
+      visited.add(type);
+      // Discriminated unions (both object-enveloped and envelope: "none") emit an outer
+      // `type: "object"` schema in OpenAPI 3.1, so a `null` variant does not accept bare `null`.
+      // Check the source union too in case decorators on the clone have not executed yet.
+      const [discriminated] = getDiscriminatedUnion(ctx.program, sourceUnions.get(type) ?? type);
+      if (discriminated) {
+        return false;
+      }
+      for (const variant of type.variants.values()) {
+        if (isNullableType(realm, variant.type, visited)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function nullable(realm: Realm, t: Type): Type {
+    if (isNullableType(realm, t)) {
+      return t;
+    }
     return $(realm).union.create({
       variants: [
         $(realm).unionVariant.create({
@@ -483,6 +555,17 @@ function createMergePatchMutator(
       ],
     });
   }
+}
+
+function hasRecordIndexer(program: Program, model: Model): boolean {
+  let current: Model | undefined = model;
+  while (current) {
+    if (isRecordModelType(program, current)) {
+      return true;
+    }
+    current = current.baseModel;
+  }
+  return false;
 }
 
 type MergePatchSubject = Model | Union | ModelProperty | UnionVariant | Tuple;
