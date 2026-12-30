@@ -69,7 +69,7 @@ it("ignores symlinks and hardlinks so later entries cannot be written through th
 it("ignores PAX global headers", async () => {
   const tarball = gzipSync(
     Buffer.concat([
-      tarEntry("global", "30 path=package/from-global.txt\n", { type: "g" }),
+      tarEntry("global", paxRecord("path", "package/from-global.txt"), { type: "g" }),
       tarEntry("package/ok.txt", "ok"),
       Buffer.alloc(1024),
     ]),
@@ -79,6 +79,93 @@ it("ignores PAX global headers", async () => {
   await extractTarball(tarball, dest, { strip: 1 });
 
   expect(await readdir(dest)).toEqual(["ok.txt"]);
+});
+
+it("applies byte-counted PAX paths and resets overrides for the next entry", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("pax", paxRecord("path", "package/renamed-雪.txt"), { type: "x" }),
+      tarEntry("package/original.txt", "first"),
+      tarEntry("package/next.txt", "second"),
+      Buffer.alloc(1024),
+    ]),
+  );
+  const dest = join(root, "out");
+
+  await extractTarball(tarball, dest, { strip: 1 });
+
+  expect(await readdir(dest)).toEqual(["next.txt", "renamed-雪.txt"]);
+  expect(await readFile(join(dest, "renamed-雪.txt"), "utf8")).toBe("first");
+  expect(await readFile(join(dest, "next.txt"), "utf8")).toBe("second");
+});
+
+it("applies PAX sizes and uses the override to find the following entry", () => {
+  const content = Buffer.alloc(513, "a");
+  const data = Buffer.concat([
+    tarEntry("pax", paxRecord("size", "513"), { type: "x" }),
+    tarEntry("package/large.txt", content, { size: "00000000001\0" }),
+    tarEntry("package/next.txt", "next"),
+    Buffer.alloc(1024),
+  ]);
+  const entries = [...readTarEntries(data)];
+
+  expect(entries.map((entry) => entry.path)).toEqual(["package/large.txt", "package/next.txt"]);
+  expect(entries[0].content).toEqual(content);
+  expect(Buffer.from(entries[1].content).toString()).toBe("next");
+});
+
+it("rejects unsafe paths supplied by PAX headers", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([
+      tarEntry("pax", paxRecord("path", "package/../../evil.txt"), { type: "x" }),
+      tarEntry("package/safe.txt", "evil"),
+      Buffer.alloc(1024),
+    ]),
+  );
+
+  await expect(extractTarball(tarball, join(root, "out"), { strip: 1 })).rejects.toThrow(
+    'Tar entry "package/../../evil.txt" points outside the extraction directory.',
+  );
+  expect(await readdir(root)).toEqual(["out"]);
+});
+
+it.each([`${"0".repeat(16_384)}1 path=a\n`, "12 path=a", "999 path=a\n"])(
+  "rejects malformed PAX record lengths",
+  async (record) => {
+    const tarball = gzipSync(
+      Buffer.concat([
+        tarEntry("pax", record, { type: "x" }),
+        tarEntry("package/ok.txt", "ok"),
+        Buffer.alloc(1024),
+      ]),
+    );
+
+    await expect(extractTarball(tarball, join(root, "out"), { strip: 1 })).rejects.toThrow(
+      "Invalid PAX record length.",
+    );
+    expect(await readdir(root)).toEqual(["out"]);
+  },
+);
+
+it("extracts safe paths whose names start with two dots", async () => {
+  const tarball = gzipSync(
+    Buffer.concat([tarEntry("package/..data/index.js", "safe"), Buffer.alloc(1024)]),
+  );
+  const dest = join(root, "out");
+
+  await extractTarball(tarball, dest, { strip: 1 });
+
+  expect(await readFile(join(dest, "..data", "index.js"), "utf8")).toBe("safe");
+});
+
+it("rejects gzip payloads too short to contain a tar header", async () => {
+  const tarball = gzipSync(Buffer.from("short"));
+  const dest = join(root, "out");
+
+  await expect(extractTarball(tarball, dest)).rejects.toThrow(
+    "Tar archive is too short to contain a header.",
+  );
+  expect(await readdir(root)).toEqual([]);
 });
 
 it("rejects corrupted headers", async () => {
@@ -165,20 +252,30 @@ it("rejects multiple PAX headers for the same entry", async () => {
 
 function tarEntry(
   name: string,
-  content: string,
+  content: string | Buffer,
   options: { type?: string; size?: string; linkname?: string } = {},
 ): Buffer {
+  const contentBytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
   const header = Buffer.alloc(512);
   header.write(name, 0);
   header.write(options.linkname ?? "", 157);
   header.write("0000644\0", 100);
-  header.write(options.size ?? content.length.toString(8).padStart(11, "0") + "\0", 124);
+  header.write(options.size ?? contentBytes.length.toString(8).padStart(11, "0") + "\0", 124);
   header.write(options.type ?? "0", 156);
   header.write("ustar\x0000", 257);
   header.fill(0x20, 148, 156);
   const checksum = header.reduce((sum, byte) => sum + byte, 0);
   header.write(checksum.toString(8).padStart(6, "0") + "\0 ", 148);
-  const body = Buffer.alloc(Math.ceil(content.length / 512) * 512);
-  body.write(content);
+  const body = Buffer.alloc(Math.ceil(contentBytes.length / 512) * 512);
+  contentBytes.copy(body);
   return Buffer.concat([header, body]);
+}
+
+function paxRecord(key: string, value: string): Buffer {
+  const record = Buffer.from(`${key}=${value}\n`);
+  let length = record.length + 2;
+  while (String(length).length + 1 + record.length !== length) {
+    length = String(length).length + 1 + record.length;
+  }
+  return Buffer.concat([Buffer.from(`${length} `), record]);
 }

@@ -4,7 +4,7 @@
 // extracted; links and other special entries are ignored. Entries with paths that would escape the
 // destination are rejected.
 import { mkdir, writeFile } from "fs/promises";
-import { isAbsolute, join, relative, resolve } from "path";
+import { isAbsolute, join, relative, resolve, sep } from "path";
 import { promisify } from "util";
 import { gunzip } from "zlib";
 
@@ -51,6 +51,9 @@ export async function extractTarball(
     }
     throw error;
   }
+  if (data.length < BLOCK_SIZE) {
+    throw new Error("Tar archive is too short to contain a header.");
+  }
   const root = resolve(dest);
   const strip = options.strip ?? 0;
   const createdDirs = new Set<string>();
@@ -86,7 +89,7 @@ function resolveEntryPath(root: string, entryPath: string, strip: number): strin
   if (stripped.length === 0) return undefined;
   const target = join(root, ...stripped);
   const rel = relative(root, target);
-  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) {
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw unsafeEntryError(entryPath);
   }
   return target;
@@ -219,15 +222,27 @@ function parsePaxRecords(content: Uint8Array): Record<string, string> {
   let offset = 0;
   while (offset < content.length) {
     const space = content.indexOf(0x20, offset);
-    if (space === -1) break;
-    const length = parseInt(decoder.decode(content.subarray(offset, space)), 10);
-    if (!(length > 0)) break;
-    const record = decoder.decode(content.subarray(space + 1, offset + length - 1));
+    if (space === -1) throw new Error("Invalid PAX record length.");
+    const lengthText = decoder.decode(content.subarray(offset, space));
+    if (!/^[0-9]+$/.test(lengthText)) {
+      throw new Error("Invalid PAX record length.");
+    }
+    const length = Number(lengthText);
+    const recordEnd = offset + length;
+    if (
+      !Number.isSafeInteger(length) ||
+      length <= space - offset + 2 ||
+      recordEnd > content.length ||
+      content[recordEnd - 1] !== 0x0a
+    ) {
+      throw new Error("Invalid PAX record length.");
+    }
+    const record = decoder.decode(content.subarray(space + 1, recordEnd - 1));
     const eq = record.indexOf("=");
     if (eq !== -1) {
       records[record.slice(0, eq)] = record.slice(eq + 1);
     }
-    offset += length;
+    offset = recordEnd;
   }
   return records;
 }
