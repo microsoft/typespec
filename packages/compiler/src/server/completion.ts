@@ -26,6 +26,8 @@ import type {
 } from "../core/types.js";
 import { NodeFlags, SymbolFlags, SyntaxKind } from "../core/types.js";
 
+import { resolvePackageExports } from "../module-resolver/esm/resolve-package-exports.js";
+import { pathToFileURL } from "../module-resolver/utils.js";
 import type { PackageJson } from "../types/package-json.js";
 import { findProjectRoot, loadFile } from "../utils/io.js";
 import { resolveTspMain } from "../utils/misc.js";
@@ -269,17 +271,35 @@ async function loadPackageJson(host: CompilerHost, path: string): Promise<Packag
   const [libPackageJson] = await loadFile(host, path, JSON.parse, () => {});
   return libPackageJson;
 }
-/** List what can be imported from a package: its name and its sub-path exports, if they are for TypeSpec. */
+/** List what TypeSpec can import from a package: its name and its sub-path exports. */
 async function getLibraryImports(host: CompilerHost, name: string, dir: string) {
   const libPackageJson = await loadPackageJson(host, resolvePath(dir, "package.json"));
-  const exports: any = libPackageJson?.exports ?? {};
+  const exports = libPackageJson?.exports ?? {};
+  const context = {
+    packageUrl: pathToFileURL(dir),
+    specifier: name,
+    moduleDirs: ["node_modules"],
+    conditions: ["typespec"],
+    ignoreDefaultCondition: true,
+    resolveId: async () => undefined,
+  };
+  // Throws when the export cannot be resolved for TypeSpec.
+  const resolveExport = (path: string) =>
+    resolvePackageExports(context, path, exports).catch(() => undefined);
 
-  const hasMain = resolveTspMain(libPackageJson) !== undefined || exports["."]?.typespec;
-  const subpaths = Object.entries<any>(exports)
-    .filter(([path]) => path.startsWith("./") && !path.includes("*"))
-    .filter(([_, x]) => x?.typespec || (typeof x === "string" && x.endsWith(".tsp")))
-    .map(([path]) => name + path.slice(1));
-  return hasMain ? [name, ...subpaths] : subpaths;
+  const imports: string[] = [];
+  if (resolveTspMain(libPackageJson) !== undefined || (await resolveExport("."))) {
+    imports.push(name);
+  }
+  for (const [path, value] of Object.entries(exports)) {
+    if (!path.startsWith("./") || path.includes("*")) continue;
+    const target = await resolveExport(path);
+    // A plain string has no `typespec` condition, so only include it if it is a TypeSpec file.
+    if (target && (typeof value !== "string" || target.endsWith(".tsp"))) {
+      imports.push(name + path.slice(1));
+    }
+  }
+  return imports;
 }
 
 async function addLibraryImportCompletion(

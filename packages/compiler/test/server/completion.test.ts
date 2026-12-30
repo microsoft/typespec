@@ -253,6 +253,8 @@ describe("imports", () => {
               "@typespec/library1": "~0.1.0",
               library2: "~0.1.0",
               library3: "~0.1.0",
+              library4: "~0.1.0",
+              library5: "~0.1.0",
             },
           }),
           "test/node_modules/@typespec/library1/package.json": JSON.stringify({
@@ -261,6 +263,9 @@ describe("imports", () => {
               ".": { typespec: "./main.tsp" },
               "./streams": { typespec: "./streams.tsp", default: "./streams.js" },
               "./types.tsp": "./types.tsp",
+              "./array": [{ typespec: "./array.tsp" }],
+              "./nested": { typespec: { typespec: "./nested.tsp" } },
+              "./nested-js": { typespec: { default: "./nested.js" } },
               "./testing": { default: "./testing.js" },
               "./package.json": "./package.json",
               "./internal": null,
@@ -276,6 +281,12 @@ describe("imports", () => {
           "test/node_modules/library3/package.json": JSON.stringify({
             exports: { ".": "./index.js", "./typespec": { typespec: "./main.tsp" } },
           }),
+          "test/node_modules/library4/package.json": JSON.stringify({
+            exports: { typespec: "./main.tsp" },
+          }),
+          "test/node_modules/library5/package.json": JSON.stringify({
+            exports: [{ typespec: "./main.tsp" }],
+          }),
         });
 
         const range = {
@@ -288,9 +299,13 @@ describe("imports", () => {
             "@typespec/library1",
             "@typespec/library1/streams",
             "@typespec/library1/types.tsp",
+            "@typespec/library1/array",
+            "@typespec/library1/nested",
             "library2",
             "library2/experimental",
             "library3/typespec",
+            "library4",
+            "library5",
           ].map((label) => ({
             label,
             kind: CompletionItemKind.Module,
