@@ -375,6 +375,8 @@ The tables below show how various built-in decorators add validation constraints
 | `@minValue(value)` | built-in | `minimum: value`            | `@minValue(0) age: int32;`   |
 | `@maxValue(value)` | built-in | `maximum: value`            | `@maxValue(120) age: int32;` |
 
+> **Note:** OpenAPI 3 / JSON Schema `minimum` and `maximum` only accept numeric values. For comparable non-numeric scalars (`utcDateTime`, `offsetDateTime`, `plainDate`, `plainTime`, and `duration`), `@typespec/openapi3` emits `@minValue`/`@maxValue` only when the value serializes to a JSON number (for example, numeric `@encode` such as `unixTimestamp` or `seconds`), and omits them for string encodings (such as default RFC 3339 or ISO 8601 strings). `@minValueExclusive` and `@maxValueExclusive` are omitted for all non-numeric scalars.
+
 **For string types:**
 
 | Decorator           | Library  | OpenAPI/JSON Schema keyword | Example                                 |
