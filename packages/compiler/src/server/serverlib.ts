@@ -79,6 +79,7 @@ import { createRemoveUnusedSuppressionCodeFix } from "../core/suppression-tracki
 import type {
   AugmentDecoratorStatementNode,
   CodeFixEdit,
+  Comment,
   CompilerHost,
   DecoratorDeclarationStatementNode,
   DecoratorExpressionNode,
@@ -673,12 +674,26 @@ export function createServer(
     const file = ast.file;
     const ranges: FoldingRange[] = [];
     let rangeStartSingleLines = -1;
+    const regionStarts: number[] = [];
     for (let i = 0; i < ast.comments.length; i++) {
       const comment = ast.comments[i];
+      const marker = getRegionMarker(comment);
+      if (marker === "region") {
+        regionStarts.push(comment.pos);
+        continue;
+      }
+      if (marker === "endregion") {
+        const regionStart = regionStarts.pop();
+        if (regionStart !== undefined) {
+          addRange(regionStart, comment.end, FoldingRangeKind.Region);
+        }
+        continue;
+      }
       if (
         comment.kind === SyntaxKind.LineComment &&
         i + 1 < ast.comments.length &&
         ast.comments[i + 1].kind === SyntaxKind.LineComment &&
+        getRegionMarker(ast.comments[i + 1]) === undefined &&
         ast.comments[i + 1].pos === skipWhiteSpace(file.text, comment.end)
       ) {
         if (rangeStartSingleLines === -1) {
@@ -693,6 +708,13 @@ export function createServer(
     }
     addRangesForImports();
     visitChildren(ast, addRangesForNode);
+    function getRegionMarker(comment: Comment): "region" | "endregion" | undefined {
+      if (comment.kind !== SyntaxKind.LineComment) {
+        return undefined;
+      }
+      const match = /^\/\/\s*#(end)?region(?:\s|$)/.exec(file.text.slice(comment.pos, comment.end));
+      return match ? (match[1] ? "endregion" : "region") : undefined;
+    }
     function addRangesForImports() {
       const statements = ast!.statements;
       let runStart = -1;

@@ -176,6 +176,87 @@ import "@typespec/rest";`);
   deepStrictEqual(ranges, []);
 });
 
+it("folds `//#region` to the matching `//#endregion`", async () => {
+  const ranges = await getFoldingRanges(`//#region Models
+scalar a;
+scalar b;
+//#endregion`);
+  deepStrictEqual(ranges, [
+    {
+      startLine: 0,
+      startCharacter: 0,
+      endLine: 3,
+      endCharacter: 12,
+      kind: FoldingRangeKind.Region,
+    },
+  ]);
+});
+
+it("folds nested regions and allows a space after `//`", async () => {
+  const ranges = await getFoldingRanges(`// #region outer
+//#region inner
+scalar a;
+//#endregion
+scalar b;
+// #endregion outer`);
+  deepStrictEqual(ranges, [
+    {
+      startLine: 1,
+      startCharacter: 0,
+      endLine: 3,
+      endCharacter: 12,
+      kind: FoldingRangeKind.Region,
+    },
+    {
+      startLine: 0,
+      startCharacter: 0,
+      endLine: 5,
+      endCharacter: 19,
+      kind: FoldingRangeKind.Region,
+    },
+  ]);
+});
+
+it("does not merge region markers with neighbouring line comments", async () => {
+  const ranges = await getFoldingRanges(`//#region Models
+// first
+// second
+//#endregion
+//#region Ops
+//#endregion`);
+  deepStrictEqual(ranges, [
+    {
+      startLine: 1,
+      startCharacter: 0,
+      endLine: 2,
+      endCharacter: 9,
+      kind: FoldingRangeKind.Comment,
+    },
+    {
+      startLine: 0,
+      startCharacter: 0,
+      endLine: 3,
+      endCharacter: 12,
+      kind: FoldingRangeKind.Region,
+    },
+    {
+      startLine: 4,
+      startCharacter: 0,
+      endLine: 5,
+      endCharacter: 12,
+      kind: FoldingRangeKind.Region,
+    },
+  ]);
+});
+
+it("ignores unmatched region markers", async () => {
+  const ranges = await getFoldingRanges(`//#endregion
+scalar a;
+//#region never closed
+scalar b;`);
+  deepStrictEqual(ranges, []);
+});
+
 async function getFoldingRanges(source: string): Promise<FoldingRange[]> {
   const testHost = await createTestServerHost();
   const textDocument = testHost.addOrUpdateDocument("test/test.tsp", source);
