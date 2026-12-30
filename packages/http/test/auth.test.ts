@@ -153,3 +153,26 @@ it("carries scopes on the auth ref for OpenIdConnectAuth", async () => {
     expect(ref.scopes).toEqual(["read", "write"]);
   }
 });
+
+it("does not repeat OAuth2 scopes in the scheme when operations share it", async () => {
+  const { program } = await Tester.compile(`
+    model oauth<Scopes extends string[]>
+      is OAuth2Auth<[{ type: OAuth2FlowType.implicit; authorizationUrl: "https://example.org" }], Scopes>;
+
+    @service
+    @useAuth(oauth<["read"]>)
+    namespace MyService {
+      @useAuth(oauth<["read"]>) @route("/a") op a(): void;
+      @useAuth(oauth<["read", "write"]>) @route("/b") op b(): void;
+      @useAuth(oauth<["read"]>) @route("/c") op c(): void;
+    }
+  `);
+
+  const [services] = getAllHttpServices(program);
+  const auth = resolveAuthentication(services[0]);
+  const scheme = auth.schemes[0];
+  strictEqual(scheme.type, "oauth2");
+  if (scheme.type === "oauth2") {
+    expect(scheme.flows[0].scopes.map((x) => x.value)).toEqual(["read", "write"]);
+  }
+});

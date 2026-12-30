@@ -135,12 +135,15 @@ function mergeOAuthScopes<Flows extends OAuth2Flow[]>(
   scheme1: Oauth2Auth<Flows>,
   scheme2: Oauth2Auth<Flows>,
 ): Oauth2Auth<Flows> {
-  const flows = structuredClone(scheme1.flows);
-  flows.forEach((flow1, i) => {
-    const flow2 = scheme2.flows[i];
-    const scopes = Array.from(new Set(flow1.scopes.concat(flow2.scopes)));
-    flows[i].scopes = scopes;
-  });
+  const flows = scheme1.flows.map((flow1, i) => {
+    // Deduplicate by content: each operation can carry its own copy of the same scope.
+    const scopes = new Map(
+      flow1.scopes
+        .concat(scheme2.flows[i].scopes)
+        .map((scope) => [JSON.stringify([scope.value, scope.description]), scope]),
+    );
+    return { ...flow1, scopes: Array.from(scopes.values()) };
+  }) as Flows;
   return {
     ...scheme1,
     flows,
@@ -150,10 +153,7 @@ function mergeOAuthScopes<Flows extends OAuth2Flow[]>(
 function ignoreScopes<Flows extends OAuth2Flow[]>(
   scheme: Omit<Oauth2Auth<Flows>, "model">,
 ): Omit<Oauth2Auth<Flows>, "model"> {
-  const flows: Flows = structuredClone(scheme.flows);
-  flows.forEach((flow) => {
-    flow.scopes = [];
-  });
+  const flows = scheme.flows.map((flow) => ({ ...flow, scopes: [] })) as unknown as Flows;
   return {
     ...scheme,
     flows,
