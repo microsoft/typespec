@@ -442,7 +442,10 @@ export function getExampleDecoratorsForSchema(
   // Decorators are applied in reverse order, so reverse to preserve the examples array order.
   const decorators: TypeSpecDecorator[] = [];
   for (const example of [...schemaWithoutRef.examples].reverse()) {
-    const expression = getExampleValueExpression(example, schema, context, exampleTargetType);
+    const expression = getValueExpression(example, schema, context, {
+      typeName: exampleTargetType,
+      description: "example",
+    });
     if (expression !== undefined) {
       decorators.push({ name: "example", args: [createTSValue(expression)] });
     }
@@ -450,23 +453,53 @@ export function getExampleDecoratorsForSchema(
   return decorators;
 }
 
-function getExampleValueExpression(
+interface ValueExpressionOptions {
+  /** What the value is used for, for the warnings. */
+  description: "example" | "default value";
+  /** Name of the type generated for the schema, if it has one. */
+  typeName?: string;
+  /** Scope the value is written in. Defaults to a scope that needs fully qualified names. */
+  callingScope?: string[];
+  /** References already followed to get to the schema. */
+  refs?: ReadonlySet<string>;
+}
+
+/**
+ * Generates the TypeSpec value for a JSON value that is described by the given schema.
+ * Returns undefined, after a warning, if TypeSpec has no way to write that value.
+ */
+export function getValueExpression(
   value: unknown,
   schema: Refable<SupportedOpenAPISchema>,
-  context?: Context,
-  exampleTargetType?: string,
-  refs: ReadonlySet<string> = new Set(),
+  context: Context | undefined,
+  options: ValueExpressionOptions,
+): string | undefined {
+  const warnings = new Set<string>();
+  const expression = generateValueExpression(value, schema, context, options, warnings);
+  if (expression === undefined) {
+    warnings.forEach((warning) => context?.logger.warn(warning));
+  }
+  return expression;
+}
+
+function generateValueExpression(
+  value: unknown,
+  schema: Refable<SupportedOpenAPISchema>,
+  context: Context | undefined,
+  options: ValueExpressionOptions,
+  warnings: Set<string>,
 ): string | undefined {
   if (value === null) return "null";
 
+  const { callingScope, description, refs = new Set<string>() } = options;
+
   const isRef = "$ref" in schema;
   const referencedSchema = isRef ? context?.getSchemaByRef(schema.$ref) : undefined;
-  const effectiveSchema: SupportedOpenAPISchema = isRef
-    ? { ...referencedSchema, ...schema }
-    : schema;
+  // The type generated for a reference ignores the keywords next to it
+  const effectiveSchema: SupportedOpenAPISchema = isRef ? (referencedSchema ?? {}) : schema;
   const typeName = isRef
-    ? context?.getRefName(schema.$ref, [context.rootNamespace])
-    : exampleTargetType;
+    ? context?.getRefName(schema.$ref, callingScope ?? [context.rootNamespace])
+    : options.typeName;
   const nullable =
     Array.isArray(effectiveSchema.type) ||
     ("nullable" in effectiveSchema && effectiveSchema.nullable);
@@ -480,18 +513,34 @@ function getExampleValueExpression(
     return `${typeName}.${printIdentifier(String(value), "disallow-reserved")}`;
   }
 
+  // The type of a schema with `const` or `enum` is made of literals, whatever else it is composed of
+  const hasLiteralType = effectiveSchema.const !== undefined || effectiveSchema.enum !== undefined;
+
   const unionMembers = effectiveSchema.anyOf ?? effectiveSchema.oneOf;
-  if (unionMembers) {
+  if (unionMembers && !hasLiteralType) {
     const activeRefs = isRef ? new Set([...refs, schema.$ref]) : refs;
-    const matchingMember = unionMembers.find((member) =>
+    const matchingMembers = unionMembers.filter((member) =>
       isExampleValueCompatible(value, member, context, activeRefs),
     );
-    if (matchingMember) {
-      return getExampleValueExpression(value, matchingMember, context, undefined, activeRefs);
+    for (const member of matchingMembers) {
+      const memberOptions = { callingScope, description, refs: activeRefs };
+      const expression = generateValueExpression(value, member, context, memberOptions, warnings);
+      if (expression !== undefined) return expression;
+    }
+    if (matchingMembers.length > 0) return undefined;
+  }
+
+  // `allOf` with a single member is the OpenAPI 3.0 way to add keywords, such as a default, to a reference
+  if (effectiveSchema.allOf?.length === 1 && !hasLiteralType && typeof value !== "object") {
+    const [member] = effectiveSchema.allOf;
+    if (!("$ref" in member) || !refs.has(member.$ref)) {
+      const memberRefs = "$ref" in member ? new Set([...refs, member.$ref]) : refs;
+      const memberOptions = { callingScope, description, refs: memberRefs };
+      return generateValueExpression(value, member, context, memberOptions, warnings);
     }
   }
 
-  if (effectiveSchema.const === undefined && !effectiveSchema.enum) {
+  if (!hasLiteralType) {
     const types = Array.isArray(effectiveSchema.type)
       ? effectiveSchema.type
       : [effectiveSchema.type];
@@ -504,7 +553,7 @@ function getExampleValueExpression(
         case "duration":
           return scalarExampleFromISO((!nullable && typeName) || scalar, value);
         case "bytes":
-          context?.logger.warn("Schema example contains a bytes value and will be ignored.");
+          warnings.add(`Schema ${description} contains a bytes value and will be ignored.`);
           return undefined;
       }
     } else if (typeof value === "number") {
@@ -523,8 +572,8 @@ function getExampleValueExpression(
           magnitude > Number.MAX_SAFE_INTEGER ||
           Math.abs(Number(decimal) - magnitude) > magnitude * Number.EPSILON
         ) {
-          context?.logger.warn(
-            "Schema example contains an unrepresentable duration and will be ignored.",
+          warnings.add(
+            `Schema ${description} contains an unrepresentable duration and will be ignored.`,
           );
           return undefined;
         }
@@ -536,8 +585,8 @@ function getExampleValueExpression(
       if (types.includes("integer") && effectiveSchema.format === "unixtime") {
         const date = new Date(value * 1000);
         if (Number.isNaN(date.getTime())) {
-          context?.logger.warn(
-            "Schema example contains an out-of-range Unix timestamp and will be ignored.",
+          warnings.add(
+            `Schema ${description} contains an out-of-range Unix timestamp and will be ignored.`,
           );
           return undefined;
         }
@@ -549,7 +598,9 @@ function getExampleValueExpression(
   if (Array.isArray(value)) {
     const items: string[] = [];
     for (const item of value) {
-      const expression = getExampleValueExpression(item, effectiveSchema.items ?? {}, context);
+      const itemOptions = { callingScope, description };
+      const itemSchema = effectiveSchema.items ?? {};
+      const expression = generateValueExpression(item, itemSchema, context, itemOptions, warnings);
       if (expression === undefined) return undefined;
       items.push(expression);
     }
@@ -565,7 +616,13 @@ function getExampleValueExpression(
       const propertySchema =
         findExamplePropertySchema(effectiveSchema, key, context) ??
         (typeof additionalProperties === "object" ? additionalProperties : {});
-      const expression = getExampleValueExpression(propertyValue, propertySchema, context);
+      const expression = generateValueExpression(
+        propertyValue,
+        propertySchema,
+        context,
+        { callingScope, description },
+        warnings,
+      );
       if (expression === undefined) return undefined;
       properties.push(`${printIdentifier(key, "disallow-reserved")}: ${expression}`);
     }

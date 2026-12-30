@@ -193,6 +193,21 @@ function getScalarName(scalar: Scalar, options: TypeNameOptions | undefined): st
   return `${nsPrefix}${getIdentifierName(scalar.name, options)}`;
 }
 
+/** Model expressions whose properties are currently being printed, used to stop at recursive references. */
+const modelExpressionsInProgress = new Set<Model>();
+
+function getModelExpressionName(model: Model, options: TypeNameOptions | undefined): string {
+  if (modelExpressionsInProgress.has(model)) {
+    return "{ ... }";
+  }
+  modelExpressionsInProgress.add(model);
+  try {
+    return `{ ${[...model.properties.values()].map((prop) => `${prop.name}: ${getTypeName(prop.type, options)}`).join(", ")} }`;
+  } finally {
+    modelExpressionsInProgress.delete(model);
+  }
+}
+
 function getModelName(model: Model, options: TypeNameOptions | undefined) {
   // Declarations used in expression position are anonymous and not addressable, so
   // they should not be namespace-qualified (mirrors union expression naming).
@@ -213,10 +228,7 @@ function getModelName(model: Model, options: TypeNameOptions | undefined) {
   }
 
   if (model.name === "") {
-    return (
-      nsPrefix +
-      `{ ${[...model.properties.values()].map((prop) => `${prop.name}: ${getTypeName(prop.type, options)}`).join(", ")} }`
-    );
+    return nsPrefix + getModelExpressionName(model, options);
   }
   const modelName = nsPrefix + getIdentifierName(model.name, options);
   if (isTemplateInstance(model)) {
