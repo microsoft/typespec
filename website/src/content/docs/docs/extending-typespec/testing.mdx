@@ -59,7 +59,7 @@ Define a tester for your library. This should be a root level file. It will ensu
 import { resolvePath } from "@typespec/compiler";
 import { createTester } from "@typespec/compiler/testing";
 
-const MyTester = createTester(resolvePath(improt.meta.dirname, ".."), {
+const MyTester = createTester(resolvePath(import.meta.dirname, ".."), {
   libraries: ["@typespec/http", "@typespec/openapi", "my-library"], // Add other libraries you depend on in your tests
 });
 ```
