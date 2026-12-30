@@ -269,13 +269,17 @@ async function loadPackageJson(host: CompilerHost, path: string): Promise<Packag
   const [libPackageJson] = await loadFile(host, path, JSON.parse, () => {});
   return libPackageJson;
 }
+/** List what can be imported from a package: its name and its sub-path exports, if they are for TypeSpec. */
+async function getLibraryImports(host: CompilerHost, name: string, dir: string) {
+  const libPackageJson = await loadPackageJson(host, resolvePath(dir, "package.json"));
+  const exports: any = libPackageJson?.exports ?? {};
 
-/** List a library name and its sub-path exports that have a `typespec` condition. */
-function getLibraryImports(library: string, { exports }: PackageJson): string[] {
-  const subpaths = Object.entries<any>(exports ?? {})
-    .filter(([path, x]) => path.startsWith("./") && !path.includes("*") && x?.typespec)
-    .map(([path]) => library + path.slice(1));
-  return [library, ...subpaths];
+  const hasMain = resolveTspMain(libPackageJson) !== undefined || exports["."]?.typespec;
+  const subpaths = Object.entries<any>(exports)
+    .filter(([path]) => path.startsWith("./") && !path.includes("*"))
+    .filter(([_, x]) => x?.typespec || (typeof x === "string" && x.endsWith(".tsp")))
+    .map(([path]) => name + path.slice(1));
+  return hasMain ? [name, ...subpaths] : subpaths;
 }
 
 async function addLibraryImportCompletion(
@@ -298,22 +302,16 @@ async function addLibraryImportCompletion(
     }
     for (const dependency of dependencies) {
       const dependencyDir = resolvePath(projectRoot, "node_modules", dependency);
-      const libPackageJson = await loadPackageJson(
-        program.host,
-        resolvePath(dependencyDir, "package.json"),
-      );
-      if (resolveTspMain(libPackageJson) !== undefined) {
+      for (const name of await getLibraryImports(program.host, dependency, dependencyDir)) {
         const range = {
           start: file.file.getLineAndCharacterOfPosition(node.pos + 1),
           end: file.file.getLineAndCharacterOfPosition(node.end - 1),
         };
-        for (const label of getLibraryImports(dependency, libPackageJson)) {
-          completions.items.push({
-            textEdit: TextEdit.replace(range, label),
-            label,
-            kind: CompletionItemKind.Module,
-          });
-        }
+        completions.items.push({
+          textEdit: TextEdit.replace(range, name),
+          label: name,
+          kind: CompletionItemKind.Module,
+        });
       }
     }
   }

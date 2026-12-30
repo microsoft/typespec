@@ -244,21 +244,37 @@ describe("imports", () => {
     it("complete in middle of import", () => testCompleteLibrary(` import "~~~@typespec┆libr~~~"`));
 
     it.each([` import "~~~┆~~~"`, ` import "~~~@typespec/library1/┆str~~~"`])(
-      "completes sub-path exports with a typespec condition: %s",
+      "completes sub-path exports: %s",
       async (code) => {
         const { source, pos, end } = extractSquiggles(code);
         const completions = await complete(source, undefined, {
-          "test/package.json": JSON.stringify({ dependencies: { "@typespec/library1": "~0.1.0" } }),
+          "test/package.json": JSON.stringify({
+            dependencies: {
+              "@typespec/library1": "~0.1.0",
+              library2: "~0.1.0",
+              library3: "~0.1.0",
+            },
+          }),
           "test/node_modules/@typespec/library1/package.json": JSON.stringify({
             tspMain: "./main.tsp",
             exports: {
               ".": { typespec: "./main.tsp" },
               "./streams": { typespec: "./streams.tsp", default: "./streams.js" },
+              "./types.tsp": "./types.tsp",
               "./testing": { default: "./testing.js" },
               "./package.json": "./package.json",
               "./internal": null,
               "./lib/*": { typespec: "./lib/*.tsp" },
             },
+          }),
+          "test/node_modules/library2/package.json": JSON.stringify({
+            exports: {
+              ".": { typespec: "./main.tsp" },
+              "./experimental": { typespec: "./experimental.tsp" },
+            },
+          }),
+          "test/node_modules/library3/package.json": JSON.stringify({
+            exports: { ".": "./index.js", "./typespec": { typespec: "./main.tsp" } },
           }),
         });
 
@@ -268,7 +284,14 @@ describe("imports", () => {
         };
         check(
           completions,
-          ["@typespec/library1", "@typespec/library1/streams"].map((label) => ({
+          [
+            "@typespec/library1",
+            "@typespec/library1/streams",
+            "@typespec/library1/types.tsp",
+            "library2",
+            "library2/experimental",
+            "library3/typespec",
+          ].map((label) => ({
             label,
             kind: CompletionItemKind.Module,
             textEdit: { newText: label, range },
