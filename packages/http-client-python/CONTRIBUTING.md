@@ -75,7 +75,7 @@ npm run ci
    ```bash
    # Navigate to the root of the TypeSpec repository
    cd ../../
-   pnpm change add
+   pnpm run change add
    ```
 
    Follow the prompts to describe your changes. This helps with automated changelog generation and versioning.
@@ -112,7 +112,7 @@ Before creating a pull request:
 - [ ] Ensure all tests pass: `npm run regenerate && npm run ci`
 - [ ] Ensure code is properly formatted: `npm run format`
 - [ ] Ensure code is properly linted: `npm run lint`
-- [ ] Add a changeset: `pnpm change add` (from repo root)
+- [ ] Add a changeset: `pnpm run change add` (from repo root)
 - [ ] Update documentation if needed (if you changed emitter options in `lib.ts`, run `npm run build && npm run regen-docs` — see [Updating Emitter Option Documentation](#updating-emitter-option-documentation))
 
 ### 2. Create the PR
