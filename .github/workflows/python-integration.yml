@@ -29,14 +29,17 @@ jobs:
         with:
           repository: Azure/typespec-azure
           submodules: recursive
+          persist-credentials: false
 
       - name: Update core submodule to PR commit
         if: github.event_name == 'pull_request'
         run: |
           cd core
-          git remote add pr https://github.com/${{ github.event.pull_request.head.repo.full_name }}.git
+          git remote add pr "https://github.com/${HEAD_REPO}.git"
           git fetch pr ${{ github.event.pull_request.head.sha }}
           git checkout ${{ github.event.pull_request.head.sha }}
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
 
       - uses: ./.github/actions/setup
 
@@ -113,14 +116,17 @@ jobs:
         with:
           repository: Azure/typespec-azure
           submodules: recursive
+          persist-credentials: false
 
       - name: Update core submodule to PR commit
         if: github.event_name == 'pull_request'
         run: |
           cd core
-          git remote add pr https://github.com/${{ github.event.pull_request.head.repo.full_name }}.git
+          git remote add pr "https://github.com/${HEAD_REPO}.git"
           git fetch pr ${{ github.event.pull_request.head.sha }}
           git checkout ${{ github.event.pull_request.head.sha }}
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
 
       - uses: ./.github/actions/setup
 
@@ -155,14 +161,17 @@ jobs:
         with:
           repository: Azure/typespec-azure
           submodules: recursive
+          persist-credentials: false
 
       - name: Update core submodule to PR commit
         if: github.event_name == 'pull_request'
         run: |
           cd core
-          git remote add pr https://github.com/${{ github.event.pull_request.head.repo.full_name }}.git
+          git remote add pr "https://github.com/${HEAD_REPO}.git"
           git fetch pr ${{ github.event.pull_request.head.sha }}
           git checkout ${{ github.event.pull_request.head.sha }}
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
 
       - uses: ./.github/actions/setup
 
@@ -194,14 +203,17 @@ jobs:
         with:
           repository: Azure/typespec-azure
           submodules: recursive
+          persist-credentials: false
 
       - name: Update core submodule to PR commit
         if: github.event_name == 'pull_request'
         run: |
           cd core
-          git remote add pr https://github.com/${{ github.event.pull_request.head.repo.full_name }}.git
+          git remote add pr "https://github.com/${HEAD_REPO}.git"
           git fetch pr ${{ github.event.pull_request.head.sha }}
           git checkout ${{ github.event.pull_request.head.sha }}
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
 
       - uses: ./.github/actions/setup
 
@@ -241,14 +253,17 @@ jobs:
         with:
           repository: Azure/typespec-azure
           submodules: recursive
+          persist-credentials: false
 
       - name: Update core submodule to PR commit
         if: github.event_name == 'pull_request'
         run: |
           cd core
-          git remote add pr https://github.com/${{ github.event.pull_request.head.repo.full_name }}.git
+          git remote add pr "https://github.com/${HEAD_REPO}.git"
           git fetch pr ${{ github.event.pull_request.head.sha }}
           git checkout ${{ github.event.pull_request.head.sha }}
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
 
       - uses: ./.github/actions/setup
 
