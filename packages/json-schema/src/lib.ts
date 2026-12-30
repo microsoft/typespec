@@ -211,6 +211,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`There are multiple types with the same id "${"id"}".`,
       },
     },
+    "inline-cycle": {
+      severity: "error",
+      messages: {
+        default: paramMessage`Cycle detected in '${"type"}'. Declare it as a named model so it can be referenced.`,
+      },
+    },
     "unknown-scalar": {
       severity: "warning",
       messages: {
