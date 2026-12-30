@@ -121,6 +121,22 @@ jobs:
         with:
           args: -color -verbose
 
+  zizmor:
+    name: Scan GitHub Actions with zizmor
+    if: github.event_name != 'merge_group'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          strict-collection: true
+
   # Check that all dependencies use the pnpm catalog
   version-consistency:
     name: Versions consistency
