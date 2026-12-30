@@ -98,6 +98,14 @@ export async function createSourceLoader(
   // Cache of resolved feature lists from each library's own tspconfig.yaml, keyed by the
   // library root directory, to avoid re-reading the config for every import of the library.
   const libraryFeaturesCache = new Map<string, readonly string[] | undefined>();
+  // Every import of a library walks and resolves the same directories again. Query each path only
+  // once for as long as this loader lives.
+  const moduleHost = createResolveModuleHost(host);
+  const resolveModuleHost = {
+    ...moduleHost,
+    realpath: memoize(moduleHost.realpath),
+    stat: memoize(moduleHost.stat),
+  };
 
   const externalsOpts = options?.externals;
   const isExternal = externalsOpts
@@ -310,7 +318,7 @@ export async function createSourceLoader(
     target: DiagnosticTarget | typeof NoTarget,
   ): Promise<ModuleResolutionResult | undefined> {
     try {
-      return await resolveModule(createResolveModuleHost(host), specifier, {
+      return await resolveModule(resolveModuleHost, specifier, {
         baseDir,
         directoryIndexFiles: ["main.tsp", "index.mjs", "index.js"],
         resolveMain(pkg) {
@@ -486,4 +494,16 @@ export function moduleResolutionErrorToDiagnostic(
     default:
       return createDiagnostic({ code: "import-not-found", format: { path: specifier }, target });
   }
+}
+
+function memoize<T>(load: (path: string) => Promise<T>): (path: string) => Promise<T> {
+  const cache = new Map<string, Promise<T>>();
+  return (path) => {
+    let result = cache.get(path);
+    if (result === undefined) {
+      result = load(path);
+      cache.set(path, result);
+    }
+    return result;
+  };
 }
