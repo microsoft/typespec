@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       contents: write
     steps:
@@ -27,6 +27,9 @@ jobs:
 
       - run: pnpm install --no-frozen-lockfile
         name: Install dependencies
+
+      - run: pnpm dedupe
+        name: Deduplicate lockfile
 
       - name: Commit and push changes
         run: |
