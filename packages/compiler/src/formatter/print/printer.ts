@@ -1142,10 +1142,11 @@ export function printModelExpression(
     const nodeHasComments = hasComments(node, CommentCheckFlags.Dangling);
     if (node.properties.length === 0) {
       if (nodeHasComments) {
-        return group([
-          indent(printDanglingComments(path, options, { sameIndent: true })),
-          softline,
-        ]);
+        const comments = printDanglingComments(path, options, { sameIndent: true });
+        // A line comment needs its own line, or it would comment out the closing parenthesis.
+        return hasComments(node, CommentCheckFlags.Dangling | CommentCheckFlags.Line)
+          ? [indent([hardline, comments]), hardline]
+          : group([indent(comments), softline]);
       }
       return group(["", softline]);
     }
@@ -1998,5 +1999,5 @@ function isBlockComment(comment: Comment): comment is BlockComment {
 }
 
 function isLineComment(comment: Comment): comment is LineComment {
-  return comment.kind === SyntaxKind.BlockComment;
+  return comment.kind === SyntaxKind.LineComment;
 }

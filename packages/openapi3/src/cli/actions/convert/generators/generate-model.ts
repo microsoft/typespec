@@ -418,12 +418,16 @@ export function generateModelProperty(
   const isEnumType = isReferencedEnumType(prop.schema, context);
   const isUnionType = isReferencedUnionType(prop.schema, context);
 
+  const defaultValue = isModelReferencedAsMultipartRequestBody
+    ? ""
+    : context.generateDefaultValue(prop.schema, containerScope);
+
   const doc = prop.doc ? generateDocs(prop.doc) : "";
 
   // Format: doc, directives (each on new line), decorators (space separated), property definition
   const directiveLines = directives.length > 0 ? directives.join("\n") + "\n" : "";
 
-  return `${doc}${directiveLines}${decorators} ${prop.name}${prop.isOptional ? "?" : ""}: ${context.getPartType(propertyType, prop.name, isModelReferencedAsMultipartRequestBody ?? false, encoding, isEnumType, isUnionType)};`;
+  return `${doc}${directiveLines}${decorators} ${prop.name}${prop.isOptional ? "?" : ""}: ${context.getPartType(propertyType, prop.name, isModelReferencedAsMultipartRequestBody ?? false, encoding, isEnumType, isUnionType)}${defaultValue};`;
 }
 
 export function generateModelExpression(

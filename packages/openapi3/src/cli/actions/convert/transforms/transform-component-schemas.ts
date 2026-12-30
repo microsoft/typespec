@@ -29,6 +29,11 @@ export function transformComponentSchemas(context: Context, models: TypeSpecData
 
   for (const name of Object.keys(schemas)) {
     const schema = schemas[name];
+    if (!("$ref" in schema) && schema.default !== undefined) {
+      context.logger.warn(
+        `Schema "${name}" has a default value that will be ignored. Only properties and parameters can have a default value in TypeSpec.`,
+      );
+    }
     transformComponentSchema(models, name, context, schema);
   }
 

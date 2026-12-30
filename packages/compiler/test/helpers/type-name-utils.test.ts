@@ -44,6 +44,33 @@ describe("union", () => {
     assertNameFor(`namespace Foo { union /*target*/Pet {} }`, "Foo.Pet"));
 });
 
+describe("recursive model expression", () => {
+  async function assertPropertyTypeName(code: string, name: string) {
+    const { target } = (await Tester.compile(code)) as any;
+    strictEqual(getTypeName(target.type), name);
+  }
+
+  it("elides a reference back to the enclosing expression", () =>
+    assertPropertyTypeName(
+      `model Test { /*target*/nested: { b: string; parent?: Test.nested::type } }`,
+      "{ b: string, parent: { ... } }",
+    ));
+
+  it("elides a reference going through an array and a union", () =>
+    assertPropertyTypeName(
+      `model Test { /*target*/nested: { parents: Test.nested::type[] | null } }`,
+      "{ parents: { ... }[] | null }",
+    ));
+
+  it("keeps the full name of an expression repeated without recursion", () =>
+    assertPropertyTypeName(
+      `
+      alias Shared = { a: string };
+      model Test { /*target*/nested: { one: Shared, two: Shared } }`,
+      "{ one: { a: string }, two: { a: string } }",
+    ));
+});
+
 describe("operation parameters", () => {
   it("names a parameter with the operation meta property", async () => {
     const { program } = await Tester.compile(`
