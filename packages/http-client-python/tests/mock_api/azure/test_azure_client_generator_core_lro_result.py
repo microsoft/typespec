@@ -5,6 +5,7 @@
 # --------------------------------------------------------------------------
 import pytest
 from azure.core.exceptions import HttpResponseError
+from azure.core.polling import LROPoller
 from specs.azure.clientgenerator.core.lro.result import ResultClient, models
 
 
@@ -15,11 +16,13 @@ def client():
 
 
 def test_lro_result_create_default(client):
-    result = client.begin_create_default(
+    poller = client.begin_create_default(
         id="default",
         resource=models.Job(status="Running"),
         polling_interval=0,
-    ).result()
+    )
+    assert type(poller) is LROPoller
+    result = poller.result()
 
     assert result.id == "default"
     assert result.status == "Succeeded"

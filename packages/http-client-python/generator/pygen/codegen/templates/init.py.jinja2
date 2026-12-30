@@ -14,11 +14,19 @@ from {{ code_model.get_relative_import_path(serialize_namespace, module_name="_v
 
 __version__ = VERSION
 {% endif %}
+{% set poller_names = code_model.get_metadata_poller_names(async_mode, public_only=True)
+    if serialize_namespace == code_model.namespace + ('.aio' if async_mode else '') else [] %}
+{% if poller_names %}
+from {{ '..' if async_mode else '.' }}_polling import {{ poller_names | join(", ") }}
+{% endif %}
 
 {{ keywords.patch_imports(try_except=True) }}
 __all__ = [
     {% for client in clients %}
     {{ keywords.escape_str(client.name) }},
+    {% endfor %}
+    {% for name in poller_names %}
+    "{{ name }}",
     {% endfor %}
 ]
 {{ keywords.extend_all }}

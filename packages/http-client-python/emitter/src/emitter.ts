@@ -62,6 +62,8 @@ async function createPythonSdkContext(
   const sdkContext = await createSdkContext<PythonEmitterOptions>(
     context,
     "@azure-tools/typespec-python",
+    // Keep individual @clientOption applications for named LRO options on methods, clients, and namespaces.
+    { additionalDecorators: ["^Azure\\.ClientGenerator\\.Core\\.@clientOption$"] },
   );
   context.program.reportDiagnostics(sdkContext.diagnostics);
   return {

@@ -53,6 +53,8 @@ def add_overload(yaml_data: dict[str, Any], body_type: dict[str, Any], for_flatt
     overload["overloads"] = []
     if yaml_data.get("initialOperation"):
         overload["initialOperation"] = yaml_data["initialOperation"]
+    if yaml_data.get("lroMetadata"):
+        overload["lroMetadata"] = yaml_data["lroMetadata"]
 
     # Reattach shared type objects before filtering parameters so positional
     # alignment with the original operation is preserved.

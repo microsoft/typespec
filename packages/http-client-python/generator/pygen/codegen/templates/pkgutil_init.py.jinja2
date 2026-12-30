@@ -1,1 +1,7 @@
+{% if poller_names %}
+from {{ '..' if async_mode else '.' }}_polling import {{ poller_names | join(", ") }}
+
+__all__ = [{% for name in poller_names %}"{{ name }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+
+{% endif %}
 __path__ = __import__('pkgutil').extend_path(__path__, __name__)  # type: ignore
