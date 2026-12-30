@@ -46,10 +46,10 @@ export async function getSymbolSignature(
       return fence(`alias ${await getAliasSignature(decl)}`);
   }
   const entity = sym.type ?? (decl ? program.checker.getTypeOrValueForNode(decl) : null);
-  if (entity === null && decl?.kind === SyntaxKind.ConstStatement && decl.type) {
+  if (entity === null && decl?.kind === SyntaxKind.ConstStatement) {
     // An invalid const has no value, but its declared type is still known.
-    const type = program.checker.getTypeForNode(decl.type);
-    if (!isErrorType(type)) {
+    const type = program.checker.getDeclaredTypeOfConst(decl);
+    if (type && !isErrorType(type)) {
       return fence(`const ${sym.name}: ${getTypeName(type)}`);
     }
   }
