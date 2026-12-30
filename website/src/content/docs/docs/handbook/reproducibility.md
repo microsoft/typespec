@@ -12,11 +12,9 @@ These issues can be mitigated with a few precautionary measures:
 
 ## 1. Defend against dependency changes
 
-_Note: This section applies if using `tsp install` or `npm install` to install dependencies. However other package managers (`yarn`, `pnpm`, etc.) have their own similar lock mechanisms._
+Commit your package manager's lockfile to source control. It records exact dependency versions so future installs can reproduce them.
 
-When using `tsp install` or `npm install` a `package-lock.json` will be installed. This file SHOULD be committed to source control. It will ensure that later calls to `tsp install` or `npm install` will use the exact versions resolved in the lock files unless the `package.json` was updated or a command like `npm update` was run.
-
-The command `npm ci` can also be used in the CI to ensure that the `package.json` and `package-lock.json` are in sync.
+By default, `tsp install` uses npm, which writes `package-lock.json`. If you [configure pnpm](./package-manager.md#using-pnpm-with-tsp-install), it writes `pnpm-lock.yaml` instead. To check that the lockfile is in sync with `package.json` in CI, use `npm ci` or `pnpm install --frozen-lockfile`, respectively.
 
 ## 2. Work with multiple versions of a service
 
@@ -31,6 +29,6 @@ Using version control and pinning to a specific commit SHA will ensure that the 
 
 ## Summary
 
-1. Use `package-lock.json`
+1. Commit your package manager's lockfile
 2. Use [versioning library](../libraries/versioning/reference/index.mdx)
 3. Keep track of commit IDs

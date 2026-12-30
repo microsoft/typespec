@@ -1,8 +1,10 @@
 import type { ChildProcess, SpawnOptions } from "child_process";
 import { spawn } from "child_process";
-import { access, readFile, rm } from "fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import * as http from "http";
 import type { AddressInfo } from "net";
+import { tmpdir } from "os";
+import { create as tarCreate } from "tar";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resolvePath } from "../../../src/index.js";
 import { findTestPackageRoot } from "../../../src/testing/test-utils.js";
@@ -109,7 +111,104 @@ describe("info", () => {
   });
 });
 
+/**
+ * Serve a fake pnpm `version` from a local registry whose `entrypoint` runs `script`,
+ * then run `tsp install` in a project pinned to it.
+ */
+async function installWithFakePnpm(
+  version: string,
+  entrypoint: string,
+  script: string,
+  check: (result: ExecResult, cwd: string) => Promise<void>,
+) {
+  const cwd = await mkdtemp(resolvePath(tmpdir(), "tsp-pnpm-"));
+  try {
+    await writeFile(
+      resolvePath(cwd, "package.json"),
+      JSON.stringify({ name: "test", packageManager: `pnpm@${version}` }),
+    );
+    await mkdir(resolvePath(cwd, "package/bin"), { recursive: true });
+    await writeFile(resolvePath(cwd, "package", entrypoint), script);
+    const archive = resolvePath(cwd, "pnpm.tgz");
+    await tarCreate({ cwd, file: archive, gzip: true }, ["package"]);
+    const tarball = await readFile(archive);
+    const server = http.createServer((req, res) => {
+      if (req.url === "/pnpm") {
+        const manifest = {
+          name: "pnpm",
+          version,
+          dist: { tarball: `http://${req.headers.host}/pnpm.tgz` },
+        };
+        res.end(
+          JSON.stringify({
+            name: "pnpm",
+            "dist-tags": { latest: version },
+            versions: { [version]: manifest },
+          }),
+        );
+      } else if (req.url === "/pnpm.tgz") {
+        res.end(tarball);
+      } else {
+        res.writeHead(404).end();
+      }
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const result = await execCli(["install"], {
+        cwd,
+        env: {
+          TYPESPEC_NPM_REGISTRY: `http://127.0.0.1:${port}`,
+          HOME: cwd,
+          XDG_CACHE_HOME: cwd,
+          LOCALAPPDATA: cwd,
+        },
+      });
+      await check(result, cwd);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 describe("install", () => {
+  it.each([
+    { version: "10.0.0", entrypoint: "bin/pnpm.cjs" },
+    { version: "12.0.0", entrypoint: "bin/pnpm.mjs" },
+  ])("runs the configured pnpm $version", async ({ version, entrypoint }) => {
+    await installWithFakePnpm(
+      version,
+      entrypoint,
+      `import("node:fs").then(({ writeFileSync }) => {
+        if (process.argv[2] !== "install") process.exit(1);
+        writeFileSync("pnpm-lock.yaml", ${JSON.stringify(version)});
+      });`,
+      async (result, cwd) => {
+        expect(result.exitCode, result.stdio).toBe(0);
+        expect(await readFile(resolvePath(cwd, "pnpm-lock.yaml"), "utf8")).toBe(version);
+      },
+    );
+  });
+
+  it("reports package manager install failures without an internal compiler error", async () => {
+    await installWithFakePnpm(
+      "12.0.0",
+      "bin/pnpm.mjs",
+      `console.error("lockfile is outdated"); process.exit(1);`,
+      async (result) => {
+        expect(result.exitCode).not.toBe(0);
+        expect(result.stdio).toContain("install-package-manager-error");
+        expect(result.stdio).toContain("pnpm install failed with exit code 1");
+        expect(result.stdio).toContain("lockfile is outdated");
+        expect(result.stdio).not.toContain("Internal compiler error");
+      },
+    );
+  });
+
   it("reports registry failures without an internal compiler error", async () => {
     const server = http.createServer((_req, res) => {
       res.writeHead(401);

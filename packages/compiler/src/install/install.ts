@@ -17,22 +17,17 @@ import {
   type NpmPackageVersion,
 } from "../package-manger/npm-registry.js";
 import { mkTempDir } from "../utils/fs-utils.js";
-import type { SupportedPackageManager } from "./config.js";
-import { getPackageManagerConfig, type PackageManagerConfig } from "./config.js";
+import {
+  getPackageManagerBin,
+  getPackageManagerConfig,
+  type SupportedPackageManager,
+} from "./config.js";
 import type { Descriptor } from "./spec.js";
 import {
   resolvePackageManagerSpec,
   updatePackageManagerInPackageJson,
   type ResolvedSpecResult,
 } from "./spec.js";
-
-interface SpawnError {
-  errno: number;
-  code: "ENOENT";
-  sysCall: string;
-  path: string;
-  spawnArgs: string[];
-}
 
 const pmDir = joinPaths(getCacheDir("typespec"), "pm");
 
@@ -194,7 +189,6 @@ export async function installTypeSpecDependencies(
       await resolvePackageManagerSpecOrFail(host, tracer, options),
     );
     const packageManager = spec.name;
-    const packageManagerConfig = getPackageManagerConfig(packageManager);
     let manifest: NpmPackageVersion;
     try {
       manifest = await fetchPackageManifest(packageManager, spec.range);
@@ -210,10 +204,10 @@ export async function installTypeSpecDependencies(
       "fetched-manifest",
       `Resolved manifest for ${packageManager} at version ${manifest.version}`,
     );
-    const bin = manifest.bin?.[packageManager];
+    const bin = getPackageManagerBin(packageManager, manifest.version);
     if (bin === undefined) {
       throw new InstallDependenciesError(
-        `Package manager ${packageManager} does not define a "${packageManager}" executable.`,
+        `Package manager ${packageManager} version ${manifest.version} is not supported.`,
       );
     }
 
@@ -241,7 +235,7 @@ export async function installTypeSpecDependencies(
     const binPath = joinPaths(installDir, bin);
     tracer.trace("running-binary", `Running binary ${binPath}`);
 
-    await runPackageManager(host, packageManagerConfig, binPath, directory, stdio);
+    await runPackageManager(packageManager, binPath, directory, stdio);
     return diagnostics.diagnostics;
   } catch (e) {
     if (e instanceof DiagnosticError) {
@@ -253,13 +247,12 @@ export async function installTypeSpecDependencies(
 }
 
 async function runPackageManager(
-  host: CliCompilerHost,
-  packageManager: PackageManagerConfig,
+  packageManager: SupportedPackageManager,
   binPath: string,
   directory: string,
   stdio: "inherit" | "pipe",
 ) {
-  const child = fork(binPath, packageManager.commands.install, {
+  const child = fork(binPath, getPackageManagerConfig(packageManager).commands.install, {
     stdio,
     cwd: directory,
     env: {
@@ -268,34 +261,33 @@ async function runPackageManager(
     },
   });
 
-  const stdout: string[] = [];
+  const output: string[] = [];
   if (child.stdout) {
     child.stdout.on("data", (data) => {
-      stdout.push(data.toString());
+      output.push(data.toString());
     });
   }
   if (child.stderr) {
     child.stderr.on("data", (data) => {
-      stdout.push(data.toString());
+      output.push(data.toString());
     });
   }
 
   await new Promise<void>((resolve, reject) => {
-    child.on("error", (error: SpawnError) => {
-      if (error.code === "ENOENT") {
-        host.logger.error(
-          "Cannot find `npm` executable. Make sure to have npm installed in your path.",
-        );
-      } else {
-        host.logger.error(error.toString());
-      }
-      process.exit(error.errno);
+    child.on("error", (error) => {
+      reject(new InstallDependenciesError(`Failed to start ${packageManager}: ${error.message}`));
     });
-    child.on("exit", (exitCode) => {
-      if (exitCode !== 0) {
-        reject(new Error(`Npm installed failed with exit code ${exitCode}\n${stdout.join("\n")}`));
-      } else {
+    child.on("close", (exitCode, signal) => {
+      if (exitCode === 0) {
         resolve();
+      } else {
+        const status = signal === null ? `exit code ${exitCode}` : `signal ${signal}`;
+        const details = output.join("").trimEnd();
+        reject(
+          new InstallDependenciesError(
+            `${packageManager} install failed with ${status}${details ? `\n${details}` : ""}`,
+          ),
+        );
       }
     });
   });
