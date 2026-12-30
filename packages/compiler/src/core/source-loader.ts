@@ -100,9 +100,12 @@ export async function createSourceLoader(
   const libraryFeaturesCache = new Map<string, readonly string[] | undefined>();
   // Every import of a library walks and resolves the same directories again. Query each path only
   // once for as long as this loader lives.
-  const resolveModuleHost = createResolveModuleHost(host);
-  resolveModuleHost.realpath = memoize(resolveModuleHost.realpath);
-  resolveModuleHost.stat = memoize(resolveModuleHost.stat);
+  const moduleHost = createResolveModuleHost(host);
+  const resolveModuleHost = {
+    ...moduleHost,
+    realpath: memoize(moduleHost.realpath),
+    stat: memoize(moduleHost.stat),
+  };
 
   const externalsOpts = options?.externals;
   const isExternal = externalsOpts
