@@ -15,8 +15,16 @@ import type { SourceFile } from "../types.js";
 /** @internal */
 export type HighlightColors = Pick<Colors, "cyan" | "gray" | "green" | "magenta" | "yellow">;
 
-const lineBreak = /\r\n|[\r\n]/;
 const cache = new WeakMap<SourceFile, string[]>();
+
+/**
+ * Split text on the same line breaks the compiler uses to compute line numbers (CR, LF, CRLF),
+ * so a preview line always matches the line reported in the diagnostic location.
+ * @internal
+ */
+export function splitLines(text: string): string[] {
+  return text.split(/\r\n|[\r\n]/);
+}
 
 /**
  * Split a TypeSpec file into lines with terminal syntax highlighting.
@@ -27,7 +35,7 @@ export function getHighlightedLines(file: SourceFile, colors: HighlightColors = 
   const useCache = colors === pc;
   let lines = useCache ? cache.get(file) : undefined;
   if (lines === undefined) {
-    lines = highlightTypeSpec(file, colors).split(lineBreak);
+    lines = splitLines(highlightTypeSpec(file, colors));
     if (useCache) {
       cache.set(file, lines);
     }
@@ -131,8 +139,5 @@ function getStyle(token: Token, colors: HighlightColors) {
 
 /** Style each line of a (possibly multi-line) token separately so styles never span line breaks. */
 function stylePerLine(text: string, style: Formatter): string {
-  return text
-    .split(/(\r\n|[\r\n])/)
-    .map((part, index) => (index % 2 === 0 && part ? style(part) : part))
-    .join("");
+  return text.replace(/[^\r\n]+/g, (line) => style(line));
 }

@@ -11,7 +11,7 @@ import type {
   TrackActionTask,
 } from "../types.js";
 import { DynamicTask } from "./dynamic-task.js";
-import { getHighlightedLines } from "./highlight.js";
+import { getHighlightedLines, splitLines } from "./highlight.js";
 import { supportsHyperlink } from "./support-hyperlinks.js";
 /** @internal */
 export interface FormatLogOptions {
@@ -143,7 +143,7 @@ function formatSourcePreview(options: FormatLogOptions, location: SourceLocation
     return "";
   }
   const { start, end = start } = getLineAndColumn(location);
-  const lines = location.file.text.split(/\r\n|[\r\n]/);
+  const lines = splitLines(location.file.text);
   const displayLines = location.file.path.endsWith(".tsp")
     ? getHighlightedLines(location.file)
     : lines;
