@@ -231,7 +231,7 @@ catalogs:
       version: 12.34.0
     '@babel/code-frame':
       specifier: ^8.1.5
-      version: 8.1.5
+      version: 8.1.8
     '@babel/core':
       specifier: ^8.1.5
       version: 8.1.5
@@ -918,7 +918,7 @@ importers:
     dependencies:
       '@babel/code-frame':
         specifier: 'catalog:'
-        version: 8.1.5
+        version: 8.1.8
       '@inquirer/checkbox':
         specifier: 'catalog:'
         version: 5.3.1(@types/node@26.6.11)
@@ -3484,10 +3484,6 @@ packages:
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
     engines: {node: '>=6.9.0'}
-
-  '@babel/code-frame@8.1.5':
-    resolution: {integrity: sha512-17l1zOyhEd2QopJWkvr3vhg0r5ocqchm3vGfSYx2ehswZe3TWPwggvv/5YymwNWi5ZXwq/9R/PisbCtQDY9v+A==}
-    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/code-frame@8.1.8':
     resolution: {integrity: sha512-hGrKOLATDcAKhbZEZOvVCXmdPaDKNoD415hYBRtZ8uzfDmibQ9kYYOnemmQ/jQMrcocBrZc2cXuSyEjQB3+6nw==}
@@ -12027,11 +12023,6 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
       js-tokens: 4.0.0
       picocolors: 1.1.1
-
-  '@babel/code-frame@8.1.5':
-    dependencies:
-      '@babel/helper-validator-identifier': 8.1.8
-      js-tokens: 10.0.2
 
   '@babel/code-frame@8.1.8':
     dependencies:
