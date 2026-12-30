@@ -275,27 +275,33 @@ async function loadPackageJson(host: CompilerHost, path: string): Promise<Packag
 async function getLibraryImports(host: CompilerHost, name: string, dir: string) {
   const libPackageJson = await loadPackageJson(host, resolvePath(dir, "package.json"));
   const exports = libPackageJson?.exports ?? {};
-  const context = {
-    packageUrl: pathToFileURL(dir),
-    specifier: name,
-    moduleDirs: ["node_modules"],
-    conditions: ["typespec"],
-    ignoreDefaultCondition: true,
-    resolveId: async () => undefined,
-  };
-  // Throws when the export cannot be resolved for TypeSpec.
-  const resolveExport = (path: string) =>
-    resolvePackageExports(context, path, exports).catch(() => undefined);
+
+  function resolveExport(path: string, conditions: string[]) {
+    const context = {
+      packageUrl: pathToFileURL(dir),
+      specifier: name,
+      moduleDirs: ["node_modules"],
+      conditions,
+      ignoreDefaultCondition: true,
+      resolveId: async () => undefined,
+    };
+    // Throws when the export cannot be resolved.
+    return resolvePackageExports(context, path, exports).catch(() => undefined);
+  }
+
+  /** Check if an export is a TypeSpec file, or a JS file chosen by the `typespec` condition. */
+  async function isTypeSpecExport(path: string) {
+    const target = await resolveExport(path, ["typespec"]);
+    const kind = target && host.getSourceFileKind(target);
+    return kind === "typespec" || (kind === "js" && target !== (await resolveExport(path, [])));
+  }
 
   const imports: string[] = [];
-  if (resolveTspMain(libPackageJson) !== undefined || (await resolveExport("."))) {
+  if (resolveTspMain(libPackageJson) !== undefined || (await isTypeSpecExport("."))) {
     imports.push(name);
   }
-  for (const [path, value] of Object.entries(exports)) {
-    if (!path.startsWith("./") || path.includes("*")) continue;
-    const target = await resolveExport(path);
-    // A plain string has no `typespec` condition, so only include it if it is a TypeSpec file.
-    if (target && (typeof value !== "string" || target.endsWith(".tsp"))) {
+  for (const path of Object.keys(exports)) {
+    if (path.startsWith("./") && !path.includes("*") && (await isTypeSpecExport(path))) {
       imports.push(name + path.slice(1));
     }
   }

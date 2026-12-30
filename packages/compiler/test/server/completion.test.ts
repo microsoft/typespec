@@ -255,6 +255,7 @@ describe("imports", () => {
               library3: "~0.1.0",
               library4: "~0.1.0",
               library5: "~0.1.0",
+              library6: "~0.1.0",
             },
           }),
           "test/node_modules/@typespec/library1/package.json": JSON.stringify({
@@ -266,7 +267,10 @@ describe("imports", () => {
               "./array": [{ typespec: "./array.tsp" }],
               "./nested": { typespec: { typespec: "./nested.tsp" } },
               "./nested-js": { typespec: { default: "./nested.js" } },
+              "./decorators": { typespec: "./decorators.js" },
+              "./schema": { typespec: "./schema.json" },
               "./testing": { default: "./testing.js" },
+              "./testing-array": [{ import: "./testing.js" }, "./testing.js"],
               "./package.json": "./package.json",
               "./internal": null,
               "./lib/*": { typespec: "./lib/*.tsp" },
@@ -287,6 +291,9 @@ describe("imports", () => {
           "test/node_modules/library5/package.json": JSON.stringify({
             exports: [{ typespec: "./main.tsp" }],
           }),
+          "test/node_modules/library6/package.json": JSON.stringify({
+            exports: ["./index.js"],
+          }),
         });
 
         const range = {
@@ -301,6 +308,7 @@ describe("imports", () => {
             "@typespec/library1/types.tsp",
             "@typespec/library1/array",
             "@typespec/library1/nested",
+            "@typespec/library1/decorators",
             "library2",
             "library2/experimental",
             "library3/typespec",
