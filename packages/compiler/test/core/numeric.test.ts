@@ -25,6 +25,10 @@ describe("parsing", () => {
     it.each(["0babc", "0xGHI", "0o999", "a123", "1d.3", "1.2.3"])("%s", (a) => {
       expect(() => Numeric(a)).toThrow(`Invalid numeric value: ${a}`);
     });
+
+    it.each(["e3", "e-3", "+e3", "-e3", ".e3"])("%s (no digit before the exponent)", (a) => {
+      expect(() => Numeric(a)).toThrow(`Invalid numeric value: ${a}`);
+    });
   });
 
   describe("decimal format", () => {
@@ -59,6 +63,16 @@ describe("parsing", () => {
 
     it("negative decimal", () => {
       expectNumericData("-123.456", 123456n, 3, -1);
+    });
+
+    it("negative decimal with leading 0", () => {
+      expectNumericData("-0.01", 1n, -1, -1);
+    });
+
+    it("explicit positive sign", () => {
+      expectNumericData("+5", 5n, 1);
+      expectNumericData("+5.5", 55n, 1);
+      expectNumericData("+0.5", 5n, 0);
     });
 
     describe("decimal with leading 0", () => {
@@ -150,6 +164,18 @@ describe("parsing", () => {
     it("00015e-4", () => {
       expectNumericData("00015e-4", 15n, -2);
     });
+
+    describe("trailing zeros before a negative exponent", () => {
+      it.each([
+        ["250e-3", 25n, 0],
+        ["1.50e-3", 15n, -2],
+        ["100e-6", 1n, -3],
+        ["10e-1", 1n, 1],
+        ["1000e-2", 10n, 2],
+      ])(`%s`, (a, b, c) => {
+        expectNumericData(a, b, c);
+      });
+    });
     it("large (> Number.MAX_SAFE_INTEGER)", () => {
       expectNumericData(
         "5e64",
@@ -190,6 +216,7 @@ describe("asString", () => {
 
   it("data with exponent", () => {
     expect(Numeric("5e6").toString()).toEqual("5000000");
+    expect(Numeric("250e-3").toString()).toEqual("0.25");
   });
   it("data with decimal", () => {
     expect(Numeric("0xFFFFFFFFFFFFFFFFF").toString()).toEqual("295147905179352825855");
@@ -211,6 +238,10 @@ describe("asNumber", () => {
     ["0.01", 0.01],
     ["0.041", 0.041],
     ["1e-2", 0.01],
+    ["250e-3", 0.25],
+    ["-1.5e-3", -0.0015],
+    ["-0.0000005", -5e-7],
+    ["+5.5", 5.5],
     ["123", 123],
     ["123.456", 123.456],
     ["123.00", 123],
