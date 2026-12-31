@@ -1,9 +1,11 @@
 // Node.js-specific helpers for downloading and extracting npm packages.
 // For browser-safe registry types and fetch functions, use ./npm-registry.js
 import { createHash } from "crypto";
-import { extract as tarX } from "tar";
 import type { Hash } from "../install/spec.js";
 import { fetchPackageManifest, NpmRegistryError, type NpmPackageVersion } from "./npm-registry.js";
+import { extractTarball } from "./tar.js";
+
+const MAX_COMPRESSED_TARBALL_SIZE = 64 * 1024 * 1024;
 
 export async function downloadPackageVersion(
   packageName: string,
@@ -14,12 +16,16 @@ export async function downloadPackageVersion(
   return downloadAndExtractTarball(manifest.dist.tarball, dest);
 }
 
+/**
+ * Download and extract the package tarball. When `expectedHash` is provided, the tarball is
+ * verified against it before anything is extracted.
+ */
 export async function downloadAndExtractPackage(
   manifest: NpmPackageVersion,
   dest: string,
-  hashAlgorithm: string = "sha512",
+  expectedHash?: Hash,
 ): Promise<ExtractedTarballResult> {
-  return downloadAndExtractTarball(manifest.dist.tarball, dest, hashAlgorithm);
+  return downloadAndExtractTarball(manifest.dist.tarball, dest, expectedHash);
 }
 
 export interface ExtractedTarballResult {
@@ -29,7 +35,7 @@ export interface ExtractedTarballResult {
 async function downloadAndExtractTarball(
   url: string,
   dest: string,
-  hashAlgorithm: string = "sha512",
+  expectedHash?: Hash,
 ): Promise<ExtractedTarballResult> {
   let res: Response;
   try {
@@ -45,28 +51,23 @@ async function downloadAndExtractTarball(
     throw new NpmRegistryError(`Request to ${url} returned an empty response.`);
   }
 
+  const hashAlgorithm = expectedHash?.algorithm ?? "sha512";
   const hash = createHash(hashAlgorithm);
   const reader = res.body.getReader();
-  const readChunk = async () => {
-    const chunk = await reader.read();
-    if (!chunk.done) {
-      hash.update(chunk.value);
-    }
-    return chunk;
-  };
-  const input = (async function* () {
-    for (let chunk = await readChunk(); !chunk.done; chunk = await readChunk()) {
-      yield chunk.value;
-    }
-  })();
-
+  const chunks: Uint8Array[] = [];
+  let compressedSize = 0;
   try {
-    await tarX({ input, strip: 1, cwd: dest });
-
-    // The extractor can stop at the end of the archive before reading the whole response.
-    let chunk = await readChunk();
-    while (!chunk.done) {
-      chunk = await readChunk();
+    let result = await reader.read();
+    while (!result.done) {
+      compressedSize += result.value.byteLength;
+      if (compressedSize > MAX_COMPRESSED_TARBALL_SIZE) {
+        throw new Error(
+          `Compressed tarball exceeds the maximum size of ${MAX_COMPRESSED_TARBALL_SIZE} bytes.`,
+        );
+      }
+      chunks.push(result.value);
+      hash.update(result.value);
+      result = await reader.read();
     }
   } catch (error) {
     const message = error instanceof Error ? `: ${error.message}` : "";
@@ -76,10 +77,26 @@ async function downloadAndExtractTarball(
     } catch (cancelError) {
       cause = new AggregateError([error, cancelError], "Failed to cancel the tarball response.");
     }
-    throw new NpmRegistryError(`Failed to extract package from ${url}${message}`, { cause });
+    throw new NpmRegistryError(`Failed to download package from ${url}${message}`, { cause });
   } finally {
     reader.releaseLock();
   }
 
-  return { dest, hash: { algorithm: hashAlgorithm, value: hash.digest("hex") } };
+  const actualHash: Hash = { algorithm: hashAlgorithm, value: hash.digest("hex") };
+  if (expectedHash && expectedHash.value !== actualHash.value) {
+    throw new NpmRegistryError(
+      `Mismatch hash for ${url}. (${hashAlgorithm})\n  Expected: ${expectedHash.value}\n  Actual:   ${actualHash.value}`,
+    );
+  }
+
+  try {
+    await extractTarball(Buffer.concat(chunks, compressedSize), dest, { strip: 1 });
+  } catch (error) {
+    const message = error instanceof Error ? `: ${error.message}` : "";
+    throw new NpmRegistryError(`Failed to extract package from ${url}${message}`, {
+      cause: error,
+    });
+  }
+
+  return { dest, hash: actualHash };
 }

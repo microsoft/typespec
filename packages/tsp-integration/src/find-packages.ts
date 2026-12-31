@@ -1,8 +1,8 @@
 import { findWorkspacePackages } from "@typespec/internal-build-utils";
+import { execa } from "execa";
 import { readdir } from "node:fs/promises";
 import { relative, resolve } from "pathe";
 import pc from "picocolors";
-import * as tar from "tar";
 import { log } from "./utils.js";
 
 /**
@@ -103,23 +103,13 @@ export async function findPackagesFromTgzArtifactDir(tgzDir: string): Promise<Pa
  */
 async function extractPackageNameFromTgzFile(tgzFilePath: string): Promise<string | null> {
   try {
-    let packageJsonContent: string | null = null;
-
-    await tar.t({
-      file: tgzFilePath,
-      onEntry: async (entry) => {
-        if (entry.path === "package/package.json") {
-          packageJsonContent = await entry.text();
-        }
-      },
-    });
-
-    if (packageJsonContent) {
-      const packageJson = JSON.parse(packageJsonContent);
-      return packageJson.name || null;
+    const { stdout: entries } = await execa("tar", ["-tzf", tgzFilePath]);
+    if (!entries.split(/\r?\n/).includes("package/package.json")) {
+      return null;
     }
 
-    return null;
+    const { stdout } = await execa("tar", ["-xzOf", tgzFilePath, "package/package.json"]);
+    return JSON.parse(stdout).name || null;
   } catch (error) {
     throw new Error(`Failed to read package.json from ${tgzFilePath}: ${error}`, { cause: error });
   }
