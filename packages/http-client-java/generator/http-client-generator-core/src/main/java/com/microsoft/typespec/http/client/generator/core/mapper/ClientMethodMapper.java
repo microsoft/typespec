@@ -301,7 +301,8 @@ public class ClientMethodMapper implements IMapper<Operation, List<ClientMethod>
             .methodVisibility(JavaVisibility.Public)
             .sseMetadata(new ClientMethodSseMetadata(eventType,
                 SseUtil.getSerializerType(operation.getSseMetadata().getBaseSchema()),
-                SseUtil.getTerminalEventNames(operation.getSseMetadata())))
+                SseUtil.getTerminalEventNames(operation.getSseMetadata()),
+                operation.getSseMetadata().getTerminalSentinel() != null))
             .build();
         methods.add(sseMethod);
         if (createMethodArgs.generateRequiredOnlyParamsMethodOverload) {

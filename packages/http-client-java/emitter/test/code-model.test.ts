@@ -992,6 +992,87 @@ describe("code model characterization", () => {
       })),
     );
   });
+
+  it("partitions at most one literal @terminalEvent sentinel without generating a wrapper class", async () => {
+    const program = await compileSseScenario("SseTerminalSentinel");
+    expectDiagnosticEmpty(program.diagnostics);
+
+    const model = await new CodeModelBuilder(program, {
+      program,
+      emitterOutputDir: "/code-model-test-output",
+      options: { flavor: "azure" },
+      perf: {
+        startTimer: () => ({ end: () => 0 }),
+        time: (_label, callback) => callback(),
+        timeAsync: (_label, callback) => callback(),
+        report: () => {},
+      },
+    }).build();
+
+    const operations = model.clients[0].operationGroups[0].operations!;
+    const byName = (name: string) =>
+      operations.find((operation) => operation.language.default.name === name)!;
+
+    const unnamedPlainText = byName("unnamedPlainText");
+    expect(unnamedPlainText.sseMetadata).toMatchObject({
+      sseStreamId: "SseTerminalSentinel.UnnamedPlainTextSentinel",
+      streamName: "UnnamedPlainTextSentinel",
+      terminalSentinel: {
+        eventName: "message",
+        literalValue: "[DONE]",
+        contentType: "text/plain",
+      },
+    });
+    expect(unnamedPlainText.sseMetadata!.events.map((e) => e.name)).toEqual([
+      "responseCreated",
+      "responseDelta",
+    ]);
+    expect(unnamedPlainText.sseMetadata!.baseSchema.sseMetadata).toEqual({
+      streamName: "UnnamedPlainTextSentinel",
+      terminalSentinel: {
+        eventName: "message",
+        literalValue: "[DONE]",
+        contentType: "text/plain",
+      },
+    });
+    expect(unnamedPlainText.sseMetadata!.baseSchema.children?.immediate).toHaveLength(2);
+
+    const namedJson = byName("namedJson");
+    expect(namedJson.sseMetadata).toMatchObject({
+      sseStreamId: "SseTerminalSentinel.NamedJsonSentinel",
+      streamName: "NamedJsonSentinel",
+      terminalSentinel: {
+        eventName: "done",
+        literalValue: "[DONE]",
+        contentType: "application/json",
+      },
+    });
+    expect(namedJson.sseMetadata!.events.map((e) => e.name)).toEqual(["responseCreated"]);
+    expect(namedJson.sseMetadata!.baseSchema.sseMetadata).toEqual({
+      streamName: "NamedJsonSentinel",
+      terminalSentinel: {
+        eventName: "done",
+        literalValue: "[DONE]",
+        contentType: "application/json",
+      },
+    });
+
+    for (const unsupportedName of ["multiple", "unsupportedContentType", "nonStringTerminal"]) {
+      const op = byName(unsupportedName);
+      expect(op.sseMetadata).toBeUndefined();
+      expect(op.responses?.[0]).toMatchObject({ binary: true });
+    }
+    expectDiagnostics(
+      program.diagnostics.filter(
+        (diagnostic) => diagnostic.code === "@typespec/http-client-java/sse-unsupported",
+      ),
+      [
+        { code: "@typespec/http-client-java/sse-unsupported", severity: "warning" },
+        { code: "@typespec/http-client-java/sse-unsupported", severity: "warning" },
+        { code: "@typespec/http-client-java/sse-unsupported", severity: "warning" },
+      ],
+    );
+  });
   it("allows an unsupported SSE operation to suppress its fallback warning", async () => {
     const program = await compileSseScenario("SseSuppressedUnsupported", true);
     expectDiagnosticEmpty(program.diagnostics);

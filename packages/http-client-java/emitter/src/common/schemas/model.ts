@@ -587,11 +587,22 @@ export function createDiscriminator(property: Property): Discriminator {
   return { property, immediate: {}, all: {} };
 }
 
+/** Drop-and-stop literal terminal sentinel metadata for an SSE stream. */
+export interface SseTerminalSentinelMetadata {
+  /** SSE event field value ("message" for unnamed variants). */
+  eventName: string;
+  /** Exact literal payload value that signals stream termination. */
+  literalValue: string;
+  /** Normalized content type of the sentinel payload (e.g., "text/plain", "application/json"). */
+  contentType: string;
+}
+
 /** Source rendering information for a synthetic SSE envelope. */
 export interface SseSchemaMetadata {
   streamName: string;
   eventName?: string;
   terminal?: boolean;
+  terminalSentinel?: SseTerminalSentinelMetadata;
 }
 
 /** a schema that represents a type with child properties. */

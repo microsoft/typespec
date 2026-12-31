@@ -32,6 +32,7 @@ export interface License {
 
 export interface EmitterOptions {
   license?: License;
+  "enable-sse-reconnect"?: boolean;
   "dev-options"?: DevOptions;
 }
 
@@ -39,6 +40,12 @@ export const EmitterOptionsSchema: JSONSchemaType<EmitterOptions> = {
   type: "object",
   properties: {
     ...UnbrandedSdkEmitterOptions.license,
+    "enable-sse-reconnect": {
+      type: "boolean",
+      description:
+        "Enable automatic reconnection on EOF for Server-Sent Events (SSE) streams using Last-Event-ID and retry delay. Default is false.",
+      nullable: true,
+    },
     "dev-options": {
       type: "object",
       description: "Developer options for http-client-java emitter.",

@@ -25,6 +25,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import reactor.core.publisher.Flux;
 
@@ -49,7 +50,7 @@ public final class ServerSentEventStreamHelper {
     public static <T> Flux<T> toFlux(Response<BinaryData> response, BiFunction<String, String, T> converter) {
         Objects.requireNonNull(response, "'response' cannot be null.");
         Objects.requireNonNull(converter, "'converter' cannot be null.");
-        return toFluxInternal(response, converter, null);
+        return toFluxInternal(response, converter, null, null);
     }
 
     /**
@@ -68,11 +69,32 @@ public final class ServerSentEventStreamHelper {
         Objects.requireNonNull(response, "'response' cannot be null.");
         Objects.requireNonNull(converter, "'converter' cannot be null.");
         Objects.requireNonNull(terminalEvent, "'terminalEvent' cannot be null.");
-        return toFluxInternal(response, converter, terminalEvent);
+        return toFluxInternal(response, converter, terminalEvent, null);
+    }
+
+    /**
+     * Decodes an SSE response until an exclusive terminal sentinel frame or an inclusive terminal event is received.
+     *
+     * <p>HTTP 204 and response-body EOF complete normally without requiring a terminal event.</p>
+     *
+     * @param response The streaming response.
+     * @param converter Converts an event name and data payload into the event data type.
+     * @param terminalEvent Identifies an inclusive terminal event that ends processing early.
+     * @param terminalFrame Identifies an exclusive terminal sentinel frame that is dropped and ends processing early.
+     * @param <T> The event data type.
+     * @return A flux of decoded events.
+     */
+    public static <T> Flux<T> toFlux(Response<BinaryData> response, BiFunction<String, String, T> converter,
+        Predicate<T> terminalEvent, BiPredicate<String, String> terminalFrame) {
+        Objects.requireNonNull(response, "'response' cannot be null.");
+        Objects.requireNonNull(converter, "'converter' cannot be null.");
+        Objects.requireNonNull(terminalEvent, "'terminalEvent' cannot be null.");
+        Objects.requireNonNull(terminalFrame, "'terminalFrame' cannot be null.");
+        return toFluxInternal(response, converter, terminalEvent, terminalFrame);
     }
 
     private static <T> Flux<T> toFluxInternal(Response<BinaryData> response, BiFunction<String, String, T> converter,
-        Predicate<T> terminalEvent) {
+        Predicate<T> terminalEvent, BiPredicate<String, String> terminalFrame) {
         AtomicBoolean subscribed = new AtomicBoolean();
         return Flux.defer(() -> {
             if (!subscribed.compareAndSet(false, true)) {
@@ -81,13 +103,11 @@ public final class ServerSentEventStreamHelper {
             }
 
             ServerSentEventStreamResponse streamResponse = ServerSentEventStreamResponse.fromResponse(response);
-            Flux<T> events
-                = streamResponse.getStatusCode() == 204 ? Flux.empty() : decode(streamResponse.getBody(), converter);
-
-            if (terminalEvent != null) {
-                events = events.takeUntil(terminalEvent);
+            if (streamResponse.getStatusCode() == 204) {
+                return Flux.empty();
             }
-            return events;
+            SseStreamState state = new SseStreamState(SseStreamState.DEFAULT_RETRY_DELAY_MILLIS);
+            return decode(streamResponse.getBody(), converter, terminalEvent, terminalFrame, state);
         });
     }
 
@@ -103,7 +123,7 @@ public final class ServerSentEventStreamHelper {
         BiFunction<String, String, T> converter) {
         Objects.requireNonNull(response, "'response' cannot be null.");
         Objects.requireNonNull(converter, "'converter' cannot be null.");
-        return toIterableStreamInternal(response, converter, null);
+        return toIterableStreamInternal(response, converter, null, null);
     }
 
     /**
@@ -122,14 +142,39 @@ public final class ServerSentEventStreamHelper {
         Objects.requireNonNull(response, "'response' cannot be null.");
         Objects.requireNonNull(converter, "'converter' cannot be null.");
         Objects.requireNonNull(terminalEvent, "'terminalEvent' cannot be null.");
-        return toIterableStreamInternal(response, converter, terminalEvent);
+        return toIterableStreamInternal(response, converter, terminalEvent, null);
+    }
+
+    /**
+     * Lazily decodes an SSE response until an exclusive terminal sentinel frame or an inclusive terminal event is
+     * received.
+     *
+     * <p>HTTP 204 and response-body EOF close normally without requiring a terminal event.</p>
+     *
+     * @param response The streaming response.
+     * @param converter Converts an event name and data payload into the event data type.
+     * @param terminalEvent Identifies an inclusive terminal event that ends processing early.
+     * @param terminalFrame Identifies an exclusive terminal sentinel frame that is dropped and ends processing early.
+     * @param <T> The event data type.
+     * @return A closeable stream of decoded events.
+     */
+    public static <T> CloseableIterableStream<T> toIterableStream(Response<BinaryData> response,
+        BiFunction<String, String, T> converter, Predicate<T> terminalEvent,
+        BiPredicate<String, String> terminalFrame) {
+        Objects.requireNonNull(response, "'response' cannot be null.");
+        Objects.requireNonNull(converter, "'converter' cannot be null.");
+        Objects.requireNonNull(terminalEvent, "'terminalEvent' cannot be null.");
+        Objects.requireNonNull(terminalFrame, "'terminalFrame' cannot be null.");
+        return toIterableStreamInternal(response, converter, terminalEvent, terminalFrame);
     }
 
     private static <T> CloseableIterableStream<T> toIterableStreamInternal(Response<BinaryData> response,
-        BiFunction<String, String, T> converter, Predicate<T> terminalEvent) {
+        BiFunction<String, String, T> converter, Predicate<T> terminalEvent,
+        BiPredicate<String, String> terminalFrame) {
         ServerSentEventStreamResponse streamResponse = ServerSentEventStreamResponse.fromSyncResponse(response);
-        ServerSentEventIterator<T> iterator = new ServerSentEventIterator<>(
-            streamResponse.getStatusCode() == 204 ? null : streamResponse.getBody(), converter, terminalEvent);
+        ServerSentEventIterator<T> iterator
+            = new ServerSentEventIterator<>(streamResponse.getStatusCode() == 204 ? null : streamResponse.getBody(),
+                converter, terminalEvent, terminalFrame);
         AtomicBoolean iterated = new AtomicBoolean();
         return new CloseableIterableStream<>(() -> {
             if (!iterated.compareAndSet(false, true)) {
@@ -139,8 +184,9 @@ public final class ServerSentEventStreamHelper {
         }, iterator);
     }
 
-    private static <T> Flux<T> decode(BinaryData body, BiFunction<String, String, T> converter) {
-        ServerSentEventDecoder decoder = new ServerSentEventDecoder();
+    static <T> Flux<T> decode(BinaryData body, BiFunction<String, String, T> converter, Predicate<T> terminalEvent,
+        BiPredicate<String, String> terminalFrame, SseStreamState state) {
+        ServerSentEventDecoder decoder = new ServerSentEventDecoder(state);
         // Own transport bytes before queuing them: the backing memory may be reclaimed when onNext returns.
         Flux<ByteBuffer> buffers
             = body.toFluxByteBuffer().map(buffer -> ByteBuffer.wrap(FluxUtil.byteBufferToArray(buffer.duplicate())));
@@ -179,19 +225,40 @@ public final class ServerSentEventStreamHelper {
             decoder.finish();
             return Flux.empty();
         }));
-        return frames.handle((frame, sink) -> {
+        if (terminalFrame != null) {
+            frames = frames.takeWhile(frame -> {
+                if (terminalFrame.test(frame.event, frame.data)) {
+                    state.markTerminalSeen();
+                    return false;
+                }
+                return true;
+            });
+        }
+        Flux<T> events = frames.handle((frame, sink) -> {
             T data = converter.apply(frame.event, frame.data);
             if (data != null) {
                 sink.next(data);
             }
         });
+        if (terminalEvent != null) {
+            events = events.takeUntil(value -> {
+                if (terminalEvent.test(value)) {
+                    state.markTerminalSeen();
+                    return true;
+                }
+                return false;
+            });
+        }
+        return events;
     }
 
     private static final class ServerSentEventIterator<T> implements Iterator<T>, Closeable {
         private final BinaryData body;
         private final BiFunction<String, String, T> converter;
         private final Predicate<T> terminalEvent;
-        private final ServerSentEventDecoder decoder = new ServerSentEventDecoder();
+        private final BiPredicate<String, String> terminalFrame;
+        private final SseStreamState state = new SseStreamState(SseStreamState.DEFAULT_RETRY_DELAY_MILLIS);
+        private final ServerSentEventDecoder decoder = new ServerSentEventDecoder(state);
         private final byte[] readBuffer = new byte[8192];
         private final ByteBuffer input = ByteBuffer.wrap(readBuffer);
         private volatile boolean closed;
@@ -201,10 +268,11 @@ public final class ServerSentEventStreamHelper {
         private Exception pendingCloseFailure;
 
         private ServerSentEventIterator(BinaryData body, BiFunction<String, String, T> converter,
-            Predicate<T> terminalEvent) {
+            Predicate<T> terminalEvent, BiPredicate<String, String> terminalFrame) {
             this.body = body;
             this.converter = converter;
             this.terminalEvent = terminalEvent;
+            this.terminalFrame = terminalFrame;
             input.limit(0);
         }
 
@@ -231,9 +299,17 @@ public final class ServerSentEventStreamHelper {
                     checkInterrupted();
                     ServerSentEventFrame frame = decoder.nextFrame(input);
                     if (frame != null) {
+                        if (terminalFrame != null && terminalFrame.test(frame.event, frame.data)) {
+                            state.markTerminalSeen();
+                            close();
+                            return false;
+                        }
                         T value = converter.apply(frame.event, frame.data);
                         if (value != null) {
                             terminal = terminalEvent != null && terminalEvent.test(value);
+                            if (terminal) {
+                                state.markTerminalSeen();
+                            }
                             next = value;
                             return true;
                         }
@@ -326,7 +402,7 @@ public final class ServerSentEventStreamHelper {
         }
     }
 
-    private static void checkInterrupted() {
+    static void checkInterrupted() {
         if (Thread.currentThread().isInterrupted()) {
             throw new RuntimeException("Interrupted while processing the server-sent event stream.",
                 new InterruptedException());
@@ -337,15 +413,80 @@ public final class ServerSentEventStreamHelper {
         return value.startsWith(" ") ? value.substring(1) : value;
     }
 
-    private static final class ServerSentEventDecoder {
+    private static boolean isAsciiDigits(String value) {
+        if (value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static final class SseStreamState {
+        static final long DEFAULT_RETRY_DELAY_MILLIS = 3000L;
+
+        private volatile String lastEventId;
+        private volatile long retryDelayMillis;
+        private volatile boolean terminalSeen;
+        private final AtomicBoolean closed = new AtomicBoolean();
+
+        SseStreamState(long defaultRetryDelayMillis) {
+            this.retryDelayMillis = defaultRetryDelayMillis;
+        }
+
+        String getLastEventId() {
+            return lastEventId;
+        }
+
+        void setLastEventId(String lastEventId) {
+            this.lastEventId = lastEventId;
+        }
+
+        long getRetryDelayMillis() {
+            return retryDelayMillis;
+        }
+
+        void setRetryDelayMillis(long retryDelayMillis) {
+            this.retryDelayMillis = retryDelayMillis;
+        }
+
+        boolean isTerminalSeen() {
+            return terminalSeen;
+        }
+
+        void markTerminalSeen() {
+            this.terminalSeen = true;
+        }
+
+        boolean isClosed() {
+            return closed.get();
+        }
+
+        boolean markClosed() {
+            return closed.compareAndSet(false, true);
+        }
+    }
+
+    static final class ServerSentEventDecoder {
+        private final SseStreamState state;
         private byte[] lineBytes = new byte[256];
         private int lineLength;
         private boolean pendingCarriageReturn;
         private boolean firstLine = true;
         private String event;
         private List<String> data;
+        private boolean hasPendingEventId;
+        private String pendingEventId;
 
-        private ServerSentEventFrame nextFrame(ByteBuffer buffer) {
+        ServerSentEventDecoder(SseStreamState state) {
+            this.state = state;
+        }
+
+        ServerSentEventFrame nextFrame(ByteBuffer buffer) {
             while (buffer.hasRemaining()) {
                 byte value = buffer.get();
                 if (pendingCarriageReturn) {
@@ -370,7 +511,7 @@ public final class ServerSentEventStreamHelper {
             return null;
         }
 
-        private void finish() {
+        void finish() {
             if (lineLength > 0) {
                 // Validate trailing bytes even though an unterminated SSE event is discarded.
                 decodeLine();
@@ -436,6 +577,23 @@ public final class ServerSentEventStreamHelper {
                     data.add(value);
                     break;
 
+                case "id":
+                    if (value.indexOf('\u0000') < 0) {
+                        hasPendingEventId = true;
+                        pendingEventId = value;
+                    }
+                    break;
+
+                case "retry":
+                    if (isAsciiDigits(value)) {
+                        try {
+                            state.setRetryDelayMillis(Long.parseLong(value));
+                        } catch (NumberFormatException ignored) {
+                            // Ignore retry values that overflow long.
+                        }
+                    }
+                    break;
+
                 default:
                     break;
             }
@@ -448,6 +606,12 @@ public final class ServerSentEventStreamHelper {
             event = null;
             data = null;
 
+            if (hasPendingEventId) {
+                state.setLastEventId(pendingEventId);
+                hasPendingEventId = false;
+                pendingEventId = null;
+            }
+
             if (currentData == null) {
                 return null;
             }
@@ -458,11 +622,11 @@ public final class ServerSentEventStreamHelper {
         }
     }
 
-    private static final class ServerSentEventFrame {
-        private final String event;
-        private final String data;
+    static final class ServerSentEventFrame {
+        final String event;
+        final String data;
 
-        private ServerSentEventFrame(String event, String data) {
+        ServerSentEventFrame(String event, String data) {
             this.event = event;
             this.data = data;
         }

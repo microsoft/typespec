@@ -51,9 +51,11 @@ import com.microsoft.typespec.http.client.generator.core.util.SseUtil;
 import com.microsoft.typespec.http.client.generator.core.util.TemplateUtil;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -364,24 +366,47 @@ abstract class ConvenienceMethodTemplateBase {
         String terminalEvents = terminalEventNames.stream()
             .map(eventName -> "{@code " + eventName + "}")
             .collect(Collectors.joining(" or "));
+        boolean reconnectEnabled = JavaSettings.getInstance().isSseReconnectEnabled();
         if (isMethodAsync(method)) {
-            comment.paragraph((terminalEventNames.isEmpty()
-                ? "The stream completes at end-of-stream. "
-                : "If received, the terminal " + terminalEvents + " event is emitted before the stream completes. ")
-                + "End-of-stream without a terminal event completes "
-                + "normally. Transport and decoding failures are propagated through the reactive error path. The "
-                + "client does not reconnect automatically.");
+            if (reconnectEnabled) {
+                comment.paragraph((terminalEventNames.isEmpty()
+                    ? ""
+                    : "If received, the terminal " + terminalEvents + " event is emitted before the stream completes. ")
+                    + "On end-of-stream without a terminal event or HTTP 204, the client automatically reconnects "
+                    + "after the server-specified {@code retry} delay (default 3000 ms), sending "
+                    + "{@code Last-Event-ID} when available. Transport and decoding failures are propagated through "
+                    + "the reactive error path without reconnecting.");
+            } else {
+                comment.paragraph((terminalEventNames.isEmpty()
+                    ? "The stream completes at end-of-stream. "
+                    : "If received, the terminal " + terminalEvents + " event is emitted before the stream completes. ")
+                    + "End-of-stream without a terminal event completes "
+                    + "normally. Transport and decoding failures are propagated through the reactive error path. The "
+                    + "client does not reconnect automatically.");
+            }
         } else {
             comment.paragraph("Events are decoded lazily by a single iterator. Use try-with-resources to close the "
                 + "stream when iteration ends early. The response is also closed on end-of-stream, a terminal event, "
                 + "or an iteration failure. Closing the stream is idempotent and may throw {@link java.io.IOException}.");
-            comment.paragraph((terminalEventNames.isEmpty()
-                ? "The stream completes at end-of-stream. "
-                : "If received, the terminal " + terminalEvents
-                    + " event is emitted before iteration ends. A failure while closing after a terminal event is "
-                    + "reported by the next iterator access or explicit close, after the terminal event is delivered. ")
-                + "End-of-stream without a terminal event completes normally. Transport and decoding failures are "
-                + "thrown during iteration. The client does not reconnect automatically.");
+            if (reconnectEnabled) {
+                comment.paragraph((terminalEventNames.isEmpty()
+                    ? ""
+                    : "If received, the terminal " + terminalEvents
+                        + " event is emitted before iteration ends. A failure while closing after a terminal event is "
+                        + "reported by the next iterator access or explicit close, after the terminal event is delivered. ")
+                    + "On end-of-stream without a terminal event or HTTP 204, the client automatically reconnects "
+                    + "after the server-specified {@code retry} delay (default 3000 ms), sending "
+                    + "{@code Last-Event-ID} when available. Transport and decoding failures are thrown during "
+                    + "iteration without reconnecting.");
+            } else {
+                comment.paragraph((terminalEventNames.isEmpty()
+                    ? "The stream completes at end-of-stream. "
+                    : "If received, the terminal " + terminalEvents
+                        + " event is emitted before iteration ends. A failure while closing after a terminal event is "
+                        + "reported by the next iterator access or explicit close, after the terminal event is delivered. ")
+                    + "End-of-stream without a terminal event completes normally. Transport and decoding failures are "
+                    + "thrown during iteration. The client does not reconnect automatically.");
+            }
         }
 
         for (ClientMethodParameter parameter : method.getMethodInputParameters()) {
@@ -403,6 +428,11 @@ abstract class ConvenienceMethodTemplateBase {
         // matched parameters from convenience method to protocol method
         Map<MethodParameter, MethodParameter> parametersMap
             = findParametersForConvenienceMethod(convenienceMethod, protocolMethod);
+
+        if (convenienceMethod.getSseMetadata() != null && JavaSettings.getInstance().isSseReconnectEnabled()) {
+            writeReconnectingSseMethodImplementation(protocolMethod, convenienceMethod, methodBlock, parametersMap);
+            return;
+        }
 
         // RequestOptions
         boolean hasRequestOptionsParameter = convenienceMethod.getMethodInputParameters()
@@ -539,6 +569,232 @@ abstract class ConvenienceMethodTemplateBase {
         // write the invocation of protocol method, and related type conversion
         writeInvocationAndConversion(convenienceMethod, protocolMethod, invocationExpression, methodBlock,
             typeReferenceStaticClasses);
+    }
+
+    private void writeReconnectingSseMethodImplementation(ClientMethod protocolMethod, ClientMethod convenienceMethod,
+        JavaBlock methodBlock, Map<MethodParameter, MethodParameter> parametersMap) {
+        boolean isMultipartOperation = protocolMethod != null
+            && protocolMethod.getProxyMethod() != null
+            && "multipart/form-data".equalsIgnoreCase(protocolMethod.getProxyMethod().getRequestContentType());
+        if (isMultipartOperation) {
+            writeValidationForVersioning(convenienceMethod, parametersMap.keySet(), methodBlock);
+            Set<String> usedNames = new HashSet<>(MethodUtil.getMethodVariableNames(convenienceMethod));
+            String lastEventIdName = MethodUtil.getAvailableVariableName("lastEventId", usedNames);
+            usedNames.add(lastEventIdName);
+            String requestCallbackName = MethodUtil.getAvailableVariableName("httpRequest", usedNames);
+            writeReconnectingSseMultipartInvocation(convenienceMethod, protocolMethod, lastEventIdName, methodBlock,
+                lambdaBlock -> {
+                    createEmptyRequestOptions(lambdaBlock);
+                    final ParameterTransformations transformations = convenienceMethod.getParameterTransformations();
+                    if (!transformations.isEmpty()) {
+                        transformations.asStream().forEach(d -> {
+                            ClientMethodParameter requestBodyClientParameter = writeParameterTransformation(d,
+                                convenienceMethod, protocolMethod, lambdaBlock, parametersMap);
+                            if (requestBodyClientParameter != null && !requestBodyClientParameter.isRequired()) {
+                                lambdaBlock
+                                    .line("requestOptions.setBody(" + requestBodyClientParameter.getName() + ");");
+                            }
+                        });
+                    }
+                    Map<String, String> parameterExpressionsMap = new LinkedHashMap<>();
+                    for (Map.Entry<MethodParameter, MethodParameter> entry : parametersMap.entrySet()) {
+                        MethodParameter parameter = entry.getKey();
+                        MethodParameter protocolParameter = entry.getValue();
+                        if (parameter.getProxyMethodParameter() != null
+                            && parameter.getProxyMethodParameter().getOrigin() == ParameterSynthesizedOrigin.CONTEXT) {
+                            lambdaBlock.line(String.format("requestOptions.setContext(%s);", parameter.getName()));
+                        } else if (protocolParameter != null) {
+                            String expression = expressionConvertToType(parameter.getName(), parameter,
+                                protocolMethod.getProxyMethod().getRequestContentType());
+                            parameterExpressionsMap.put(protocolParameter.getName(), expression);
+                        } else if (parameter.getProxyMethodParameter() != null) {
+                            switch (parameter.getProxyMethodParameter().getRequestParameterLocation()) {
+                                case HEADER:
+                                    writeHeader(parameter, "requestOptions", lambdaBlock);
+                                    break;
+
+                                case QUERY:
+                                    writeQueryParam(parameter, lambdaBlock);
+                                    break;
+
+                                case BODY:
+                                    Consumer<JavaBlock> writeLine = javaBlock -> {
+                                        String expression = expressionConvertToBinaryData(parameter.getName(),
+                                            parameter.getClientMethodParameter().getWireType(),
+                                            protocolMethod.getProxyMethod().getRequestContentType());
+                                        addRequestCallback(javaBlock, expression);
+                                    };
+                                    if (!parameter.getClientMethodParameter().isRequired()) {
+                                        lambdaBlock.ifBlock(parameter.getName() + " != null", writeLine);
+                                    } else {
+                                        writeLine.accept(lambdaBlock);
+                                    }
+                                    break;
+
+                                default:
+                                    break;
+                            }
+                        }
+                    }
+                    lambdaBlock.ifBlock(lastEventIdName + " != null", ifBlock -> {
+                        ifBlock
+                            .ifBlock("!" + lastEventIdName + ".isEmpty()",
+                                setBlock -> setBlock
+                                    .line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
+                                        + lastEventIdName + ");"))
+                            .elseBlock(clearBlock -> clearBlock.line("requestOptions.addRequestCallback("
+                                + requestCallbackName + " -> " + requestCallbackName
+                                + ".getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
+                    });
+                    String invocationExpression = protocolMethod.getMethodInputParameters().stream().map(p -> {
+                        String parameterName = p.getName();
+                        String expression = parameterExpressionsMap.get(parameterName);
+                        return expression == null ? parameterName : expression;
+                    }).collect(Collectors.joining(", "));
+                    lambdaBlock
+                        .methodReturn(String.format("%1$s(%2$s)", getMethodName(protocolMethod), invocationExpression));
+                });
+            return;
+        }
+
+        // parameter transformation (runs once up front)
+        List<String> optionalBodyVariables = new ArrayList<>();
+        final ParameterTransformations transformations = convenienceMethod.getParameterTransformations();
+        if (!transformations.isEmpty()) {
+            transformations.asStream().forEach(d -> {
+                ClientMethodParameter requestBodyClientParameter
+                    = writeParameterTransformation(d, convenienceMethod, protocolMethod, methodBlock, parametersMap);
+                if (requestBodyClientParameter != null && !requestBodyClientParameter.isRequired()) {
+                    optionalBodyVariables.add(requestBodyClientParameter.getName());
+                }
+            });
+        }
+
+        writeValidationForVersioning(convenienceMethod, parametersMap.keySet(), methodBlock);
+
+        boolean isJsonMergePatchOperation = protocolMethod != null
+            && protocolMethod.getProxyMethod() != null
+            && "application/merge-patch+json".equalsIgnoreCase(protocolMethod.getProxyMethod().getRequestContentType());
+        Map<String, String> parameterExpressionsMap = new LinkedHashMap<>();
+        for (Map.Entry<MethodParameter, MethodParameter> entry : parametersMap.entrySet()) {
+            MethodParameter parameter = entry.getKey();
+            MethodParameter protocolParameter = entry.getValue();
+            if (protocolParameter != null) {
+                String expression = expressionConvertToType(parameter.getName(), parameter,
+                    protocolMethod.getProxyMethod().getRequestContentType());
+                parameterExpressionsMap.put(protocolParameter.getName(), expression);
+            }
+        }
+
+        Set<String> usedNames = new HashSet<>(MethodUtil.getMethodVariableNames(convenienceMethod));
+        String factoryName = MethodUtil.getAvailableVariableName("requestOptionsFactory", usedNames);
+        usedNames.add(factoryName);
+        String lastEventIdName = MethodUtil.getAvailableVariableName("lastEventId", usedNames);
+        usedNames.add(lastEventIdName);
+        String requestCallbackName = MethodUtil.getAvailableVariableName("httpRequest", usedNames);
+
+        methodBlock.line("Function<String, RequestOptions> " + factoryName + " = " + lastEventIdName + " -> {");
+        methodBlock.indent(() -> {
+            createEmptyRequestOptions(methodBlock);
+            for (String optionalBodyVar : optionalBodyVariables) {
+                methodBlock.line("requestOptions.setBody(" + optionalBodyVar + ");");
+            }
+            for (Map.Entry<MethodParameter, MethodParameter> entry : parametersMap.entrySet()) {
+                MethodParameter parameter = entry.getKey();
+                MethodParameter protocolParameter = entry.getValue();
+                if (parameter.getProxyMethodParameter() != null
+                    && parameter.getProxyMethodParameter().getOrigin() == ParameterSynthesizedOrigin.CONTEXT) {
+                    methodBlock.line(String.format("requestOptions.setContext(%s);", parameter.getName()));
+                } else if (protocolParameter == null && parameter.getProxyMethodParameter() != null) {
+                    switch (parameter.getProxyMethodParameter().getRequestParameterLocation()) {
+                        case HEADER:
+                            writeHeader(parameter, "requestOptions", methodBlock);
+                            break;
+
+                        case QUERY:
+                            writeQueryParam(parameter, methodBlock);
+                            break;
+
+                        case BODY:
+                            Consumer<JavaBlock> writeLine = javaBlock -> {
+                                IType parameterType = parameter.getClientMethodParameter().getClientType();
+                                String expression = expressionConvertToBinaryData(parameter.getName(),
+                                    parameter.getClientMethodParameter().getWireType(),
+                                    protocolMethod.getProxyMethod().getRequestContentType());
+
+                                if (isJsonMergePatchOperation
+                                    && ClientModelUtil.isClientModel(parameterType)
+                                    && ClientModelUtil.isJsonMergePatchModel(
+                                        ClientModelUtil.getClientModel(((ClassType) parameterType).getName()),
+                                        JavaSettings.getInstance())) {
+                                    String variableName = writeParameterConversionExpressionWithJsonMergePatchEnabled(
+                                        javaBlock, parameterType.toString(), parameter.getName(), expression);
+                                    addRequestCallback(javaBlock, variableName);
+                                } else {
+                                    addRequestCallback(javaBlock, expression);
+                                }
+                            };
+                            if (!parameter.getClientMethodParameter().isRequired()) {
+                                methodBlock.ifBlock(parameter.getName() + " != null", writeLine);
+                            } else {
+                                writeLine.accept(methodBlock);
+                            }
+                            break;
+
+                        default:
+                            break;
+                    }
+                }
+            }
+            methodBlock.ifBlock(lastEventIdName + " != null", ifBlock -> {
+                ifBlock.ifBlock("!" + lastEventIdName + ".isEmpty()",
+                    setBlock -> setBlock.line("requestOptions.setHeader(HttpHeaderName.fromString(\"Last-Event-ID\"), "
+                        + lastEventIdName + ");"))
+                    .elseBlock(clearBlock -> clearBlock
+                        .line("requestOptions.addRequestCallback(" + requestCallbackName + " -> " + requestCallbackName
+                            + ".getHeaders().remove(HttpHeaderName.fromString(\"Last-Event-ID\")));"));
+            });
+            methodBlock.methodReturn("requestOptions");
+        });
+        methodBlock.line("};");
+
+        String invocationExpression = protocolMethod.getMethodInputParameters().stream().map(p -> {
+            if (p.getClientType() == ClassType.REQUEST_OPTIONS) {
+                return factoryName + ".apply(" + lastEventIdName + ")";
+            }
+            String parameterName = p.getName();
+            String expression = parameterExpressionsMap.get(parameterName);
+            IType parameterRawType = p.getRawType();
+            if (isJsonMergePatchOperation
+                && ClientModelUtil.isClientModel(parameterRawType)
+                && RequestParameterLocation.BODY.equals(p.getRequestParameterLocation())
+                && ClientModelUtil.isJsonMergePatchModel(
+                    ClientModelUtil.getClientModel(((ClassType) parameterRawType).getName()),
+                    JavaSettings.getInstance())) {
+                ClientModel clientModel = ClientModelUtil.getClientModel(((ClassType) parameterRawType).getName());
+                // If it is polymorphic model, we need to enable json merge patch through root parent model
+                ClientModel rootParentModel = ClientModelUtil.getRootParent(clientModel);
+                IType rootParentModelType = rootParentModel.getType();
+
+                return writeParameterConversionExpressionWithJsonMergePatchEnabled(methodBlock,
+                    rootParentModelType.toString(), parameterName, expression);
+            } else {
+                return expression == null ? parameterName : expression;
+            }
+        }).collect(Collectors.joining(", "));
+
+        writeReconnectingSseInvocation(convenienceMethod, protocolMethod, lastEventIdName, invocationExpression,
+            methodBlock);
+    }
+
+    protected void writeReconnectingSseInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, String invocationExpression, JavaBlock methodBlock) {
+        throw new UnsupportedOperationException("Reconnecting SSE invocation is not supported by this template.");
+    }
+
+    protected void writeReconnectingSseMultipartInvocation(ClientMethod convenienceMethod, ClientMethod protocolMethod,
+        String lastEventIdName, JavaBlock methodBlock, Consumer<JavaBlock> requestSupplierBody) {
+        throw new UnsupportedOperationException("Reconnecting SSE invocation is not supported by this template.");
     }
 
     protected void addRequestCallback(JavaBlock javaBlock, String variableName) {
@@ -728,7 +984,12 @@ abstract class ConvenienceMethodTemplateBase {
             m.addImportsTo(imports, true, settings);
             if (m.getSseMetadata() != null) {
                 m.getSseMetadata().getSerializerType().addImportsTo(imports, false);
-                SseUtil.getRuntimeType().addImportsTo(imports, false);
+                if (settings.isSseReconnectEnabled()) {
+                    SseUtil.getReconnectRuntimeType().addImportsTo(imports, false);
+                    imports.add(Function.class.getName());
+                } else {
+                    SseUtil.getRuntimeType().addImportsTo(imports, false);
+                }
             }
 
             // add imports from models, as some convenience API need to process model properties

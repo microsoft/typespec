@@ -26,6 +26,7 @@ public class EmitterOptions implements JsonSerializable<EmitterOptions> {
     private Boolean generateTests = true;
     private Boolean generateSamples = true;
     private Boolean enableSyncStack = true;
+    private Boolean enableSseReconnect = false;
     private String maxOverload;
     private Boolean streamStyleSerialization = true;
     private Boolean partialUpdate;
@@ -103,6 +104,15 @@ public class EmitterOptions implements JsonSerializable<EmitterOptions> {
 
     public Boolean getEnableSyncStack() {
         return enableSyncStack;
+    }
+
+    public Boolean getEnableSseReconnect() {
+        return enableSseReconnect;
+    }
+
+    public EmitterOptions setEnableSseReconnect(Boolean enableSseReconnect) {
+        this.enableSseReconnect = enableSseReconnect;
+        return this;
     }
 
     public String getMaxOverload() {
@@ -253,6 +263,8 @@ public class EmitterOptions implements JsonSerializable<EmitterOptions> {
                 options.generateSamples = reader.getNullable(EmitterOptions::getBoolean);
             } else if ("enable-sync-stack".equals(fieldName)) {
                 options.enableSyncStack = reader.getNullable(EmitterOptions::getBoolean);
+            } else if ("enable-sse-reconnect".equals(fieldName)) {
+                options.enableSseReconnect = reader.getNullable(EmitterOptions::getBoolean);
             } else if ("max-overload".equals(fieldName)) {
                 options.maxOverload = emptyToNull(reader.getString());
             } else if ("stream-style-serialization".equals(fieldName)) {
