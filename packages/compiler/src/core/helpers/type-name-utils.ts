@@ -30,35 +30,57 @@ export interface TypeNameOptions {
   nameOnly?: boolean;
 }
 
+/** State of a single {@link getTypeName} or {@link getEntityName} call, passed to every nested name. */
+interface TypeNameContext {
+  readonly options: TypeNameOptions | undefined;
+  /** Model expressions whose properties are currently being printed, used to stop at recursive references. */
+  readonly modelExpressionsInProgress: Set<Model>;
+}
+
 /** Format a type's name or inline representation, omitting standard-library namespace prefixes. */
 export function getTypeName(type: Type, options?: TypeNameOptions): string {
+  return typeName(type, createTypeNameContext(options));
+}
+
+/** Format a type, preview a value, or display the alternatives of a mixed parameter constraint. */
+export function getEntityName(entity: Entity, options?: TypeNameOptions): string {
+  return entityName(entity, createTypeNameContext(options));
+}
+
+function createTypeNameContext(options: TypeNameOptions | undefined): TypeNameContext {
+  return { options, modelExpressionsInProgress: new Set() };
+}
+
+// Nested names must go through `typeName` and `entityName` with the current context. Calling the public
+// functions would start a new context and lose track of the recursion.
+function typeName(type: Type, context: TypeNameContext): string {
   switch (type.kind) {
     case "Namespace":
-      return getNamespaceFullName(type, options);
+      return getNamespaceFullName(type, context.options);
     case "TemplateParameter":
-      return getIdentifierName(type.node.id.sv, options);
+      return getIdentifierName(type.node.id.sv, context.options);
     case "TemplateParameterAccess":
       return type.path;
     case "Scalar":
-      return getScalarName(type, options);
+      return getScalarName(type, context);
     case "Model":
-      return getModelName(type, options);
+      return getModelName(type, context);
     case "ModelProperty":
-      return getModelPropertyName(type, options);
+      return getModelPropertyName(type, context);
     case "Interface":
-      return getInterfaceName(type, options);
+      return getInterfaceName(type, context);
     case "Operation":
-      return getOperationName(type, options);
+      return getOperationName(type, context);
     case "Enum":
-      return getEnumName(type, options);
+      return getEnumName(type, context.options);
     case "EnumMember":
-      return `${getEnumName(type.enum, options)}.${getIdentifierName(type.name, options)}`;
+      return `${getEnumName(type.enum, context.options)}.${getIdentifierName(type.name, context.options)}`;
     case "Union":
-      return getUnionName(type, options);
+      return getUnionName(type, context);
     case "UnionVariant":
-      return getTypeName(type.type, options);
+      return typeName(type.type, context);
     case "Tuple":
-      return "[" + type.values.map((x) => getTypeName(x, options)).join(", ") + "]";
+      return "[" + type.values.map((x) => typeName(x, context)).join(", ") + "]";
     case "StringTemplate":
       return getStringTemplateName(type);
     case "String":
@@ -70,27 +92,27 @@ export function getTypeName(type: Type, options?: TypeNameOptions): string {
     case "Intrinsic":
       return type.name;
     case "FunctionType":
-      return getFunctionSignature(type);
+      return getFunctionSignature(type, context);
     default:
       return `(unnamed type)`;
   }
 }
 
-function getFunctionSignature(type: FunctionType) {
+function getFunctionSignature(type: FunctionType, context: TypeNameContext) {
   const parameters = [...type.parameters].map((x) => {
     const rest = x.rest ? "..." : "";
     const optional = x.optional ? "?" : "";
-    return `${rest}${x.name}${optional}: ${getEntityName(x.type)}`;
+    return `${rest}${x.name}${optional}: ${entityName(x.type, context)}`;
   });
-  return `fn (${parameters.join(", ")}) => ${getEntityName(type.returnType)}`;
+  return `fn (${parameters.join(", ")}) => ${entityName(type.returnType, context)}`;
 }
 
-function getValuePreview(value: Value, options?: TypeNameOptions): string {
+function getValuePreview(value: Value, context: TypeNameContext): string {
   switch (value.valueKind) {
     case "ObjectValue":
-      return `#{${[...value.properties.entries()].map(([name, value]) => `${name}: ${getValuePreview(value.value, options)}`).join(", ")}}`;
+      return `#{${[...value.properties.entries()].map(([name, value]) => `${name}: ${getValuePreview(value.value, context)}`).join(", ")}}`;
     case "ArrayValue":
-      return `#[${value.values.map((x) => getValuePreview(x, options)).join(", ")}]`;
+      return `#[${value.values.map((x) => getValuePreview(x, context)).join(", ")}]`;
     case "StringValue":
       return `"${value.value}"`;
     case "BooleanValue":
@@ -98,36 +120,35 @@ function getValuePreview(value: Value, options?: TypeNameOptions): string {
     case "NumericValue":
       return `${value.value.toString()}`;
     case "EnumValue":
-      return getTypeName(value.value);
+      return typeName(value.value, context);
     case "NullValue":
       return "null";
     case "ScalarValue":
-      return `${getTypeName(value.type, options)}.${value.value.name}(${value.value.args.map((x) => getValuePreview(x, options)).join(", ")}})`;
+      return `${typeName(value.type, context)}.${value.value.name}(${value.value.args.map((x) => getValuePreview(x, context)).join(", ")}})`;
     case "Function": {
       return `fn ${value.name ?? "<anonymous>"}`;
     }
     case "TypeRefValue":
-      return `typeref(${getTypeName(value.target, options)})`;
+      return `typeref(${typeName(value.target, context)})`;
   }
 }
 
-/** Format a type, preview a value, or display the alternatives of a mixed parameter constraint. */
-export function getEntityName(entity: Entity, options?: TypeNameOptions): string {
+function entityName(entity: Entity, context: TypeNameContext): string {
   if (isValue(entity)) {
-    return getValuePreview(entity, options);
+    return getValuePreview(entity, context);
   } else if (isType(entity)) {
-    return getTypeName(entity, options);
+    return typeName(entity, context);
   } else {
     switch (entity.entityKind) {
       case "MixedParameterConstraint":
         return [
-          entity.type && getEntityName(entity.type),
-          entity.valueType && `valueof ${getEntityName(entity.valueType)}`,
+          entity.type && entityName(entity.type, context),
+          entity.valueType && `valueof ${entityName(entity.valueType, context)}`,
         ]
           .filter(isDefined)
           .join(" | ");
       case "Indeterminate":
-        return getTypeName(entity.type, options);
+        return typeName(entity.type, context);
     }
   }
 }
@@ -181,39 +202,36 @@ function getEnumName(e: Enum, options: TypeNameOptions | undefined): string {
   return `${nsPrefix}${getIdentifierName(e.name, options)}`;
 }
 
-function getScalarName(scalar: Scalar, options: TypeNameOptions | undefined): string {
+function getScalarName(scalar: Scalar, context: TypeNameContext): string {
   // A scalar used in expression position is anonymous; render what it extends
   // (there is no inline literal syntax for it) instead of a namespace-only name.
   if (scalar.name === "") {
-    return scalar.baseScalar
-      ? `scalar extends ${getTypeName(scalar.baseScalar, options)}`
-      : "scalar";
+    return scalar.baseScalar ? `scalar extends ${typeName(scalar.baseScalar, context)}` : "scalar";
   }
-  const nsPrefix = scalar.expression ? "" : getNamespacePrefix(scalar.namespace, options);
-  return `${nsPrefix}${getIdentifierName(scalar.name, options)}`;
+  const nsPrefix = scalar.expression ? "" : getNamespacePrefix(scalar.namespace, context.options);
+  return `${nsPrefix}${getIdentifierName(scalar.name, context.options)}`;
 }
 
-/** Model expressions whose properties are currently being printed, used to stop at recursive references. */
-const modelExpressionsInProgress = new Set<Model>();
-
-function getModelExpressionName(model: Model, options: TypeNameOptions | undefined): string {
+function getModelExpressionName(model: Model, context: TypeNameContext): string {
+  const { modelExpressionsInProgress } = context;
   if (modelExpressionsInProgress.has(model)) {
     return "{ ... }";
   }
   modelExpressionsInProgress.add(model);
-  try {
-    return `{ ${[...model.properties.values()].map((prop) => `${prop.name}: ${getTypeName(prop.type, options)}`).join(", ")} }`;
-  } finally {
-    modelExpressionsInProgress.delete(model);
-  }
+  const properties = [...model.properties.values()].map(
+    (prop) => `${prop.name}: ${typeName(prop.type, context)}`,
+  );
+  // The same expression can be printed again as long as it isn't inside itself.
+  modelExpressionsInProgress.delete(model);
+  return `{ ${properties.join(", ")} }`;
 }
 
-function getModelName(model: Model, options: TypeNameOptions | undefined) {
+function getModelName(model: Model, context: TypeNameContext) {
   // Declarations used in expression position are anonymous and not addressable, so
   // they should not be namespace-qualified (mirrors union expression naming).
-  const nsPrefix = model.expression ? "" : getNamespacePrefix(model.namespace, options);
+  const nsPrefix = model.expression ? "" : getNamespacePrefix(model.namespace, context.options);
   if (model.name === "") {
-    const operationParametersName = getOperationParametersName(model, options);
+    const operationParametersName = getOperationParametersName(model, context.options);
     if (operationParametersName !== undefined) {
       return operationParametersName;
     }
@@ -223,23 +241,23 @@ function getModelName(model: Model, options: TypeNameOptions | undefined) {
   }
   if (model.indexer && model.indexer.key.kind === "Scalar") {
     if (model.name === "Array" && isInTypeSpecNamespace(model)) {
-      return `${getTypeName(model.indexer.value!, options)}[]`;
+      return `${typeName(model.indexer.value!, context)}[]`;
     }
   }
 
   if (model.name === "") {
-    return nsPrefix + getModelExpressionName(model, options);
+    return nsPrefix + getModelExpressionName(model, context);
   }
-  const modelName = nsPrefix + getIdentifierName(model.name, options);
+  const modelName = nsPrefix + getIdentifierName(model.name, context.options);
   if (isTemplateInstance(model)) {
     // template instantiation
-    const args = model.templateMapper.args.map((x) => getEntityName(x, options));
+    const args = model.templateMapper.args.map((x) => entityName(x, context));
     return `${modelName}<${args.join(", ")}>`;
   } else if ((model.node as ModelStatementNode)?.templateParameters?.length > 0) {
     // template
     const params = (model.node as ModelStatementNode).templateParameters.map((t) => {
       const cachedRawText = getCachedRawText(t);
-      return getIdentifierName(t.id.sv, options, cachedRawText);
+      return getIdentifierName(t.id.sv, context.options, cachedRawText);
     });
     return `${modelName}<${params.join(", ")}>`;
   } else {
@@ -276,12 +294,12 @@ function getOperationParametersName(
   return `${prefix}${opName}::parameters`;
 }
 
-function getUnionName(type: Union, options: TypeNameOptions | undefined): string {
-  const nsPrefix = type.expression ? "" : getNamespacePrefix(type.namespace, options);
-  const typeName = type.name
-    ? getIdentifierName(type.name, options)
-    : [...type.variants.values()].map((x) => getTypeName(x.type, options)).join(" | ");
-  return nsPrefix + typeName;
+function getUnionName(type: Union, context: TypeNameContext): string {
+  const nsPrefix = type.expression ? "" : getNamespacePrefix(type.namespace, context.options);
+  const unionName = type.name
+    ? getIdentifierName(type.name, context.options)
+    : [...type.variants.values()].map((x) => typeName(x.type, context)).join(" | ");
+  return nsPrefix + unionName;
 }
 
 /**
@@ -300,44 +318,44 @@ function isInTypeSpecNamespace(type: Type & { namespace?: Namespace }): boolean 
   return Boolean(type.namespace && isTypeSpecNamespace(type.namespace));
 }
 
-function getModelPropertyName(prop: ModelProperty, options: TypeNameOptions | undefined) {
-  if (options?.nameOnly === true) {
+function getModelPropertyName(prop: ModelProperty, context: TypeNameContext) {
+  if (context.options?.nameOnly === true) {
     return prop.name;
   }
-  const modelName = prop.model ? getModelName(prop.model, options) : undefined;
+  const modelName = prop.model ? getModelName(prop.model, context) : undefined;
 
   return `${modelName ?? "(anonymous model)"}.${prop.name}`;
 }
 
-function getInterfaceName(iface: Interface, options: TypeNameOptions | undefined) {
-  let interfaceName = getIdentifierName(iface.name, options);
+function getInterfaceName(iface: Interface, context: TypeNameContext) {
+  let interfaceName = getIdentifierName(iface.name, context.options);
   if (isTemplateInstance(iface)) {
-    interfaceName += `<${iface.templateMapper.args
-      .map((x) => getEntityName(x, options))
-      .join(", ")}>`;
+    interfaceName += `<${iface.templateMapper.args.map((x) => entityName(x, context)).join(", ")}>`;
   } else if (iface.node && iface.node.templateParameters.length > 0) {
     const params = iface.node.templateParameters.map((t) => {
       const cachedRawText = getCachedRawText(t);
-      return getIdentifierName(t.id.sv, options, cachedRawText);
+      return getIdentifierName(t.id.sv, context.options, cachedRawText);
     });
     interfaceName += `<${params.join(", ")}>`;
   }
-  return `${getNamespacePrefix(iface.namespace, options)}${interfaceName}`;
+  return `${getNamespacePrefix(iface.namespace, context.options)}${interfaceName}`;
 }
 
-function getOperationName(op: Operation, options: TypeNameOptions | undefined) {
-  let opName = getIdentifierName(op.name, options);
+function getOperationName(op: Operation, context: TypeNameContext) {
+  let opName = getIdentifierName(op.name, context.options);
   if (op.node && op.node.templateParameters.length > 0) {
     // template
-    const params = op.node.templateParameters.map((t) => getIdentifierName(t.id.sv, options));
+    const params = op.node.templateParameters.map((t) =>
+      getIdentifierName(t.id.sv, context.options),
+    );
     opName += `<${params.join(", ")}>`;
   }
-  if (options?.nameOnly === true) {
+  if (context.options?.nameOnly === true) {
     return opName;
   } else {
     const prefix = op.interface
-      ? getInterfaceName(op.interface, options) + "."
-      : getNamespacePrefix(op.namespace, options);
+      ? getInterfaceName(op.interface, context) + "."
+      : getNamespacePrefix(op.namespace, context.options);
     return `${prefix}${opName}`;
   }
 }
