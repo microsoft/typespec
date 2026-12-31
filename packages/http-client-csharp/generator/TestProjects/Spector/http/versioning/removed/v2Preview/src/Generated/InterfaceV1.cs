@@ -14,7 +14,7 @@ namespace Versioning.Removed
     {
         protected InterfaceV1() => throw null;
 
-        internal InterfaceV1(ClientPipeline pipeline, Uri endpoint, string version) => throw null;
+        internal InterfaceV1(ClientPipeline pipeline, Uri endpoint, string version, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

@@ -16,7 +16,7 @@ namespace Streaming.Sse._Protocol
     {
         protected Protocol() => throw null;
 
-        internal Protocol(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal Protocol(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

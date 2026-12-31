@@ -14,7 +14,7 @@ namespace _Type.Union.Discriminated.Extends._Recursive
     {
         protected Recursive() => throw null;
 
-        internal Recursive(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal Recursive(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

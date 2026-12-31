@@ -14,7 +14,7 @@ namespace Payload.Xml
     {
         protected ModelWithTextValue() => throw null;
 
-        internal ModelWithTextValue(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ModelWithTextValue(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

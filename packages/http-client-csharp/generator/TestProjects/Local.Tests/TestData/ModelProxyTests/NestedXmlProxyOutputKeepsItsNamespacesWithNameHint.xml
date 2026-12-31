@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<items>
+  <ns1:item xmlns:ns1="http://www.example.com/namespace" xmlns:proxy="urn:proxy">
+    <foo>item</foo>
+    <proxy:note>proxied</proxy:note>
+  </ns1:item>
+</items>

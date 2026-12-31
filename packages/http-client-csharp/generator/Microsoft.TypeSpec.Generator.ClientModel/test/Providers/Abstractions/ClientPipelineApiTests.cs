@@ -56,7 +56,42 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Abstractions
             Assert.IsTrue(method.BodyStatements!.ToDisplayString().Contains("GetFakeProcessMessageAsync"));
         }
 
-        private static ClientProvider CreateTestClient()
+        // Pipelines opt out of model proxies by default, so their clients keep the shared wire options.
+        [Test]
+        public void ModelProxiesAreNotSupportedByDefault()
+        {
+            var clientProvider = CreateTestClient();
+
+            Assert.IsNull(clientProvider.ModelReaderWriterOptionsField);
+        }
+
+        // A pipeline whose client options carry model proxies decides how the client builds its options from them.
+        [Test]
+        public void ModelReaderWriterOptionsComeFromPipelineApi()
+        {
+            var clientProvider = CreateTestClient(TestClientPipelineApiWithModelProxies.Instance);
+
+            Assert.IsNotNull(clientProvider.ModelReaderWriterOptionsField);
+            var primaryConstructor = clientProvider.Constructors.Single(
+                c => c.Signature.Initializer == null && c.Signature.Modifiers == MethodSignatureModifiers.Internal);
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), primaryConstructor.BodyStatements?.ToDisplayString());
+        }
+
+        // By default, clients create their options with the generated ToWireOptions helper, which takes the pipeline's
+        // client options type, so pipelines whose options aren't ClientPipelineOptions only need to opt in.
+        [Test]
+        public void ModelReaderWriterOptionsDefaultToWireOptionsHelper()
+        {
+            var clientProvider = CreateTestClient(TestClientPipelineApiWithDefaultModelProxyOptions.Instance);
+
+            var primaryConstructor = clientProvider.Constructors.Single(
+                c => c.Signature.Initializer == null && c.Signature.Modifiers == MethodSignatureModifiers.Internal);
+            StringAssert.Contains("_modelReaderWriterOptions = options.ToWireOptions();", primaryConstructor.BodyStatements?.ToDisplayString());
+            var toWireOptions = new ModelSerializationExtensionsDefinition().Methods.Single(m => m.Signature.Name == "ToWireOptions");
+            Assert.IsTrue(toWireOptions.Signature.Parameters.Single().Type.Equals(typeof(string)));
+        }
+
+        private static ClientProvider CreateTestClient(ClientPipelineApi? clientPipelineApi = null)
         {
             var inputServiceMethod = InputFactory.BasicServiceMethod(
                 "test",
@@ -68,10 +103,43 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Abstractions
                         InputFactory.QueryParameter("foo-query", InputPrimitiveType.String)
                     ]));
             var client = InputFactory.Client("TestClient", methods: [inputServiceMethod]);
-            MockHelpers.LoadMockGenerator(clientPipelineApi: TestClientPipelineApi.Instance);
+            MockHelpers.LoadMockGenerator(clientPipelineApi: clientPipelineApi ?? TestClientPipelineApi.Instance);
             var clientProvider = ScmCodeModelGenerator.Instance.TypeFactory.CreateClient(client);
             Assert.IsNotNull(clientProvider);
             return clientProvider!;
+        }
+
+        private record TestClientPipelineApiWithModelProxies : TestClientPipelineApi
+        {
+            private static ClientPipelineApi? _instance;
+            internal static new ClientPipelineApi Instance => _instance ??= new TestClientPipelineApiWithModelProxies(Empty);
+
+            public TestClientPipelineApiWithModelProxies(ValueExpression original) : base(original)
+            {
+            }
+
+            public override bool ClientPipelineOptionsSupportsModelProxies => true;
+
+            public override ValueExpression GetModelReaderWriterOptions(ValueExpression clientOptions)
+                => clientOptions.Invoke("GetFakeModelReaderWriterOptions");
+
+            public override ClientPipelineApi FromExpression(ValueExpression expression)
+                => new TestClientPipelineApiWithModelProxies(expression);
+        }
+
+        private record TestClientPipelineApiWithDefaultModelProxyOptions : TestClientPipelineApi
+        {
+            private static ClientPipelineApi? _instance;
+            internal static new ClientPipelineApi Instance => _instance ??= new TestClientPipelineApiWithDefaultModelProxyOptions(Empty);
+
+            public TestClientPipelineApiWithDefaultModelProxyOptions(ValueExpression original) : base(original)
+            {
+            }
+
+            public override bool ClientPipelineOptionsSupportsModelProxies => true;
+
+            public override ClientPipelineApi FromExpression(ValueExpression expression)
+                => new TestClientPipelineApiWithDefaultModelProxyOptions(expression);
         }
 
         private record TestClientPipelineApi : ClientPipelineApi

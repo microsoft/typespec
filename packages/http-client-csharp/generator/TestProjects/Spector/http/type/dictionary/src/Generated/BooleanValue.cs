@@ -15,7 +15,7 @@ namespace _Type.Dictionary
     {
         protected BooleanValue() => throw null;
 
-        internal BooleanValue(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal BooleanValue(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

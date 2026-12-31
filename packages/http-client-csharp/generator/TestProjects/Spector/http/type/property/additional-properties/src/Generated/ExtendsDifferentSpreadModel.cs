@@ -14,7 +14,7 @@ namespace _Type.Property.AdditionalProperties
     {
         protected ExtendsDifferentSpreadModel() => throw null;
 
-        internal ExtendsDifferentSpreadModel(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ExtendsDifferentSpreadModel(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

@@ -15,7 +15,7 @@ namespace Streaming.Sse._Named
     {
         protected Named() => throw null;
 
-        internal Named(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal Named(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

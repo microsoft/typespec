@@ -14,7 +14,7 @@ namespace _Type.Union
     {
         protected MixedTypes() => throw null;
 
-        internal MixedTypes(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal MixedTypes(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

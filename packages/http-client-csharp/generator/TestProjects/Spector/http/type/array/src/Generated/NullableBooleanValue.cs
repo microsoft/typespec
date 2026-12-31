@@ -15,7 +15,7 @@ namespace _Type._Array
     {
         protected NullableBooleanValue() => throw null;
 
-        internal NullableBooleanValue(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal NullableBooleanValue(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

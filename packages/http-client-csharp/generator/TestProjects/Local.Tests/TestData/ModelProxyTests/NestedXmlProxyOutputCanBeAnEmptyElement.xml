@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AdvancedXmlModel id="id" version="0" isActive="false" xml-id="identifier" ns1:label="label" xmlns:ns1="https://example.com/ns1">
+  <name>root</name>
+  <age>0</age>
+  <enabled>false</enabled>
+  <score>0</score>
+  <RenamedProperty>original</RenamedProperty>
+  <wrappedColors />
+  <ItemCollection />
+  <nestedModel nestedId="7" />
+  <metadata />
+  <createdAt>0001-01-01T00:00:00.0000000Z</createdAt>
+  <duration>PT0S</duration>
+  <data>ZGF0YQ==</data>
+  <fixedEnum>1</fixedEnum>
+  <extensibleEnum />
+  <ns2:daysUsed xmlns:ns2="https://example.com/ns2">0</ns2:daysUsed>
+  <foo:fooItems xmlns:foo="http://www.contoso.com/anotherbook.dtd" />
+  <bar:anotherModel nestedId="8" xmlns:bar="http://www.contoso.com/anothermodel.dtd" />
+  <modelsWithNamespaces>
+    <ns1:XmlModelWithNamespace xmlns:ns1="http://www.example.com/namespace">
+      <foo>wrapped</foo>
+    </ns1:XmlModelWithNamespace>
+  </modelsWithNamespaces>
+  <unwrappedModelsWithNamespaces>
+    <foo>unwrapped</foo>
+  </unwrappedModelsWithNamespaces>
+  <listOfListFoo />
+  <dictionaryFoo />
+  <dictionaryOfDictionaryFoo />
+  <dictionaryListFoo />
+  <listOfDictionaryFoo />
+</AdvancedXmlModel>

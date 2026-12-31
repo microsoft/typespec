@@ -44,6 +44,18 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         private ScmMethodProvider? _legacyAsyncProtocol;
 
         private ClientProvider Client { get; }
+
+        // The client's options carry the model proxies configured on its client options. Clients whose pipeline options
+        // don't carry model proxies keep using the shared wire options.
+        private readonly bool _supportsModelProxies;
+        private readonly ScopedApi<ModelReaderWriterOptions> _clientModelReaderWriterOptions;
+
+        // The BinaryContentHelper overloads that write models take the client's options when it carries model proxies.
+        // BinaryData items are written by their own overloads, which don't take options.
+        private ValueExpression? BinaryContentHelperOptions(CSharpType? elementType)
+            => _supportsModelProxies && elementType?.Equals(typeof(BinaryData)) != true
+                ? _clientModelReaderWriterOptions
+                : null;
         protected InputServiceMethod ServiceMethod { get; }
         protected TypeProvider EnclosingType { get; }
         public IReadOnlyList<ScmMethodProvider> MethodProviders => _methods ??= BuildMethods();
@@ -74,6 +86,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             EnclosingType = enclosingType;
 
             Client = enclosingType as ClientProvider ?? throw new InvalidOperationException("Scm methods can only be built for client types.");
+            var modelReaderWriterOptionsField = Client.ModelReaderWriterOptionsField;
+            _supportsModelProxies = modelReaderWriterOptionsField != null;
+            _clientModelReaderWriterOptions = modelReaderWriterOptionsField?.As<ModelReaderWriterOptions>() ?? ModelSerializationExtensionsSnippets.Wire;
             _createRequestMethod = Client.RestClient.GetCreateRequestMethod(ServiceMethod.Operation);
             _generateConvenienceMethod = ServiceMethod.Operation.GenerateConvenienceMethod;
             _streamingResponse = new(GetStreamingResponseCore);
@@ -551,7 +566,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     UsingDeclare("document", data.Parse(), out var document),
                     DiscriminatedUnionSerialization.DeserializeValue(
                         ServiceMethod.Response.Type!, responseBodyType.OutputType, document.RootElement(),
-                        ModelSerializationExtensionsSnippets.Wire, out var value),
+                        _clientModelReaderWriterOptions, out var value),
                     Return(result.FromValue(value, result.GetRawResponse()))
                 ];
             }
@@ -576,7 +591,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                                 responseBodyType,
                                 jsonElement,
                                 data,
-                                ScmCodeModelGenerator.Instance.ModelSerializationExtensionsDefinition.WireOptionsField.As<ModelReaderWriterOptions>(),
+                                _clientModelReaderWriterOptions,
                                 SerializationFormat.Default),
                                 result.GetRawResponse()))
                         },
@@ -634,7 +649,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             // Serializes the body via Utf8JsonWriter to stay AOT/trim safe (avoids BinaryData.FromObjectAsJson<T>, which trips IL2026/IL3050).
             void AddUtf8JsonContent(CSharpType serializationType, ValueExpression value, InputType? inputType = null)
             {
-                var options = ModelSerializationExtensionsSnippets.Wire;
+                var options = _clientModelReaderWriterOptions;
                 var optionalBody = inputType != null &&
                     ServiceMethod.Operation.Parameters.OfType<InputBodyParameter>().FirstOrDefault() is { IsRequired: false };
                 ValueExpression initialization = optionalBody
@@ -675,40 +690,46 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         var inputParameter = ServiceMethod.Parameters.FirstOrDefault(p =>
                             p.Location == InputRequestLocation.Body &&
                             string.Equals(p.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
-                        ValueExpression[] contentArguments = inputBodyType is InputStreamingType streaming &&
-                            DiscriminatedUnionSerialization.RequiresEnvelope(streaming.ValueType)
-                            ? [parameter, True]
-                            : [parameter];
+                        // The content writes each item with the client's options, so the client's proxies apply to them.
+                        var contentArguments = new List<ValueExpression> { parameter };
+                        if (_supportsModelProxies)
+                        {
+                            contentArguments.Add(_clientModelReaderWriterOptions);
+                        }
+                        if (inputBodyType is InputStreamingType streaming && DiscriminatedUnionSerialization.RequiresEnvelope(streaming.ValueType))
+                        {
+                            contentArguments.Add(True);
+                        }
                         ValueExpression contentExpression = inputParameter is { IsRequired: false }
                             ? new TernaryConditionalExpression(
                                 parameter.Equal(Null),
                                 Null,
-                                New.Instance(contentType, contentArguments))
-                            : New.Instance(contentType, contentArguments);
+                                New.Instance(contentType, [.. contentArguments]))
+                            : New.Instance(contentType, [.. contentArguments]);
                         statements.Add(UsingDeclare("content", requestContentType, contentExpression, out var content));
                         declarations["content"] = content;
                     }
                     else if (parameter.Type.IsReadOnlyMemory)
                     {
-                        statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromEnumerable(parameter.Property("Span")), out var content));
+                        statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromEnumerable(parameter.Property("Span"), BinaryContentHelperOptions(null)), out var content));
                         declarations["content"] = content;
                     }
                     else if (parameter.Type.IsList)
                     {
                         if (TryGetXmlCollectionNames(parameter, out var rootName, out var childName))
                         {
-                            statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromEnumerable(parameter, Literal(rootName), Literal(childName)), out var content));
+                            statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromEnumerable(parameter, Literal(rootName), Literal(childName), BinaryContentHelperOptions(null)), out var content));
                             declarations["content"] = content;
                         }
                         else
                         {
-                            statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromEnumerable(parameter), out var content));
+                            statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromEnumerable(parameter, BinaryContentHelperOptions(parameter.Type.ElementType)), out var content));
                             declarations["content"] = content;
                         }
                     }
                     else if (parameter.Type.IsDictionary)
                     {
-                        statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromDictionary(parameter), out var content));
+                        statements.Add(UsingDeclare("content", requestContentType, BinaryContentHelperSnippets.FromDictionary(parameter, BinaryContentHelperOptions(parameter.Type.ElementType)), out var content));
                         declarations["content"] = content;
                     }
                     else if (parameter.Type.Equals(typeof(string)))
@@ -752,11 +773,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             }
                         }
 
-                        if (TryGetFormatArgumentForDualFormatModel(bodyModel, bodyInputModel, out var format))
+                        if (TryGetFormatArgumentForDualFormatModel(bodyModel, bodyInputModel, out var format, out var isXml))
                         {
                             // Create using declaration for BinaryContent
                             var methodName = $"To{requestContentType.Name}";
-                            statements.Add(UsingDeclare("content", requestContentType, parameter.Invoke(methodName, format), out var content));
+                            // A dual-format model reports "J" for the wire format, so XML bodies request XML explicitly
+                            // while keeping the proxies configured on the client options. An optional body converts to
+                            // null content when it's null, as the implicit operator does.
+                            ValueExpression formatArgument = _supportsModelProxies
+                                ? (isXml ? _clientModelReaderWriterOptions.ToXmlOptions() : _clientModelReaderWriterOptions)
+                                : format;
+                            var bodyExpression = inputParam is { IsRequired: false }
+                                ? parameter.NullConditional()
+                                : parameter;
+                            statements.Add(UsingDeclare("content", requestContentType, bodyExpression.Invoke(methodName, formatArgument), out var content));
                             declarations["content"] = content;
                         }
                         else if (bodyInputModel?.Usage.HasFlag(InputModelTypeUsage.MultipartFormData) == true)
@@ -764,7 +794,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             var bodyExpression = inputParam is { IsRequired: false }
                                 ? parameter.NullConditional()
                                 : parameter;
-                            statements.Add(UsingDeclare("content", MultiPartFormContentSnippets.Type, MultiPartFormContentSnippets.ToMultipartFormContent(bodyExpression), out var content));
+                            statements.Add(UsingDeclare("content", MultiPartFormContentSnippets.Type, MultiPartFormContentSnippets.ToMultipartFormContent(bodyExpression, _supportsModelProxies ? _clientModelReaderWriterOptions : null), out var content));
                             declarations["content"] = content;
                         }
                         // else rely on implicit operator to convert to BinaryContent
@@ -1010,12 +1040,20 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             "item",
                             rootElementVar.Elements(Literal(childName)),
                             out ScopedApi<XElement> item)
-                            .Add(arrayVar.As(listType).Add(
-                                MrwSerializationTypeDefinition.GetDeserializationMethodInvocationForType(
+                            .Add(new MethodBodyStatement[]
+                            {
+                                MrwSerializationTypeDefinition.DeclareCollectionItem(
                                     elementType,
-                                    item,
-                                    null,
-                                    ModelSerializationExtensionsSnippets.Wire))),
+                                    _supportsModelProxies
+                                        ? MrwSerializationTypeDefinition.GetProxyAwareXmlDeserializationMethodInvocation(elementType, item, _clientModelReaderWriterOptions)
+                                        : MrwSerializationTypeDefinition.GetDeserializationMethodInvocationForType(
+                                            elementType,
+                                            item,
+                                            null,
+                                            ModelSerializationExtensionsSnippets.Wire),
+                                    out var element),
+                                arrayVar.As(listType).Add(element)
+                            }),
                         defaultValue.Assign(arrayVar).Terminate()
                     }
                 });
@@ -1075,10 +1113,14 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             }
             else
             {
-                return AddElement(
-                    dictKey,
-                    MrwSerializationTypeDefinition.GetDeserializationMethodInvocationForType(elementType, item, data, ModelSerializationExtensionsSnippets.Wire),
-                    value);
+                var element = _supportsModelProxies
+                    ? MrwSerializationTypeDefinition.GetProxyAwareDeserializationMethodInvocation(elementType, item, data, _clientModelReaderWriterOptions)
+                    : MrwSerializationTypeDefinition.GetDeserializationMethodInvocationForType(elementType, item, data, ModelSerializationExtensionsSnippets.Wire);
+                return new MethodBodyStatement[]
+                {
+                    MrwSerializationTypeDefinition.DeclareCollectionItem(elementType, element, out var elementValue),
+                    AddElement(dictKey, elementValue, value)
+                };
             }
         }
 
@@ -1210,6 +1252,13 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             if (responseBodyType.Equals(typeof(string)) && HasOnlyPlainTextContentType())
             {
                 return response.Content().InvokeToString();
+            }
+            if (_supportsModelProxies && MrwSerializationTypeDefinition.HasConversion(responseBodyType, ScmCodeModelGenerator.Instance.TypeFactory.RootOutputModels))
+            {
+                // The cast operator can't take the client's options, so it would skip the configured model proxies.
+                return Static(responseBodyType.WithNullable(false)).Invoke(
+                    MrwSerializationTypeDefinition.FromResponseMethodName,
+                    [result, _clientModelReaderWriterOptions]);
             }
             return result.CastTo(responseBodyType);
         }
@@ -1630,7 +1679,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                     {
                         if (!addedSpreadSource && declarations.TryGetValue("spread", out ValueExpression? spread))
                         {
-                            AddArgument(protocolParam, spread);
+                            AddArgument(protocolParam, ToRequestContent(spread, convenienceParam.SpreadSource.Type, isOptional: false));
                             addedSpreadSource = true;
                         }
                     }
@@ -1661,8 +1710,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                             }
                             else
                             {
-                                // Use implicit operator as fallback
-                                AddArgument(protocolParam, convenienceParam);
+                                // Use implicit operator as fallback, unless the client's options carry model proxies.
+                                AddArgument(protocolParam, ToRequestContent(convenienceParam, convenienceParam.Type, isOptional: convenienceParam.DefaultValue != null));
                             }
                         }
                     }
@@ -2105,6 +2154,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             IReadOnlyList<ParameterProvider> parameters,
             ParameterProvider? cancellationToken = null)
         {
+            // Collection results that read their pages take the client's options as their last argument.
+            ValueExpression[] optionsArguments = collection is CollectionResultDefinition { ModelReaderWriterOptionsField: not null }
+                && Client.ModelReaderWriterOptionsField is { } clientOptions
+                    ? [clientOptions]
+                    : [];
             if (cancellationToken != null)
             {
                 var conversionStatements = GetStackVariablesForProtocolParamConversion(parameters, out var declarations);
@@ -2117,7 +2171,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         collection.Type,
                         [
                             This,
-                            .. constructorArguments
+                            .. constructorArguments,
+                            .. optionsArguments
                         ]))
                     ];
             }
@@ -2126,7 +2181,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 collection.Type,
                 [
                     This,
-                    .. BuildCreateRequestArguments(createRequestSignature, parameters)
+                    .. BuildCreateRequestArguments(createRequestSignature, parameters),
+                    .. optionsArguments
                 ]));
         }
 
@@ -2270,7 +2326,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 : null;
         }
 
-        private static ValueExpression CreateStreamingResultExpression(
+        private ValueExpression CreateStreamingResultExpression(
             InputStreamingType streamingType,
             ValueExpression response,
             ValueExpression? cancellationToken,
@@ -2288,7 +2344,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                         payloadType,
                         streamingType,
                         "Unable to resolve SSE stream item type.");
-                    var parser = CreateSseParser(payloadCSharpType, streamingType);
+                    var parser = CreateSseParser(payloadCSharpType, streamingType, _clientModelReaderWriterOptions);
                     var arguments = cancellationToken != null
                         ? new ValueExpression[] { response, parser, terminalPredicate, cancellationToken }
                         : [response, parser, terminalPredicate];
@@ -2325,7 +2381,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 ModelReaderWriterSnippets.Read(
                     itemType,
                     data,
-                    ModelSerializationExtensionsSnippets.Wire));
+                    _clientModelReaderWriterOptions));
             var jsonLinesArguments = cancellationToken != null
                 ? new ValueExpression[]
                 {
@@ -2384,7 +2440,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private static ValueExpression CreateSseParser(
             CSharpType payloadCSharpType,
-            InputStreamingType streamingType)
+            InputStreamingType streamingType,
+            ScopedApi<ModelReaderWriterOptions> options)
         {
             var eventSubtypes = GetSseEventSubtypes(streamingType);
             var eventType = new VariableExpression(typeof(string), eventSubtypes is null ? "_" : "eventType");
@@ -2395,7 +2452,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             ValueExpression Read(CSharpType type) => ModelReaderWriterSnippets.Read(
                 type,
                 binaryData,
-                ModelSerializationExtensionsSnippets.Wire);
+                options);
 
             ValueExpression body = Read(payloadCSharpType);
             if (eventSubtypes is not null)
@@ -2547,12 +2604,26 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
             return type.Equals(typeof(TimeSpan)) || type.Equals(typeof(BinaryData));
         }
 
+        // The implicit operator can't take the client's options, so it would skip the configured model proxies.
+        private ValueExpression ToRequestContent(ValueExpression model, CSharpType modelType, bool isOptional)
+        {
+            if (!_supportsModelProxies || !MrwSerializationTypeDefinition.HasConversion(modelType, ScmCodeModelGenerator.Instance.TypeFactory.RootInputModels))
+            {
+                return model;
+            }
+
+            return (isOptional ? model.NullConditional() : model)
+                .Invoke(MrwSerializationTypeDefinition.ToRequestContentMethodName, _clientModelReaderWriterOptions);
+        }
+
         private bool TryGetFormatArgumentForDualFormatModel(
             ModelProvider? bodyModel,
             InputModelType? bodyInputModel,
-            [NotNullWhen(true)] out ScopedApi<string>? format)
+            [NotNullWhen(true)] out ScopedApi<string>? format,
+            out bool isXml)
         {
             format = null;
+            isXml = false;
 
             // Find the first JSON or XML media type
             string? matchedMediaType = null;
@@ -2577,7 +2648,8 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 bodyInputModel.Usage.HasFlag(InputModelTypeUsage.Xml))
             {
                 // Determine the format: XML or JSON
-                format = matchedMediaType.Contains(XmlMediaType, StringComparison.OrdinalIgnoreCase)
+                isXml = matchedMediaType.Contains(XmlMediaType, StringComparison.OrdinalIgnoreCase);
+                format = isXml
                     ? ModelReaderWriterOptionsSnippets.XmlFormat
                     : ModelReaderWriterOptionsSnippets.JsonFormat;
                 return true;

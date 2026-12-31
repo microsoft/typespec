@@ -12,7 +12,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
     /// <summary>
     /// Provides extension methods for generating code that works with <see cref="XmlReader"/>.
     /// </summary>
-    internal static class XmlReaderSnippets
+    public static class XmlReaderSnippets
     {
         public static InvokeMethodExpression Create(ValueExpression input, ValueExpression settings)
             => Static<XmlReader>().Invoke(nameof(XmlReader.Create), [input, settings]);
@@ -25,5 +25,29 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 
         public static ScopedApi<XmlNodeType> NodeType(this ScopedApi<XmlReader> reader)
             => reader.Property(nameof(XmlReader.NodeType)).As<XmlNodeType>();
+
+        public static ScopedApi<string> Prefix(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.Prefix)).As<string>();
+
+        public static ScopedApi<string> NamespaceURI(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.NamespaceURI)).As<string>();
+
+        public static ScopedApi<bool> IsEmptyElement(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.IsEmptyElement)).As<bool>();
+
+        public static ScopedApi<string> LocalName(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.LocalName)).As<string>();
+
+        public static ScopedApi<string> Value(this ScopedApi<XmlReader> reader)
+            => reader.Property(nameof(XmlReader.Value)).As<string>();
+
+        public static ScopedApi<bool> MoveToNextAttribute(this ScopedApi<XmlReader> reader)
+            => reader.Invoke(nameof(XmlReader.MoveToNextAttribute)).As<bool>();
+
+        public static MethodBodyStatement MoveToElement(this ScopedApi<XmlReader> reader)
+            => reader.Invoke(nameof(XmlReader.MoveToElement)).Terminate();
+
+        public static ScopedApi<string> LookupNamespace(this ScopedApi<XmlReader> reader, ValueExpression prefix)
+            => reader.Invoke(nameof(XmlReader.LookupNamespace), prefix).As<string>();
     }
 }

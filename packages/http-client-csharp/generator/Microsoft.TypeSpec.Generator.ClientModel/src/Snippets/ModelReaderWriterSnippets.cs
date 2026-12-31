@@ -8,7 +8,7 @@ using static Microsoft.TypeSpec.Generator.Snippets.Snippet;
 
 namespace Microsoft.TypeSpec.Generator.ClientModel.Snippets
 {
-    internal static class ModelReaderWriterSnippets
+    public static class ModelReaderWriterSnippets
     {
         public static ValueExpression Read(
             CSharpType type,

@@ -14,7 +14,7 @@ namespace Parameters.Basic._ImplicitBody
     {
         protected ImplicitBody() => throw null;
 
-        internal ImplicitBody(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ImplicitBody(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

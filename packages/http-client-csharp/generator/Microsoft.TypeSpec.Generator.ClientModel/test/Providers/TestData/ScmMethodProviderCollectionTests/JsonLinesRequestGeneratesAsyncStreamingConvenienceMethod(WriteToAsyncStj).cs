@@ -22,7 +22,7 @@ public override async global::System.Threading.Tasks.Task WriteToAsync(global::S
             }
             else
             {
-                writer.WriteObjectValue<T>(value, global::Sample.ModelSerializationExtensions.WireOptions);
+                writer.WriteObjectValue<T>(value, _options);
             }
             await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }

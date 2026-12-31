@@ -14,7 +14,7 @@ namespace _Type.Union.Discriminated.Extends._EnumDiscriminator
     {
         protected EnumDiscriminatorOperations() => throw null;
 
-        internal EnumDiscriminatorOperations(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal EnumDiscriminatorOperations(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

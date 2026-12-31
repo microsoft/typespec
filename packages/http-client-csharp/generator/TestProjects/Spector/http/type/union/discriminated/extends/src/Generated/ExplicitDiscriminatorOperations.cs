@@ -14,7 +14,7 @@ namespace _Type.Union.Discriminated.Extends._ExplicitDiscriminator
     {
         protected ExplicitDiscriminatorOperations() => throw null;
 
-        internal ExplicitDiscriminatorOperations(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ExplicitDiscriminatorOperations(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

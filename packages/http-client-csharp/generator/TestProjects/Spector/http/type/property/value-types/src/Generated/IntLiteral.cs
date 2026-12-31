@@ -14,7 +14,7 @@ namespace _Type.Property.ValueTypes
     {
         protected IntLiteral() => throw null;
 
-        internal IntLiteral(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal IntLiteral(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

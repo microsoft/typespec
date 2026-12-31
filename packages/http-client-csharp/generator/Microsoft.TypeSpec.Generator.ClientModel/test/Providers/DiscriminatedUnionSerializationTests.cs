@@ -570,10 +570,30 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             MockHelpers.LoadMockGenerator();
             var content = new JsonLinesBinaryContentDefinition();
             var constructor = content.Constructors.Single();
-            Assert.AreEqual(2, constructor.Signature.Parameters.Count);
-            Assert.AreEqual("false", constructor.Signature.Parameters[1].DefaultValue!.ToDisplayString());
+            Assert.AreEqual(
+                new[] { "values", "options", "writeRawData" },
+                constructor.Signature.Parameters.Select(parameter => parameter.Name).ToArray());
+            Assert.AreEqual("false", constructor.Signature.Parameters.Single(parameter => parameter.Name == "writeRawData").DefaultValue?.ToDisplayString());
             var method = content.Methods.Single(method => method.Signature.Name == "WriteToAsync");
-            StringAssert.Contains("_writeRawData", method.BodyStatements!.ToDisplayString());
+            var body = method.BodyStatements?.ToDisplayString();
+            StringAssert.Contains("_writeRawData", body);
+            // Items are written with the options the client passes, so the client's model proxies apply to them.
+            StringAssert.Contains("writer.WriteObjectValue<T>(value, _options);", body);
+        }
+
+        // Pipelines whose client options don't carry model proxies keep writing items with the shared wire options.
+        [Test]
+        public void JsonLinesContentWithoutModelProxiesUsesWireOptions()
+        {
+            MockHelpers.LoadMockGenerator(clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+            var content = new JsonLinesBinaryContentDefinition();
+
+            Assert.AreEqual(
+                new[] { "values", "writeRawData" },
+                content.Constructors.Single().Signature.Parameters.Select(parameter => parameter.Name).ToArray());
+            StringAssert.Contains(
+                "writer.WriteObjectValue<T>(value, global::Sample.ModelSerializationExtensions.WireOptions);",
+                content.Methods.Single(method => method.Signature.Name == "WriteToAsync").BodyStatements?.ToDisplayString());
         }
 
         [TestCase("union")]
@@ -610,7 +630,7 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers
             Assert.IsTrue(method.Signature.ReturnType!.Arguments[0].Arguments[0].Equals(typeof(System.BinaryData)));
             var body = method.BodyStatements!.ToDisplayString();
             StringAssert.Contains("JsonLinesBinaryContent<global::System.BinaryData>", body);
-            StringAssert.Contains("(stream, true)", body);
+            StringAssert.Contains("(stream, _modelReaderWriterOptions, true)", body);
             StringAssert.DoesNotContain("ModelReaderWriter.Read", body);
         }
 

@@ -15,7 +15,7 @@ namespace _Type._Array
     {
         protected ModelValue() => throw null;
 
-        internal ModelValue(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal ModelValue(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 

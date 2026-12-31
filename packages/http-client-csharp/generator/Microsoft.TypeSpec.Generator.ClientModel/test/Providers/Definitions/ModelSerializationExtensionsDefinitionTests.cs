@@ -6,6 +6,7 @@
 using System;
 using System.ClientModel.Primitives;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
@@ -620,6 +621,23 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             Assert.IsTrue(writeStringValueMethods.Count == 1);
         }
 
+        // Snapshot of the GetUtf8Bytes overloads; the XElement overload re-serializes nested XML models so they can be
+        // read through ModelReaderWriter proxies.
+        [Test]
+        public void ValidateGetUtf8BytesMethodsWithXmlModels()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel]);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "GetUtf8Bytes"));
+            var file = writer.Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
         [Test]
         public void ValidateXmlWriteBase64StringVAlueMethodIsGenerated()
         {
@@ -788,6 +806,107 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
 
+        // Snapshot of the helper that decides whether nested models are read through ModelReaderWriter:
+        // only with options that may have proxies, and when the context can build the requested type.
+        [Test]
+        public void ValidateShouldReadThroughProxyMethod()
+        {
+            MockHelpers.LoadMockGenerator();
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var helper = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ShouldReadThroughProxy")).Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), helper.Content);
+        }
+
+        // Snapshot of the helper that reads dual-format nested models with the XML copy of the client's options.
+        [Test]
+        public void ValidateToXmlOptionsMethod()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel]);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToXmlOptions")).Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
+        // Clients build their options from the configured model proxies once, keeping the shared wire options
+        // when none are configured.
+        [Test]
+        public void ValidateToWireOptionsMethod()
+        {
+            MockHelpers.LoadMockGenerator();
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToWireOptions")).Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+            Assert.IsFalse(definition.Fields.Any(f => f.Name == "ClientXmlOptions"));
+        }
+
+        // Libraries with XML models also create the XML copy of the client's options, which ToXmlOptions returns.
+        [Test]
+        public void ValidateToWireOptionsMethodWithXmlModels()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel]);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var file = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "ToWireOptions")).Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+
+            var clientXmlOptions = definition.Fields.SingleOrDefault(f => f.Name == "ClientXmlOptions");
+            Assert.IsNotNull(clientXmlOptions);
+            Assert.IsTrue(clientXmlOptions?.Type.Equals(typeof(ConditionalWeakTable<ModelReaderWriterOptions, ModelReaderWriterOptions>)));
+            Assert.AreEqual(FieldModifiers.Private | FieldModifiers.Static | FieldModifiers.ReadOnly, clientXmlOptions?.Modifiers);
+        }
+
+        // Pipelines whose client options don't carry model proxies get none of the model proxy helpers, and WriteObjectValue
+        // writes models directly, as it did before model proxies.
+        [Test]
+        public void ModelProxyHelpersAreNotGeneratedWithoutModelProxies()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            var methodNames = definition.Methods.Select(m => m.Signature.Name).ToArray();
+            CollectionAssert.IsNotEmpty(methodNames);
+            foreach (var helper in new[] { "ToWireOptions", "ShouldReadThroughProxy", "ToXmlOptions" })
+            {
+                CollectionAssert.DoesNotContain(methodNames, helper);
+            }
+            Assert.IsFalse(definition.Methods.Any(m => m.Signature.Name == "GetUtf8Bytes" && m.Signature.Parameters[0].Type.Equals(typeof(XElement))));
+            Assert.IsFalse(definition.Fields.Any(f => f.Name == "ClientXmlOptions"));
+
+            var writeObjectValue = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "WriteObjectValue")).Write().Content;
+            StringAssert.Contains("jsonModel.Write(writer, (options ?? global::Sample.ModelSerializationExtensions.WireOptions));", writeObjectValue);
+            StringAssert.DoesNotContain("ResolveProxy", writeObjectValue);
+        }
+
+        // Snapshot of the WriteObjectValue<T> switch — verifies nested JSON models resolve registered proxies
+        // and keep writing the model directly when none are registered.
+        [Test]
+        public void ValidateWriteObjectValueResolvesModelProxies()
+        {
+            MockHelpers.LoadMockGenerator();
+
+            var definition = new ModelSerializationExtensionsDefinition();
+            Assert.IsTrue(definition.Methods.Any(m => m.Signature.Name == "WriteObjectValue" && m.Signature.GenericArguments?.Count > 0));
+
+            var writer = new TypeProviderWriter(new FilteredMethodsTypeProvider(definition, name => name == "WriteObjectValue"));
+            var file = writer.Write();
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
         // Snapshot of the WriteObjectValue<T> switch — verifies the FileBinaryContent case is emitted.
         [Test]
         public void ValidateWriteObjectValueIncludesFileBinaryContentCase()
@@ -915,6 +1034,25 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.Definitions
                 m => m == method!.Signature.Name));
             var file = writer.Write();
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
+        }
+
+        // Pipelines whose options don't carry model proxies have no XML copy of the options, so models that also support
+        // JSON are written with the shared XML options when nested in XML.
+        [Test]
+        public void ValidateWriteObjectValueXmlWithoutModelProxies()
+        {
+            var xmlModel = InputFactory.Model(
+                "TestXmlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Xml,
+                properties: [InputFactory.Property("Name", InputPrimitiveType.String)]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [xmlModel], clientPipelineApi: ClientPipelineWithoutModelProxies.Instance);
+
+            var method = new ModelSerializationExtensionsDefinition().Methods.Single(m =>
+                m.Signature.Name == "WriteObjectValue" && m.Signature.Parameters[0].Type.Equals(typeof(XmlWriter)));
+            using var writer = new CodeWriter();
+            writer.WriteMethod(method);
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.ToString(false));
         }
     }
 }

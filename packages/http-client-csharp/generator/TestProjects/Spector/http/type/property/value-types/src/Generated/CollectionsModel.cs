@@ -14,7 +14,7 @@ namespace _Type.Property.ValueTypes
     {
         protected CollectionsModel() => throw null;
 
-        internal CollectionsModel(ClientPipeline pipeline, Uri endpoint) => throw null;
+        internal CollectionsModel(ClientPipeline pipeline, Uri endpoint, ModelReaderWriterOptions modelReaderWriterOptions = null) => throw null;
 
         public ClientPipeline Pipeline => throw null;
 
