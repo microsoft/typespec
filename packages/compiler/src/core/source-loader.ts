@@ -6,7 +6,6 @@ import { DuplicateTracker } from "../utils/duplicate-tracker.js";
 import { doIO } from "../utils/io.js";
 import { deepEquals, resolveTspMain } from "../utils/misc.js";
 import { compilerAssert, createDiagnosticCollector } from "./diagnostics.js";
-import { resolveTypeSpecEntrypointForDir } from "./entrypoint-resolution.js";
 import { createDiagnostic } from "./messages.js";
 import { createResolveModuleHost } from "./module-host.js";
 import { isImportStatement, parse } from "./parser.js";
@@ -299,12 +298,6 @@ export async function createSourceLoader(
     }
 
     const importFilePath = library.type === "module" ? library.mainFile : library.path;
-    const isDirectory = (await host.stat(importFilePath)).isDirectory();
-    if (isDirectory) {
-      await loadDirectory(importFilePath, locationContext, target);
-      return;
-    }
-
     return importFile(importFilePath, target, locationContext);
   }
 
@@ -337,16 +330,6 @@ export async function createSourceLoader(
         throw e;
       }
     }
-  }
-
-  async function loadDirectory(
-    dir: string,
-    locationContext: LocationContext,
-    diagnosticTarget: DiagnosticTarget | typeof NoTarget,
-  ): Promise<string> {
-    const mainFile = await resolveTypeSpecEntrypointForDir(host, dir, (x) => diagnostics.add(x));
-    await loadTypeSpecFile(mainFile, locationContext, diagnosticTarget);
-    return mainFile;
   }
 
   /**
