@@ -489,6 +489,20 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return normalizedName;
             }
 
+            var legacyName = RenameModelSuffix(name.NormalizeLegacyCSharpAcronyms());
+            if (legacyName != renamedName)
+            {
+                if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, renamedName, DeclaringTypeName) is not null)
+                {
+                    return renamedName;
+                }
+                if (sourceInputModel.FindForTypeInCurrentCompilation(typeNamespace, legacyName, DeclaringTypeName) is not null ||
+                    sourceInputModel.FindForTypeInLastContract(typeNamespace, legacyName, DeclaringTypeName) is not null)
+                {
+                    return legacyName;
+                }
+            }
+
             return renamedName;
         }
 
@@ -550,7 +564,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 return null;
             }
 
-            return buildView(originalName, typeNamespace) ??
+            var legacyRenamedName = RenameModelSuffix(originalName.NormalizeLegacyCSharpAcronyms());
+            return (legacyRenamedName != renamedName ? buildView(legacyRenamedName, typeNamespace) : null) ??
+                buildView(originalName, typeNamespace) ??
                 (normalizedOriginalName == originalName ? null : buildView(normalizedOriginalName, typeNamespace));
         }
 
@@ -628,7 +644,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.ContainsKey(property.OriginalName)).Value?[property.OriginalName];
+                var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.TryGetValue(property.OriginalName, out var candidate)
+                    && SharesSerializedSlot(property, candidate)).Value?[property.OriginalName];
                 if (derivedProperty is not null)
                 {
                     if (!DomainEqual(property, derivedProperty))
@@ -654,9 +671,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             {
                 if (IsDiscriminator(property)
                     || !InputDerivedProperties.Values.Any(properties => properties.TryGetValue(property.OriginalName, out var candidate)
-                        && DomainEqual(property, candidate) && property.IsReadOnly != candidate.IsReadOnly)
+                        && SharesSerializedSlot(property, candidate) && DomainEqual(property, candidate) && property.IsReadOnly != candidate.IsReadOnly)
                     || EnumerateBaseModels().Any(model => model.Properties.Any(candidate =>
-                        candidate.OriginalName == property.OriginalName && DomainEqual(candidate, property))))
+                        candidate.OriginalName == property.OriginalName && SharesSerializedSlot(candidate, property) && DomainEqual(candidate, property))))
                 {
                     continue;
                 }
@@ -928,7 +945,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         {
             var propertiesCount = _inputModel.Properties.Count;
             var properties = new List<PropertyProvider>(propertiesCount + 1);
-            Dictionary<string, InputModelProperty> baseProperties = [];
+            Dictionary<string, (ModelProvider Model, InputModelProperty Property)> baseProperties = [];
             HashSet<string> skippedBasePropertyNames = [];
             foreach (var baseModelProvider in EnumerateBaseModelProviders())
             {
@@ -949,7 +966,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
                     else
                     {
-                        baseProperties.Add(baseProperty.OriginalName, baseProperty);
+                        baseProperties.Add(baseProperty.OriginalName, (baseModelProvider, baseProperty));
                     }
                 }
             }
@@ -1055,7 +1072,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
                 if (!isDiscriminator)
                 {
-                    var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.ContainsKey(property.OriginalName)).Value?[property.OriginalName];
+                    var derivedProperty = InputDerivedProperties.FirstOrDefault(p => p.Value.TryGetValue(property.OriginalName, out var candidate)
+                        && SharesSerializedSlot(property, candidate)).Value?[property.OriginalName];
                     if (derivedProperty is not null)
                     {
                         if (DomainEqual(property, derivedProperty))
@@ -1068,12 +1086,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         continue;
                     }
 
-                    if (baseProperties.TryGetValue(property.OriginalName, out var baseProperty))
+                    if (baseProperties.TryGetValue(property.OriginalName, out var baseEntry) &&
+                        SharesSerializedSlot(baseEntry.Property, property))
                     {
-                        var baseOutputProperty = outputProperty.Type.IsCollection
-                            ? EnumerateBaseModelProviders().SelectMany(model => model.CanonicalView.Properties)
-                                .FirstOrDefault(candidate => candidate.InputProperty == baseProperty)
-                            : CodeModelGenerator.Instance.TypeFactory.CreateProperty(baseProperty, BaseModelProvider!);
+                        var baseProperty = baseEntry.Property;
+                        var cachedBaseProperty = CodeModelGenerator.Instance.TypeFactory.CreateProperty(baseProperty, baseEntry.Model);
+                        var baseOutput = EnumerateBaseModelProviders()
+                            .SelectMany(model => model.CanonicalView.Properties.Select(candidate => (Model: model, Property: candidate)))
+                            .FirstOrDefault(candidate => (candidate.Property.InputProperty == baseProperty ||
+                                (cachedBaseProperty is not null && ReferenceEquals(candidate.Property, cachedBaseProperty))) &&
+                                !candidate.Property.Modifiers.HasFlag(MethodSignatureModifiers.Private));
+                        var baseOutputProperty = baseOutput.Property;
                         if (DomainEqual(baseProperty, property))
                         {
                             if (outputProperty.Type.IsCollection && baseOutputProperty?.BackingField is { } collectionField
@@ -1082,11 +1105,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
                                 outputProperty.BackingField = collectionField;
                             }
                             var hasDifferentBaseAccessors = EnumerateBaseModels().Any(model => model.Properties.Any(p =>
-                                p.OriginalName == property.OriginalName && DomainEqual(p, property) && p.IsReadOnly != property.IsReadOnly));
+                                p.OriginalName == property.OriginalName && SharesSerializedSlot(p, property) &&
+                                DomainEqual(p, property) && p.IsReadOnly != property.IsReadOnly));
                             var hasDifferentName = baseOutputProperty is not null && baseOutputProperty.Name != outputProperty.Name;
+                            var canOverrideBaseProperty = baseOutputProperty is not null &&
+                                (!(baseOutput.Model is SystemObjectModelProvider ||
+                                    baseOutput.Model.CustomCodeView?.Properties.Contains(baseOutputProperty) == true) ||
+                                (!baseOutputProperty.Modifiers.HasFlag(MethodSignatureModifiers.Sealed) &&
+                                    (baseOutputProperty.Modifiers & (MethodSignatureModifiers.Virtual | MethodSignatureModifiers.Override | MethodSignatureModifiers.Abstract)) != 0));
                             if (outputProperty.BackingField is not null)
                             {
-                                if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                                if (HasAccessibleBaseMember(outputProperty.Name))
                                 {
                                     outputProperty.Modifiers |= MethodSignatureModifiers.New;
                                 }
@@ -1096,11 +1125,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             {
                                 if (!hasDifferentName)
                                 {
-                                    outputProperty.Modifiers |= baseProperty.IsReadOnly != property.IsReadOnly
+                                    outputProperty.Modifiers |= baseProperty.IsReadOnly != property.IsReadOnly || !canOverrideBaseProperty
                                         ? MethodSignatureModifiers.New
                                         : MethodSignatureModifiers.Override;
                                 }
-                                else if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                                else if (HasAccessibleBaseMember(outputProperty.Name))
                                 {
                                     outputProperty.Modifiers |= MethodSignatureModifiers.New;
                                 }
@@ -1113,14 +1142,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
                                     ? new MethodPropertyBody(Return(getter), setter?.Terminate(), setterModifiers)
                                     : new ExpressionPropertyBody(getter, setter);
                             }
-                            else
+                            else if (baseOutputProperty is not null)
                             {
-                                outputProperty.Modifiers |= MethodSignatureModifiers.Override;
+                                outputProperty.Modifiers |= canOverrideBaseProperty ? MethodSignatureModifiers.Override : MethodSignatureModifiers.New;
+                            }
+                            else if (HasAccessibleBaseMember(outputProperty.Name))
+                            {
+                                outputProperty.Modifiers |= MethodSignatureModifiers.New;
                             }
                         }
                         else
                         {
-                            if (EnumerateBaseModelProviders().Any(model => model.CanonicalView.Properties.Any(p => p.Name == outputProperty.Name)))
+                            if (HasAccessibleBaseMember(outputProperty.Name))
                             {
                                 outputProperty.Modifiers |= MethodSignatureModifiers.New;
                             }
@@ -1135,6 +1168,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
                             }
                         }
                         outputProperty.BaseProperty = baseOutputProperty;
+                    }
+                    else if (baseEntry.Property is not null && HasAccessibleBaseMember(outputProperty.Name))
+                    {
+                        outputProperty.Modifiers |= MethodSignatureModifiers.New;
                     }
                 }
                 if (outputProperty.BackingField is { } sharedField && outputProperty.Type.IsCollection
@@ -1155,6 +1192,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return [.. properties];
         }
 
+        private bool HasAccessibleBaseMember(string name) => EnumerateBaseModelProviders().Any(model =>
+            model.CanonicalView.Properties.Any(property => property.Name == name && !property.Modifiers.HasFlag(MethodSignatureModifiers.Private)) ||
+            model.CanonicalView.Fields.Any(field => field.Name == name && !field.Modifiers.HasFlag(FieldModifiers.Private)));
+
         private IEnumerable<InputModelType> EnumerateBaseModels()
             => EnumerateBaseModelProviders().Select(model => model._inputModel);
 
@@ -1170,6 +1211,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 model = model.BaseModelProvider;
             }
         }
+
+        private static bool SharesSerializedSlot(InputModelProperty baseProperty, InputModelProperty derivedProperty)
+            => string.Equals(baseProperty.SerializedName, derivedProperty.SerializedName, StringComparison.Ordinal) ||
+                (!string.Equals(derivedProperty.Name, derivedProperty.OriginalName, StringComparison.Ordinal) &&
+                    string.Equals(derivedProperty.SerializedName, derivedProperty.Name.ToVariableName(), StringComparison.Ordinal) &&
+                    string.Equals(baseProperty.SerializedName, baseProperty.Name.ToVariableName(), StringComparison.Ordinal));
 
         private static bool DomainEqual(InputProperty baseProperty, InputProperty derivedProperty)
         {

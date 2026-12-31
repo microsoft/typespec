@@ -160,14 +160,40 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 }
 
                 var normalizedName = name.NormalizeCSharpAcronyms();
-                normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
-                    ? name
-                    : normalizedName;
+                if (IsExplicitlyCustomizedValueName(normalizedName))
+                {
+                    normalizedNames[i] = normalizedName;
+                    continue;
+                }
+
+                var legacyName = name.NormalizeLegacyCSharpAcronyms();
+                var canAdoptLegacyName = legacyName != name && !previousNames.Contains(legacyName, StringComparer.Ordinal);
+                if (canAdoptLegacyName && IsExplicitlyCustomizedValueName(legacyName))
+                {
+                    normalizedNames[i] = legacyName;
+                    continue;
+                }
+                if (lastContractNames.Contains(name, StringComparer.Ordinal))
+                {
+                    normalizedNames[i] = name;
+                    continue;
+                }
+
+                if (canAdoptLegacyName && lastContractNames.Contains(legacyName, StringComparer.Ordinal))
+                {
+                    normalizedNames[i] = legacyName;
+                    continue;
+                }
+
+                normalizedNames[i] = canAdoptLegacyName && !IsCustomizedValueName(normalizedName) && IsCustomizedValueName(legacyName)
+                    ? legacyName : normalizedName;
             }
             return normalizedNames;
         }
 
-        private protected virtual bool IsCustomizedValueName(string name) =>
+        private protected virtual bool IsCustomizedValueName(string name) => IsExplicitlyCustomizedValueName(name);
+
+        private protected virtual bool IsExplicitlyCustomizedValueName(string name) =>
             GetMemberSuppressionAttributes().Any(a => a.ConstructorArguments.Length > 0 &&
                 a.ConstructorArguments[0].Value is string suppressedName && suppressedName == name);
 

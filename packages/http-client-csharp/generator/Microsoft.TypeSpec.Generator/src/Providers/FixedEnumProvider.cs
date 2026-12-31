@@ -38,9 +38,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         internal IReadOnlyList<InputEnumTypeValue> AllowedValues { get; }
 
-        private protected override bool IsCustomizedValueName(string name) =>
-            base.IsCustomizedValueName(name) ||
-            CustomCodeView?.Fields.Any(f => f.Name == name || f.OriginalName == name) == true;
+        private protected override bool IsExplicitlyCustomizedValueName(string name) =>
+            base.IsExplicitlyCustomizedValueName(name) || CustomCodeView?.Fields.Any(f => f.OriginalName == name) == true;
+
+        private protected override bool IsCustomizedValueName(string name) => IsExplicitlyCustomizedValueName(name) ||
+            CustomCodeView?.Fields.Any(f => f.Name == name) == true;
 
         protected override TypeProvider? BuildDeclaringTypeProvider() => _declaringTypeProvider;
         private readonly TypeProvider? _declaringTypeProvider;

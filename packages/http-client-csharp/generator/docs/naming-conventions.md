@@ -1,3 +1,5 @@
+<!-- cspell:ignore IPHTTP IPVPN DBRU OSSKU -->
+
 # Automatic naming conversions
 
 The C# HTTP client emitter converts TypeSpec names into C# identifiers and applies additional .NET
@@ -53,17 +55,40 @@ members, and public operation names:
 | `Ip`             | `IP`        | `PublicIpAddress` becomes `PublicIPAddress` |
 | `Db`             | `DB`        | `DbAccount` becomes `DBAccount`             |
 | `Os`             | `OS`        | `OsProfile` becomes `OSProfile`             |
+| `Io`             | `IO`        | `IoStream` becomes `IOStream`               |
+| `ID`             | `Id`        | `ResourceID` becomes `ResourceId`           |
+| `VM`             | `Vm`        | `VMName` becomes `VmName`                   |
 
-A replacement requires the input sequence to end the name or be followed by an uppercase character.
-Matching is case-sensitive, except for an acronym at the beginning of a method parameter name.
-For example, `IpAddress` changes, but `Ipaddress` does not. There is no general rule to uppercase
-other acronyms.
+The explicit whitelist also recognizes longer acronyms as `Http`, `Https`, `Json`, `Xml`, `Sql`,
+`Uri`, `Tls`, `Ssl`, `Cpu`, `Gpu`, `Dns`, `Tcp`, `Udp`, `Sas`, `Aks`, `Acl`, and `Api`.
+For example, `HTTPClient` becomes `HttpClient`. Other abbreviations, including algorithm-specific
+`AES`, `ECDSA`, and `ECDH`, are not automatically expanded or respelled.
 
-Method parameters retain camelCase: `dbAccount` stays `dbAccount`, `publicIpAddress` becomes
-`publicIPAddress`, and a leading IPv4/IPv6 acronym is written as `ipv4`/`ipv6`, for example
-`IPv6Address` becomes `ipv6Address`. Client-initialization parameters do not run through the same
-method-parameter acronym normalization. Parameters derived from model properties use the generated
-property name converted to camelCase.
+Matching respects identifier boundaries: `IpAddress` changes, but `Ipaddress` does not.
+Leading lowercase tokens are recognized only in method-parameter mode:
+`"ip".NormalizeCSharpAcronyms()` stays `"ip"`, while parameter names such as `ipAddress` and
+`ipv4Address` retain their initial camel casing. Unknown uppercase runs and ambiguous mixed
+spellings such as `IoT`, `IoTHub`, and `IoT2Hub` are preserved rather than rewritten as `IOT`.
+The `Io` exception does not affect ordinary words: `IoTask` becomes `IOTask` and `IoHTTP` becomes
+`IOHttp`. `Ip`, `Db`, and `Os` still normalize before unknown uppercase abbreviations:
+`PublicIpVPN` becomes `PublicIPVPN`, `CosmosDbRUMongo` becomes `CosmosDBRUMongo`, and `OsSKU` becomes
+`OSSKU`. Explicit IP-version tokens normalize even after an unknown initial or before an uppercase
+abbreviation: `XIpv4Address` becomes `XIPv4Address` and `Ipv6CIDR` becomes `IPv6CIDR`.
+
+Adjacent uppercase acronyms are split only when the entire run consists of known tokens.
+`HTTPXMLClient` becomes `HttpXmlClient`, `HTTPSQLClient` becomes `HttpSqlClient`, and `HTTPSASKey`
+becomes `HttpSasKey`; `HTTPSClient` still becomes `HttpsClient`. An otherwise recognized prefix
+is not rewritten if its remainder is unknown.
+
+Method parameters retain camelCase: `IOStream` becomes `ioStream`, `dbAccount` stays `dbAccount`,
+`publicIpAddress` becomes `publicIPAddress`, and `IPv6Address` becomes `ipv6Address`.
+An initial `IoT` parameter uses normal camel casing (`ioT`). Client-initialization parameters
+do not run through the same method-parameter acronym normalization. Parameters derived from
+model properties use the generated property name converted to camelCase.
+
+Existing customization and contract lookups also recognize the previous generator's
+`Ipv4`/`Ipv6`/`IpV4`/`IpV6`/`Ip`/`Db`/`Os` replacements. A shipped hybrid spelling such as
+`PublicIPHTTPAddress` is retained rather than renamed to `PublicIPHttpAddress`.
 
 ## Date and time names
 
@@ -234,6 +259,11 @@ constant named `<MemberName>Value`.
 When a previous enum has a uniquely matching member after ignoring underscores and case, the
 generator can retain its published spelling, for example `Tls_1_0`. Ambiguous matches or names
 already claimed by custom members are not automatically reassigned.
+
+Explicit member customizations and suppressions take precedence over published acronym spelling.
+An unattributed casing alias does not replace a published member: custom `Uri => URI` can coexist
+with the generated GA `URI` member. Without a previous contract, an unattributed custom declaration
+can still claim the normalized or historical name.
 
 API-version enums use a separate convention:
 

@@ -1,13 +1,14 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// cspell:ignore DBOSIP IPDBOS readded
+// cspell:ignore DBOSIP IPDBOS readded IPHTTP
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
@@ -24,6 +25,77 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
     public class EnumProviderTests
     {
         internal const string NewLine = "\n";
+
+        [Test]
+        public async Task LegacyHybridEnumMemberPreservesExistingContract([Values] bool lastContract)
+        {
+            MockHelpers.LoadMockGenerator();
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var value = EnumProvider.Create(InputFactory.StringEnum("Choice",
+                [("PublicIpHTTPAddress", "wire-value")], isExtensible: true)).EnumValues.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", value.Name);
+            Assert.AreEqual("wire-value", value.Value);
+        }
+
+        [Test]
+        public async Task LegacyEnumAliasesDoNotStealOtherMembers([Values] bool hybrid, [Values] bool lastContract)
+        {
+            MockHelpers.LoadMockGenerator();
+            var compilation = await Helpers.GetCompilationFromDirectoryAsync(method: "Names");
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: lastContract ? null : () => Task.FromResult(compilation),
+                lastContractCompilation: lastContract ? () => Task.FromResult(compilation) : null);
+            var input = InputFactory.StringEnum("Choice", hybrid
+                ? [("PublicIpHTTPAddress", "first"), ("PublicIPHTTPAddress", "second")]
+                : [("Ip", "first"), ("IP", "second")], isExtensible: true);
+            var values = EnumProvider.Create(input).EnumValues;
+            CollectionAssert.AreEqual(hybrid ? new[] { "PublicIPHttpAddress", "PublicIPHTTPAddress" } : ["Ip", "IP"],
+                values.Select(value => value.Name));
+            CollectionAssert.AreEqual(new[] { "first", "second" }, values.Select(value => value.Value));
+        }
+
+        [Test]
+        public async Task LegacyEnumCustomizationTakesPrecedenceOverDirectContract()
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: () => Helpers.GetCompilationFromDirectoryAsync("Explicit", method: "Names"),
+                lastContractCompilation: () => Helpers.GetCompilationFromDirectoryAsync("Direct", method: "Names"));
+            var value = EnumProvider.Create(InputFactory.StringEnum("Choice",
+                [("PublicIpHTTPAddress", "wire-value")], isExtensible: true)).EnumValues.Single();
+            Assert.AreEqual("PublicIPHTTPAddress", value.Name);
+            Assert.AreEqual("wire-value", value.Value);
+        }
+
+        [Test]
+        public async Task UnattributedEnumAliasesPreservePublishedMembers([Values] bool lastContract, [Values] bool isExtensible)
+        {
+            Compilation? customization = null;
+            await MockHelpers.LoadMockGeneratorAsync(
+                compilation: async () => customization = await Helpers.GetCompilationFromDirectoryAsync(method: "Aliases"),
+                lastContractCompilation: lastContract ? () => Helpers.GetCompilationFromDirectoryAsync("Last", method: "Aliases") : null,
+                additionalMetadataReferences: [MetadataReference.CreateFromFile(typeof(System.ComponentModel.EditorBrowsableAttribute).Assembly.Location)]);
+            string[] names = ["URI", "InvalidVMFamilyName", "MicrosoftEntraID", "PublicIpHTTPAddress"];
+            string[] aliases = ["Uri", "InvalidVmFamilyName", "MicrosoftEntraId", "PublicIPHTTPAddress"];
+            var input = InputFactory.StringEnum(isExtensible ? "Choice" : "FixedChoice",
+                names.Select((name, index) => (name, $"wire-{index}")), isExtensible: isExtensible);
+            var provider = EnumProvider.Create(input);
+            CollectionAssert.AreEqual(lastContract ? names : aliases, provider.EnumValues.Select(value => value.Name));
+            CollectionAssert.AreEqual(names.Select((_, index) => $"wire-{index}"), provider.EnumValues.Select(value => value.Value));
+            CollectionAssert.AreEqual(lastContract ? names : [], isExtensible
+                ? provider.Properties.Select(property => property.Name) : provider.Fields.Select(field => field.Name));
+            if (lastContract && isExtensible)
+            {
+                var output = new TypeProviderWriter(provider).Write().Content;
+                var compilation = customization!.RemoveSyntaxTrees(customization.SyntaxTrees.Where(tree =>
+                    !tree.FilePath.EndsWith("Choice.cs", StringComparison.Ordinal)))
+                    .AddSyntaxTrees(CSharpSyntaxTree.ParseText(output),
+                        CSharpSyntaxTree.ParseText(new TypeProviderWriter(new ArgumentDefinition()).Write().Content));
+                Assert.IsEmpty(compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error), output);
+            }
+        }
 
         [Test]
         public async Task BackCompatibilityIgnoresExperimentalEnum(
