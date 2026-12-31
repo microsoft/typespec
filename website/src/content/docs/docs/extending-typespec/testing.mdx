@@ -56,9 +56,10 @@ This step is a basic explanation of how to setup vitest. Please refer to the [vi
 Define a tester for your library. This should be a root level file. It will ensure that file system calls are cached in between tests.
 
 ```ts title="test/tester.ts"
+import { resolvePath } from "@typespec/compiler";
 import { createTester } from "@typespec/compiler/testing";
 
-const MyTester = createTester({
+const MyTester = createTester(resolvePath(import.meta.dirname, ".."), {
   libraries: ["@typespec/http", "@typespec/openapi", "my-library"], // Add other libraries you depend on in your tests
 });
 ```
