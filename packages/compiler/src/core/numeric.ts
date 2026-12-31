@@ -54,6 +54,14 @@ export function isNumeric(arg: unknown): arg is Numeric {
 }
 
 /**
+ * Same as {@link Numeric.asNumber} but also returns null, instead of throwing, when the value overflows to infinity.
+ * @internal
+ */
+export function numericAsNumberOrNull(value: Numeric): number | null {
+  return Number.isFinite(Number(value.toString())) ? value.asNumber() : null;
+}
+
+/**
  * Represent any possible numeric value
  */
 export function Numeric(stringValue: string): Numeric {

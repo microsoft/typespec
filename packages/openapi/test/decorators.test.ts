@@ -11,6 +11,20 @@ import {
 } from "../src/decorators.js";
 import { Tester } from "./test-host.js";
 
+/** Extension objects with the same `entityKind` member as the compiler's own values and types. */
+const entityLikeExtensions = [
+  { value: `#{ entityKind: "Value" }`, expected: { entityKind: "Value" } },
+  { value: `#{ entityKind: "Type" }`, expected: { entityKind: "Type" } },
+  {
+    value: `#{ entityKind: "Value", type: null, ids: #[123456789123456789, 42] }`,
+    expected: { entityKind: "Value", type: null, ids: [null, 42] },
+  },
+  {
+    value: `#{ entityKind: "Value", type: #{ entityKind: "Type" }, ids: #[123456789123456789] }`,
+    expected: { entityKind: "Value", type: { entityKind: "Type" }, ids: [null] },
+  },
+];
+
 describe("@extension", () => {
   it("apply extension on model", async () => {
     const { program, Foo } = await Tester.compile(t.code`
@@ -77,6 +91,8 @@ describe("@extension", () => {
     { value: `#["foo"]`, expected: ["foo"] },
     { value: `true`, expected: true },
     { value: `42`, expected: 42 },
+    { value: `123456789123456789`, expected: null },
+    { value: `#{ items: #[1e309] }`, expected: { items: [null] } },
     { value: `"hi"`, expected: "hi" },
     { value: `null`, expected: null },
   ])("treats value $value as raw value", async ({ value, expected }) => {
@@ -346,6 +362,35 @@ describe("@info", () => {
     deepStrictEqual(resolveInfo(program, Service), {});
   });
 
+  it("sets an extension that does not fit in a JS number to null", async () => {
+    const { program, Service } = await Tester.compile(t.code`
+      @info(#{ title: "My API", \`x-id\`: 123456789123456789 })
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    deepStrictEqual(getInfo(program, Service), { title: "My API", "x-id": null });
+  });
+
+  it.each(entityLikeExtensions)("keeps the extension object $value", async (testCase) => {
+    const { program, Service } = await Tester.compile(t.code`
+      @info(#{ title: "My API", \`x-data\`: ${testCase.value} })
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    deepStrictEqual(getInfo(program, Service), { title: "My API", "x-data": testCase.expected });
+  });
+
+  it("keeps a scalar value next to a number that does not fit in a JS number", async () => {
+    const { program, Service } = await Tester.compile(t.code`
+      @info(#{ title: "My API", \`x-date\`: plainDate.fromISO("2026-12-25"), \`x-id\`: 1e309 })
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    const info: any = getInfo(program, Service);
+    strictEqual(info["x-date"].valueKind, "ScalarValue");
+    strictEqual(info["x-id"], null);
+  });
+
   it("setInfo() function for setting info object directly", async () => {
     const { program, Service } = await Tester.compile(t.code`
       namespace ${t.namespace("Service")} {}
@@ -508,6 +553,36 @@ describe("@tagMetadata", () => {
           code: "@typespec/openapi/invalid-extension-key",
           message: `OpenAPI extension must start with 'x-' but was 'foo2'`,
         },
+      ]);
+    });
+  });
+
+  it.each([
+    ["inline form", `"tag1", #{ \`x-id\`: 123456789123456789 }`],
+    ["array form", `#[#{ name: "tag1", \`x-id\`: 123456789123456789 }]`],
+  ])("sets an extension that does not fit in a JS number to null (%s)", async (_, args) => {
+    const { program, Service } = await Tester.compile(t.code`
+      @service
+      @tagMetadata(${args})
+      namespace ${t.namespace("Service")} {}
+    `);
+
+    deepStrictEqual(getTagsMetadata(program, Service), [{ name: "tag1", "x-id": null }]);
+  });
+
+  describe.each([
+    ["inline form", (value: string) => `"tag1", #{ \`x-data\`: ${value} }`],
+    ["array form", (value: string) => `#[#{ name: "tag1", \`x-data\`: ${value} }]`],
+  ])("%s", (_, getArgs) => {
+    it.each(entityLikeExtensions)("keeps the extension object $value", async (testCase) => {
+      const { program, Service } = await Tester.compile(t.code`
+        @service
+        @tagMetadata(${getArgs(testCase.value)})
+        namespace ${t.namespace("Service")} {}
+      `);
+
+      deepStrictEqual(getTagsMetadata(program, Service), [
+        { name: "tag1", "x-data": testCase.expected },
       ]);
     });
   });

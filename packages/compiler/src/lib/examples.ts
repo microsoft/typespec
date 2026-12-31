@@ -1,5 +1,6 @@
 import { Temporal } from "temporal-polyfill";
 import { ignoreDiagnostics } from "../core/diagnostics.js";
+import { numericAsNumberOrNull } from "../core/numeric.js";
 import type { Program } from "../core/program.js";
 import { getProperty } from "../core/semantic-walker.js";
 import { isArrayModelType, isUnknownType } from "../core/type-utils.js";
@@ -116,7 +117,9 @@ export function serializeValueAsJson(
     case "NumericValue": {
       const scalar = resolveNumericScalar(program, value, type);
       const encoding = encodeAs ?? (scalar && getEncode(program, scalar));
-      return isEncodedAsString(program, encoding) ? value.value.toString() : value.value.asNumber();
+      return isEncodedAsString(program, encoding)
+        ? value.value.toString()
+        : numericAsNumberOrNull(value.value);
     }
     case "EnumValue":
       return resolveEncodedEnumMemberValue(program, value.value, "application/json");

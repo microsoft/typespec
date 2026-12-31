@@ -2,6 +2,7 @@ import type {
   DecoratorContext,
   Model,
   Namespace,
+  Numeric,
   Operation,
   Program,
   Type,
@@ -13,9 +14,11 @@ import {
   getService,
   getSummary,
   isErrorModel,
+  isNumeric,
   isType,
   serializeValueAsJson,
 } from "@typespec/compiler";
+import { $ } from "@typespec/compiler/typekit";
 import { useStateMap, useStateSet } from "@typespec/compiler/utils";
 import * as http from "@typespec/http";
 import type {
@@ -94,6 +97,10 @@ function convertRemainingValuesToExtensions(program: Program, value: unknown): u
         return value.map((x) => convertRemainingValuesToExtensions(program, x));
       }
 
+      if (isNumeric(value)) {
+        return serializeNumeric(program, value);
+      }
+
       if (isTypeSpecValue(value)) {
         return serializeValueAsJson(program, value, value.type);
       } else {
@@ -112,6 +119,42 @@ function convertRemainingValuesToExtensions(program: Program, value: unknown): u
 
 function isTypeSpecValue(value: object): value is Value {
   return "entityKind" in value && value.entityKind === "Value";
+}
+
+/** Serialize a number that was kept as a `Numeric` because it does not fit in a JS number. */
+function serializeNumeric(program: Program, value: Numeric): unknown {
+  const numericValue = $(program).value.createNumeric(value);
+  return serializeValueAsJson(program, numericValue, numericValue.type);
+}
+
+/** Check for a compiler value, as opposed to an extension object that has the same members. */
+function isRetainedValue(value: object): value is Value {
+  if (!isTypeSpecValue(value)) {
+    return false;
+  }
+  // Object values are marshalled to plain objects, while the types created by the checker have
+  // their own prototype.
+  const type = value.type as Type | null | undefined;
+  return type?.entityKind === "Type" && Object.getPrototypeOf(type) !== Object.prototype;
+}
+
+/** Serialize the `Numeric`s nested in the given metadata and keep everything else as it is. */
+function serializeNestedNumerics(program: Program, value: unknown): unknown {
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  if (isNumeric(value)) {
+    return serializeNumeric(program, value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((x) => serializeNestedNumerics(program, x));
+  }
+  if (isRetainedValue(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, val]) => [key, serializeNestedNumerics(program, val)]),
+  );
 }
 
 /**
@@ -285,7 +328,7 @@ export const $info: InfoDecorator = (
     return;
   }
 
-  setInfo(context.program, entity, data);
+  setInfo(context.program, entity, serializeNestedNumerics(context.program, data) as typeof data);
 };
 
 /**
@@ -425,7 +468,11 @@ export const tagMetadataDecorator: TagMetadataDecorator = (
     }
 
     setTagsMetadataArrayFormUsed(context.program, entity);
-    setTagsMetadata(context.program, entity, [...name]);
+    setTagsMetadata(
+      context.program,
+      entity,
+      serializeNestedNumerics(context.program, name) as TagMetadataWithName[],
+    );
   } else {
     // Inline form: @tagMetadata("tag-name", #{...})
     // Check if array form was already used
@@ -479,7 +526,10 @@ export const tagMetadataDecorator: TagMetadataDecorator = (
     }
 
     // Update the tags metadata with the new tag
-    tags.push({ name, ...resolvedMetadata });
+    tags.push({
+      name,
+      ...(serializeNestedNumerics(context.program, resolvedMetadata) as TagMetadata),
+    });
     setTagsMetadata(context.program, entity, tags);
   }
 };

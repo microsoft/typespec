@@ -1,7 +1,7 @@
 import { $ } from "../typekit/index.js";
 import { compilerAssert } from "./diagnostics.js";
 import { numericRanges } from "./numeric-ranges.js";
-import { Numeric } from "./numeric.js";
+import { isNumeric, Numeric, numericAsNumberOrNull } from "./numeric.js";
 import type { Program } from "./program.js";
 import type {
   ArrayValue,
@@ -73,10 +73,26 @@ export function canNumericConstraintBeJsNumber(type: Type | undefined): boolean 
   }
 }
 
+function isUnconstrained(type: Type | undefined): boolean {
+  if (type === undefined) return true;
+  switch (type.kind) {
+    case "Intrinsic":
+      return type.name === "unknown";
+    case "Union":
+      return [...type.variants.values()].some((x) => isUnconstrained(x.type));
+    default:
+      return false;
+  }
+}
+
 function numericValueToJs(type: NumericValue, valueConstraint: Type | undefined): number | Numeric {
   const canBeANumber = canNumericConstraintBeJsNumber(valueConstraint);
   if (canBeANumber) {
-    const asNumber = type.value.asNumber();
+    const asNumber = numericAsNumberOrNull(type.value);
+    // `unknown` (or no constraint) does not promise a JS number, so keep the exact value.
+    if (asNumber === null && isUnconstrained(valueConstraint)) {
+      return type.value;
+    }
     compilerAssert(
       asNumber !== null,
       `Numeric value '${type.value.toString()}' is not able to convert to a number without losing precision.`,
@@ -136,14 +152,14 @@ export function unmarshalJsToValue(
       type: string,
       scalar: string,
     };
-  } else if (typeof value === "number") {
-    const numeric = Numeric(String(value));
+  } else if (typeof value === "number" || isNumeric(value)) {
+    const numeric = typeof value === "number" ? Numeric(String(value)) : value;
     const numericType = program.checker.getStdType("numeric");
     return {
       entityKind: "Value",
       valueKind: "NumericValue",
       value: numeric,
-      type: $(program).literal.create(value),
+      type: $(program).literal.createNumeric(value),
       scalar: numericType,
     };
   } else if (Array.isArray(value)) {

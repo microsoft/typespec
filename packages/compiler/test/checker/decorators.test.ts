@@ -803,6 +803,43 @@ describe("compiler: checker: decorators", () => {
         );
       });
 
+      describe("passing a numeric literal that is not a safe JS number", () => {
+        it("valueof unknown receives a Numeric", async () => {
+          const arg = await testCallDecorator("valueof unknown", "123456789123456789");
+          deepStrictEqual(arg, Numeric("123456789123456789"));
+        });
+
+        it("keeps Numeric for values nested in an object", async () => {
+          const arg = await testCallDecorator("valueof unknown", "#{a: #[123456789123456789]}");
+          deepStrictEqual(arg, { a: [Numeric("123456789123456789")] });
+        });
+
+        it.each(["1e309", "-1e309"])("keeps Numeric for %s, which overflows", async (value) => {
+          const arg = await testCallDecorator("valueof unknown", value);
+          deepStrictEqual(arg, Numeric(value));
+        });
+
+        it.each([
+          "(valueof unknown) | (valueof string)",
+          "(valueof unknown) | string",
+          "valueof (unknown | string)",
+          "valueof (string | (int32 | unknown))",
+        ])("`%s` receives a Numeric", async (type) => {
+          const arg = await testCallDecorator(type, "123456789123456789");
+          deepStrictEqual(arg, Numeric("123456789123456789"));
+        });
+
+        it("a union containing unknown still casts a safe value to a JS number", async () => {
+          const arg = await testCallDecorator("(valueof unknown) | (valueof string)", "123");
+          strictEqual(arg, 123);
+        });
+
+        it("keeps Numeric for an overflowing value nested in an object", async () => {
+          const arg = await testCallDecorator("valueof unknown", "#{a: #[1e309]}");
+          deepStrictEqual(arg, { a: [Numeric("1e309")] });
+        });
+      });
+
       describe("passing a boolean literal", () => {
         it("valueof boolean cast the value to a JS boolean", async () => {
           const arg = await testCallDecorator("valueof boolean", `true`);
