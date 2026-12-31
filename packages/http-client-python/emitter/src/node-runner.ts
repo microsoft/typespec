@@ -7,7 +7,7 @@
 
 import type { EmitContext } from "@typespec/compiler";
 import { NoTarget } from "@typespec/compiler";
-import { execSync } from "child_process";
+import { execFileSync } from "child_process";
 import fs from "fs";
 import os from "os";
 import path, { dirname } from "path";
@@ -19,7 +19,6 @@ import { saveCodeModelAsYaml } from "./external-process.js";
 import type { PythonEmitterOptions } from "./lib.js";
 import { reportDiagnostic } from "./lib.js";
 import { runPython3 } from "./run-python3.js";
-import { quoteShellArg } from "./utils.js";
 
 export interface RunNodeEmitArgs {
   context: EmitContext<PythonEmitterOptions>;
@@ -109,16 +108,23 @@ export async function runNodeEmit({
   }
   commandArgs["output-folder"] = outputDir;
   commandArgs["tsp-file"] = yamlPath;
-  const commandFlags = Object.entries(commandArgs)
-    .map(([key, value]) => `--${key}=${quoteShellArg(String(value))}`)
-    .join(" ");
-  const command = `${venvPath} ${root}/eng/scripts/setup/run_tsp.py ${commandFlags}`;
-  execSync(command);
+  const runTspArgs = [
+    path.join(root, "eng", "scripts", "setup", "run_tsp.py"),
+    ...Object.entries(commandArgs).map(([key, value]) => `--${key}=${String(value)}`),
+  ];
+  execFileSync(venvPath, runTspArgs);
 
   const excludePattern = blackExcludeDirs.join("|");
-  execSync(
-    `${venvPath} -m black --line-length=120 --quiet --fast ${outputDir} --exclude "${excludePattern}"`,
-  );
+  execFileSync(venvPath, [
+    "-m",
+    "black",
+    "--line-length=120",
+    "--quiet",
+    "--fast",
+    outputDir,
+    "--exclude",
+    excludePattern,
+  ]);
   await checkForPylintIssues(outputDir, excludePattern);
 }
 
