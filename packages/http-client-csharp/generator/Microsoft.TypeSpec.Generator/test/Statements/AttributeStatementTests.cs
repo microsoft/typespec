@@ -3,6 +3,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Statements;
 using Microsoft.TypeSpec.Generator.Tests.Common;
@@ -93,6 +98,46 @@ namespace Microsoft.TypeSpec.Generator.Tests.Statements
             attributeStatement.Write(writer);
 
             Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.ToString(false));
+        }
+
+        [TestCase(EditorBrowsableState.Never)]
+        [TestCase(EditorBrowsableState.Advanced)]
+        public void SymbolBackedEditorBrowsableArgumentCompilesAsEnum(EditorBrowsableState state)
+        {
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+                .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path));
+            var original = CSharpCompilation.Create("LastContract",
+            [
+                CSharpSyntaxTree.ParseText($$"""
+                public static class Factory
+                {
+                    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.{{state}})]
+                    public static object Create() => null;
+                }
+                """)
+            ], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var attribute = original.GetTypeByMetadataName("Factory")!.GetMembers("Create")
+                .OfType<IMethodSymbol>().Single().GetAttributes().Single();
+            var statement = new AttributeStatement(attribute);
+            using var writer = new CodeWriter();
+            statement.Write(writer);
+            var compilation = original.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText($$"""
+                public static class Factory
+                {
+                    {{writer.ToString(false)}}
+                    public static object Create() => null;
+                }
+                """));
+            using var assembly = new MemoryStream();
+            var result = compilation.Emit(assembly);
+            Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+            var emitted = compilation.GetTypeByMetadataName("Factory")!.GetMembers("Create")
+                .OfType<IMethodSymbol>().Single().GetAttributes().Single().ConstructorArguments.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(emitted.Kind, Is.EqualTo(TypedConstantKind.Enum));
+                Assert.That(emitted.Value, Is.EqualTo((int)state));
+            });
         }
     }
 }

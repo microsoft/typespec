@@ -435,6 +435,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
             return expression switch
             {
+                CastExpression { Type: { } type, Inner: { } inner }
+                    => type.Equals(typeof(EditorBrowsableState)) && IsEditorBrowsableNeverState(inner),
                 MemberExpression { Inner: TypeReferenceExpression { Type: { } type }, MemberName: nameof(EditorBrowsableState.Never) }
                     => type.Equals(typeof(EditorBrowsableState)),
                 LiteralExpression { Literal: int state } => state == (int)EditorBrowsableState.Never,

@@ -3,6 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -174,6 +177,66 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.NamedTypeSymbolProviders
             var stableSymbol = compilation.GetTypeByMetadataName("Sample.StableType");
             Assert.IsNotNull(stableSymbol);
             Assert.IsFalse(new NamedTypeSymbolProvider(stableSymbol!, compilation).IsExperimental);
+        }
+
+        [TestCase(EditorBrowsableState.Never)]
+        [TestCase(EditorBrowsableState.Advanced)]
+        public async Task LastContractMethodsPreserveEditorBrowsableAndExperimentalAttributes(EditorBrowsableState state)
+        {
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+                .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path));
+            var generator = await MockHelpers.LoadMockGeneratorAsync(
+                lastContractCompilation: () => Task.FromResult<Compilation>(CSharpCompilation.Create("LastContract",
+                [
+                    CSharpSyntaxTree.ParseText($$"""
+                    namespace Sample
+                    {
+                        public static partial class SampleModelFactory
+                        {
+                            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.{{state}})]
+                            public static object Hidden(string value) => null;
+                            [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.{{state}})]
+                            [System.Diagnostics.CodeAnalysis.Experimental("FACTORY001")]
+                            public static object Both(string value) => null;
+                            [System.Diagnostics.CodeAnalysis.Experimental("FACTORY002")]
+                            public static object ExperimentalOnly(string value) => null;
+                            public static object Visible(string value = default) => null;
+                        }
+                    }
+                    """)
+                ], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))));
+            var provider = generator.Object.SourceInputModel.FindForTypeInLastContract("Sample", "SampleModelFactory")!;
+            Assert.That(provider, Is.Not.Null);
+            var methods = provider.Methods.ToDictionary(method => method.Signature.Name);
+            Assert.Multiple(() =>
+            {
+                Assert.That(methods["Hidden"].Signature.Attributes.Select(attribute => attribute.Type),
+                    Is.EqualTo(new[] { new CSharpType(typeof(EditorBrowsableAttribute)) }));
+                Assert.That(methods["Both"].Signature.Attributes.Select(attribute => attribute.Type),
+                    Is.EquivalentTo(new[] { new CSharpType(typeof(EditorBrowsableAttribute)), new CSharpType(typeof(ExperimentalAttribute)) }));
+                Assert.That(methods["ExperimentalOnly"].Signature.Attributes.Single().Type,
+                    Is.EqualTo(new CSharpType(typeof(ExperimentalAttribute))));
+                Assert.That(methods["Visible"].Signature.Attributes, Is.Empty);
+                Assert.That(methods["Visible"].Signature.Parameters.Single().DefaultValue, Is.Not.Null);
+            });
+
+            var factory = generator.Object.OutputLibrary.ModelFactory.Value;
+            factory.Update(name: provider.Name, @namespace: provider.Type.Namespace,
+                methods: provider.Methods.Select(method => new MethodProvider(method.Signature, Return(Default), factory)));
+            var generated = new TypeProviderWriter(factory).Write().Content;
+            var compilation = generator.Object.SourceInputModel.LastContract!.RemoveAllSyntaxTrees()
+                .AddSyntaxTrees(CSharpSyntaxTree.ParseText(generated));
+            using var assembly = new MemoryStream();
+            var result = compilation.Emit(assembly);
+            Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+            var hidden = compilation.GetTypeByMetadataName("Sample.SampleModelFactory")!
+                .GetMembers("Hidden").OfType<IMethodSymbol>().Single();
+            var argument = hidden.GetAttributes().Single().ConstructorArguments.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(argument.Kind, Is.EqualTo(TypedConstantKind.Enum));
+                Assert.That(argument.Value, Is.EqualTo((int)state));
+            });
         }
 
         [Test]

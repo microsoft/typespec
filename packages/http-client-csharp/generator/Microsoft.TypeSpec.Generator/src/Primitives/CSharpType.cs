@@ -205,7 +205,7 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         public bool IsEnum => _underlyingType is not null;
         public bool IsLiteral => _literal is not null;
         public bool IsUnion => _unionItemTypes?.Count > 0;
-        public bool IsPublic { get; private init; }
+        public bool IsPublic { get; private set; }
         public bool IsFrameworkType => _type != null;
         public bool IsNullable { get; private init; }
         public bool IsGenericType => Arguments.Count > 0;
@@ -836,7 +836,8 @@ namespace Microsoft.TypeSpec.Generator.Primitives
         /// </summary>
         /// <param name="name">Name of the <see cref="CSharpType"/></param>
         /// <param name="namespace">Namespace of the <see cref="CSharpType"/></param>
-        internal void Update(string? name = null, string? @namespace = null)
+        /// <param name="isPublic">Whether the <see cref="CSharpType"/> is publicly accessible.</param>
+        internal void Update(string? name = null, string? @namespace = null, bool? isPublic = null)
         {
             if (name != null)
             {
@@ -845,6 +846,10 @@ namespace Microsoft.TypeSpec.Generator.Primitives
             if (@namespace != null)
             {
                 Namespace = @namespace;
+            }
+            if (isPublic.HasValue)
+            {
+                IsPublic = isPublic.Value;
             }
         }
 

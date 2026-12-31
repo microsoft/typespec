@@ -49,9 +49,9 @@ namespace Microsoft.TypeSpec.Generator.Statements
             return argument.Kind switch
             {
                 TypedConstantKind.Primitive => [Literal(argument.Value)],
-                TypedConstantKind.Enum => [Literal(argument.Value)],
+                TypedConstantKind.Enum => [new CastExpression(Literal(argument.Value), argument.Type!.GetCSharpType())],
                 TypedConstantKind.Type => [TypeOf(((ITypeSymbol)argument.Value!).GetCSharpType())],
-                TypedConstantKind.Array => [..argument.Values.SelectMany(ConvertArgumentToValueExpression)],
+                TypedConstantKind.Array => [.. argument.Values.SelectMany(ConvertArgumentToValueExpression)],
                 _ => throw new NotSupportedException($"Unsupported argument kind: {argument.Kind}")
             };
         }

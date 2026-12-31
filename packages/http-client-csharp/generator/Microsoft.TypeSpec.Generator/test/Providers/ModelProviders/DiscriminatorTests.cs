@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Primitives;
@@ -826,6 +828,67 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual(MethodSignatureModifiers.Internal, discriminator!.Modifiers);
             Assert.IsInstanceOf<AutoPropertyBody>(discriminator.Body);
             Assert.AreEqual(MethodSignatureModifiers.Public, ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+        }
+
+        [TestCase("public", "internal", false)]
+        [TestCase("public", "internal", true)]
+        [TestCase("internal", "public", false)]
+        [TestCase("internal", "public", true)]
+        public async Task ExtensibleEnumDiscriminatorUsesAccessibilityResolvedAfterNamespaceUpdate(
+            string inputAccess, string customAccess, bool roundTrip)
+        {
+            var usage = InputModelTypeUsage.Output | InputModelTypeUsage.Json;
+            if (roundTrip)
+            {
+                usage |= InputModelTypeUsage.Input;
+            }
+            var reasonEnum = InputFactory.StringEnum(
+                "warningReason",
+                [("quotaExceeded", "quotaExceeded")],
+                access: inputAccess,
+                usage: usage,
+                isExtensible: true,
+                clientNamespace: "Sample");
+            var derivedModel = InputFactory.Model(
+                "quotaWarning",
+                usage: usage,
+                discriminatedKind: "quotaExceeded",
+                properties: [InputFactory.Property("reason", reasonEnum, isRequired: true, isDiscriminator: true)]);
+            var baseModelInput = InputFactory.Model(
+                "discoveryWarning",
+                usage: usage,
+                properties: [InputFactory.Property("reason", reasonEnum, isRequired: true, isDiscriminator: true)],
+                discriminatedModels: new Dictionary<string, InputModelType> { { "quotaExceeded", derivedModel } });
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [baseModelInput, derivedModel],
+                inputEnumTypes: [reasonEnum],
+                compilation: () => Task.FromResult<Compilation>(CSharpCompilation.Create(
+                    "Customization",
+                    [CSharpSyntaxTree.ParseText($"namespace Sample.Models {{ {customAccess} partial struct WarningReason {{ }} }}")],
+                    [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+                    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))));
+
+            var enumProvider = CodeModelGenerator.Instance.TypeFactory.CreateEnum(reasonEnum)!;
+            var cachedType = enumProvider.Type;
+            Assert.IsNull(enumProvider.CustomCodeView);
+            Assert.AreEqual(inputAccess == "public", cachedType.IsPublic);
+
+            enumProvider.Update(@namespace: "Sample.Models");
+
+            var model = CodeModelGenerator.Instance.TypeFactory.CreateModel(baseModelInput)!;
+            var discriminator = model.Properties.Single(p => p.Name == "Reason");
+            var isPublic = customAccess == "public";
+            Assert.Multiple(() =>
+            {
+                Assert.IsNotNull(enumProvider.CustomCodeView);
+                Assert.AreSame(cachedType, enumProvider.Type);
+                Assert.AreEqual(isPublic, enumProvider.DeclarationModifiers.HasFlag(TypeSignatureModifiers.Public));
+                Assert.AreEqual(isPublic, cachedType.IsPublic);
+                Assert.AreEqual(isPublic ? MethodSignatureModifiers.Public : MethodSignatureModifiers.Internal, discriminator.Modifiers);
+                Assert.AreEqual(isPublic ? MethodSignatureModifiers.Internal : MethodSignatureModifiers.Public,
+                    ((AutoPropertyBody)discriminator.Body).SetterModifiers);
+            });
         }
 
         [Test]

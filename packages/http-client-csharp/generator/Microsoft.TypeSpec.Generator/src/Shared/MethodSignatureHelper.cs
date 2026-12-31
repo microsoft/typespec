@@ -262,7 +262,8 @@ namespace Microsoft.TypeSpec.Generator
                 : previousMethodSignature.Modifiers;
 
             var attributes = hideMethod
-                ? [.. previousMethodSignature.Attributes, new AttributeStatement(typeof(EditorBrowsableAttribute), Snippet.FrameworkEnumValue(EditorBrowsableState.Never))]
+                ? [.. previousMethodSignature.Attributes.Where(attribute => !attribute.Type.Equals(typeof(EditorBrowsableAttribute))),
+                    new AttributeStatement(typeof(EditorBrowsableAttribute), Snippet.FrameworkEnumValue(EditorBrowsableState.Never))]
                 : previousMethodSignature.Attributes;
             return new MethodSignature(
                 previousMethodSignature.Name,
