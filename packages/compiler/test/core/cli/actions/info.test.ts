@@ -4,11 +4,15 @@ import {
   getPrintableConfig,
   printInfoAction,
 } from "../../../../src/core/cli/actions/info.js";
-import { createTestHost, resolveVirtualPath } from "../../../../src/testing/index.js";
+import {
+  createTestFileSystem,
+  expectDiagnosticEmpty,
+  resolveVirtualPath,
+} from "../../../../src/testing/index.js";
 
 it("omits internal linter source metadata from printInfoAction output", async () => {
-  const host = await createTestHost();
-  host.addTypeSpecFile(
+  const fs = createTestFileSystem();
+  fs.add(
     "project/tspconfig.yaml",
     `linter:
   extends:
@@ -19,8 +23,8 @@ it("omits internal linter source metadata from printInfoAction output", async ()
   const cwd = vi.spyOn(process, "cwd").mockReturnValue(resolveVirtualPath("project"));
   const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    const diagnostics = await printInfoAction(host.compilerHost, {});
-    expect(diagnostics).toEqual([]);
+    const diagnostics = await printInfoAction(fs.compilerHost, {});
+    expectDiagnosticEmpty(diagnostics);
 
     const output = consoleLog.mock.calls.map(([value]) => String(value)).join("\n");
     expect(output).toContain("linter:");
