@@ -1,4 +1,4 @@
-import { deepStrictEqual, ok } from "assert";
+import { deepStrictEqual, ok, strictEqual } from "assert";
 import { describe, it } from "vitest";
 import type { Hover } from "vscode-languageserver";
 import { MarkupKind } from "vscode-languageserver";
@@ -697,6 +697,52 @@ describe("const", () => {
         kind: MarkupKind.Markdown,
         value: "```typespec\n" + "const abc: { a: 123 }\n" + "```",
       },
+    });
+  });
+
+  describe("with an invalid value", () => {
+    it("shows the declared type on a reference", async () => {
+      const hover = await getHoverAtCursor(`
+        const abc: { a: string } = #{ a: 123 };
+        @example(a┆bc) model Foo { a: string }
+      `);
+      strictEqual(getHoverValue(hover), "```typespec\nconst abc: { a: string }\n```");
+    });
+
+    it("shows the declared type on the declaration", async () => {
+      const hover = await getHoverAtCursor(`
+        model MyModel { a: string }
+        const a┆bc: MyModel = #{ a: 123 };
+      `);
+      strictEqual(getHoverValue(hover), "```typespec\nconst abc: MyModel\n```");
+    });
+
+    it.each([
+      ["there is no declared type", "const a┆bc = missing;"],
+      ["the declared type is also invalid", "const a┆bc: Missing = 123;"],
+    ])("shows an error when %s", async (_, code) => {
+      strictEqual(getHoverValue(await getHoverAtCursor(code)), "(error)");
+    });
+
+    it.each([
+      ["is a value", "const t = 1; const a┆bc: t = missing;"],
+      [
+        "has an invalid template argument",
+        "model Test<T extends string> {} const a┆bc: Test<int32> = 1;",
+      ],
+    ])("does not report diagnostics again when the declared type %s", async (_, code) => {
+      const { source, pos } = extractCursor(code);
+      const testHost = await createTestServerHost();
+      const textDocument = testHost.addOrUpdateDocument("test.tsp", source);
+      const result = await testHost.server.compile(textDocument, undefined, { mode: "core" });
+      ok(result);
+      const before = [...result.program.diagnostics];
+      ok(before.length > 0);
+
+      const position = textDocument.positionAt(pos);
+      await testHost.server.getHover({ textDocument, position });
+      await testHost.server.getHover({ textDocument, position });
+      deepStrictEqual(result.program.diagnostics, before);
     });
   });
 

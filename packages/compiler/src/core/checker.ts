@@ -486,6 +486,13 @@ export interface Checker {
   /** @internal */
   getTypeOrValueForNode(node: Node): Type | Value | null;
 
+  /**
+   * Get the declared type of a const, even if its value is invalid.
+   * The type is only checked once, so calling this again doesn't report its diagnostics again.
+   * @internal
+   */
+  getDeclaredTypeOfConst(node: ConstStatementNode): Type | undefined;
+
   /** @internal */
   getTemplateParameterUsageMap(): Map<TemplateParameterDeclarationNode, boolean>;
   /** @internal */
@@ -620,6 +627,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     resolveTypeOrValueReference,
     getValueForNode,
     getTypeOrValueForNode,
+    getDeclaredTypeOfConst,
     getValueExactType,
     getTemplateParameterUsageMap,
     isTypeAssignableTo: undefined!,
@@ -7774,6 +7782,7 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     checkModifiers(program, node);
 
     const type = node.type ? getTypeForNode(node.type, undefined) : undefined;
+    links.declaredType = type;
 
     if (pendingResolutions.has(node.symbol, ResolutionKind.Value)) {
       reportCheckerDiagnostic(
@@ -7795,6 +7804,11 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
     }
     links.value = type ? copyValue(value, { type }) : copyValue(value);
     return links.value;
+  }
+
+  function getDeclaredTypeOfConst(node: ConstStatementNode): Type | undefined {
+    checkConst(node);
+    return getSymbolLinks(node.symbol).declaredType;
   }
 
   function inferScalarsFromConstraints<T extends Value>(value: T, type: Type): T {

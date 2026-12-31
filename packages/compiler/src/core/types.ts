@@ -1206,7 +1206,10 @@ export interface Sym {
 export interface SymbolLinks {
   type?: Type;
 
-  /** For types that can be instanitated this is the type of the declaration */
+  /**
+   * For types that can be instantiated this is the type of the declaration.
+   * For const statements the declared type, if there is one.
+   */
   declaredType?: Type;
   /** For types that can be instanitated those are the types per instantiation */
   instantiations?: TypeInstantiationMap;
