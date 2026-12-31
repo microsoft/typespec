@@ -1195,6 +1195,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.and",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1240,6 +1241,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.as",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1285,6 +1287,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.assert",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1330,6 +1333,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.async",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1375,6 +1379,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.await",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1420,6 +1425,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.break",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1465,6 +1471,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.class",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1510,6 +1517,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.constructor",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1555,6 +1563,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.continue",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1600,6 +1609,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.def",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1645,6 +1655,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.del",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1690,6 +1701,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.elif",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1735,6 +1747,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.else",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1780,6 +1793,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.except",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1825,6 +1839,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.exec",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1870,6 +1885,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.finally",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1915,6 +1931,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.for",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1960,6 +1977,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.from",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2005,6 +2023,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.global",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2050,6 +2069,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.if",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2095,6 +2115,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.import",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2140,6 +2161,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.in",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2185,6 +2207,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.is",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2230,6 +2253,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.lambda",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2275,6 +2299,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.not",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2320,6 +2345,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.or",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2365,6 +2391,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.pass",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2410,6 +2437,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.raise",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2455,6 +2483,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.return",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2500,6 +2529,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.try",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2545,6 +2575,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.while",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2590,6 +2621,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.with",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2635,6 +2667,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.Models",
       "crossLanguageDefinitionId": "SpecialWords.Models.yield",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2680,6 +2713,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.ModelProperties",
       "crossLanguageDefinitionId": "SpecialWords.ModelProperties.SameAsModel",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -2725,6 +2759,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.ModelProperties",
       "crossLanguageDefinitionId": "SpecialWords.ModelProperties.DictMethods",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -3013,6 +3048,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.ModelProperties",
       "crossLanguageDefinitionId": "SpecialWords.ModelProperties.ModelWithList",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -3058,6 +3094,7 @@
       "apiVersions": [],
       "namespace": "SpecialWords.ReservedOperationBodyParams",
       "crossLanguageDefinitionId": "SpecialWords.ReservedOperationBodyParams.withItems.Request.anonymous",
+      "effectiveAccess": "internal",
       "usage": "Spread,Json",
       "decorators": [],
       "serializationOptions": {

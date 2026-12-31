@@ -25,6 +25,44 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
 {
     public class ScmModelProviderTests
     {
+        [Test]
+        public void DefinitionSuffixIsReflectedInGeneratedCode()
+        {
+            var input = InputFactory.Model("WidgetDefinition", properties: []);
+            input.Update(properties:
+            [
+                InputFactory.Property("widget", InputPrimitiveType.String),
+                InputFactory.Property("next", new InputNullableType(input))
+            ]);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input]);
+            var factory = ScmCodeModelGenerator.Instance.TypeFactory;
+            var model = factory.CreateModel(input)!;
+
+            Assert.That(new TypeProviderWriter(model).Write().Content, Is.EqualTo(Helpers.GetExpectedFromFile().ReplaceLineEndings("\n")).NoClip);
+            Assert.AreEqual("Widget.cs", System.IO.Path.GetFileName(model.RelativeFilePath));
+            Assert.AreSame(model, factory.CSharpTypeMap[model.Properties[1].Type.WithNullable(false)]);
+            var modelFactory = ScmCodeModelGenerator.Instance.OutputLibrary.TypeProviders.OfType<ModelFactoryProvider>().Single();
+            var method = modelFactory.Methods.Single();
+            Assert.AreEqual("Widget", method.Signature.Name);
+            Assert.AreEqual(model.Type, method.Signature.ReturnType);
+            Assert.AreEqual("widget", model.Properties[0].InputProperty!.SerializedName);
+            Assert.AreEqual(model.Type, model.SerializationProviders.Single().Type);
+        }
+
+        [TestCase("Widget", "Sample.Models", "WidgetDefinition")]
+        [TestCase("Widget", "Other.Models", "Widget")]
+        [TestCase("WidgetClientSettings", "Sample.Models", "WidgetClientSettingsDefinition")]
+        public void DefinitionSuffixDoesNotCollideWithClientTypes(string noun, string ns, string expectedName)
+        {
+            var input = InputFactory.Model($"{noun}Definition");
+            var client = InputFactory.Client(noun == "Widget" ? "Widget" : "WidgetClient", clientNamespace: ns, isExactName: true);
+            MockHelpers.LoadMockGenerator(inputModels: () => [input], clients: () => [client]);
+
+            var model = ScmCodeModelGenerator.Instance.TypeFactory.CreateModel(input)!;
+
+            Assert.AreEqual(expectedName, model.Name);
+        }
+
         [TestCase(InputModelTypeUsage.Input, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Output, "WidgetContent")]
         [TestCase(InputModelTypeUsage.Input | InputModelTypeUsage.Output, "WidgetContent")]

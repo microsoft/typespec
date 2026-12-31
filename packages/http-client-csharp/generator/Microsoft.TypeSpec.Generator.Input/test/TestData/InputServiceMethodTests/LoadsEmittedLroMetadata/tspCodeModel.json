@@ -108,6 +108,7 @@
       "apiVersions": [],
       "namespace": "LroFixture",
       "crossLanguageDefinitionId": "LroFixture.Monitor",
+      "effectiveAccess": "public",
       "usage": "Output,Json,LroPolling,LroFinalEnvelope",
       "decorators": [],
       "serializationOptions": {
@@ -123,6 +124,7 @@
         "apiVersions": [],
         "namespace": "LroFixture",
         "crossLanguageDefinitionId": "LroFixture.BaseMonitor",
+        "effectiveAccess": "public",
         "usage": "Output,Json,LroPolling,LroFinalEnvelope",
         "decorators": [],
         "serializationOptions": {

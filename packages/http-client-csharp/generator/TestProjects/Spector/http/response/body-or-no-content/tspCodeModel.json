@@ -46,6 +46,7 @@
       "apiVersions": [],
       "namespace": "Response.BodyOrNoContent",
       "crossLanguageDefinitionId": "Response.BodyOrNoContent.BlobLayout",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {

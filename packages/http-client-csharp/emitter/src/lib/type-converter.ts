@@ -238,6 +238,7 @@ function fromSdkModelType(
     namespace: modelType.namespace,
     crossLanguageDefinitionId: modelType.crossLanguageDefinitionId,
     access: getAccessOverride(sdkContext, modelType.__raw as Model),
+    effectiveAccess: modelType.access,
     usage: modelType.usage,
     deprecation: modelType.deprecation,
     doc: modelType.doc,

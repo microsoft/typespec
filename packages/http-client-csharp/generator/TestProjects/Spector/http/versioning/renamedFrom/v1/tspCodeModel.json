@@ -163,6 +163,7 @@
       ],
       "namespace": "Versioning.RenamedFrom",
       "crossLanguageDefinitionId": "Versioning.RenamedFrom.OldModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

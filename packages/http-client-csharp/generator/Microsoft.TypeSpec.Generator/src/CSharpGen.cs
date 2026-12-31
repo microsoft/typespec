@@ -112,6 +112,11 @@ namespace Microsoft.TypeSpec.Generator
                         continue;
                     }
 
+                    if (outputType is ModelProvider model)
+                    {
+                        model.ValidateDefinitionSuffix(output.TypeProviders.Where(referenceMapSession.ShouldWriteProvider));
+                    }
+
                     var writer = CodeModelGenerator.Instance.GetWriter(outputType);
                     generateFilesTasks.Add(generatedCodeWorkspace.AddGeneratedFile(writer.Write()));
 

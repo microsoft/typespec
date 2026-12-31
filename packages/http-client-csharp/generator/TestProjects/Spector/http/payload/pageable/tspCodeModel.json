@@ -301,6 +301,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.link.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -327,6 +328,7 @@
               "apiVersions": [],
               "namespace": "Payload.Pageable",
               "crossLanguageDefinitionId": "Payload.Pageable.Pet",
+              "effectiveAccess": "public",
               "usage": "Output,Json",
               "decorators": [],
               "serializationOptions": {
@@ -448,6 +450,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.linkString.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -516,6 +519,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.nestedLink.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -538,6 +542,7 @@
             "apiVersions": [],
             "namespace": "Payload.Pageable.ServerDrivenPagination",
             "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.nestedLink.Response.nestedItems.anonymous",
+            "effectiveAccess": "public",
             "usage": "Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -599,6 +604,7 @@
             "apiVersions": [],
             "namespace": "Payload.Pageable.ServerDrivenPagination",
             "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.nestedLink.Response.nestedNext.anonymous",
+            "effectiveAccess": "public",
             "usage": "Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -666,6 +672,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.PageSize",
       "crossLanguageDefinitionId": "Payload.Pageable.PageSize.listWithoutContinuation.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -707,6 +714,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.PageSize",
       "crossLanguageDefinitionId": "Payload.Pageable.PageSize.listWithPageSize.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -748,6 +756,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable",
       "crossLanguageDefinitionId": "Payload.Pageable.XmlPetListResult",
+      "effectiveAccess": "public",
       "usage": "Output,Xml",
       "doc": "The XML response for listing pets.",
       "decorators": [
@@ -784,6 +793,7 @@
               "apiVersions": [],
               "namespace": "Payload.Pageable",
               "crossLanguageDefinitionId": "Payload.Pageable.XmlPet",
+              "effectiveAccess": "public",
               "usage": "Output,Xml",
               "doc": "An XML pet item.",
               "decorators": [
@@ -952,6 +962,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable",
       "crossLanguageDefinitionId": "Payload.Pageable.XmlPetListResultWithNextLink",
+      "effectiveAccess": "public",
       "usage": "Output,Xml",
       "doc": "The XML response for listing pets with next link.",
       "decorators": [
@@ -1049,6 +1060,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb.Filter",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1094,6 +1106,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.AlternateInitialVerb.post.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1162,6 +1175,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestQueryResponseBody.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1230,6 +1244,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestHeaderResponseBody.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1298,6 +1313,7 @@
       "apiVersions": [],
       "namespace": "",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestQueryResponseHeader.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1339,6 +1355,7 @@
       "apiVersions": [],
       "namespace": "",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestHeaderResponseHeader.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1380,6 +1397,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestQueryNestedResponseBody.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1402,6 +1420,7 @@
             "apiVersions": [],
             "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
             "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestQueryNestedResponseBody.Response.nestedItems.anonymous",
+            "effectiveAccess": "public",
             "usage": "Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -1463,6 +1482,7 @@
             "apiVersions": [],
             "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
             "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestQueryNestedResponseBody.Response.nestedNext.anonymous",
+            "effectiveAccess": "public",
             "usage": "Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -1530,6 +1550,7 @@
       "apiVersions": [],
       "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
       "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestHeaderNestedResponseBody.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -1552,6 +1573,7 @@
             "apiVersions": [],
             "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
             "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestHeaderNestedResponseBody.Response.nestedItems.anonymous",
+            "effectiveAccess": "public",
             "usage": "Output,Json",
             "decorators": [],
             "serializationOptions": {
@@ -1613,6 +1635,7 @@
             "apiVersions": [],
             "namespace": "Payload.Pageable.ServerDrivenPagination.ContinuationToken",
             "crossLanguageDefinitionId": "Payload.Pageable.ServerDrivenPagination.ContinuationToken.requestHeaderNestedResponseBody.Response.nestedNext.anonymous",
+            "effectiveAccess": "public",
             "usage": "Output,Json",
             "decorators": [],
             "serializationOptions": {

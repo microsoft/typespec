@@ -148,6 +148,7 @@
       "apiVersions": [],
       "namespace": "Encode.Boolean.Property",
       "crossLanguageDefinitionId": "Encode.Boolean.Property.BoolAsStringProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

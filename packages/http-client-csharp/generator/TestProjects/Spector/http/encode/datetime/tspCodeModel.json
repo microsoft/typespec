@@ -182,6 +182,7 @@
       "apiVersions": [],
       "namespace": "Encode.Datetime",
       "crossLanguageDefinitionId": "Encode.Datetime.DefaultDatetimeProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -235,6 +236,7 @@
       "apiVersions": [],
       "namespace": "Encode.Datetime",
       "crossLanguageDefinitionId": "Encode.Datetime.Rfc3339DatetimeProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -288,6 +290,7 @@
       "apiVersions": [],
       "namespace": "Encode.Datetime",
       "crossLanguageDefinitionId": "Encode.Datetime.Rfc7231DatetimeProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -341,6 +344,7 @@
       "apiVersions": [],
       "namespace": "Encode.Datetime",
       "crossLanguageDefinitionId": "Encode.Datetime.UnixTimestampDatetimeProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -394,6 +398,7 @@
       "apiVersions": [],
       "namespace": "Encode.Datetime",
       "crossLanguageDefinitionId": "Encode.Datetime.UnixTimestampArrayDatetimeProperty",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

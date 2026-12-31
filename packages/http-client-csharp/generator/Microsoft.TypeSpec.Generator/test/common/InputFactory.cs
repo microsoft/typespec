@@ -618,7 +618,8 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
             InputSerializationOptions? serializationOptions = null,
             bool isExactName = false,
             IReadOnlyList<string>? apiVersions = null,
-            string? deprecation = null)
+            string? deprecation = null,
+            string? effectiveAccess = null)
         {
             IEnumerable<InputModelProperty> propertiesList = properties ?? [Property("StringProperty", InputPrimitiveType.String)];
 
@@ -647,6 +648,7 @@ namespace Microsoft.TypeSpec.Generator.Tests.Common
                 apiVersions ?? [])
             {
                 IsExactName = isExactName,
+                EffectiveAccess = effectiveAccess,
             };
             if (baseModel is not null)
             {

@@ -20,6 +20,22 @@ namespace Microsoft.TypeSpec.Generator
 
         internal Lazy<ModelFactoryProvider> ModelFactory { get; } = new(() => CodeModelGenerator.Instance.TypeFactory.CreateModelFactory(CodeModelGenerator.Instance.InputLibrary.InputNamespace.Models));
 
+        private IReadOnlyList<TypeProvider>? _helperTypes;
+        internal IReadOnlyList<TypeProvider> HelperTypes => _helperTypes ??= BuildHelperTypes();
+
+        /// <summary>
+        /// Builds non-model helper types whose identities can be reserved before model names are resolved.
+        /// Implementations must not build model providers or their members.
+        /// </summary>
+        protected virtual TypeProvider[] BuildHelperTypes() =>
+        [
+            new ChangeTrackingListDefinition(),
+            new ChangeTrackingDictionaryDefinition(),
+            new ArgumentDefinition(),
+            new OptionalDefinition(),
+            .. CodeModelGenerator.Instance.CustomCodeAttributeProviders
+        ];
+
         private static TypeProvider[] BuildEnums()
         {
             var input = CodeModelGenerator.Instance.InputLibrary.InputNamespace;
@@ -78,12 +94,8 @@ namespace Microsoft.TypeSpec.Generator
             return [
                 .. BuildEnums(),
                 .. BuildModels(),
-                new ChangeTrackingListDefinition(),
-                new ChangeTrackingDictionaryDefinition(),
-                new ArgumentDefinition(),
-                new OptionalDefinition(),
-                .. BuildModelFactory(),
-                .. CodeModelGenerator.Instance.CustomCodeAttributeProviders
+                .. HelperTypes,
+                .. BuildModelFactory()
             ];
         }
 

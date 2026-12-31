@@ -4513,6 +4513,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Thing",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Spread,Json",
       "doc": "A model with a few properties of literal types",
       "decorators": [],
@@ -5085,6 +5086,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RoundTripModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "doc": "this is a roundtrip model",
       "decorators": [],
@@ -5789,6 +5791,7 @@
             ],
             "namespace": "SampleTypeSpec",
             "crossLanguageDefinitionId": "SampleTypeSpec.ModelWithRequiredNullableProperties",
+            "effectiveAccess": "public",
             "usage": "Input,Output,Json",
             "doc": "A model with a few required nullable properties",
             "decorators": [],
@@ -6014,6 +6017,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Wrapper",
+      "effectiveAccess": "public",
       "usage": "Input",
       "decorators": [],
       "serializationOptions": {},
@@ -6105,6 +6109,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.NotFriend",
+      "effectiveAccess": "public",
       "usage": "Output,Spread,Json",
       "doc": "this is not a friendly model but with a friendly name",
       "decorators": [],
@@ -6158,6 +6163,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ModelWithClientName",
+      "effectiveAccess": "public",
       "usage": "Output,Spread,Json",
       "doc": "this is a model with a client name",
       "decorators": [],
@@ -6211,6 +6217,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.returnsAnonymousModel.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6231,6 +6238,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ListWithNextLink.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6315,6 +6323,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ListWithStringNextLink.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6392,6 +6401,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ListWithContinuationToken.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6466,6 +6476,7 @@
       "apiVersions": [],
       "namespace": "",
       "crossLanguageDefinitionId": "SampleTypeSpec.ListWithContinuationTokenHeaderResponse.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6513,6 +6524,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Page",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6560,6 +6572,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ModelWithEmbeddedNonBodyParameters",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -6736,6 +6749,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DynamicModel",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "doc": "A sample dynamic model.",
       "decorators": [
@@ -7028,6 +7042,7 @@
             ],
             "namespace": "SampleTypeSpec",
             "crossLanguageDefinitionId": "SampleTypeSpec.AnotherDynamicModel",
+            "effectiveAccess": "public",
             "usage": "Input,Json",
             "doc": "Another sample dynamic model.",
             "decorators": [
@@ -7319,6 +7334,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.XmlAdvancedModel",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Xml",
       "doc": "An advanced XML model for testing various property types and XML features.",
       "decorators": [
@@ -7904,6 +7920,7 @@
               ],
               "namespace": "SampleTypeSpec",
               "crossLanguageDefinitionId": "SampleTypeSpec.XmlItem",
+              "effectiveAccess": "public",
               "usage": "Input,Output,Xml",
               "doc": "An item model for XML array testing",
               "decorators": [
@@ -8141,6 +8158,7 @@
             ],
             "namespace": "SampleTypeSpec",
             "crossLanguageDefinitionId": "SampleTypeSpec.XmlNestedModel",
+            "effectiveAccess": "public",
             "usage": "Input,Output,Xml",
             "doc": "A nested model for XML testing",
             "decorators": [],
@@ -8861,6 +8879,7 @@
               ],
               "namespace": "SampleTypeSpec",
               "crossLanguageDefinitionId": "SampleTypeSpec.XmlModelWithNamespace",
+              "effectiveAccess": "public",
               "usage": "Input,Output,Xml",
               "decorators": [
                 {
@@ -9189,6 +9208,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Cat",
+      "effectiveAccess": "public",
       "usage": "Input,MultipartFormData",
       "decorators": [],
       "serializationOptions": {},
@@ -9717,6 +9737,7 @@
             "apiVersions": [],
             "namespace": "TypeSpec.Http",
             "crossLanguageDefinitionId": "TypeSpec.Http.File",
+            "effectiveAccess": "public",
             "usage": "Input",
             "doc": "A file in an HTTP request, response, or multipart payload.\n\nFiles have a special meaning that the HTTP library understands. When the body of an HTTP request, response,\nor multipart payload is _effectively_ an instance of `TypeSpec.Http.File` or any type that extends it, the\noperation is treated as a file upload or download.\n\nWhen using file bodies, the fields of the file model are defined to come from particular locations by default:\n\n- `contentType`: The `Content-Type` header of the request, response, or multipart payload (CANNOT be overridden or changed).\n- `contents`: The body of the request, response, or multipart payload (CANNOT be overridden or changed).\n- `filename`: The `filename` parameter value of the `Content-Disposition` header of the response or multipart payload\n(MAY be overridden or changed).\n\nA File may be used as a normal structured JSON object in a request or response, if the request specifies an explicit\n`Content-Type` header. In this case, the entire File model is serialized as if it were any other model. In a JSON payload,\nit will have a structure like:\n\n```\n{\n  \"contentType\": <string?>,\n  \"filename\": <string?>,\n  \"contents\": <string, base64>\n}\n```\n\nThe `contentType` _within_ the file defines what media types the data inside the file can be, but if the specification\ndefines a `Content-Type` for the payload as HTTP metadata, that `Content-Type` metadata defines _how the file is\nserialized_. See the examples below for more information.\n\nNOTE: The `filename` and `contentType` fields are optional. Furthermore, the default location of `filename`\n(`Content-Disposition: <disposition>; filename=<filename>`) is only valid in HTTP responses and multipart payloads. If\nyou wish to send the `filename` in a request, you must use HTTP metadata decorators to describe the location of the\n`filename` field. You can combine the metadata decorators with `@visibility` to control when the `filename` location\nis overridden, as shown in the examples below.",
             "summary": "A file in an HTTP request, response, or multipart payload.",
@@ -10029,6 +10050,7 @@
       "apiVersions": [],
       "namespace": "TypeSpec.Http",
       "crossLanguageDefinitionId": "TypeSpec.Http.File",
+      "effectiveAccess": "public",
       "usage": "Input",
       "doc": "A file in an HTTP request, response, or multipart payload.\n\nFiles have a special meaning that the HTTP library understands. When the body of an HTTP request, response,\nor multipart payload is _effectively_ an instance of `TypeSpec.Http.File` or any type that extends it, the\noperation is treated as a file upload or download.\n\nWhen using file bodies, the fields of the file model are defined to come from particular locations by default:\n\n- `contentType`: The `Content-Type` header of the request, response, or multipart payload (CANNOT be overridden or changed).\n- `contents`: The body of the request, response, or multipart payload (CANNOT be overridden or changed).\n- `filename`: The `filename` parameter value of the `Content-Disposition` header of the response or multipart payload\n(MAY be overridden or changed).\n\nA File may be used as a normal structured JSON object in a request or response, if the request specifies an explicit\n`Content-Type` header. In this case, the entire File model is serialized as if it were any other model. In a JSON payload,\nit will have a structure like:\n\n```\n{\n  \"contentType\": <string?>,\n  \"filename\": <string?>,\n  \"contents\": <string, base64>\n}\n```\n\nThe `contentType` _within_ the file defines what media types the data inside the file can be, but if the specification\ndefines a `Content-Type` for the payload as HTTP metadata, that `Content-Type` metadata defines _how the file is\nserialized_. See the examples below for more information.\n\nNOTE: The `filename` and `contentType` fields are optional. Furthermore, the default location of `filename`\n(`Content-Disposition: <disposition>; filename=<filename>`) is only valid in HTTP responses and multipart payloads. If\nyou wish to send the `filename` in a request, you must use HTTP metadata decorators to describe the location of the\n`filename` field. You can combine the metadata decorators with `@visibility` to control when the `filename` location\nis overridden, as shown in the examples below.",
       "summary": "A file in an HTTP request, response, or multipart payload.",
@@ -10058,6 +10080,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.StreamingItem",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -10109,6 +10132,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ResponseStreamCreated",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -10127,6 +10151,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ResponseStreamEvent",
+        "effectiveAccess": "public",
         "usage": "Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -10214,6 +10239,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ResponseStreamTextDelta",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -10268,6 +10294,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.PreviewDetails",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -10321,6 +10348,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.LifecycleModel",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -10400,6 +10428,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Page",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -10454,6 +10483,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Animal",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "doc": "Base animal with discriminator",
       "decorators": [],
@@ -10541,6 +10571,7 @@
           ],
           "namespace": "SampleTypeSpec",
           "crossLanguageDefinitionId": "SampleTypeSpec.Pet",
+          "effectiveAccess": "public",
           "usage": "Input,Output,Json",
           "doc": "Pet is a discriminated animal",
           "discriminatorValue": "pet",
@@ -10627,6 +10658,7 @@
               ],
               "namespace": "SampleTypeSpec",
               "crossLanguageDefinitionId": "SampleTypeSpec.Dog",
+              "effectiveAccess": "public",
               "usage": "Input,Output,Json",
               "doc": "Dog is a specific type of pet with hierarchy building",
               "discriminatorValue": "dog",
@@ -10723,6 +10755,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.Tree",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json,Xml",
       "doc": "Tree is a specific type of plant",
       "discriminatorValue": "tree",
@@ -10748,6 +10781,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.Plant",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json,Xml",
         "doc": "Base plant with discriminator",
         "decorators": [],
@@ -11040,6 +11074,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.getWidgetMetrics.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11121,6 +11156,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.getNotebook.Response.anonymous",
+      "effectiveAccess": "public",
       "usage": "Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11202,6 +11238,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.UnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11220,6 +11257,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.UnionPet",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -11307,6 +11345,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.UnionDog",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11361,6 +11400,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.XmlUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json,Xml",
       "decorators": [],
       "serializationOptions": {
@@ -11384,6 +11424,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.XmlUnionPet",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json,Xml",
         "decorators": [],
         "serializationOptions": {
@@ -11486,6 +11527,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.UnionPetContainer",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11713,6 +11755,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RawUnionPetContainer",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11895,6 +11938,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.NestedMammal",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -11913,6 +11957,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.CollisionPetsUnion",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -11969,6 +12014,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ExperimentalUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12027,6 +12073,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.MappedUnionCat",
+      "effectiveAccess": "public",
       "usage": "External",
       "decorators": [],
       "serializationOptions": {
@@ -12045,6 +12092,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.MappedUnionPet",
+        "effectiveAccess": "public",
         "usage": "External",
         "decorators": [],
         "serializationOptions": {
@@ -12101,6 +12149,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ExternalUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12119,6 +12168,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ExternalUnionBase",
+        "effectiveAccess": "public",
         "usage": "External",
         "decorators": [],
         "external": {
@@ -12178,6 +12228,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ExternalVariantCat",
+      "effectiveAccess": "public",
       "usage": "External",
       "decorators": [],
       "external": {
@@ -12199,6 +12250,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ExternalVariantBase",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json,External",
         "decorators": [],
         "serializationOptions": {
@@ -12255,6 +12307,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DirectUnionPet",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12366,6 +12419,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DirectUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12420,6 +12474,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DirectUnionPetContainer",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12467,6 +12522,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DynamicUnionPetContainer",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [
         {
@@ -12671,6 +12727,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DescendantUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12689,6 +12746,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.DescendantUnionPet",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -12806,6 +12864,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.IntermediateUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12824,6 +12883,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.IntermediateUnionMammal",
+        "effectiveAccess": "public",
         "usage": "External",
         "decorators": [],
         "external": {
@@ -12845,6 +12905,7 @@
           ],
           "namespace": "SampleTypeSpec",
           "crossLanguageDefinitionId": "SampleTypeSpec.IntermediateUnionPet",
+          "effectiveAccess": "public",
           "usage": "Input,Output,Json,External",
           "decorators": [],
           "serializationOptions": {
@@ -12906,6 +12967,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.SerializeNamedCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12924,6 +12986,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.SerializePetsUnion",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -12980,6 +13043,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.DeserializeNamedCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -12998,6 +13062,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.DeserializePetsUnion",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13054,6 +13119,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.CustomUnionCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13072,6 +13138,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.CustomUnionPet",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13212,6 +13279,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.CustomIntermediateCat",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13230,6 +13298,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.CustomIntermediateMammal",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13248,6 +13317,7 @@
           ],
           "namespace": "SampleTypeSpec",
           "crossLanguageDefinitionId": "SampleTypeSpec.CustomIntermediatePet",
+          "effectiveAccess": "public",
           "usage": "Input,Output,Json",
           "decorators": [],
           "serializationOptions": {
@@ -13309,6 +13379,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RebasedUnionA",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13327,6 +13398,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.RebasedUnionPet",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13383,6 +13455,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RebasedUnionB",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13406,6 +13479,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RebasedUnionALeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13429,6 +13503,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RebasedUnionBLeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13452,6 +13527,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.PetsUnion",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13470,6 +13546,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.DeserializerPet",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13526,6 +13603,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13544,6 +13622,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorBase",
+        "effectiveAccess": "public",
         "usage": "Input,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13684,6 +13763,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorReadOnlyOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13702,6 +13782,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorReadOnlyBase",
+        "effectiveAccess": "public",
         "usage": "Input,Json",
         "decorators": [],
         "serializationOptions": {
@@ -13790,6 +13871,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorReadOnlyLeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -13845,6 +13927,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.XmlConstructorOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Xml",
       "decorators": [],
       "serializationOptions": {
@@ -13865,6 +13948,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.XmlConstructorMiddle",
+        "effectiveAccess": "public",
         "usage": "Input,Xml",
         "decorators": [],
         "serializationOptions": {
@@ -13885,6 +13969,7 @@
           ],
           "namespace": "SampleTypeSpec",
           "crossLanguageDefinitionId": "SampleTypeSpec.XmlConstructorBase",
+          "effectiveAccess": "public",
           "usage": "Input,Xml",
           "decorators": [],
           "serializationOptions": {
@@ -14049,6 +14134,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorInheritedLeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14072,6 +14158,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RenamedConstructorOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14090,6 +14177,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.RenamedConstructorBase",
+        "effectiveAccess": "public",
         "usage": "Input,Json",
         "decorators": [],
         "serializationOptions": {
@@ -14209,6 +14297,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RenamedConstructorLeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14232,6 +14321,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorWritableLeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14250,6 +14340,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorReadOnlyMiddle",
+        "effectiveAccess": "public",
         "usage": "Input,Json",
         "decorators": [],
         "serializationOptions": {
@@ -14268,6 +14359,7 @@
           ],
           "namespace": "SampleTypeSpec",
           "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorWritableBase",
+          "effectiveAccess": "public",
           "usage": "Input,Json",
           "decorators": [],
           "serializationOptions": {
@@ -14392,6 +14484,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RenamedConstructorReturnedName",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14447,6 +14540,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RequiredRenamedConstructorOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14502,6 +14596,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorReadOnlyCollectionOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14520,6 +14615,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorReadOnlyCollectionBase",
+        "effectiveAccess": "public",
         "usage": "Input,Json",
         "decorators": [],
         "serializationOptions": {
@@ -14655,6 +14751,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorRequiredCollectionOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14733,6 +14830,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.RenamedLiteralConstructorOverride",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14751,6 +14849,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.LiteralConstructorBase",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -14835,6 +14934,7 @@
       ],
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorClientNameCollisionLeaf",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -14853,6 +14953,7 @@
         ],
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorClientNameCollision",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -14871,6 +14972,7 @@
           ],
           "namespace": "SampleTypeSpec",
           "crossLanguageDefinitionId": "SampleTypeSpec.ConstructorClientNameCollisionBase",
+          "effectiveAccess": "public",
           "usage": "Input,Output,Json",
           "decorators": [],
           "serializationOptions": {
@@ -14966,6 +15068,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.NullableDynamicModel",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Json",
       "decorators": [
         {
@@ -15357,6 +15460,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.OptionalNullableDynamicProperties",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [
         {
@@ -15383,6 +15487,7 @@
         "namespace": "SampleTypeSpec",
         "crossLanguageDefinitionId": "SampleTypeSpec.OptionalNullableBase",
         "access": "public",
+        "effectiveAccess": "public",
         "usage": "Input,Output,Json",
         "decorators": [],
         "serializationOptions": {
@@ -15445,6 +15550,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.OptionalNullableChild",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -15497,6 +15603,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.OptionalNullableProperties",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -15997,6 +16104,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.OptionalNullableContainer",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -16045,6 +16153,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.OptionalNullableFieldNames",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -16149,6 +16258,7 @@
       "namespace": "SampleTypeSpec",
       "crossLanguageDefinitionId": "SampleTypeSpec.UnionAdditionalProperties",
       "access": "public",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -16202,6 +16312,7 @@
       "apiVersions": [],
       "namespace": "TypeSpec.Http.Streams",
       "crossLanguageDefinitionId": "TypeSpec.Http.Streams.JsonlStream",
+      "effectiveAccess": "public",
       "usage": "None",
       "doc": "",
       "decorators": [],

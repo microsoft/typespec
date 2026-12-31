@@ -75,8 +75,11 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
         }
 
         protected override TypeProvider[] BuildTypeProviders()
+            => [.. base.BuildTypeProviders(), .. BuildClientTypes()];
+
+        protected override TypeProvider[] BuildHelperTypes()
         {
-            var baseTypes = base.BuildTypeProviders();
+            var baseTypes = base.BuildHelperTypes();
 
             for (var i = 0; i < baseTypes.Length; i++)
             {
@@ -88,7 +91,6 @@ namespace Microsoft.TypeSpec.Generator.ClientModel
 
             return [
                 ..baseTypes,
-                ..BuildClientTypes(),
                 ScmCodeModelGenerator.Instance.ModelSerializationExtensionsDefinition,
                 ScmCodeModelGenerator.Instance.SerializationFormatDefinition,
                 ScmCodeModelGenerator.Instance.TypeFormattersDefinition,

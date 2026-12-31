@@ -169,6 +169,8 @@ export interface InputModelType extends InputTypeBase {
   name: string;
   crossLanguageDefinitionId: string;
   access?: AccessFlags;
+  /** Accessibility inferred by TCGC, separate from an explicit access override. */
+  effectiveAccess?: AccessFlags;
   usage: UsageFlags;
   namespace: string;
   additionalProperties?: InputType;

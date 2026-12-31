@@ -11,6 +11,7 @@
       "apiVersions": [],
       "namespace": "Routes",
       "crossLanguageDefinitionId": "Routes.ExpandParameters",
+      "effectiveAccess": "public",
       "usage": "Input",
       "doc": "A named model used to verify expansion of a model-valued query parameter.",
       "decorators": [],

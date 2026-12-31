@@ -80,6 +80,7 @@
       "apiVersions": [],
       "namespace": "Parameters.BodyOptionality",
       "crossLanguageDefinitionId": "Parameters.BodyOptionality.BodyModel",
+      "effectiveAccess": "public",
       "usage": "Input,Spread,Json",
       "decorators": [],
       "serializationOptions": {

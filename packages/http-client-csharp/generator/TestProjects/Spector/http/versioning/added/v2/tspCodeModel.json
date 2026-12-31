@@ -268,6 +268,7 @@
       ],
       "namespace": "Versioning.Added",
       "crossLanguageDefinitionId": "Versioning.Added.ModelV1",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {
@@ -397,6 +398,7 @@
       ],
       "namespace": "Versioning.Added",
       "crossLanguageDefinitionId": "Versioning.Added.ModelV2",
+      "effectiveAccess": "public",
       "usage": "Input,Output,Json",
       "decorators": [],
       "serializationOptions": {

@@ -11,6 +11,7 @@
       "apiVersions": [],
       "namespace": "Response.StatusCodeRange",
       "crossLanguageDefinitionId": "Response.StatusCodeRange.ErrorInRange",
+      "effectiveAccess": "public",
       "usage": "Json,Exception",
       "decorators": [],
       "serializationOptions": {
@@ -83,6 +84,7 @@
       "apiVersions": [],
       "namespace": "Response.StatusCodeRange",
       "crossLanguageDefinitionId": "Response.StatusCodeRange.DefaultError",
+      "effectiveAccess": "public",
       "usage": "Json,Exception",
       "decorators": [],
       "serializationOptions": {
@@ -128,6 +130,7 @@
       "apiVersions": [],
       "namespace": "Response.StatusCodeRange",
       "crossLanguageDefinitionId": "Response.StatusCodeRange.NotFoundError",
+      "effectiveAccess": "public",
       "usage": "Json,Exception",
       "decorators": [],
       "serializationOptions": {
@@ -200,6 +203,7 @@
       "apiVersions": [],
       "namespace": "Response.StatusCodeRange",
       "crossLanguageDefinitionId": "Response.StatusCodeRange.Standard4XXError",
+      "effectiveAccess": "public",
       "usage": "Json,Exception",
       "decorators": [],
       "serializationOptions": {

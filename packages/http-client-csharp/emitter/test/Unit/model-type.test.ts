@@ -14,6 +14,30 @@ import {
   typeSpecCompile,
 } from "./utils/test-util.js";
 
+describe("Effective model naming scope", () => {
+  it.each(["public", "internal"])(
+    "retains %s access inferred from an operation",
+    async (access) => {
+      const host = await createEmitterTestHost();
+      const program = await typeSpecCompile(
+        `
+        model WidgetDefinition { value: string; }
+        @access(Access.${access})
+        @get op getWidget(): WidgetDefinition;
+      `,
+        host,
+        { IsTCGCNeeded: true },
+      );
+      const context = await createCSharpSdkContext(createEmitterContext(program));
+      const [root, diagnostics] = createModel(context);
+      deepStrictEqual(diagnostics, []);
+      const model = root.models.find((m) => m.name === "WidgetDefinition")!;
+      strictEqual(model.access, undefined);
+      strictEqual(model.effectiveAccess, access);
+    },
+  );
+});
+
 describe("Union extends", () => {
   async function compileUnion(source: string, isSseNeeded = false) {
     const host = await createEmitterTestHost();
