@@ -62,19 +62,19 @@ it("resolve hash configured in ", async () => {
   });
 });
 
-it("resolve if devEngines only is set", async () => {
+it.each(["npm", "pnpm"])("resolve %s if devEngines only is set", async (name) => {
   const result = await getPackageManagerSpecFor("/test", {
     "/test/package.json": {
       name: "test",
-      devEngines: { packageManager: { name: "npm", version: "9.8.1" } },
+      devEngines: { packageManager: { name, version: "^10.0.0" } },
     },
   });
   expect(result).toEqual({
     kind: "resolved",
     path: "/test/package.json",
     spec: {
-      name: "npm",
-      range: "9.8.1",
+      name,
+      range: "^10.0.0",
     },
   });
 });
