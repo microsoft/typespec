@@ -702,7 +702,7 @@ class Serializer:  # pylint: disable=too-many-public-methods
         :rtype: str
         :returns: The serialized URL path
         :raises TypeError: if serialization fails.
-        :raises ValueError: if data is None
+        :raises ValueError: if data is None, or is "." or ".." and skip_quote is not set
         """
         try:
             output = self.serialize_data(data, data_type, **kwargs)
@@ -714,6 +714,10 @@ class Serializer:  # pylint: disable=too-many-public-methods
                 output = output.replace("{", quote("{")).replace("}", quote("}"))
             else:
                 output = quote(str(output), safe="")
+                # Quoting leaves dots as they are, and HTTP clients drop dot segments from
+                # the URL, so the request would go to a different resource.
+                if output in (".", ".."):
+                    raise ValueError('{} must not be "." or "..".'.format(name))
         except SerializationError as exc:
             raise TypeError("{} must be type {}.".format(name, data_type)) from exc
         return output
