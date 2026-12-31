@@ -2,7 +2,8 @@
 parameters:
   - name: nodeVersion
     type: string
-    default: 26.x
+    # The cached Node 26.15.1 installation on azsdk-pool denies global npm installs.
+    default: 26.13.x
 
   - name: useDotNet
     type: boolean

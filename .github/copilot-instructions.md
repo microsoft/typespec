@@ -109,7 +109,7 @@ Before implementing or reviewing changes in a package, look for its `DESIGN.md` 
 
 ## Common Development Tasks
 
-- Add change description: `pnpm change add`
+- Add change description: `pnpm run change add`
 - Generate external signatures: `pnpm gen-compiler-extern-signature`
 - Regenerate samples: `pnpm regen-samples`
 - Regenerate docs: `pnpm regen-docs`
@@ -167,4 +167,5 @@ Out-of-sync releases and hotfix releases follow the same flow using a `publish/`
 - [Testserver Generation](./prompts/testserver-generation.md): Instructions for generating TypeSpec HTTP spec test servers
 - [http-client-csharp Development](./instructions/http-client-csharp.instructions.md): Instructions for developing the C# HTTP client
 - [http-client-java Development](./instructions/http-client-java.instructions.md): Instructions for developing the TypeSpec library for Java client.
+- [http-client-python Development](./instructions/http-client-python.instructions.md): Instructions for developing the TypeSpec emitter for Python client.
 - [TCGC Upgrade](./prompts/upgrade-tcgc.instructions.md): Instructions for TCGC version on emitters. Activate with: `tcgc upgrade <emitter-name> <new-version>`

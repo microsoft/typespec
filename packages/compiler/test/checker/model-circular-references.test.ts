@@ -119,3 +119,35 @@ it("models can reference each other in different namespace with the same name", 
   assert(barSome.properties.get("self")?.type === barSome);
   assert(barSome.properties.get("related")?.type === fooSome);
 });
+
+it("model extending a template with itself, first reached inside a template instance", async () => {
+  const { Agent, Scenario } = await Tester.compile(t.code`
+      model Obj<T> {
+        attr: Attr;
+        goal: Goal;
+      }
+
+      model Attr {
+        owner: Agent;
+      }
+
+      model ${t.model("Agent")} extends Obj<Agent> {}
+
+      model Goal {
+        scenario: Scenario;
+      }
+
+      model ${t.model("Scenario")} extends Ref<Scenario> {}
+
+      model Ref<T> {
+        parent: T;
+      }
+      `);
+
+  assertModel(Agent);
+  assertModel(Scenario);
+  const goal = Agent.baseModel!.properties.get("goal")!.type;
+  assertModel(goal);
+  assert(goal.properties.get("scenario")?.type === Scenario);
+  assert(Scenario.baseModel!.properties.get("parent")?.type === Scenario);
+});

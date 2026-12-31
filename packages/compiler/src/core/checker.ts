@@ -736,7 +736,10 @@ export function createChecker(program: Program, resolver: NameResolver): Checker
   function getDeclarationContext(ctx: CheckContext, node: Node): CheckContext {
     // Named concrete declarations are independent of an enclosing template; expressions are not.
     if (node.symbol.flags & SymbolFlags.Declaration && !isTemplatedNode(node)) {
-      return ctx.maskFlags(CheckFlags.InTemplateDeclaration).exitTemplateObserverScope();
+      return ctx
+        .withMapper(undefined)
+        .maskFlags(CheckFlags.InTemplateDeclaration)
+        .exitTemplateObserverScope();
     }
     return ctx;
   }

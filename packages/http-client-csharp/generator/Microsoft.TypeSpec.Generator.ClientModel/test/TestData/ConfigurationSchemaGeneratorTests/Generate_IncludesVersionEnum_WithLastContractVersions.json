@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "properties": {
+    "Clients": {
+      "type": "object",
+      "properties": {
+        "TestService": {
+          "type": "object",
+          "description": "Configuration for TestService.",
+          "properties": {
+            "Credential": {
+              "$ref": "#/definitions/credential"
+            },
+            "Options": {
+              "$ref": "#/definitions/testServiceOptions"
+            }
+          }
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "description": "Configuration for a named client instance."
+      }
+    }
+  },
+  "definitions": {
+    "testServiceOptions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/options"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "Version": {
+              "type": "string",
+              "enum": ["1.0.0", "2.0.0", "3.0.0"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -64,13 +64,7 @@ function emitLroMethod<TServiceOperation extends SdkServiceOperation>(
     throw new Error("We only support HTTP operations right now");
   switch (method.operation.kind) {
     case "http":
-      return emitLroHttpMethod(
-        context,
-        rootClient,
-        method,
-        operationGroup.name,
-        serviceApiVersions,
-      );
+      return emitLroHttpMethod(context, rootClient, method, operationGroup, serviceApiVersions);
     default:
       throw new Error("We only support HTTP operations right now");
   }
@@ -114,7 +108,7 @@ function emitLroPagingMethod<TServiceOperation extends SdkServiceOperation>(
         context,
         rootClient,
         method,
-        operationGroup.name,
+        operationGroup,
         serviceApiVersions,
       );
     default:

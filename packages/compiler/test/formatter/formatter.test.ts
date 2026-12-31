@@ -766,6 +766,49 @@ op foo(
       });
     });
 
+    it("keeps line comments in empty parameter list on their own line", async () => {
+      await assertFormat({
+        code: `
+op foo(// comment
+): string;
+
+interface Bar {
+  baz(
+      // first
+      // second
+  ): void;
+}
+`,
+        expected: `
+op foo(
+  // comment
+): string;
+
+interface Bar {
+  baz(
+    // first
+    // second
+  ): void;
+}
+`,
+      });
+    });
+
+    it("moves mixed block and line comments in empty parameter list on their own line", async () => {
+      await assertFormat({
+        code: `
+op foo(/* block */ // line
+): string;
+`,
+        expected: `
+op foo(
+  /* block */
+  // line
+): string;
+`,
+      });
+    });
+
     it("keeps block comment in empty parameter list", async () => {
       await assertFormat({
         code: `
@@ -1198,6 +1241,38 @@ scalar foo {
 scalar foo {
   // empty scalar 1
   // empty scalar 2
+}
+`,
+    });
+  });
+
+  it("format empty enum with comment inside", async () => {
+    await assertFormat({
+      code: `
+enum Foo {
+  // empty enum
+
+  
+}
+`,
+      expected: `
+enum Foo {
+  // empty enum
+}
+`,
+    });
+  });
+
+  it("format empty interface with extends and comment inside", async () => {
+    await assertFormat({
+      code: `
+interface Foo extends Bar {
+  // empty interface
+}
+`,
+      expected: `
+interface Foo extends Bar {
+  // empty interface
 }
 `,
     });
@@ -2431,6 +2506,141 @@ model Picked is PickProperties<
 >;
 `,
     });
+  });
+
+  it("does not add a blank line or extra indent for a union used as a decorator argument", async () => {
+    await assertFormat({
+      code: `
+@doc("alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel" | "india")
+model Pet {}
+`,
+      expected: `
+@doc(
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+  | "india"
+)
+model Pet {}
+`,
+    });
+  });
+
+  it.each([
+    ["line comment", "// The pet kinds"],
+    ["block comment", "/* The pet kinds */"],
+  ])(
+    "does not add a blank line after a %s above a union used as a decorator argument",
+    async (_, comment) => {
+      const expected = `
+@doc(
+  ${comment}
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+)
+model Pet {}
+`;
+      await assertFormat({
+        code: `
+@doc(
+  ${comment}
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+)
+model Pet {}
+`,
+        expected,
+      });
+      // Formatting the output again must not change it.
+      await assertFormat({ code: expected, expected });
+    },
+  );
+
+  it("does not add a blank line after a comment above a union used as an augment decorator argument", async () => {
+    await assertFormat({
+      code: `
+@@doc(Pet,
+  // The pet kinds
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+);
+`,
+      expected: `
+@@doc(
+  Pet,
+  // The pet kinds
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+);
+`,
+    });
+  });
+
+  it("does not add a blank line after a comment above a union used as a function call argument", async () => {
+    const expected = `
+const a = foo.bar(
+  // The pet kinds
+  | "alpha"
+  | "bravo"
+  | "charlie"
+  | "delta"
+  | "echo"
+  | "foxtrot"
+  | "golf"
+  | "hotel"
+);
+`;
+    await assertFormat({
+      code: `
+const a = foo.bar(
+  // The pet kinds
+  "alpha" | "bravo" | "charlie" | "delta" | "echo" | "foxtrot" | "golf" | "hotel"
+);
+`,
+      expected,
+    });
+    // Formatting the output again must not change it.
+    await assertFormat({ code: expected, expected });
+  });
+
+  it.each([
+    ["a tuple", "alias T = [", "", "];", "  "],
+    ["an array literal", 'const c = #[\n  "before",', ',\n  "after"', "];", "  "],
+    ["a tuple in a decorator argument", "@d(\n  [", "", "  ]\n)\nmodel Pet {}", "    "],
+  ])("keeps a commented union stable in %s", async (_, start, suffix, end, indent) => {
+    const variants = [
+      "alpha",
+      "bravo",
+      "charlie",
+      "delta",
+      "echo",
+      "foxtrot",
+      "golf",
+      "hotel",
+      "india",
+    ].map((variant) => `"${variant}"`);
+    const code = `${start}\n${indent}// kinds\n${indent}${variants.join(" | ")}${suffix}\n${end}\n`;
+    const lines = variants.map((variant) => `${indent}| ${variant}`).join("\n");
+    const expected = `${start}\n${indent}// kinds\n${lines}${suffix}\n${end}\n`;
+
+    const formatted = await format(code);
+    strictEqual(formatted, expected);
+    strictEqual(await format(formatted), formatted);
   });
 
   it("keeps leading | and indent for a union used as the only template argument", async () => {

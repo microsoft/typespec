@@ -858,11 +858,15 @@ function printEnumBlock(
   print: PrettierChildPrint,
 ) {
   const node = path.node;
-  if (node.members.length === 0) {
+  const nodeHasComments = hasComments(node, CommentCheckFlags.Dangling);
+  if (node.members.length === 0 && !nodeHasComments) {
     return "{}";
   }
 
-  const body = joinMembersInBlock(path, "members", options, print, ",", hardline);
+  const body = [joinMembersInBlock(path, "members", options, print, ",", hardline)];
+  if (nodeHasComments) {
+    body.push(printDanglingComments(path, options, { sameIndent: true }));
+  }
   return group(["{", indent(body), hardline, "}"]);
 }
 
@@ -1138,10 +1142,11 @@ export function printModelExpression(
     const nodeHasComments = hasComments(node, CommentCheckFlags.Dangling);
     if (node.properties.length === 0) {
       if (nodeHasComments) {
-        return group([
-          indent(printDanglingComments(path, options, { sameIndent: true })),
-          softline,
-        ]);
+        const comments = printDanglingComments(path, options, { sameIndent: true });
+        // A line comment needs its own line, or it would comment out the closing parenthesis.
+        return hasComments(node, CommentCheckFlags.Dangling | CommentCheckFlags.Line)
+          ? [indent([hardline, comments]), hardline]
+          : group([indent(comments), softline]);
       }
       return group(["", softline]);
     }
@@ -1647,9 +1652,16 @@ export function printUnion(
   const inMultiTemplateArgumentList = isInMultiTemplateArgumentList(path);
   const types = path.map((typePath) => align(2, print(typePath)), "options");
 
-  const shouldAddStartLine = !inMultiTemplateArgumentList;
-  const code = [ifBreak([shouldAddStartLine ? line : "", "| "], ""), join([line, "| "], types)];
-  return inMultiTemplateArgumentList ? group(code) : group(indent(code));
+  // Call arguments and tuple/array elements also get an indented line from
+  // their list. Another lead line would add a blank line and indent the variants twice.
+  const parentKind = (path.getParentNode() as Node | null)?.kind;
+  const startsOnOwnLine =
+    inMultiTemplateArgumentList ||
+    isInArgumentPosition(path) ||
+    parentKind === SyntaxKind.TupleExpression ||
+    parentKind === SyntaxKind.ArrayLiteral;
+  const code = [ifBreak([startsOnOwnLine ? "" : line, "| "], ""), join([line, "| "], types)];
+  return startsOnOwnLine ? group(code) : group(indent(code));
 }
 
 /** Whether the node is a direct argument of a template reference with more than one argument. */
@@ -1987,5 +1999,5 @@ function isBlockComment(comment: Comment): comment is BlockComment {
 }
 
 function isLineComment(comment: Comment): comment is LineComment {
-  return comment.kind === SyntaxKind.BlockComment;
+  return comment.kind === SyntaxKind.LineComment;
 }

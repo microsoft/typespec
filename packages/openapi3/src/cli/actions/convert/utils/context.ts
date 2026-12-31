@@ -20,6 +20,10 @@ export interface Context {
     isHttpPart?: boolean,
     encoding?: Record<string, OpenAPI3Encoding>,
   ): string;
+  /**
+   * Generates the ` = value` part of a property or parameter, or an empty string if it has no default value.
+   */
+  generateDefaultValue(schema: Refable<SupportedOpenAPISchema>, callingScope: string[]): string;
   getRefName(ref: string, callingScope: string[]): string;
   getSchemaByRef(ref: string): SupportedOpenAPISchema | undefined;
   getByRef<T>(ref: string): T | undefined;
@@ -145,6 +149,9 @@ export function createContext(
         encoding,
         this,
       );
+    },
+    generateDefaultValue(schema: Refable<SupportedOpenAPISchema>, callingScope: string[]) {
+      return schemaExpressionGenerator.generateDefaultValue(schema, callingScope, this);
     },
     getSchemaByRef(ref) {
       return this.getByRef(ref);
