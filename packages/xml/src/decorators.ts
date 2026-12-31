@@ -15,12 +15,21 @@ import type {
 } from "../generated-defs/TypeSpec.Xml.js";
 import { XmlStateKeys, reportDiagnostic } from "./lib.js";
 import type { XmlNamespace } from "./types.js";
+import { isValidXmlNCName, isValidXmlName } from "./xml-name.js";
 
 /** @internal */
 export const namespace = "TypeSpec.Xml";
 
 /** {@inheritDoc NameDecorator}  */
 export const $name: NameDecorator = (context, target, name) => {
+  if (!isValidXmlName(name)) {
+    reportDiagnostic(context.program, {
+      code: "invalid-xml-name",
+      target: context.getArgumentTarget(0)!,
+      format: { name },
+    });
+    return;
+  }
   context.call($encodedName, target, "application/xml", name);
 };
 
@@ -61,6 +70,14 @@ function isNsDeclarationsEnum(program: Program, target: Enum): boolean {
 export const $ns: NsDecorator = (context, target, namespace: Type, prefix?: string) => {
   const data = getData(context, namespace, prefix);
   if (data) {
+    if (data.prefix !== undefined && !isValidXmlNCName(data.prefix)) {
+      reportDiagnostic(context.program, {
+        code: "invalid-xml-prefix",
+        target: context.getArgumentTarget(prefix !== undefined ? 1 : 0) ?? context.decoratorTarget,
+        format: { prefix: data.prefix },
+      });
+      return;
+    }
     if (validateNamespaceIsUri(context, data.namespace)) {
       context.program.stateMap(XmlStateKeys.nsDeclaration).set(target, data);
     }
