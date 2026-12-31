@@ -12,6 +12,7 @@ import type {
 } from "@typespec/compiler";
 import {
   getEncode,
+  getExamples,
   getOpExamples,
   ignoreDiagnostics,
   isTemplateInstance,
@@ -259,10 +260,6 @@ function getDefaultHeaderEncodeAs(program: Program, header: ModelProperty): Enco
 
   const tk = $(program);
 
-  if (!tk.scalar.isUtcDateTime(header.type) && tk.scalar.isOffsetDateTime(header.type)) {
-    return;
-  }
-
   if (!tk.scalar.is(header.type)) return;
 
   // A scalar with its own encoding keeps it, as its schema does, also when the example
@@ -291,6 +288,16 @@ function getEncodeAs(program: Program, type: Type): EncodeData | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Serialize the `@example` values of a parameter, with the encoding its schema uses.
+ */
+export function getParameterSchemaExamples(program: Program, param: ModelProperty): unknown[] {
+  const encodeAs = getEncodeAs(program, param);
+  return getExamples(program, param).map((example) =>
+    serializeExample(program, example.value, param, encodeAs),
+  );
 }
 
 export function getExampleOrExamples(
@@ -734,8 +741,13 @@ function getValueByPath(value: Value, path: (string | number)[]): Value | undefi
   return current;
 }
 
-export function serializeExample(program: Program, value: Value, type: Type): unknown | undefined {
-  return serializeValueAsJson(program, value, type, undefined, {
+export function serializeExample(
+  program: Program,
+  value: Value,
+  type: Type,
+  encodeAs?: EncodeData,
+): unknown | undefined {
+  return serializeValueAsJson(program, value, type, encodeAs, {
     serializeScalarValue: (value, type, encodeAs, originalFn) => {
       const scalar = value.scalar;
       if (scalar.name === "utcDateTime" && value.value.name === "now") {
