@@ -3187,15 +3187,23 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
         [Test]
         public void BaseModelProviderCycleDoesNotRecurseInfinitely()
         {
+            var leafA = InputFactory.Model(
+                "LeafA",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json | InputModelTypeUsage.Output);
+            var leafB = InputFactory.Model(
+                "LeafB",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json | InputModelTypeUsage.Output);
             var inputA = InputFactory.Model(
                 "ModelA",
                 usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json | InputModelTypeUsage.Output,
-                properties: [InputFactory.Property("aProp", InputPrimitiveType.String, isRequired: true)]);
+                properties: [InputFactory.Property("aProp", InputPrimitiveType.String, isRequired: true)],
+                derivedModels: [leafA]);
             var inputB = InputFactory.Model(
                 "ModelB",
                 usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json | InputModelTypeUsage.Output,
-                properties: [InputFactory.Property("bProp", InputPrimitiveType.String, isRequired: true)]);
-            MockHelpers.LoadMockGenerator(inputModelTypes: [inputA, inputB]);
+                properties: [InputFactory.Property("bProp", InputPrimitiveType.String, isRequired: true)],
+                derivedModels: [leafB]);
+            MockHelpers.LoadMockGenerator(inputModelTypes: [inputA, inputB, leafA, leafB]);
 
             var modelA = new CyclicBaseModelProvider(inputA);
             var modelB = new CyclicBaseModelProvider(inputB);
