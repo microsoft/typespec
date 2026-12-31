@@ -422,6 +422,27 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.MrwSerializat
             Assert.AreEqual(Helpers.GetExpectedFromFile(), file.Content);
         }
 
+        // Validates that the null guard for required read-only Uri properties does not bypass a custom serialization hook.
+        [Test]
+        public async Task CustomSerializationHookIsNotNullGuardedForReadOnlyUri()
+        {
+            var inputModel = InputFactory.Model("mockInputModel", properties: [
+                        InputFactory.Property("Link", InputPrimitiveType.Url, isRequired: true, isReadOnly: true)
+                    ],
+                usage: InputModelTypeUsage.Json);
+            var mockGenerator = await MockHelpers.LoadMockGeneratorAsync(
+                inputModels: () => [inputModel],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var modelProvider = mockGenerator.Object.OutputLibrary.TypeProviders.Single(t => t is ModelProvider);
+            var serializationProvider = (MrwSerializationTypeDefinition)modelProvider.SerializationProviders.Single(t => t is MrwSerializationTypeDefinition);
+
+            var body = serializationProvider.BuildJsonModelWriteCoreMethod().BodyStatements!.ToDisplayString();
+
+            StringAssert.Contains("SerializationMethod(writer, options)", body);
+            StringAssert.DoesNotContain("Link != null", body);
+        }
+
         // Validates that when a custom deserialization hook has a ModelReaderWriterOptions parameter,
         // the generated code passes the options to the hook.
         [Test]

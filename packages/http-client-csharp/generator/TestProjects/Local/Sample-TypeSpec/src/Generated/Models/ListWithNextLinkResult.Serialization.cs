@@ -97,7 +97,7 @@ namespace SampleTypeSpec
             if (Optional.IsDefined(Next))
             {
                 writer.WritePropertyName("next"u8);
-                writer.WriteStringValue(Next.AbsoluteUri);
+                writer.WriteStringValue(Next.IsAbsoluteUri ? Next.AbsoluteUri : Next.OriginalString);
             }
             if (options.Format != "W" && _additionalBinaryDataProperties != null)
             {

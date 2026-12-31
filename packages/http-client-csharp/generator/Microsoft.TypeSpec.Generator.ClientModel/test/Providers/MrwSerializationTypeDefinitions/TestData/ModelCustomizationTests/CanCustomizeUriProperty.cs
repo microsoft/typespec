@@ -62,7 +62,7 @@ namespace Sample.Models
             if (global::Sample.Optional.IsDefined(Prop1))
             {
                 writer.WritePropertyName("prop1"u8);
-                writer.WriteStringValue(Prop1.AbsoluteUri);
+                writer.WriteStringValue(Prop1.IsAbsoluteUri ? Prop1.AbsoluteUri : Prop1.OriginalString);
             }
             if (((options.Format != "W") && (_additionalBinaryDataProperties != null)))
             {
