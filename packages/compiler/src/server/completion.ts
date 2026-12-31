@@ -27,7 +27,7 @@ import type {
 import { NodeFlags, SymbolFlags, SyntaxKind } from "../core/types.js";
 
 import { resolvePackageExports } from "../module-resolver/esm/resolve-package-exports.js";
-import { pathToFileURL } from "../module-resolver/utils.js";
+import { fileURLToPath, pathToFileURL } from "../module-resolver/utils.js";
 import type { PackageJson } from "../types/package-json.js";
 import { findProjectRoot, loadFile } from "../utils/io.js";
 import { resolveTspMain } from "../utils/misc.js";
@@ -286,7 +286,9 @@ async function getLibraryImports(host: CompilerHost, name: string, dir: string) 
       resolveId: async () => undefined,
     };
     // Throws when the export cannot be resolved.
-    return resolvePackageExports(context, path, exports).catch(() => undefined);
+    return resolvePackageExports(context, path, exports)
+      .then((url) => url && fileURLToPath(url))
+      .catch(() => undefined);
   }
 
   /** Check if an export is a TypeSpec file, or a JS file chosen by the `typespec` condition. */
