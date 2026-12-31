@@ -6,9 +6,13 @@ This directory contains the GitHub workflows used for TypeSpec repository CI/CD 
 
 | Workflow                   | Description                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------- |
-| `consistency.yml`          | Ensures code consistency, including changelog, spellcheck, formatting, and linting |
+| `consistency.yml`          | Checks changelogs, spelling, formatting, lint, and GitHub Actions security         |
 | `codeql.yml`               | Runs CodeQL analysis for code security                                             |
 | `external-integration.yml` | Optional CI check that verifies compatibility with Azure/typespec-azure repository |
+
+## GitHub Actions Security Scan
+
+The `consistency.yml` workflow runs zizmor on pushes to `main`, pull requests targeting `main`, and manual runs. Findings are uploaded to GitHub code scanning for triage rather than failing the job when findings are present.
 
 ## TypeSpec-Azure Integration Check
 

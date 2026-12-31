@@ -22,6 +22,7 @@ words:
   - Arize
   - arizeaiobservabilityeval
   - arraya
+  - artipacked
   - astimezone
   - astro
   - astrojs
@@ -365,6 +366,8 @@ words:
   - xplat
   - xxsubtype
   - yamls
+  - zizmor
+  - zizmorcore
 ignorePaths:
   - "**/node_modules/**"
   - "**/dist/**"

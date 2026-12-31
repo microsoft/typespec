@@ -3,7 +3,7 @@ name: "python / emitter diff commenter"
 # The artifact is untrusted data. Never check out, build, or execute PR code here.
 # Resolve the PR from trusted workflow_run metadata, not artifact fields.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] - never checks out PR code and treats the artifact as data
     workflows: ["python / emitter diff"]
     types:
       - completed
