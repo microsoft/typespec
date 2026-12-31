@@ -255,12 +255,15 @@ class CodeModel:  # pylint: disable=too-many-public-methods, disable=too-many-in
                 self.has_subnamespace = True
 
             # insert namespace to make sure it is continuous(e.g. ("", "azure", "azure.mgmt", "azure.mgmt.service"))
-            longest_namespace = sorted(self._client_namespace_types.keys())[-1]
-            namespace_parts = longest_namespace.split(".")
-            for idx in range(len(namespace_parts) + 1):
-                namespace = ".".join(namespace_parts[:idx])
-                if namespace not in self._client_namespace_types:
-                    self._client_namespace_types[namespace] = ClientNamespaceType()
+            # When there is nothing to generate (no clients, models or enums, e.g. a service without
+            # operations), keep the map empty so the serializer writes no files instead of crashing.
+            if self._client_namespace_types:
+                longest_namespace = sorted(self._client_namespace_types.keys())[-1]
+                namespace_parts = longest_namespace.split(".")
+                for idx in range(len(namespace_parts) + 1):
+                    namespace = ".".join(namespace_parts[:idx])
+                    if namespace not in self._client_namespace_types:
+                        self._client_namespace_types[namespace] = ClientNamespaceType()
         return self._client_namespace_types
 
     @property
