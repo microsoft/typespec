@@ -22,6 +22,84 @@ namespace Microsoft.TypeSpec.Generator.Tests.Utilities
             Assert.AreEqual(expected, name.NormalizeCSharpUrlSuffix());
         }
 
+        [TestCase("DownloadUrl", false, "DownloadUri")]
+        [TestCase("SourceUrlOverride", false, "SourceUriOverride")]
+        [TestCase("UrlOverride", false, "UriOverride")]
+        [TestCase("CallbackUrls", false, "CallbackUris")]
+        [TestCase("CallbackURL", false, "CallbackUri")]
+        [TestCase("CallbackURLs", false, "CallbackUris")]
+        [TestCase("URLValue", false, "UriValue")]
+        [TestCase("URLsValue", false, "UrisValue")]
+        [TestCase("URL", false, "Uri")]
+        [TestCase("URLs", false, "Uris")]
+        [TestCase("Url", false, "Uri")]
+        [TestCase("Urls", false, "Uris")]
+        [TestCase("UrlsSegment", false, "UrisSegment")]
+        [TestCase("DownloadUrl2", false, "DownloadUri2")]
+        [TestCase("Url2Override", false, "Uri2Override")]
+        [TestCase("URL2", false, "Uri2")]
+        [TestCase("UrlUrl", false, "UriUri")]
+        [TestCase("GetUrlForUrl", false, "GetUriForUri")]
+        [TestCase("IPUrl", false, "IPUri")]
+        [TestCase("HTTPUrl", false, "HTTPUri")]
+        [TestCase("HttpUrl", false, "HttpUri")]
+        [TestCase("Ipv4Url", false, "Ipv4Uri")]
+        [TestCase("UrlV2", false, "UriV2")]
+        [TestCase("CurlCommand", false, "CurlCommand")]
+        [TestCase("HourlyRate", false, "HourlyRate")]
+        [TestCase("Unfurl", false, "Unfurl")]
+        [TestCase("Base64url", false, "Base64url")]
+        [TestCase("Urlsearch", false, "Urlsearch")]
+        [TestCase("CURL", false, "CURL")]
+        [TestCase("CURLCommand", false, "CURLCommand")]
+        // cspell:ignore URLIFY URLA IPURL
+        [TestCase("URLIFY", false, "URLIFY")]
+        [TestCase("URLA", false, "URLA")]
+        [TestCase("IPURL", false, "IPURL")]
+        [TestCase("url", false, "url")]
+        [TestCase("downloadUrl", true, "downloadUri")]
+        [TestCase("urlOverride", true, "uriOverride")]
+        [TestCase("redirectUrls", true, "redirectUris")]
+        [TestCase("url", true, "uri")]
+        [TestCase("urls", true, "uris")]
+        [TestCase("url2", true, "uri2")]
+        [TestCase("Url", true, "uri")]
+        [TestCase("Urls", true, "uris")]
+        [TestCase("URL", true, "uri")]
+        [TestCase("URLs", true, "uris")]
+        [TestCase("URLValue", true, "uriValue")]
+        [TestCase("callbackURL", true, "callbackUri")]
+        [TestCase("curlCommand", true, "curlCommand")]
+        [TestCase("hourlyRate", true, "hourlyRate")]
+        [TestCase("unfurl", true, "unfurl")]
+        [TestCase("base64url", true, "base64url")]
+        [TestCase(null, false, null)]
+        [TestCase("", false, "")]
+        [TestCase("Ur", false, "Ur")]
+        public void TestNormalizeCSharpUrl(string? name, bool useCamelCase, string? expected)
+        {
+            Assert.AreEqual(expected, name.NormalizeCSharpUrl(useCamelCase: useCamelCase));
+        }
+
+        [TestCase("IpUrl", false, false, "IPUri")]
+        [TestCase("IpURL", false, false, "IPUri")]
+        [TestCase("URLIp", false, false, "UriIP")]
+        [TestCase("URLsIp", false, false, "UrisIP")]
+        [TestCase("Ipv4Url", false, false, "IPv4Uri")]
+        [TestCase("HttpUrl", false, false, "HttpUri")]
+        [TestCase("IpUrlStartTime", true, false, "IPUriStartsOn")]
+        [TestCase("UrlStartTime", true, false, "UriStartsOn")]
+        [TestCase("sourceIpUrl", false, true, "sourceIPUri")]
+        [TestCase("ipUrl", false, true, "ipUri")]
+        [TestCase("IpUrl", false, true, "ipUri")]
+        [TestCase("URLIp", false, true, "uriIP")]
+        [TestCase("urlStartTime", true, true, "uriStartsOn")]
+        [TestCase("sourceIpUrlStartTime", true, true, "sourceIPUriStartsOn")]
+        public void TestNormalizeCSharpName(string name, bool normalizeDateTimeSuffix, bool useCamelCase, string expected)
+        {
+            Assert.AreEqual(expected, name.NormalizeCSharpName(normalizeDateTimeSuffix: normalizeDateTimeSuffix, useCamelCase: useCamelCase));
+        }
+
         [TestCaseSource(nameof(DateTimeNameTestCases))]
         public void TestNormalizeDateTimeSuffix(string name, InputType type, string expected)
         {

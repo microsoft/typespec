@@ -525,7 +525,9 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests.Providers.ScmModelProvi
             Assert.That(ScmModel.GetNullablePropertyPresence(property)!.Name, Is.EqualTo("_textIsDefined2"));
         }
 
-        [TestCase("URL", "_url", "_urlIsDefined")]
+        [TestCase("URL", "_uri", "_uriIsDefined")]
+        [TestCase("URI", "_uri", "_uriIsDefined")]
+        [TestCase("DNS", "_dns", "_dnsIsDefined")]
         [TestCase("IPAddress", "_ipAddress", "_ipAddressIsDefined")]
         [TestCase("class", "_class", "_classIsDefined")]
         public void OptionalNullableFieldsUseVariableNames(string name, string backingName, string presenceName)

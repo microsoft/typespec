@@ -1416,6 +1416,38 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelFactories
         }
 
         [Test]
+        public async Task BackCompatibility_UrlParameterNameIsPreservedAlongsideNormalizedCurrentMethod()
+        {
+            var model = InputFactory.Model(
+                "Widget",
+                properties:
+                [
+                    InputFactory.Property("DownloadUrl", InputPrimitiveType.String),
+                    InputFactory.Property("NewProperty", InputPrimitiveType.String),
+                ]);
+
+            _instance = (await MockHelpers.LoadMockGeneratorAsync(
+                inputNamespaceName: "Sample.Namespace",
+                inputModelTypes: [model],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync())).Object;
+
+            var modelFactory = _instance.OutputLibrary.ModelFactory.Value;
+            modelFactory.ProcessTypeForBackCompatibility();
+
+            var currentMethod = modelFactory.Methods.Single(m =>
+                m.Signature.Name == "Widget"
+                && m.Signature.Parameters.Count == 2);
+            var backCompatMethod = modelFactory.Methods.Single(m =>
+                m.Signature.Name == "Widget"
+                && m.Signature.Parameters.Count == 1);
+
+            Assert.AreEqual("downloadUri", currentMethod.Signature.Parameters[0].Name);
+            Assert.AreEqual("downloadUrl", backCompatMethod.Signature.Parameters[0].Name);
+            Assert.That(backCompatMethod.BodyStatements!.ToDisplayString(), Does.Contain("new global::Sample.Models.Widget(downloadUrl, default"));
+            Assert.That(backCompatMethod.BodyStatements!.ToDisplayString(), Does.Not.Contain("downloadUri"));
+        }
+
+        [Test]
         public async Task BackCompatibility_SkipsMethodWithUnavailableParameterType()
         {
             var externalTool = InputFactory.Model(

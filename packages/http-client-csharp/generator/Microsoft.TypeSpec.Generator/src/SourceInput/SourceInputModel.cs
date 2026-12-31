@@ -72,9 +72,12 @@ namespace Microsoft.TypeSpec.Generator.SourceInput
             => _nameMap.Value.TryGetValue(name, out var type) && IsContainingTypeMatch(type, ns, declaringTypeName);
 
         public TypeProvider? FindForTypeInLastContract(string ns, string name, string? declaringTypeName = null)
+            => FindForTypeInLastContract(ns, name, declaringTypeName, includeExperimental: false);
+
+        internal TypeProvider? FindForTypeInLastContract(string ns, string name, string? declaringTypeName, bool includeExperimental)
         {
             var type = FindTypeInCompilation(LastContract, ns, name, true, declaringTypeName, includeInternal: false);
-            return type is NamedTypeSymbolProvider { IsExperimental: true } ? null : type;
+            return !includeExperimental && type is NamedTypeSymbolProvider { IsExperimental: true } ? null : type;
         }
 
         private IReadOnlyList<TypeProvider> PopulateCustomizationTypeProviders()

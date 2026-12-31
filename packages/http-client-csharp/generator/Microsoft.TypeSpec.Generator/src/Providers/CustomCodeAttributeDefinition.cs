@@ -11,5 +11,6 @@ namespace Microsoft.TypeSpec.Generator.Providers
     {
         private protected sealed override TypeProvider? BuildCustomCodeView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => null;
         private protected sealed override TypeProvider? BuildLastContractView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => null;
+        private protected sealed override TypeProvider? BuildLastContractViewForNaming(string? generatedTypeName = default, string? generatedTypeNamespace = default) => null;
     }
 }

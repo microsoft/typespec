@@ -116,10 +116,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
             if (!inputProperty.IsExactName)
             {
                 var isDateTime = inputProperty.Type.IsDateTimeInputType();
-                var canonicalName = identifierName.NormalizeCSharpAcronyms(isDateTime);
+                var normalizeUrl = enclosingType is not SystemObjectModelProvider;
+                var canonicalName = normalizeUrl
+                    ? identifierName.NormalizeCSharpName(isDateTime)
+                    : identifierName.NormalizeCSharpAcronyms(isDateTime);
+                var legacyName = identifierName.NormalizeCSharpAcronyms(isDateTime);
                 var enclosingTypeName = enclosingType.Name;
-                var lastContractProperties = enclosingType.LastContractView?.Properties
-                    .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers, p.Attributes))
+                var lastContractProperties = enclosingType.FindLastContractViewForNaming()?.Properties
+                    .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers))
                     .ToList();
 
                 // An exact input-identifier match is authoritative: it is the name this property would have had
@@ -128,6 +132,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // against the collision-adjusted form of each name we are looking for.
                 var previousProperty =
                     lastContractProperties?.FirstOrDefault(p => p.Name == AvoidPropertyNameCollision(identifierName, enclosingTypeName))
+                    ?? (legacyName != identifierName && legacyName != canonicalName
+                        ? lastContractProperties?.FirstOrDefault(p =>
+                            p.Name == AvoidPropertyNameCollision(legacyName, enclosingTypeName) &&
+                            !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType))
+                        : null)
                     ?? lastContractProperties?.FirstOrDefault(p =>
                         p.Name == AvoidPropertyNameCollision(canonicalName, enclosingTypeName) &&
                         !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType));
@@ -139,11 +148,15 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     // Both the current and previous conventions render date-time names as <stem>On. Requiring
                     // that suffix on the contract name prevents a removed property such as StartDate from being
                     // mistaken for the historical name of StartTime even though both normalize to StartsOn.
-                    var specStem = identifierName.NormalizeCSharpAcronyms().GetDateTimeStem();
-                    previousProperty = specStem is null
+                    var canonicalStem = (normalizeUrl ? identifierName.NormalizeCSharpName() : identifierName.NormalizeCSharpAcronyms()).GetDateTimeStem();
+                    var legacyStem = identifierName.NormalizeCSharpAcronyms().GetDateTimeStem();
+                    var rawStem = identifierName.GetDateTimeStem();
+                    previousProperty = canonicalStem is null && legacyStem is null && rawStem is null
                         ? null
                         : lastContractProperties?.FirstOrDefault(p =>
-                            HasDateTimeStem(p.Name, specStem, enclosingTypeName) &&
+                            ((canonicalStem is not null && HasDateTimeStem(p.Name, canonicalStem, enclosingTypeName)) ||
+                             (legacyStem is not null && HasDateTimeStem(p.Name, legacyStem, enclosingTypeName)) ||
+                             (rawStem is not null && HasDateTimeStem(p.Name, rawStem, enclosingTypeName))) &&
                             p.Type.WithNullable(false).Equals(Type.WithNullable(false)) &&
                             !IsClaimedBySiblingProperty(p.Name, inputProperty, enclosingType));
                 }
@@ -257,6 +270,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             TypeProvider enclosingType)
         {
             var enclosingTypeName = enclosingType.Name;
+            var normalizeUrl = enclosingType is not SystemObjectModelProvider;
 
             foreach (var sibling in inputProperty.EnclosingType?.Properties ?? [])
             {
@@ -275,12 +289,17 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                // Compare both the raw identifier and the name the sibling actually emits, since acronym
-                // normalization can move it onto the shipped name even when the identifier does not match.
+                // Compare the raw identifier as well as canonical and legacy normalized names, since
+                // normalization can move a sibling onto the shipped name even when the raw identifier differs.
                 var siblingIdentifier = sibling.Name.ToIdentifierName();
-                var siblingGenerated = siblingIdentifier.NormalizeCSharpAcronyms(sibling.Type.IsDateTimeInputType());
+                var siblingIsDateTime = sibling.Type.IsDateTimeInputType();
+                var siblingCanonical = normalizeUrl
+                    ? siblingIdentifier.NormalizeCSharpName(siblingIsDateTime)
+                    : siblingIdentifier.NormalizeCSharpAcronyms(siblingIsDateTime);
+                var siblingLegacy = siblingIdentifier.NormalizeCSharpAcronyms(siblingIsDateTime);
                 if (AvoidPropertyNameCollision(siblingIdentifier, enclosingTypeName) == contractName ||
-                    AvoidPropertyNameCollision(siblingGenerated, enclosingTypeName) == contractName)
+                    AvoidPropertyNameCollision(siblingCanonical, enclosingTypeName) == contractName ||
+                    AvoidPropertyNameCollision(siblingLegacy, enclosingTypeName) == contractName)
                 {
                     return true;
                 }
@@ -290,10 +309,18 @@ namespace Microsoft.TypeSpec.Generator.Providers
             // A raw-name customization is excluded: it has no declared target, so it is intended to replace
             // whichever generated property ends up with that name, including a preserved one. Fields are
             // included because customization filtering treats a custom field as a claim on a property name.
+            var inputIdentifier = inputProperty.Name.ToIdentifierName();
+            var inputIsDateTime = inputProperty.Type.IsDateTimeInputType();
+            var inputCanonical = normalizeUrl
+                ? inputIdentifier.NormalizeCSharpName(inputIsDateTime)
+                : inputIdentifier.NormalizeCSharpAcronyms(inputIsDateTime);
+            var inputLegacy = inputIdentifier.NormalizeCSharpAcronyms(inputIsDateTime);
             foreach (var customName in GetExplicitlyRenamedCustomNames(enclosingType))
             {
                 if (customName.OriginalName == inputProperty.Name ||
-                    customName.OriginalName == inputProperty.Name.ToIdentifierName())
+                    customName.OriginalName == inputIdentifier ||
+                    customName.OriginalName == inputCanonical ||
+                    customName.OriginalName == inputLegacy)
                 {
                     continue;
                 }

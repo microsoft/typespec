@@ -135,6 +135,157 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers.ModelProviders
             Assert.AreEqual(expectedName, modelProvider.Name);
         }
 
+        [Test]
+        public async Task TestBuildName_UrlBackCompatPreservesPublishedModelsAndSuffixes()
+        {
+            var dateTime = new InputDateTimeType(
+                DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime",
+                "TypeSpec.utcDateTime",
+                InputPrimitiveType.String);
+            var downloadUrlModel = InputFactory.Model(
+                "DownloadUrl",
+                properties:
+                [
+                    InputFactory.Property("downloadUrl", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("sourceIpUrl", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("urlExpirationTime", dateTime, isRequired: true),
+                    InputFactory.Property("callbackUrls", InputPrimitiveType.String),
+                ]);
+            var ipUrlModel = InputFactory.Model("IpUrl");
+            var downloadUrlRequest = InputFactory.Model("DownloadUrlRequest");
+            var ipUrlRequest = InputFactory.Model("IpUrlRequest");
+            var newModel = InputFactory.Model("RedirectUrls");
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [downloadUrlModel, ipUrlModel, downloadUrlRequest, ipUrlRequest, newModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var downloadUrlProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(downloadUrlModel)!;
+            var ipUrlProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(ipUrlModel)!;
+            var downloadUrlRequestProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(downloadUrlRequest)!;
+            var ipUrlRequestProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(ipUrlRequest)!;
+            var newModelProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(newModel)!;
+
+            Assert.AreEqual("DownloadUrl", downloadUrlProvider.Name);
+            Assert.AreEqual("IPUrl", ipUrlProvider.Name);
+            Assert.AreEqual("DownloadUrlContent", downloadUrlRequestProvider.Name);
+            Assert.AreEqual("IPUrlContent", ipUrlRequestProvider.Name);
+            Assert.AreEqual("RedirectUrls", newModelProvider.Name);
+
+            CollectionAssert.AreEqual(
+                new[] { "DownloadUrlProperty", "SourceIPUrl", "UrlExpiresOn", "CallbackUris" },
+                downloadUrlProvider.Properties.Select(p => p.Name));
+        }
+
+        [Test]
+        public async Task TestBuildName_UrlCustomCodePreservesModelsAndMembers()
+        {
+            var downloadUrlModel = InputFactory.Model(
+                "DownloadUrl",
+                properties:
+                [
+                    InputFactory.Property("sourceUrlOverride", InputPrimitiveType.String),
+                    InputFactory.Property("sourceIpUrl", InputPrimitiveType.String),
+                    InputFactory.Property("callbackUrls", InputPrimitiveType.String),
+                ]);
+            var ipUrlModel = InputFactory.Model("IpUrl");
+            var downloadUrlRequest = InputFactory.Model("DownloadUrlRequest");
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [downloadUrlModel, ipUrlModel, downloadUrlRequest],
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var downloadUrlProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(downloadUrlModel)!;
+            var ipUrlProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(ipUrlModel)!;
+            var downloadUrlRequestProvider = CodeModelGenerator.Instance.TypeFactory.CreateModel(downloadUrlRequest)!;
+
+            Assert.AreEqual("DownloadUrl", downloadUrlProvider.Name);
+            Assert.AreEqual("IPUrl", ipUrlProvider.Name);
+            Assert.AreEqual("DownloadUrlContent", downloadUrlRequestProvider.Name);
+            CollectionAssert.AreEqual(new[] { "CallbackUris" }, downloadUrlProvider.Properties.Select(p => p.Name));
+        }
+
+        [Test]
+        public async Task TestBuildName_ExperimentalUrlModelPreservesTypePropertyConstructorAndModelFactoryNames()
+        {
+            var inputModel = InputFactory.Model(
+                "ExperimentalUrlModel",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Output | InputModelTypeUsage.Json,
+                properties:
+                [
+                    InputFactory.Property("imageUrl", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("serverUrl", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("redirectUrl", InputPrimitiveType.String, isRequired: false),
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var factory = CodeModelGenerator.Instance.TypeFactory;
+            var modelProvider = factory.CreateModel(inputModel)!;
+            modelProvider.EnsureBuilt();
+            modelProvider.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual("ExperimentalUrlModel", modelProvider.Name);
+            Assert.IsNull(modelProvider.LastContractView);
+
+            CollectionAssert.AreEqual(
+                new[] { "ImageUrl", "ServerUrl", "RedirectUri" },
+                modelProvider.Properties.Select(p => p.Name));
+
+            var publicCtor = modelProvider.Constructors.Single(
+                c => c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public));
+            CollectionAssert.AreEqual(
+                new[] { "imageUrl", "serverUrl" },
+                publicCtor.Signature.Parameters.Select(p => p.Name));
+
+            var factoryMethod = CodeModelGenerator.Instance.OutputLibrary.ModelFactory.Value.Methods
+                .Single(m => m.Signature.Name == "ExperimentalUrlModel");
+            CollectionAssert.AreEqual(
+                new[] { "imageUrl", "serverUrl", "redirectUri" },
+                factoryMethod.Signature.Parameters.Select(p => p.Name));
+        }
+
+        [Test]
+        public async Task BackCompat_RestorablePropertyExactNameBeatsAlias()
+        {
+            // Property "ipUrl" normalizes to IPUri (legacy alias "ipUrl") because sibling
+            // property "IPUrl" (isExactName: true) claims "IPUrl" (emitted parameter "ipUrl").
+            // Restoring the previously published Widget(string name, string ipUrl) constructor
+            // must bind "ipUrl" to IPUrl, not let IPUri's legacy alias shadow it.
+            var inputModel = InputFactory.Model(
+                "Widget",
+                usage: InputModelTypeUsage.Input | InputModelTypeUsage.Json,
+                properties:
+                [
+                    InputFactory.Property("name", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("ipUrl", InputPrimitiveType.String, isRequired: false),
+                    InputFactory.Property("IPUrl", InputPrimitiveType.String, isRequired: false, isExactName: true),
+                ]);
+
+            await MockHelpers.LoadMockGeneratorAsync(
+                inputModelTypes: [inputModel],
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync());
+
+            var modelProvider = CodeModelGenerator.Instance.OutputLibrary.TypeProviders
+                .Single(t => t.Name == "Widget") as ModelProvider;
+            Assert.IsNotNull(modelProvider);
+
+            modelProvider!.ProcessTypeForBackCompatibility();
+
+            var restoredCtor = modelProvider.Constructors.SingleOrDefault(c =>
+                c.Signature.Modifiers.HasFlag(MethodSignatureModifiers.Public)
+                && c.Signature.Parameters.Count == 2);
+            Assert.IsNotNull(restoredCtor, "Expected the (name, ipUrl) constructor to be restored for back compat");
+            Assert.AreEqual("ipUrl", restoredCtor!.Signature.Parameters[1].Name);
+
+            var body = restoredCtor.BodyStatements!.ToDisplayString();
+            Assert.That(body, Does.Contain("IPUrl = ipUrl"));
+            Assert.That(body, Does.Not.Contain("IPUri = ipUrl"));
+        }
+
         [TestCase("WidgetResponse", false, "WidgetResult")]
         [TestCase("Response", false, "Result")]
         [TestCase("widget_response", false, "WidgetResult")]

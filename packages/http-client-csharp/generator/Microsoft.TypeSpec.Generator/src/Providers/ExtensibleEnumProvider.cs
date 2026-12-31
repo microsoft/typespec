@@ -58,7 +58,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         protected override IReadOnlyList<EnumTypeMember> BuildEnumValues()
         {
-            var lastContractNames = LastContractView?.Properties.Select(p => p.Name).ToArray() ?? [];
+            var lastContractNames = FindLastContractViewForNaming()?.Properties
+                .Where(p => MethodSignatureHelper.IsPublicApi(p.Modifiers))
+                .Select(p => p.Name)
+                .ToArray() ?? [];
             var generatedNames = GetGeneratedValueNames(_allowedValues, lastContractNames);
             var values = new EnumTypeMember[_allowedValues.Count];
 

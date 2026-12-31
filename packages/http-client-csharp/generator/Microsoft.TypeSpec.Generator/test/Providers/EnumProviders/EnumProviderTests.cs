@@ -1350,8 +1350,10 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
 
         [TestCase(false, "CallbackUrl", false, "CallbackUri")]
         [TestCase(true, "CallbackUrl", false, "CallbackUri")]
-        [TestCase(false, "CallbackUrlValue", false, "CallbackUrlValue")]
-        [TestCase(true, "CallbackUrls", false, "CallbackUrls")]
+        [TestCase(false, "CallbackUrlValue", false, "CallbackUriValue")]
+        [TestCase(true, "CallbackUrls", false, "CallbackUris")]
+        [TestCase(true, "IpUrls", false, "IPUris")]
+        [TestCase(false, "CurlCommand", false, "CurlCommand")]
         [TestCase(false, "CallbackUrl", true, "CallbackUrl")]
         [TestCase(true, "CallbackUrl", true, "CallbackUrl")]
         public void BuildEnumType_ReplacesCompleteUrlSuffixOnValues(
@@ -1389,6 +1391,107 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             var enumProvider = EnumProvider.Create(input);
 
             Assert.AreEqual("CallbackUrl", enumProvider.EnumValues.Single().Name);
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task BuildEnumType_PreservesPublishedUrlEnumTypeAndMemberNames(bool isExtensible, string testData)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: testData));
+
+            var input = InputFactory.StringEnum(
+                "IpUrlKind",
+                [
+                    ("CallbackUrlValue", "v1"),
+                    ("IpCallbackUrls", "v2"),
+                    ("IpSourceUrlCallbackUrl", "v3"),
+                    ("source_url_override", "v4"),
+                    ("lowercase_url_override", "v5"),
+                    ("uppercase_url_override", "v6"),
+                    ("uppercase_urls_override", "v7"),
+                    ("RedirectUrls", "v8"),
+                ],
+                isExtensible: isExtensible);
+
+            var enumProvider = EnumProvider.Create(input);
+
+            Assert.AreEqual("IPUrlKind", enumProvider.Name);
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "CallbackUrlValue",
+                    "IPCallbackUrls",
+                    "IPSourceUrlCallbackUri",
+                    "Source_Url_Override",
+                    "lowercase_url_override",
+                    "UPPERCASE_URL_OVERRIDE",
+                    "UPPERCASE_URLS_OVERRIDE",
+                    "RedirectUris"
+                },
+                enumProvider.EnumValues.Select(v => v.Name));
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task BuildEnumType_PreservesExperimentalUrlEnumNames(
+            bool isExtensible,
+            string testData)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                lastContractCompilation: async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: testData));
+
+            var input = InputFactory.StringEnum(
+                "IpUrlKind",
+                [
+                    ("CallbackUrl", "v1"),
+                    ("RedirectUrl", "v2"),
+                ],
+                isExtensible: isExtensible);
+
+            var enumProvider = EnumProvider.Create(input);
+            enumProvider.EnsureBuilt();
+            enumProvider.ProcessTypeForBackCompatibility();
+
+            Assert.AreEqual("IPUrlKind", enumProvider.Name);
+            Assert.IsNull(enumProvider.LastContractView);
+            CollectionAssert.AreEqual(
+                new[] { "CallbackUrl", "RedirectUri" },
+                enumProvider.EnumValues.Select(v => v.Name));
+        }
+
+        [TestCase(false, "Fixed")]
+        [TestCase(true, "Extensible")]
+        public async Task BuildEnumType_PreservesCustomUrlEnumTypeAndMemberNames(bool isExtensible, string testData)
+        {
+            await MockHelpers.LoadMockGeneratorAsync(
+                createCSharpTypeCore: _ => typeof(string),
+                compilation: async () => await Helpers.GetCompilationFromDirectoryAsync(parameters: testData));
+
+            var input = InputFactory.StringEnum(
+                "IpUrlKind",
+                [
+                    ("CallbackUrlValue", "v1"),
+                    ("IpCallbackUrls", "v2"),
+                    ("RedirectUrls", "v3"),
+                ],
+                isExtensible: isExtensible);
+
+            var enumProvider = EnumProvider.Create(input);
+            enumProvider.EnsureBuilt();
+            enumProvider.Update(enumProvider.Methods, enumProvider.Constructors, enumProvider.Properties, enumProvider.Fields);
+
+            Assert.AreEqual("IPUrlKind", enumProvider.Name);
+            if (isExtensible)
+            {
+                CollectionAssert.AreEqual(new[] { "RedirectUris" }, enumProvider.Properties.Select(p => p.Name));
+            }
+            else
+            {
+                CollectionAssert.AreEqual(new[] { "RedirectUris" }, enumProvider.Fields.Select(f => f.Name));
+            }
         }
 
         // An explicitly configured (exact) member name must win over the name published in the last

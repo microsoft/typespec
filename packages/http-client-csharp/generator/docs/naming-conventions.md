@@ -1,3 +1,5 @@
+<!-- cspell:ignore Urlify URLIFY -->
+
 # Automatic naming conversions
 
 The C# HTTP client emitter converts TypeSpec names into C# identifiers and applies additional .NET
@@ -64,6 +66,46 @@ Method parameters retain camelCase: `dbAccount` stays `dbAccount`, `publicIpAddr
 `IPv6Address` becomes `ipv6Address`. Client-initialization parameters do not run through the same
 method-parameter acronym normalization. Parameters derived from model properties use the generated
 property name converted to camelCase.
+
+## Url to Uri normalization
+
+Recognized `Url` word tokens are normalized to `Uri` (following the Azure SDK for .NET naming
+guidelines) on new model properties (along with constructor and model-factory parameters derived
+from those properties) and enum members:
+
+| Input               | Generated name      | Notes                                             |
+| ------------------- | ------------------- | ------------------------------------------------- |
+| `DownloadUrl`       | `DownloadUri`       | Terminal `Url`                                    |
+| `SourceUrlOverride` | `SourceUriOverride` | Non-terminal `Url`                                |
+| `CallbackUrls`      | `CallbackUris`      | Plural `Urls`                                     |
+| `CallbackURL`       | `CallbackUri`       | Uppercase `URL`                                   |
+| `URLValue`          | `UriValue`          | Leading uppercase `URL` before a capitalized word |
+| `IpUrl`             | `IPUri`             | Composes with acronym normalization               |
+
+Matching operates on identifier word boundaries so unrelated words that contain `url` as a
+substring (such as `CurlCommand`, `HourlyRate`, `Unfurl`, `Urlify`, `URLIFY`, or `CURLCommand`)
+are left unchanged:
+
+- `Url` matches at any position when followed by the end of the name, an uppercase letter, a digit,
+  or a plural lowercase `s` at a word boundary.
+- `URL` matches at the start of the name or after a non-uppercase character when followed by the
+  end of the name, a digit, an uppercase letter starting a capitalized word (`URLValue`), or a
+  plural lowercase `s` at a word boundary (`CallbackURLs`).
+
+Normalization composes in order: date/time suffix normalization, then `Url` to `Uri` normalization,
+then acronym normalization (for example, a property `sourceIpUrl` becomes `SourceIPUri` with
+derived parameter `sourceIPUri`, and a date/time property `urlExpirationTime` becomes
+`UriExpiresOn`).
+
+The following names are intentionally excluded from `Url` to `Uri` normalization:
+
+- Model, enum, and client type names.
+- Operation parameters (operation names retain only the terminal `Url` suffix rule described below).
+- Exact names (`@clientName(exact("..."), "csharp")`).
+- Handwritten C# customizations and previously published contract names (`LastContractView`,
+  including published `[Experimental]` APIs).
+- `ClientSettings` properties and configuration schema names.
+- Namespace segments, serialized wire names, and consumed external or framework types.
 
 ## Date and time names
 
@@ -176,12 +218,9 @@ is still added when the operation has an exact name.
 
 ### Url suffix
 
-The case-sensitive final `Url` replacement applies to operation names and enum member names.
-For example, an enum member `callbackUrl` becomes `CallbackUri`. It does **not** apply generally
-to model names, model properties, parameters, or namespace segments.
-
-`CallbackURL`, `CallbackUrls`, and `CallbackUrlValue` do not match the suffix rule. Existing
-customizations or a previous contract can preserve a `Url` spelling.
+The case-sensitive final `Url` replacement applies to operation names (for example, `getCallbackUrl`
+becomes `GetCallbackUri`). `CallbackURL`, `CallbackUrls`, and `CallbackUrlValue` do not match the
+operation suffix rule. Existing customizations or a previous contract can preserve a `Url` spelling.
 
 If applying an operation's `Url` or acronym normalization would collide with another operation's
 projected name, including its `Async` counterpart, the emitter retains that operation's name before
@@ -226,10 +265,10 @@ keep the part parameter's name rather than adding `Path`.
 
 ## Enum members and API versions
 
-Ordinary fixed and extensible enum members use identifier cleanup, final `Url` replacement, and
-acronym normalization. In particular, underscores are normally removed: `Tls_1_0` becomes `Tls10`.
-This changes the C# member, not its serialized value. Extensible enums use a private backing
-constant named `<MemberName>Value`.
+Ordinary fixed and extensible enum members use identifier cleanup, `Url` to `Uri` normalization,
+and acronym normalization. In particular, underscores are normally removed: `Tls_1_0` becomes
+`Tls10`. This changes the C# member, not its serialized value. Extensible enums use a private
+backing constant named `<MemberName>Value`.
 
 When a previous enum has a uniquely matching member after ignoring underscores and case, the
 generator can retain its published spelling, for example `Tls_1_0`. Ambiguous matches or names
@@ -371,11 +410,13 @@ When a prior published contract is available, the generator preserves compatible
 rather than treating the tables above as a migration:
 
 - Matching type names can retain their previous acronym, `Request`, or `Response` spelling.
-- Matching public properties can retain their pre-normalization name. Date/time properties can
-  also match a previous `<Stem>On` spelling when the type and semantic stem agree and no sibling or
+- Matching public properties can retain their pre-normalization name (including prior `Url` or
+  acronym-only spellings, even on published `[Experimental]` types). Date/time properties can also
+  match a previous `<Stem>On` spelling when the type and semantic stem agree and no sibling or
   explicit customization owns the name.
 - Operations and enum members can retain previously published `Url` and acronym spellings.
-- Unambiguous enum members can retain underscores and casing.
+- Unambiguous enum members can retain underscores, casing, and prior `Url` spellings (including on
+  published `[Experimental]` enums).
 - Method parameters, constructors, and model-factory methods can retain published parameter names
   to avoid breaking callers using named arguments.
 
@@ -387,14 +428,14 @@ for the supported contract-matching scenarios.
 
 The following sources define the built-in rules and their exceptions:
 
-| Area                                          | Source                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Identifier cleanup and parameter casing       | [Input `StringExtensions`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.Input/src/Extensions/StringExtensions.cs)                                                                                                                                                                                              |
-| Acronyms, date/time names, and `Url` suffixes | [`CSharpNameExtensions`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Shared/CSharpNameExtensions.cs)                                                                                                                                                                                                      |
-| Models and properties                         | [`ModelProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/ModelProvider.cs), [`PropertyProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/PropertyProvider.cs)                                     |
-| Enums and API versions                        | [`EnumProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/EnumProvider.cs), [`ApiVersionEnumProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/ApiVersionEnumProvider.cs)                           |
-| Clients, operation names, and derived types   | [`ClientProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/ClientProvider.cs), [`ClientOptionsProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/ClientOptionsProvider.cs) |
-| Paging parameters                             | [`RestClientProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/RestClientProvider.cs)                                                                                                                                                                                           |
-| Code-model client cleanup and nesting         | [`TypeSpecSerialization`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.Input/src/InputTypes/Serialization/TypeSpecSerialization.cs)                                                                                                                                                                            |
-| Synthesized names and duplicate numbering     | [`client-model-builder`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/emitter/src/lib/client-model-builder.ts)                                                                                                                                                                                                                                        |
-| Namespace cleanup and root-name selection     | [`TypeFactory`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/TypeFactory.cs), [emitter utilities](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/emitter/src/lib/utils.ts)                                                                                                    |
+| Area                                                        | Source                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Identifier cleanup and parameter casing                     | [Input `StringExtensions`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.Input/src/Extensions/StringExtensions.cs)                                                                                                                                                                                              |
+| Acronyms, date/time names, and `Url` to `Uri` normalization | [`CSharpNameExtensions`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Shared/CSharpNameExtensions.cs)                                                                                                                                                                                                      |
+| Models and properties                                       | [`ModelProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/ModelProvider.cs), [`PropertyProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/PropertyProvider.cs)                                     |
+| Enums and API versions                                      | [`EnumProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/EnumProvider.cs), [`ApiVersionEnumProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/Providers/ApiVersionEnumProvider.cs)                           |
+| Clients, operation names, and derived types                 | [`ClientProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/ClientProvider.cs), [`ClientOptionsProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/ClientOptionsProvider.cs) |
+| Paging parameters                                           | [`RestClientProvider`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/RestClientProvider.cs)                                                                                                                                                                                           |
+| Code-model client cleanup and nesting                       | [`TypeSpecSerialization`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.Input/src/InputTypes/Serialization/TypeSpecSerialization.cs)                                                                                                                                                                            |
+| Synthesized names and duplicate numbering                   | [`client-model-builder`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/emitter/src/lib/client-model-builder.ts)                                                                                                                                                                                                                                        |
+| Namespace cleanup and root-name selection                   | [`TypeFactory`](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/TypeFactory.cs), [emitter utilities](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/emitter/src/lib/utils.ts)                                                                                                    |

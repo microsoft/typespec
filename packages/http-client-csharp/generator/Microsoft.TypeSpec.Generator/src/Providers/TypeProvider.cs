@@ -21,6 +21,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
     {
         private Lazy<TypeProvider?> _customCodeView;
         private Lazy<TypeProvider?> _lastContractView;
+        private Lazy<TypeProvider?> _lastContractViewForNaming;
         private Lazy<CanonicalTypeProvider> _canonicalView;
         private Lazy<TypeProvider> _specView;
         private Lazy<string?> _declaringTypeName;
@@ -33,6 +34,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _customCodeView = new(() => BuildCustomCodeView());
             _canonicalView = new(BuildCanonicalView);
             _lastContractView = new(() => BuildLastContractView());
+            _lastContractViewForNaming = new(() => LastContractView ?? BuildLastContractViewForNaming());
             _specView = new(BuildSpecView);
             _declaringTypeName = new(() => GetDeclaringTypeName(DeclaringTypeProvider));
             _inputType = inputType;
@@ -68,13 +70,20 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private protected virtual TypeProvider? BuildLastContractView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
+            => BuildLastContractViewCore(generatedTypeName, generatedTypeNamespace, includeExperimental: false);
+
+        private protected virtual TypeProvider? BuildLastContractViewForNaming(string? generatedTypeName = null, string? generatedTypeNamespace = null)
+            => BuildLastContractViewCore(generatedTypeName, generatedTypeNamespace, includeExperimental: true);
+
+        private protected TypeProvider? BuildLastContractViewCore(string? generatedTypeName, string? generatedTypeNamespace, bool includeExperimental)
         {
             var typeNamespace = generatedTypeNamespace ?? CustomCodeView?.Type.Namespace ?? BuildNamespace();
             var typeName = generatedTypeName ?? CustomCodeView?.Name ?? BuildName();
             var lastContractView = CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
                 typeNamespace,
                 typeName,
-                _declaringTypeName.Value);
+                _declaringTypeName.Value,
+                includeExperimental);
             var originalName = BuildOriginalName();
             if (lastContractView is not null || originalName is null)
             {
@@ -90,7 +99,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
             return CodeModelGenerator.Instance.SourceInputModel.FindForTypeInLastContract(
                 typeNamespace,
                 originalName,
-                _declaringTypeName.Value);
+                _declaringTypeName.Value,
+                includeExperimental);
         }
 
         private static string? GetDeclaringTypeName(TypeProvider? declaringTypeProvider)
@@ -111,6 +121,8 @@ namespace Microsoft.TypeSpec.Generator.Providers
         public TypeProvider? CustomCodeView => _customCodeView.Value;
         public TypeProvider? LastContractView => _lastContractView.Value;
         public TypeProvider SpecView => _specView.Value;
+
+        internal TypeProvider? FindLastContractViewForNaming() => _lastContractViewForNaming.Value;
 
         private IReadOnlyList<PropertyProvider> BuildAllCustomProperties()
         {
@@ -528,12 +540,16 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     }
 
                     var identifierName = inputProperty.Name.ToIdentifierName();
+                    var isDateTime = inputProperty.Type.IsDateTimeInputType();
                     // The first exact identity in this pass replaces any stale alias, while a later exact
                     // collision keeps the established first-wins behavior.
                     AddExactName(inputProperty.Name, specProperty);
                     AddExactName(identifierName, specProperty);
                     normalizedNames.Add((
-                        identifierName.NormalizeCSharpAcronyms(inputProperty.Type.IsDateTimeInputType()),
+                        identifierName.NormalizeCSharpName(isDateTime),
+                        specProperty));
+                    normalizedNames.Add((
+                        identifierName.NormalizeCSharpAcronyms(isDateTime),
                         specProperty));
                 }
 
@@ -885,6 +901,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
             _customCodeView = new(() => BuildCustomCodeView());
             _canonicalView = new(BuildCanonicalView);
             _lastContractView = new(() => BuildLastContractView());
+            _lastContractViewForNaming = new(() => LastContractView ?? BuildLastContractViewForNaming());
             _enumValues = null;
             _enumUnderlyingType = null;
             _attributes = null;
@@ -1016,6 +1033,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 name,
                 @namespace);
             _lastContractView = new(lastContractView);
+            _lastContractViewForNaming = new(lastContractView ?? BuildLastContractViewForNaming(
+                name,
+                @namespace));
             name = _customCodeView.Value?.Name ?? lastContractView?.Name ?? name;
             // recalculate declaration modifiers and constructors
             _declarationModifiers = null;
