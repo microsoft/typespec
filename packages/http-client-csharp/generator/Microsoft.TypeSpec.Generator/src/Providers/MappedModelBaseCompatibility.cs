@@ -151,7 +151,12 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 // the framework member's CLR name. Keep that property with its source owner.
                 var projectedNames = mappedBase.MappedInputProperties.SelectMany(property => property.IsExactName
                     ? new[] { property.Name }
-                    : new[] { property.Name.ToIdentifierName(), GetInputPropertyClrName(property) })
+                    : new[]
+                    {
+                        property.Name.ToIdentifierName(),
+                        GetInputPropertyClrName(property),
+                        property.Name.ToIdentifierName().NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType())
+                    })
                     .ToHashSet(StringComparer.Ordinal);
                 bool ClaimsProjectedInput(string name, string? originalName)
                     => projectedNames.Contains(name) || originalName is not null &&
@@ -319,7 +324,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private static string GetInputPropertyClrName(InputModelProperty property)
             => property.IsExactName
                 ? property.Name
-                : property.Name.ToIdentifierName().NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType());
+                : property.Name.ToIdentifierName().NormalizeCSharpName(property.Type.IsDateTimeInputType());
 
         private static bool IsRepresentedByEffectiveMappedProperty(
             CSharpType mappedBase,

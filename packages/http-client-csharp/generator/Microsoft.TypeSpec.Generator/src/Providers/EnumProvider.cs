@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Microsoft.TypeSpec.Generator.Input;
 using Microsoft.TypeSpec.Generator.Input.Extensions;
 using Microsoft.TypeSpec.Generator.Primitives;
@@ -128,6 +129,22 @@ namespace Microsoft.TypeSpec.Generator.Providers
                 .Take(2)
                 .ToArray();
 
+            if (matchingCurrentNames.Length != 1 || matchingLastContractNames.Length != 1)
+            {
+                // Fall back to canonical C# normalization (Url -> Uri and acronyms) per underscore-delimited
+                // segment so published names such as source_url_override, SOURCE_URL_OVERRIDE, and
+                // Source_Url_Override preserve word boundaries before underscores are stripped.
+                var canonicalName = NormalizeNameForBackCompat(generatedName);
+                matchingCurrentNames = generatedNames
+                    .Where(n => NormalizeNameForBackCompat(n).Equals(canonicalName, StringComparison.OrdinalIgnoreCase))
+                    .Take(2)
+                    .ToArray();
+                matchingLastContractNames = lastContractNames
+                    .Where(n => NormalizeNameForBackCompat(n).Equals(canonicalName, StringComparison.OrdinalIgnoreCase))
+                    .Take(2)
+                    .ToArray();
+            }
+
             var backCompatName = matchingCurrentNames.Length == 1 && matchingLastContractNames.Length == 1
                 ? matchingLastContractNames[0]
                 : generatedName;
@@ -148,21 +165,10 @@ namespace Microsoft.TypeSpec.Generator.Providers
             IReadOnlyList<InputEnumTypeValue> inputValues,
             IReadOnlyList<string> lastContractNames)
         {
-            var previousNames = inputValues.Select(v => GetGeneratedValueName(v, lastContractNames)).ToArray();
-            var normalizedNames = new string[previousNames.Length];
-            for (int i = 0; i < previousNames.Length; i++)
+            var normalizedNames = new string[inputValues.Count];
+            for (int i = 0; i < inputValues.Count; i++)
             {
-                var name = previousNames[i];
-                if (inputValues[i].IsExactName || IsCustomizedValueName(name))
-                {
-                    normalizedNames[i] = name;
-                    continue;
-                }
-
-                var normalizedName = name.NormalizeCSharpAcronyms();
-                normalizedNames[i] = lastContractNames.Contains(name, StringComparer.Ordinal) && !IsCustomizedValueName(normalizedName)
-                    ? name
-                    : normalizedName;
+                normalizedNames[i] = GetGeneratedValueName(inputValues[i], lastContractNames);
             }
             return normalizedNames;
         }
@@ -171,21 +177,56 @@ namespace Microsoft.TypeSpec.Generator.Providers
             GetMemberSuppressionAttributes().Any(a => a.ConstructorArguments.Length > 0 &&
                 a.ConstructorArguments[0].Value is string suppressedName && suppressedName == name);
 
-        private static string GetGeneratedValueName(
+        private string GetGeneratedValueName(
             InputEnumTypeValue inputValue,
             IReadOnlyList<string> lastContractNames)
         {
-            var generatedName = inputValue.IsExactName ? inputValue.Name : inputValue.Name.ToIdentifierName();
             if (inputValue.IsExactName)
             {
-                return generatedName;
+                return inputValue.Name;
             }
 
-            var normalizedName = generatedName.NormalizeCSharpUrlSuffix();
-            return normalizedName == generatedName ||
-                lastContractNames.Contains(generatedName, StringComparer.Ordinal)
-                    ? generatedName
-                    : normalizedName;
+            var rawName = inputValue.Name.ToIdentifierName();
+            var canonicalName = rawName.NormalizeCSharpName();
+            if (canonicalName == rawName || IsCustomizedValueName(canonicalName))
+            {
+                return canonicalName;
+            }
+
+            return rawName.FindLegacyCSharpName(canonicalName, IsCustomizedValueName)
+                ?? rawName.FindLegacyCSharpName(canonicalName, n => lastContractNames.Contains(n, StringComparer.Ordinal))
+                ?? canonicalName;
+        }
+
+        private static string NormalizeNameForBackCompat(string name)
+        {
+            if (!name.Contains('_'))
+            {
+                return NormalizeBackCompatSegment(name);
+            }
+
+            var builder = new StringBuilder(name.Length);
+            foreach (var segment in name.Split('_', StringSplitOptions.RemoveEmptyEntries))
+            {
+                builder.Append(NormalizeBackCompatSegment(segment));
+            }
+            return builder.ToString();
+        }
+
+        private static string NormalizeBackCompatSegment(string segment)
+        {
+            var hasLower = false;
+            foreach (var c in segment)
+            {
+                if (char.IsLower(c))
+                {
+                    hasLower = true;
+                    break;
+                }
+            }
+
+            var candidate = hasLower ? segment : segment.ToLowerInvariant();
+            return candidate.NormalizeCSharpName(useCamelCase: true);
         }
 
         protected override bool GetIsEnum() => true;

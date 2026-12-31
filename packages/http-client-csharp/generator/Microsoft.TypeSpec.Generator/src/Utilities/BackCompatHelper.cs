@@ -1177,5 +1177,55 @@ namespace Microsoft.TypeSpec.Generator.Utilities
                 }
             }
         }
+
+        internal static bool TryFindMatchingParameter(
+            ParameterProvider target,
+            IReadOnlyList<ParameterProvider> targetParameters,
+            IReadOnlyList<ParameterProvider> candidates,
+            out ParameterProvider? matchedParameter)
+        {
+            var exactName = target.Name.ToVariableName();
+            matchedParameter = candidates.FirstOrDefault(p => p.Name.ToVariableName().Equals(exactName, StringComparison.Ordinal));
+            if (matchedParameter is not null)
+            {
+                return true;
+            }
+
+            matchedParameter = candidates.FirstOrDefault(p =>
+                ParameterNamesMatch(target.Name, p.Name, targetParameters, candidates));
+            return matchedParameter is not null;
+        }
+
+        private static bool ParameterNamesMatch(
+            string currentName,
+            string previousName,
+            IReadOnlyList<ParameterProvider> currentParameters,
+            IReadOnlyList<ParameterProvider> previousParameters)
+        {
+            var currentVariableName = currentName.ToVariableName();
+            var previousVariableName = previousName.ToVariableName();
+            if (currentVariableName.Equals(previousVariableName, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            var normalized = MethodSignatureHelper.NormalizeParameterName(currentVariableName);
+            return normalized.Equals(MethodSignatureHelper.NormalizeParameterName(previousVariableName), StringComparison.OrdinalIgnoreCase) &&
+                CountMatchingNormalizedParameters(currentParameters, normalized) == 1 &&
+                CountMatchingNormalizedParameters(previousParameters, normalized) == 1;
+
+            static int CountMatchingNormalizedParameters(IReadOnlyList<ParameterProvider> parameters, string normalizedName)
+            {
+                int count = 0;
+                for (int i = 0; i < parameters.Count; i++)
+                {
+                    if (MethodSignatureHelper.NormalizeParameterName(parameters[i].Name).Equals(normalizedName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
     }
 }

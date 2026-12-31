@@ -65,6 +65,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
 
         private protected sealed override NamedTypeSymbolProvider? BuildCustomCodeView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => null;
         private protected sealed override TypeProvider? BuildLastContractView(string? generatedTypeName = default, string? generatedTypeNamespace = default) => null;
+        private protected sealed override TypeProvider? BuildLastContractViewForNaming(string? generatedTypeName = default, string? generatedTypeNamespace = default) => null;
 
         protected override CSharpType[] GetTypeArguments() =>
             [.. _namedTypeSymbol.TypeParameters.Select(parameter => parameter.GetCSharpType())];

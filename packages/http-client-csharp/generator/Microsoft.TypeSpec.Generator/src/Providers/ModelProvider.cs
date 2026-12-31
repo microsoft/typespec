@@ -520,14 +520,20 @@ namespace Microsoft.TypeSpec.Generator.Providers
         }
 
         private protected override TypeProvider? BuildLastContractView(string? generatedTypeName = null, string? generatedTypeNamespace = null)
+            => BuildModelLastContractView(generatedTypeName, generatedTypeNamespace, includeExperimental: false);
+
+        private protected override TypeProvider? BuildLastContractViewForNaming(string? generatedTypeName = null, string? generatedTypeNamespace = null)
+            => BuildModelLastContractView(generatedTypeName, generatedTypeNamespace, includeExperimental: true);
+
+        private TypeProvider? BuildModelLastContractView(string? generatedTypeName, string? generatedTypeNamespace, bool includeExperimental)
         {
             var typeNamespace = generatedTypeNamespace ?? CustomCodeView?.Type.Namespace ?? BuildNamespace();
             var typeName = generatedTypeName ?? CustomCodeView?.Name ?? BuildName();
-            var lastContractView = base.BuildLastContractView(typeName, typeNamespace);
+            var lastContractView = BuildLastContractViewCore(typeName, typeNamespace, includeExperimental);
             return lastContractView ?? BuildModelSuffixFallbackView(
                 typeName,
                 typeNamespace,
-                (name, ns) => base.BuildLastContractView(name, ns));
+                (name, ns) => BuildLastContractViewCore(name, ns, includeExperimental));
         }
 
         private TypeProvider? BuildModelSuffixFallbackView(
@@ -1694,6 +1700,7 @@ namespace Microsoft.TypeSpec.Generator.Providers
         private Dictionary<string, PropertyProvider> BuildRestorablePropertyLookup()
         {
             var lookup = new Dictionary<string, PropertyProvider>();
+            var restorableProperties = new List<PropertyProvider>();
             var memberNames = new HashSet<string>();
             foreach (var model in new[] { this }.Concat(EnumerateBaseModelProviders()))
             {
@@ -1729,18 +1736,33 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         continue;
                     }
 
+                    restorableProperties.Add(property);
                     lookup.TryAdd(property.AsParameter.Name, property);
-
-                    if (property.OriginalName != null)
-                    {
-                        lookup.TryAdd(property.OriginalName.ToVariableName(), property);
-                    }
                 }
 
                 memberNames.UnionWith(model.CanonicalView.Fields.Select(field => field.Name));
                 if (model.CustomCodeView is NamedTypeSymbolProvider customCode)
                 {
                     memberNames.UnionWith(customCode.DeclaredMemberNames);
+                }
+            }
+
+            // Register legacy/raw aliases in a second pass so an earlier property's alias
+            // cannot shadow a later property's actual emitted parameter name.
+            foreach (var property in restorableProperties)
+            {
+                if (property.OriginalName != null)
+                {
+                    lookup.TryAdd(property.OriginalName.ToVariableName(), property);
+                    lookup.TryAdd(property.OriginalName.NormalizeCSharpAcronyms().ToVariableName(), property);
+                }
+
+                if (property.InputProperty is { IsExactName: false } inputProperty)
+                {
+                    var identifier = inputProperty.Name.ToIdentifierName();
+                    var isDateTime = inputProperty.Type.IsDateTimeInputType();
+                    lookup.TryAdd(identifier.ToVariableName(), property);
+                    lookup.TryAdd(identifier.NormalizeCSharpAcronyms(isDateTime).ToVariableName(), property);
                 }
             }
 

@@ -651,7 +651,11 @@ namespace Microsoft.TypeSpec.Generator.Providers
                     continue;
                 }
 
-                var factoryParam = factoryMethodSignature.Parameters.FirstOrDefault(p => p.Name.Equals(ctorParam.Name));
+                BackCompatHelper.TryFindMatchingParameter(
+                    ctorParam,
+                    modelCtorFullSignature.Parameters,
+                    factoryMethodSignature.Parameters,
+                    out var factoryParam);
                 var defaultExpression = ctorParam.DefaultValue ?? Default;
                 if (factoryParam == null)
                 {

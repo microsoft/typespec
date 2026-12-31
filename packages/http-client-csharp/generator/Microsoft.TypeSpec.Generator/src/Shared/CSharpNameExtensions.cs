@@ -207,10 +207,140 @@ namespace Microsoft.TypeSpec.Generator.Utilities
             InputNullableType nullableType => IsDateTimeInputType(nullableType.Type),
             _ => false
         };
+
+        public static string NormalizeCSharpName(this string name, bool normalizeDateTimeSuffix = false, bool useCamelCase = false)
+        {
+            if (normalizeDateTimeSuffix)
+            {
+                name = name.NormalizeDateTimeSuffix();
+            }
+
+            return name
+                .NormalizeCSharpUrl(useCamelCase: useCamelCase)
+                .NormalizeCSharpAcronyms(useCamelCase: useCamelCase);
+        }
+
+        [return: NotNullIfNotNull(nameof(name))]
+        public static string? NormalizeCSharpUrl(this string? name, bool useCamelCase = false)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length < 3)
+            {
+                return name;
+            }
+
+            StringBuilder? normalizedName = null;
+            int segmentStart = 0;
+
+            for (int index = 0; index <= name.Length - 3; index++)
+            {
+                bool isAllCaps;
+                if (name.AsSpan(index, 3).Equals("Url", StringComparison.Ordinal))
+                {
+                    isAllCaps = false;
+                }
+                else if (name.AsSpan(index, 3).Equals("URL", StringComparison.Ordinal))
+                {
+                    if (index > 0 && char.IsUpper(name[index - 1]))
+                    {
+                        continue;
+                    }
+                    isAllCaps = true;
+                }
+                else if (useCamelCase && index == 0 && name.AsSpan(0, 3).Equals("url", StringComparison.Ordinal))
+                {
+                    isAllCaps = false;
+                }
+                else
+                {
+                    continue;
+                }
+
+                int end = index + 3;
+                bool isPlural = false;
+                if (end < name.Length && name[end] == 's')
+                {
+                    int pluralEnd = end + 1;
+                    if (pluralEnd == name.Length || char.IsUpper(name[pluralEnd]) || char.IsDigit(name[pluralEnd]))
+                    {
+                        isPlural = true;
+                        end = pluralEnd;
+                    }
+                    else
+                    {
+                        continue;
+                    }
+                }
+                else if (end < name.Length)
+                {
+                    if (isAllCaps)
+                    {
+                        if (!char.IsDigit(name[end]) &&
+                            !(end + 1 < name.Length && char.IsUpper(name[end]) && char.IsLower(name[end + 1])))
+                        {
+                            continue;
+                        }
+                    }
+                    else if (!char.IsUpper(name[end]) && !char.IsDigit(name[end]))
+                    {
+                        continue;
+                    }
+                }
+
+                normalizedName ??= new StringBuilder(name.Length);
+                normalizedName.Append(name, segmentStart, index - segmentStart);
+                bool useLower = useCamelCase && index == 0;
+                normalizedName.Append(isPlural ? (useLower ? "uris" : "Uris") : (useLower ? "uri" : "Uri"));
+                segmentStart = end;
+                index = end - 1;
+            }
+
+            if (normalizedName is null)
+            {
+                return name;
+            }
+
+            normalizedName.Append(name, segmentStart, name.Length - segmentStart);
+            return normalizedName.ToString();
+        }
+
         [return: NotNullIfNotNull(nameof(name))]
         public static string? NormalizeCSharpUrlSuffix(this string? name)
             => !string.IsNullOrEmpty(name) && name.EndsWith("Url", StringComparison.Ordinal)
                 ? $"{name.Substring(0, name.Length - 3)}Uri"
                 : name;
+
+        public static string? FindLegacyCSharpName(this string rawName, string canonicalName, Func<string, bool> predicate)
+        {
+            if (rawName == canonicalName)
+            {
+                return null;
+            }
+
+            if (predicate(rawName))
+            {
+                return rawName;
+            }
+
+            var urlSuffixName = rawName.NormalizeCSharpUrlSuffix();
+            var urlSuffixAcronymName = urlSuffixName.NormalizeCSharpAcronyms();
+            var rawAcronymName = rawName.NormalizeCSharpAcronyms();
+            ReadOnlySpan<string> candidates = [urlSuffixName, urlSuffixAcronymName, rawAcronymName];
+
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                var candidate = candidates[i];
+                if (candidate == rawName || candidate == canonicalName || candidates[..i].Contains(candidate))
+                {
+                    continue;
+                }
+
+                if (predicate(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
     }
 }

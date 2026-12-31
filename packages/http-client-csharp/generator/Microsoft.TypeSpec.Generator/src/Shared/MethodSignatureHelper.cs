@@ -88,9 +88,6 @@ namespace Microsoft.TypeSpec.Generator
             matchedParameters = ordered;
             return true;
 
-            static string NormalizeParameterName(string name)
-                => name.NormalizeCSharpAcronyms(useCamelCase: true).ToVariableName();
-
             static void AddAlias(Dictionary<string, ParameterProvider?> aliases, string name, ParameterProvider parameter)
             {
                 if (aliases.TryGetValue(name, out var existing) && !ReferenceEquals(existing, parameter))
@@ -103,6 +100,9 @@ namespace Microsoft.TypeSpec.Generator
                 }
             }
         }
+
+        internal static string NormalizeParameterName(string name)
+            => name.NormalizeCSharpName(useCamelCase: true).ToVariableName();
 
         internal static bool HaveSameParametersInSameOrder(MethodSignature method1, MethodSignature method2)
         {

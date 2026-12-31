@@ -227,6 +227,87 @@ namespace Microsoft.TypeSpec.Generator.Tests.Providers
             Assert.AreEqual(expectedName, property.AsVariableExpression.Declaration.RequestedName);
         }
 
+        [TestCase("DownloadUrl", false, "DownloadUri", "downloadUri")]
+        [TestCase("SourceUrlOverride", false, "SourceUriOverride", "sourceUriOverride")]
+        [TestCase("CallbackUrls", false, "CallbackUris", "callbackUris")]
+        [TestCase("IpUrl", false, "IPUri", "ipUri")]
+        [TestCase("CurlCommand", false, "CurlCommand", "curlCommand")]
+        [TestCase("DownloadUrl", true, "DownloadUrl", "downloadUrl")]
+        public void TestPropertyNameNormalizesUrlAndPreservesWireName(
+            string inputName,
+            bool isExactName,
+            string expectedName,
+            string expectedParameterName)
+        {
+            var inputProperty = InputFactory.Property(
+                inputName,
+                InputPrimitiveType.String,
+                wireName: inputName.ToVariableName(),
+                isRequired: true,
+                isExactName: isExactName);
+            InputFactory.Model("TestModel", properties: [inputProperty]);
+
+            var property = new PropertyProvider(inputProperty, new TestTypeProvider());
+
+            Assert.AreEqual(expectedName, property.Name);
+            Assert.AreEqual(expectedParameterName, property.AsParameter.Name);
+            Assert.AreEqual(expectedParameterName, property.AsParameter.AsVariable().Declaration.RequestedName);
+            Assert.AreEqual(inputName.ToVariableName(), property.WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public void TestPropertyNameComposesDateTimeAndUrlNormalization()
+        {
+            var dateTime = new InputDateTimeType(
+                DateTimeKnownEncoding.Rfc3339,
+                "utcDateTime",
+                "TypeSpec.utcDateTime",
+                InputPrimitiveType.String);
+            var inputProperty = InputFactory.Property("urlStartTime", dateTime, wireName: "urlStartTime", isRequired: true);
+            InputFactory.Model("TestModel", properties: [inputProperty]);
+
+            var property = new PropertyProvider(inputProperty, new TestTypeProvider());
+
+            Assert.AreEqual("UriStartsOn", property.Name);
+            Assert.AreEqual("uriStartsOn", property.AsParameter.Name);
+            Assert.AreEqual("urlStartTime", property.WireInfo?.SerializedName);
+        }
+
+        [Test]
+        public void TestSystemObjectModelProviderPreservesUrlPropertyName()
+        {
+            var systemInputModel = InputFactory.Model(
+                "ExternalUrlModel",
+                properties:
+                [
+                    InputFactory.Property("downloadUrl", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("ipUrl", InputPrimitiveType.String, isRequired: true),
+                ]);
+            var generatedInputModel = InputFactory.Model(
+                "GeneratedUrlModel",
+                properties:
+                [
+                    InputFactory.Property("downloadUrl", InputPrimitiveType.String, isRequired: true),
+                    InputFactory.Property("ipUrl", InputPrimitiveType.String, isRequired: true),
+                ]);
+
+            var systemModelProvider = new SystemObjectModelProvider(new CSharpType(typeof(ExternalUrlModel)), systemInputModel);
+            var generatedModelProvider = new ModelProvider(generatedInputModel);
+
+            CollectionAssert.AreEqual(
+                new[] { "DownloadUrl", "IPUrl" },
+                systemModelProvider.Properties.Select(p => p.Name));
+            CollectionAssert.AreEqual(
+                new[] { "DownloadUri", "IPUri" },
+                generatedModelProvider.Properties.Select(p => p.Name));
+        }
+
+        private sealed class ExternalUrlModel
+        {
+            public string DownloadUrl { get; set; } = string.Empty;
+            public string IPUrl { get; set; } = string.Empty;
+        }
+
         [Test]
         public async Task TestPropertyNamePreservesLastContractDateTimeSuffix()
         {

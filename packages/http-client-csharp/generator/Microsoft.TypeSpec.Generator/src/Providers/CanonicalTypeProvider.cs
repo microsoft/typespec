@@ -46,7 +46,9 @@ namespace Microsoft.TypeSpec.Generator.Providers
             foreach (var property in _specProperties.Where(p => !p.IsExactName))
             {
                 var name = property.Name.ToIdentifierName();
-                _specPropertiesMap.TryAdd(name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType()), property);
+                var isDateTime = property.Type.IsDateTimeInputType();
+                _specPropertiesMap.TryAdd(name.NormalizeCSharpName(isDateTime), property);
+                _specPropertiesMap.TryAdd(name.NormalizeCSharpAcronyms(isDateTime), property);
             }
             _serializedNameMap = BuildSerializationNameMap();
             _renamedProperties = (_generatedTypeProvider.CustomCodeView?.Properties ?? [])
@@ -75,11 +77,14 @@ namespace Microsoft.TypeSpec.Generator.Providers
                         continue;
                     }
                     var name = property.IsExactName ? property.Name : property.Name.ToIdentifierName();
+                    var isDateTime = !property.IsExactName && property.Type.IsDateTimeInputType();
                     // CodeGenMember accepts raw spec names as well as C# names. The emitted name already
                     // respects IsExactName, including the enclosing-type collision suffix.
                     if (replacements.Contains(property.Name) || replacements.Contains(name) ||
                         replacements.Contains(generatedProperty.Name) ||
-                        (!property.IsExactName && replacements.Contains(name.NormalizeCSharpAcronyms(property.Type.IsDateTimeInputType()))))
+                        (!property.IsExactName &&
+                         (replacements.Contains(name.NormalizeCSharpName(isDateTime)) ||
+                          replacements.Contains(name.NormalizeCSharpAcronyms(isDateTime)))))
                     {
                         result.Add((property, generatedProperty.Name));
                     }
