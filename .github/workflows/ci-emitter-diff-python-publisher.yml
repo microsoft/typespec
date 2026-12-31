@@ -1,0 +1,134 @@
+name: "python / emitter diff publisher"
+
+# Publishes the producer's HTML diff to the PR's Artifacts tab (preview).
+# The artifact is untrusted data: never check out, build, or execute PR code or the
+# downloaded HTML here. Resolve the PR from trusted workflow_run metadata only.
+on:
+  workflow_run:
+    workflows: ["python / emitter diff"]
+    types:
+      - completed
+
+permissions:
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: python-emitter-diff-publish-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  publisher:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve PR and HTML artifact
+        id: resolve
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+            if (run.path !== '.github/workflows/ci-emitter-diff-python.yml') {
+              throw new Error('Unexpected producer workflow path.');
+            }
+            if (run.conclusion !== 'success') {
+              // A failed producer is already red on the PR; its logs hold the error.
+              core.info(`Not publishing: producer run concluded ${run.conclusion}.`);
+              return;
+            }
+            const headSha = run.head_sha;
+            const headBranch = run.head_branch;
+            const headRepo = run.head_repository?.full_name;
+            const headOwner = run.head_repository?.owner?.login;
+            if (!headSha || !headBranch || !headRepo || !headOwner) {
+              throw new Error('workflow_run is missing trusted head repository information.');
+            }
+            // Fork runs have empty pull_requests; commit association lookup also
+            // misses fork commits that have not been merged into the base repo.
+            const prs = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', head: `${headOwner}:${headBranch}`, per_page: 100,
+            });
+            const matches = prs.filter((pr) =>
+              pr.state === 'open' &&
+              pr.head.sha === headSha &&
+              pr.head.ref === headBranch &&
+              pr.head.repo?.full_name === headRepo &&
+              pr.base.repo?.full_name === `${owner}/${repo}`
+            );
+            if (matches.length !== 1) {
+              core.info(`Skipping stale, closed, missing, or ambiguous PR: found ${matches.length} exact matches.`);
+              return;
+            }
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              owner, repo, run_id: run.id, per_page: 100,
+            });
+            const htmls = artifacts.filter((artifact) => artifact.name === 'emitter-diff.html');
+            if (htmls.length !== 1 || htmls[0].expired) {
+              throw new Error(`Expected one unexpired emitter-diff.html artifact; found ${htmls.length}.`);
+            }
+            core.setOutput('pr', String(matches[0].number));
+            core.setOutput('html', String(htmls[0].id));
+
+      # Untrusted data: never executed, only validated and sent to the API as text.
+      - name: Download HTML diff artifact
+        if: steps.resolve.outputs.html != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.resolve.outputs.html }}
+          merge-multiple: true
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/emitter-diff-html
+
+      - name: Publish PR artifact
+        if: steps.resolve.outputs.html != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.resolve.outputs.pr }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+            const pull_number = Number(process.env.PR_NUMBER);
+            if (!Number.isSafeInteger(pull_number) || pull_number <= 0) {
+              throw new Error('Invalid trusted PR number.');
+            }
+            const file = path.join(process.env.RUNNER_TEMP, 'emitter-diff-html', 'emitter-diff.html');
+            const stat = fs.lstatSync(file);
+            if (!stat.isFile() || stat.size === 0 || stat.size > 10 * 1024 * 1024) {
+              throw new Error('HTML diff must be a nonempty regular file of at most 10 MiB.');
+            }
+            // Reading as utf8 turns invalid bytes into U+FFFD; refuse those and NULs
+            // (gh-pr-artifact does too) rather than publish silently altered content.
+            const html = fs.readFileSync(file, 'utf8');
+            if (html.includes('\uFFFD') || html.includes('\0') || !html.trim()) {
+              throw new Error('HTML diff must be nonempty UTF-8 text without NUL bytes.');
+            }
+            // Recheck immediately before writing: never publish an older run's report
+            // over a PR whose head has since moved, or to a closed/retargeted PR.
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+            if (pr.state !== 'open' || pr.head.sha !== run.head_sha ||
+                pr.head.ref !== run.head_branch ||
+                pr.head.repo?.full_name !== run.head_repository.full_name ||
+                pr.base.repo?.full_name !== `${owner}/${repo}`) {
+              core.info('Skipping PR that closed or changed head while preparing the report.');
+              return;
+            }
+            // JSON body ({ type, body, commit_oid }), per the REST docs and gh-pr-artifact.
+            // Same name updates the existing artifact; commit_oid ties this version to the head.
+            const { data } = await github.request('PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{name}', {
+              owner, repo, pull_number, name: 'python-emitter-diff',
+              type: 'embedded_html',
+              body: html,
+              commit_oid: run.head_sha,
+              headers: {
+                accept: 'application/vnd.github+json',
+                'content-type': 'application/json; charset=utf-8',
+                'X-GitHub-Api-Version': '2026-03-10',
+              },
+            });
+            const page = Number.isSafeInteger(data?.number) && data.number > 0 ? `/${data.number}` : '';
+            core.notice(`Published python-emitter-diff for ${run.head_sha}: ${context.serverUrl}/${owner}/${repo}/pull/${pull_number}/artifacts${page}`);
