@@ -1194,5 +1194,295 @@ namespace SampleTypeSpec
 
             return new UnionAdditionalProperties(additionalProperties, additionalInt32Properties, additionalBooleanProperties, additionalBinaryDataProperties: null);
         }
+
+        /// <summary> The CustomBagLeaf. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <param name="leaf"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.CustomBagLeaf"/> instance for mocking. </returns>
+        public static CustomBagLeaf CustomBagLeaf(string name = default, IDictionary<string, BinaryData> additionalProperties = default, string leaf = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new CustomBagLeaf(name, additionalProperties, leaf);
+        }
+
+        /// <summary> The CustomBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.CustomBag"/> instance for mocking. </returns>
+        public static CustomBag CustomBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new CustomBag(name, additionalProperties);
+        }
+
+        /// <summary> The RenamedBagLeaf. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <param name="leaf"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.RenamedBagLeaf"/> instance for mocking. </returns>
+        public static RenamedBagLeaf RenamedBagLeaf(string name = default, IDictionary<string, BinaryData> additionalProperties = default, string leaf = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new RenamedBagLeaf(name, additionalProperties, leaf);
+        }
+
+        /// <summary> The RenamedBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.RenamedBag"/> instance for mocking. </returns>
+        public static RenamedBag RenamedBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new RenamedBag(name, additionalProperties);
+        }
+
+        /// <summary> The OutputCustomBagLeaf. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <param name="leaf"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OutputCustomBagLeaf"/> instance for mocking. </returns>
+        public static OutputCustomBagLeaf OutputCustomBagLeaf(string name = default, IReadOnlyDictionary<string, BinaryData> additionalProperties = default, string leaf = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new OutputCustomBagLeaf(name, additionalProperties, leaf);
+        }
+
+        /// <summary> The OutputCustomBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OutputCustomBag"/> instance for mocking. </returns>
+        public static OutputCustomBag OutputCustomBag(string name = default, IReadOnlyDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new OutputCustomBag(name, additionalProperties);
+        }
+
+        /// <summary> The OutputRenamedBagLeaf. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <param name="leaf"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OutputRenamedBagLeaf"/> instance for mocking. </returns>
+        public static OutputRenamedBagLeaf OutputRenamedBagLeaf(string name = default, IReadOnlyDictionary<string, BinaryData> additionalProperties = default, string leaf = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new OutputRenamedBagLeaf(name, additionalProperties, leaf);
+        }
+
+        /// <summary> The OutputRenamedBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.OutputRenamedBag"/> instance for mocking. </returns>
+        public static OutputRenamedBag OutputRenamedBag(string name = default, IReadOnlyDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new OutputRenamedBag(name, additionalProperties);
+        }
+
+        /// <summary> The FilteredBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.FilteredBag"/> instance for mocking. </returns>
+        public static FilteredBag FilteredBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new FilteredBag(name, additionalProperties);
+        }
+
+        /// <summary> The ArrayBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ArrayBag"/> instance for mocking. </returns>
+        public static ArrayBag ArrayBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new ArrayBag(name, additionalProperties);
+        }
+
+        /// <summary> The ConflictBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ConflictBag"/> instance for mocking. </returns>
+        public static ConflictBag ConflictBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new ConflictBag(name, additionalProperties);
+        }
+
+        /// <summary> The KeywordBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.KeywordBag"/> instance for mocking. </returns>
+        public static KeywordBag KeywordBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new KeywordBag(name, additionalProperties);
+        }
+
+        /// <summary> The RefStructBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.RefStructBag"/> instance for mocking. </returns>
+        public static RefStructBag RefStructBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new RefStructBag(name, additionalProperties);
+        }
+
+        /// <summary> The NullableStructBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullableStructBag"/> instance for mocking. </returns>
+        public static NullableStructBag NullableStructBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new NullableStructBag(name, additionalProperties);
+        }
+
+        /// <summary> The InheritedEnumeratorBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.InheritedEnumeratorBag"/> instance for mocking. </returns>
+        public static InheritedEnumeratorBag InheritedEnumeratorBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new InheritedEnumeratorBag(name, additionalProperties);
+        }
+
+        /// <summary> The ObliviousBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ObliviousBag"/> instance for mocking. </returns>
+        public static ObliviousBag ObliviousBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new ObliviousBag(name, additionalProperties);
+        }
+
+        /// <summary> The InterfaceEnumeratorBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.InterfaceEnumeratorBag"/> instance for mocking. </returns>
+        public static InterfaceEnumeratorBag InterfaceEnumeratorBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new InterfaceEnumeratorBag(name, additionalProperties);
+        }
+
+        /// <summary> The PatternOnlyBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.PatternOnlyBag"/> instance for mocking. </returns>
+        public static PatternOnlyBag PatternOnlyBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new PatternOnlyBag(name, additionalProperties);
+        }
+
+        /// <summary> The ExperimentalBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ExperimentalBag"/> instance for mocking. </returns>
+        public static ExperimentalBag ExperimentalBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new ExperimentalBag(name, additionalProperties);
+        }
+
+        /// <summary> The PlainPatternBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.PlainPatternBag"/> instance for mocking. </returns>
+        public static PlainPatternBag PlainPatternBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new PlainPatternBag(name, additionalProperties);
+        }
+
+        /// <summary> The NullablePatternBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullablePatternBag"/> instance for mocking. </returns>
+        public static NullablePatternBag NullablePatternBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new NullablePatternBag(name, additionalProperties);
+        }
+
+        /// <summary> The NullBackingBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullBackingBag"/> instance for mocking. </returns>
+        public static NullBackingBag NullBackingBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new NullBackingBag(name, additionalProperties);
+        }
+
+        /// <summary> The ScalarBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.ScalarBag"/> instance for mocking. </returns>
+        public static ScalarBag ScalarBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new ScalarBag(name, additionalProperties);
+        }
+
+        /// <summary> The WrongValueBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.WrongValueBag"/> instance for mocking. </returns>
+        public static WrongValueBag WrongValueBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new WrongValueBag(name, additionalProperties);
+        }
+
+        /// <summary> The NullableBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.NullableBag"/> instance for mocking. </returns>
+        public static NullableBag NullableBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new NullableBag(name, additionalProperties);
+        }
+
+        /// <summary> The WrappedBag. </summary>
+        /// <param name="name"></param>
+        /// <param name="additionalProperties"></param>
+        /// <returns> A new <see cref="SampleTypeSpec.WrappedBag"/> instance for mocking. </returns>
+        public static WrappedBag WrappedBag(string name = default, IDictionary<string, BinaryData> additionalProperties = default)
+        {
+            additionalProperties ??= new ChangeTrackingDictionary<string, BinaryData>();
+
+            return new WrappedBag(name, additionalProperties);
+        }
     }
 }

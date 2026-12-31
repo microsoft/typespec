@@ -13,6 +13,8 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.TypeSpec.Generator.ClientModel.Primitives;
 using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.ClientModel.Utilities;
@@ -2983,32 +2985,99 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
 
         private MethodBodyStatement CreateWriteAdditionalPropertiesStatement()
         {
-            if (_inputModel.AdditionalProperties == null || AdditionalProperties.Length == 0)
+            if (_inputModel.AdditionalProperties == null)
             {
                 return MethodBodyStatement.Empty;
             }
 
-            var statements = new MethodBodyStatement[AdditionalProperties.Length];
-            for (int i = 0; i < AdditionalProperties.Length; i++)
+            var properties = AdditionalProperties.Select(p => (Property: p, Custom: (PropertyProvider?)null)).ToList();
+            var binaryProperty = _additionalBinaryDataProperty.Value;
+            if (binaryProperty is { IsAdditionalProperties: true } && binaryProperty.EnclosingType == _model &&
+                !AdditionalProperties.Contains(binaryProperty))
             {
-                var additionalPropertiesProperty = AdditionalProperties[i];
+                properties.Add((binaryProperty, GetCustomizedAdditionalProperty(binaryProperty)));
+            }
+
+            var statements = new MethodBodyStatement[properties.Count];
+            for (int i = 0; i < properties.Count; i++)
+            {
+                var (additionalPropertiesProperty, customProperty) = properties[i];
                 var tKey = additionalPropertiesProperty.Type.Arguments[0];
                 var tValue = additionalPropertiesProperty.Type.Arguments[1];
                 var serializedName = additionalPropertiesProperty.WireInfo?.SerializedName ?? additionalPropertiesProperty.Name;
-                // generate serialization statements for each key-value pair in the additional properties dictionary
-                var forEachStatement = new ForEachStatement("item", additionalPropertiesProperty.AsDictionary(tKey, tValue), out KeyValuePairExpression item)
+                var suppressions = ExperimentalApiHelpers.GetMemberSuppressions(additionalPropertiesProperty);
+                ValueExpression collection = customProperty == null && additionalPropertiesProperty == binaryProperty &&
+                    !AdditionalProperties.Contains(additionalPropertiesProperty)
+                    ? EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue)
+                    : additionalPropertiesProperty;
+                MethodBodyStatement? conditionalLoop = null;
+                if (customProperty != null)
                 {
-                    CreateExternalPropertyReplacementKeyFilters(item),
-                    _utf8JsonWriterSnippet.WritePropertyName(item.Key),
-                    tValue.IsNullable
-                        ? CreateNullCheckAndSerializationStatement(tValue, item.Value, SerializationFormat.Default, serializedName)
-                        : CreateSerializationStatement(tValue, item.Value, SerializationFormat.Default, serializedName),
-                };
-                statements[i] = ExperimentalApiHelpers.Suppress(forEachStatement,
-                    ExperimentalApiHelpers.GetMemberSuppressions(additionalPropertiesProperty));
+                    var enumerableType = new CSharpType(typeof(IEnumerable<>), new CSharpType(typeof(KeyValuePair<,>), tKey, tValue));
+                    if (IsCompatibleAdditionalPropertiesGetter(customProperty, tValue, out var nullable, out var directEnumeration, out var enumerationSuppressions))
+                    {
+                        suppressions = ExperimentalApiHelpers.MergeSuppressions(suppressions,
+                            ExperimentalApiHelpers.GetMemberSuppressions(customProperty), enumerationSuppressions);
+                        var memberName = SyntaxFacts.GetKeywordKind(customProperty.Name) != SyntaxKind.None
+                            ? $"@{customProperty.Name}"
+                            : customProperty.Name;
+                        collection = This.Property(memberName);
+                        if (nullable && directEnumeration)
+                        {
+                            var view = new VariableExpression(customProperty.Type.WithNullable(false), "additionalPropertiesView");
+                            var condition = collection.Is(new KeywordExpression("{ }", view));
+                            conditionalLoop = new IfElseStatement(condition,
+                                CreateWriteAdditionalPropertiesLoop(view, tKey, tValue, serializedName),
+                                CreateWriteAdditionalPropertiesLoop(EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue), tKey, tValue, serializedName));
+                        }
+                        else if (nullable && customProperty.Type.IsValueType)
+                        {
+                            var view = new VariableExpression(customProperty.Type.WithNullable(false), "additionalPropertiesView");
+                            var condition = collection.Is(new KeywordExpression("{ }", view));
+                            collection = new TernaryConditionalExpression(condition, view.CastTo(enumerableType),
+                                EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue));
+                        }
+                        else
+                        {
+                            if (!directEnumeration && !customProperty.Type.IsDictionary && !customProperty.Type.Equals(enumerableType))
+                            {
+                                collection = collection.CastTo(enumerableType);
+                            }
+                            if (nullable)
+                            {
+                                collection = collection.CastTo(enumerableType).NullCoalesce(additionalPropertiesProperty.BackingField!)
+                                    .NullCoalesce(ArrayEmpty(new CSharpType(typeof(KeyValuePair<,>), tKey, tValue)));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        collection = EmptyAdditionalPropertiesIfNull(additionalPropertiesProperty.BackingField!, tKey, tValue);
+                    }
+                }
+                statements[i] = ExperimentalApiHelpers.Suppress(
+                    conditionalLoop ?? CreateWriteAdditionalPropertiesLoop(collection, tKey, tValue, serializedName), suppressions);
             }
 
             return statements;
+        }
+
+        private static ValueExpression EmptyAdditionalPropertiesIfNull(ValueExpression collection, CSharpType keyType, CSharpType valueType)
+        {
+            var itemType = new CSharpType(typeof(KeyValuePair<,>), keyType, valueType);
+            return collection.CastTo(new CSharpType(typeof(IEnumerable<>), itemType)).NullCoalesce(ArrayEmpty(itemType));
+        }
+
+        private MethodBodyStatement CreateWriteAdditionalPropertiesLoop(ValueExpression collection, CSharpType keyType, CSharpType valueType, string serializedName)
+        {
+            return new ForEachStatement("item", collection.AsDictionary(keyType, valueType), out KeyValuePairExpression item)
+            {
+                CreateExternalPropertyReplacementKeyFilters(item),
+                _utf8JsonWriterSnippet.WritePropertyName(item.Key),
+                valueType.IsNullable
+                    ? CreateNullCheckAndSerializationStatement(valueType, item.Value, SerializationFormat.Default, serializedName)
+                    : CreateSerializationStatement(valueType, item.Value, SerializationFormat.Default, serializedName),
+            };
         }
 
         /// <summary>
@@ -3030,10 +3099,152 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
         {
             PropertyProvider? property = _model.Properties.FirstOrDefault(
                 p => p.BackingField?.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName);
-            // search in the base model if the property is not found in the current model
-            return property ?? EnumerateBaseModelProviders()
+            // Search in the base model if the property is not found in the current model.
+            property ??= EnumerateBaseModelProviders()
                 .SelectMany(m => m.Properties)
                 .FirstOrDefault(p => p.BackingField?.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName);
+            // A custom property removes the generated property from the emitted view, but the
+            // serialization constructor still uses the generated provider for its local variable.
+            return property ?? SerializationConstructor.Signature.Parameters
+                .Select(p => p.Property)
+                .FirstOrDefault(p => p is { IsAdditionalProperties: true } &&
+                    p.BackingField?.Name == AdditionalPropertiesHelper.AdditionalBinaryDataPropsFieldName &&
+                    (GetCustomizedAdditionalProperty(p) != null ||
+                        p.EnclosingType.CustomCodeView?.Properties.Any(custom => custom.Name == p.Name) == true));
+        }
+
+        private static PropertyProvider? GetCustomizedAdditionalProperty(PropertyProvider property)
+        {
+            PropertyProvider? sameName = null;
+            foreach (var custom in property.EnclosingType.CustomCodeView?.Properties ?? [])
+            {
+                if (custom.OriginalName == property.Name)
+                {
+                    return custom;
+                }
+                if (custom.OriginalName == null && custom.Name == property.Name)
+                {
+                    sameName ??= custom;
+                }
+            }
+            return sameName;
+        }
+
+        private static bool IsCompatibleAdditionalPropertiesGetter(PropertyProvider property, CSharpType valueType, out bool nullable, out bool directEnumeration, out SuppressionStatement[] enumerationSuppressions)
+        {
+            nullable = false;
+            directEnumeration = false;
+            enumerationSuppressions = [];
+            var compilation = CodeModelGenerator.Instance.SourceInputModel.Customization;
+            var declaringType = property.EnclosingType.Type;
+            var typeName = string.IsNullOrEmpty(declaringType.Namespace)
+                ? declaringType.ClrMetadataName
+                : $"{declaringType.Namespace}.{declaringType.ClrMetadataName}";
+            var symbol = compilation?.Assembly.GetTypeByMetadataName(typeName)?.GetMembers(property.Name)
+                .OfType<IPropertySymbol>().FirstOrDefault();
+            if (symbol?.GetMethod == null || symbol.IsStatic || symbol.IsIndexer || symbol.ExplicitInterfaceImplementations.Length != 0 ||
+                symbol.Type.TypeKind == TypeKind.Error || !valueType.IsFrameworkType)
+            {
+                return false;
+            }
+
+            var enumerable = compilation!.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1");
+            var pair = compilation.GetTypeByMetadataName("System.Collections.Generic.KeyValuePair`2");
+            var value = compilation.GetTypeByMetadataName(valueType.FrameworkType.FullName!);
+            if (enumerable == null || pair == null || value == null)
+            {
+                return false;
+            }
+            nullable = symbol.Type.IsReferenceType || symbol.Type.NullableAnnotation == NullableAnnotation.Annotated;
+            var getterType = symbol.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullableType
+                ? nullableType.TypeArguments[0]
+                : symbol.Type;
+            bool IsCompatibleItem(ITypeSymbol candidate) =>
+                candidate is INamedTypeSymbol item &&
+                SymbolEqualityComparer.Default.Equals(item.OriginalDefinition, pair) &&
+                item.TypeArguments[0].SpecialType == SpecialType.System_String &&
+                item.TypeArguments[0].NullableAnnotation != NullableAnnotation.Annotated &&
+                SymbolEqualityComparer.Default.Equals(item.TypeArguments[1], value) &&
+                (item.TypeArguments[1].NullableAnnotation != NullableAnnotation.Annotated || valueType.FrameworkType == typeof(object));
+
+            var compatible = getterType switch
+            {
+                IArrayTypeSymbol { Rank: 1 } array => IsCompatibleItem(array.ElementType),
+                INamedTypeSymbol type => new[] { type }.Concat(type.AllInterfaces).Any(candidate =>
+                    SymbolEqualityComparer.Default.Equals(candidate.OriginalDefinition, enumerable) &&
+                    IsCompatibleItem(candidate.TypeArguments[0])),
+                _ => false
+            };
+            if (getterType is not INamedTypeSymbol patternType || (compatible && !patternType.IsRefLikeType))
+            {
+                return compatible;
+            }
+
+            // Ref-like values cannot be cast to an interface; pattern-only types do not
+            // implement one. Use the getter only when foreach has the verified element type.
+            var enumerator = compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerator`1");
+            static IEnumerable<ISymbol> GetVisibleMembers(INamedTypeSymbol type, string name)
+            {
+                for (var current = type; current != null; current = current.BaseType)
+                {
+                    var members = current.GetMembers(name);
+                    if (!members.IsEmpty)
+                    {
+                        return members;
+                    }
+                }
+                return [];
+            }
+            bool IsCompatibleEnumeratorInterface(INamedTypeSymbol type)
+            {
+                if (type.TypeKind != TypeKind.Interface || enumerator == null)
+                {
+                    return false;
+                }
+                var interfaces = new[] { type }.Concat(type.AllInterfaces).ToArray();
+                if (!interfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, enumerator) &&
+                    IsCompatibleItem(i.TypeArguments[0])))
+                {
+                    return false;
+                }
+                var nonGenericEnumerator = compilation.GetTypeByMetadataName("System.Collections.IEnumerator");
+                return interfaces.All(i =>
+                    (SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, enumerator) && IsCompatibleItem(i.TypeArguments[0])) ||
+                    SymbolEqualityComparer.Default.Equals(i, nonGenericEnumerator) ||
+                    (i.GetMembers("MoveNext").IsEmpty && i.GetMembers("Current").IsEmpty));
+            }
+            static bool IsMoveNext(ISymbol member) => member is IMethodSymbol move &&
+                move.DeclaredAccessibility == Accessibility.Public && !move.IsStatic && move.Arity == 0 &&
+                move.Parameters.Length == 0 && move.ReturnType.SpecialType == SpecialType.System_Boolean;
+            bool IsCurrent(ISymbol member) => member is IPropertySymbol current &&
+                current.DeclaredAccessibility == Accessibility.Public && !current.IsStatic && !current.IsIndexer &&
+                current.GetMethod?.DeclaredAccessibility == Accessibility.Public && IsCompatibleItem(current.Type);
+            var getEnumerator = GetVisibleMembers(patternType, "GetEnumerator").OfType<IMethodSymbol>().FirstOrDefault(method =>
+                method.DeclaredAccessibility == Accessibility.Public && !method.IsStatic && method.Arity == 0 && method.Parameters.Length == 0 &&
+                method.ReturnType is INamedTypeSymbol returnType &&
+                (IsCompatibleEnumeratorInterface(returnType) ||
+                 (GetVisibleMembers(returnType, "MoveNext").Any(IsMoveNext) &&
+                  GetVisibleMembers(returnType, "Current").Any(IsCurrent))));
+            if (getEnumerator?.ReturnType is not INamedTypeSymbol enumeratorType)
+            {
+                return false;
+            }
+
+            directEnumeration = true;
+            IEnumerable<ISymbol> members = [patternType, getEnumerator, enumeratorType,
+                .. GetVisibleMembers(enumeratorType, "MoveNext").Where(IsMoveNext),
+                .. GetVisibleMembers(enumeratorType, "Current").Where(IsCurrent)];
+            if (enumeratorType.TypeKind == TypeKind.Interface)
+            {
+                members = members.Concat(enumeratorType.AllInterfaces.SelectMany(type =>
+                    type.GetMembers("MoveNext").Where(IsMoveNext).Concat(type.GetMembers("Current").Where(IsCurrent))));
+            }
+            var attributes = members.SelectMany(member => member.GetAttributes())
+                .Where(attribute => attribute.AttributeClass?.ToDisplayString() == typeof(System.Diagnostics.CodeAnalysis.ExperimentalAttribute).FullName)
+                .Select(attribute => new AttributeStatement(typeof(System.Diagnostics.CodeAnalysis.ExperimentalAttribute),
+                    Literal(attribute.ConstructorArguments[0].Value)));
+            enumerationSuppressions = ExperimentalApiHelpers.GetAttributeSuppressions(attributes);
+            return true;
         }
 
         private MethodProvider? FindCustomHookMethod(string hookName)
