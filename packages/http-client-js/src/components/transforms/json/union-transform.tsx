@@ -1,7 +1,8 @@
 import type { Children, Refkey } from "@alloy-js/core";
 import { code, refkey } from "@alloy-js/core";
 import * as ts from "@alloy-js/typescript";
-import type { Union } from "@typespec/compiler";
+import type { Type, Union } from "@typespec/compiler";
+import type { Typekit } from "@typespec/compiler/typekit";
 import { useTsp } from "@typespec/emitter-framework";
 import {
   getJsonTransformDiscriminatorRefkey,
@@ -13,6 +14,41 @@ export interface JsonUnionTransformProps {
   itemRef: Refkey | Children;
   type: Union;
   target: "transport" | "application";
+}
+
+function includesUnion(union: Union, target: Union, visited = new Set<Union>()): boolean {
+  if (visited.has(union)) {
+    return false;
+  }
+  visited.add(union);
+  return [...union.variants.values()].some(
+    ({ type }) =>
+      type === target || (type.kind === "Union" && includesUnion(type, target, visited)),
+  );
+}
+
+/**
+ * Types a union can be transformed through. A nested union that leads back to `root` is replaced
+ * with its own variants: transforming through it would call the transform of `root` again.
+ */
+function getCandidates(root: Union, union = root, visited = new Set([root])): Type[] {
+  return [...union.variants.values()].flatMap(({ type }) => {
+    if (type.kind !== "Union" || !includesUnion(type, root)) {
+      return [type];
+    }
+    if (visited.has(type)) {
+      return [];
+    }
+    visited.add(type);
+    return getCandidates(root, type, visited);
+  });
+}
+
+function findExtensibleSupertype($: Typekit, union: Union): Type | undefined {
+  const candidates = getCandidates(union);
+  return candidates.find((candidate) =>
+    candidates.every((other) => $.type.isAssignableTo(other, candidate)),
+  );
 }
 
 export function JsonUnionTransform(props: JsonUnionTransformProps) {
@@ -27,14 +63,13 @@ export function JsonUnionTransform(props: JsonUnionTransformProps) {
     );
   }
 
-  const variantType = props.type.variants.values().next().value!.type;
-
-  if (!$.union.isExtensible(props.type)) {
+  const supertype = findExtensibleSupertype($, props.type);
+  if (!supertype) {
     return props.itemRef;
   }
 
   // TODO: Handle non-discriminated unions
-  return <JsonTransform {...props} type={variantType} />;
+  return <JsonTransform {...props} type={supertype} />;
 }
 
 export function getJsonUnionTransformRefkey(
