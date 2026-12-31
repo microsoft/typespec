@@ -20,6 +20,15 @@ public class SecurityInfo {
     private String headerName;
 
     private String headerValuePrefix;
+    private EnumType audience;
+
+    public EnumType getAudience() {
+        return audience;
+    }
+
+    public void setAudience(EnumType audience) {
+        this.audience = audience;
+    }
 
     /**
      * Gets the type of the security.

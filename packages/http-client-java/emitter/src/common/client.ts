@@ -1,6 +1,7 @@
 import type { ArrayKnownEncoding } from "@azure-tools/typespec-client-generator-core";
 import type { XmlSerializationFormat } from "./formats/xml.js";
 import type { OperationGroup } from "./operation.js";
+import type { ChoiceSchema } from "./schemas/choice.js";
 import type {
   Aspect,
   HttpHeader,
@@ -21,6 +22,8 @@ export interface Client extends Aspect {
   security: Security;
 
   serviceVersion?: ServiceVersion; // for ServiceVersion class
+  audience?: ChoiceSchema;
+  audienceDefaultScopes?: string[];
 
   /**
    * Parent client of this client, if exists.

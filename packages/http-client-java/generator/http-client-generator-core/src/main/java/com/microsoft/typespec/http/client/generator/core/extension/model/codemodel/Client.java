@@ -18,6 +18,8 @@ public class Client extends Metadata {
     private Security security;
     private List<ApiVersion> apiVersions = new ArrayList<>();
     private ServiceVersion serviceVersion;
+    private ChoiceSchema audience;
+    private List<String> audienceDefaultScopes;
     private Client parent;
     private List<Client> subClients = List.of();
     private boolean buildMethodPublic = true;
@@ -138,6 +140,22 @@ public class Client extends Metadata {
      */
     public void setServiceVersion(ServiceVersion serviceVersion) {
         this.serviceVersion = serviceVersion;
+    }
+
+    public ChoiceSchema getAudience() {
+        return audience;
+    }
+
+    public void setAudience(ChoiceSchema audience) {
+        this.audience = audience;
+    }
+
+    public List<String> getAudienceDefaultScopes() {
+        return audienceDefaultScopes;
+    }
+
+    public void setAudienceDefaultScopes(List<String> audienceDefaultScopes) {
+        this.audienceDefaultScopes = audienceDefaultScopes;
     }
 
     public Client getParent() {

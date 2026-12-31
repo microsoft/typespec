@@ -167,7 +167,7 @@ export interface Language {
 /** custom extensible metadata for individual language generators */
 export interface Languages {
   default: Language;
-  java?: Partial<Language>;
+  java?: Partial<Language> & { packagePlacement?: "module" };
 }
 
 export interface HttpProtocol {

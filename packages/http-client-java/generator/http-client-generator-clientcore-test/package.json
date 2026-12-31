@@ -30,7 +30,7 @@
     "@typespec/sse": "0.89.0",
     "@typespec/streams": "0.89.0",
     "@azure-tools/typespec-azure-core": "0.75.0",
-    "@azure-tools/typespec-client-generator-core": "0.75.0",
+    "@azure-tools/typespec-client-generator-core": "0.75.1",
     "@azure-tools/typespec-azure-resource-manager": "0.75.0",
     "@azure-tools/typespec-autorest": "0.75.0"
   },
