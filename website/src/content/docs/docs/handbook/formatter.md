@@ -23,6 +23,8 @@ Check file formatting without modifying them, useful for CI enforcement.
 tsp format --check "**/*.tsp"
 ```
 
+The CLI reads `.prettierignore` from the current working directory and skips matching files in both format and check mode. The ignore patterns use gitignore syntax, including comments, directory patterns, and negation.
+
 ## Via the VS Code or VS extension
 
 When you use the extensions for VS Code or Visual Studio, the tsp formatter becomes automatically accessible.

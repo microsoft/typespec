@@ -1,8 +1,8 @@
-import { mkdir, rm, writeFile } from "fs/promises";
+import { mkdir, readFile, rm, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { beforeAll, expect, it } from "vitest";
-import { checkFilesFormat } from "../../src/core/formatter-fs.js";
+import { checkFilesFormat, formatFiles } from "../../src/core/formatter-fs.js";
 import { resolvePath } from "../../src/core/path-utils.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -114,4 +114,47 @@ it("correctly identifies formatted vs needs-format files", async () => {
   );
   expect(result.formatted).toEqual([fixturePath("project/main.tsp")]);
   expect(result.needsFormat).toEqual([fixturePath("project/lib.tsp")]);
+});
+
+it("respects .prettierignore for globbed and explicitly included files", async () => {
+  const previousCwd = process.cwd();
+  process.chdir(fixtureRoot);
+  try {
+    const withoutIgnore = await checkFilesFormat([fixturePath("project/**/*.tsp")], {});
+    expect(allFiles(withoutIgnore)).toEqual([
+      fixturePath("project/excluded/skip.tsp"),
+      fixturePath("project/lib.tsp"),
+      fixturePath("project/main.tsp"),
+      fixturePath("project/sub/nested.tsp"),
+    ]);
+
+    await createFixtureFile(
+      ".prettierignore",
+      [
+        "# Ignore a file and a directory",
+        "project/lib.tsp",
+        "project/excluded/",
+        "project/sub/",
+        "!project/sub/",
+        "!project/sub/nested.tsp",
+        "",
+      ].join("\n"),
+    );
+
+    const checkResult = await checkFilesFormat(["project/**/*.tsp"], {});
+    expect(allFiles(checkResult)).toEqual([
+      fixturePath("project/main.tsp"),
+      fixturePath("project/sub/nested.tsp"),
+    ]);
+
+    const explicitCheck = await checkFilesFormat([fixturePath("project/lib.tsp")], {});
+    expect(allFiles(explicitCheck)).toEqual([]);
+
+    const formatResult = await formatFiles(["project/lib.tsp"], {});
+    expect(formatResult.formatted).toEqual([]);
+    expect(formatResult.alreadyFormatted).toEqual([]);
+    expect(await readFile(fixturePath("project/lib.tsp"), "utf-8")).toBe(unformattedTsp);
+  } finally {
+    process.chdir(previousCwd);
+  }
 });

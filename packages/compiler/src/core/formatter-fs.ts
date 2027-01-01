@@ -1,6 +1,6 @@
 import { glob, readFile, stat, writeFile } from "fs/promises";
 import { join } from "path";
-import { resolveConfig } from "prettier";
+import { getFileInfo, resolveConfig } from "prettier";
 import { PrettierParserError } from "../formatter/parser.js";
 import { checkFormat, format, getFormatterFromFilename } from "./formatter.js";
 import { createDiagnostic } from "./messages.js";
@@ -179,13 +179,18 @@ export async function checkFileFormat(filename: string): Promise<CheckFormatResu
 
 async function findFiles(include: string[], ignore: string[] = []): Promise<string[]> {
   const expandedInclude = await expandDirectoryPatterns(include);
+  const ignorePath = join(process.cwd(), ".prettierignore");
   const results: string[] = [];
   for await (const entry of glob(expandedInclude, {
     withFileTypes: true,
     exclude: ["**/node_modules", ...ignore],
   })) {
     if (entry.isFile()) {
-      results.push(join(entry.parentPath, entry.name));
+      const file = join(entry.parentPath, entry.name);
+      const { ignored } = await getFileInfo(file, { ignorePath, resolveConfig: false });
+      if (!ignored) {
+        results.push(file);
+      }
     }
   }
   return results;
