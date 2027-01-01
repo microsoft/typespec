@@ -81,8 +81,8 @@ jobs:
       - run: pnpm install
         name: Install dependencies
 
-      - run: pnpm --filter="@typespec/prettier-plugin-typespec..." run  build
-        name: Build prettier plugin
+      - run: pnpm --filter="@typespec/compiler..." run build
+        name: Build compiler (for tsp format)
 
       - run: pnpm run format:check
         name: Check formatting

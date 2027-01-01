@@ -35,7 +35,7 @@ jobs:
           filters: |
             core:
               - '**'
-              - '!.prettierignore'
+              - '!oxfmt.config.ts'
               - '!.prettierrc.json'
               - '!cspell.yaml'
               - '!eslint.config.json'

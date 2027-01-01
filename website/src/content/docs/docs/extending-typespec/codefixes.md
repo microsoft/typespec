@@ -51,10 +51,10 @@ When using multi-line strings (with `\``) in typescript there is no de-indenting
 :::
 
 ```ts
-import { strictEqual } from "assert";
-import { createChangeIdentifierCodeFix } from "./change-identifier.codefix.js";
 import { SyntaxKind } from "@typespec/compiler";
 import { expectCodeFixOnAst } from "@typespec/compiler/testing";
+import { strictEqual } from "assert";
+import { createChangeIdentifierCodeFix } from "./change-identifier.codefix.js";
 
 describe("CodeFix: change-identifier", () => {
   it("it change identifier", async () => {

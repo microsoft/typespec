@@ -4,7 +4,13 @@ import type { HttpCanonicalization } from "./http-canonicalization-classes.js";
 
 /** Serialization position, including whether a structured parameter uses URI-template `*` expansion. */
 export type HttpCanonicalizationLocation =
-  "header" | "header-explode" | "query" | "query-explode" | "path" | "path-explode" | "body";
+  | "header"
+  | "header-explode"
+  | "query"
+  | "query-explode"
+  | "path"
+  | "path-explode"
+  | "body";
 
 /** Context for deriving a type's HTTP representations; omitted fields use constructor defaults. */
 export interface HttpCanonicalizationOptionsInit {

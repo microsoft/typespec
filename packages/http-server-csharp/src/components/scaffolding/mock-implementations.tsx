@@ -109,7 +109,7 @@ function MockImplementation(props: MockImplementationProps): Children {
           /// </summary>
           public IHttpContextAccessor HttpContextAccessor { get; }
 
-          ${(<MockMethods operations={operations} program={$.program} canonicalMap={canonicalMap} />)}
+          ${<MockMethods operations={operations} program={$.program} canonicalMap={canonicalMap} />}
         }
       `}
     </CSharpFile>
@@ -132,7 +132,7 @@ function MockMethods(props: MockMethodsProps): Children {
         const successType = getSuccessReturnType(props.program, op.returnType);
 
         const returnTypeExpr = successType
-          ? code`Task<${(<TypeExpression type={successType} />)}>`
+          ? code`Task<${<TypeExpression type={successType} />}>`
           : code`Task`;
 
         const bodyPropNames = getGetBodyPropNames(name, props.canonicalMap);

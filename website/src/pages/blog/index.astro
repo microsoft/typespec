@@ -1,6 +1,6 @@
 ---
-import { getCollection } from "astro:content";
 import BaseLayout from "@site/src/layouts/base-layout.astro";
+import { getCollection } from "astro:content";
 import BlogPostPreview from "./_BlogPostPreview.astro";
 
 const posts = await getCollection("blog");

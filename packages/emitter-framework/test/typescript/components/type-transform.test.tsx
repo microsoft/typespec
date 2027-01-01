@@ -307,7 +307,7 @@ describe.skip("Typescript Type Transform", () => {
             <SourceFile path="test.ts">
               {code`
                 const clientWidget = {id: "1", my_color: "blue"};
-                const wireWidget = ${(<TypeTransformCall itemPath={["clientWidget"]} type={Widget} collapse={true} target="transport" />)}
+                const wireWidget = ${<TypeTransformCall itemPath={["clientWidget"]} type={Widget} collapse={true} target="transport" />}
                 `}
             </SourceFile>
           </Output>,
@@ -338,8 +338,8 @@ describe.skip("Typescript Type Transform", () => {
             <SourceFile path="test.ts">
               {code`
                 const wireWidget = {id: "1", my_color: "blue"};
-                const clientWidget = ${(<ts.FunctionCallExpression target={getTypeTransformerRefkey(Widget, "application")} args={[<>wireWidget</>]} />)};
-                const wireWidget2 = ${(<ts.FunctionCallExpression target={getTypeTransformerRefkey(Widget, "transport")} args={["clientWidget"]} />)};
+                const clientWidget = ${<ts.FunctionCallExpression target={getTypeTransformerRefkey(Widget, "application")} args={[<>wireWidget</>]} />};
+                const wireWidget2 = ${<ts.FunctionCallExpression target={getTypeTransformerRefkey(Widget, "transport")} args={["clientWidget"]} />};
                 `}
             </SourceFile>
           </Output>,

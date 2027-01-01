@@ -45,8 +45,8 @@ updates:
           - "@chronus/*"
       formatting:
         patterns:
+          - oxfmt
           - prettier
-          - prettier-plugin-*
       linting:
         patterns:
           - eslint

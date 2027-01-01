@@ -72,6 +72,7 @@ Please note all lines in triple-quoted string lines must have the same indentati
 
 Both single and multi-line string literals can be interpolated using `${}`.
 
+<!-- prettier-ignore -->
 ```typespec
 alias hello = "bonjour";
 alias Single = "${hello} world!";

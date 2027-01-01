@@ -27,7 +27,7 @@ Out of scope — do not comment on:
 - Generated artifacts: `pnpm-lock.yaml`, generated Python/C#/Java code under `generator/`,
   `tests/generated/`, and generated reference docs under
   `website/src/content/docs/docs/libraries/*/reference/**`.
-- Formatting and lint-covered issues — prettier (`pnpm format`) and oxlint own those.
+- Formatting and lint-covered issues — oxfmt/`tsp format` (`pnpm format`) and oxlint own those.
 - Naming/style preferences, or unchanged code surrounding the diff.
 
 ## Read before judging

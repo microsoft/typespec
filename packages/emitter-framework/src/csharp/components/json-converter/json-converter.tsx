@@ -33,7 +33,7 @@ export function JsonConverter(props: JsonConverterProps) {
   const writeParamWriter: Namekey = namekey("writer");
   const writeParamValue: Namekey = namekey("value");
   const writeParamOptions: Namekey = namekey("options");
-  const propTypeExpression = code`${(<TypeExpression type={props.type} />)}`;
+  const propTypeExpression = code`${<TypeExpression type={props.type} />}`;
   return (
     <ClassDeclaration
       refkey={props.refkey}

@@ -63,9 +63,9 @@ it("Should return CSharp, Java and Python if .editorconfig is changed", () => {
   expect(areas).toEqual(["CSharp", "Java", "Python"]);
 });
 
-it("Should not trigger CI for .prettierignore, .prettierrc.json, cspell.yaml, eslint.config.json alone", () => {
+it("Should not trigger CI for oxfmt.config.ts, .prettierrc.json, cspell.yaml, eslint.config.json alone", () => {
   const areas = findAreasChanged([
-    ".prettierignore",
+    "oxfmt.config.ts",
     ".prettierrc.json",
     "cspell.yaml",
     "eslint.config.json",

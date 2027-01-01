@@ -60,7 +60,8 @@ export interface OpenAPI3Document extends Extensions {
  * access either one document or the service's version snapshots.
  */
 export type OpenAPI3ServiceRecord =
-  OpenAPI3UnversionedServiceRecord | OpenAPI3VersionedServiceRecord;
+  | OpenAPI3UnversionedServiceRecord
+  | OpenAPI3VersionedServiceRecord;
 
 /** A service emitted as one document, including services with only transient dependency versioning. */
 export interface OpenAPI3UnversionedServiceRecord {
@@ -164,7 +165,14 @@ export interface OpenAPI3Tag extends Extensions {
 
 /** HTTP method fields available on OpenAPI 3.0 and 3.1 Path Item Objects. */
 export type OpenAPI3HttpMethod =
-  "get" | "put" | "post" | "delete" | "options" | "head" | "patch" | "trace";
+  | "get"
+  | "put"
+  | "post"
+  | "delete"
+  | "options"
+  | "head"
+  | "patch"
+  | "trace";
 
 /** Named method fields in OpenAPI 3.2, adding `query` to the methods supported in earlier versions. */
 export type OpenAPIHttpMethod3_2 = OpenAPI3HttpMethod | "query";
@@ -855,7 +863,13 @@ export type Refable<T> = Ref<T> | T;
 
 /** JSON Schema type names, including `"null"` for the schema vocabulary used in OpenAPI 3.1 and later. */
 export type JsonSchemaType =
-  "array" | "boolean" | "integer" | "null" | "number" | "object" | "string";
+  | "array"
+  | "boolean"
+  | "integer"
+  | "null"
+  | "number"
+  | "object"
+  | "string";
 
 /**
  * JSON Schema 2020-12 keywords modeled by this package for OpenAPI 3.1 and later.

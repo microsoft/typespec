@@ -11,6 +11,6 @@ export interface RecordExpressionProps {
 /** Renders a `dict[str, T]` annotation, not a dictionary value, delegating the value type to {@link TypeExpression}. */
 export function RecordExpression({ elementType }: RecordExpressionProps) {
   return code`
-  dict[str, ${(<TypeExpression type={elementType} />)}]
+  dict[str, ${<TypeExpression type={elementType} />}]
   `;
 }

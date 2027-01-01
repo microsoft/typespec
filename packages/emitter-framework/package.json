@@ -13,7 +13,7 @@
   "scripts": {
     "build": "alloy build",
     "clean": "rimraf ./dist",
-    "format": "prettier . --write",
+    "format": "pnpm -w format:dir packages/emitter-framework",
     "watch": "alloy build --watch",
     "test": "vitest run",
     "test:ui": "vitest --ui",

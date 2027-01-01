@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "clean": "rimraf ./dist",
-    "format": "prettier . --write",
+    "format": "pnpm -w format:dir packages/http-canonicalization",
     "watch": "tsc -p tsconfig.build.json --watch",
     "test": "vitest run",
     "test:ui": "vitest --ui",
@@ -46,7 +46,6 @@
     "@types/node": "catalog:",
     "@typespec/compiler": "workspace:^",
     "@typespec/http": "workspace:^",
-    "concurrently": "catalog:",
-    "prettier": "catalog:"
+    "concurrently": "catalog:"
   }
 }

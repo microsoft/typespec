@@ -36,7 +36,7 @@ export function HttpRequest(props: HttpRequestProps) {
 
         <ts.VarDeclaration name="response" refkey={httpResponseRefkey}>
           {code`
-      await client.pathUnchecked(${(<Reference refkey={operationUrlRefkey} />)}).${verb}(${(<Reference refkey={requestOptionsVarRefkey} />)})
+      await client.pathUnchecked(${<Reference refkey={operationUrlRefkey} />}).${verb}(${<Reference refkey={requestOptionsVarRefkey} />})
       `}
         </ts.VarDeclaration>
       </StatementList>

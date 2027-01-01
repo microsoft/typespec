@@ -166,9 +166,6 @@ jobs:
         run: npm run lint
         working-directory: packages/http-client-python
 
-      - name: Build TypeSpec Prettier plugin
-        run: pnpm --filter "@typespec/prettier-plugin-typespec..." run build
-
       - name: Format check source
         run: npm run format:check
         working-directory: packages/http-client-python

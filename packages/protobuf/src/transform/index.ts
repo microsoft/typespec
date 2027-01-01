@@ -255,7 +255,8 @@ function tspToProto(program: Program, emitterOptions: ProtobufEmitterOptions): P
     return {
       package: (
         (details?.properties.get("name") as ModelProperty | undefined)?.type as
-          StringLiteral | undefined
+          | StringLiteral
+          | undefined
       )?.value,
 
       options: Object.fromEntries(packageOptions),
@@ -404,7 +405,8 @@ function tspToProto(program: Program, emitterOptions: ProtobufEmitterOptions): P
    */
   function toMethodOptions(operation: Operation): ProtoOption[] {
     const info = program.stateMap(state.longRunning).get(operation.returnType) as
-      LongRunningInfo | undefined;
+      | LongRunningInfo
+      | undefined;
     if (!info) return [];
 
     const [responseType, metadataType] = [
@@ -1374,7 +1376,13 @@ function tspToProto(program: Program, emitterOptions: ProtobufEmitterOptions): P
   }
 
   type NamespaceTraversable =
-    Enum | Model | Interface | Union | Operation | Namespace | IntrinsicType;
+    | Enum
+    | Model
+    | Interface
+    | Union
+    | Operation
+    | Namespace
+    | IntrinsicType;
 
   /**
    * A type that can refer to other types in Protobuf output.
@@ -1464,7 +1472,8 @@ function tspToProto(program: Program, emitterOptions: ProtobufEmitterOptions): P
             ? (map(
                 k,
                 addImportSourceForProtoIfNeeded(program, v, mapInfo[0], mapInfo[1]) as
-                  ProtoRef | ProtoScalar,
+                  | ProtoRef
+                  | ProtoScalar,
                 // Anything else is unreachable by construction.
               ) as T)
             : pt;
@@ -1486,7 +1495,8 @@ function tspToProto(program: Program, emitterOptions: ProtobufEmitterOptions): P
             return pt;
 
           const dependencyDetails = program.stateMap(state.package).get(dependencyPackage) as
-            Model | undefined;
+            | Model
+            | undefined;
 
           const dependencyPackageName = (
             dependencyDetails?.properties.get("name")?.type as StringLiteral | undefined

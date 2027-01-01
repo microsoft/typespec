@@ -47,12 +47,12 @@ Regeneration is needed if ANY of these conditions are true:
 
    ```bash
    cd ~/Desktop/github/typespec/packages/http-client-python
-   
+
    if [ ! -d "generator/test/unbranded/generated" ] \
      || [ -z "$(ls -A generator/test/unbranded/generated 2> /dev/null)" ]; then
      echo "Unbranded generated folder is empty - regeneration needed"
    fi
-   
+
    if [ ! -d "generator/test/azure/generated" ] \
      || [ -z "$(ls -A generator/test/azure/generated 2> /dev/null)" ]; then
      echo "Azure generated folder is empty - regeneration needed"

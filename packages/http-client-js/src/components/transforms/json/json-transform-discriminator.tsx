@@ -33,7 +33,7 @@ export function JsonTransformDiscriminator(props: JsonTransformDiscriminatorProp
     (name, variant) => {
       return code`
     if( discriminatorValue === ${JSON.stringify(name)}) {
-      return ${(<JsonTransform type={variant} target={props.target} itemRef={itemRef} />)}!
+      return ${<JsonTransform type={variant} target={props.target} itemRef={itemRef} />}!
     }
     `;
     },

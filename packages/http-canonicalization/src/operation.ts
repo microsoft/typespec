@@ -201,7 +201,9 @@ export interface CanonicalHttpOperationResponseContent {
 
 /** Payload forms distinguished by `bodyKind`: ordinary content, multipart, or file. */
 export type CanonicalHttpPayloadBody =
-  CanonicalHttpOperationBody | CanonicalHttpOperationMultipartBody | CanonicalHttpOperationFileBody;
+  | CanonicalHttpOperationBody
+  | CanonicalHttpOperationMultipartBody
+  | CanonicalHttpOperationFileBody;
 
 /** Media-type and property metadata shared by request and response body forms. */
 export interface CanonicalHttpOperationBodyBase {
@@ -243,7 +245,8 @@ export interface CanonicalHttpOperationBody
 
 /** Multipart forms distinguished by `multipartKind`: named model properties or tuple entries. */
 export type CanonicalHttpOperationMultipartBody =
-  CanonicalHttpOperationMultipartBodyModel | CanonicalHttpOperationMultipartBodyTuple;
+  | CanonicalHttpOperationMultipartBodyModel
+  | CanonicalHttpOperationMultipartBodyTuple;
 
 /** Metadata shared by both model-form and tuple-form multipart payloads. */
 export interface CanonicalHttpOperationMultipartBodyCommon extends CanonicalHttpOperationBodyBase {
@@ -274,7 +277,8 @@ export interface CanonicalHttpOperationMultipartBodyTuple extends CanonicalHttpO
 
 /** A multipart part's payload can be ordinary content or a file, but not multipart. */
 export type CanonicalHttpOperationMultipartPartBody =
-  CanonicalHttpOperationBody | CanonicalHttpOperationFileBody;
+  | CanonicalHttpOperationBody
+  | CanonicalHttpOperationFileBody;
 
 /** Per-part payload, headers, and cardinality for either multipart declaration form. */
 export interface CanonicalHttpOperationPartCommon {
@@ -294,7 +298,8 @@ export interface CanonicalHttpOperationPartCommon {
 
 /** Multipart parts distinguished by `partKind`: a defining model property or tuple entry. */
 export type CanonicalHttpOperationPart =
-  CanonicalHttpOperationModelPart | CanonicalHttpOperationTuplePart;
+  | CanonicalHttpOperationModelPart
+  | CanonicalHttpOperationTuplePart;
 
 /** Named multipart part retaining the canonical property that declared it. */
 export interface CanonicalHttpOperationModelPart extends CanonicalHttpOperationPartCommon {

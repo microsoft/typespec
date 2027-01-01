@@ -10,5 +10,5 @@ export interface ArrayExpressionProps {
 
 /** Renders a list type annotation, not a list value; requires the TypeSpec context used by its element expression. */
 export function ArrayExpression({ elementType }: ArrayExpressionProps) {
-  return code`list[${(<TypeExpression type={elementType} />)}]`;
+  return code`list[${<TypeExpression type={elementType} />}]`;
 }

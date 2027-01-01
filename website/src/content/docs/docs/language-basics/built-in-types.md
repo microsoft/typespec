@@ -52,7 +52,7 @@ The default encodings for various protocols are defined here:
 
 - [JSON over HTTP](../libraries/http/encoding.md#utcdatetime-and-offsetdatetime)
 - [XML](../libraries/xml/guide.md)
-  :::
+:::
 
 ## Other core types
 

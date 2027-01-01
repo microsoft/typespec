@@ -192,8 +192,8 @@ export { $linter } from "./linter.js";
 ```ts title="linter.ts"
 import { defineLinter } from "@typespec/compiler";
 // Import the rule defined previously
-import { requiredDocRule } from "./rules/required-doc.rule.js";
 import { namingRule } from "./rules/naming.rule.js";
+import { requiredDocRule } from "./rules/required-doc.rule.js";
 
 export const $linter = defineLinter({
   // Include all the rules your linter is defining here.

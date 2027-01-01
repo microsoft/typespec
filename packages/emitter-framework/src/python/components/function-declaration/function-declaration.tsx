@@ -23,7 +23,8 @@ export interface FunctionDeclarationPropsWithType extends Omit<
 
 /** Selects an operation-derived function or an ordinary manually specified Alloy function. */
 export type FunctionDeclarationProps =
-  FunctionDeclarationPropsWithType | py.FunctionDeclarationProps;
+  | FunctionDeclarationPropsWithType
+  | py.FunctionDeclarationProps;
 
 /**
  * A Python function declaration. Pass the `type` prop to create the

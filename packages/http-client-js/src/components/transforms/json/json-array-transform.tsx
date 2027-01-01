@@ -27,7 +27,7 @@ export function JsonArrayTransform(props: JsonArrayTransformProps) {
     const _transformedArray = [];
 
     for (const item of ${props.itemRef} ?? []) {
-      const transformedItem = ${(<JsonTransform type={elementType} target={props.target} itemRef="item as any" />)};
+      const transformedItem = ${<JsonTransform type={elementType} target={props.target} itemRef="item as any" />};
       _transformedArray.push(transformedItem);
     }
 
@@ -63,7 +63,7 @@ export function JsonArrayTransformDeclaration(props: JsonArrayTransformDeclarati
     "function",
   );
 
-  const itemType = code`Array<${(<ef.TypeExpression type={elementType} />)}>`;
+  const itemType = code`Array<${<ef.TypeExpression type={elementType} />}>`;
   const returnType = props.target === "transport" ? "any" : itemType;
   const inputType = props.target === "transport" ? <>{itemType} | null</> : "any";
   const inputRef = refkey();

@@ -110,7 +110,7 @@ Use the CFS feed `https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-s
 
    `npm install` prepares generator development requirements, not the CI requirements. If lint fails with `No module named pylint`, install the Pylint version declared in `eng/scripts/ci/dev_requirements.txt` into this package's `venv`, then rerun lint; do not use a global Pylint installation. In the verified Windows run, CFS returned HTTP 404 for `isort` 9.0.2 wheel metadata. Installing `pylint==4.0.9` with the compatible `isort==6.0.1` through the virtual environment's `python -m pip install` restored linting. Keep such compatibility pins confined to the validation environment, not the release manifests.
 
-   Run formatting from `{REPO}` using the `pnpm-format` skill. If `packages/prettier-plugin-typespec/dist/index.js` is missing, build the formatter first with `pnpm -r --filter '@typespec/prettier-plugin-typespec...' build`, then run `pnpm format`. Do not repeat dependency installation or build the entire monorepo for this missing-plugin error.
+   Run formatting from `{REPO}` using the `pnpm-format` skill. If `packages/compiler/dist` is missing (needed by `tsp format`), build the compiler first with `pnpm -r --filter '@typespec/compiler...' build`, then run `pnpm format`. Do not repeat dependency installation or build the entire monorepo for this error.
 
    Verify that `package-lock.json` and its root package entry match the manifest version, peer dependencies, and development dependencies. Review `git diff --check` and the changed-file list; stage only the release manifest, lockfile, changelog, and consumed Python change files. Commit using a conventional message such as `chore(python): bump version to <version>` and the required co-author trailer.
 

@@ -1194,7 +1194,8 @@ export class CodeModelBuilder {
 
       // opt-in: return significant response headers as a strongly-typed model from the convenience method
       const responseHeadersAsModel = getClientOptions(sdkMethod, "responseHeadersAsModel") as
-        boolean | undefined;
+        | boolean
+        | undefined;
       if (responseHeadersAsModel === true) {
         if (sdkMethod.response.type !== undefined) {
           // the model is built purely from response headers, hence the operation must not have a response body
@@ -1810,7 +1811,8 @@ export class CodeModelBuilder {
         if (operationId) {
           pollingSchema.extensions = pollingSchema.extensions ?? {};
           const previous = pollingSchema.extensions["x-ms-lro-operation-id"] as
-            LongRunningOperationIdMetadata | undefined;
+            | LongRunningOperationIdMetadata
+            | undefined;
           if (
             previous?.propertySerializedName &&
             operationId.propertySerializedName &&

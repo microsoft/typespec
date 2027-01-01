@@ -11,7 +11,7 @@
       // Add the IDs of extensions you want installed when the container is created.
       "extensions": [
         "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode",
+        "oxc.oxc-vscode",
         "streetsidesoftware.code-spell-checker",
         "vitest.explorer"
       ]

@@ -10,5 +10,5 @@ export interface ArrayExpressionProps {
 
 /** Renders an `Array<T>` type, not an array value; delegates element references to {@link TypeExpression}. */
 export function ArrayExpression({ elementType }: ArrayExpressionProps) {
-  return code`Array<${(<TypeExpression type={elementType} />)}>`;
+  return code`Array<${<TypeExpression type={elementType} />}>`;
 }

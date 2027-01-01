@@ -145,7 +145,10 @@ export interface Oauth2Auth<TFlows extends OAuth2Flow[]> extends HttpAuthBase {
 
 /** Supported OAuth 2.0 token acquisition configurations. */
 export type OAuth2Flow =
-  AuthorizationCodeFlow | ImplicitFlow | PasswordFlow | ClientCredentialsFlow;
+  | AuthorizationCodeFlow
+  | ImplicitFlow
+  | PasswordFlow
+  | ClientCredentialsFlow;
 
 /** Discriminant values for the supported OAuth 2.0 flows. */
 export type OAuth2FlowType = OAuth2Flow["type"];
@@ -599,7 +602,9 @@ export interface HttpOperationResponseContent {
 
 /** The possible bodies of an HTTP operation. */
 export type HttpPayloadBody =
-  HttpOperationBody | HttpOperationMultipartBody | HttpOperationFileBody;
+  | HttpOperationBody
+  | HttpOperationMultipartBody
+  | HttpOperationFileBody;
 
 /** Source and media-type information shared by single, multipart, and file payloads. */
 export interface HttpOperationBodyBase {
@@ -637,7 +642,8 @@ export interface HttpOperationBody extends HttpOperationBodyBase, HttpBody {
 
 /** Body marked with `@multipartBody` */
 export type HttpOperationMultipartBody =
-  HttpOperationMultipartBodyModel | HttpOperationMultipartBodyTuple;
+  | HttpOperationMultipartBodyModel
+  | HttpOperationMultipartBodyTuple;
 
 /** Shared contract for the model and tuple forms of a multipart payload. */
 export interface HttpOperationMultipartBodyCommon extends HttpOperationBodyBase {
