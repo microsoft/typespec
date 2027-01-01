@@ -1944,6 +1944,45 @@ describe("relation error target and messages", () => {
       );
     });
 
+    it.each([
+      ["@maxLength(1e400)", "string", '"a"'],
+      ["@maxItems(1e400)", "string[]", '#["a"]'],
+    ])("accepts a small value with %s", async (decorator, type, value) => {
+      await Tester.compile(`
+        model Foo { ${decorator} field: ${type}; }
+        const item: Foo = #{ field: ${value} };
+      `);
+    });
+
+    it.each(["9007199254740993", "1e400"])("enforces @minLength(%s) precisely", async (min) => {
+      await expectRelationDiagnostics(
+        `
+        model Foo { @minLength(${min}) name: string; }
+        const item: Foo = #{ ┆name: "a"┆ };
+        `,
+        { code: "unassignable" },
+      );
+    });
+
+    it.each([
+      ["9007199254740993", "9007199254740993"],
+      ["1e400", "1" + "0".repeat(400)],
+    ])("reports the exact @minItems(%s) bound", async (min, expected) => {
+      await expectRelationDiagnostics(
+        `
+        model Foo { @minItems(${min}) tags: string[]; }
+        const item: Foo = #{ ┆tags: #["a"]┆ };
+        `,
+        {
+          code: "unassignable",
+          message: [
+            `Type '["a"]' is not assignable to type 'Foo.tags'`,
+            `  Source has 1 element(s) but target requires ${expected}.`,
+          ].join("\n"),
+        },
+      );
+    });
+
     it("keeps constraints local to each property when reusing a literal", async () => {
       await expectRelationDiagnostics(
         `

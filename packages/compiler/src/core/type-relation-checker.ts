@@ -4,19 +4,19 @@ import { walkPropertiesInherited } from "./checker.js";
 import { compilerAssert } from "./diagnostics.js";
 import { getEntityName, getTypeName } from "./helpers/type-name-utils.js";
 import {
-  getMaxItems,
-  getMaxLength,
+  getMaxItemsAsNumeric,
+  getMaxLengthAsNumeric,
   getMaxValueAsNumeric,
   getMaxValueExclusiveAsNumeric,
-  getMinItems,
-  getMinLength,
+  getMinItemsAsNumeric,
+  getMinLengthAsNumeric,
   getMinValueAsNumeric,
   getMinValueExclusiveAsNumeric,
 } from "./intrinsic-type-state.js";
 import type { CompilerDiagnostics } from "./messages.js";
 import { createDiagnostic } from "./messages.js";
 import { numericRanges } from "./numeric-ranges.js";
-import type { Numeric } from "./numeric.js";
+import { Numeric } from "./numeric.js";
 import type { Program } from "./program.js";
 import {
   isArrayModelType,
@@ -886,9 +886,12 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     if (value === undefined) {
       return true;
     }
-    const min = getMinLength(program, target);
-    const max = getMaxLength(program, target);
-    return (min === undefined || value.length >= min) && (max === undefined || value.length <= max);
+    const min = getMinLengthAsNumeric(program, target);
+    const max = getMaxLengthAsNumeric(program, target);
+    if (!min && !max) return true;
+
+    const length = Numeric(String(value.length));
+    return (!min || length.gte(min)) && (!max || length.lte(max));
   }
 
   function checkPropertyConstraints(
@@ -1088,22 +1091,25 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     target: ArrayModelType | ModelProperty,
     diagnosticTarget: Entity | Node,
   ): TypeRelationError | undefined {
-    const minItems = getMinItems(program, target);
-    const maxItems = getMaxItems(program, target);
-    if (minItems !== undefined && source.values.length < minItems) {
+    const minItems = getMinItemsAsNumeric(program, target);
+    const maxItems = getMaxItemsAsNumeric(program, target);
+    if (!minItems && !maxItems) return undefined;
+
+    const length = Numeric(String(source.values.length));
+    if (minItems && length.lt(minItems)) {
       return createUnassignableDiagnostic(
         source,
         target,
         diagnosticTarget,
-        `Source has ${source.values.length} element(s) but target requires ${minItems}.`,
+        `Source has ${source.values.length} element(s) but target requires ${minItems.toString()}.`,
       );
     }
-    if (maxItems !== undefined && source.values.length > maxItems) {
+    if (maxItems && length.gt(maxItems)) {
       return createUnassignableDiagnostic(
         source,
         target,
         diagnosticTarget,
-        `Source has ${source.values.length} element(s) but target only allows ${maxItems}.`,
+        `Source has ${source.values.length} element(s) but target only allows ${maxItems.toString()}.`,
       );
     }
     return undefined;
