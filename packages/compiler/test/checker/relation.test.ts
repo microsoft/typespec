@@ -318,6 +318,17 @@ describe("compiler: checker: type relations", () => {
   });
 
   describe("custom string target", () => {
+    it.each(['"a"', '"a${1}"'])("enforces a zero length limit on %s", async (source) => {
+      await expectTypeNotAssignable(
+        {
+          source,
+          target: "Empty",
+          commonCode: `@maxLength(0) scalar Empty extends string;`,
+        },
+        { code: "unassignable" },
+      );
+    });
+
     it("accept string within length", async () => {
       await expectTypeAssignable({
         source: `"abcd"`,
@@ -1909,6 +1920,71 @@ describe("relation error target and messages", () => {
       ...expected,
     });
   }
+
+  describe("model property constraints", () => {
+    it.each([
+      ["@minLength(2)", "string", '"ab"', '"a"'],
+      ["@maxLength(3)", "string", '"abc"', '"abcd"'],
+      ["@maxLength(2)", "string", '"a${1}"', '"ab${1}"'],
+      ["@maxLength(0)", "string", '""', '"a"'],
+      ["@minValue(0)", "int32", "0", "-1"],
+      ["@maxValue(2)", "int32", "2", "3"],
+      ["@minValueExclusive(0)", "float64", "0.1", "0"],
+      ["@maxValueExclusive(2.5)", "float64", "2.4", "2.5"],
+      ["@minItems(1)", "string[]", '#["a"]', "#[]"],
+      ["@maxItems(1)", "string[]", '#["a"]', '#["a", "b"]'],
+    ])("checks %s on object values", async (decorator, type, valid, invalid) => {
+      await expectRelationDiagnostics(
+        `
+        model Foo { ${decorator} field: ${type}; }
+        const good: Foo = #{ field: ${valid} };
+        const bad: Foo = #{ ┆field: ${invalid}┆ };
+        `,
+        { code: "unassignable" },
+      );
+    });
+
+    it("keeps constraints local to each property when reusing a literal", async () => {
+      await expectRelationDiagnostics(
+        `
+        model Foo { free: string; @maxLength(3) name: string; }
+        const item: { nested: Foo } = #{ nested: #{ free: "abcd", ┆name: "abcd"┆ } };
+        `,
+        { code: "unassignable", message: `Type '"abcd"' is not assignable to type 'Foo.name'` },
+      );
+    });
+
+    it("applies constraints only to the matching kind of value in a union", async () => {
+      await expectRelationDiagnostics(
+        `
+        model Foo { @maxLength(1) name?: string | null; }
+        const missing: Foo = #{};
+        const empty: Foo = #{ name: null };
+        const bad: Foo = #{ ┆name: "ab"┆ };
+        `,
+        { code: "unassignable" },
+      );
+    });
+
+    it("keeps stricter constraints on the underlying scalar", async () => {
+      await expectRelationDiagnostics(
+        `
+        @maxLength(1) scalar Short extends string;
+        model Foo { @maxLength(3) name: Short; }
+        const bad: Foo = #{ ┆name: "ab"┆ };
+        `,
+        { code: "unassignable", message: `Type '"ab"' is not assignable to type 'Short'` },
+      );
+    });
+
+    it("allows another union variant to accept the same property value", async () => {
+      await Tester.compile(`
+        model Short { @maxLength(1) name: string; }
+        model Long { @maxLength(3) name: string; }
+        const item: Short | Long = #{ name: "abc" };
+      `);
+    });
+  });
 
   it("report missing property at assignment right on the object literal", async () => {
     await expectRelationDiagnostics(`const a: {a: string} = ┆#{}┆;`, {
