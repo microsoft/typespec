@@ -1893,7 +1893,12 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Providers
                 return new IfStatement(checkEmptyProperty) { Continue };
             }
 
-            if ((propertyIsRequired && !serializedType.IsReadOnlyMemory)
+            // A default extensible string enum is written as JSON null; skip it so the enum constructor isn't called with null.
+            bool isExtensibleStringEnum = serializedType.IsEnum
+                && serializedType.IsStruct
+                && serializedType.UnderlyingEnumType == typeof(string);
+
+            if ((propertyIsRequired && !serializedType.IsReadOnlyMemory && !isExtensibleStringEnum)
                 || serializedType.Equals(typeof(JsonElement))
                 || serializedType.Equals(typeof(string)))
             {
