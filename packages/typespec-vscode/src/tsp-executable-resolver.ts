@@ -52,9 +52,31 @@ export async function resolveTypeSpecCli(
   }
 }
 
+/** What {@link resolveTypeSpecServer} found. */
+export interface ServerResolution {
+  executable: Executable;
+  /**
+   * Set when the server was found but is not expected to start (for example `node` is not on
+   * PATH). The resolver does not tell the user: the caller reports it once, if the launch fails.
+   */
+  startupIssue?: string;
+}
+
 export async function resolveTypeSpecServer(
   activityId: string,
   context: ExtensionContext,
+): Promise<ServerResolution | undefined> {
+  let startupIssue: string | undefined;
+  const executable = await resolveTypeSpecExecutable(activityId, context, (issue) => {
+    startupIssue = issue;
+  });
+  return executable ? { executable, startupIssue } : undefined;
+}
+
+async function resolveTypeSpecExecutable(
+  activityId: string,
+  context: ExtensionContext,
+  reportStartupIssue: (issue: string) => void,
 ): Promise<Executable | undefined> {
   const checkNodePromise = checkInstalledNode();
   const nodeOptions = process.env.TYPESPEC_SERVER_NODE_OPTIONS;
@@ -169,10 +191,10 @@ export async function resolveTypeSpecServer(
       });
       return { command: "tsp", args: ["--server", serverPath, ...args], options };
     }
-    // Neither node nor tsp is on PATH. Show an actionable error but still try tsp
-    // as a last resort — it may work in some environments where `which` fails but
-    // the shell can still resolve the command.
-    logger.error(
+    // Neither node nor tsp is on PATH. Remember an actionable error for the caller to show if
+    // the launch fails, and still try tsp as a last resort — it may work in some environments
+    // where `which` fails but the shell can still resolve the command.
+    reportStartupIssue(
       [
         `TypeSpec compiler was found at '${serverPath}', but it cannot be started because neither 'node' nor 'tsp' is available in PATH.`,
         "This commonly happens when Node.js is installed via a version manager (nvm, fnm, volta) whose PATH is not inherited by VS Code.",
@@ -181,8 +203,6 @@ export async function resolveTypeSpecServer(
         " - Set the 'typespec.tsp-server.path' setting to the full path of your tsp-server.js file.",
         " - Install Node.js system-wide so it's available to all processes.",
       ].join("\n"),
-      [],
-      { showPopup: true, showOutput: true },
     );
     telemetryClient.logOperationDetailTelemetry(activityId, {
       compilerStartType: "standalone-tsp-cli-fallback",

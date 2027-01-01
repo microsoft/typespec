@@ -21,6 +21,10 @@ import { CloseAction, ErrorAction, LanguageClient } from "vscode-languageclient/
 import { TspConfigFileName } from "./const.js";
 import { sendLmChatRequest } from "./lm/language-model.js";
 import logger from "./log/logger.js";
+import {
+  isConnectionFailureNotification,
+  reportServerLaunchFailure,
+} from "./server-launch-failure.js";
 import telemetryClient from "./telemetry/telemetry-client.js";
 import { resolveTypeSpecServer } from "./tsp-executable-resolver.js";
 import type {
@@ -35,10 +39,22 @@ import {
   spawnExecutionAndLogToOutput,
 } from "./utils.js";
 
+/**
+ * The client reports "couldn't create connection to server" as a popup it forces. When the server
+ * cannot be launched, {@link TspLanguageClient.start} already reports the failure with a more useful
+ * message, so that one is kept in the output channel only.
+ */
+class TypeSpecLanguageClient extends LanguageClient {
+  override error(message: string, data?: unknown, showNotification?: boolean | "force"): void {
+    super.error(message, data, isConnectionFailureNotification(message) ? false : showNotification);
+  }
+}
+
 export class TspLanguageClient {
   constructor(
     private client: LanguageClient,
     private exe: Executable,
+    private startupIssue?: string,
   ) {}
 
   private initProjectContext?: InitProjectContext;
@@ -168,7 +184,11 @@ export class TspLanguageClient {
         );
       }
     } catch (e) {
-      logger.error("Error restarting TypeSpec server", [e]);
+      // The client's own "couldn't create connection" popup is suppressed, so report launch
+      // failures here as well; other errors are only logged, as before.
+      if (!this.reportLaunchFailure(e)) {
+        logger.error("Error restarting TypeSpec server", [e]);
+      }
     }
   }
 
@@ -195,26 +215,7 @@ export class TspLanguageClient {
         logger.warning("TypeSpec server is already started");
       }
     } catch (e) {
-      if (typeof e === "string" && e.startsWith("Launching server using command")) {
-        const workspaceFolder = workspace.workspaceFolders?.[0]?.uri?.fsPath ?? "";
-
-        logger.error(
-          [
-            `TypeSpec server executable was not found: '${this.exe.command}' is not found. Make sure either:`,
-            this.exe.command === "node"
-              ? " - Node.js is installed locally and available in PATH."
-              : "",
-            ` - TypeSpec is installed locally at the root of this workspace ("${workspaceFolder}") or in a parent directory.`,
-            " - TypeSpec is installed globally with `npm install -g @typespec/compiler'.",
-            " - TypeSpec server path is configured with https://typespec.io/docs/introduction/editor/vscode/#configure.",
-          ]
-            .filter((m) => m.trim() !== "")
-            .join("\n"),
-          [],
-          { showOutput: false, showPopup: true },
-        );
-        logger.error("Error detail", [e]);
-      } else {
+      if (!this.reportLaunchFailure(e)) {
         logger.error("Unexpected error when starting TypeSpec server", [e], {
           showOutput: false,
           showPopup: true,
@@ -224,6 +225,21 @@ export class TspLanguageClient {
         error: `Error when starting TypeSpec server: ${inspect(e)}`,
       });
     }
+  }
+
+  /** Reports `e` once if it is a failure to launch the server. Returns whether it was one. */
+  private reportLaunchFailure(e: unknown): boolean {
+    if (typeof e !== "string" || !e.startsWith("Launching server using command")) {
+      return false;
+    }
+    const workspaceFolder = workspace.workspaceFolders?.[0]?.uri?.fsPath ?? "";
+    reportServerLaunchFailure({
+      command: this.exe.command,
+      startupIssue: this.startupIssue,
+      workspaceFolder,
+    });
+    logger.error("Error detail", [e]);
+    return true;
   }
 
   async dispose(): Promise<void> {
@@ -241,10 +257,11 @@ export class TspLanguageClient {
     context: ExtensionContext,
     outputChannel: LogOutputChannel,
   ): Promise<TspLanguageClient | undefined> {
-    const exe = await resolveTypeSpecServer(activityId, context);
-    if (!exe) {
+    const resolution = await resolveTypeSpecServer(activityId, context);
+    if (!resolution) {
       return undefined;
     }
+    const { executable: exe, startupIssue } = resolution;
     logger.debug("TypeSpec server resolved as ", [exe]);
     const watchers = [
       workspace.createFileSystemWatcher("**/*.tsp"),
@@ -307,7 +324,7 @@ export class TspLanguageClient {
 
     const name = "TypeSpec";
     const id = "typespec";
-    const lc = new LanguageClient(id, name, { run: exe, debug: exe }, options);
+    const lc = new TypeSpecLanguageClient(id, name, { run: exe, debug: exe }, options);
 
     const sendLmChatRequestRequestName: LspClientCustomRequest_ChatComplete_Name =
       "custom/chatCompletion";
@@ -317,7 +334,7 @@ export class TspLanguageClient {
         sendLmChatRequest(params.messages, params.modelFamily, params.options, params.id),
     );
 
-    return new TspLanguageClient(lc, exe);
+    return new TspLanguageClient(lc, exe, startupIssue);
   }
 
   async compileOpenApi3(
