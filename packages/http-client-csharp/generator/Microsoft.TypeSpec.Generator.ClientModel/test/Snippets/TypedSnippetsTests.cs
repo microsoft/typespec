@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using System;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Text.Json;
@@ -10,6 +11,7 @@ using Microsoft.TypeSpec.Generator.ClientModel.Snippets;
 using Microsoft.TypeSpec.Generator.Expressions;
 using Microsoft.TypeSpec.Generator.Providers;
 using Microsoft.TypeSpec.Generator.Snippets;
+using Microsoft.TypeSpec.Generator.Tests.Common;
 using NUnit.Framework;
 
 namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
@@ -19,6 +21,15 @@ namespace Microsoft.TypeSpec.Generator.ClientModel.Tests
         public TypedSnippetsTests()
         {
             MockHelpers.LoadMockGenerator();
+        }
+
+        [Test]
+        public void WriteBinaryDataUsesConfiguredJsonDocumentOptions()
+        {
+            var writer = new ParameterProvider("writer", $"The JSON writer.", typeof(Utf8JsonWriter)).As<Utf8JsonWriter>();
+            var value = new VariableExpression(typeof(BinaryData), "value");
+
+            Assert.AreEqual(Helpers.GetExpectedFromFile(), writer.WriteBinaryData(value).ToDisplayString());
         }
 
         [Test]
