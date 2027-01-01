@@ -10,5 +10,6 @@ export {
   type RouteProducerResult as unsafe_RouteProducerResult,
   type RouteResolutionOptions as unsafe_RouteResolutionOptions,
 } from "../types.js";
+export { getMergePatchSource as unsafe_getMergePatchSource } from "./merge-patch/helpers.js";
 export { getStreamMetadata } from "./streams.js";
 export type { StreamMetadata } from "./streams.js";

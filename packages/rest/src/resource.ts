@@ -11,6 +11,7 @@ import {
 } from "@typespec/compiler";
 import { useStateMap } from "@typespec/compiler/utils";
 import { $path } from "@typespec/http";
+import { unsafe_getMergePatchSource as getMergePatchSource } from "@typespec/http/experimental";
 import type { ParentResourceDecorator } from "../generated-defs/TypeSpec.Rest.js";
 import { createStateSymbol, reportDiagnostic } from "./lib.js";
 import { CycleTracker } from "./utils/cycle-tracker/cycle-tracker.js";
@@ -84,6 +85,17 @@ export function getResourceTypeKey(program: Program, resourceType: Model): Resou
     if (resourceKey !== undefined) {
       // Cache the key for future queries
       setResourceTypeKey(program, resourceType, resourceKey.keyProperty);
+    }
+  }
+
+  // Merge patch bodies omit read-only keys, but still identify the original resource.
+  if (resourceKey === undefined) {
+    const mergePatchSource = getMergePatchSource(program, resourceType);
+    if (mergePatchSource !== undefined && mergePatchSource !== resourceType) {
+      resourceKey = getResourceTypeKey(program, mergePatchSource);
+      if (resourceKey !== undefined) {
+        setResourceTypeKey(program, resourceType, resourceKey.keyProperty);
+      }
     }
   }
 
