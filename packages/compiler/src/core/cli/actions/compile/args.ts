@@ -88,7 +88,8 @@ export async function getCompilerOptions(
     resolvedOptions.listFiles = true;
   } else if (args["dry-run"]) {
     resolvedOptions.dryRun = true;
-  } else if (args["ignore-deprecated"]) {
+  }
+  if (args["ignore-deprecated"]) {
     resolvedOptions.ignoreDeprecated = true;
   }
   if (args["no-linter"]) {
