@@ -195,6 +195,11 @@ namespace Microsoft.TypeSpec.Generator.Input
             var enteredReferenceDefinition = false;
             if (id != null && resolver != null)
             {
+                // Raw JSON values are read as JsonElement and never define a reference.
+                if (!typeof(T).IsValueType)
+                {
+                    resolver.AddTypedDefinition(id);
+                }
                 resolver.EnterReferenceDefinition(id);
                 enteredReferenceDefinition = true;
             }

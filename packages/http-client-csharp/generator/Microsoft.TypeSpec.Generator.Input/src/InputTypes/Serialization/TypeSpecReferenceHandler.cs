@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -25,6 +26,9 @@ namespace Microsoft.TypeSpec.Generator.Input
         {
             private readonly Dictionary<string, object> _referenceIdToObjectMap = new();
             private readonly Dictionary<string, JsonElement> _referenceDefinitions = new();
+            private readonly HashSet<string> _typedDefinitions = new();
+            private readonly HashSet<string> _resolvedReferences = new();
+            public bool HasCollidingDecoratorId { get; private set; }
             private readonly Dictionary<string, int> _resolvingReferences = new();
             private readonly Dictionary<string, int> _readingReferenceDefinitions = new();
             private const int MaxReferenceDepth = 64;
@@ -35,7 +39,7 @@ namespace Microsoft.TypeSpec.Generator.Input
             {
                 _options = options;
                 var candidates = new Dictionary<string, List<JsonElement>>();
-                foreach (var definition in EnumerateReferenceDefinitions(root, root, []))
+                foreach (var (definition, _) in EnumerateReferenceDefinitions(root, root, []))
                 {
                     var id = GetRequiredReferenceId(definition);
                     if (!candidates.TryGetValue(id, out var definitions))
@@ -61,17 +65,39 @@ namespace Microsoft.TypeSpec.Generator.Input
 
             private void IndexReferenceDefinitions(JsonElement root, HashSet<int> opaqueValues)
             {
-                foreach (var definition in EnumerateReferenceDefinitions(root, root, opaqueValues))
+                var decoratorDefinitions = new Dictionary<string, JsonElement>();
+                HasCollidingDecoratorId = false;
+                foreach (var (definition, inDecoratorArguments) in EnumerateReferenceDefinitions(root, root, opaqueValues))
                 {
                     var id = GetRequiredReferenceId(definition);
-                    if (!_referenceDefinitions.TryAdd(id, definition))
+                    if (inDecoratorArguments)
+                    {
+                        HasCollidingDecoratorId |= !decoratorDefinitions.TryAdd(id, definition);
+                    }
+                    else if (!_referenceDefinitions.TryAdd(id, definition))
                     {
                         throw new JsonException($"Duplicate reference ID '{id}'");
                     }
                 }
+
+                // Emitter-assigned IDs are unique, so a collision means that decorator arguments contain user data
+                // with its own $id. That data looks the same as a definition, so don't resolve references to either.
+                HasCollidingDecoratorId |= decoratorDefinitions.Keys.Any(_referenceDefinitions.ContainsKey);
+                if (!HasCollidingDecoratorId)
+                {
+                    foreach (var (id, definition) in decoratorDefinitions)
+                    {
+                        _referenceDefinitions.Add(id, definition);
+                    }
+                }
             }
 
-            private static IEnumerable<JsonElement> EnumerateReferenceDefinitions(JsonElement root, JsonElement element, HashSet<int> opaqueValues)
+            private static IEnumerable<(JsonElement Definition, bool InDecoratorArguments)> EnumerateReferenceDefinitions(
+                JsonElement root,
+                JsonElement element,
+                HashSet<int> opaqueValues,
+                bool isDecorator = false,
+                bool inDecoratorArguments = false)
             {
                 if (opaqueValues.Contains(GetElementOffset(root, element)))
                 {
@@ -82,11 +108,16 @@ namespace Microsoft.TypeSpec.Generator.Input
                 {
                     if (element.TryGetProperty("$id", out var id) && id.ValueKind == JsonValueKind.String)
                     {
-                        yield return element;
+                        yield return (element, inDecoratorArguments);
                     }
                     foreach (var property in element.EnumerateObject())
                     {
-                        foreach (var definition in EnumerateReferenceDefinitions(root, property.Value, opaqueValues))
+                        foreach (var definition in EnumerateReferenceDefinitions(
+                            root,
+                            property.Value,
+                            opaqueValues,
+                            property.NameEquals("decorators"),
+                            inDecoratorArguments || (isDecorator && property.NameEquals("arguments"))))
                         {
                             yield return definition;
                         }
@@ -96,7 +127,7 @@ namespace Microsoft.TypeSpec.Generator.Input
                 {
                     foreach (var item in element.EnumerateArray())
                     {
-                        foreach (var definition in EnumerateReferenceDefinitions(root, item, opaqueValues))
+                        foreach (var definition in EnumerateReferenceDefinitions(root, item, opaqueValues, isDecorator, inDecoratorArguments))
                         {
                             yield return definition;
                         }
@@ -238,8 +269,36 @@ namespace Microsoft.TypeSpec.Generator.Input
             public object? GetPreviouslyResolvedReference(string referenceId)
                 => _referenceDefinitions.ContainsKey(referenceId) && _referenceIdToObjectMap.TryGetValue(referenceId, out var value) ? value : null;
 
+            public void AddTypedDefinition(string referenceId)
+            {
+                if (HasCollidingDecoratorId)
+                {
+                    _typedDefinitions.Add(referenceId);
+                }
+            }
+
+            /// <summary>
+            /// When decorator arguments contain colliding IDs, ensures that every resolved reference has its definition
+            /// in the typed graph. A definition in an unknown property could otherwise hide one in a decorator argument.
+            /// </summary>
+            public void ValidateResolvedReferences()
+            {
+                foreach (var id in _resolvedReferences)
+                {
+                    if (!_typedDefinitions.Contains(id))
+                    {
+                        throw new JsonException($"Ambiguous reference ID '{id}': decorator arguments contain duplicate reference IDs");
+                    }
+                }
+            }
+
             public T ResolveReference<T>(string referenceId) where T : class
             {
+                if (HasCollidingDecoratorId)
+                {
+                    _resolvedReferences.Add(referenceId);
+                }
+
                 if (_referenceIdToObjectMap.TryGetValue(referenceId, out var value))
                 {
                     return (T)value;

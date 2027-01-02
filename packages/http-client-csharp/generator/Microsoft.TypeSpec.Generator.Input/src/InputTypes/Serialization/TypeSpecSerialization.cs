@@ -89,7 +89,18 @@ namespace Microsoft.TypeSpec.Generator.Input
             // Opaque decorator arguments and unknown properties can contain the first
             // definition of an object referenced by the typed code-model graph.
             referenceHandler.CurrentResolver.RegisterReferenceDefinitions(document.RootElement, options);
+            if (referenceHandler.CurrentResolver.HasCollidingDecoratorId)
+            {
+                // A repeated $id property could make a definition appear to have another definition's ID.
+                using var _ = JsonDocument.Parse(json, new JsonDocumentOptions
+                {
+                    AllowTrailingCommas = options.AllowTrailingCommas,
+                    MaxDepth = options.MaxDepth,
+                    AllowDuplicateProperties = false
+                });
+            }
             var inputNamespace = document.RootElement.Deserialize<InputNamespace>(options);
+            referenceHandler.CurrentResolver.ValidateResolvedReferences();
 
             if (inputNamespace != null)
             {

@@ -625,6 +625,25 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             return TypeSpecSerialization.Deserialize(root.ToJsonString())!;
         }
 
+        [Test]
+        public void OpaqueExampleValueDoesNotSatisfyAmbiguousDecoratorReference()
+        {
+            const string exampleValue = """
+                { "kind": "unknown", "type": { "kind": "unknown" }, "value": { "$id": "shared" } }
+                """;
+
+            var exception = Assert.Throws<JsonException>(() => DeserializeExampleValue(exampleValue, root =>
+            {
+                root["extension"] = JsonNode.Parse("""{ "$id": "shared", "name": "Extension" }""");
+                root["clients"]![0]!["decorators"] = JsonNode.Parse("""
+                    [{ "name": "example", "arguments": { "value": { "$id": "shared", "name": "Argument" } } }]
+                    """);
+                root["models"]!.AsArray().Add(new JsonObject { ["$ref"] = "shared" });
+            }));
+
+            Assert.That(exception!.Message, Does.Contain("Ambiguous reference ID 'shared'"));
+        }
+
         private static InputExampleValue DeserializeExampleValue(string exampleValue, Action<JsonNode>? update = null)
         {
             var directory = Helpers.GetAssetFileOrDirectoryPath(false, method: nameof(LoadOperationExamples));
