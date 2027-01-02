@@ -16,7 +16,7 @@ import {
 import type { CompilerDiagnostics } from "./messages.js";
 import { createDiagnostic } from "./messages.js";
 import { numericRanges } from "./numeric-ranges.js";
-import { Numeric } from "./numeric.js";
+import type { Numeric } from "./numeric.js";
 import type { Program } from "./program.js";
 import {
   isArrayModelType,
@@ -886,12 +886,10 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     if (value === undefined) {
       return true;
     }
-    const min = getMinLengthAsNumeric(program, target);
-    const max = getMaxLengthAsNumeric(program, target);
-    if (!min && !max) return true;
-
-    const length = Numeric(String(value.length));
-    return (!min || length.gte(min)) && (!max || length.lte(max));
+    // Length and item bounds are integers. BigInt preserves large bounds and treats -0 and 0e1 as zero.
+    const min = getMinLengthAsNumeric(program, target)?.asBigInt();
+    const max = getMaxLengthAsNumeric(program, target)?.asBigInt();
+    return (min == null || value.length >= min) && (max == null || value.length <= max);
   }
 
   function checkPropertyConstraints(
@@ -1091,12 +1089,9 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     target: ArrayModelType | ModelProperty,
     diagnosticTarget: Entity | Node,
   ): TypeRelationError | undefined {
-    const minItems = getMinItemsAsNumeric(program, target);
-    const maxItems = getMaxItemsAsNumeric(program, target);
-    if (!minItems && !maxItems) return undefined;
-
-    const length = Numeric(String(source.values.length));
-    if (minItems && length.lt(minItems)) {
+    const minItems = getMinItemsAsNumeric(program, target)?.asBigInt();
+    const maxItems = getMaxItemsAsNumeric(program, target)?.asBigInt();
+    if (minItems != null && source.values.length < minItems) {
       return createUnassignableDiagnostic(
         source,
         target,
@@ -1104,7 +1099,7 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
         `Source has ${source.values.length} element(s) but target requires ${minItems.toString()}.`,
       );
     }
-    if (maxItems && length.gt(maxItems)) {
+    if (maxItems != null && source.values.length > maxItems) {
       return createUnassignableDiagnostic(
         source,
         target,

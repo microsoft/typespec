@@ -993,6 +993,17 @@ describe("compiler: checker: type relations", () => {
         await expectTypeAssignable({ source: "[int32, int32, int32]", target: "numeric[]" });
       });
 
+      it.each(["@minItems(0e1)", "@maxItems(-0)"])(
+        "accepts an empty tuple with %s",
+        async (decorator) => {
+          await expectTypeAssignable({
+            source: "[]",
+            target: "Tags",
+            commonCode: `${decorator} model Tags is string[];`,
+          });
+        },
+      );
+
       it("validate minItems", async () => {
         await expectTypeNotAssignable(
           {
@@ -1927,11 +1938,13 @@ describe("relation error target and messages", () => {
       ["@maxLength(3)", "string", '"abc"', '"abcd"'],
       ["@maxLength(2)", "string", '"a${1}"', '"ab${1}"'],
       ["@maxLength(0)", "string", '""', '"a"'],
+      ["@maxLength(-0)", "string", '""', '"a"'],
       ["@minValue(0)", "int32", "0", "-1"],
       ["@maxValue(2)", "int32", "2", "3"],
       ["@minValueExclusive(0)", "float64", "0.1", "0"],
       ["@maxValueExclusive(2.5)", "float64", "2.4", "2.5"],
       ["@minItems(1)", "string[]", '#["a"]', "#[]"],
+      ["@maxItems(-0)", "string[]", "#[]", '#["a"]'],
       ["@maxItems(1)", "string[]", '#["a"]', '#["a", "b"]'],
     ])("checks %s on object values", async (decorator, type, valid, invalid) => {
       await expectRelationDiagnostics(
@@ -1945,6 +1958,8 @@ describe("relation error target and messages", () => {
     });
 
     it.each([
+      ["@minLength(0e1)", "string", '""'],
+      ["@minItems(0e1)", "string[]", "#[]"],
       ["@maxLength(1e400)", "string", '"a"'],
       ["@maxItems(1e400)", "string[]", '#["a"]'],
     ])("accepts a small value with %s", async (decorator, type, value) => {
