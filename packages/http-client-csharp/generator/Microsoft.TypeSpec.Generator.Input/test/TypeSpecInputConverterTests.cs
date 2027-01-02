@@ -548,6 +548,77 @@ namespace Microsoft.TypeSpec.Generator.Input.Tests
             }
         }
 
+        [TestCase("""{ "$id": "model", "title": "x" }""")]
+        [TestCase("""{ "$id": "model", "kind": "model", "name": "Literal" }""")]
+        [TestCase("""{ "nested": [{ "$id": "model" }] }""")]
+        [TestCase("""[{ "$id": "repeated" }, { "$id": "repeated" }]""")]
+        public void LoadsLiteralReferenceIdsInDecoratorArguments(string payload)
+        {
+            var content = $$"""
+                {
+                  "name": "Test",
+                  "clients": [{
+                    "$id": "client", "name": "Test",
+                    "decorators": [{ "name": "example", "arguments": { "value": {{payload}} } }]
+                  }],
+                  "models": [
+                    { "$ref": "model" },
+                    { "$id": "model", "kind": "model", "name": "SharedModel", "properties": [] },
+                    { "$ref": "model" }
+                  ]
+                }
+                """;
+
+            var input = TypeSpecSerialization.Deserialize(content)!;
+
+            Assert.AreEqual("SharedModel", input.Models[0].Name);
+            Assert.AreSame(input.Models[0], input.Models[1]);
+            Assert.AreSame(input.Models[0], input.Models[2]);
+            Assert.AreEqual(payload, input.Clients.Single().Decorators.Single().Arguments!["value"].ToString());
+        }
+
+        // The reference can only be satisfied by a candidate that might be user data.
+        [TestCase("""{ "$id": "model", "name": "A" }, { "$id": "model", "name": "B" }""", "null", "model", "cannot resolve reference model")]
+        [TestCase("""{ "$id": "model", "name": "A" }""", """{ "$id": "model", "name": "B" }""", "model", "Ambiguous reference ID 'model'")]
+        [TestCase("""{ "$id": "model", "name": "A" }, { "$id": "other" }, { "$id": "other" }""", "null", "model", "cannot resolve reference model")]
+        [TestCase("""{ "$id": "model", "name": "A" }""", """{ "$id": "derived", "name": "B", "baseModel": { "$id": "model", "name": "C" } }""", "derived", "Ambiguous reference ID 'derived'")]
+        public void AmbiguousDecoratorReferencesStillThrow(string arguments, string extension, string reference, string expectedMessage)
+        {
+            var content = $$"""
+                {
+                  "name": "Test",
+                  "extension": {{extension}},
+                  "clients": [{
+                    "$id": "client", "name": "Test",
+                    "decorators": [{ "name": "example", "arguments": { "value": [{{arguments}}] } }]
+                  }],
+                  "models": [{ "$ref": "{{reference}}" }]
+                }
+                """;
+
+            var exception = Assert.Throws<JsonException>(() => TypeSpecSerialization.Deserialize(content));
+
+            Assert.That(exception!.Message, Does.Contain(expectedMessage));
+        }
+
+        [Test]
+        public void RepeatedReferenceIdPropertyThrowsWithCollidingDecoratorIds()
+        {
+            const string content = """
+                {
+                  "name": "Test",
+                  "extension": { "$id": "model", "name": "Extension" },
+                  "clients": [{
+                    "$id": "client", "name": "Test",
+                    "decorators": [{ "name": "example", "arguments": { "value": { "$id": "model" } } }]
+                  }],
+                  "models": [{ "$ref": "model" }, { "$id": "model", "$id": "other", "name": "Typed" }]
+                }
+                """;
+
+            Assert.Throws<JsonException>(() => TypeSpecSerialization.Deserialize(content));
+        }
+
         [Test]
         public void LoadsForwardReferenceWithoutDuplicatingDefinition()
         {
