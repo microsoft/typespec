@@ -1960,8 +1960,14 @@ function createOAPIEmitter(
 
     const minValueExclusive = getMinValueExclusive(program, typespecType);
     if (minValueExclusive !== undefined) {
-      newTarget.minimum = minValueExclusive;
-      newTarget.exclusiveMinimum = true;
+      if (specVersion === "3.0.0") {
+        newTarget.minimum = minValueExclusive;
+        newTarget.exclusiveMinimum = true;
+      } else {
+        // Since 3.1 the exclusive bound is a number that replaces the inclusive one.
+        delete newTarget.minimum;
+        (newTarget as OpenAPISchema3_1).exclusiveMinimum = minValueExclusive;
+      }
     }
 
     const maxValue = getMaxValueAsJson(program, typespecType);
@@ -1971,8 +1977,14 @@ function createOAPIEmitter(
 
     const maxValueExclusive = getMaxValueExclusive(program, typespecType);
     if (maxValueExclusive !== undefined) {
-      newTarget.maximum = maxValueExclusive;
-      newTarget.exclusiveMaximum = true;
+      if (specVersion === "3.0.0") {
+        newTarget.maximum = maxValueExclusive;
+        newTarget.exclusiveMaximum = true;
+      } else {
+        // Since 3.1 the exclusive bound is a number that replaces the inclusive one.
+        delete newTarget.maximum;
+        (newTarget as OpenAPISchema3_1).exclusiveMaximum = maxValueExclusive;
+      }
     }
 
     const minItems = getMinItems(program, typespecType);
