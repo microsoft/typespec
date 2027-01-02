@@ -4,12 +4,12 @@ import { walkPropertiesInherited } from "./checker.js";
 import { compilerAssert } from "./diagnostics.js";
 import { getEntityName, getTypeName } from "./helpers/type-name-utils.js";
 import {
-  getMaxItems,
-  getMaxLength,
+  getMaxItemsAsNumeric,
+  getMaxLengthAsNumeric,
   getMaxValueAsNumeric,
   getMaxValueExclusiveAsNumeric,
-  getMinItems,
-  getMinLength,
+  getMinItemsAsNumeric,
+  getMinLengthAsNumeric,
   getMinValueAsNumeric,
   getMinValueExclusiveAsNumeric,
 } from "./intrinsic-type-state.js";
@@ -819,9 +819,11 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     }
   }
 
-  function isNumericLiteralRelatedTo(source: NumericLiteral, target: Scalar) {
-    // First check that the source numeric literal is assignable to the target scalar
-    if (!isNumericAssignableToNumericScalar(source.numericValue, target)) {
+  function isNumericLiteralRelatedTo(source: NumericLiteral, target: Scalar | ModelProperty) {
+    if (
+      target.kind === "Scalar" &&
+      !isNumericAssignableToNumericScalar(source.numericValue, target)
+    ) {
       return false;
     }
     const min = getMinValueAsNumeric(program, target);
@@ -873,24 +875,39 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     return source.gte(low) && source.lte(high) && (!options.int || isInt);
   }
 
-  function isStringLiteralRelatedTo(source: StringLiteral | StringTemplate, target: Scalar) {
-    if (!areScalarsRelated(target, checker.getStdType("string"))) {
+  function isStringLiteralRelatedTo(
+    source: StringLiteral | StringTemplate,
+    target: Scalar | ModelProperty,
+  ) {
+    if (target.kind === "Scalar" && !areScalarsRelated(target, checker.getStdType("string"))) {
       return false;
     }
-    if (source.kind === "StringTemplate") {
+    const value = source.kind === "StringTemplate" ? source.stringValue : source.value;
+    if (value === undefined) {
       return true;
     }
-    const len = source.value.length;
-    const min = getMinLength(program, target);
-    const max = getMaxLength(program, target);
-    if (min && len < min) {
-      return false;
-    }
-    if (max && len > max) {
-      return false;
-    }
+    // Length and item bounds are integers. BigInt preserves large bounds and treats -0 and 0e1 as zero.
+    const min = getMinLengthAsNumeric(program, target)?.asBigInt();
+    const max = getMaxLengthAsNumeric(program, target)?.asBigInt();
+    return (min == null || value.length >= min) && (max == null || value.length <= max);
+  }
 
-    return true;
+  function checkPropertyConstraints(
+    source: ModelProperty,
+    target: ModelProperty,
+  ): TypeRelationError | undefined {
+    const type = source.type;
+    if (type.kind === "Tuple") {
+      return checkTupleLength(type, target, source);
+    }
+    if (
+      (type.kind === "Number" && !isNumericLiteralRelatedTo(type, target)) ||
+      ((type.kind === "String" || type.kind === "StringTemplate") &&
+        !isStringLiteralRelatedTo(type, target))
+    ) {
+      return createUnassignableDiagnostic(type, target, source);
+    }
+    return undefined;
   }
 
   function areModelsRelated(
@@ -942,6 +959,13 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
         );
         if (!related) {
           errors.push(...wrapUnassignablePropertyErrors(sourceProperty, propErrors));
+        } else if (source.node?.kind === SyntaxKind.ObjectLiteral) {
+          // Properties with the same type can have different constraints, so check them
+          // separately from the cached relation between the two property types.
+          const error = checkPropertyConstraints(sourceProperty, prop);
+          if (error) {
+            errors.push(...wrapUnassignablePropertyErrors(sourceProperty, [error]));
+          }
         }
       }
     }
@@ -1060,39 +1084,41 @@ export function createTypeRelationChecker(program: Program, checker: Checker): T
     );
   }
 
+  function checkTupleLength(
+    source: Tuple,
+    target: ArrayModelType | ModelProperty,
+    diagnosticTarget: Entity | Node,
+  ): TypeRelationError | undefined {
+    const minItems = getMinItemsAsNumeric(program, target)?.asBigInt();
+    const maxItems = getMaxItemsAsNumeric(program, target)?.asBigInt();
+    if (minItems != null && source.values.length < minItems) {
+      return createUnassignableDiagnostic(
+        source,
+        target,
+        diagnosticTarget,
+        `Source has ${source.values.length} element(s) but target requires ${minItems.toString()}.`,
+      );
+    }
+    if (maxItems != null && source.values.length > maxItems) {
+      return createUnassignableDiagnostic(
+        source,
+        target,
+        diagnosticTarget,
+        `Source has ${source.values.length} element(s) but target only allows ${maxItems.toString()}.`,
+      );
+    }
+    return undefined;
+  }
+
   function isTupleAssignableToArray(
     source: Tuple,
     target: ArrayModelType,
     diagnosticTarget: Entity | Node,
     relationCache: RelationCache,
   ): [Related, readonly TypeRelationError[]] {
-    const minItems = getMinItems(program, target);
-    const maxItems = getMaxItems(program, target);
-    if (minItems !== undefined && source.values.length < minItems) {
-      return [
-        Related.false,
-        [
-          createUnassignableDiagnostic(
-            source,
-            target,
-            diagnosticTarget,
-            `Source has ${source.values.length} element(s) but target requires ${minItems}.`,
-          ),
-        ],
-      ];
-    }
-    if (maxItems !== undefined && source.values.length > maxItems) {
-      return [
-        Related.false,
-        [
-          createUnassignableDiagnostic(
-            source,
-            target,
-            diagnosticTarget,
-            `Source has ${source.values.length} element(s) but target only allows ${maxItems}.`,
-          ),
-        ],
-      ];
+    const error = checkTupleLength(source, target, diagnosticTarget);
+    if (error) {
+      return [Related.false, [error]];
     }
     for (const item of source.values) {
       const [related, diagnostics] = isTypeAssignableToInternal(
