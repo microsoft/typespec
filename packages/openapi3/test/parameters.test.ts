@@ -62,6 +62,19 @@ worksFor(supportedVersions, ({ diagnoseOpenApiFor, openApiFor, version }) => {
       });
     });
 
+    it("sets exclusive bounds in the form the OpenAPI version expects", async () => {
+      const param = await getQueryParam(
+        `op test(@query @minValueExclusive(0) @maxValueExclusive(10) myParam: int32): void;`,
+      );
+      expect(param.schema).toStrictEqual({
+        type: "integer",
+        format: "int32",
+        ...(version === "3.0.0"
+          ? { minimum: 0, exclusiveMinimum: true, maximum: 10, exclusiveMaximum: true }
+          : { exclusiveMinimum: 0, exclusiveMaximum: 10 }),
+      });
+    });
+
     describe("doesn't set explode if explode: true (Openapi3.0 inverse default)", () => {
       it("with option", async () => {
         const param = await getQueryParam(
