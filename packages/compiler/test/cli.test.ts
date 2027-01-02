@@ -73,6 +73,24 @@ describe("compiler: cli", () => {
       strictEqual(options.ignoreDeprecated, true);
     });
 
+    it.each([
+      {
+        mode: "noEmit",
+        args: { "no-emit": true, "list-files": true, "dry-run": true },
+      },
+      {
+        mode: "listFiles",
+        args: { "list-files": true, "dry-run": true },
+      },
+      { mode: "dryRun", args: { "dry-run": true } },
+    ])("resolves --ignore-deprecated without changing $mode precedence", async ({ mode, args }) => {
+      const options = await resolveCompilerOptions({ ...args, "ignore-deprecated": true });
+      strictEqual(options.ignoreDeprecated, true);
+      strictEqual(options.noEmit, mode === "noEmit" ? true : undefined);
+      strictEqual(options.listFiles, mode === "listFiles" ? true : undefined);
+      strictEqual(options.dryRun, mode === "dryRun" ? true : undefined);
+    });
+
     it("--option without an emitter are moved to miscOptions", async () => {
       const options = await resolveCompilerOptions({
         options: [`test-debug=true`],

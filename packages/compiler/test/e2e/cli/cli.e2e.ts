@@ -271,6 +271,36 @@ describe("compile", () => {
       expect(stdout).toContain("main.tsp:5:8 - error deprecated: Deprecated: Deprecated");
       expect(stdout).toContain("Found 1 error.");
     });
+
+    it.each([
+      { mode: "no execution mode", flags: [] },
+      { mode: "--no-emit", flags: ["--no-emit"] },
+      { mode: "--list-files", flags: ["--list-files"] },
+      { mode: "--dry-run", flags: ["--dry-run"] },
+    ])("honors --ignore-deprecated with $mode", async ({ flags }) => {
+      const { stdout } = await execCliSuccess(
+        ["compile", ".", ...flags, "--warn-as-error", "--ignore-deprecated", "--pretty", "false"],
+        { cwd: getScenarioDir("warn") },
+      );
+      expect(stdout).toContain("Compilation completed successfully.");
+      expect(stdout).not.toContain("deprecated:");
+    });
+
+    it("does not ignore deprecations with --no-emit and --ignore-deprecated=false", async () => {
+      const { stdout } = await execCliFail(
+        [
+          "compile",
+          ".",
+          "--no-emit",
+          "--warn-as-error",
+          "--ignore-deprecated=false",
+          "--pretty",
+          "false",
+        ],
+        { cwd: getScenarioDir("warn") },
+      );
+      expect(stdout).toContain("error deprecated:");
+    });
   });
 
   describe("compiling with an emitter", () => {
